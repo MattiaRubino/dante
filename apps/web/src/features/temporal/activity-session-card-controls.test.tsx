@@ -19,7 +19,10 @@ vi.mock('./session-subject-controls', () => ({
 
 const ACTIVITY_REF = '0199a111-1111-7111-8111-111111111111';
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('Activity Session controls on Timeline cards', () => {
   it('mounts compact B08 runtime only when canonical Session capability is enabled', async () => {
@@ -111,6 +114,34 @@ describe('Activity Session controls on Timeline cards', () => {
       />,
     );
     await waitFor(() => expect(source.activityEnabled).toHaveBeenCalled());
+    expect(screen.queryByTestId('session-runtime')).toBeNull();
+  });
+  it('shows explicit non-performance and removes live controls after canonical read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json([
+            {
+              activity_ref: ACTIVITY_REF,
+              planned_schedule_ref: null,
+              recorded_at: '2026-12-09T08:00:00Z',
+            },
+          ]),
+        ),
+      ),
+    );
+    render(
+      <ActivitySessionCardControls
+        activityRef={ACTIVITY_REF}
+        label="Non svolta"
+        showPlanned={false}
+        source={{ activityEnabled: () => Promise.resolve(true) }}
+      />,
+    );
+    expect(
+      await screen.findByText('Sessione attività: non svolta'),
+    ).toBeTruthy();
     expect(screen.queryByTestId('session-runtime')).toBeNull();
   });
 });

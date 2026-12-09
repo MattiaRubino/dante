@@ -26,6 +26,16 @@ function setClock(
   date: string,
   time: string,
 ) {
+  if (
+    !within(card).queryByRole('textbox', {
+      name: `Intervallo ${interval} · ${edge}: ore`,
+    })
+  ) {
+    const register = within(card).queryByRole('button', {
+      name: 'Registra',
+    });
+    if (register) fireEvent.click(register);
+  }
   const label = `Intervallo ${interval}`;
   const dateLabel = `${label} · Data ${edge === 'Inizio' ? 'inizio' : 'fine'}`;
   const dateTrigger = within(card).getByRole('button', {
@@ -249,11 +259,12 @@ describe('Activity Session recording editor', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const path = fetchPath(input);
-        if (path.endsWith('/children')) return mockResponse({
-          parent_activity_ref: ACTIVITY,
-          session_capture_mode: 'record_and_live',
-          schedules: [],
-        });
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: [],
+          });
         if (path.endsWith('/sessions/editor')) return mockResponse([]);
         throw new Error('Unexpected request: ' + path);
       }),
@@ -266,36 +277,73 @@ describe('Activity Session recording editor', () => {
         onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
+    fireEvent.click(within(group).getByRole('button', { name: 'Registra' }));
     fireEvent.click(
       within(group).getByRole('button', { name: /Aggiungi intervallo/ }),
     );
     expect(
       group.querySelectorAll('.timeline-session-editor__parent-interval'),
     ).toHaveLength(2);
-    const firstEnd = within(group).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' });
-    const previousClock = within(group).getByRole('group', { name: 'Intervallo 1 · Fine' }).querySelector<HTMLInputElement>('.temporal-create-time-raw-input')!;
-    const expectedStart = Temporal.PlainTime.from(previousClock.value).add({ minutes: 1 }).toString({ smallestUnit: 'minute' });
-    expect(within(group).getByRole('textbox', { name: 'Intervallo 2 · Inizio: ore' })).toHaveProperty('value', expectedStart.slice(0, 2));
-    expect(within(group).getByRole('textbox', { name: 'Intervallo 2 · Inizio: minuti' })).toHaveProperty('value', expectedStart.slice(3));
-    expect(within(group).getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' })).toHaveProperty('value', '');
-    expect(within(group).getByRole('button', { name: 'Rimuovi intervallo 2' })).toBeTruthy();
-    expect(within(group).queryByRole('button', { name: /Crea spazio|Applica orari/ })).toBeNull();
-    expect(group.querySelector('input[type="time"], input[type="date"]')).toBeNull();
+    const firstEnd = within(group).getByRole('textbox', {
+      name: 'Intervallo 1 · Fine: minuti',
+    });
+    const previousClock = within(group)
+      .getByRole('group', { name: 'Intervallo 1 · Fine' })
+      .querySelector<HTMLInputElement>('.temporal-create-time-raw-input')!;
+    const expectedStart = Temporal.PlainTime.from(previousClock.value)
+      .add({ minutes: 1 })
+      .toString({ smallestUnit: 'minute' });
+    expect(
+      within(group).getByRole('textbox', {
+        name: 'Intervallo 2 · Inizio: ore',
+      }),
+    ).toHaveProperty('value', expectedStart.slice(0, 2));
+    expect(
+      within(group).getByRole('textbox', {
+        name: 'Intervallo 2 · Inizio: minuti',
+      }),
+    ).toHaveProperty('value', expectedStart.slice(3));
+    expect(
+      within(group).getByRole('textbox', {
+        name: 'Intervallo 2 · Fine: minuti',
+      }),
+    ).toHaveProperty('value', '');
+    expect(
+      within(group).getByRole('button', { name: 'Rimuovi intervallo 2' }),
+    ).toBeTruthy();
+    expect(
+      within(group).queryByRole('button', {
+        name: /Crea spazio|Applica orari/,
+      }),
+    ).toBeNull();
+    expect(
+      group.querySelector('input[type="time"], input[type="date"]'),
+    ).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Salva registrazioni' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salva registrazioni' }),
+    );
     expect(within(group).getByText('Fine mancante.')).toBeTruthy();
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '09:10');
     await act(async () => {});
     setClock(group, 2, 'Inizio', yesterday, '09:11');
     setClock(group, 2, 'Fine', yesterday, '09:20');
     await act(async () => {});
-    const end = within(group).getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' });
-    await act(async () => { end.focus(); end.blur(); });
+    const end = within(group).getByRole('textbox', {
+      name: 'Intervallo 2 · Fine: minuti',
+    });
+    await act(async () => {
+      end.focus();
+      end.blur();
+    });
     expect(within(group).queryByText('Fine mancante.')).toBeNull();
     expect(firstEnd).toHaveProperty('value', '10');
     expect(end).toHaveProperty('value', '20');
@@ -304,40 +352,90 @@ describe('Activity Session recording editor', () => {
 
   it('lets hour arrows move a whole interval into the past without snapping the first clock back', async () => {
     const day = '2026-12-09';
-    const clock = vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from(day + 'T09:00:00Z'));
+    const clock = vi
+      .spyOn(Temporal.Now, 'instant')
+      .mockReturnValue(Temporal.Instant.from(day + 'T09:00:00Z'));
     try {
-      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-        const path = fetchPath(input);
-        if (path.endsWith('/children')) return mockResponse({
-          parent_activity_ref: ACTIVITY, session_capture_mode: 'record_and_live', schedules: [],
-        });
-        if (path.endsWith('/sessions/editor')) return mockResponse([]);
-        throw new Error('Unexpected request: ' + path);
-      }));
-      render(<ActivitySessionRecordingEditor activityRef={ACTIVITY} activityTitle="Test" timeZone="Etc/UTC" onClose={vi.fn()} />);
-      const group = (await screen.findByText('Sessione attività')).closest<HTMLElement>('section')!;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) => {
+          const path = fetchPath(input);
+          if (path.endsWith('/children'))
+            return mockResponse({
+              parent_activity_ref: ACTIVITY,
+              session_capture_mode: 'record_and_live',
+              schedules: [],
+            });
+          if (path.endsWith('/sessions/editor')) return mockResponse([]);
+          throw new Error('Unexpected request: ' + path);
+        }),
+      );
+      render(
+        <ActivitySessionRecordingEditor
+          activityRef={ACTIVITY}
+          activityTitle="Test"
+          timeZone="Etc/UTC"
+          onClose={vi.fn()}
+        />,
+      );
+      const group = (
+        await screen.findByText('Sessione attività')
+      ).closest<HTMLElement>('section')!;
       setClock(group, 1, 'Fine', day, '08:31');
-      const hour = (edge: 'Inizio' | 'Fine') => within(group).getByRole('textbox', {
-        name: `Intervallo 1 · ${edge}: ore`,
-      });
+      const hour = (edge: 'Inizio' | 'Fine') =>
+        within(group).getByRole('textbox', {
+          name: `Intervallo 1 · ${edge}: ore`,
+        });
 
-      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Fine: diminuisci ora' }));
+      fireEvent.click(
+        within(group).getByRole('button', {
+          name: 'Intervallo 1 · Fine: diminuisci ora',
+        }),
+      );
       expect(hour('Fine')).toHaveProperty('value', '07');
       expect(hour('Inizio')).toHaveProperty('value', '08');
       expect(within(group).getByText('Durata minima: 1 min.')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Salva registrazioni' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Salva registrazioni' }),
+      );
       expect(within(group).getByText('Durata minima: 1 min.')).toBeTruthy();
-      expect(vi.mocked(fetch).mock.calls.some(([input, init]) =>
-        fetchPath(input).endsWith('/sessions/editor/batch') && init?.method === 'POST',
-      )).toBe(false);
-      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Inizio: diminuisci ora' }));
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([input, init]) =>
+              fetchPath(input).endsWith('/sessions/editor/batch') &&
+              init?.method === 'POST',
+          ),
+      ).toBe(false);
+      fireEvent.click(
+        within(group).getByRole('button', {
+          name: 'Intervallo 1 · Inizio: diminuisci ora',
+        }),
+      );
       expect(hour('Inizio')).toHaveProperty('value', '07');
       expect(hour('Fine')).toHaveProperty('value', '07');
       expect(within(group).queryByText('Durata minima: 1 min.')).toBeNull();
-      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Fine: diminuisci 1 minuto' }));
-      expect(within(group).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' })).toHaveProperty('value', '30');
-      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Inizio: diminuisci 1 minuto' }));
-      expect(within(group).getByRole('textbox', { name: 'Intervallo 1 · Inizio: minuti' })).toHaveProperty('value', '29');
+      fireEvent.click(
+        within(group).getByRole('button', {
+          name: 'Intervallo 1 · Fine: diminuisci 1 minuto',
+        }),
+      );
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 1 · Fine: minuti',
+        }),
+      ).toHaveProperty('value', '30');
+      fireEvent.click(
+        within(group).getByRole('button', {
+          name: 'Intervallo 1 · Inizio: diminuisci 1 minuto',
+        }),
+      );
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 1 · Inizio: minuti',
+        }),
+      ).toHaveProperty('value', '29');
       expect(within(group).queryByText('Durata minima: 1 min.')).toBeNull();
     } finally {
       clock.mockRestore();
@@ -346,48 +444,88 @@ describe('Activity Session recording editor', () => {
 
   it('leaves an impossible end empty when no slot exists and revalidates after time advances', async () => {
     const day = new Date().toISOString().slice(0, 10);
-    const clock = vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from(day + 'T19:14:00Z'));
+    const clock = vi
+      .spyOn(Temporal.Now, 'instant')
+      .mockReturnValue(Temporal.Instant.from(day + 'T19:14:00Z'));
     try {
-      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-        const path = fetchPath(input);
-        if (path.endsWith('/children')) return mockResponse({
-          parent_activity_ref: ACTIVITY, session_capture_mode: 'record_and_live', schedules: [],
-        });
-        if (path.endsWith('/sessions/editor')) return mockResponse([]);
-        throw new Error('Unexpected request: ' + path);
-      }));
-      render(<ActivitySessionRecordingEditor activityRef={ACTIVITY} activityTitle="Test" timeZone="Etc/UTC" onClose={vi.fn()} />);
-      const group = (await screen.findByText('Sessione attività')).closest<HTMLElement>('section')!;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) => {
+          const path = fetchPath(input);
+          if (path.endsWith('/children'))
+            return mockResponse({
+              parent_activity_ref: ACTIVITY,
+              session_capture_mode: 'record_and_live',
+              schedules: [],
+            });
+          if (path.endsWith('/sessions/editor')) return mockResponse([]);
+          throw new Error('Unexpected request: ' + path);
+        }),
+      );
+      render(
+        <ActivitySessionRecordingEditor
+          activityRef={ACTIVITY}
+          activityTitle="Test"
+          timeZone="Etc/UTC"
+          onClose={vi.fn()}
+        />,
+      );
+      const group = (
+        await screen.findByText('Sessione attività')
+      ).closest<HTMLElement>('section')!;
       const confirm = async (interval: number, edge: 'Inizio' | 'Fine') => {
         await act(async () => {});
-        const field = within(group).getByRole('textbox', { name: 'Intervallo ' + interval + ' · ' + edge + ': minuti' });
-        await act(async () => { field.focus(); field.blur(); });
+        const field = within(group).getByRole('textbox', {
+          name: 'Intervallo ' + interval + ' · ' + edge + ': minuti',
+        });
+        await act(async () => {
+          field.focus();
+          field.blur();
+        });
         return field;
       };
       setClock(group, 1, 'Fine', day, '19:13');
       await confirm(1, 'Fine');
-      fireEvent.click(within(group).getByRole('button', { name: /Aggiungi intervallo/ }));
+      fireEvent.click(
+        within(group).getByRole('button', { name: /Aggiungi intervallo/ }),
+      );
       setClock(group, 2, 'Inizio', day, '19:17');
       await confirm(2, 'Inizio');
       setClock(group, 2, 'Fine', day, '19:23');
       await confirm(2, 'Fine');
       await waitFor(() => {
-        expect(within(group).getByRole('textbox', {
-          name: 'Intervallo 2 · Fine: minuti',
-        })).toHaveProperty('value', '');
+        expect(
+          within(group).getByRole('textbox', {
+            name: 'Intervallo 2 · Fine: minuti',
+          }),
+        ).toHaveProperty('value', '');
       });
-      expect(within(group).getByRole('textbox', {
-        name: 'Intervallo 2 · Inizio: minuti',
-      })).toHaveProperty('value', '17');
-      expect(within(group).getByText(/intervallo 2 servono 1 min di pausa e 1 min di durata: termina l’intervallo 1 entro le 19:12/)).toBeTruthy();
-      expect(within(group).getByRole('textbox', {
-        name: 'Intervallo 1 · Fine: minuti',
-      })).toHaveProperty('value', '13');
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 2 · Inizio: minuti',
+        }),
+      ).toHaveProperty('value', '17');
+      expect(
+        within(group).getByText(
+          /intervallo 2 servono 1 min di pausa e 1 min di durata: termina l’intervallo 1 entro le 19:12/,
+        ),
+      ).toBeTruthy();
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 1 · Fine: minuti',
+        }),
+      ).toHaveProperty('value', '13');
       clock.mockReturnValue(Temporal.Instant.from(day + 'T19:25:00Z'));
       setClock(group, 2, 'Fine', day, '19:23');
       expect(await confirm(2, 'Fine')).toHaveProperty('value', '23');
-      expect(within(group).getByRole('textbox', { name: 'Intervallo 2 · Inizio: minuti' })).toHaveProperty('value', '17');
-      expect(within(group).queryByText(/termina l’intervallo 1 entro le/)).toBeNull();
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 2 · Inizio: minuti',
+        }),
+      ).toHaveProperty('value', '17');
+      expect(
+        within(group).queryByText(/termina l’intervallo 1 entro le/),
+      ).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
     } finally {
       clock.mockRestore();
@@ -395,19 +533,24 @@ describe('Activity Session recording editor', () => {
   });
 
   it('keeps a child with no remaining parent time editable, without creating duplicate clocks', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const fetcher = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [{
-          schedule_ref: MAIN,
-          role_code: 'planned',
-          presentation_order: 1,
-          display_name: 'Lettura',
-        }],
-      });
+      if (path.endsWith('/children'))
+        return mockResponse({
+          parent_activity_ref: ACTIVITY,
+          session_capture_mode: 'record_and_live',
+          schedules: [
+            {
+              schedule_ref: MAIN,
+              role_code: 'planned',
+              presentation_order: 1,
+              display_name: 'Lettura',
+            },
+          ],
+        });
       if (path.endsWith('/sessions/editor')) return mockResponse([]);
       if (init?.method === 'POST') throw new Error('No invalid POST expected');
       throw new Error('Unexpected request: ' + path);
@@ -421,36 +564,74 @@ describe('Activity Session recording editor', () => {
         onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '09:30');
-    fireEvent.click(within(group).getByRole('button', { name: /Registra sessione/ }));
+    fireEvent.click(
+      within(group).getByRole('button', { name: /Registra sessione/ }),
+    );
     fireEvent.click(within(group).getByRole('button', { name: 'Lettura' }));
-    const child = within(group).getByText('Lettura', { selector: 'h3' })
+    const child = within(group)
+      .getByText('Lettura', { selector: 'h3' })
       .closest<HTMLElement>('article')!;
-    fireEvent.click(within(child).getByRole('button', { name: /Aggiungi intervallo/ }));
-    expect(within(child).getByRole('textbox', { name: 'Intervallo 2 · Inizio: ore' })).toHaveProperty('value', '09');
-    expect(within(child).getByRole('textbox', { name: 'Intervallo 2 · Inizio: minuti' })).toHaveProperty('value', '31');
-    expect(within(child).getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' })).toHaveProperty('value', '');
-    expect(within(child).getByRole('button', { name: 'Rimuovi intervallo 2' })).toBeTruthy();
+    fireEvent.click(
+      within(child).getByRole('button', { name: /Aggiungi intervallo/ }),
+    );
+    expect(
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 2 · Inizio: ore',
+      }),
+    ).toHaveProperty('value', '09');
+    expect(
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 2 · Inizio: minuti',
+      }),
+    ).toHaveProperty('value', '31');
+    expect(
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 2 · Fine: minuti',
+      }),
+    ).toHaveProperty('value', '');
+    expect(
+      within(child).getByRole('button', { name: 'Rimuovi intervallo 2' }),
+    ).toBeTruthy();
     setClock(child, 2, 'Fine', yesterday, '09:45');
     await act(async () => {});
-    const impossibleChildEnd = within(child).getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' });
-    await act(async () => { impossibleChildEnd.focus(); impossibleChildEnd.blur(); });
+    const impossibleChildEnd = within(child).getByRole('textbox', {
+      name: 'Intervallo 2 · Fine: minuti',
+    });
+    await act(async () => {
+      impossibleChildEnd.focus();
+      impossibleChildEnd.blur();
+    });
     expect(impossibleChildEnd).toHaveProperty('value', '');
-    expect(within(child).getByRole('textbox', { name: 'Intervallo 2 · Inizio: minuti' })).toHaveProperty('value', '31');
-    fireEvent.click(screen.getByRole('button', { name: 'Salva registrazioni' }));
+    expect(
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 2 · Inizio: minuti',
+      }),
+    ).toHaveProperty('value', '31');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salva registrazioni' }),
+    );
     expect(within(child).getByText('Fine mancante.')).toBeTruthy();
-    expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
+      false,
+    );
 
     setClock(child, 1, 'Fine', yesterday, '09:10');
     await act(async () => {});
     setClock(child, 2, 'Inizio', yesterday, '09:15');
     setClock(child, 2, 'Fine', yesterday, '09:25');
     await act(async () => {});
-    const secondEnd = within(child).getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' });
-    await act(async () => { secondEnd.focus(); secondEnd.blur(); });
+    const secondEnd = within(child).getByRole('textbox', {
+      name: 'Intervallo 2 · Fine: minuti',
+    });
+    await act(async () => {
+      secondEnd.focus();
+      secondEnd.blur();
+    });
     expect(within(child).queryByText('Fine mancante.')).toBeNull();
     expect(secondEnd).toHaveProperty('value', '25');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -711,28 +892,41 @@ describe('Activity Session recording editor', () => {
       .closest('article')!;
     setClock(child, 1, 'Inizio', yesterday, '09:15');
     setClock(child, 1, 'Fine', yesterday, '09:35');
-    expect(
-      within(child).getByText(/Inizio minimo|Fine massima/),
-    ).toBeTruthy();
+    expect(within(child).getByText(/Inizio minimo|Fine massima/)).toBeTruthy();
     expect(child.querySelector('[data-invalid]')).not.toBeNull();
     expect(
       within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: ore' }),
     ).toHaveProperty('value', '09');
     expect(
-      within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
     ).toHaveProperty('value', '35');
     // Only the invalid end control is marked, and blur clamps it.
-    expect(child.querySelector('[data-time-field$=".start"][data-time-invalid]')).toBeNull();
-    expect(child.querySelector('[data-time-field$=".end"][data-time-invalid]')).not.toBeNull();
-    expect(within(child).queryByRole('button', { name: 'Adatta ai limiti' })).toBeNull();
+    expect(
+      child.querySelector('[data-time-field$=".start"][data-time-invalid]'),
+    ).toBeNull();
+    expect(
+      child.querySelector('[data-time-field$=".end"][data-time-invalid]'),
+    ).not.toBeNull();
+    expect(
+      within(child).queryByRole('button', { name: 'Adatta ai limiti' }),
+    ).toBeNull();
     await act(async () => {});
-    const endField = within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' });
-    await act(async () => { endField.focus(); endField.blur(); });
+    const endField = within(child).getByRole('textbox', {
+      name: 'Intervallo 1 · Fine: minuti',
+    });
+    await act(async () => {
+      endField.focus();
+      endField.blur();
+    });
     expect(
       within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: ore' }),
     ).toHaveProperty('value', '09');
     expect(
-      within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
     ).toHaveProperty('value', '20');
     expect(within(child).queryByText(/Inizio minimo|Fine massima/)).toBeNull();
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
@@ -1069,20 +1263,25 @@ describe('Activity Session recording editor', () => {
   });
 
   it('keeps a child attached and all its clock fields writable while the main interval becomes temporarily invalid', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const posted: unknown[] = [];
     const fetcher = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [{
-          schedule_ref: MAIN,
-          role_code: 'planned',
-          presentation_order: 1,
-          display_name: 'Lettura',
-        }],
-      });
+      if (path.endsWith('/children'))
+        return mockResponse({
+          parent_activity_ref: ACTIVITY,
+          session_capture_mode: 'record_and_live',
+          schedules: [
+            {
+              schedule_ref: MAIN,
+              role_code: 'planned',
+              presentation_order: 1,
+              display_name: 'Lettura',
+            },
+          ],
+        });
       if (path.endsWith('/sessions/editor')) return mockResponse([]);
       if (init?.method === 'POST') posted.push(init);
       throw new Error('Unexpected request: ' + path);
@@ -1090,71 +1289,107 @@ describe('Activity Session recording editor', () => {
     vi.stubGlobal('fetch', fetcher);
     render(
       <ActivitySessionRecordingEditor
-        activityRef={ACTIVITY} activityTitle="test1" timeZone="Etc/UTC" onClose={vi.fn()}
+        activityRef={ACTIVITY}
+        activityTitle="test1"
+        timeZone="Etc/UTC"
+        onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '10:00');
-    fireEvent.click(within(group).getByRole('button', { name: /Registra sessione/ }));
+    fireEvent.click(
+      within(group).getByRole('button', { name: /Registra sessione/ }),
+    );
     fireEvent.click(within(group).getByRole('button', { name: 'Lettura' }));
-    const parent = group.querySelector<HTMLElement>('.timeline-session-editor__parent-interval')!;
+    const parent = group.querySelector<HTMLElement>(
+      '.timeline-session-editor__parent-interval',
+    )!;
     const child = parent.querySelector<HTMLElement>('article.is-child')!;
     setClock(child, 1, 'Inizio', yesterday, '09:10');
     setClock(child, 1, 'Fine', yesterday, '09:40');
     // A temporarily inverted parent interval must not unmount the child,
     // reset its time inputs, or close its edit controls.
-    const mainFields = parent.querySelector<HTMLElement>(':scope > .timeline-session-editor__interval-block')!;
+    const mainFields = parent.querySelector<HTMLElement>(
+      ':scope > .timeline-session-editor__interval-block',
+    )!;
     setClock(mainFields, 1, 'Fine', yesterday, '08:55');
     expect(parent.querySelector('article.is-child')).toBe(child);
     expect(
-      within(child).getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' }),
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Inizio: ore',
+      }),
     ).toHaveProperty('value', '09');
     expect(
-      within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
     ).toHaveProperty('value', '40');
     setClock(mainFields, 1, 'Fine', yesterday, '10:15');
     expect(parent.querySelector('article.is-child')).toBe(child);
     setClock(child, 1, 'Fine', yesterday, '09:50');
     expect(
-      within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
     ).toHaveProperty('value', '50');
     expect(posted).toHaveLength(0);
   });
 
   it('does not move a resumed child between main slices while editing its clock across a parent boundary', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [{
-          schedule_ref: MAIN,
-          role_code: 'planned',
-          presentation_order: 1,
-          display_name: 'Lettura',
-        }],
-      });
-      if (path.endsWith('/sessions/editor')) return mockResponse([]);
-      throw new Error('Unexpected request: ' + path);
-    }));
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: [
+              {
+                schedule_ref: MAIN,
+                role_code: 'planned',
+                presentation_order: 1,
+                display_name: 'Lettura',
+              },
+            ],
+          });
+        if (path.endsWith('/sessions/editor')) return mockResponse([]);
+        throw new Error('Unexpected request: ' + path);
+      }),
+    );
     render(
       <ActivitySessionRecordingEditor
-        activityRef={ACTIVITY} activityTitle="test1" timeZone="Etc/UTC" onClose={vi.fn()}
+        activityRef={ACTIVITY}
+        activityTitle="test1"
+        timeZone="Etc/UTC"
+        onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '09:15');
-    fireEvent.click(within(group).getByRole('button', { name: /Aggiungi intervallo/ }));
+    fireEvent.click(
+      within(group).getByRole('button', { name: /Aggiungi intervallo/ }),
+    );
     setClock(group, 2, 'Inizio', yesterday, '09:20');
     setClock(group, 2, 'Fine', yesterday, '09:40');
-    const parents = group.querySelectorAll<HTMLElement>('.timeline-session-editor__parent-interval');
-    fireEvent.click(within(parents[1]!).getByRole('button', { name: /Registra sessione/ }));
-    fireEvent.click(within(parents[1]!).getByRole('button', { name: 'Lettura' }));
+    const parents = group.querySelectorAll<HTMLElement>(
+      '.timeline-session-editor__parent-interval',
+    );
+    fireEvent.click(
+      within(parents[1]!).getByRole('button', { name: /Registra sessione/ }),
+    );
+    fireEvent.click(
+      within(parents[1]!).getByRole('button', { name: 'Lettura' }),
+    );
     const child = parents[1]!.querySelector<HTMLElement>('article.is-child')!;
     setClock(child, 1, 'Inizio', yesterday, '09:25');
     setClock(child, 1, 'Fine', yesterday, '09:35');
@@ -1169,16 +1404,19 @@ describe('Activity Session recording editor', () => {
     expect(within(child).queryByText(/Inizio minimo|Fine massima/)).toBeNull();
     // Even while a main clock is temporarily inverted, the other parent
     // and its child remain reachable and independently editable.
-    const firstMain = parents[0]!.querySelector<HTMLElement>(':scope > .timeline-session-editor__interval-block')!;
+    const firstMain = parents[0]!.querySelector<HTMLElement>(
+      ':scope > .timeline-session-editor__interval-block',
+    )!;
     setClock(firstMain, 1, 'Fine', yesterday, '08:30');
     expect(parents[1]!.querySelector('article.is-child')).toBe(child);
     setClock(firstMain, 1, 'Fine', yesterday, '09:15');
     expect(parents[1]!.querySelector('article.is-child')).toBe(child);
   });
 
-
   it('allows all three named children to be edited independently without locking the others when one is invalid', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const planned = [
       MAIN,
       '019b0000-0000-7000-8000-000000000006',
@@ -1187,34 +1425,44 @@ describe('Activity Session recording editor', () => {
     const onSaved = vi.fn();
     const submitted: Array<Array<Record<string, unknown>>> = [];
     let records: Record<string, unknown>[] = [];
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: planned.map((schedule_ref, index) => ({
-          schedule_ref,
-          role_code: 'planned',
-          presentation_order: index + 1,
-          display_name: 'Sessione ' + (index + 1),
-        })),
-      });
-      if (path.endsWith('/auth/session')) return mockResponse({ csrf_token: 'test' });
-      if (path.endsWith('/sessions/editor/batch') && init?.method === 'POST') {
-        const payload = JSON.parse(String(init.body)) as {
-          commands: Array<Record<string, unknown>>;
-        };
-        submitted.push(payload.commands);
-        records = payload.commands.map((command, index) => ({
-          ...command,
-          session_ref: '019b0000-0000-7000-8000-0000000000' + String(index + 10),
-          timing_material_state_ref: '019b0000-0000-7000-8000-0000000000' + String(index + 20),
-        }));
-        return mockResponse(records);
-      }
-      if (path.endsWith('/sessions/editor')) return mockResponse(records);
-      throw new Error('Unexpected request: ' + path);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: planned.map((schedule_ref, index) => ({
+              schedule_ref,
+              role_code: 'planned',
+              presentation_order: index + 1,
+              display_name: 'Sessione ' + (index + 1),
+            })),
+          });
+        if (path.endsWith('/auth/session'))
+          return mockResponse({ csrf_token: 'test' });
+        if (
+          path.endsWith('/sessions/editor/batch') &&
+          init?.method === 'POST'
+        ) {
+          const payload = JSON.parse(String(init.body)) as {
+            commands: Array<Record<string, unknown>>;
+          };
+          submitted.push(payload.commands);
+          records = payload.commands.map((command, index) => ({
+            ...command,
+            session_ref:
+              '019b0000-0000-7000-8000-0000000000' + String(index + 10),
+            timing_material_state_ref:
+              '019b0000-0000-7000-8000-0000000000' + String(index + 20),
+          }));
+          return mockResponse(records);
+        }
+        if (path.endsWith('/sessions/editor')) return mockResponse(records);
+        throw new Error('Unexpected request: ' + path);
+      }),
+    );
     render(
       <ActivitySessionRecordingEditor
         activityRef={ACTIVITY}
@@ -1224,59 +1472,82 @@ describe('Activity Session recording editor', () => {
         onSaved={onSaved}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '10:00');
-    const parent = group.querySelector<HTMLElement>('.timeline-session-editor__parent-interval')!;
+    const parent = group.querySelector<HTMLElement>(
+      '.timeline-session-editor__parent-interval',
+    )!;
     for (const name of ['Sessione 1', 'Sessione 2', 'Sessione 3']) {
-      fireEvent.click(within(parent).getByRole('button', { name: /Registra sessione/ }));
+      fireEvent.click(
+        within(parent).getByRole('button', { name: /Registra sessione/ }),
+      );
       fireEvent.click(within(parent).getByRole('button', { name }));
     }
     expect(parent.querySelectorAll('article.is-child')).toHaveLength(3);
     const cards = ['Sessione 1', 'Sessione 2', 'Sessione 3'].map((name) =>
-      within(parent).getByText(name, { selector: 'h3' }).closest<HTMLElement>('article')!,
+      within(parent)
+        .getByText(name, { selector: 'h3' })
+        .closest<HTMLElement>('article')!,
     );
     setClock(cards[0]!, 1, 'Inizio', yesterday, '09:05');
     setClock(cards[0]!, 1, 'Fine', yesterday, '09:15');
     setClock(cards[1]!, 1, 'Inizio', yesterday, '10:15');
     setClock(cards[1]!, 1, 'Fine', yesterday, '10:30');
-    expect(within(cards[1]!).getByText(/Inizio minimo|Fine massima/)).toBeTruthy();
+    expect(
+      within(cards[1]!).getByText(/Inizio minimo|Fine massima/),
+    ).toBeTruthy();
     setClock(cards[2]!, 1, 'Inizio', yesterday, '09:20');
     setClock(cards[2]!, 1, 'Fine', yesterday, '09:30');
     expect(parent.querySelectorAll('article.is-child')).toHaveLength(3);
-    expect(within(cards[0]!).getByRole('textbox', {
-      name: 'Intervallo 1 · Fine: minuti',
-    })).toHaveProperty('value', '15');
-    expect(within(cards[2]!).getByRole('textbox', {
-      name: 'Intervallo 1 · Fine: minuti',
-    })).toHaveProperty('value', '30');
+    expect(
+      within(cards[0]!).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
+    ).toHaveProperty('value', '15');
+    expect(
+      within(cards[2]!).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
+    ).toHaveProperty('value', '30');
     setClock(cards[1]!, 1, 'Inizio', yesterday, '09:35');
     setClock(cards[1]!, 1, 'Fine', yesterday, '09:45');
-    expect(within(cards[1]!).queryByText(/Inizio minimo|Fine massima/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Salva registrazioni' }));
+    expect(
+      within(cards[1]!).queryByText(/Inizio minimo|Fine massima/),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salva registrazioni' }),
+    );
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(submitted).toHaveLength(1);
     expect(submitted[0]).toHaveLength(4);
-    expect(submitted[0]!.map((command) => command.planned_schedule_ref)).toEqual([
-      null, ...planned,
-    ]);
-    expect(new Set(submitted[0]!.map((command) => command.planned_schedule_ref)).size).toBe(4);
+    expect(
+      submitted[0]!.map((command) => command.planned_schedule_ref),
+    ).toEqual([null, ...planned]);
+    expect(
+      new Set(submitted[0]!.map((command) => command.planned_schedule_ref))
+        .size,
+    ).toBe(4);
   });
 
-
   it('restores child placement when a recorded main interval deletion is cancelled', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const main = {
       session_ref: '019b0000-0000-7000-8000-000000000004',
       planned_schedule_ref: null,
       timing_material_state_ref: '019b0000-0000-7000-8000-000000000009',
       started_at: yesterday + 'T09:00:00Z',
       ended_at: yesterday + 'T09:35:00Z',
-      pause_ranges: [{
-        started_at: yesterday + 'T09:15:00Z',
-        ended_at: yesterday + 'T09:20:00Z',
-      }],
+      pause_ranges: [
+        {
+          started_at: yesterday + 'T09:15:00Z',
+          ended_at: yesterday + 'T09:20:00Z',
+        },
+      ],
     };
     const child = {
       session_ref: '019b0000-0000-7000-8000-000000000005',
@@ -1288,16 +1559,19 @@ describe('Activity Session recording editor', () => {
     };
     const fetcher = vi.fn((input: RequestInfo | URL) => {
       const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [{
-          schedule_ref: MAIN,
-          role_code: 'planned',
-          presentation_order: 1,
-          display_name: 'Lettura',
-        }],
-      });
+      if (path.endsWith('/children'))
+        return mockResponse({
+          parent_activity_ref: ACTIVITY,
+          session_capture_mode: 'record_and_live',
+          schedules: [
+            {
+              schedule_ref: MAIN,
+              role_code: 'planned',
+              presentation_order: 1,
+              display_name: 'Lettura',
+            },
+          ],
+        });
       if (path.endsWith('/sessions/editor')) return mockResponse([main, child]);
       throw new Error('Unexpected request: ' + path);
     });
@@ -1310,44 +1584,59 @@ describe('Activity Session recording editor', () => {
         onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
-    let parents = group.querySelectorAll<HTMLElement>('.timeline-session-editor__parent-interval');
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
+    let parents = group.querySelectorAll<HTMLElement>(
+      '.timeline-session-editor__parent-interval',
+    );
     expect(parents).toHaveLength(2);
     expect(parents[0]!.querySelectorAll('article.is-child')).toHaveLength(0);
     expect(parents[1]!.querySelectorAll('article.is-child')).toHaveLength(1);
     const firstMain = parents[0]!.querySelector<HTMLElement>(
       ':scope > .timeline-session-editor__interval-block',
     )!;
-    fireEvent.click(within(firstMain).getByRole('button', { name: 'Correggi' }));
-    fireEvent.click(within(firstMain).getByRole('button', { name: 'Rimuovi intervallo 1' }));
-    parents = group.querySelectorAll<HTMLElement>('.timeline-session-editor__parent-interval');
+    fireEvent.click(
+      within(firstMain).getByRole('button', { name: 'Correggi' }),
+    );
+    fireEvent.click(
+      within(firstMain).getByRole('button', { name: 'Rimuovi intervallo 1' }),
+    );
+    parents = group.querySelectorAll<HTMLElement>(
+      '.timeline-session-editor__parent-interval',
+    );
     expect(parents).toHaveLength(1);
     expect(parents[0]!.querySelectorAll('article.is-child')).toHaveLength(1);
     fireEvent.click(within(group).getByRole('button', { name: 'Annulla' }));
-    parents = group.querySelectorAll<HTMLElement>('.timeline-session-editor__parent-interval');
+    parents = group.querySelectorAll<HTMLElement>(
+      '.timeline-session-editor__parent-interval',
+    );
     expect(parents).toHaveLength(2);
     expect(parents[0]!.querySelectorAll('article.is-child')).toHaveLength(0);
     expect(parents[1]!.querySelectorAll('article.is-child')).toHaveLength(1);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-
   it('lets an unrecorded child be drafted while the main end clock is temporarily before its start', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const writes: unknown[] = [];
     const fetcher = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [{
-          schedule_ref: MAIN,
-          role_code: 'planned',
-          presentation_order: 1,
-          display_name: 'Lettura',
-        }],
-      });
+      if (path.endsWith('/children'))
+        return mockResponse({
+          parent_activity_ref: ACTIVITY,
+          session_capture_mode: 'record_and_live',
+          schedules: [
+            {
+              schedule_ref: MAIN,
+              role_code: 'planned',
+              presentation_order: 1,
+              display_name: 'Lettura',
+            },
+          ],
+        });
       if (path.endsWith('/sessions/editor')) return mockResponse([]);
       if (init?.method === 'POST') writes.push(init);
       throw new Error('Unexpected request: ' + path);
@@ -1361,12 +1650,17 @@ describe('Activity Session recording editor', () => {
         onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '08:50');
-    const parent = group.querySelector<HTMLElement>('.timeline-session-editor__parent-interval')!;
-    const add = within(parent).getByRole('button', { name: /Registra sessione/ });
+    const parent = group.querySelector<HTMLElement>(
+      '.timeline-session-editor__parent-interval',
+    )!;
+    const add = within(parent).getByRole('button', {
+      name: /Registra sessione/,
+    });
     expect(add).not.toHaveProperty('disabled', true);
     fireEvent.click(add);
     fireEvent.click(within(parent).getByRole('button', { name: 'Lettura' }));
@@ -1379,42 +1673,59 @@ describe('Activity Session recording editor', () => {
     expect(parent.querySelector('article.is-child')).toBe(child);
     setClock(child, 1, 'Inizio', yesterday, '09:05');
     setClock(child, 1, 'Fine', yesterday, '09:20');
-    expect(within(child).getByRole('textbox', {
-      name: 'Intervallo 1 · Fine: minuti',
-    })).toHaveProperty('value', '20');
+    expect(
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
+    ).toHaveProperty('value', '20');
     expect(writes).toHaveLength(0);
   });
 
-
   it('normalizes the confirmed second start to one minute after the previous end', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [],
-      });
-      if (path.endsWith('/sessions/editor')) return mockResponse([]);
-      throw new Error('Unexpected request: ' + path);
-    }));
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: [],
+          });
+        if (path.endsWith('/sessions/editor')) return mockResponse([]);
+        throw new Error('Unexpected request: ' + path);
+      }),
+    );
     render(
       <ActivitySessionRecordingEditor
-        activityRef={ACTIVITY} activityTitle="Test" timeZone="Etc/UTC" onClose={vi.fn()}
+        activityRef={ACTIVITY}
+        activityTitle="Test"
+        timeZone="Etc/UTC"
+        onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '09:15');
-    fireEvent.click(within(group).getByRole('button', { name: /Aggiungi intervallo/ }));
+    fireEvent.click(
+      within(group).getByRole('button', { name: /Aggiungi intervallo/ }),
+    );
     setClock(group, 2, 'Inizio', yesterday, '09:05');
-    expect(within(group).getByRole('textbox', {
-      name: 'Intervallo 2 · Inizio: minuti',
-    })).toHaveProperty('value', '05');
-    expect(within(group).getByRole('textbox', {
-      name: 'Intervallo 1 · Fine: minuti',
-    })).toHaveProperty('value', '15');
+    expect(
+      within(group).getByRole('textbox', {
+        name: 'Intervallo 2 · Inizio: minuti',
+      }),
+    ).toHaveProperty('value', '05');
+    expect(
+      within(group).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
+    ).toHaveProperty('value', '15');
     const startField = within(group).getByRole('textbox', {
       name: 'Intervallo 2 · Inizio: minuti',
     });
@@ -1423,47 +1734,66 @@ describe('Activity Session recording editor', () => {
       startField.blur();
     });
     await waitFor(() => {
-      expect(within(group).getByRole('textbox', {
-        name: 'Intervallo 2 · Inizio: minuti',
-      })).toHaveProperty('value', '16');
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 2 · Inizio: minuti',
+        }),
+      ).toHaveProperty('value', '16');
     });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('normalizes a named Session end to its parent maximum only after commit', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [{
-          schedule_ref: MAIN,
-          role_code: 'planned',
-          presentation_order: 1,
-          display_name: 'Lettura',
-        }],
-      });
-      if (path.endsWith('/sessions/editor')) return mockResponse([]);
-      throw new Error('Unexpected request: ' + path);
-    }));
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: [
+              {
+                schedule_ref: MAIN,
+                role_code: 'planned',
+                presentation_order: 1,
+                display_name: 'Lettura',
+              },
+            ],
+          });
+        if (path.endsWith('/sessions/editor')) return mockResponse([]);
+        throw new Error('Unexpected request: ' + path);
+      }),
+    );
     render(
       <ActivitySessionRecordingEditor
-        activityRef={ACTIVITY} activityTitle="Test" timeZone="Etc/UTC" onClose={vi.fn()}
+        activityRef={ACTIVITY}
+        activityTitle="Test"
+        timeZone="Etc/UTC"
+        onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '09:20');
-    fireEvent.click(within(group).getByRole('button', { name: /Registra sessione/ }));
+    fireEvent.click(
+      within(group).getByRole('button', { name: /Registra sessione/ }),
+    );
     fireEvent.click(within(group).getByRole('button', { name: 'Lettura' }));
-    const child = within(group).getByText('Lettura', { selector: 'h3' })
+    const child = within(group)
+      .getByText('Lettura', { selector: 'h3' })
       .closest<HTMLElement>('article')!;
     setClock(child, 1, 'Fine', yesterday, '09:40');
-    expect(within(child).getByRole('textbox', {
-      name: 'Intervallo 1 · Fine: minuti',
-    })).toHaveProperty('value', '40');
+    expect(
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
+    ).toHaveProperty('value', '40');
     const endField = within(child).getByRole('textbox', {
       name: 'Intervallo 1 · Fine: minuti',
     });
@@ -1472,47 +1802,66 @@ describe('Activity Session recording editor', () => {
       endField.blur();
     });
     await waitFor(() => {
-      expect(within(child).getByRole('textbox', {
-        name: 'Intervallo 1 · Fine: minuti',
-      })).toHaveProperty('value', '20');
+      expect(
+        within(child).getByRole('textbox', {
+          name: 'Intervallo 1 · Fine: minuti',
+        }),
+      ).toHaveProperty('value', '20');
     });
     expect(within(child).queryByText(/Inizio minimo|Fine massima/)).toBeNull();
   });
 
-
   it('normalizes three main intervals when edited from bottom to top', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      const path = fetchPath(input);
-      if (path.endsWith('/children')) return mockResponse({
-        parent_activity_ref: ACTIVITY,
-        session_capture_mode: 'record_and_live',
-        schedules: [],
-      });
-      if (path.endsWith('/sessions/editor')) return mockResponse([]);
-      throw new Error('Unexpected request: ' + path);
-    }));
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: [],
+          });
+        if (path.endsWith('/sessions/editor')) return mockResponse([]);
+        throw new Error('Unexpected request: ' + path);
+      }),
+    );
     render(
       <ActivitySessionRecordingEditor
-        activityRef={ACTIVITY} activityTitle="Test" timeZone="Etc/UTC" onClose={vi.fn()}
+        activityRef={ACTIVITY}
+        activityTitle="Test"
+        timeZone="Etc/UTC"
+        onClose={vi.fn()}
       />,
     );
-    const group = (await screen.findByText('Sessione attività'))
-      .closest<HTMLElement>('section.timeline-session-editor__group')!;
+    const group = (
+      await screen.findByText('Sessione attività')
+    ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '09:10');
-    fireEvent.click(within(group).getByRole('button', { name: /Aggiungi intervallo/ }));
+    fireEvent.click(
+      within(group).getByRole('button', { name: /Aggiungi intervallo/ }),
+    );
     setClock(group, 2, 'Fine', yesterday, '09:20');
-    fireEvent.click(within(group).getByRole('button', { name: /Aggiungi intervallo/ }));
-    expect(group.querySelectorAll('.timeline-session-editor__parent-interval')).toHaveLength(3);
+    fireEvent.click(
+      within(group).getByRole('button', { name: /Aggiungi intervallo/ }),
+    );
+    expect(
+      group.querySelectorAll('.timeline-session-editor__parent-interval'),
+    ).toHaveLength(3);
 
     // TimeControl schedules focus to the minute field after editing the hour.
     // Drain those tasks, then use real focus transitions rather than dispatching
     // a synthetic blur while document.activeElement still points inside it.
     await act(async () => {});
-    expect(within(group).getByRole('textbox', {
-      name: 'Intervallo 2 · Inizio: minuti',
-    })).toHaveProperty('value', '11');
+    expect(
+      within(group).getByRole('textbox', {
+        name: 'Intervallo 2 · Inizio: minuti',
+      }),
+    ).toHaveProperty('value', '11');
 
     const confirmClock = async (interval: number, edge: 'Inizio' | 'Fine') => {
       await act(async () => {});
@@ -1528,22 +1877,146 @@ describe('Activity Session recording editor', () => {
 
     setClock(group, 3, 'Inizio', yesterday, '09:18');
     await confirmClock(3, 'Inizio');
-    await waitFor(() => expect(within(group).getByRole('textbox', {
-      name: 'Intervallo 3 · Inizio: minuti',
-    })).toHaveProperty('value', '21'));
+    await waitFor(() =>
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 3 · Inizio: minuti',
+        }),
+      ).toHaveProperty('value', '21'),
+    );
 
     setClock(group, 2, 'Fine', yesterday, '09:30');
     await confirmClock(2, 'Fine');
-    await waitFor(() => expect(within(group).getByRole('textbox', {
-      name: 'Intervallo 2 · Fine: minuti',
-    })).toHaveProperty('value', '20'));
+    await waitFor(() =>
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 2 · Fine: minuti',
+        }),
+      ).toHaveProperty('value', '20'),
+    );
 
     setClock(group, 1, 'Fine', yesterday, '09:19');
     await confirmClock(1, 'Fine');
-    await waitFor(() => expect(within(group).getByRole('textbox', {
-      name: 'Intervallo 1 · Fine: minuti',
-    })).toHaveProperty('value', '10'));
+    await waitFor(() =>
+      expect(
+        within(group).getByRole('textbox', {
+          name: 'Intervallo 1 · Fine: minuti',
+        }),
+      ).toHaveProperty('value', '10'),
+    );
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('starts with an explicit main choice and dynamically removes assigned children from Non svolte', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: [
+              {
+                schedule_ref: MAIN,
+                role_code: 'planned',
+                display_name: 'Focus',
+                presentation_order: 0,
+              },
+            ],
+          });
+        if (path.endsWith('/sessions/editor')) return mockResponse([]);
+        throw new Error('Unexpected request: ' + path);
+      }),
+    );
+    render(
+      <ActivitySessionRecordingEditor
+        activityRef={ACTIVITY}
+        activityTitle="Test"
+        timeZone="Etc/UTC"
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByText('Sessione attività');
+    expect(
+      screen.queryByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Registra' }));
+    const notPerformed = screen.getByRole('region', {
+      name: 'Sessioni non svolte',
+    });
+    expect(within(notPerformed).getByText('Focus')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Registra sessione/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
+    expect(within(notPerformed).queryByText('Focus')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rimuovi Focus da intervallo 1' }),
+    );
+    expect(within(notPerformed).getByText('Focus')).toBeTruthy();
+  });
+  it.each([true, false])(
+    'saves an explicit non-performance without timing, main enabled=%s',
+    async (mainEnabled) => {
+      let marks: (string | null)[] = [];
+      let payload: {
+        commands: unknown[];
+        not_performed: (string | null)[];
+      } | null = null;
+      const closed = vi.fn();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const path = fetchPath(input);
+          if (path.endsWith('/children'))
+            return mockResponse({
+              parent_activity_ref: ACTIVITY,
+              session_capture_mode: mainEnabled
+                ? 'record_and_live'
+                : 'disabled',
+              not_performed: marks,
+              schedules: [
+                {
+                  schedule_ref: MAIN,
+                  role_code: 'planned',
+                  display_name: 'Focus',
+                  presentation_order: 0,
+                },
+              ],
+            });
+          if (path.endsWith('/sessions/editor')) return mockResponse([]);
+          if (path.endsWith('/auth/session'))
+            return mockResponse({ csrf_token: 'test' });
+          if (
+            path.endsWith('/sessions/editor/batch') &&
+            init?.method === 'POST'
+          ) {
+            payload = JSON.parse(String(init.body)) as typeof payload;
+            marks = mainEnabled ? [null, MAIN] : [MAIN];
+            return mockResponse([]);
+          }
+          throw new Error('Unexpected request: ' + path);
+        }),
+      );
+      render(
+        <ActivitySessionRecordingEditor
+          activityRef={ACTIVITY}
+          activityTitle="Test"
+          timeZone="Etc/UTC"
+          onClose={closed}
+        />,
+      );
+      await screen.findByText(mainEnabled ? 'Sessione attività' : 'Focus');
+      fireEvent.click(screen.getByRole('button', { name: 'Non svolta' }));
+      expect(screen.queryByRole('textbox', { name: /Inizio: ore/ })).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Salva registrazioni' }),
+      );
+      await waitFor(() => expect(closed).toHaveBeenCalledOnce());
+      expect(payload).toEqual({
+        commands: [],
+        not_performed: [mainEnabled ? null : MAIN],
+      });
+    },
+  );
 });

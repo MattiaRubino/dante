@@ -150,3 +150,22 @@ backend dopo entrambi i salvataggi. L'owner lo ha eseguito sullo stack reale
 con PostgreSQL migrato: **1 passato in 22,0 s** sul commit `9eefa40` e
 **1 passato in 20,9 s** dopo il riordino grafico del commit `e1e4d6c`.
 La revisione visiva manuale e il gate completo restano separati.
+
+## Esiti «Non svolta» — 9 dicembre 2026
+
+Per una Sessione principale mai registrata il pannello propone Registra / Non svolta.
+Registra apre gli stessi intervalli esistenti. Non svolta comprende a cascata tutte
+le Sessioni interne; non crea timing o Sessioni di durata zero. Non può sostituire
+esecuzioni già esistenti, comprese quelle ancora aperte. La card rimane nella
+collocazione pianificata e indica «Sessione attività: non svolta» senza Play.
+Con principale disabilitata ogni Sessione interna ha la propria scelta iniziale.
+Le esecuzioni già registrate conservano presentazione e correzione esistenti.
+
+Con principale in registrazione o già registrata, una sezione Non svolte separata,
+sotto l'intero gruppo, elenca le interne senza registrazione o bozza. Aggiungere una
+Sessione a un intervallo la toglie dalla sezione; rimuovere tutti i suoi intervalli
+la riporta lì. Salva registrazioni conferma anche gli esiti delle interne rimaste
+in quella sezione. Aprire il pannello o scegliere Registra non persiste niente.
+Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
+Le dichiarazioni già salvate sono terminali per i comandi live; una futura rettifica
+dell'esito richiede una decisione esplicita, senza cancellare fatti di esecuzione.

@@ -560,7 +560,8 @@ body:has(> .timeline-session-editor__backdrop)
   padding: 18px;
 }
 
-.timeline-session-editor__group.has-main > .timeline-session-editor__row-header {
+.timeline-session-editor__group.has-main
+  > .timeline-session-editor__row-header {
   padding-bottom: 14px;
   border-bottom: 1px solid #344b63;
 }
@@ -628,15 +629,18 @@ body:has(> .timeline-session-editor__backdrop)
   margin-top: 14px;
 }
 
-.timeline-session-editor__row.is-child .timeline-session-editor__interval-block +
-.timeline-session-editor__interval-block,
-.timeline-session-editor__group.has-main > .timeline-session-editor__parent-interval +
-.timeline-session-editor__parent-interval {
+.timeline-session-editor__row.is-child
+  .timeline-session-editor__interval-block
+  + .timeline-session-editor__interval-block,
+.timeline-session-editor__group.has-main
+  > .timeline-session-editor__parent-interval
+  + .timeline-session-editor__parent-interval {
   margin-top: 10px;
 }
 
 .timeline-session-editor__row.is-child .timeline-session-editor__add-interval,
-.timeline-session-editor__group.has-main > .timeline-session-editor__add-interval {
+.timeline-session-editor__group.has-main
+  > .timeline-session-editor__add-interval {
   margin-top: 12px;
 }
 
@@ -647,13 +651,15 @@ body:has(> .timeline-session-editor__backdrop)
 }
 
 .timeline-session-editor__group.has-main
-  .timeline-session-editor__parent-interval .timeline-session-editor__child-slot {
+  .timeline-session-editor__parent-interval
+  .timeline-session-editor__child-slot {
   margin-top: 12px;
   min-width: 0;
 }
 
 .timeline-session-editor__group.has-main
-  .timeline-session-editor__parent-interval .timeline-session-editor__child-slot:empty {
+  .timeline-session-editor__parent-interval
+  .timeline-session-editor__child-slot:empty {
   display: none;
 }
 
@@ -687,11 +693,30 @@ body:has(> .timeline-session-editor__backdrop)
   }
 
   .timeline-session-editor__group.has-main
-    .timeline-session-editor__parent-interval .timeline-session-editor__child-slot {
+    .timeline-session-editor__parent-interval
+    .timeline-session-editor__child-slot {
     padding-left: 7px;
   }
 
   .timeline-session-editor__group .timeline-session-editor__row.is-child {
     padding: 10px;
   }
+}
+
+.timeline-session-editor__choices {
+  display: flex;
+  gap: 8px;
+}
+.timeline-session-editor__not-performed {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid #31435c;
+  border-radius: 12px;
+  background: #111d30;
+}
+.timeline-session-editor__not-performed h3 {
+  margin: 0 0 12px;
+}
+.timeline-session-editor__not-performed p {
+  margin: 8px 0;
 }

@@ -71,10 +71,21 @@ function limitLabel(value: number, reference: number, zone: string): string {
     : clock.slice(0, 16).replace('T', ' ');
 }
 
-function noRoomAfterPrevious(index: number, maximum: number, previousEnd: number, zone: string): string {
-  return 'Per l’intervallo ' + (index + 1) +
-    ' servono 1 min di pausa e 1 min di durata: termina l’intervallo ' + index +
-    ' entro le ' + limitLabel(maximum - 2 * SESSION_MINUTE_MS, previousEnd, zone) + '.';
+function noRoomAfterPrevious(
+  index: number,
+  maximum: number,
+  previousEnd: number,
+  zone: string,
+): string {
+  return (
+    'Per l’intervallo ' +
+    (index + 1) +
+    ' servono 1 min di pausa e 1 min di durata: termina l’intervallo ' +
+    index +
+    ' entro le ' +
+    limitLabel(maximum - 2 * SESSION_MINUTE_MS, previousEnd, zone) +
+    '.'
+  );
 }
 
 function ambiguous(value: string, zone: string): boolean {
@@ -104,9 +115,7 @@ function choiceFor(value: string, zone: string): ClockChoice {
 
 function instant(value: string, zone: string, choice: ClockChoice): string {
   if (ambiguous(value, zone) && choice === 'reject')
-    throw new Error(
-      'Scegli prima/seconda ora.',
-    );
+    throw new Error('Scegli prima/seconda ora.');
   return Temporal.PlainDateTime.from(value)
     .toZonedDateTime(zone, { disambiguation: choice })
     .toInstant()
@@ -167,7 +176,8 @@ function IntervalFields({
   issue: Issue | null;
   onChange: (interval: ActiveInterval) => void;
   onRemove?: (() => void) | undefined;
-  onBoundaryCommit?: ((boundary: SessionBoundary) => string | undefined) | undefined;
+  onBoundaryCommit?:
+    ((boundary: SessionBoundary) => string | undefined) | undefined;
 }>) {
   const label = `Intervallo ${index + 1}`;
   const invalid = issue?.field === `interval-${index}`;
@@ -180,8 +190,11 @@ function IntervalFields({
       className="timeline-session-editor__interval"
       data-invalid={invalid || undefined}
       onClickCapture={(event) => {
-        if (!(event.target instanceof Element) ||
-          !event.target.closest('.temporal-create-date-picker__trigger')) return;
+        if (
+          !(event.target instanceof Element) ||
+          !event.target.closest('.temporal-create-date-picker__trigger')
+        )
+          return;
         const intervalRoot = event.currentTarget;
         window.requestAnimationFrame?.(() => {
           // The picker lives inside our fixed-height scrolling region.
@@ -337,13 +350,27 @@ function intervalFromMillis(
   };
 }
 
-function intervalUnconfigured(date: string, zone: string, earliest?: number): ActiveInterval {
-  const day = date || local(Temporal.Now.instant().toString(), zone).slice(0, 10);
+function intervalUnconfigured(
+  date: string,
+  zone: string,
+  earliest?: number,
+): ActiveInterval {
+  const day =
+    date || local(Temporal.Now.instant().toString(), zone).slice(0, 10);
   return {
     id: crypto.randomUUID(),
-    start: earliest === undefined ? day + 'T' : local(new Date(earliest).toISOString(), zone),
-    end: (earliest === undefined ? day : local(new Date(earliest).toISOString(), zone).slice(0, 10)) + 'T',
-    startChoice: earliest === undefined ? 'reject' : choiceFor(new Date(earliest).toISOString(), zone),
+    start:
+      earliest === undefined
+        ? day + 'T'
+        : local(new Date(earliest).toISOString(), zone),
+    end:
+      (earliest === undefined
+        ? day
+        : local(new Date(earliest).toISOString(), zone).slice(0, 10)) + 'T',
+    startChoice:
+      earliest === undefined
+        ? 'reject'
+        : choiceFor(new Date(earliest).toISOString(), zone),
     endChoice: 'reject',
   };
 }
@@ -357,7 +384,11 @@ function nextInterval(draft: Draft, zone: string): ActiveInterval {
       instant(last.end, zone, last.endChoice),
     ).epochMilliseconds;
     const earliest = previousEnd + SESSION_MINUTE_MS;
-    if (draft.intervals.some((item) => !item.start.slice(11, 16) || !item.end.slice(11, 16)))
+    if (
+      draft.intervals.some(
+        (item) => !item.start.slice(11, 16) || !item.end.slice(11, 16),
+      )
+    )
       return intervalUnconfigured(date, zone, earliest);
     const previousStart = Temporal.Instant.from(
       instant(last.start, zone, last.startChoice),
@@ -380,7 +411,12 @@ function SessionSegmentPreview({
   draft,
   zone,
 }: Readonly<{ draft: Draft; zone: string }>) {
-  if (draft.intervals.some((item) => !item.start.slice(11, 16) || !item.end.slice(11, 16))) return null;
+  if (
+    draft.intervals.some(
+      (item) => !item.start.slice(11, 16) || !item.end.slice(11, 16),
+    )
+  )
+    return null;
   let ranges: ResolvedInterval[];
   try {
     ranges = resolveIntervals(draft, zone);
@@ -463,7 +499,13 @@ function validateDraft(
   for (const [index, interval] of draft.intervals.entries()) {
     const field = `interval-${index}`;
     if (!interval.start.slice(11, 16) || !interval.end.slice(11, 16))
-      return { field, boundary: !interval.start.slice(11, 16) ? 'start' : 'end', message: !interval.start.slice(11, 16) ? 'Inizio mancante.' : 'Fine mancante.' };
+      return {
+        field,
+        boundary: !interval.start.slice(11, 16) ? 'start' : 'end',
+        message: !interval.start.slice(11, 16)
+          ? 'Inizio mancante.'
+          : 'Fine mancante.',
+      };
     try {
       const [resolved] = resolveIntervals({ intervals: [interval] }, zone);
       if (!resolved) throw new Error('Orario non valido.');
@@ -481,19 +523,32 @@ function validateDraft(
         return {
           field,
           boundary: 'end',
-          message: 'Fine massima: ' + local(
-            new Date(Math.floor(Temporal.Now.instant().epochMilliseconds / SESSION_MINUTE_MS) * SESSION_MINUTE_MS).toISOString(),
-            zone,
-          ).slice(11, 16),
+          message:
+            'Fine massima: ' +
+            local(
+              new Date(
+                Math.floor(
+                  Temporal.Now.instant().epochMilliseconds / SESSION_MINUTE_MS,
+                ) * SESSION_MINUTE_MS,
+              ).toISOString(),
+              zone,
+            ).slice(11, 16),
         };
-      if (ranges.length && resolved.start < ranges.at(-1)!.end + SESSION_MINUTE_MS)
+      if (
+        ranges.length &&
+        resolved.start < ranges.at(-1)!.end + SESSION_MINUTE_MS
+      )
         return {
           field,
           boundary: 'start',
-          message: 'Inizio minimo: ' + local(
-            new Date(ranges.at(-1)!.end + SESSION_MINUTE_MS).toISOString(),
-            zone,
-          ).slice(0, 16).replace('T', ' '),
+          message:
+            'Inizio minimo: ' +
+            local(
+              new Date(ranges.at(-1)!.end + SESSION_MINUTE_MS).toISOString(),
+              zone,
+            )
+              .slice(0, 16)
+              .replace('T', ' '),
         };
       if (resolved.end - resolved.start < SESSION_MINUTE_MS)
         return {
@@ -505,19 +560,26 @@ function validateDraft(
     } catch (reason) {
       return {
         field,
-        message: reason instanceof Error && reason.message.startsWith('Scegli')
-          ? reason.message
-          : 'Orario non valido.',
+        message:
+          reason instanceof Error && reason.message.startsWith('Scegli')
+            ? reason.message
+            : 'Orario non valido.',
       };
     }
   }
   const candidate = attemptFromRanges(ranges);
   if (row.plannedRef !== null && main?.ended_at) {
-    const slices = activeSlices(main.started_at, main.ended_at, main.pause_ranges);
+    const slices = activeSlices(
+      main.started_at,
+      main.ended_at,
+      main.pause_ranges,
+    );
     for (const [index, range] of ranges.entries()) {
-      if (!slices.some((parent) =>
-        range.start >= parent.start && range.end <= parent.end,
-      )) {
+      if (
+        !slices.some(
+          (parent) => range.start >= parent.start && range.end <= parent.end,
+        )
+      ) {
         return {
           field: 'interval-' + index,
           message: 'Fuori orario della principale.',
@@ -659,6 +721,7 @@ async function saveEditorGroup(
   updates: readonly { row: Row; draft: Draft }[],
   zone: string,
   operationId: string,
+  notPerformed: readonly (string | null)[] = [],
 ): Promise<Array<{ session_ref: string; timing_material_state_ref: string }>> {
   const auth = await webFetch('/api/v1/auth/session');
   if (!auth.ok) throw new Error('Sessione di accesso scaduta.');
@@ -681,7 +744,7 @@ async function saveEditorGroup(
         'Content-Type': 'application/json',
         'X-Dante-CSRF': session.csrf_token,
       },
-      body: JSON.stringify({ commands }),
+      body: JSON.stringify({ commands, not_performed: notPerformed }),
     },
   );
   if (!response.ok) {
@@ -733,11 +796,14 @@ export function ActivitySessionRecordingEditor({
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [pending, setPending] = useState<EditorPending>({});
   const pendingRef = useRef<EditorPending>({});
-  useEffect(() => { pendingRef.current = pending; }, [pending]);
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
   // The parent of an edited child slice is a UI identity, not something
   // recalculated on every keystroke from an incomplete clock value.
   const [assignments, setAssignments] = useState<Record<string, number[]>>({});
   const [issues, setIssues] = useState<EditorIssues>({});
+  const [notPerformed, setNotPerformed] = useState<string[]>([]);
   const [sessionMenu, setSessionMenu] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -786,23 +852,7 @@ export function ActivitySessionRecordingEditor({
         setStructure(configured);
         setMainEnabled(enabled);
         setAttempts(recorded);
-        const initial: EditorPending = {};
-        if (
-          enabled &&
-          !recorded.some((item) => item.planned_schedule_ref === null)
-        )
-          initial.main = draftFrom(null, timeZone);
-        if (!enabled) {
-          for (const planned of configured.rows) {
-            if (
-              !recorded.some(
-                (item) => item.planned_schedule_ref === planned.scheduleRef,
-              )
-            )
-              initial[planned.scheduleRef] = draftFrom(null, timeZone);
-          }
-        }
-        setPending(initial);
+        setPending({});
       })
       .catch((reason: unknown) => {
         if (active)
@@ -854,28 +904,141 @@ export function ActivitySessionRecordingEditor({
   // Preserve the index of every parent row even while its date/time is
   // temporarily invalid. safeRanges() intentionally rejects incomplete
   // drafts, but must never be used to decide which editor stays mounted.
-  const invalidParent: ResolvedInterval = { start: Number.NaN, end: Number.NaN };
+  const invalidParent: ResolvedInterval = {
+    start: Number.NaN,
+    end: Number.NaN,
+  };
   const parentRanges: ResolvedInterval[] =
     mainDraft?.intervals.map((interval) => {
       try {
-        return resolveIntervals({ intervals: [interval] }, timeZone)[0] ?? invalidParent;
+        return (
+          resolveIntervals({ intervals: [interval] }, timeZone)[0] ??
+          invalidParent
+        );
       } catch {
         return invalidParent;
       }
     }) ?? [];
   const validParent = (index: number): boolean => {
     const range = parentRanges[index];
-    return Boolean(range && Number.isFinite(range.start) &&
-      Number.isFinite(range.end) && range.end > range.start);
+    return Boolean(
+      range &&
+      Number.isFinite(range.start) &&
+      Number.isFinite(range.end) &&
+      range.end > range.start,
+    );
   };
   // A parent row can be temporarily invalid while its two clocks are edited.
   // Child drafting stays available; only Save needs a valid factual range.
-  const mainCanAcceptChildren = !mainEnabled || Boolean(mainDraft?.intervals.length);
-  const hasEdits = Object.keys(pending).length > 0;
+  const mainCanAcceptChildren =
+    !mainEnabled || Boolean(mainDraft?.intervals.length);
+  const savedNotPerformed = structure?.notPerformed ?? [];
+  const mainNotPerformed = Boolean(
+    mainRow &&
+    (notPerformed.includes(mainRow.key) || savedNotPerformed.includes(null)),
+  );
+  const unrecordedChildren = children.filter(
+    (row) => !row.attempt && !pending[row.key],
+  );
+  const dynamicNotPerformed =
+    mainEnabled && Boolean(mainDraft) && !mainNotPerformed;
+  const hasEdits =
+    Object.keys(pending).length > 0 ||
+    notPerformed.length > 0 ||
+    (dynamicNotPerformed &&
+      unrecordedChildren.some(
+        (row) => !savedNotPerformed.includes(row.plannedRef),
+      ));
+
+  function chooseNotPerformed(row: Row) {
+    setNotPerformed((current) => [...new Set([...current, row.key])]);
+    if (row.plannedRef === null) {
+      setPending({});
+      pendingRef.current = {};
+    }
+    operation.current = null;
+    setError('');
+  }
+
+  function renderChoice(row: Row) {
+    const marked =
+      mainNotPerformed ||
+      notPerformed.includes(row.key) ||
+      savedNotPerformed.includes(row.plannedRef);
+    const Tag = row.plannedRef === null ? 'section' : 'article';
+    return (
+      <Tag
+        className={
+          row.plannedRef === null
+            ? 'timeline-session-editor__group has-main'
+            : 'timeline-session-editor__row'
+        }
+        key={row.plannedRef === null ? undefined : row.key}
+      >
+        <div className="timeline-session-editor__row-header">
+          <h3>{row.name}</h3>
+          {marked ? (
+            <span>Non svolta</span>
+          ) : (
+            <div className="timeline-session-editor__choices">
+              <button
+                type="button"
+                onClick={() => changeDraft(row, draftFrom(null, timeZone))}
+              >
+                Registra
+              </button>
+              <button
+                type="button"
+                onClick={() => chooseNotPerformed(row)}
+                disabled={
+                  row.plannedRef === null &&
+                  children.some((child) => Boolean(child.attempt))
+                }
+              >
+                Non svolta
+              </button>
+            </div>
+          )}
+          {marked && notPerformed.includes(row.key) ? (
+            <button
+              type="button"
+              onClick={() =>
+                setNotPerformed((current) =>
+                  current.filter((key) => key !== row.key),
+                )
+              }
+            >
+              Annulla
+            </button>
+          ) : null}
+        </div>
+      </Tag>
+    );
+  }
+
+  function renderNotPerformed() {
+    if (!dynamicNotPerformed && !mainNotPerformed) return null;
+    const remaining = mainNotPerformed ? children : unrecordedChildren;
+    return (
+      <section
+        role="region"
+        className="timeline-session-editor__not-performed"
+        aria-label="Sessioni non svolte"
+      >
+        <h3>Non svolte</h3>
+        {remaining.length ? (
+          remaining.map((row) => <p key={row.key}>{row.name}</p>)
+        ) : (
+          <p>Nessuna Sessione non svolta.</p>
+        )}
+      </section>
+    );
+  }
 
   function changeDraft(row: Row, updated: Draft) {
     if (saving) return;
-    if (JSON.stringify(pendingRef.current[row.key]) === JSON.stringify(updated)) return;
+    if (JSON.stringify(pendingRef.current[row.key]) === JSON.stringify(updated))
+      return;
     // Do not snap edited start/end values to a parent's boundary here.
     // TimeControl commits hours/minutes separately; changing a parent or
     // child clock may briefly invert or overlap ranges. Both inputs must
@@ -899,7 +1062,8 @@ export function ActivitySessionRecordingEditor({
         const index = parentRanges.findIndex(
           (parent, position) =>
             validParent(position) &&
-            resolved.start >= parent.start && resolved.start < parent.end,
+            resolved.start >= parent.start &&
+            resolved.start < parent.end,
         );
         if (index >= 0) return index;
       }
@@ -910,8 +1074,10 @@ export function ActivitySessionRecordingEditor({
   }
 
   function ownersFor(row: Row, draft: Draft): number[] {
-    return assignments[row.key] ??
-      draft.intervals.map((interval) => inferParent(interval));
+    return (
+      assignments[row.key] ??
+      draft.intervals.map((interval) => inferParent(interval))
+    );
   }
 
   function bindChildOwners(row: Row, draft: Draft) {
@@ -936,7 +1102,9 @@ export function ActivitySessionRecordingEditor({
           if (next[child.key]) continue;
           const childExisting = childDraft(child);
           if (!childExisting) continue;
-          next[child.key] = childExisting.intervals.map((interval) => inferParent(interval));
+          next[child.key] = childExisting.intervals.map((interval) =>
+            inferParent(interval),
+          );
         }
         return next;
       });
@@ -952,7 +1120,10 @@ export function ActivitySessionRecordingEditor({
     if (row.plannedRef === null && mainEnabled && row.attempt.ended_at) {
       // Removing a main slice remaps child UI owners. Undoing that
       // correction must also restore the original parent mapping.
-      const original = resolveIntervals(draftFrom(row.attempt, timeZone), timeZone);
+      const original = resolveIntervals(
+        draftFrom(row.attempt, timeZone),
+        timeZone,
+      );
       setAssignments((current) => {
         const next = { ...current };
         for (const child of children) {
@@ -960,10 +1131,14 @@ export function ActivitySessionRecordingEditor({
           if (!draft) continue;
           next[child.key] = draft.intervals.map((interval, intervalIndex) => {
             try {
-              const range = resolveIntervals({ intervals: [interval] }, timeZone)[0];
+              const range = resolveIntervals(
+                { intervals: [interval] },
+                timeZone,
+              )[0];
               if (range) {
                 const index = original.findIndex(
-                  (parent) => range.start >= parent.start && range.start < parent.end,
+                  (parent) =>
+                    range.start >= parent.start && range.start < parent.end,
                 );
                 if (index >= 0) return index;
               }
@@ -1038,7 +1213,8 @@ export function ActivitySessionRecordingEditor({
   function assignChild(row: Row, parentIndex: number) {
     const added = intervalWithinParent(parentIndex);
     if (!mainCanAcceptChildren || !added) return;
-    const existing = pending[row.key] ??
+    const existing =
+      pending[row.key] ??
       (row.attempt?.ended_at ? draftFrom(row.attempt, timeZone) : null);
     if ((existing?.intervals.length ?? 0) >= 100) {
       setError('Sono ammessi al massimo 100 intervalli per Sessione.');
@@ -1052,7 +1228,9 @@ export function ActivitySessionRecordingEditor({
     const existing = pending[row.key];
     if (!existing || row.attempt) return;
     const owners = ownersFor(row, existing);
-    const intervals = existing.intervals.filter((_, index) => owners[index] !== parentIndex);
+    const intervals = existing.intervals.filter(
+      (_, index) => owners[index] !== parentIndex,
+    );
     if (!intervals.length) {
       unassignChild(row);
       return;
@@ -1099,7 +1277,11 @@ export function ActivitySessionRecordingEditor({
     const existing = pendingRef.current[row.key] ?? pending[row.key];
     if (!existing || existing.intervals.length >= 100) return;
     try {
-      if (parentIndex === undefined || row.plannedRef === null || !mainEnabled) {
+      if (
+        parentIndex === undefined ||
+        row.plannedRef === null ||
+        !mainEnabled
+      ) {
         changeDraft(row, {
           intervals: [...existing.intervals, nextInterval(existing, timeZone)],
         });
@@ -1107,25 +1289,44 @@ export function ActivitySessionRecordingEditor({
       }
       const parent = parentSlice(parentIndex);
       if (!parent) {
-        const date = mainDraft?.intervals[parentIndex]?.start.slice(0, 10) ?? '';
-        insertChildInterval(row, existing, parentIndex, intervalUnconfigured(date, timeZone));
+        const date =
+          mainDraft?.intervals[parentIndex]?.start.slice(0, 10) ?? '';
+        insertChildInterval(
+          row,
+          existing,
+          parentIndex,
+          intervalUnconfigured(date, timeZone),
+        );
         return;
       }
       const owners = ownersFor(row, existing);
-      const date = local(new Date(parent.start).toISOString(), timeZone).slice(0, 10);
-      const assigned = existing.intervals.filter((_, index) => owners[index] === parentIndex);
+      const date = local(new Date(parent.start).toISOString(), timeZone).slice(
+        0,
+        10,
+      );
+      const assigned = existing.intervals.filter(
+        (_, index) => owners[index] === parentIndex,
+      );
       const used = assigned.map(parseSlice);
       if (used.some((slice) => !slice || slice.end <= slice.start)) {
         const last = assigned.at(-1);
         let earliest: number | undefined;
         try {
-          if (last) earliest = Math.max(parent.start, Temporal.Instant.from(
-            instant(last.end, timeZone, last.endChoice),
-          ).epochMilliseconds + SESSION_MINUTE_MS);
+          if (last)
+            earliest = Math.max(
+              parent.start,
+              Temporal.Instant.from(instant(last.end, timeZone, last.endChoice))
+                .epochMilliseconds + SESSION_MINUTE_MS,
+            );
         } catch {
           // No known previous end: do not invent a start.
         }
-        insertChildInterval(row, existing, parentIndex, intervalUnconfigured(date, timeZone, earliest));
+        insertChildInterval(
+          row,
+          existing,
+          parentIndex,
+          intervalUnconfigured(date, timeZone, earliest),
+        );
         return;
       }
       const lastEnd = used.length
@@ -1161,11 +1362,15 @@ export function ActivitySessionRecordingEditor({
         for (const child of children) {
           const draft = childDraft(child);
           if (!draft) continue;
-          const original = current[child.key] ??
+          const original =
+            current[child.key] ??
             draft.intervals.map((item) => inferParent(item));
           next[child.key] = original.map((owner) =>
-            owner > index ? owner - 1 :
-            owner === index ? Math.min(index, existing.intervals.length - 2) : owner,
+            owner > index
+              ? owner - 1
+              : owner === index
+                ? Math.min(index, existing.intervals.length - 2)
+                : owner,
           );
         }
         return next;
@@ -1182,13 +1387,16 @@ export function ActivitySessionRecordingEditor({
     });
   }
 
-
   function parseSlice(item: ActiveInterval | undefined): SessionSpan | null {
     if (!item || !item.start || !item.end) return null;
     try {
       const slice = resolveIntervals({ intervals: [item] }, timeZone)[0];
-      return slice && Number.isFinite(slice.start) && Number.isFinite(slice.end) && slice.end > slice.start
-        ? slice : null;
+      return slice &&
+        Number.isFinite(slice.start) &&
+        Number.isFinite(slice.end) &&
+        slice.end > slice.start
+        ? slice
+        : null;
     } catch {
       return null;
     }
@@ -1196,9 +1404,10 @@ export function ActivitySessionRecordingEditor({
 
   function parentSlice(parentIndex?: number): SessionSpan | null {
     if (!mainEnabled || parentIndex === undefined) return null;
-    const mainItem = mainRow && pendingRef.current[mainRow.key]
-      ? pendingRef.current[mainRow.key]?.intervals[parentIndex]
-      : mainDraft?.intervals[parentIndex];
+    const mainItem =
+      mainRow && pendingRef.current[mainRow.key]
+        ? pendingRef.current[mainRow.key]?.intervals[parentIndex]
+        : mainDraft?.intervals[parentIndex];
     const span = parseSlice(mainItem);
     return span && span.end > span.start ? span : null;
   }
@@ -1208,15 +1417,23 @@ export function ActivitySessionRecordingEditor({
   }
 
   function commitBoundary(
-    row: Row, index: number, boundary: SessionBoundary, parentIndex?: number,
+    row: Row,
+    index: number,
+    boundary: SessionBoundary,
+    parentIndex?: number,
   ) {
     const draft = pendingRef.current[row.key];
     const interval = draft?.intervals[index];
     if (!draft || !interval) return;
     const valueOf = (edge: SessionBoundary): number | null => {
       try {
-        return Temporal.Instant.from(instant(interval[edge], timeZone,
-          edge === 'start' ? interval.startChoice : interval.endChoice)).epochMilliseconds;
+        return Temporal.Instant.from(
+          instant(
+            interval[edge],
+            timeZone,
+            edge === 'start' ? interval.startChoice : interval.endChoice,
+          ),
+        ).epochMilliseconds;
       } catch {
         return null;
       }
@@ -1227,34 +1444,60 @@ export function ActivitySessionRecordingEditor({
     const following = parseSlice(draft.intervals[index + 1]);
     const parent = row.plannedRef === null ? null : parentSlice(parentIndex);
     const slot = sessionSlot({
-      previous, next: following, parent, now: Temporal.Now.instant().epochMilliseconds,
+      previous,
+      next: following,
+      parent,
+      now: Temporal.Now.instant().epochMilliseconds,
     });
     const opposite = valueOf(boundary === 'start' ? 'end' : 'start');
-    const outer = boundary === 'start'
-      ? { min: slot.min, max: slot.max - SESSION_MINUTE_MS }
-      : { min: slot.min + SESSION_MINUTE_MS, max: slot.max };
-    const inner = boundary === 'start'
-      ? { ...outer, max: Math.min(outer.max, opposite === null ? outer.max : opposite - SESSION_MINUTE_MS) }
-      : { ...outer, min: Math.max(outer.min, opposite === null ? outer.min : opposite + SESSION_MINUTE_MS) };
+    const outer =
+      boundary === 'start'
+        ? { min: slot.min, max: slot.max - SESSION_MINUTE_MS }
+        : { min: slot.min + SESSION_MINUTE_MS, max: slot.max };
+    const inner =
+      boundary === 'start'
+        ? {
+            ...outer,
+            max: Math.min(
+              outer.max,
+              opposite === null ? outer.max : opposite - SESSION_MINUTE_MS,
+            ),
+          }
+        : {
+            ...outer,
+            min: Math.max(
+              outer.min,
+              opposite === null ? outer.min : opposite + SESSION_MINUTE_MS,
+            ),
+          };
 
     // Absolute limits are independent of whether the other clock is valid.
     // A future end must never survive merely because Start cannot yet fit.
     const feasible = slot.min + SESSION_MINUTE_MS <= slot.max;
-    const bounds = inner.min <= inner.max ? inner : outer.min <= outer.max ? outer : null;
+    const bounds =
+      inner.min <= inner.max ? inner : outer.min <= outer.max ? outer : null;
     // When the current/parent cap leaves no minute for this interval, keep
     // the end unconfigured while the user adjusts the neighboring ranges.
-    const endHasNoRoom = boundary === 'end' && opposite !== null &&
+    const endHasNoRoom =
+      boundary === 'end' &&
+      opposite !== null &&
       slot.max < opposite + SESSION_MINUTE_MS;
     // A spinner step may cross the opposite clock while the user moves the
     // entire range. Keep that intermediate value and let the next field be
     // edited; Save still rejects an inverted or too-short factual interval.
-    const crossingOpposite = !endHasNoRoom && opposite !== null &&
+    const crossingOpposite =
+      !endHasNoRoom &&
+      opposite !== null &&
       (boundary === 'start'
         ? value > opposite - SESSION_MINUTE_MS
         : value < opposite + SESSION_MINUTE_MS);
-    const adjusted = crossingOpposite ? value : bounds
-      ? normalizeSessionBoundary(value, bounds)!
-      : boundary === 'end' ? Math.min(value, slot.max) : value;
+    const adjusted = crossingOpposite
+      ? value
+      : bounds
+        ? normalizeSessionBoundary(value, bounds)!
+        : boundary === 'end'
+          ? Math.min(value, slot.max)
+          : value;
     if (endHasNoRoom) {
       updateInterval(row, index, {
         ...interval,
@@ -1266,28 +1509,55 @@ export function ActivitySessionRecordingEditor({
       updateInterval(row, index, {
         ...interval,
         [boundary]: local(iso, timeZone),
-        [boundary === 'start' ? 'startChoice' : 'endChoice']: choiceFor(iso, timeZone),
+        [boundary === 'start' ? 'startChoice' : 'endChoice']: choiceFor(
+          iso,
+          timeZone,
+        ),
       });
     }
     const start = boundary === 'start' ? adjusted : opposite;
-    const end = boundary === 'end' ? (endHasNoRoom ? null : adjusted) : opposite;
+    const end =
+      boundary === 'end' ? (endHasNoRoom ? null : adjusted) : opposite;
     let issue: Issue | null = null;
     if (!feasible) {
-      const message = previous && previous.end + SESSION_MINUTE_MS >= (parent?.start ?? Number.NEGATIVE_INFINITY)
-        ? noRoomAfterPrevious(index, slot.max, previous.end, timeZone)
-        : 'Spazio insufficiente: fine max ' + clockLabel(slot.max, value) + '.';
+      const message =
+        previous &&
+        previous.end + SESSION_MINUTE_MS >=
+          (parent?.start ?? Number.NEGATIVE_INFINITY)
+          ? noRoomAfterPrevious(index, slot.max, previous.end, timeZone)
+          : 'Spazio insufficiente: fine max ' +
+            clockLabel(slot.max, value) +
+            '.';
       issue = { field: 'interval-' + index, boundary: 'start', message };
     } else if (crossingOpposite) {
-      issue = { field: 'interval-' + index, boundary, message: 'Durata minima: 1 min.' };
+      issue = {
+        field: 'interval-' + index,
+        boundary,
+        message: 'Durata minima: 1 min.',
+      };
     } else if (start !== null && end !== null) {
       if (start < slot.min || start > slot.max - SESSION_MINUTE_MS) {
-        issue = { field: 'interval-' + index, boundary: 'start', message:
-          start < slot.min ? 'Inizio minimo: ' + clockLabel(slot.min, start) :
-          'Inizio massimo: ' + clockLabel(slot.max - SESSION_MINUTE_MS, start) };
+        issue = {
+          field: 'interval-' + index,
+          boundary: 'start',
+          message:
+            start < slot.min
+              ? 'Inizio minimo: ' + clockLabel(slot.min, start)
+              : 'Inizio massimo: ' +
+                clockLabel(slot.max - SESSION_MINUTE_MS, start),
+        };
       } else if (end > slot.max) {
-        issue = { field: 'interval-' + index, boundary: 'end', message: 'Fine massima: ' + clockLabel(slot.max, end) };
+        issue = {
+          field: 'interval-' + index,
+          boundary: 'end',
+          message: 'Fine massima: ' + clockLabel(slot.max, end),
+        };
       } else if (end < start + SESSION_MINUTE_MS) {
-        issue = { field: 'interval-' + index, boundary: 'end', message: 'Fine minima: ' + clockLabel(start + SESSION_MINUTE_MS, end) };
+        issue = {
+          field: 'interval-' + index,
+          boundary: 'end',
+          message: 'Fine minima: ' + clockLabel(start + SESSION_MINUTE_MS, end),
+        };
       }
     }
     setIssues((old) => {
@@ -1297,7 +1567,9 @@ export function ActivitySessionRecordingEditor({
       delete next[row.key];
       return next;
     });
-    return endHasNoRoom ? '' : local(new Date(adjusted).toISOString(), timeZone).slice(11, 16);
+    return endHasNoRoom
+      ? ''
+      : local(new Date(adjusted).toISOString(), timeZone).slice(11, 16);
   }
 
   function renderRange(
@@ -1311,31 +1583,41 @@ export function ActivitySessionRecordingEditor({
     let outsideParent = false;
     let parentIssue: Issue | null = null;
     if (
-      !readonly && row.plannedRef !== null && mainEnabled &&
-      parentIndex !== undefined && validParent(parentIndex)
+      !readonly &&
+      row.plannedRef !== null &&
+      mainEnabled &&
+      parentIndex !== undefined &&
+      validParent(parentIndex)
     ) {
       try {
         const actual = resolveIntervals({ intervals: [interval] }, timeZone)[0];
         const parent = parentRanges[parentIndex]!;
-        outsideParent = Boolean(actual &&
-          (actual.start < parent.start || actual.end > parent.end));
+        outsideParent = Boolean(
+          actual && (actual.start < parent.start || actual.end > parent.end),
+        );
         if (outsideParent && actual) {
           const isEarly = actual.start < parent.start;
           const bound = isEarly ? parent.start : parent.end;
           const date = local(new Date(bound).toISOString(), timeZone);
-          const relative = date.slice(0, 10) === interval[isEarly ? 'start' : 'end'].slice(0, 10);
+          const relative =
+            date.slice(0, 10) ===
+            interval[isEarly ? 'start' : 'end'].slice(0, 10);
           parentIssue = {
             field: 'interval-' + index,
             boundary: isEarly ? 'start' : 'end',
-            message: (isEarly ? 'Inizio minimo: ' : 'Fine massima: ') +
-              (relative ? date.slice(11, 16) : date.slice(0, 16).replace('T', ' ')),
+            message:
+              (isEarly ? 'Inizio minimo: ' : 'Fine massima: ') +
+              (relative
+                ? date.slice(11, 16)
+                : date.slice(0, 16).replace('T', ' ')),
           };
         }
       } catch {
         // An incomplete local-time value is validated when saved.
       }
     }
-    const localIssue = issue?.field === 'interval-' + index ? issue : parentIssue;
+    const localIssue =
+      issue?.field === 'interval-' + index ? issue : parentIssue;
     return (
       <div
         key={interval.id ?? index}
@@ -1364,7 +1646,9 @@ export function ActivitySessionRecordingEditor({
             fieldPath={'session-recording.' + row.key}
             issue={localIssue}
             onChange={(updated) => updateInterval(row, index, updated)}
-            onBoundaryCommit={(boundary) => commitBoundary(row, index, boundary, parentIndex)}
+            onBoundaryCommit={(boundary) =>
+              commitBoundary(row, index, boundary, parentIndex)
+            }
             onRemove={
               pending[row.key]?.intervals.length &&
               pending[row.key]!.intervals.length > 1
@@ -1374,7 +1658,10 @@ export function ActivitySessionRecordingEditor({
           />
         )}
         {localIssue ? (
-          <p className="timeline-session-editor__error" role={issue === localIssue ? 'alert' : 'status'}>
+          <p
+            className="timeline-session-editor__error"
+            role={issue === localIssue ? 'alert' : 'status'}
+          >
             {localIssue.message}
           </p>
         ) : null}
@@ -1390,7 +1677,9 @@ export function ActivitySessionRecordingEditor({
   }
 
   function parentOfChildInterval(
-    row: Row, interval: ActiveInterval, intervalIndex: number,
+    row: Row,
+    interval: ActiveInterval,
+    intervalIndex: number,
   ): number {
     const fixed = assignments[row.key]?.[intervalIndex];
     if (fixed !== undefined) {
@@ -1410,7 +1699,9 @@ export function ActivitySessionRecordingEditor({
       return within === parentIndex ? [0] : [];
     }
     return draft.intervals.flatMap((interval, index) =>
-      parentOfChildInterval(row, interval, index) === parentIndex ? [index] : [],
+      parentOfChildInterval(row, interval, index) === parentIndex
+        ? [index]
+        : [],
     );
   }
 
@@ -1438,7 +1729,11 @@ export function ActivitySessionRecordingEditor({
           <div>
             <h3>{row.name}</h3>
           </div>
-          {row.attempt?.ended_at && draft ? (
+          {!row.attempt && draft && !mainEnabled ? (
+            <button type="button" onClick={() => unassignChild(row)}>
+              Annulla
+            </button>
+          ) : row.attempt?.ended_at && draft ? (
             <button type="button" onClick={() => cancelCorrection(row)}>
               Annulla
             </button>
@@ -1496,6 +1791,7 @@ export function ActivitySessionRecordingEditor({
     );
     const available = children.filter(
       (row) =>
+        !savedNotPerformed.includes(row.plannedRef) &&
         (!row.attempt || row.attempt.ended_at) &&
         childIndicesForParent(row, index).length === 0,
     );
@@ -1543,6 +1839,7 @@ export function ActivitySessionRecordingEditor({
     // This callback runs on click; renderMain only creates the button.
     // eslint-disable-next-line react-hooks/refs
     const cancelMain = () => cancelCorrection(mainRow);
+    if (!mainRow.attempt && !pending[mainRow.key]) return renderChoice(mainRow);
     const editing = pending[mainRow.key];
     const display =
       editing ??
@@ -1554,7 +1851,21 @@ export function ActivitySessionRecordingEditor({
       <section className="timeline-session-editor__group has-main">
         <div className="timeline-session-editor__row-header">
           <h3>Sessione attività</h3>
-          {editing && mainRow.attempt?.ended_at ? (
+          {editing && !mainRow.attempt ? (
+            <button
+              type="button"
+              onClick={() => {
+                pendingRef.current = {};
+                setPending({});
+                setAssignments({});
+                setIssues({});
+                setError('');
+                operation.current = null;
+              }}
+            >
+              Annulla
+            </button>
+          ) : editing && mainRow.attempt?.ended_at ? (
             <button type="button" onClick={cancelMain}>
               Annulla
             </button>
@@ -1599,6 +1910,23 @@ export function ActivitySessionRecordingEditor({
 
   async function commitAll() {
     if (saving || !hasEdits) return;
+    const notPerformedRefs =
+      mainNotPerformed && !savedNotPerformed.includes(null)
+        ? [null]
+        : [
+            ...new Set([
+              ...allRows
+                .filter((row) => notPerformed.includes(row.key))
+                .map((row) => row.plannedRef),
+              ...(dynamicNotPerformed
+                ? unrecordedChildren
+                    .filter(
+                      (row) => !savedNotPerformed.includes(row.plannedRef),
+                    )
+                    .map((row) => row.plannedRef)
+                : []),
+            ]),
+          ];
     const drafts = pendingRef.current;
     const changes = allRows
       .filter((row) => Boolean(drafts[row.key]))
@@ -1637,7 +1965,11 @@ export function ActivitySessionRecordingEditor({
       if (issue) errors[row.key] = issue;
     }
     if (mainEnabled && mainRow && main) {
-      const bounds = activeSlices(main.started_at, main.ended_at!, main.pause_ranges);
+      const bounds = activeSlices(
+        main.started_at,
+        main.ended_at!,
+        main.pause_ranges,
+      );
       for (const row of children) {
         const draft = drafts[row.key];
         if (!draft || errors[row.key]) continue;
@@ -1645,8 +1977,12 @@ export function ActivitySessionRecordingEditor({
         for (const [index, interval] of draft.intervals.entries()) {
           const resolved = parseSlice(interval);
           const parent = bounds[owners[index] ?? 0];
-          if (!resolved || !parent ||
-            resolved.start < parent.start || resolved.end > parent.end) {
+          if (
+            !resolved ||
+            !parent ||
+            resolved.start < parent.start ||
+            resolved.end > parent.end
+          ) {
             errors[row.key] = {
               field: 'interval-' + index,
               message: 'Fuori dall’intervallo padre.',
@@ -1670,8 +2006,14 @@ export function ActivitySessionRecordingEditor({
         changes,
         timeZone,
         operation.current,
+        notPerformedRefs,
       );
       const { configured, enabled, recorded } = await reload(false);
+      if (
+        notPerformedRefs.some((ref) => !configured.notPerformed?.includes(ref))
+      ) {
+        throw new Error('Esito non confermato dalla rilettura. Riprova.');
+      }
       if (
         receipts.some(
           (receipt) =>
@@ -1691,6 +2033,7 @@ export function ActivitySessionRecordingEditor({
       setMainEnabled(enabled);
       setAttempts(recorded);
       setPending({});
+      setNotPerformed([]);
       setIssues({});
       setAssignments({});
       setSessionMenu(null);
@@ -1772,9 +2115,14 @@ export function ActivitySessionRecordingEditor({
             {!loading && mainRow ? renderMain() : null}
             {!loading && !mainRow ? (
               <div className="timeline-session-editor__independent">
-                {children.map((row) => renderChild(row))}
+                {children.map((row) =>
+                  row.attempt || pending[row.key]
+                    ? renderChild(row)
+                    : renderChoice(row),
+                )}
               </div>
             ) : null}
+            {!loading ? renderNotPerformed() : null}
           </div>
         </div>
         {hasEdits || error ? (

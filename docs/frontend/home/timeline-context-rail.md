@@ -48,3 +48,14 @@ Il click sulla card Cronologia invia l'item canonico e il pulsante di origine al
 - I test Web mirati di `context-rail.test.tsx` verificano ricerca oltre la prima pagina, refresh, spostamento nel futuro e apertura dell'Inspector; il typecheck Web/API e i test OpenAPI sono passati nel workspace sul candidato precedente. Browser reale, prestazioni con molto storico e gate completo non sono ancora dichiarati PASS su `0466c02`.
 
 **Implementazione:** `apps/web/src/features/home/ui/timeline/timeline-quick-capture.tsx`, `timeline-draft-vault.tsx`, `timeline-session-panel.tsx`; `apps/web/src/features/home/ui/context-rail/context-rail.tsx`, `past-work.ts`; `apps/backend/src/dante/modules/temporal/resolution_queue_api.py`. I contratti di dominio pertinenti sono [Schedule](../../domain/concepts/schedule.md), [Sessioni operative](../../domain/decisions/activity-session-operational-lifecycle-v2.md) e [Draft Vault](../../domain/concepts/draft-vault.md).
+
+### Sessioni mai avviate: regole mantenute e chiusura esplicita
+
+La comparsa continua a derivare dalla proiezione corrente: tutti gli intervalli
+Activity devono essere terminati; senza intervalli espliciti si usa l'envelope.
+Una principale aperta, anche in pausa, sospende queste segnalazioni. Dopo la sua
+conclusione restano candidabili solo le interne senza tentativi. Nessuna scadenza
+crea da sola un fatto di mancata esecuzione. Un esito Non svolta salvato esclude
+solo la relativa segnalazione session_unstarted; non chiude Objective o Reality.
+Il collegamento diretto e la conferma rapida dal pannello destro restano lavoro
+successivo alla registrazione degli esiti, come concordato nella discussione.

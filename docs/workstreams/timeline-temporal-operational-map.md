@@ -1,5 +1,27 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-09 — Scelta Registra / Non svolta e sezione dinamica (candidate)
+
+Esito persistente indipendente da una Sessione reale, migrazione 193; principale
+con cascata, scelta per interne indipendenti, sezione dinamica sotto il gruppo.
+Scrittura atomica con le registrazioni, lettura owner scoped e blocco di nuove
+esecuzioni incompatibili. Queue e desk escludono gli esiti espliciti conservando
+le regole di ammissione; card e dettaglio indicano Non svolta.
+Verifica sul worktree modificato basato su `1b16aeb729abf40436395a994870d0ffee0a4330`:
+- PASS: Web `tsc --noEmit -p apps/web/tsconfig.json`; ESLint dei componenti modificati.
+- PASS: Vitest dei file `activity-session-recording-editor.test.tsx`,
+  `activity-session-card-controls.test.tsx`, `activity-planned-sessions-card-detail.test.tsx`: 40/40.
+- PASS: Ruff 0.16.2 sui file Python modificati, naming/registro test, schema delle nuove
+  voci Dictionary e conteggi standalone; parser SQL/PLpgSQL pglast sulla migrazione.
+- NOT_RUN: migrazione e regressioni PostgreSQL, Chromium reale, rigenerazione OpenAPI/Orval
+  e gate completo owner. `uv run --locked` bloccato qui da uv 0.13.13 vs 0.12.5 richiesto;
+  Python di sistema 3.12, progetto 3.14. Parsing SQL non equivale a migrazione eseguita.
+- Check aggiuntivo dell'intera directory Temporal: FAIL preesistente RET504 in
+  `draft_vault_api.py:328`, fuori dai file modificati. Nessun PASS globale.
+
+La verifica reale va eseguita dopo aggiornamento DB a 193 e rigenerazione client
+con il toolchain dell'owner. Pubblicazione sul branch richiesta dall’owner tramite connettore GitHub.
+
 ## 2026-12-09 — Spostamento degli orari con le frecce (candidate; verifica locale parziale)
 
 Nel pannello Registrazioni delle Sessioni, confermare una freccia che porta

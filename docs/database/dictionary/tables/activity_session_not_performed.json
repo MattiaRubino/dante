@@ -1,0 +1,225 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.activity_session_not_performed",
+    "type": "table",
+    "schema": "dante",
+    "name": "activity_session_not_performed",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Explicit owner-confirmed absence of execution for the Activity Session or a configured named Session.",
+  "classification": {
+    "persistence_role": "session_control",
+    "canonicality": "control",
+    "family": "session"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/domain/concepts/session.md",
+      "docs/domain/decisions/activity-session-operational-lifecycle-v2.md"
+    ],
+    "domain_concepts": [
+      "Session"
+    ],
+    "logical_families": [
+      "Session"
+    ],
+    "reference_families": [
+      "NativeRef",
+      "MaterialStateRef"
+    ],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "SESSION-RECORDING-EDITOR",
+    "alembic_revision": "20261209_193",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.session",
+      "symbol": "ActivitySessionNotPerformedRow"
+    },
+    "runtime_acl_stage": "B14-U6-MANUAL"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "activity_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Owning Activity.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped declaration."
+      },
+      {
+        "name": "target_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Activity ref for the main, otherwise named Schedule ref.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped declaration."
+      },
+      {
+        "name": "planned_schedule_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Null for the main; named planned part otherwise.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped declaration."
+      },
+      {
+        "name": "recorded_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "server",
+          "expression": "clock_timestamp()"
+        },
+        "meaning": "Time of explicit non-performance declaration.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped declaration."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_activity_session_not_performed",
+      "columns": [
+        "activity_ref",
+        "target_ref"
+      ],
+      "reason": "Owner-scoped idempotency identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_activity_session_not_performed_activity",
+        "columns": [
+          "activity_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "activity_intention",
+          "columns": [
+            "activity_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": "NativeRef",
+        "cardinality": "many_to_one",
+        "semantic_reason": "Declaration belongs to the existing owner and planned part."
+      },
+      {
+        "name": "fk_activity_session_not_performed_planned",
+        "columns": [
+          "planned_schedule_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "activity_schedule_role",
+          "columns": [
+            "schedule_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": "NativeRef",
+        "cardinality": "many_to_one",
+        "semantic_reason": "Declaration belongs to the existing owner and planned part."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_activity_session_not_performed_target",
+        "expression_contract": "target_ref=coalesce(planned_schedule_ref,activity_ref)",
+        "reason": "One identity per main or named part.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_activity_session_not_performed",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "activity_ref",
+          "target_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Idempotent declaration lookup.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Presence records explicit non-performance.",
+    "chronology": "recorded_at is declaration time.",
+    "immutability_policy": "Insert-only explicit declaration; never creates or deletes a real execution."
+  },
+  "lifecycle": {
+    "retention": "Retained with the Session it supports.",
+    "redaction": null,
+    "retirement_tombstone": null,
+    "delete_behavior": "Cascade with owning Activity or named part."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": []
+  },
+  "proof": {
+    "obligations": [
+      "Owner isolation",
+      "idempotent replay",
+      "stale-state rejection",
+      "immutable corrected timing"
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/temporal/test_session_recording_editor.py"
+    ],
+    "staged_evidence": []
+  }
+}

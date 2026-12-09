@@ -497,3 +497,30 @@ class SessionResumeOperationRow(_SessionTransitionOperationRow):
             name="fk_session_resume_operation_resulting_state_address",
         ),
     )
+
+
+class ActivitySessionNotPerformedRow(Base):
+    """Explicit absence of execution, scoped to the Activity or its named part."""
+
+    __tablename__ = "activity_session_not_performed"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["activity_ref"],
+            ["dante.activity_intention.activity_ref"],
+            ondelete="CASCADE",
+            name="fk_activity_session_not_performed_activity",
+        ),
+        ForeignKeyConstraint(
+            ["planned_schedule_ref"],
+            ["dante.activity_schedule_role.schedule_ref"],
+            ondelete="CASCADE",
+            name="fk_activity_session_not_performed_planned",
+        ),
+        CheckConstraint("target_ref=coalesce(planned_schedule_ref,activity_ref)", name="target"),
+    )
+    activity_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    target_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    planned_schedule_ref: Mapped[ScopedRecordRef | None] = mapped_column(nullable=True)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("clock_timestamp()")
+    )

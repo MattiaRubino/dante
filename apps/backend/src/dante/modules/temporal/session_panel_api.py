@@ -360,6 +360,26 @@ async def get_session_panel(
                     .all()
                 )
             panel = build_panel(list(records), now, context.effective_zone_id, list(finished))
+            marks = (
+                (
+                    await session.execute(
+                        text("SELECT * FROM dante.list_self_session_not_performed(:actor)"),
+                        {"actor": context.self_person_ref},
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            resolved = {
+                (str(mark["activity_ref"]), str(mark["planned_schedule_ref"])) for mark in marks
+            }
+            for group in panel.groups:
+                group.rows = [
+                    row
+                    for row in group.rows
+                    if (str(group.activity_ref), str(row.planned_schedule_ref)) not in resolved
+                ]
+            panel.groups = [group for group in panel.groups if group.rows]
             return panel.model_copy(
                 update={
                     "visuals": [SessionPanelVisual.model_validate(dict(row)) for row in visuals]

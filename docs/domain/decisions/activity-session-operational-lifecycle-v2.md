@@ -315,3 +315,22 @@ apply the destructive operations to real data until those checks pass.
 When every current Activity interval has ended, **Da verificare** projects "mai avviata" for the main Session and any named Sessions without a real attempt. Once the main Activity Session is started, these notices are **suspended while the main is open (running or paused)**. When the main is explicitly stopped, the main itself must **never** be called unstarted again, but each named Session that was never started enters Da verificare. A real main Stop triggers this review even if the Activity's current plan end is still in the future. An attempted named Session must never be called "mai avviata". This does not claim that any child happened or completed and does not change the accepted planning structure or execution facts.
 
 For an Activity with planned internal Sessions but **no main live capability**, unattempted named Sessions remain projected in Da verificare after the current Activity plan expires. Their later manual resolution/configuration workflow is deferred. A record-only Activity has no generic Play row and follows its separate Reality review policy. Time-derived visibility follows the current plan. These queue entries are not completion, failure, Actual, Outcome or Confirmation: recording, replanning or resolution are separate follow-up workflows.
+
+## Esiti «Non svolta» — 9 dicembre 2026
+
+Per una Sessione principale mai registrata il pannello propone Registra / Non svolta.
+Registra apre gli stessi intervalli esistenti. Non svolta comprende a cascata tutte
+le Sessioni interne; non crea timing o Sessioni di durata zero. Non può sostituire
+esecuzioni già esistenti, comprese quelle ancora aperte. La card rimane nella
+collocazione pianificata e indica «Sessione attività: non svolta» senza Play.
+Con principale disabilitata ogni Sessione interna ha la propria scelta iniziale.
+Le esecuzioni già registrate conservano presentazione e correzione esistenti.
+
+Con principale in registrazione o già registrata, una sezione Non svolte separata,
+sotto l'intero gruppo, elenca le interne senza registrazione o bozza. Aggiungere una
+Sessione a un intervallo la toglie dalla sezione; rimuovere tutti i suoi intervalli
+la riporta lì. Salva registrazioni conferma anche gli esiti delle interne rimaste
+in quella sezione. Aprire il pannello o scegliere Registra non persiste niente.
+Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
+Le dichiarazioni già salvate sono terminali per i comandi live; una futura rettifica
+dell'esito richiede una decisione esplicita, senza cancellare fatti di esecuzione.

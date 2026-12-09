@@ -20,6 +20,8 @@ async function setClock(
   date: string,
   time: string,
 ) {
+  const register = row.getByRole('button', { name: 'Registra', exact: true });
+  if (await register.count()) await register.click();
   const label = `Intervallo ${interval}`;
   const dateLabel = `${label} · Data ${edge === 'Inizio' ? 'inizio' : 'fine'}`;
   const dateTrigger = row.getByRole('button', {
@@ -91,7 +93,9 @@ test('Inspector records and corrects a concluded named Session without offering 
     await expect(inspector).toBeHidden();
     await openHome(page, date);
     const reopened = await openInspector(page, item);
-    await reopened.getByRole('button', { name: 'Registrazioni delle Sessioni' }).click();
+    await reopened
+      .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+      .click();
     await expect(row.getByRole('button', { name: 'Correggi' })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Registra' })).toHaveCount(0);
 
@@ -149,34 +153,58 @@ test('Inspector configures main and named child together with one atomic save an
     const title = uniqueTitle('Intervalli Sessione attività');
     const composer = await openCreate(page, 'activity');
     await configureCreate(composer, {
-      kind: 'activity', title, date, clock: '09:00', plannedSession: 'Lettura',
+      kind: 'activity',
+      title,
+      date,
+      clock: '09:00',
+      plannedSession: 'Lettura',
     });
-    await composer.getByRole('checkbox', { name: 'Sessione', exact: true }).check();
+    await composer
+      .getByRole('checkbox', { name: 'Sessione', exact: true })
+      .check();
     const item = await submitCreate(page, composer, {
-      kind: 'activity', title, recurring: false,
+      kind: 'activity',
+      title,
+      recurring: false,
     });
     await openHome(page, date);
     const inspector = await openInspector(page, item);
-    await inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }).click();
-    const editor = page.getByRole('dialog', { name: 'Registrazioni delle Sessioni' });
-    const main = editor.locator('section.timeline-session-editor__group.has-main');
+    await inspector
+      .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+      .click();
+    const editor = page.getByRole('dialog', {
+      name: 'Registrazioni delle Sessioni',
+    });
+    const main = editor.locator(
+      'section.timeline-session-editor__group.has-main',
+    );
     await setClock(main, 1, 'Inizio', date, '09:05');
     await setClock(main, 1, 'Fine', date, '09:15');
     await main.getByRole('button', { name: /Aggiungi intervallo/ }).click();
     await setClock(main, 2, 'Inizio', date, '09:20');
     await setClock(main, 2, 'Fine', date, '09:30');
-    const intervals = editor.locator('.timeline-session-editor__parent-interval');
+    const intervals = editor.locator(
+      '.timeline-session-editor__parent-interval',
+    );
     await expect(intervals).toHaveCount(2);
-    await intervals.nth(1).getByRole('button', { name: /Registra sessione/ }).click();
+    await intervals
+      .nth(1)
+      .getByRole('button', { name: /Registra sessione/ })
+      .click();
     await intervals.nth(1).getByRole('button', { name: 'Lettura' }).click();
     const child = intervals.nth(1).locator('article.is-child');
     await expect(child).toBeVisible();
     await setClock(child, 1, 'Inizio', date, '09:22');
     await setClock(child, 1, 'Fine', date, '09:27');
 
-    const target = '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor/batch';
+    const target =
+      '/api/v1/temporal/activities/' +
+      item.sourceRef +
+      '/sessions/editor/batch';
     const groupWrite = page.waitForResponse(
-      (response) => response.url().endsWith(target) && response.request().method() === 'POST',
+      (response) =>
+        response.url().endsWith(target) &&
+        response.request().method() === 'POST',
     );
     await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
     const groupReceipt = await groupWrite;
@@ -191,10 +219,17 @@ test('Inspector configures main and named child together with one atomic save an
     await expect(inspector).toBeHidden();
     await openHome(page, date);
     const reopened = await openInspector(page, item);
-    await reopened.getByRole('button', { name: 'Registrazioni delle Sessioni' }).click();
-    await expect(editor.locator('article.is-child').getByRole('button', { name: 'Correggi' })).toBeVisible();
+    await reopened
+      .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+      .click();
+    await expect(
+      editor
+        .locator('article.is-child')
+        .getByRole('button', { name: 'Correggi' }),
+    ).toBeVisible();
     const recordings = (await serverRead(
-      page, '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      page,
+      '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
     )) as Array<{
       session_ref: string;
       planned_schedule_ref: string | null;
@@ -202,14 +237,17 @@ test('Inspector configures main and named child together with one atomic save an
       ended_at: string | null;
     }>;
     expect(recordings).toHaveLength(2);
-    expect(recordings.find((row) => row.planned_schedule_ref === null)?.pause_ranges).toHaveLength(1);
-    expect(recordings.filter((row) => row.planned_schedule_ref !== null)).toHaveLength(1);
+    expect(
+      recordings.find((row) => row.planned_schedule_ref === null)?.pause_ranges,
+    ).toHaveLength(1);
+    expect(
+      recordings.filter((row) => row.planned_schedule_ref !== null),
+    ).toHaveLength(1);
     expect(recordings.every((row) => Boolean(row.ended_at))).toBe(true);
   } finally {
     await user.close().catch(() => {});
   }
 });
-
 
 test('Inspector distributes one child Session across two main intervals, pauses it, corrects it, and closes to Home', async ({
   browser,
@@ -229,31 +267,52 @@ test('Inspector distributes one child Session across two main intervals, pauses 
       clock: '09:00',
       plannedSession: 'Lettura',
     });
-    await composer.getByRole('checkbox', { name: 'Sessione', exact: true }).check();
+    await composer
+      .getByRole('checkbox', { name: 'Sessione', exact: true })
+      .check();
     const item = await submitCreate(page, composer, {
-      kind: 'activity', title, recurring: false,
+      kind: 'activity',
+      title,
+      recurring: false,
     });
     await openHome(page, date);
     const inspector = await openInspector(page, item);
-    await inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }).click();
-    const editor = page.getByRole('dialog', { name: 'Registrazioni delle Sessioni' });
-    const main = editor.locator('section.timeline-session-editor__group.has-main');
+    await inspector
+      .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+      .click();
+    const editor = page.getByRole('dialog', {
+      name: 'Registrazioni delle Sessioni',
+    });
+    const main = editor.locator(
+      'section.timeline-session-editor__group.has-main',
+    );
     await setClock(main, 1, 'Inizio', date, '09:05');
     await setClock(main, 1, 'Fine', date, '09:15');
     await main.getByRole('button', { name: /Aggiungi intervallo/ }).click();
     await setClock(main, 2, 'Inizio', date, '09:20');
     await setClock(main, 2, 'Fine', date, '09:30');
-    const intervals = editor.locator('.timeline-session-editor__parent-interval');
+    const intervals = editor.locator(
+      '.timeline-session-editor__parent-interval',
+    );
     await expect(intervals).toHaveCount(2);
 
-    await intervals.nth(0).getByRole('button', { name: /Registra sessione/ }).click();
+    await intervals
+      .nth(0)
+      .getByRole('button', { name: /Registra sessione/ })
+      .click();
     await intervals.nth(0).getByRole('button', { name: 'Lettura' }).click();
     const first = intervals.nth(0).locator('article.is-child');
     await setClock(first, 1, 'Inizio', date, '09:06');
     await setClock(first, 1, 'Fine', date, '09:14');
 
-    await intervals.nth(1).getByRole('button', { name: /Registra sessione/ }).click();
-    await intervals.nth(1).getByRole('button', { name: 'Lettura · Riprendi' }).click();
+    await intervals
+      .nth(1)
+      .getByRole('button', { name: /Registra sessione/ })
+      .click();
+    await intervals
+      .nth(1)
+      .getByRole('button', { name: 'Lettura · Riprendi' })
+      .click();
     const second = intervals.nth(1).locator('article.is-child');
     await expect(first).toBeVisible();
     await expect(second).toBeVisible();
@@ -261,16 +320,33 @@ test('Inspector distributes one child Session across two main intervals, pauses 
     await setClock(second, 2, 'Fine', date, '09:29');
 
     // Only the middle section scrolls: title/header and Save stay fixed.
-    const scrolling = editor.getByRole('region', { name: 'Intervalli e Sessioni' });
+    const scrolling = editor.getByRole('region', {
+      name: 'Intervalli e Sessioni',
+    });
     await expect(scrolling).toHaveCSS('overflow-y', 'auto');
-    expect(await scrolling.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-    await scrolling.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-    await expect(editor.locator('.timeline-session-editor__footer')).toBeVisible();
-    await expect(editor.getByRole('button', { name: 'Salva registrazioni' })).toBeVisible();
+    expect(
+      await scrolling.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    ).toBe(true);
+    await scrolling.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(
+      editor.locator('.timeline-session-editor__footer'),
+    ).toBeVisible();
+    await expect(
+      editor.getByRole('button', { name: 'Salva registrazioni' }),
+    ).toBeVisible();
 
-    const target = '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor/batch';
+    const target =
+      '/api/v1/temporal/activities/' +
+      item.sourceRef +
+      '/sessions/editor/batch';
     const write = page.waitForResponse(
-      (response) => response.url().endsWith(target) && response.request().method() === 'POST',
+      (response) =>
+        response.url().endsWith(target) &&
+        response.request().method() === 'POST',
     );
     await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
     const receipt = await write;
@@ -288,14 +364,18 @@ test('Inspector distributes one child Session across two main intervals, pauses 
     await expect(editor).toBeHidden();
     await expect(inspector).toBeHidden();
 
-    const read = () => serverRead(
-      page, '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
-    ) as Promise<Array<{
-      session_ref: string;
-      planned_schedule_ref: string | null;
-      timing_material_state_ref: string;
-      pause_ranges: unknown[];
-    }>>;
+    const read = () =>
+      serverRead(
+        page,
+        '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      ) as Promise<
+        Array<{
+          session_ref: string;
+          planned_schedule_ref: string | null;
+          timing_material_state_ref: string;
+          pause_ranges: unknown[];
+        }>
+      >;
     const stored = await read();
     expect(stored).toHaveLength(2);
     const child = stored.find((record) => record.planned_schedule_ref !== null);
@@ -303,16 +383,23 @@ test('Inspector distributes one child Session across two main intervals, pauses 
 
     await openHome(page, date);
     const inspectedAgain = await openInspector(page, item);
-    await inspectedAgain.getByRole('button', { name: 'Registrazioni delle Sessioni' }).click();
+    await inspectedAgain
+      .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+      .click();
     await expect(intervals).toHaveCount(2);
     await expect(intervals.nth(0).locator('article.is-child')).toHaveCount(1);
     await expect(intervals.nth(1).locator('article.is-child')).toHaveCount(1);
-    await intervals.nth(0).locator('article.is-child')
-      .getByRole('button', { name: 'Correggi' }).click();
+    await intervals
+      .nth(0)
+      .locator('article.is-child')
+      .getByRole('button', { name: 'Correggi' })
+      .click();
     const correctionRow = intervals.nth(0).locator('article.is-child');
     await setClock(correctionRow, 1, 'Inizio', date, '09:07');
     const correction = page.waitForResponse(
-      (response) => response.url().endsWith(target) && response.request().method() === 'POST',
+      (response) =>
+        response.url().endsWith(target) &&
+        response.request().method() === 'POST',
     );
     await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
     expect((await correction).status()).toBe(200);
@@ -320,9 +407,13 @@ test('Inspector distributes one child Session across two main intervals, pauses 
     await expect(inspectedAgain).toBeHidden();
     const after = await read();
     expect(after).toHaveLength(2);
-    const corrected = after.find((record) => record.planned_schedule_ref !== null);
+    const corrected = after.find(
+      (record) => record.planned_schedule_ref !== null,
+    );
     expect(corrected?.session_ref).toBe(child?.session_ref);
-    expect(corrected?.timing_material_state_ref).not.toBe(child?.timing_material_state_ref);
+    expect(corrected?.timing_material_state_ref).not.toBe(
+      child?.timing_material_state_ref,
+    );
     expect(corrected?.pause_ranges).toHaveLength(1);
   } finally {
     await user.close().catch(() => {});
@@ -341,56 +432,97 @@ test('Inspector preserves editable child clock and parent placement across inval
     const title = uniqueTitle('Registrazioni editabili');
     const composer = await openCreate(page, 'activity');
     await configureCreate(composer, {
-      kind: 'activity', title, date, clock: '09:00', plannedSession: 'Lettura',
+      kind: 'activity',
+      title,
+      date,
+      clock: '09:00',
+      plannedSession: 'Lettura',
     });
-    await composer.getByRole('checkbox', { name: 'Sessione', exact: true }).check();
+    await composer
+      .getByRole('checkbox', { name: 'Sessione', exact: true })
+      .check();
     const item = await submitCreate(page, composer, {
-      kind: 'activity', title, recurring: false,
+      kind: 'activity',
+      title,
+      recurring: false,
     });
     await openHome(page, date);
     const inspector = await openInspector(page, item);
-    await inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }).click();
-    const editor = page.getByRole('dialog', { name: 'Registrazioni delle Sessioni' });
-    const main = editor.locator('section.timeline-session-editor__group.has-main');
+    await inspector
+      .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+      .click();
+    const editor = page.getByRole('dialog', {
+      name: 'Registrazioni delle Sessioni',
+    });
+    const main = editor.locator(
+      'section.timeline-session-editor__group.has-main',
+    );
     await setClock(main, 1, 'Inizio', date, '09:00');
     await setClock(main, 1, 'Fine', date, '08:50');
-    const parent = editor.locator('.timeline-session-editor__parent-interval').first();
+    const parent = editor
+      .locator('.timeline-session-editor__parent-interval')
+      .first();
     // Preparing a child must remain possible while the main's end time is
     // temporarily earlier than its start.
-    await expect(parent.getByRole('button', { name: /Registra sessione/ })).toBeEnabled();
+    await expect(
+      parent.getByRole('button', { name: /Registra sessione/ }),
+    ).toBeEnabled();
     await parent.getByRole('button', { name: /Registra sessione/ }).click();
     await parent.getByRole('button', { name: 'Lettura' }).click();
     const child = parent.locator('article.is-child');
     await expect(child).toBeVisible();
-    const mainFieldsBefore = parent.locator(':scope > .timeline-session-editor__interval-block');
+    const mainFieldsBefore = parent.locator(
+      ':scope > .timeline-session-editor__interval-block',
+    );
     await setClock(mainFieldsBefore, 1, 'Fine', date, '09:30');
 
     // Typed values outside the main are not immediately clamped or unmounted.
     await setClock(child, 1, 'Inizio', date, '08:10');
-    await expect(child.getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' })).toHaveValue('08');
+    await expect(
+      child.getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' }),
+    ).toHaveValue('08');
     await expect(child).toHaveCount(1);
     // No silent correction mid-typing; confirming the clock applies the
     // parent's earliest allowed start automatically.
-    await child.getByRole('textbox', { name: 'Intervallo 1 · Inizio: minuti' }).blur();
-    await expect(child.getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' })).toHaveValue('09');
+    await child
+      .getByRole('textbox', { name: 'Intervallo 1 · Inizio: minuti' })
+      .blur();
+    await expect(
+      child.getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' }),
+    ).toHaveValue('09');
     await expect(child.getByText(/Inizio minimo|Fine massima/)).toHaveCount(0);
     await setClock(child, 1, 'Fine', date, '09:20');
 
     // Inverting a main interval is allowed temporarily while editing.
-    const mainFields = parent.locator(':scope > .timeline-session-editor__interval-block');
+    const mainFields = parent.locator(
+      ':scope > .timeline-session-editor__interval-block',
+    );
     await setClock(mainFields, 1, 'Fine', date, '08:50');
     await expect(child).toHaveCount(1);
-    await expect(child.getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' })).toHaveValue('20');
+    await expect(
+      child.getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
+    ).toHaveValue('20');
     await setClock(mainFields, 1, 'Fine', date, '09:30');
     await expect(child).toHaveCount(1);
 
     // The last inline calendar must be usable inside the scrolling body.
-    const scrolling = editor.getByRole('region', { name: 'Intervalli e Sessioni' });
-    await scrolling.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-    await child.getByRole('button', { name: /^Intervallo 1 · Data fine:/ }).click();
-    const picker = child.getByRole('dialog', { name: 'Intervallo 1 · Data fine' });
+    const scrolling = editor.getByRole('region', {
+      name: 'Intervalli e Sessioni',
+    });
+    await scrolling.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await child
+      .getByRole('button', { name: /^Intervallo 1 · Data fine:/ })
+      .click();
+    const picker = child.getByRole('dialog', {
+      name: 'Intervallo 1 · Data fine',
+    });
     await expect(picker).toBeVisible();
-    const [pickerBox, scrollBox] = await Promise.all([picker.boundingBox(), scrolling.boundingBox()]);
+    const [pickerBox, scrollBox] = await Promise.all([
+      picker.boundingBox(),
+      scrolling.boundingBox(),
+    ]);
     expect(pickerBox).not.toBeNull();
     expect(scrollBox).not.toBeNull();
     expect(pickerBox!.y + pickerBox!.height).toBeLessThanOrEqual(
@@ -399,23 +531,31 @@ test('Inspector preserves editable child clock and parent placement across inval
     await picker.locator('button[data-temporal-date="' + date + '"]').click();
     await expect(picker).toBeHidden();
 
-    const target = '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor/batch';
+    const target =
+      '/api/v1/temporal/activities/' +
+      item.sourceRef +
+      '/sessions/editor/batch';
     const writing = page.waitForResponse(
-      (response) => response.url().endsWith(target) && response.request().method() === 'POST',
+      (response) =>
+        response.url().endsWith(target) &&
+        response.request().method() === 'POST',
     );
     await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
     expect((await writing).status()).toBe(201);
     await expect(editor).toBeHidden();
     await expect(inspector).toBeHidden();
     const records = (await serverRead(
-      page, '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      page,
+      '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
     )) as Array<{
       session_ref: string;
       planned_schedule_ref: string | null;
       pause_ranges: unknown[];
     }>;
     expect(records).toHaveLength(2);
-    expect(records.filter((record) => record.planned_schedule_ref !== null)).toHaveLength(1);
+    expect(
+      records.filter((record) => record.planned_schedule_ref !== null),
+    ).toHaveLength(1);
   } finally {
     await user.close().catch(() => {});
   }
@@ -453,42 +593,86 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
     await mainSession.check();
     await expect(mainSession).toBeChecked();
     const item = await submitCreate(page, composer, {
-      kind: 'activity', title, recurring: false,
+      kind: 'activity',
+      title,
+      recurring: false,
     });
     await openHome(page, date);
     const inspector = await openInspector(page, item);
-    await inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }).click();
-    const editor = page.getByRole('dialog', { name: 'Registrazioni delle Sessioni' });
-    const main = editor.locator('section.timeline-session-editor__group.has-main');
+    await inspector
+      .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+      .click();
+    const editor = page.getByRole('dialog', {
+      name: 'Registrazioni delle Sessioni',
+    });
+    const main = editor.locator(
+      'section.timeline-session-editor__group.has-main',
+    );
+    await main.getByRole('button', { name: 'Registra', exact: true }).click();
     await main.getByRole('button', { name: /Aggiungi intervallo/ }).click();
-    const previousEnd = await main.getByRole('group', { name: 'Intervallo 1 · Fine', exact: true }).locator('.temporal-create-time-raw-input').inputValue();
+    const previousEnd = await main
+      .getByRole('group', { name: 'Intervallo 1 · Fine', exact: true })
+      .locator('.temporal-create-time-raw-input')
+      .inputValue();
     const [hour, minute] = previousEnd.split(':').map(Number);
     const nextMinute = (hour! * 60 + minute! + 1) % 1440;
-    await expect(main.getByRole('textbox', { name: 'Intervallo 2 · Inizio: ore' })).toHaveValue(String(Math.floor(nextMinute / 60)).padStart(2, '0'));
-    await expect(main.getByRole('textbox', { name: 'Intervallo 2 · Inizio: minuti' })).toHaveValue(String(nextMinute % 60).padStart(2, '0'));
-    await expect(main.getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' })).toHaveValue('');
-    await expect(main.getByRole('button', { name: 'Rimuovi intervallo 2' })).toBeVisible();
-    await expect(main.getByRole('button', { name: /Crea spazio|Applica orari/ })).toHaveCount(0);
-    await expect(main.locator('input[type="time"], input[type="date"]')).toHaveCount(0);
+    await expect(
+      main.getByRole('textbox', { name: 'Intervallo 2 · Inizio: ore' }),
+    ).toHaveValue(String(Math.floor(nextMinute / 60)).padStart(2, '0'));
+    await expect(
+      main.getByRole('textbox', { name: 'Intervallo 2 · Inizio: minuti' }),
+    ).toHaveValue(String(nextMinute % 60).padStart(2, '0'));
+    await expect(
+      main.getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' }),
+    ).toHaveValue('');
+    await expect(
+      main.getByRole('button', { name: 'Rimuovi intervallo 2' }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole('button', { name: /Crea spazio|Applica orari/ }),
+    ).toHaveCount(0);
+    await expect(
+      main.locator('input[type="time"], input[type="date"]'),
+    ).toHaveCount(0);
     await setClock(main, 1, 'Inizio', date, '09:00');
     await setClock(main, 1, 'Fine', date, '09:10');
     await setClock(main, 2, 'Inizio', date, '09:11');
     await setClock(main, 2, 'Fine', date, '09:20');
-    await main.getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' }).blur();
+    await main
+      .getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' })
+      .blur();
     await expect(main.getByText('Fine mancante.')).toHaveCount(0);
-    await expect(main.getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' })).toHaveValue('10');
-    await main.getByRole('button', { name: 'Intervallo 1 · Fine: scegli orario' }).click();
-    const clock = main.getByRole('dialog', { name: 'Intervallo 1 · Fine', exact: true });
+    await expect(
+      main.getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
+    ).toHaveValue('10');
+    await main
+      .getByRole('button', { name: 'Intervallo 1 · Fine: scegli orario' })
+      .click();
+    const clock = main.getByRole('dialog', {
+      name: 'Intervallo 1 · Fine',
+      exact: true,
+    });
     const clockList = clock.locator('.temporal-create-time-list');
-    await expect.poll(() => clockList.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-    await expect(clock.getByRole('button', { name: '09:10', exact: true })).toBeVisible();
-    await main.getByRole('button', { name: 'Intervallo 1 · Fine: scegli orario' }).click();
-    await expect(main.locator('.timeline-session-editor__parent-interval')).toHaveCount(2);
+    await expect
+      .poll(() => clockList.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
+    await expect(
+      clock.getByRole('button', { name: '09:10', exact: true }),
+    ).toBeVisible();
+    await main
+      .getByRole('button', { name: 'Intervallo 1 · Fine: scegli orario' })
+      .click();
+    await expect(
+      main.locator('.timeline-session-editor__parent-interval'),
+    ).toHaveCount(2);
 
     const endpoint =
-      '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor/batch';
+      '/api/v1/temporal/activities/' +
+      item.sourceRef +
+      '/sessions/editor/batch';
     const writing = page.waitForResponse(
-      (response) => response.url().endsWith(endpoint) &&
+      (response) =>
+        response.url().endsWith(endpoint) &&
         response.request().method() === 'POST',
     );
     await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
@@ -496,7 +680,8 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
     await expect(editor).toBeHidden();
     await expect(inspector).toBeHidden();
     const records = (await serverRead(
-      page, '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      page,
+      '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
     )) as Array<{
       session_ref: string;
       planned_schedule_ref: string | null;

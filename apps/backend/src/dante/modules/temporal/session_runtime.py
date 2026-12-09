@@ -359,6 +359,7 @@ class SessionApplication:
         self_person_ref: NativeRef,
         activity_ref: NativeRef,
         commands: Sequence[SessionEditorWrite],
+        not_performed: Sequence[ScopedRecordRef | None] = (),
     ) -> tuple[SessionView, ...]:
         """Apply all intended factual edits in one PostgreSQL transaction.
 
@@ -366,8 +367,14 @@ class SessionApplication:
         recording has been written. If any command fails, the whole
         transaction—including already inserted main attempts—is rolled back.
         """
-        if not commands or len(commands) > 101:
+        if (not commands and not not_performed) or len(commands) + len(not_performed) > 101:
             raise SessionInputError("Inserisci da 1 a 101 registrazioni.")
+        if len(set(not_performed)) != len(not_performed):
+            raise SessionInputError("Sessioni non svolte duplicate.")
+        if set(not_performed).intersection(command.planned_schedule_ref for command in commands):
+            raise SessionInputError("Una Sessione non può essere registrata e non svolta insieme.")
+        if None in not_performed and commands:
+            raise SessionInputError("La principale non svolta esclude registrazioni interne.")
         planned_seen: set[ScopedRecordRef | None] = set()
         operation_seen: set[str] = set()
         ordered = sorted(commands, key=lambda command: command.planned_schedule_ref is not None)
@@ -454,6 +461,13 @@ class SessionApplication:
         try:
             async with self._session_factory() as database_session, database_session.begin():
                 await database_session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+                for planned in not_performed:
+                    await database_session.execute(
+                        text(
+                            "SELECT dante.write_self_session_not_performed(:actor,:activity,:planned)"
+                        ),
+                        {"actor": self_person_ref, "activity": activity_ref, "planned": planned},
+                    )
                 for parameters in prepared:
                     result = await database_session.execute(statement, parameters)
                     row = result.mappings().one()
@@ -783,6 +797,12 @@ class SessionApplication:
         if name == "session_resume_conflict":
             raise SessionResumeConflictError(
                 "Session resume conflicts with current timing."
+            ) from exc
+        if name == "session_not_performed_terminal":
+            raise SessionInputError("Questa Sessione risulta non svolta.") from exc
+        if name == "session_not_performed_recorded":
+            raise SessionInputError(
+                "Una Sessione già avviata o registrata non può essere segnata non svolta."
             ) from exc
         editor_conflicts = {
             "session_editor_stale": "La registrazione è cambiata. Ricarica i dati prima di salvarla.",

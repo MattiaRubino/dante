@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import './activity-session-card-controls.css';
+import { createWebFetch } from '../../platform/api/web-fetch';
 
 import { ActivityPlannedSessionsCardDetail } from './activity-planned-sessions-card-detail';
 import {
@@ -24,6 +25,7 @@ export function ActivitySessionCardControls({
   locale,
   timeZone,
   source = defaultActivitySessionSource,
+  onNotPerformedChange,
 }: Readonly<{
   activityRef: string;
   label: string;
@@ -35,7 +37,45 @@ export function ActivitySessionCardControls({
   locale?: string;
   timeZone?: string;
   source?: TemporalSessionCapabilityDataSource;
+  onNotPerformedChange?: (value: boolean) => void;
 }>) {
+  const [notPerformed, setNotPerformed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const read = () => {
+      void createWebFetch(globalThis.fetch)(
+        '/api/v1/temporal/activities/' +
+          encodeURIComponent(activityRef) +
+          '/sessions/not-performed',
+        { signal: controller.signal },
+      )
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Esito non disponibile');
+          const marks: unknown = await response.json();
+          if (!controller.signal.aborted && Array.isArray(marks)) {
+            const marked = marks.some(
+              (mark: unknown) =>
+                mark !== null &&
+                typeof mark === 'object' &&
+                'planned_schedule_ref' in mark &&
+                mark.planned_schedule_ref === null,
+            );
+            setNotPerformed(marked);
+            onNotPerformedChange?.(marked);
+          }
+        })
+        .catch(() => {});
+    };
+    read();
+    const changed = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail === activityRef) read();
+    };
+    window.addEventListener('dante:session-changed', changed);
+    return () => {
+      controller.abort();
+      window.removeEventListener('dante:session-changed', changed);
+    };
+  }, [activityRef, onNotPerformedChange]);
   const [capability, setCapability] = useState<{
     activityRef: string;
     mode: SessionCaptureMode;
@@ -89,14 +129,17 @@ export function ActivitySessionCardControls({
   const live = mode === 'live' || mode === 'record_and_live';
 
   if (variant === 'inspector' && !live) return null;
-  if (completed && !showPlanned) return null;
+  if (completed && !showPlanned && !notPerformed) return null;
 
   return (
     <div
       className="timeline-activity-session-card-controls"
       data-timeline-activity-session-controls={activityRef}
     >
-      {live && !completed ? (
+      {notPerformed && !onNotPerformedChange ? (
+        <span>Sessione attività: non svolta</span>
+      ) : null}
+      {live && !completed && !notPerformed ? (
         <>
           <SessionSubjectControls
             kind="activity"

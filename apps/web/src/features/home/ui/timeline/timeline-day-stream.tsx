@@ -233,6 +233,7 @@ function TimelineEventCard({
 }>) {
   const { t, i18n } = useTranslation('common');
   const event = layout.event;
+  const [mainNotPerformed, setMainNotPerformed] = useState(false);
   const details = useTimelineCardDetails(event);
   const cardRef = useRef<HTMLElement>(null);
 
@@ -436,12 +437,15 @@ function TimelineEventCard({
               }}
             >
               <TemporalKindMarker kind={identity.kind} />
-              <span className="timeline-event-card__title-text">{titlePreview}</span>
+              <span className="timeline-event-card__title-text">
+                {titlePreview}
+              </span>
             </button>
           </div>
           {sessionActivityRef === null ? null : (
             <ActivitySessionCardControls
               activityRef={sessionActivityRef}
+              onNotPerformedChange={setMainNotPerformed}
               label={event.title}
               interactive={inlineActionsEnabled}
               showPlanned={false}
@@ -460,6 +464,11 @@ function TimelineEventCard({
             : null}
           {plannedIntervalLabel}
         </div>
+        {mainNotPerformed ? (
+          <div className="timeline-event-card__reality-status">
+            Sessione attività: non svolta
+          </div>
+        ) : null}
         {layout.sessionReality ? (
           <div
             className="timeline-event-card__reality-status"
@@ -773,31 +782,41 @@ export function TimelineDayStream({
   const dragGeometryRef = useRef<readonly TimelineRenderedDay[] | null>(null);
   const displayedDays = dragGeometry?.days ?? days;
   const rulerDays = useMemo(() => {
-    const visibleDays = view === 'week' ? displayedDays.slice(0, 1) : displayedDays;
+    const visibleDays =
+      view === 'week' ? displayedDays.slice(0, 1) : displayedDays;
     return visibleDays.map((day) => {
       // Timeline midnight belongs to the following day's 00:00. A standalone
       // Day ends after 23:00 without a terminal clock label. Keep Week as is.
-      const ticks = timelineRulerLabels(day.mapper, state.zoom)
-        .filter(({ minute }) =>
-          view === 'week' || minute < TIMELINE_MINUTES_PER_DAY,
-        );
+      const ticks = timelineRulerLabels(day.mapper, state.zoom).filter(
+        ({ minute }) => view === 'week' || minute < TIMELINE_MINUTES_PER_DAY,
+      );
       return { day, ticks };
     });
   }, [displayedDays, view, state.zoom]);
-  const secondaryRulers = useMemo(() => (
-    secondaryZoneIds.map((zone) => ({
-      zone,
-      days: rulerDays.map(({ day, ticks: primaryTicks }) => {
-        const ticks = primaryTicks.map(({ minute, minor }) => {
-          const tick = timelineSecondaryRulerTick(
-            day.dateKey, minute, primaryZoneId, zone,
-          );
-          return { minute, minor, ...tick, showDate: tick.time === '00:00' };
-        });
-        return { dateKey: day.dateKey, height: day.height, mapper: day.mapper, ticks };
-      }),
-    }))
-  ), [secondaryZoneIds, rulerDays, primaryZoneId]);
+  const secondaryRulers = useMemo(
+    () =>
+      secondaryZoneIds.map((zone) => ({
+        zone,
+        days: rulerDays.map(({ day, ticks: primaryTicks }) => {
+          const ticks = primaryTicks.map(({ minute, minor }) => {
+            const tick = timelineSecondaryRulerTick(
+              day.dateKey,
+              minute,
+              primaryZoneId,
+              zone,
+            );
+            return { minute, minor, ...tick, showDate: tick.time === '00:00' };
+          });
+          return {
+            dateKey: day.dateKey,
+            height: day.height,
+            mapper: day.mapper,
+            ticks,
+          };
+        }),
+      })),
+    [secondaryZoneIds, rulerDays, primaryZoneId],
+  );
   const openActivityRefs = new Set(
     displayedDays.flatMap((day) =>
       day.layouts.flatMap((layout) => {
@@ -977,7 +996,8 @@ export function TimelineDayStream({
       const ruler =
         gridRef.current?.parentElement?.querySelector<HTMLElement>(
           '.timeline-ruler-column--primary',
-        ) ?? gridRef.current?.parentElement?.querySelector<HTMLElement>(
+        ) ??
+        gridRef.current?.parentElement?.querySelector<HTMLElement>(
           '.timeline-ruler',
         );
       if (ruler) {
@@ -1545,11 +1565,17 @@ export function TimelineDayStream({
       <div className="timeline-ruler" aria-hidden="true">
         <div ref={rulerStreamRef} className="timeline-ruler-stream">
           {secondaryRulers.map(({ zone, days: rulerDays }) => (
-            <div className="timeline-ruler-column timeline-ruler-column--secondary"
-              data-secondary-time-zone={zone} key={zone}>
+            <div
+              className="timeline-ruler-column timeline-ruler-column--secondary"
+              data-secondary-time-zone={zone}
+              key={zone}
+            >
               {rulerDays.map((day) => (
-                <div className="timeline-ruler-day" key={day.dateKey}
-                  style={{ height: day.height }}>
+                <div
+                  className="timeline-ruler-day"
+                  key={day.dateKey}
+                  style={{ height: day.height }}
+                >
                   {day.ticks.map((tick) => (
                     <span
                       className={`timeline-ruler-label${tick.minor ? ' is-minor' : ''}`}
@@ -1570,27 +1596,23 @@ export function TimelineDayStream({
             </div>
           ))}
           <div className="timeline-ruler-column timeline-ruler-column--primary">
-            {rulerDays.map(
-              ({ day, ticks }) => (
-                <div
-                  className="timeline-ruler-day"
-                  key={day.dateKey}
-                  style={{ height: day.height }}
-                >
-                  {ticks.map(
-                    ({ minute, minor }) => (
-                      <span
-                        className={`timeline-ruler-label${minor ? ' is-minor' : ''}`}
-                        key={minute}
-                        style={{ top: day.mapper.map(minute) }}
-                      >
-                        {formatTimelineMinute(minute)}
-                      </span>
-                    ),
-                  )}
-                </div>
-              ),
-            )}
+            {rulerDays.map(({ day, ticks }) => (
+              <div
+                className="timeline-ruler-day"
+                key={day.dateKey}
+                style={{ height: day.height }}
+              >
+                {ticks.map(({ minute, minor }) => (
+                  <span
+                    className={`timeline-ruler-label${minor ? ' is-minor' : ''}`}
+                    key={minute}
+                    style={{ top: day.mapper.map(minute) }}
+                  >
+                    {formatTimelineMinute(minute)}
+                  </span>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -1697,7 +1719,9 @@ export function TimelineDayStream({
               onOpenEventDetail={onOpenEventDetail}
               {...(onOpenDateLaneDetail ? { onOpenDateLaneDetail } : {})}
               {...(expandedDateLaneKeys ? { expandedDateLaneKeys } : {})}
-              {...(onExpandedDateLaneChange ? { onExpandedDateLaneChange } : {})}
+              {...(onExpandedDateLaneChange
+                ? { onExpandedDateLaneChange }
+                : {})}
               onOpenSubitemDetail={onOpenSubitemDetail}
               onPointerPress={startPointerPress}
               onKeyboardMove={keyboardMove}

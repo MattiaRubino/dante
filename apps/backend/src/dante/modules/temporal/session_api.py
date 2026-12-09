@@ -69,13 +69,15 @@ class SessionEditorCommand(SessionCommand):
     pause_ranges: list[SessionEditorPauseInput] = Field(default_factory=list, max_length=99)
 
 
-
 class SessionEditorBatchCommand(BaseModel):
     """Atomic group of corrections and new concluded recordings."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    commands: list[SessionEditorCommand] = Field(min_length=1, max_length=101)
+    commands: list[SessionEditorCommand] = Field(default_factory=list, max_length=101)
+    not_performed: list[Annotated[UUID, Field(strict=False)] | None] = Field(
+        default_factory=list, max_length=101
+    )
 
 
 class SessionEditorAttempt(BaseModel):
@@ -353,7 +355,6 @@ async def record_manual_activity_session(
     return _response(view)
 
 
-
 @router.post(
     "/activities/{activity_ref}/sessions/editor/batch",
     response_model=list[SessionResponse],
@@ -370,6 +371,9 @@ async def write_activity_session_editor_batch(
         views = await application.write_editor_batch(
             self_person_ref=context.self_person_ref,
             activity_ref=NativeRef(activity_ref),
+            not_performed=tuple(
+                ScopedRecordRef(ref) if ref else None for ref in payload.not_performed
+            ),
             commands=tuple(
                 SessionEditorWrite(
                     operation_id=command.operation_id,
@@ -632,3 +636,25 @@ async def resume_session(
     application: Application,
 ) -> SessionResponse:
     return await _transition("resume", session_ref, payload, context, application)
+
+
+class SessionNotPerformedResponse(BaseModel):
+    activity_ref: UUID
+    planned_schedule_ref: UUID | None
+    recorded_at: datetime
+
+
+@router.get(
+    "/activities/{activity_ref}/sessions/not-performed",
+    response_model=list[SessionNotPerformedResponse],
+)
+async def list_session_not_performed(
+    activity_ref: UUID, context: Context, request: Request, response: Response
+) -> list[SessionNotPerformedResponse]:
+    response.headers["Cache-Control"] = "no-store"
+    async with request.app.state.database_runtime.session_factory() as session, session.begin():
+        rows = await session.execute(
+            text("SELECT * FROM dante.list_self_session_not_performed(:actor,:activity)"),
+            {"actor": context.self_person_ref, "activity": activity_ref},
+        )
+        return [SessionNotPerformedResponse.model_validate(dict(row)) for row in rows.mappings()]

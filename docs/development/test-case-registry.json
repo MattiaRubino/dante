@@ -5879,8 +5879,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T06",
       "candidate_behavior": "Retrospective Activity Session recording and correction",
-      "purpose": "Prove concluded main and named Sessions persist factual intervals, pauses and immutable correction states under owner-scoped PostgreSQL commands.",
-      "invariant": "Recording cannot create a second attempt for the same configured row; correction retains Session identity and refuses stale writes or a main interval excluding recorded children.",
+      "purpose": "Verify atomic retrospective recording and correction plus explicit owner-scoped non-performance with main-to-child cascade and replay.",
+      "invariant": "Non-performance never manufactures execution timing; real execution cannot coexist with an explicit absence and grouped edits remain atomic.",
       "status": "QUALIFIED",
       "audit_note": "Owner-local PostgreSQL run passed 1/1 on a90a1de; browser acceptance remains separate."
     },
@@ -5889,8 +5889,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify stable factual editing, parent-scoped resumes, one-minute duration and pause minima, and editable blank rows using the standard controls.",
-      "invariant": "Add never invents overlapping real times when no past or parent space exists; an endpoint crossing its opposite stays editable but cannot be saved until the interval is valid; one historical Session remains one attempt.",
+      "purpose": "Verify Registra/Non svolta entry, dynamic remaining children, atomic save/readback and existing factual interval corrections.",
+      "invariant": "Only save persists an outcome; choosing a child for execution removes it from the non-performed set and no zero-duration execution is invented.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
     },

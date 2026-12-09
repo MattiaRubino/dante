@@ -232,6 +232,25 @@ async def list_resolution_queue(request: Request, context: Context) -> Resolutio
                     list(session_inputs), datetime.now(UTC), context.effective_zone_id
                 )
             )
+            marks = (
+                (
+                    await session.execute(
+                        text("SELECT * FROM dante.list_self_session_not_performed(:actor)"),
+                        {"actor": context.self_person_ref},
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            resolved = {
+                (str(mark["activity_ref"]), str(mark["planned_schedule_ref"])) for mark in marks
+            }
+            items = [
+                item
+                for item in items
+                if item.reason_code != "session_unstarted"
+                or (str(item.subject_ref), str(item.planned_schedule_ref)) not in resolved
+            ]
             items.sort(key=lambda item: item.effective_at, reverse=True)
     except (SQLAlchemyError, ValueError) as exc:
         raise ProblemError(
@@ -393,8 +412,10 @@ async def list_home_chronology_candidates(
     view_zone_id: Annotated[str | None, Query(include_in_schema=False)] = None,
 ) -> ChronologyCandidatePage:
     response.headers["Cache-Control"] = "no-store"
-    if not 1 <= limit <= 100 or (before_end_local_at is None) != (before_schedule_ref is None) or (
-        before_end_local_at is not None and before_end_local_at.tzinfo is not None
+    if (
+        not 1 <= limit <= 100
+        or (before_end_local_at is None) != (before_schedule_ref is None)
+        or (before_end_local_at is not None and before_end_local_at.tzinfo is not None)
     ):
         raise ProblemError(
             status=422,
@@ -418,14 +439,21 @@ async def list_home_chronology_candidates(
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
             rows = (
-                (await session.execute(_CHRONOLOGY_CANDIDATES, {
-                    "actor": context.self_person_ref,
-                    "zone": zone_id,
-                    "now_local": datetime.now(ZoneInfo(zone_id)).replace(tzinfo=None),
-                    "before_end": before_end_local_at,
-                    "before_ref": before_schedule_ref,
-                    "batch": limit + 1,
-                })).mappings().all()
+                (
+                    await session.execute(
+                        _CHRONOLOGY_CANDIDATES,
+                        {
+                            "actor": context.self_person_ref,
+                            "zone": zone_id,
+                            "now_local": datetime.now(ZoneInfo(zone_id)).replace(tzinfo=None),
+                            "before_end": before_end_local_at,
+                            "before_ref": before_schedule_ref,
+                            "batch": limit + 1,
+                        },
+                    )
+                )
+                .mappings()
+                .all()
             )
     except SQLAlchemyError as exc:
         raise ProblemError(

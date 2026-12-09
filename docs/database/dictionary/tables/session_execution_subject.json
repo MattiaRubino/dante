@@ -180,6 +180,24 @@
         "arguments": [],
         "invariant_role": "session_subject_family",
         "reason": "Subject family is activity or occurrence."
+      },
+      {
+        "name": "tr_session_subject_not_performed",
+        "routine": "dante.guard_session_not_performed",
+        "events": [
+          "INSERT"
+        ],
+        "timing": "BEFORE",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [],
+        "invariant_role": "explicit_non_performance",
+        "reason": "An explicit absence cannot coexist with an execution."
       }
     ],
     "table": {

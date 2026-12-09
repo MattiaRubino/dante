@@ -22,6 +22,7 @@ from dante.modules.temporal.session_runtime import (
     SessionEditorConflictError,
     SessionEditorWrite,
     SessionInputError,
+    SessionPersistenceError,
 )
 from dante.platform.database.runtime import create_database_runtime
 
@@ -145,6 +146,13 @@ async def test_editor_records_then_corrects_concluded_sessions_without_reopening
                 started_at=start + timedelta(minutes=30),
                 ended_at=end,
                 pause_ranges=[],
+            )
+        with pytest.raises(SessionInputError, match="già avviata o registrata"):
+            await application.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=(),
+                not_performed=(None,),
             )
         request = Request(
             {
@@ -529,6 +537,83 @@ async def test_grouped_correction_moves_main_and_child_together_without_exposing
                 )
             )
             == 2
+        )
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_non_performance_cascades_replays_and_never_creates_execution(
+    migrated_database: Any,
+) -> None:
+    """Explicit absence is owner scoped and blocks later fake/live timing."""
+    actor = _seed_self(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    end = datetime.now(UTC) - timedelta(hours=1)
+    start = end - timedelta(hours=1)
+    try:
+        created = await TemporalAuthoringApplication(runtime.session_factory).create_activity(
+            self_person_ref=actor,
+            operation_id="not-performed:create",
+            title="Not performed",
+            placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=end),
+            planned_slices=(None,),
+            planned_slice_names=("Focus",),
+            session_capture_mode="record_and_live",
+        )
+        activity = created.item.subject_native_ref
+        application = SessionApplication(runtime.session_factory)
+        for _ in range(2):
+            assert (
+                await application.write_editor_batch(
+                    self_person_ref=actor,
+                    activity_ref=activity,
+                    commands=(),
+                    not_performed=(None,),
+                )
+                == ()
+            )
+        async with runtime.session_factory() as session, session.begin():
+            marks = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT * FROM dante.list_self_session_not_performed(:actor,:activity)"
+                        ),
+                        {"actor": actor, "activity": activity},
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            assert len(marks) == 2
+            assert sum(mark["planned_schedule_ref"] is None for mark in marks) == 1
+            other = (
+                await session.execute(
+                    text("SELECT * FROM dante.list_self_session_not_performed(:actor,:activity)"),
+                    {"actor": activity, "activity": activity},
+                )
+            ).all()
+            assert other == []
+        assert (
+            await application.list_for_subject(self_person_ref=actor, subject_native_ref=activity)
+            == ()
+        )
+        with pytest.raises((SessionInputError, SessionPersistenceError)):
+            await application.write_editor(
+                self_person_ref=actor,
+                operation_id="not-performed:forbidden-recording",
+                activity_ref=activity,
+                planned_schedule_ref=None,
+                session_ref=None,
+                expected_material_state_ref=None,
+                started_at=start,
+                ended_at=end,
+                pause_ranges=(),
+            )
+        assert (
+            await application.list_for_subject(self_person_ref=actor, subject_native_ref=activity)
+            == ()
         )
     finally:
         await runtime.dispose()

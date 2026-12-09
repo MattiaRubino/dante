@@ -27,6 +27,7 @@ export type PlannedSessionStructure = Readonly<{
   rows: readonly PlannedSession[];
   intervals: readonly ActivityScheduleInterval[];
   independentChildren: boolean;
+  notPerformed?: readonly (string | null)[];
 }>;
 
 function record(value: unknown): Record<string, unknown> {
@@ -83,6 +84,12 @@ export function parsePlannedSessions(
   );
 
   return Object.freeze({
+    notPerformed: Array.isArray(payload.not_performed)
+      ? payload.not_performed.filter(
+          (ref): ref is string | null =>
+            ref === null || typeof ref === 'string',
+        )
+      : [],
     // Missing / unplaced placements may not masquerade as a complete schedule.
     intervals: Object.freeze(
       intervals.length === placedIntervals.length
@@ -223,7 +230,7 @@ function PlannedSessionCardContent({
       cancelled = true;
       controller.abort();
     };
-  }, [activityRef, visible, revision]);
+  }, [activityRef, visible, revision, sessionRevision]);
 
   if (!visible) return null;
   const inspectorLeading = renderInspectorLeading?.(structure?.intervals ?? []);
@@ -288,12 +295,14 @@ function PlannedSessionCardContent({
                   {row.name}
                 </span>
               </span>
-              {independentChildren ||
-              mainRunning ||
-              mainPaused ||
-              (sessions ?? []).some(
-                (session) => session.plannedScheduleRef === row.scheduleRef,
-              ) ? (
+              {structure.notPerformed?.includes(row.scheduleRef) ? (
+                <span>Non svolta</span>
+              ) : independentChildren ||
+                mainRunning ||
+                mainPaused ||
+                (sessions ?? []).some(
+                  (session) => session.plannedScheduleRef === row.scheduleRef,
+                ) ? (
                 <SessionSubjectControls
                   kind="activity"
                   subjectRef={activityRef}

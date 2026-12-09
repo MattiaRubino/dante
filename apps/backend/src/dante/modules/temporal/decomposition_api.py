@@ -101,6 +101,7 @@ class ActivityChildrenResponse(BaseModel):
     parent_activity_ref: UUID
     session_capture_mode: Literal["disabled", "record", "live", "record_and_live"]
     child_guard_mode: Literal["none", "confirm", "block"]
+    not_performed: list[UUID | None] = Field(default_factory=list)
     schedules: list[ActivityScheduleResponse]
     children: list[ActivityChildResponse]
 
@@ -319,6 +320,18 @@ async def get_activity_children(
                 )
                 for row in role_rows
             }
+            not_performed = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT planned_schedule_ref FROM dante.list_self_session_not_performed(:actor,:parent)"
+                        ),
+                        {"actor": context.self_person_ref, "parent": parent_activity_ref},
+                    )
+                )
+                .scalars()
+                .all()
+            )
             modes = {}
             for child in rows:
                 modes[child["child_activity_ref"]] = (
@@ -337,6 +350,7 @@ async def get_activity_children(
         parent_activity_ref=parent_activity_ref,
         session_capture_mode=owner["mode_code"],
         child_guard_mode=child_guard_mode,
+        not_performed=list(not_performed),
         schedules=_owner_schedules(schedule_rows, parent_activity_ref, roles),
         children=[
             ActivityChildResponse(
