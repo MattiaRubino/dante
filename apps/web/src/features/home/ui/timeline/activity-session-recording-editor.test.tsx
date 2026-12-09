@@ -302,6 +302,48 @@ describe('Activity Session recording editor', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('lets hour arrows move a whole interval into the past without snapping the first clock back', async () => {
+    const day = '2026-12-09';
+    const clock = vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from(day + 'T09:00:00Z'));
+    try {
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children')) return mockResponse({
+          parent_activity_ref: ACTIVITY, session_capture_mode: 'record_and_live', schedules: [],
+        });
+        if (path.endsWith('/sessions/editor')) return mockResponse([]);
+        throw new Error('Unexpected request: ' + path);
+      }));
+      render(<ActivitySessionRecordingEditor activityRef={ACTIVITY} activityTitle="Test" timeZone="Etc/UTC" onClose={vi.fn()} />);
+      const group = (await screen.findByText('Sessione attività')).closest<HTMLElement>('section')!;
+      setClock(group, 1, 'Fine', day, '08:31');
+      const hour = (edge: 'Inizio' | 'Fine') => within(group).getByRole('textbox', {
+        name: `Intervallo 1 · ${edge}: ore`,
+      });
+
+      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Fine: diminuisci ora' }));
+      expect(hour('Fine')).toHaveProperty('value', '07');
+      expect(hour('Inizio')).toHaveProperty('value', '08');
+      expect(within(group).getByText('Durata minima: 1 min.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Salva registrazioni' }));
+      expect(within(group).getByText('Durata minima: 1 min.')).toBeTruthy();
+      expect(vi.mocked(fetch).mock.calls.some(([input, init]) =>
+        fetchPath(input).endsWith('/sessions/editor/batch') && init?.method === 'POST',
+      )).toBe(false);
+      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Inizio: diminuisci ora' }));
+      expect(hour('Inizio')).toHaveProperty('value', '07');
+      expect(hour('Fine')).toHaveProperty('value', '07');
+      expect(within(group).queryByText('Durata minima: 1 min.')).toBeNull();
+      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Fine: diminuisci 1 minuto' }));
+      expect(within(group).getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' })).toHaveProperty('value', '30');
+      fireEvent.click(within(group).getByRole('button', { name: 'Intervallo 1 · Inizio: diminuisci 1 minuto' }));
+      expect(within(group).getByRole('textbox', { name: 'Intervallo 1 · Inizio: minuti' })).toHaveProperty('value', '29');
+      expect(within(group).queryByText('Durata minima: 1 min.')).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('leaves an impossible end empty when no slot exists and revalidates after time advances', async () => {
     const day = new Date().toISOString().slice(0, 10);
     const clock = vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from(day + 'T19:14:00Z'));

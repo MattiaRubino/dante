@@ -5890,7 +5890,7 @@
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
       "purpose": "Verify stable factual editing, parent-scoped resumes, one-minute duration and pause minima, and editable blank rows using the standard controls.",
-      "invariant": "Add never invents overlapping real times when no past or parent space exists; a confirmed clock is clamped within adjacent slices and parent bounds; one historical Session remains one attempt.",
+      "invariant": "Add never invents overlapping real times when no past or parent space exists; an endpoint crossing its opposite stays editable but cannot be saved until the interval is valid; one historical Session remains one attempt.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
     },

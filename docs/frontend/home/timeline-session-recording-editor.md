@@ -81,6 +81,11 @@ i componenti DANTE acquisiscono ore e minuti separatamente.
 Alla conferma (uscita dal controllo, Invio o scelta della data)
 il motore temporale applica minimo e massimo da precedente,
 successivo, padre e ora attuale, correggendo **solo il campo confermato**.
+Quando una freccia sposta un estremo oltre l'altro, il valore appena scelto
+resta provvisoriamente visibile: si può spostare anche l'altro estremo senza
+che il primo torni al vecchio orario. La riga segnala la durata minima finché
+l'intervallo è invalido e «Salva registrazioni» lo rifiuta. Restano invariati
+i limiti fattuali dell'ora attuale, degli intervalli vicini e del padre.
 Se non esiste un valore ammissibile, la riga resta editabile con
 messaggio locale con i limiti effettivi («Inizio minimo: 10:32»,
 «Fine massima: 11:00»). Il bordo della riga e il solo orario

@@ -1241,13 +1241,18 @@ export function ActivitySessionRecordingEditor({
     // A future end must never survive merely because Start cannot yet fit.
     const feasible = slot.min + SESSION_MINUTE_MS <= slot.max;
     const bounds = inner.min <= inner.max ? inner : outer.min <= outer.max ? outer : null;
-    // A factual end cannot precede its start. When the current/parent cap
-    // leaves no minute for this interval, keep the end unconfigured while
-    // the user adjusts the neighboring ranges instead of displaying an
-    // impossible start -> end pair.
+    // When the current/parent cap leaves no minute for this interval, keep
+    // the end unconfigured while the user adjusts the neighboring ranges.
     const endHasNoRoom = boundary === 'end' && opposite !== null &&
       slot.max < opposite + SESSION_MINUTE_MS;
-    const adjusted = bounds
+    // A spinner step may cross the opposite clock while the user moves the
+    // entire range. Keep that intermediate value and let the next field be
+    // edited; Save still rejects an inverted or too-short factual interval.
+    const crossingOpposite = !endHasNoRoom && opposite !== null &&
+      (boundary === 'start'
+        ? value > opposite - SESSION_MINUTE_MS
+        : value < opposite + SESSION_MINUTE_MS);
+    const adjusted = crossingOpposite ? value : bounds
       ? normalizeSessionBoundary(value, bounds)!
       : boundary === 'end' ? Math.min(value, slot.max) : value;
     if (endHasNoRoom) {
@@ -1272,6 +1277,8 @@ export function ActivitySessionRecordingEditor({
         ? noRoomAfterPrevious(index, slot.max, previous.end, timeZone)
         : 'Spazio insufficiente: fine max ' + clockLabel(slot.max, value) + '.';
       issue = { field: 'interval-' + index, boundary: 'start', message };
+    } else if (crossingOpposite) {
+      issue = { field: 'interval-' + index, boundary, message: 'Durata minima: 1 min.' };
     } else if (start !== null && end !== null) {
       if (start < slot.min || start > slot.max - SESSION_MINUTE_MS) {
         issue = { field: 'interval-' + index, boundary: 'start', message:

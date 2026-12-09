@@ -1,5 +1,15 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-09 — Spostamento degli orari con le frecce (candidate; verifica locale parziale)
+
+Nel pannello Registrazioni delle Sessioni, confermare una freccia che porta
+temporaneamente Fine prima di Inizio (o viceversa) conserva il valore scelto,
+segnala la durata minima e consente di spostare l'altro estremo. Salva rifiuta
+la bozza invalida; restano i limiti del passato, dei vicini e delle secondarie.
+Regressione di componente con orologio fissato e controllo del rifiuto del
+salvataggio: Vitest mirato 33/33. Verifica visiva nel browser dell'owner e
+gate completo ancora da eseguire; nessun cambiamento a backend o database.
+
 ## 2026-11-27 — Keep an impossible recording end empty (candidate; owner review pending)
 
 When the previous interval ends too close to the current or parent cap,
