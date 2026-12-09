@@ -1,5 +1,23 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-09 — Owner evidence: 49 Web PASS, backend exit zero, Chromium entry race
+
+Owner output `Markdown incollato(20261209-112735).md` on published candidate
+`4134af663` shows successful OpenAPI/Orval generation, naming/registry,
+Web typecheck and 49/49 Vitest checks. The targeted backend block reaches
+100% and the shell proceeds into Playwright: exit zero, without a printed
+pytest summary. Preserve the owner's generated client changes.
+
+Chromium: 2 PASS, 3 FAIL, 6.6 minutes. All three failures wait for the first
+main date trigger in setClock. The helper tested Registra with immediate
+count() before the asynchronous editor reads completed, skipped the initial
+choice and waited for clocks that were still collapsed. It now waits for
+Registra OR the date trigger, clicks Registra if visible, and asserts the
+clock controls appeared. No timeout or functional assertion is relaxed.
+This is a test-entry correction; the three real journeys still require the
+owner rerun before recording Chromium PASS. Product source and DB unchanged.
+
+
 ## 2026-12-09 — Scelta Registra / Non svolta e sezione dinamica (candidate)
 
 Esito persistente indipendente da una Sessione reale, migrazione 193; principale

@@ -21,12 +21,16 @@ async function setClock(
   time: string,
 ) {
   const register = row.getByRole('button', { name: 'Registra', exact: true });
-  if (await register.count()) await register.click();
   const label = `Intervallo ${interval}`;
   const dateLabel = `${label} · Data ${edge === 'Inizio' ? 'inizio' : 'fine'}`;
   const dateTrigger = row.getByRole('button', {
     name: new RegExp(`^${dateLabel}:`),
   });
+  // /children and /sessions/editor load asynchronously after the dialog opens.
+  // count() does not wait: it can miss Registra and leave the clocks collapsed.
+  await expect(register.or(dateTrigger)).toBeVisible();
+  if (await register.isVisible()) await register.click();
+  await expect(dateTrigger).toBeVisible();
   if ((await dateTrigger.getAttribute('data-temporal-date')) !== date) {
     await dateTrigger.click();
     await row
