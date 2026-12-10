@@ -224,6 +224,7 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
         session.SessionManualRecordOperationRow.__table__,
         session.SessionEditorOperationRow.__table__,
         session.ActivitySessionNotPerformedRow.__table__,
+        session.ActivitySessionOutcomeOperationRow.__table__,
         session.SessionEndOperationRow.__table__,
         session.SessionPauseOperationRow.__table__,
         session.SessionResumeOperationRow.__table__,

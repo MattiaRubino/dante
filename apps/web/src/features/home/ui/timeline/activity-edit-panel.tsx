@@ -103,8 +103,10 @@ function planValidation(
   }
   const rootZone = settings.schedules.find((row) => row.role === 'envelope');
   const startZone = draft.targetZoneId ?? rootZone?.zoneId;
-  const endZone = draft.targetEndZoneId === undefined
-    ? rootZone?.endZoneId : draft.targetEndZoneId;
+  const endZone =
+    draft.targetEndZoneId === undefined
+      ? rootZone?.endZoneId
+      : draft.targetEndZoneId;
   const distinctZones = !!startZone && !!endZone && startZone !== endZone;
   const spans: { ref: string; start: string; end: string }[] = [];
   const check = (ref: string, start: string, end: string) => {
@@ -281,8 +283,11 @@ function ActivityIntervalFields({
         align="end"
         locale="it"
         value={value.end.slice(0, 10)}
-        min={startZoneId && endZoneId && startZoneId !== endZoneId
-          ? undefined : value.start.slice(0, 10)}
+        min={
+          startZoneId && endZoneId && startZoneId !== endZoneId
+            ? undefined
+            : value.start.slice(0, 10)
+        }
         invalid={!!error}
         onChange={(date) =>
           onChange('end', `${date}T${value.end.slice(11, 16)}`)
@@ -329,6 +334,10 @@ export function ActivityEditPanel({
   const [deletingAttempt, setDeletingAttempt] = useState<{
     attempt: TemporalSessionView;
     impact: ActivitySessionImpact;
+  } | null>(null);
+  const [deletingNotPerformed, setDeletingNotPerformed] = useState<{
+    ref: string | null;
+    operationId: string;
   } | null>(null);
   const [attemptDeletePending, setAttemptDeletePending] = useState(false);
   const [attemptDeleteError, setAttemptDeleteError] = useState('');
@@ -506,8 +515,9 @@ export function ActivityEditPanel({
   >({});
   const [allDay, setAllDay] = useState(false);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
-  const [selectedEndZoneId, setSelectedEndZoneId] =
-    useState<string | null | undefined>(undefined);
+  const [selectedEndZoneId, setSelectedEndZoneId] = useState<
+    string | null | undefined
+  >(undefined);
   const [dateSpanDraft, setDateSpanDraft] = useState({ start: '', end: '' });
   const [newPlanned, setNewPlanned] = useState<ActivityNewPlanned[]>([]);
   const [deletedPlanned, setDeletedPlanned] = useState<string[]>([]);
@@ -519,7 +529,8 @@ export function ActivityEditPanel({
   const [removedObjectives, setRemovedObjectives] = useState<string[]>([]);
   const [objectivePending, setObjectivePending] = useState(false);
   const [objectiveError, setObjectiveError] = useState('');
-  const [objectiveValidationVisible, setObjectiveValidationVisible] = useState(false);
+  const [objectiveValidationVisible, setObjectiveValidationVisible] =
+    useState(false);
   const [deletingObjective, setDeletingObjective] =
     useState<ObjectiveView | null>(null);
   const [objectiveDeletePending, setObjectiveDeletePending] = useState(false);
@@ -560,9 +571,11 @@ export function ActivityEditPanel({
         (schedule.role === 'envelope' && !hasIntervals),
     ) ?? [];
   const visibleIntervalCount = hasIntervals
-    ? settings?.schedules.filter(
-        (row) => row.role === 'interval' && !removedIntervals.includes(row.scheduleRef),
-      ).length ?? 0
+    ? (settings?.schedules.filter(
+        (row) =>
+          row.role === 'interval' &&
+          !removedIntervals.includes(row.scheduleRef),
+      ).length ?? 0)
     : 1;
   const shownIntervalsCount = visibleIntervalCount + newIntervals.length;
   const showIntervalLabels = !allDay && shownIntervalsCount > 1;
@@ -571,15 +584,19 @@ export function ActivityEditPanel({
   const originalZoneId = envelope?.zoneId ?? timeZone ?? detectDeviceTimeZone();
   const originalEndZoneId = envelope?.endZoneId ?? null;
   const effectiveZoneId = selectedZoneId ?? originalZoneId;
-  const effectiveEndZoneId = selectedEndZoneId === undefined
-    ? originalEndZoneId : selectedEndZoneId;
-  const customZone = !allDay && !!effectiveEndZoneId &&
-    effectiveEndZoneId !== effectiveZoneId;
-  const endZoneDirty = !allDay &&
+  const effectiveEndZoneId =
+    selectedEndZoneId === undefined ? originalEndZoneId : selectedEndZoneId;
+  const customZone =
+    !allDay && !!effectiveEndZoneId && effectiveEndZoneId !== effectiveZoneId;
+  const endZoneDirty =
+    !allDay &&
     selectedEndZoneId !== undefined &&
     selectedEndZoneId !== originalEndZoneId;
   const allowBoundaryZones =
-    !allDay && !hasIntervals && !recurringContext && !recurringLoading &&
+    !allDay &&
+    !hasIntervals &&
+    !recurringContext &&
+    !recurringLoading &&
     envelope?.temporalForm === 'named_zone_local';
   const zoneDirty =
     !allDay &&
@@ -614,8 +631,40 @@ export function ActivityEditPanel({
     );
   // Completed named attempts are factual history, not a lock on future planning.
   // The generic capture setting still requires deleting every real attempt.
-  const captureLocked = sessionAttempts === null || sessionAttempts.length > 0;
+  const notPerformed = settings?.notPerformed ?? [];
+  const nonPerformedRecord = (ref: string | null) => (
+    <div
+      className="timeline-activity-editor__record"
+      key={ref ?? 'main-not-performed'}
+    >
+      <div className="timeline-activity-editor__record-content">
+        <span className="timeline-activity-editor__record-state">
+          Non svolta
+        </span>
+      </div>
+      <button
+        type="button"
+        className="timeline-activity-editor__delete-trigger"
+        disabled={
+          pending ||
+          planPending ||
+          attemptDeletePending ||
+          (ref !== null && notPerformed.includes(null))
+        }
+        onClick={() =>
+          setDeletingNotPerformed({ ref, operationId: crypto.randomUUID() })
+        }
+      >
+        Elimina registrazione
+      </button>
+    </div>
+  );
+  const captureLocked =
+    sessionAttempts === null ||
+    sessionAttempts.length > 0 ||
+    notPerformed.length > 0;
   const planningLocked =
+    notPerformed.includes(null) ||
     sessionAttempts === null ||
     sessionAttempts.some(
       (attempt) => !attempt.plannedScheduleRef || attempt.open,
@@ -1232,19 +1281,24 @@ export function ActivityEditPanel({
       let nextEnd = field === 'end' ? value : currentRow.end;
       if (field === 'start') {
         try {
-          nextEnd = customZone && saved?.role === 'envelope'
-            ? projectElapsedEndToZone(
-                value, effectiveZoneId,
-                elapsedMinutesBetweenZonedBounds(
-                  currentRow.start, effectiveZoneId,
-                  currentRow.end, effectiveEndZoneId!,
-                ), effectiveEndZoneId!,
-              )
-            : moveCivilStartPreservingDuration(
-                currentRow.start,
-                currentRow.end,
-                value,
-              );
+          nextEnd =
+            customZone && saved?.role === 'envelope'
+              ? projectElapsedEndToZone(
+                  value,
+                  effectiveZoneId,
+                  elapsedMinutesBetweenZonedBounds(
+                    currentRow.start,
+                    effectiveZoneId,
+                    currentRow.end,
+                    effectiveEndZoneId!,
+                  ),
+                  effectiveEndZoneId!,
+                )
+              : moveCivilStartPreservingDuration(
+                  currentRow.start,
+                  currentRow.end,
+                  value,
+                );
         } catch {
           // The existing draft may already be invalid. Keep both fields
           // editable; planValidation blocks Save until the user fixes it.
@@ -1261,8 +1315,7 @@ export function ActivityEditPanel({
 
   const applyTimeZones = (startZone: string | null, endZone: string | null) => {
     if (!startZone) return;
-    const nextEndZone =
-      endZone && endZone !== startZone ? endZone : null;
+    const nextEndZone = endZone && endZone !== startZone ? endZone : null;
     // Change both zones as a single operation. Existing real durations are
     // maintained by projecting the end into the chosen destination zone.
     if (envelope && !allDay && (customZone || nextEndZone)) {
@@ -1272,11 +1325,16 @@ export function ActivityEditPanel({
       };
       try {
         const duration = elapsedMinutesBetweenZonedBounds(
-          current.start, effectiveZoneId, current.end,
+          current.start,
+          effectiveZoneId,
+          current.end,
           effectiveEndZoneId ?? effectiveZoneId,
         );
         const end = projectElapsedEndToZone(
-          current.start, startZone, duration, nextEndZone ?? startZone,
+          current.start,
+          startZone,
+          duration,
+          nextEndZone ?? startZone,
         );
         setPlanDraft((previous) => ({
           ...previous,
@@ -1436,9 +1494,11 @@ export function ActivityEditPanel({
           setObjectiveValidationVisible(true);
           const form = event.currentTarget;
           requestAnimationFrame(() =>
-            form.querySelector<HTMLElement>(
-              `[data-objective-id="${invalidObjective.id}"] [aria-invalid="true"]`,
-            )?.focus(),
+            form
+              .querySelector<HTMLElement>(
+                `[data-objective-id="${invalidObjective.id}"] [aria-invalid="true"]`,
+              )
+              ?.focus(),
           );
           return;
         }
@@ -1824,7 +1884,9 @@ export function ActivityEditPanel({
               ref={titleRef}
               className="temporal-create-title-input"
               aria-invalid={titleFeedback.invalid}
-              aria-describedby={titleFeedback.invalid ? titleErrorId : undefined}
+              aria-describedby={
+                titleFeedback.invalid ? titleErrorId : undefined
+              }
               maxLength={300}
               placeholder="Titolo"
               value={draft.title}
@@ -1943,7 +2005,8 @@ export function ActivityEditPanel({
                             }}
                           />
                           <div className="temporal-create-tree-row__actions">
-                            {!sessionAttempts?.some(
+                            {!notPerformed.includes(row.scheduleRef) &&
+                            !sessionAttempts?.some(
                               (attempt) =>
                                 attempt.plannedScheduleRef === row.scheduleRef,
                             ) ? (
@@ -1977,6 +2040,9 @@ export function ActivityEditPanel({
                               attempt.plannedScheduleRef === row.scheduleRef,
                           )
                           .map(attemptRecord)}
+                        {notPerformed.includes(row.scheduleRef)
+                          ? nonPerformedRecord(row.scheduleRef)
+                          : null}
                       </div>
                     );
                   })}
@@ -2040,7 +2106,9 @@ export function ActivityEditPanel({
               (row) =>
                 row.role === 'planned' &&
                 !deletedPlanned.includes(row.scheduleRef),
-            ).length + newPlanned.length < 100 ? (
+            ).length +
+              newPlanned.length <
+              100 ? (
               <div className="temporal-create-activity-tree__root-actions">
                 <button
                   type="button"
@@ -2060,19 +2128,21 @@ export function ActivityEditPanel({
             ) : null}
           </section>
         ) : null}
-        {sessionAttempts?.some((attempt) => !attempt.plannedScheduleRef) ? (
+        {notPerformed.includes(null) ||
+        sessionAttempts?.some((attempt) => !attempt.plannedScheduleRef) ? (
           <section
             className="timeline-activity-editor__main-record"
             aria-label="Registrazioni Sessione attività"
           >
             <h3>Sessione attività</h3>
+            {notPerformed.includes(null) ? nonPerformedRecord(null) : null}
             {sessionAttempts
-              .filter((attempt) => !attempt.plannedScheduleRef)
+              ?.filter((attempt) => !attempt.plannedScheduleRef)
               .map(attemptRecord)}
           </section>
         ) : null}
         {attemptDeleteError ? <p role="alert">{attemptDeleteError}</p> : null}
-        {sessionAttempts?.length ? (
+        {sessionAttempts?.length || notPerformed.length ? (
           <p className="timeline-activity-editor__record-hint">
             {planningLocked
               ? 'Orari e intervalli restano bloccati finché esistono registrazioni attive o della Sessione dell’attività. Per cambiare Sessione dell’attività elimina tutte le registrazioni.'
@@ -2124,9 +2194,11 @@ export function ActivityEditPanel({
                       customZone ||
                       planPending
                     }
-                    title={customZone
-                      ? 'Seleziona un fuso unico prima di passare a Tutto il giorno'
-                      : undefined}
+                    title={
+                      customZone
+                        ? 'Seleziona un fuso unico prima di passare a Tutto il giorno'
+                        : undefined
+                    }
                     onClick={() => {
                       if (envelope) {
                         setDateSpanDraft({
@@ -2155,16 +2227,26 @@ export function ActivityEditPanel({
                   <TemporalTimeZoneControl
                     zoneId={effectiveZoneId}
                     endZoneId={effectiveEndZoneId}
-                    date={(planDraft[envelope?.scheduleRef ?? '']?.start ??
-                      envelope?.start ?? '').slice(0, 10)}
+                    date={(
+                      planDraft[envelope?.scheduleRef ?? '']?.start ??
+                      envelope?.start ??
+                      ''
+                    ).slice(0, 10)}
                     displayLabel={customZone ? 'Personalizzato' : undefined}
                     allowFloating={false}
                     allowDistinctZones={allowBoundaryZones}
-                    disabled={!canReplan || planningLocked || planPending ||
-                      (envelope.temporalForm !== 'named_zone_local' && !originalAllDay)}
-                    disabledReason={envelope.temporalForm === 'floating_local'
-                      ? 'Le attività con orario locale non supportano la conversione del fuso in Modifica.'
-                      : undefined}
+                    disabled={
+                      !canReplan ||
+                      planningLocked ||
+                      planPending ||
+                      (envelope.temporalForm !== 'named_zone_local' &&
+                        !originalAllDay)
+                    }
+                    disabledReason={
+                      envelope.temporalForm === 'floating_local'
+                        ? 'Le attività con orario locale non supportano la conversione del fuso in Modifica.'
+                        : undefined
+                    }
                     onChange={(zoneId) => applyTimeZones(zoneId, null)}
                     onZonesChange={applyTimeZones}
                   />
@@ -2201,7 +2283,11 @@ export function ActivityEditPanel({
                     onChange={(start) => {
                       setDateSpanDraft((current) => ({
                         start,
-                        end: moveAllDayRangePreservingDays(current.start, current.end, start),
+                        end: moveAllDayRangePreservingDays(
+                          current.start,
+                          current.end,
+                          start,
+                        ),
                       }));
                       setPlanOperation(null);
                       setPlanError('');
@@ -2293,10 +2379,11 @@ export function ActivityEditPanel({
                             error={planErrors[schedule.scheduleRef]}
                             disabled={planningLocked || planPending}
                             {...(allowBoundaryZones &&
-                              schedule.role === 'envelope'
+                            schedule.role === 'envelope'
                               ? {
                                   startZoneId: effectiveZoneId,
-                                  endZoneId: effectiveEndZoneId ?? effectiveZoneId,
+                                  endZoneId:
+                                    effectiveEndZoneId ?? effectiveZoneId,
                                 }
                               : {})}
                             {...(shownIntervalsCount > 1
@@ -2308,7 +2395,8 @@ export function ActivityEditPanel({
                                       // envelope, not an interval Schedule.
                                       // Promote the next added row rather than
                                       // hard-deleting the source placement.
-                                      const [replacement, ...remaining] = newIntervals;
+                                      const [replacement, ...remaining] =
+                                        newIntervals;
                                       if (!replacement) return;
                                       setPlanDraft((current) => ({
                                         ...current,
@@ -2331,7 +2419,6 @@ export function ActivityEditPanel({
                               : {})}
                           />
                         ) : null}
-
                       </li>
                     ))}
                 </ul>
@@ -2404,9 +2491,11 @@ export function ActivityEditPanel({
                           newIntervals.length >=
                           100
                       }
-                      title={customZone
-                        ? 'Seleziona un fuso unico prima di aggiungere intervalli'
-                        : undefined}
+                      title={
+                        customZone
+                          ? 'Seleziona un fuso unico prima di aggiungere intervalli'
+                          : undefined
+                      }
                       onClick={() => {
                         setNewIntervals((current) => {
                           const lastEnd =
@@ -2484,9 +2573,12 @@ export function ActivityEditPanel({
               ) : null}
             </section>
             {recurringContext ? null : customZone ? (
-              <div className="timeline-activity-editor__repeat"
-                role="group" aria-label="Ripeti"
-                title="Seleziona un fuso unico prima di aggiungere una ripetizione">
+              <div
+                className="timeline-activity-editor__repeat"
+                role="group"
+                aria-label="Ripeti"
+                title="Seleziona un fuso unico prima di aggiungere una ripetizione"
+              >
                 Ripeti · Fuso personalizzato
               </div>
             ) : envelope?.start && envelope.placementStateRef ? (
@@ -2653,7 +2745,11 @@ export function ActivityEditPanel({
                         }}
                         onChange={(patch) => patchObjective(row.id, patch)}
                         onMove={(direction) => moveObjective(row.id, direction)}
-                        issues={objectiveValidationVisible ? editableObjectiveFieldIssues(row) : undefined}
+                        issues={
+                          objectiveValidationVisible
+                            ? editableObjectiveFieldIssues(row)
+                            : undefined
+                        }
                         onRemove={() => {
                           setObjectiveValidationVisible(false);
                           if (row.objectiveRef) {
@@ -2926,6 +3022,39 @@ export function ActivityEditPanel({
           busy={objectiveDeletePending}
           onConfirm={confirmRecordedObjectiveDeletion}
           onCancel={() => setDeletingObjective(null)}
+        />
+      ) : null}
+      {deletingNotPerformed ? (
+        <SessionAttemptDeleteDialog
+          sessionType={deletingNotPerformed.ref === null ? 'main' : 'named'}
+          notPerformed
+          inProgress={false}
+          busy={attemptDeletePending}
+          onCancel={() => setDeletingNotPerformed(null)}
+          onConfirm={() => {
+            setAttemptDeletePending(true);
+            void sessionImpactSource
+              .reopenSessionOutcome(
+                profile.activityRef,
+                deletingNotPerformed.ref,
+                deletingNotPerformed.operationId,
+              )
+              .then(async () => {
+                const refreshed = await settingsSource.load(
+                  profile.activityRef,
+                );
+                setSettings(refreshed);
+                setDeletingNotPerformed(null);
+              })
+              .catch((reason: unknown) =>
+                setAttemptDeleteError(
+                  reason instanceof Error
+                    ? reason.message
+                    : 'Registrazione non eliminata.',
+                ),
+              )
+              .finally(() => setAttemptDeletePending(false));
+          }}
         />
       ) : null}
       {deletingAttempt ? (

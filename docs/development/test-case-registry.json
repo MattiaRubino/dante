@@ -3501,8 +3501,8 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "activity inspector actions",
-      "purpose": "Activity Edit committed-Objective regression and independent draft isolation",
-      "invariant": "Prove no-op Activity Save sends no atomic edit, registered boolean/quantity/qualitative/range rows are not editable, and deleting one recorded result preserves an incomplete new Objective draft while retaining cancel semantics.",
+      "purpose": "Verify Activity editing, explicit outcome records, confirmed removal and equivalent capture/main/named planning protection.",
+      "invariant": "A non-performed outcome is a current registration until explicitly reopened; main and named outcomes retain the existing different planning locks.",
       "status": "UNREVIEWED",
       "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending."
     },
@@ -5879,8 +5879,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T06",
       "candidate_behavior": "Retrospective Activity Session recording and correction",
-      "purpose": "Verify atomic retrospective recording and correction plus explicit owner-scoped non-performance with main-to-child cascade and replay.",
-      "invariant": "Non-performance never manufactures execution timing; real execution cannot coexist with an explicit absence and grouped edits remain atomic.",
+      "purpose": "Verify retrospective timing, explicit non-performance and atomic correction with retained before/after evidence and replay.",
+      "invariant": "Reopening never deletes real timing; failed recording rolls back the reopen and replay cannot erase a newer explicit outcome.",
       "status": "QUALIFIED",
       "audit_note": "Owner-local PostgreSQL run passed 1/1 on a90a1de; browser acceptance remains separate."
     },
@@ -5889,8 +5889,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify Registra/Non svolta entry, dynamic remaining children, atomic save/readback and existing factual interval corrections.",
-      "invariant": "Only save persists an outcome; choosing a child for execution removes it from the non-performed set and no zero-duration execution is invented.",
+      "purpose": "Verify initial choices, dynamic Sessioni non svolte and saved-outcome correction to unresolved or recorded state.",
+      "invariant": "Correggi stays provisional until Save; absent explicit timing a saved reopened outcome returns unresolved and assigned children are not marked absent.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
     },
@@ -5909,8 +5909,8 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Authenticated Inspector factual Session editing with original blank-row controls and guarded interval creation",
-      "purpose": "Exercise real Create, Inspector, editor, API and PostgreSQL for factual recordings, named resumes, correction, navigation and explicit editing without duplicate times.",
-      "invariant": "One named Session remains one factual attempt across parent slices; a new interval at now is blank in standard controls and explicit manual edits persist a real pause.",
+      "purpose": "Verify Inspector recording, correction, stable hierarchy, clocks and a saved non-performance reopened to review then recorded through the real stack.",
+      "invariant": "Reloaded canonical outcomes and real timing match explicit Save actions; no non-performance creates synthetic zero-duration execution.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 5/5 across 1f03aa3 and d636055; revised original-control blank-row scenario NOT_RUN."
     },

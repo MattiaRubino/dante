@@ -75,6 +75,10 @@ class SessionEditorBatchCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     commands: list[SessionEditorCommand] = Field(default_factory=list, max_length=101)
+    reopen_not_performed: list[Annotated[UUID, Field(strict=False)] | None] = Field(
+        default_factory=list, max_length=101
+    )
+    outcome_operation_id: str | None = Field(default=None, min_length=1, max_length=200)
     not_performed: list[Annotated[UUID, Field(strict=False)] | None] = Field(
         default_factory=list, max_length=101
     )
@@ -371,6 +375,10 @@ async def write_activity_session_editor_batch(
         views = await application.write_editor_batch(
             self_person_ref=context.self_person_ref,
             activity_ref=NativeRef(activity_ref),
+            reopen_not_performed=tuple(
+                ScopedRecordRef(ref) if ref else None for ref in payload.reopen_not_performed
+            ),
+            outcome_operation_id=payload.outcome_operation_id,
             not_performed=tuple(
                 ScopedRecordRef(ref) if ref else None for ref in payload.not_performed
             ),

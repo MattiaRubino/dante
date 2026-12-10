@@ -722,6 +722,7 @@ async function saveEditorGroup(
   zone: string,
   operationId: string,
   notPerformed: readonly (string | null)[] = [],
+  reopenNotPerformed: readonly (string | null)[] = [],
 ): Promise<Array<{ session_ref: string; timing_material_state_ref: string }>> {
   const auth = await webFetch('/api/v1/auth/session');
   if (!auth.ok) throw new Error('Sessione di accesso scaduta.');
@@ -744,7 +745,12 @@ async function saveEditorGroup(
         'Content-Type': 'application/json',
         'X-Dante-CSRF': session.csrf_token,
       },
-      body: JSON.stringify({ commands, not_performed: notPerformed }),
+      body: JSON.stringify({
+        commands,
+        not_performed: notPerformed,
+        reopen_not_performed: reopenNotPerformed,
+        outcome_operation_id: operationId,
+      }),
     },
   );
   if (!response.ok) {
@@ -803,12 +809,18 @@ export function ActivitySessionRecordingEditor({
   // recalculated on every keystroke from an incomplete clock value.
   const [assignments, setAssignments] = useState<Record<string, number[]>>({});
   const [issues, setIssues] = useState<EditorIssues>({});
+  const [reopened, setReopened] = useState<(string | null)[]>([]);
   const [notPerformed, setNotPerformed] = useState<string[]>([]);
   const [sessionMenu, setSessionMenu] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const operation = useRef<string | null>(null);
+  useEffect(() => {
+    // Reopening changes the requested outcome, so a failed earlier save must
+    // not reuse that request's idempotency key.
+    operation.current = null;
+  }, [reopened]);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   async function reload(publish = true) {
@@ -932,7 +944,9 @@ export function ActivitySessionRecordingEditor({
   // Child drafting stays available; only Save needs a valid factual range.
   const mainCanAcceptChildren =
     !mainEnabled || Boolean(mainDraft?.intervals.length);
-  const savedNotPerformed = structure?.notPerformed ?? [];
+  const savedNotPerformed = (structure?.notPerformed ?? []).filter(
+    (ref) => !reopened.includes(null) && !reopened.includes(ref),
+  );
   const mainNotPerformed = Boolean(
     mainRow &&
     (notPerformed.includes(mainRow.key) || savedNotPerformed.includes(null)),
@@ -945,6 +959,7 @@ export function ActivitySessionRecordingEditor({
   const hasEdits =
     Object.keys(pending).length > 0 ||
     notPerformed.length > 0 ||
+    reopened.length > 0 ||
     (dynamicNotPerformed &&
       unrecordedChildren.some(
         (row) => !savedNotPerformed.includes(row.plannedRef),
@@ -957,6 +972,12 @@ export function ActivitySessionRecordingEditor({
       pendingRef.current = {};
     }
     operation.current = null;
+    setError('');
+  }
+
+  function reopenOutcome(row: Row) {
+    setReopened((current) => [...new Set([...current, row.plannedRef])]);
+    setNotPerformed((current) => current.filter((key) => key !== row.key));
     setError('');
   }
 
@@ -983,7 +1004,11 @@ export function ActivitySessionRecordingEditor({
             <div className="timeline-session-editor__choices">
               <button
                 type="button"
-                onClick={() => changeDraft(row, draftFrom(null, timeZone))}
+                onClick={() =>
+                  mainEnabled && row.plannedRef !== null
+                    ? assignChild(row, 0)
+                    : changeDraft(row, draftFrom(null, timeZone))
+                }
               >
                 Registra
               </button>
@@ -999,7 +1024,11 @@ export function ActivitySessionRecordingEditor({
               </button>
             </div>
           )}
-          {marked && notPerformed.includes(row.key) ? (
+          {marked && savedNotPerformed.includes(row.plannedRef) ? (
+            <button type="button" onClick={() => reopenOutcome(row)}>
+              Correggi
+            </button>
+          ) : marked && notPerformed.includes(row.key) ? (
             <button
               type="button"
               onClick={() =>
@@ -1018,16 +1047,32 @@ export function ActivitySessionRecordingEditor({
 
   function renderNotPerformed() {
     if (!dynamicNotPerformed && !mainNotPerformed) return null;
-    const remaining = mainNotPerformed ? children : unrecordedChildren;
+    const remaining = mainNotPerformed
+      ? children
+      : unrecordedChildren.filter(
+          (row) =>
+            !reopened.includes(row.plannedRef) ||
+            notPerformed.includes(row.key),
+        );
     return (
       <section
         role="region"
         className="timeline-session-editor__not-performed"
         aria-label="Sessioni non svolte"
       >
-        <h3>Non svolte</h3>
+        <h3>Sessioni non svolte</h3>
         {remaining.length ? (
-          remaining.map((row) => <p key={row.key}>{row.name}</p>)
+          remaining.map((row) => (
+            <div key={row.key} className="timeline-session-editor__row-header">
+              <p>{row.name}</p>
+              {!mainNotPerformed &&
+              savedNotPerformed.includes(row.plannedRef) ? (
+                <button type="button" onClick={() => reopenOutcome(row)}>
+                  Correggi
+                </button>
+              ) : null}
+            </div>
+          ))
         ) : (
           <p>Nessuna Sessione non svolta.</p>
         )}
@@ -1928,7 +1973,9 @@ export function ActivitySessionRecordingEditor({
               ...(dynamicNotPerformed
                 ? unrecordedChildren
                     .filter(
-                      (row) => !savedNotPerformed.includes(row.plannedRef),
+                      (row) =>
+                        !savedNotPerformed.includes(row.plannedRef) &&
+                        !reopened.includes(row.plannedRef),
                     )
                     .map((row) => row.plannedRef)
                 : []),
@@ -2014,12 +2061,22 @@ export function ActivitySessionRecordingEditor({
         timeZone,
         operation.current,
         notPerformedRefs,
+        reopened,
       );
       const { configured, enabled, recorded } = await reload(false);
       if (
         notPerformedRefs.some((ref) => !configured.notPerformed?.includes(ref))
       ) {
         throw new Error('Esito non confermato dalla rilettura. Riprova.');
+      }
+      if (
+        reopened.some(
+          (ref) =>
+            !notPerformedRefs.includes(ref) &&
+            configured.notPerformed?.includes(ref),
+        )
+      ) {
+        throw new Error('Riapertura non confermata dalla rilettura. Riprova.');
       }
       if (
         receipts.some(
@@ -2041,6 +2098,7 @@ export function ActivitySessionRecordingEditor({
       setAttempts(recorded);
       setPending({});
       setNotPerformed([]);
+      setReopened([]);
       setIssues({});
       setAssignments({});
       setSessionMenu(null);
@@ -2129,6 +2187,16 @@ export function ActivitySessionRecordingEditor({
                 )}
               </div>
             ) : null}
+            {!loading && mainEnabled && mainDraft
+              ? children
+                  .filter(
+                    (row) =>
+                      reopened.includes(row.plannedRef) &&
+                      !row.attempt &&
+                      !pending[row.key],
+                  )
+                  .map(renderChoice)
+              : null}
             {!loading ? renderNotPerformed() : null}
           </div>
         </div>

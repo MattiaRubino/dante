@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 type SessionAttemptDeleteDialogProps = Readonly<{
   sessionType: 'main' | 'named';
   inProgress: boolean;
+  notPerformed?: boolean;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -16,6 +17,7 @@ type SessionAttemptDeleteDialogProps = Readonly<{
 export function SessionAttemptDeleteDialog({
   sessionType,
   inProgress,
+  notPerformed = false,
   busy,
   onConfirm,
   onCancel,
@@ -78,7 +80,12 @@ export function SessionAttemptDeleteDialog({
           {sessionType === 'main'
             ? 'Sessione principale.'
             : 'Sessione interna.'}{' '}
-          Tempi e pause saranno cancellati definitivamente.
+          {notPerformed
+            ? 'La registrazione Non svolta sarà riaperta da verificare.' +
+              (sessionType === 'main'
+                ? ' Saranno riaperte anche le Sessioni interne.'
+                : '')
+            : 'Tempi e pause saranno cancellati definitivamente.'}
           {inProgress
             ? ' Il cronometro attivo o in pausa sarà interrotto.'
             : ''}

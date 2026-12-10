@@ -332,5 +332,26 @@ Sessione a un intervallo la toglie dalla sezione; rimuovere tutti i suoi interva
 la riporta lì. Salva registrazioni conferma anche gli esiti delle interne rimaste
 in quella sezione. Aprire il pannello o scegliere Registra non persiste niente.
 Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
-Le dichiarazioni già salvate sono terminali per i comandi live; una futura rettifica
-dell'esito richiede una decisione esplicita, senza cancellare fatti di esecuzione.
+Le dichiarazioni salvate sospendono i comandi live fino alla loro riapertura esplicita.
+
+## Correzione della registrazione «Non svolta» — 10 dicembre 2026
+
+La sezione delle secondarie si chiama **Sessioni non svolte**. Non svolta è una
+registrazione esplicita: in Modifica mostra il proprio record e il comando
+Elimina registrazione con conferma, come le altre registrazioni. La principale
+non svolta blocca orari/intervalli; qualunque registrazione blocca il cambio della
+configurazione principale; una secondaria non svolta protegge la sua rimozione,
+con la stessa distinzione già applicata ai tentativi conclusi delle secondarie.
+
+Nel pannello delle registrazioni Correggi riapre la scelta Registra / Non svolta.
+Salvare dalla scelta iniziale ritira l'esito corrente e lascia la Sessione da
+verificare secondo le regole esistenti. Registra consente invece un nuovo timing
+fattuale. Riaprire la principale riapre anche tutte le secondarie della cascata.
+Le secondarie riaperte singolarmente non tornano automaticamente non svolte al
+salvataggio, finché non viene scelta nuovamente quell'opzione. Prima di salvare,
+chiudere il pannello conserva l'esito persistente precedente.
+
+Riapertura, nuovi esiti e timing condividono una transazione SERIALIZABLE. Una
+ricevuta immutabile conserva gli esiti prima e dopo e impedisce che una ripetizione
+della stessa richiesta riapra una dichiarazione successiva. Nessun timing reale
+viene cancellato correggendo un esito di mancato svolgimento.

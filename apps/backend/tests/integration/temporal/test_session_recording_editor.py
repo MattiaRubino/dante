@@ -617,3 +617,148 @@ async def test_non_performance_cascades_replays_and_never_creates_execution(
         )
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_correcting_non_performance_keeps_history_and_replay_cannot_clear_a_newer_declaration(
+    migrated_database: Any,
+) -> None:
+    actor = _seed_self(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    end = datetime.now(UTC) - timedelta(hours=1)
+    start = end - timedelta(hours=1)
+    try:
+        created = await TemporalAuthoringApplication(runtime.session_factory).create_activity(
+            self_person_ref=actor,
+            operation_id="outcome-correction:create",
+            title="Correction",
+            placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=end),
+            planned_slices=(None,),
+            planned_slice_names=("Child",),
+            session_capture_mode="record_and_live",
+        )
+        activity = created.item.subject_native_ref
+        application = SessionApplication(runtime.session_factory)
+        await application.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=(),
+            not_performed=(None,),
+            outcome_operation_id="outcome:mark",
+        )
+        await application.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=(),
+            reopen_not_performed=(None,),
+            outcome_operation_id="outcome:reopen",
+        )
+        async with runtime.session_factory() as session, session.begin():
+            assert (
+                await session.execute(
+                    text("SELECT * FROM dante.list_self_session_not_performed(:actor,:activity)"),
+                    {"actor": actor, "activity": activity},
+                )
+            ).all() == []
+        # A later explicit declaration must survive a retry of the older reopen.
+        await application.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=(),
+            not_performed=(None,),
+            outcome_operation_id="outcome:mark-again",
+        )
+        await application.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=(),
+            reopen_not_performed=(None,),
+            outcome_operation_id="outcome:reopen",
+        )
+        async with runtime.session_factory() as session, session.begin():
+            assert (
+                len(
+                    (
+                        await session.execute(
+                            text(
+                                "SELECT * FROM dante.list_self_session_not_performed(:actor,:activity)"
+                            ),
+                            {"actor": actor, "activity": activity},
+                        )
+                    ).all()
+                )
+                == 2
+            )
+        # An invalid child-only recording must roll back the preceding main
+        # reopening and preserve both explicit outcomes.
+        async with runtime.session_factory() as session, session.begin():
+            child_ref = (
+                await session.execute(
+                    text(
+                        "SELECT planned_schedule_ref FROM dante.list_self_session_not_performed(:actor,:activity) WHERE planned_schedule_ref IS NOT NULL"
+                    ),
+                    {"actor": actor, "activity": activity},
+                )
+            ).scalar_one()
+        with pytest.raises(
+            (SessionInputError, SessionPersistenceError, SessionEditorConflictError)
+        ):
+            await application.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                reopen_not_performed=(None,),
+                outcome_operation_id="outcome:invalid-child",
+                commands=(
+                    SessionEditorWrite(
+                        operation_id="outcome:invalid-child:record",
+                        planned_schedule_ref=child_ref,
+                        session_ref=None,
+                        expected_material_state_ref=None,
+                        started_at=start,
+                        ended_at=end,
+                        pause_ranges=(),
+                    ),
+                ),
+            )
+        async with runtime.session_factory() as session, session.begin():
+            assert (
+                len(
+                    (
+                        await session.execute(
+                            text(
+                                "SELECT * FROM dante.list_self_session_not_performed(:actor,:activity)"
+                            ),
+                            {"actor": actor, "activity": activity},
+                        )
+                    ).all()
+                )
+                == 2
+            )
+        # Reopening and recording the main are one transaction; children return unresolved.
+        views = await application.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            reopen_not_performed=(None,),
+            outcome_operation_id="outcome:record",
+            commands=(
+                SessionEditorWrite(
+                    operation_id="outcome:record:main",
+                    planned_schedule_ref=None,
+                    session_ref=None,
+                    expected_material_state_ref=None,
+                    started_at=start,
+                    ended_at=end,
+                    pause_ranges=(),
+                ),
+            ),
+        )
+        assert len(views) == 1
+        async with runtime.session_factory() as session, session.begin():
+            assert (
+                await session.execute(
+                    text("SELECT * FROM dante.list_self_session_not_performed(:actor,:activity)"),
+                    {"actor": actor, "activity": activity},
+                )
+            ).all() == []
+    finally:
+        await runtime.dispose()

@@ -13,6 +13,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from dante.platform.database.metadata import Base
@@ -522,5 +523,38 @@ class ActivitySessionNotPerformedRow(Base):
     target_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
     planned_schedule_ref: Mapped[ScopedRecordRef | None] = mapped_column(nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("clock_timestamp()")
+    )
+
+
+class ActivitySessionOutcomeOperationRow(Base):
+    """Immutable receipt and before/after evidence for explicit outcome corrections."""
+
+    __tablename__ = "activity_session_outcome_operation"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["self_person_ref"],
+            ["dante.person.person_ref"],
+            name="fk_activity_session_outcome_operation_person",
+        ),
+        ForeignKeyConstraint(
+            ["activity_ref"],
+            ["dante.activity_intention.activity_ref"],
+            ondelete="CASCADE",
+            name="fk_activity_session_outcome_operation_activity",
+        ),
+        CheckConstraint(
+            "operation_id=btrim(operation_id) AND char_length(operation_id) BETWEEN 1 AND 200",
+            name="operation_id",
+        ),
+        CheckConstraint("intent_fingerprint ~ '^[0-9a-f]{64}$'", name="fingerprint"),
+    )
+    self_person_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    operation_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    activity_ref: Mapped[NativeRef] = mapped_column(nullable=False)
+    intent_fingerprint: Mapped[str] = mapped_column(Text, nullable=False)
+    before_outcomes: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
+    after_outcomes: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("clock_timestamp()")
     )

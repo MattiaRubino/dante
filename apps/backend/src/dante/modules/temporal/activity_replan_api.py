@@ -66,10 +66,7 @@ class ReplanRow(BaseModel):
 
     @model_validator(mode="after")
     def valid_interval(self) -> ReplanRow:
-        if (
-            self.starts_local_at.tzinfo is not None
-            or self.ends_local_at.tzinfo is not None
-        ):
+        if self.starts_local_at.tzinfo is not None or self.ends_local_at.tzinfo is not None:
             raise ValueError("Planning requires local timestamps without an offset.")
         return self
 
@@ -501,8 +498,10 @@ def _validated_plan(
         return changes, [(timed_envelope, conversion_placement)]
     if (
         (command.target_zone_id is not None and envelope.temporal_form != "named_zone_local")
-        or ("target_end_zone_id" in command.model_fields_set
-            and envelope.temporal_form != "named_zone_local")
+        or (
+            "target_end_zone_id" in command.model_fields_set
+            and envelope.temporal_form != "named_zone_local"
+        )
         or (command.split_envelope and (intervals or not command.new_intervals))
     ):
         raise _invalid("The requested Activity time frame is inconsistent.")
@@ -962,8 +961,20 @@ async def apply_activity_replan_in_session(
         .mappings()
         .all()
     )
-    attempts_present = bool(attempt_rows)
-    planning_locked = any(
+    non_performed = (
+        (
+            await session.execute(
+                text(
+                    "SELECT planned_schedule_ref FROM dante.list_self_session_not_performed(:actor,:activity)"
+                ),
+                {"actor": actor, "activity": activity_ref},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    attempts_present = bool(attempt_rows) or bool(non_performed)
+    planning_locked = None in non_performed or any(
         row.ended_at is None or row.planned_schedule_ref is None for row in attempt_rows
     )
     if planning_locked and (
@@ -974,7 +985,7 @@ async def apply_activity_replan_in_session(
             "prima di modificare orari o intervalli."
         )
     if attempts_present and body.delete_planned_sessions:
-        recorded_planned = {row.planned_schedule_ref for row in attempt_rows}
+        recorded_planned = {row.planned_schedule_ref for row in attempt_rows} | set(non_performed)
         if any(row.schedule_ref in recorded_planned for row in body.delete_planned_sessions):
             raise _conflict("Elimina la registrazione prima di rimuovere la Sessione.")
     envelope = next(row for row in snapshot.schedules if row.role_code == "envelope")

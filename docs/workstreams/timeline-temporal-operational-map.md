@@ -1,5 +1,23 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-10 — Reopen saved non-performance and treat it as a registration in Edit
+
+Approved correction: Sessioni non svolte label; Correggi returns to the initial
+choice, Save without a choice restores review, Registra may replace the explicit
+absence with factual timing. Main reopening includes its cascade. Edit displays
+non-performance as a record with confirmed removal and the existing protection
+rules for main vs completed named Sessions. Source migration 194 adds immutable
+before/after operation receipts and replay protection. Real PostgreSQL/browser
+verification remains NOT_RUN until the owner runs the focused tests.
+Scratch evidence on the worktree based on `ac7354df4`: Web typecheck PASS,
+131 focused Vitest checks PASS (recording editor, Activity edit, settings and
+Inspector remote boundaries), product/E2E ESLint PASS except existing unrelated
+ActivityEditPanel assertions/memoization warnings; Python Ruff, Dictionary schema
+and scope PASS. SQL/PLpgSQL syntax parses, without claiming an executed migration.
+New migration 194 and authenticated reopen journey require owner PostgreSQL/Chromium
+execution after API regeneration. No full repository gate PASS claimed.
+
+
 ## 2026-12-10 — Preserve add-Session activation while confirming an invalid main clock
 
 Owner rerun `Markdown incollato(20261210-083751).md` on `36f3ad7d5`:

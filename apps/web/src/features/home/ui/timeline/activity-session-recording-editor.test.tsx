@@ -2025,7 +2025,102 @@ describe('Activity Session recording editor', () => {
       expect(payload).toEqual({
         commands: [],
         not_performed: [mainEnabled ? null : MAIN],
+        reopen_not_performed: [],
+        outcome_operation_id: expect.any(String),
       });
+    },
+  );
+  it.each([
+    [true, false],
+    [false, false],
+    [true, true],
+    [false, true],
+  ])(
+    'corrects a saved non-performance without losing the choice, main=%s record=%s',
+    async (mainEnabled, record) => {
+      const target = mainEnabled ? null : MAIN;
+      let marks: (string | null)[] = [target];
+      let records: unknown[] = [];
+      const posted: Record<string, unknown>[] = [];
+      const closed = vi.fn();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const path = fetchPath(input);
+          if (path.endsWith('/children'))
+            return mockResponse({
+              parent_activity_ref: ACTIVITY,
+              session_capture_mode: mainEnabled
+                ? 'record_and_live'
+                : 'disabled',
+              not_performed: marks,
+              schedules: mainEnabled
+                ? []
+                : [
+                    {
+                      schedule_ref: MAIN,
+                      role_code: 'planned',
+                      display_name: 'Focus',
+                      presentation_order: 0,
+                    },
+                  ],
+            });
+          if (path.endsWith('/sessions/editor')) return mockResponse(records);
+          if (path.endsWith('/auth/session'))
+            return mockResponse({ csrf_token: 'test' });
+          if (
+            path.endsWith('/sessions/editor/batch') &&
+            init?.method === 'POST' &&
+            typeof init.body === 'string'
+          ) {
+            const body = JSON.parse(init.body) as {
+              commands: { started_at: string; ended_at: string }[];
+              reopen_not_performed: (string | null)[];
+            };
+            posted.push(body);
+            marks = [];
+            const command = body.commands[0];
+            if (command)
+              records = [
+                {
+                  ...command,
+                  session_ref: MAIN,
+                  planned_schedule_ref: target,
+                  timing_material_state_ref: ACTIVITY,
+                  pause_ranges: [],
+                },
+              ];
+            return mockResponse(
+              command
+                ? [{ session_ref: MAIN, timing_material_state_ref: ACTIVITY }]
+                : [],
+            );
+          }
+          throw new Error('Unexpected request: ' + path);
+        }),
+      );
+      render(
+        <ActivitySessionRecordingEditor
+          activityRef={ACTIVITY}
+          activityTitle="Correzione"
+          timeZone="Etc/UTC"
+          onClose={closed}
+        />,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Correggi' }));
+      expect(screen.getByRole('button', { name: /^Registra$/ })).toBeTruthy();
+      expect(posted).toHaveLength(0);
+      if (record)
+        fireEvent.click(screen.getByRole('button', { name: /^Registra$/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Salva registrazioni' }),
+      );
+      await waitFor(() => expect(closed).toHaveBeenCalledOnce());
+      expect(posted[0]).toMatchObject({
+        reopen_not_performed: [target],
+        not_performed: [],
+      });
+      expect((posted[0]?.commands as unknown[]).length).toBe(record ? 1 : 0);
     },
   );
 });

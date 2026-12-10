@@ -50,6 +50,7 @@ class ActivityEditSnapshot(BaseModel):
     activity_ref: UUID
     execution_policy: EditExecutionPolicy
     reality_policy: RealityPolicyResponse
+    not_performed: list[UUID | None] = Field(default_factory=list)
     child_guard_mode: str
     life_area_ref: UUID | None
     schedules: list[ActivityScheduleResponse]
@@ -194,6 +195,7 @@ SELECT jsonb_build_object(
                         'subject_kind','activity','subject_native_ref',owner.activity_ref,
                         'mode_code',p.mode_code,'state_ref',p.state_ref)
                         FROM dante.get_self_reality_review_policy(:actor,'activity',:activity) AS p),
+    'not_performed',(SELECT coalesce(jsonb_agg(planned_schedule_ref),'[]'::jsonb) FROM dante.list_self_session_not_performed(:actor,:activity)),
     'child_guard_mode',(SELECT mode_code FROM dante.get_self_activity_decomposition_policy(:actor,:activity)),
     'life_area_ref',(SELECT life_area_ref FROM dante.list_self_life_area_assignments(:actor)
                        WHERE subject_kind='activity' AND subject_native_ref=owner.activity_ref LIMIT 1),

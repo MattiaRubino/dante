@@ -53,6 +53,7 @@ def _problem(exc: DBAPIError) -> ProblemError:
         )
     if constraint in {
         "activity_execution_policy_operation_reused",
+        "activity_profile_recorded_truth",
         "activity_execution_policy_current_conflict",
     }:
         return ProblemError(

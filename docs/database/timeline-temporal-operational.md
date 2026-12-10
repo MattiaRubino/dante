@@ -1,3 +1,13 @@
+## 2026-12-10 — Correctable explicit Session outcomes (candidate 194)
+
+Forward revision 194 adds one private immutable outcome-operation receipt table,
+one owner-scoped mutation capability and a trigger guard for capture and named
+Session retirement. The current declaration projection and real timing remain
+separate. Reopening the main clears its cascade in the same transaction; an
+operation retry cannot erase a newer declaration. Intended topology:
+`248|5|278|111|505|448|619`. SQLAlchemy and Dictionary track this candidate;
+PostgreSQL and real-browser acceptance remain pending the owner run.
+
 ## 2026-12-09 — Explicit Session non-performance (candidate 193; PostgreSQL NOT_RUN)
 
 Forward revision `20261209_193` adds `activity_session_not_performed`, three

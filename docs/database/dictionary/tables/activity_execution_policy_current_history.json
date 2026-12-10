@@ -189,7 +189,26 @@
         "live": true
       }
     ],
-    "triggers": [],
+    "triggers": [
+      {
+        "name": "tr_recorded_outcome_capture",
+        "routine": "dante.guard_recorded_session_outcome_edit",
+        "events": [
+          "INSERT"
+        ],
+        "timing": "BEFORE",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [],
+        "invariant_role": "registered_outcome_protection",
+        "reason": "Non-performance is an explicit recorded outcome until reopened."
+      }
+    ],
     "table": {
       "persistence": "permanent",
       "access_method": "heap",

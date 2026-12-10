@@ -40,6 +40,7 @@ export type ActivityEditSchedule = Readonly<{
 }>;
 
 export type ActivityEditSettings = Readonly<{
+  notPerformed?: readonly (string | null)[];
   capture: ActivityEditPolicy<SessionCaptureMode>;
   reality: ActivityEditPolicy<RealityMode>;
   schedules: readonly ActivityEditSchedule[];
@@ -268,6 +269,14 @@ export function createRemoteActivityEditSettings(
       throw new Error('Blocco o promemoria dell’attività non valido.');
     }
     return Object.freeze({
+      ...(Array.isArray(snapshot.not_performed)
+        ? {
+            notPerformed: snapshot.not_performed.filter(
+              (value): value is string | null =>
+                value === null || typeof value === 'string',
+            ),
+          }
+        : {}),
       capture: capture(snapshot.execution_policy, ref),
       reality: reality(snapshot.reality_policy, ref),
       schedules: acceptedSchedules,
@@ -319,7 +328,8 @@ export function createRemoteActivityEditSettings(
         : {}),
       ...(draft.targetZoneId ? { target_zone_id: draft.targetZoneId } : {}),
       ...(draft.targetEndZoneId === undefined
-        ? {} : { target_end_zone_id: draft.targetEndZoneId }),
+        ? {}
+        : { target_end_zone_id: draft.targetEndZoneId }),
       ...(draft.splitEnvelope ? { split_envelope: true } : {}),
       ...(settings.schedules.some((item) => item.role === 'interval')
         ? {}

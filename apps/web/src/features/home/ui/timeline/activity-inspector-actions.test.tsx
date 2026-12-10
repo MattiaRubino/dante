@@ -53,6 +53,7 @@ const sessionImpact = vi.fn().mockResolvedValue({
   fingerprint: 'a'.repeat(64),
   attempts: [],
 });
+const reopenSessionOutcome = vi.fn().mockResolvedValue(undefined);
 const deleteSessionAttempt = vi.fn();
 const deleteHard = vi.fn();
 // Match the remote Vault boundary: after the backend succeeds it invokes
@@ -231,6 +232,7 @@ vi.mock('../../../temporal/remote-activity-inspector', () => ({
     retire,
     sessionImpact,
     deleteSessionAttempt,
+    reopenSessionOutcome,
     deleteHard,
   }),
 }));
@@ -429,14 +431,18 @@ describe('Activity move to inert Draft Vault', () => {
         onDuplicate={() => undefined}
       />,
     );
-    const trigger = await screen.findByRole('button', { name: 'Sposta in Bozze' });
+    const trigger = await screen.findByRole('button', {
+      name: 'Sposta in Bozze',
+    });
     fireEvent.click(trigger);
     const dialog = await screen.findByRole('region', {
       name: 'Sposta attività in Bozze',
     });
     expect(dialog.textContent).toContain('2 Sessioni');
     expect(onReviewChange).toHaveBeenCalledWith(true);
-    expect(screen.queryByRole('alertdialog', { name: 'Sposta attività in Bozze' })).toBeNull();
+    expect(
+      screen.queryByRole('alertdialog', { name: 'Sposta attività in Bozze' }),
+    ).toBeNull();
     expect(moveDraft).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
     expect(onReviewChange).toHaveBeenLastCalledWith(false);
@@ -451,9 +457,14 @@ describe('Activity move to inert Draft Vault', () => {
       name: 'Conferma perdita registrazioni',
     });
     expect(loss.textContent).toContain('2 Sessioni');
-    fireEvent.click(within(loss).getByRole('button', { name: 'Elimina registrazioni e sposta' }));
+    fireEvent.click(
+      within(loss).getByRole('button', {
+        name: 'Elimina registrazioni e sposta',
+      }),
+    );
     await waitFor(() => expect(moveDraft).toHaveBeenCalledOnce());
-    const [snapshot, subjectRef, fingerprint, revision] = moveDraft.mock.calls[0]!;
+    const [snapshot, subjectRef, fingerprint, revision] =
+      moveDraft.mock.calls[0]!;
     expect(snapshot.fields.kind).toBe('activity');
     expect(snapshot.fields.title).toBe(profile.title);
     expect(subjectRef).toBe(ref);
@@ -479,11 +490,17 @@ describe('Activity move to inert Draft Vault', () => {
         onDuplicate={() => undefined}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Sposta in Bozze' }));
-    fireEvent.click(await screen.findByRole('button', {
-      name: 'Conferma spostamento in Bozze',
-    }));
-    expect((await screen.findByRole('alert')).textContent).toContain('Sessione cambiata');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sposta in Bozze' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Conferma spostamento in Bozze',
+      }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Sessione cambiata',
+    );
     expect(onDeleted).not.toHaveBeenCalled();
     expect(retire).not.toHaveBeenCalled();
   });
@@ -2181,25 +2198,42 @@ describe('Activity Inspector', () => {
     });
     const toolbar = zone.closest('.temporal-time-mode-toolbar');
     expect(toolbar).toBeTruthy();
-    const timingSection = toolbar?.closest('.timeline-activity-editor__readback');
-    expect(timingSection?.classList.contains('temporal-create-timing-section')).toBe(true);
-    const timeGrid = timingSection?.querySelector('.timeline-activity-editor__interval-fields');
-    expect(timeGrid?.classList.contains('temporal-schedule-time-grid')).toBe(true);
+    const timingSection = toolbar?.closest(
+      '.timeline-activity-editor__readback',
+    );
+    expect(
+      timingSection?.classList.contains('temporal-create-timing-section'),
+    ).toBe(true);
+    const timeGrid = timingSection?.querySelector(
+      '.timeline-activity-editor__interval-fields',
+    );
+    expect(timeGrid?.classList.contains('temporal-schedule-time-grid')).toBe(
+      true,
+    );
     expect(timeGrid?.classList.contains('has-remove-track')).toBe(false);
-    expect(zone.querySelector('svg.temporal-create-timezone-globe')).toBeTruthy();
+    expect(
+      zone.querySelector('svg.temporal-create-timezone-globe'),
+    ).toBeTruthy();
     expect(zone.textContent).not.toContain('Fuso orario');
     expect(screen.queryByText('Intervallo 1')).toBeNull();
     fireEvent.click(zone);
     const timezoneDialog = screen.getByRole('dialog', {
       name: 'Imposta fuso orario',
     });
-    fireEvent.click(within(timezoneDialog).getByRole('button', { name: /GMT.*Europe\/Rome/ }));
-    fireEvent.change(within(timezoneDialog).getByRole('searchbox', {
-      name: 'Cerca fuso orario',
-    }), { target: { value: 'Europe/London' } });
-    fireEvent.click(within(timezoneDialog).getByRole('option', {
-      name: /Europe\/London/,
-    }));
+    fireEvent.click(
+      within(timezoneDialog).getByRole('button', { name: /GMT.*Europe\/Rome/ }),
+    );
+    fireEvent.change(
+      within(timezoneDialog).getByRole('searchbox', {
+        name: 'Cerca fuso orario',
+      }),
+      { target: { value: 'Europe/London' } },
+    );
+    fireEvent.click(
+      within(timezoneDialog).getByRole('option', {
+        name: /Europe\/London/,
+      }),
+    );
     fireEvent.click(within(timezoneDialog).getByRole('button', { name: 'OK' }));
     await submitEditor();
     await waitFor(() => expect(applyReplan).toHaveBeenCalledOnce());
@@ -2242,24 +2276,34 @@ describe('Activity Inspector', () => {
     });
     fireEvent.click(zone);
     const panel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-    fireEvent.click(within(panel).getByRole('checkbox', {
-      name: 'Utilizza fusi orari diversi per inizio e fine',
-    }));
-    const endPicker = within(panel).getByText('Fuso orario di fine')
+    fireEvent.click(
+      within(panel).getByRole('checkbox', {
+        name: 'Utilizza fusi orari diversi per inizio e fine',
+      }),
+    );
+    const endPicker = within(panel)
+      .getByText('Fuso orario di fine')
       .closest('.temporal-zone-dialog__picker');
     if (!endPicker) throw new Error('Expected Activity end timezone field');
     fireEvent.click(within(endPicker as HTMLElement).getByRole('button'));
-    fireEvent.change(within(endPicker as HTMLElement).getByRole('searchbox', {
-      name: 'Cerca fuso orario',
-    }), { target: { value: 'Asia/Tokyo' } });
-    fireEvent.click(within(endPicker as HTMLElement).getByRole('option', {
-      name: /Asia\/Tokyo/,
-    }));
+    fireEvent.change(
+      within(endPicker as HTMLElement).getByRole('searchbox', {
+        name: 'Cerca fuso orario',
+      }),
+      { target: { value: 'Asia/Tokyo' } },
+    );
+    fireEvent.click(
+      within(endPicker as HTMLElement).getByRole('option', {
+        name: /Asia\/Tokyo/,
+      }),
+    );
     expect(applyReplan).not.toHaveBeenCalled();
     fireEvent.click(within(panel).getByRole('button', { name: 'OK' }));
-    expect(screen.getByRole('button', {
-      name: 'Fuso orario: Personalizzato',
-    })).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Fuso orario: Personalizzato',
+      }),
+    ).toBeTruthy();
 
     await submitEditor();
     await waitFor(() => expect(applyReplan).toHaveBeenCalledOnce());
@@ -2581,71 +2625,110 @@ describe('Activity Inspector', () => {
   it.each([
     ['ordinary', false],
     ['recurring single instance', true],
-  ] as const)('keeps Activity Edit intervals compact and promotes interval 2 after removing interval 1 (%s)', async (_label, recurring) => {
-    const settings = {
-      ...currentSettings,
-      schedules: [{
-        scheduleRef: 'envelope',
-        role: 'envelope' as const,
-        name: null,
-        order: 0,
-        placementStateRef: 'state-0',
-        temporalForm: 'named_zone_local' as const,
-        start: '2026-10-09T09:00:00',
-        end: '2026-10-09T12:00:00',
-        zoneId: 'Europe/Rome',
-      }],
-    };
-    loadSettings.mockResolvedValueOnce(settings);
-    if (recurring) {
-      loadRecurringContext.mockResolvedValueOnce({
-        occurrenceRef: '0199a222-2222-7222-8222-222222222222',
-        sourceRef: '0199a444-4444-7444-8444-444444444444',
-        editRevision: 3,
-        recurrenceStateRef: null,
+  ] as const)(
+    'keeps Activity Edit intervals compact and promotes interval 2 after removing interval 1 (%s)',
+    async (_label, recurring) => {
+      const settings = {
+        ...currentSettings,
+        schedules: [
+          {
+            scheduleRef: 'envelope',
+            role: 'envelope' as const,
+            name: null,
+            order: 0,
+            placementStateRef: 'state-0',
+            temporalForm: 'named_zone_local' as const,
+            start: '2026-10-09T09:00:00',
+            end: '2026-10-09T12:00:00',
+            zoneId: 'Europe/Rome',
+          },
+        ],
+      };
+      loadSettings.mockResolvedValueOnce(settings);
+      if (recurring) {
+        loadRecurringContext.mockResolvedValueOnce({
+          occurrenceRef: '0199a222-2222-7222-8222-222222222222',
+          sourceRef: '0199a444-4444-7444-8444-444444444444',
+          editRevision: 3,
+          recurrenceStateRef: null,
+        });
+      }
+      render(
+        <ActivityEditPanel
+          profile={profile}
+          closeRequestRef={createRef()}
+          onSaved={() => undefined}
+          onCancel={() => undefined}
+        />,
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Rimuovi intervallo 1' }),
+      ).toBeNull();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Aggiungi intervallo' }),
+      );
+      const first = document.querySelector<HTMLElement>(
+        '.timeline-activity-editor__readback > ul .temporal-create-activity-interval',
+      );
+      const second = newIntervalRow();
+      expect(
+        first?.querySelector(
+          '.timeline-activity-editor__interval-fields.has-remove-track',
+        ),
+      ).toBeTruthy();
+      expect(
+        second.querySelector(
+          '.timeline-activity-editor__interval-fields.has-remove-track',
+        ),
+      ).toBeTruthy();
+      const firstAfterAdding = screen.getByRole('button', {
+        name: 'Rimuovi intervallo 1',
       });
-    }
-    render(
-      <ActivityEditPanel
-        profile={profile}
-        closeRequestRef={createRef()}
-        onSaved={() => undefined}
-        onCancel={() => undefined}
-      />,
-    );
-    expect(screen.queryByRole('button', { name: 'Rimuovi intervallo 1' })).toBeNull();
-    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi intervallo' }));
-    const first = document.querySelector<HTMLElement>(
-      '.timeline-activity-editor__readback > ul .temporal-create-activity-interval',
-    );
-    const second = newIntervalRow();
-    expect(first?.querySelector('.timeline-activity-editor__interval-fields.has-remove-track'))
-      .toBeTruthy();
-    expect(second.querySelector('.timeline-activity-editor__interval-fields.has-remove-track'))
-      .toBeTruthy();
-    const firstAfterAdding = screen.getByRole('button', { name: 'Rimuovi intervallo 1' });
-    expect(firstAfterAdding).toBeTruthy();
-    const replacementStart = (within(second).getByRole('group', { name: 'Inizio' })
-      .querySelector('.temporal-create-time-raw-input') as HTMLInputElement).value;
-    const replacementEnd = (within(second).getByRole('group', { name: 'Fine' })
-      .querySelector('.temporal-create-time-raw-input') as HTMLInputElement).value;
-    fireEvent.click(firstAfterAdding);
-    expect(document.querySelectorAll(
-      '.timeline-activity-editor__intervals .temporal-create-activity-interval',
-    )).toHaveLength(0);
-    expect(screen.queryByText('Intervallo 1')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Rimuovi intervallo/ })).toBeNull();
-    const primary = document.querySelector<HTMLElement>(
-      '.timeline-activity-editor__readback > ul .temporal-create-activity-interval',
-    );
-    expect((within(primary!).getByRole('group', { name: 'Inizio' })
-      .querySelector('.temporal-create-time-raw-input') as HTMLInputElement).value)
-      .toBe(replacementStart);
-    expect((within(primary!).getByRole('group', { name: 'Fine' })
-      .querySelector('.temporal-create-time-raw-input') as HTMLInputElement).value)
-      .toBe(replacementEnd);
-    expect(settings.schedules[0]!.start).toBe('2026-10-09T09:00:00');
-  });
+      expect(firstAfterAdding).toBeTruthy();
+      const replacementStart = (
+        within(second)
+          .getByRole('group', { name: 'Inizio' })
+          .querySelector('.temporal-create-time-raw-input') as HTMLInputElement
+      ).value;
+      const replacementEnd = (
+        within(second)
+          .getByRole('group', { name: 'Fine' })
+          .querySelector('.temporal-create-time-raw-input') as HTMLInputElement
+      ).value;
+      fireEvent.click(firstAfterAdding);
+      expect(
+        document.querySelectorAll(
+          '.timeline-activity-editor__intervals .temporal-create-activity-interval',
+        ),
+      ).toHaveLength(0);
+      expect(screen.queryByText('Intervallo 1')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /Rimuovi intervallo/ }),
+      ).toBeNull();
+      const primary = document.querySelector<HTMLElement>(
+        '.timeline-activity-editor__readback > ul .temporal-create-activity-interval',
+      );
+      expect(
+        (
+          within(primary!)
+            .getByRole('group', { name: 'Inizio' })
+            .querySelector(
+              '.temporal-create-time-raw-input',
+            ) as HTMLInputElement
+        ).value,
+      ).toBe(replacementStart);
+      expect(
+        (
+          within(primary!)
+            .getByRole('group', { name: 'Fine' })
+            .querySelector(
+              '.temporal-create-time-raw-input',
+            ) as HTMLInputElement
+        ).value,
+      ).toBe(replacementEnd);
+      expect(settings.schedules[0]!.start).toBe('2026-10-09T09:00:00');
+    },
+  );
 
   it('removes the first persisted interval with immediate renumbering, never leaving an empty Activity', async () => {
     const settings = {
@@ -2696,23 +2779,31 @@ describe('Activity Inspector', () => {
         onCancel={() => undefined}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', {
-      name: 'Rimuovi intervallo 1',
-    }));
-    expect(screen.queryByRole('button', { name: /Rimuovi intervallo/ })).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Rimuovi intervallo 1',
+      }),
+    );
+    expect(
+      screen.queryByRole('button', { name: /Rimuovi intervallo/ }),
+    ).toBeNull();
     expect(screen.queryByText('Intervallo 1')).toBeNull();
     expect(screen.queryByText('Intervallo 2')).toBeNull();
     expect(screen.queryByText(/Mantieni intervallo/)).toBeNull();
-    expect(document.querySelectorAll(
-      '.timeline-activity-editor__readback > ul .temporal-create-activity-interval',
-    )).toHaveLength(1);
+    expect(
+      document.querySelectorAll(
+        '.timeline-activity-editor__readback > ul .temporal-create-activity-interval',
+      ),
+    ).toHaveLength(1);
     await submitEditor();
-    await waitFor(() => expect(applyReplan).toHaveBeenCalledWith(
-      ref,
-      settings,
-      containing({ removedIntervals: ['interval-a'], newIntervals: [] }),
-      expect.any(String),
-    ));
+    await waitFor(() =>
+      expect(applyReplan).toHaveBeenCalledWith(
+        ref,
+        settings,
+        containing({ removedIntervals: ['interval-a'], newIntervals: [] }),
+        expect.any(String),
+      ),
+    );
   });
 
   it('splits an existing single period when adding a second interval', async () => {
@@ -2921,12 +3012,12 @@ describe('Activity Inspector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fine: aumenta ora' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fine: aumenta ora' }));
     expect(time.getAttribute('data-edit-invalid')).toBe('false');
-    expect(screen.getByRole('button', { name: 'Salva modifiche' }))
-      .toHaveProperty('disabled', false);
+    expect(
+      screen.getByRole('button', { name: 'Salva modifiche' }),
+    ).toHaveProperty('disabled', false);
     await submitEditor();
     await waitFor(() => expect(applyReplan).toHaveBeenCalledOnce());
   });
-
 
   it('keeps invalid Activity timing editable when changing start after an invalid end', async () => {
     loadSettings.mockResolvedValueOnce({
@@ -2963,13 +3054,19 @@ describe('Activity Inspector', () => {
     expect(save).toHaveProperty('disabled', true);
 
     // A second edit must not throw just because the prior end was invalid.
-    fireEvent.click(screen.getByRole('button', { name: 'Inizio: diminuisci ora' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inizio: diminuisci ora' }),
+    );
     expect(save).toHaveProperty('disabled', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Inizio: diminuisci ora' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inizio: diminuisci ora' }),
+    );
     expect(save).toHaveProperty('disabled', false);
-    expect(document.querySelector<HTMLInputElement>(
-      '.timeline-activity-editor__interval-fields .temporal-create-time-raw-input[data-create-path="editInterval.startTime"]',
-    )?.value).toBe('19:30');
+    expect(
+      document.querySelector<HTMLInputElement>(
+        '.timeline-activity-editor__interval-fields .temporal-create-time-raw-input[data-create-path="editInterval.startTime"]',
+      )?.value,
+    ).toBe('19:30');
     await submitEditor();
     await waitFor(() => expect(applyReplan).toHaveBeenCalledOnce());
   });
@@ -3206,8 +3303,9 @@ describe('Activity Inspector', () => {
     );
     // Removing the only existing interval is unsafe until a replacement
     // has been added. Once two rows exist, either may be removed.
-    expect(screen.queryByRole('button', { name: 'Rimuovi intervallo 1' }))
-      .toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Rimuovi intervallo 1' }),
+    ).toBeNull();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Aggiungi intervallo' }),
     );
@@ -4131,4 +4229,80 @@ describe('Activity Inspector', () => {
     );
     expect(applyReplan).not.toHaveBeenCalled();
   });
+  it.each([null, 'named'])(
+    'treats a non-performed outcome as a saved record in Edit, target=%s',
+    async (target) => {
+      const settings = {
+        ...currentSettings,
+        notPerformed: [target],
+        schedules: [
+          {
+            scheduleRef: 'envelope',
+            role: 'envelope',
+            order: 0,
+            name: null,
+            placementStateRef: 'state',
+            temporalForm: 'named_zone_local',
+            start: '2026-10-09T09:00:00',
+            end: '2026-10-09T10:00:00',
+            zoneId: 'Europe/Rome',
+          },
+          {
+            scheduleRef: 'named',
+            role: 'planned',
+            order: 1,
+            name: 'Focus',
+            placementStateRef: null,
+            temporalForm: null,
+            start: null,
+            end: null,
+            zoneId: null,
+          },
+        ],
+      };
+      loadSettings
+        .mockResolvedValueOnce(settings)
+        .mockResolvedValueOnce({ ...settings, notPerformed: [] });
+      listActivitySessions.mockResolvedValueOnce([]);
+      render(
+        <ActivityEditPanel
+          profile={profile}
+          closeRequestRef={createRef()}
+          onSaved={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      await screen.findByText('Non svolta');
+      expect(screen.getByRole('checkbox', { name: 'Sessione' })).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(screen.getByRole('button', { name: 'Orario' })).toHaveProperty(
+        'disabled',
+        target === null,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Elimina registrazione$/ }),
+      );
+      const dialog = screen.getByRole('alertdialog', {
+        name: 'Eliminare la registrazione?',
+      });
+      expect(within(dialog).getByText(/Non svolta sarà riaperta/)).toBeTruthy();
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Sì, elimina' }),
+      );
+      await waitFor(() =>
+        expect(reopenSessionOutcome).toHaveBeenCalledWith(
+          ref,
+          target,
+          expect.any(String),
+        ),
+      );
+      await waitFor(() => expect(screen.queryByText('Non svolta')).toBeNull());
+      expect(screen.getByRole('checkbox', { name: 'Sessione' })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    },
+  );
 });

@@ -111,18 +111,18 @@
       "SESSION-RECORDING-EDITOR"
     ],
     "standalone_entries": {
-      "tables": 247,
+      "tables": 248,
       "views": 5,
-      "routines": 276,
-      "total": 528
+      "routines": 278,
+      "total": 531
     },
     "embedded_objects": {
-      "triggers": 109,
-      "physical_indexes": 504
+      "triggers": 111,
+      "physical_indexes": 505
     },
     "constraints": {
-      "foreign_keys": 446,
-      "check_constraints": 617
+      "foreign_keys": 448,
+      "check_constraints": 619
     }
   },
   "technical_foundation": {

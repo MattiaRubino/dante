@@ -701,3 +701,72 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
     await user.close().catch(() => {});
   }
 });
+
+test('Inspector reopens a saved non-performed main and later records it without losing review state', async ({
+  browser,
+}, info) => {
+  test.setTimeout(120_000);
+  const user = await signedInPage(browser, info, 4);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-1);
+    const title = uniqueTitle('Correzione non svolta');
+    await openHome(page, date);
+    const composer = await openCreate(page, 'activity');
+    await configureCreate(composer, {
+      kind: 'activity',
+      title,
+      date,
+      clock: '09:00',
+      plannedSession: 'Lettura',
+    });
+    await composer
+      .getByRole('checkbox', { name: 'Sessione', exact: true })
+      .check();
+    const item = await submitCreate(page, composer, {
+      kind: 'activity',
+      title,
+      recurring: false,
+    });
+    const openEditor = async () => {
+      await openHome(page, date);
+      const inspector = await openInspector(page, item);
+      await inspector
+        .getByRole('button', { name: 'Registrazioni delle Sessioni' })
+        .click();
+      return page.getByRole('dialog', { name: 'Registrazioni delle Sessioni' });
+    };
+    let editor = await openEditor();
+    await editor
+      .getByRole('button', { name: 'Non svolta', exact: true })
+      .click();
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(editor).toBeHidden();
+    const outcomePath = `/api/v1/temporal/activities/${item.sourceRef}/sessions/not-performed`;
+    expect(await serverRead(page, outcomePath)).toHaveLength(2);
+    editor = await openEditor();
+    await editor.getByRole('button', { name: 'Correggi', exact: true }).click();
+    await expect(
+      editor.getByRole('button', { name: 'Registra', exact: true }),
+    ).toBeVisible();
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(editor).toBeHidden();
+    expect(await serverRead(page, outcomePath)).toEqual([]);
+    editor = await openEditor();
+    const main = editor.locator(
+      'section.timeline-session-editor__group.has-main',
+    );
+    await setClock(main, 1, 'Inizio', date, '09:00');
+    await setClock(main, 1, 'Fine', date, '09:30');
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(editor).toBeHidden();
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
+      ),
+    ).toHaveLength(1);
+  } finally {
+    await user.close().catch(() => {});
+  }
+});

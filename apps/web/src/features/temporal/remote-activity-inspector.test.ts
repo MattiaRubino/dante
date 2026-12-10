@@ -136,4 +136,29 @@ describe('remote Activity Inspector', () => {
       unsubscribe();
     }
   });
+  it('reopens a non-performed outcome with CSRF and a stable operation id', async () => {
+    const fetchFn = vi.fn<typeof globalThis.fetch>((input, init) => {
+      if (input === '/api/v1/auth/session')
+        return Promise.resolve(
+          json({ authenticated: true, csrf_token: 'token' }),
+        );
+      expect(input).toBe(
+        `/api/v1/temporal/activities/${ref}/sessions/editor/batch`,
+      );
+      expect(new Headers(init?.headers).get('X-Dante-CSRF')).toBe('token');
+      expect(JSON.parse(fetchRequestBody(init?.body))).toEqual({
+        commands: [],
+        not_performed: [],
+        reopen_not_performed: [null],
+        outcome_operation_id: 'reopen:main',
+      });
+      return Promise.resolve(json([]));
+    });
+    await createRemoteActivityInspector(fetchFn).reopenSessionOutcome(
+      ref,
+      null,
+      'reopen:main',
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
 });

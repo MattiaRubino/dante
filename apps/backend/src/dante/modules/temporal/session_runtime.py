@@ -360,6 +360,8 @@ class SessionApplication:
         activity_ref: NativeRef,
         commands: Sequence[SessionEditorWrite],
         not_performed: Sequence[ScopedRecordRef | None] = (),
+        reopen_not_performed: Sequence[ScopedRecordRef | None] = (),
+        outcome_operation_id: str | None = None,
     ) -> tuple[SessionView, ...]:
         """Apply all intended factual edits in one PostgreSQL transaction.
 
@@ -367,7 +369,11 @@ class SessionApplication:
         recording has been written. If any command fails, the whole
         transaction—including already inserted main attempts—is rolled back.
         """
-        if (not commands and not not_performed) or len(commands) + len(not_performed) > 101:
+        if (
+            (not commands and not not_performed and not reopen_not_performed)
+            or len(commands) + len(not_performed) > 101
+            or len(reopen_not_performed) > 101
+        ):
             raise SessionInputError("Inserisci da 1 a 101 registrazioni.")
         if len(set(not_performed)) != len(not_performed):
             raise SessionInputError("Sessioni non svolte duplicate.")
@@ -461,12 +467,38 @@ class SessionApplication:
         try:
             async with self._session_factory() as database_session, database_session.begin():
                 await database_session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
-                for planned in not_performed:
+                if not_performed or reopen_not_performed:
                     await database_session.execute(
                         text(
-                            "SELECT dante.write_self_session_not_performed(:actor,:activity,:planned)"
+                            "SELECT dante.apply_self_session_outcomes(:actor,:activity,:operation,:fingerprint,CAST(:reopen AS jsonb),CAST(:marks AS jsonb))"
                         ),
-                        {"actor": self_person_ref, "activity": activity_ref, "planned": planned},
+                        {
+                            "actor": self_person_ref,
+                            "activity": activity_ref,
+                            "operation": _normalize_operation_id(
+                                outcome_operation_id or str(new_native_ref())
+                            ),
+                            "fingerprint": _fingerprint(
+                                {
+                                    "activity": str(activity_ref),
+                                    "reopen": json.dumps(
+                                        [str(ref) if ref else None for ref in reopen_not_performed]
+                                    ),
+                                    "marks": json.dumps(
+                                        [str(ref) if ref else None for ref in not_performed]
+                                    ),
+                                    "commands": "|".join(
+                                        str(item["fingerprint"]) for item in prepared
+                                    ),
+                                }
+                            ),
+                            "reopen": json.dumps(
+                                [str(ref) if ref else None for ref in reopen_not_performed]
+                            ),
+                            "marks": json.dumps(
+                                [str(ref) if ref else None for ref in not_performed]
+                            ),
+                        },
                     )
                 for parameters in prepared:
                     result = await database_session.execute(statement, parameters)
