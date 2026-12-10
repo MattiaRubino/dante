@@ -1662,6 +1662,15 @@ describe('Activity Session recording editor', () => {
       name: /Registra sessione/,
     });
     expect(add).not.toHaveProperty('disabled', true);
+    const endMinute = within(parent).getByRole('textbox', {
+      name: 'Intervallo 1 · Fine: minuti',
+    });
+    act(() => endMinute.focus());
+    // Native mousedown would blur the clock and insert validation before
+    // pointerup. Keep focus until the button's activation has been delivered.
+    expect(fireEvent.mouseDown(add, { button: 0 })).toBe(false);
+    expect(document.activeElement).toBe(endMinute);
+    fireEvent.mouseUp(add, { button: 0 });
     fireEvent.click(add);
     fireEvent.click(within(parent).getByRole('button', { name: 'Lettura' }));
     const child = parent.querySelector<HTMLElement>('article.is-child')!;

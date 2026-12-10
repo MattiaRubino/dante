@@ -472,6 +472,9 @@ test('Inspector preserves editable child clock and parent placement across inval
       parent.getByRole('button', { name: /Registra sessione/ }),
     ).toBeEnabled();
     await parent.getByRole('button', { name: /Registra sessione/ }).click();
+    await expect(
+      parent.getByRole('group', { name: 'Scegli Sessione per intervallo 1' }),
+    ).toBeVisible();
     await parent.getByRole('button', { name: 'Lettura' }).click();
     const child = parent.locator('article.is-child');
     await expect(child).toBeVisible();

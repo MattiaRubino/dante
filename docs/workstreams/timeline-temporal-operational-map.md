@@ -1,5 +1,24 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-10 — Preserve add-Session activation while confirming an invalid main clock
+
+Owner rerun `Markdown incollato(20261210-083751).md` on `36f3ad7d5`:
+Chromium 4 PASS / 1 FAIL (2.8 min). The remaining journey reaches the inverted
+main range, clicks Registra sessione, then cannot find Lettura. The clock blur
+can synchronously insert validation above the pressed button and move its target
+before mouseup. Keep mouse focus on the clock until click activation, then focus
+the trigger and open the menu together; keyboard activation uses the same click.
+No changed time bounds, hierarchy or timeout. The existing component regression
+now covers mouse down/up from a focused invalid clock; it fails before the fix.
+The real-stack scenario asserts menu visibility immediately after the first click.
+Focused scratch verification: component Vitest PASS 27/27; Web typecheck PASS;
+Prettier and test registry PASS. ESLint product/E2E files PASS; the existing
+component test file still reports ten unrelated require-await/no-base-to-string
+errors outside the changed mouse interaction. No full lint or gate PASS claimed.
+Owner Chromium acceptance of this correction remains NOT_RUN; the preceding four
+passes belong to `36f3ad7d5`, not to an all-green result on this new source.
+
+
 ## 2026-12-09 — Owner evidence: 49 Web PASS, backend exit zero, Chromium entry race
 
 Owner output `Markdown incollato(20261209-112735).md` on published candidate

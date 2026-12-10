@@ -1804,9 +1804,16 @@ export function ActivitySessionRecordingEditor({
               type="button"
               aria-expanded={sessionMenu === index}
               disabled={!mainCanAcceptChildren || !parentRanges[index]}
-              onClick={() =>
-                setSessionMenu((current) => (current === index ? null : index))
-              }
+              onMouseDown={(event) => {
+                // Confirming the clock may insert feedback above this button.
+                // Transfer focus after click, so that feedback cannot move
+                // the target between the native mousedown and mouseup.
+                if (event.button === 0) event.preventDefault();
+              }}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setSessionMenu((current) => (current === index ? null : index));
+              }}
             >
               ＋ Registra sessione
             </button>
