@@ -15,8 +15,13 @@ Focused scratch verification: component Vitest PASS 27/27; Web typecheck PASS;
 Prettier and test registry PASS. ESLint product/E2E files PASS; the existing
 component test file still reports ten unrelated require-await/no-base-to-string
 errors outside the changed mouse interaction. No full lint or gate PASS claimed.
-Owner Chromium acceptance of this correction remains NOT_RUN; the preceding four
-passes belong to `36f3ad7d5`, not to an all-green result on this new source.
+Owner acceptance received 2026-12-10 on `9cbce88a0`: the focused real-stack
+Chromium journey `Inspector preserves editable child clock` PASSED (1/1 in 22.3 s,
+1 worker, disposable PostgreSQL 18.6). It covers first-click menu opening while
+the main clock is invalid, child clock correction, stable parent placement and
+the date popup. This confirms the reported click regression is resolved.
+The preceding four passes belong to `36f3ad7d5`; this focused result does not
+claim all five journeys or the full repository gate passed on one new SHA.
 
 
 ## 2026-12-09 — Owner evidence: 49 Web PASS, backend exit zero, Chromium entry race
