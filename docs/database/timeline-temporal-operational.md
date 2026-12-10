@@ -5,8 +5,13 @@ one owner-scoped mutation capability and a trigger guard for capture and named
 Session retirement. The current declaration projection and real timing remain
 separate. Reopening the main clears its cascade in the same transaction; an
 operation retry cannot erase a newer declaration. Intended topology:
-`248|5|278|111|505|448|619`. SQLAlchemy and Dictionary track this candidate;
-PostgreSQL and real-browser acceptance remain pending the owner run.
+`248|5|278|111|505|448|619`. SQLAlchemy and Dictionary track this candidate.
+Owner evidence on `96d650500` (2026-12-10): targeted PostgreSQL correction,
+edit snapshot/replan, capture policy and exact catalog tests completed with
+exit zero; all 6 authenticated Chromium recording-editor journeys passed in
+1.0 min with one worker and disposable PostgreSQL 18.6. Source:
+`Markdown incollato(20261210-105958).md`. Full repository gate and manual
+visual review are separate from this focused acceptance.
 
 ## 2026-12-09 — Explicit Session non-performance (candidate 193; PostgreSQL NOT_RUN)
 
