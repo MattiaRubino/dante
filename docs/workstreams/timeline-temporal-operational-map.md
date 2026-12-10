@@ -7,15 +7,21 @@ choice, Save without a choice restores review, Registra may replace the explicit
 absence with factual timing. Main reopening includes its cascade. Edit displays
 non-performance as a record with confirmed removal and the existing protection
 rules for main vs completed named Sessions. Source migration 194 adds immutable
-before/after operation receipts and replay protection. Real PostgreSQL/browser
-verification remains NOT_RUN until the owner runs the focused tests.
+before/after operation receipts and replay protection. Owner evidence on `96d650500` is recorded below.
 Scratch evidence on the worktree based on `ac7354df4`: Web typecheck PASS,
 131 focused Vitest checks PASS (recording editor, Activity edit, settings and
 Inspector remote boundaries), product/E2E ESLint PASS except existing unrelated
 ActivityEditPanel assertions/memoization warnings; Python Ruff, Dictionary schema
 and scope PASS. SQL/PLpgSQL syntax parses, without claiming an executed migration.
-New migration 194 and authenticated reopen journey require owner PostgreSQL/Chromium
-execution after API regeneration. No full repository gate PASS claimed.
+Owner output `Markdown incollato(20261210-105958).md`, 10 December 2026:
+OpenAPI/Orval generation and Web typecheck PASS. The six-file PostgreSQL/backend
+block reached 100% and exited zero, including migration/catalog reconciliation,
+Session correction/replay/rollback, Activity snapshot/replan and capture policy.
+The same candidate then ran all six authenticated recording-editor Chromium
+journeys with one worker: 6/6 PASS in 1.0 min on disposable PostgreSQL 18.6.
+The new non-performance -> reopen to review -> actual recording journey passed.
+This accepts the focused correction scope on one published source candidate;
+manual visual review and the full repository gate remain separate.
 
 
 ## 2026-12-10 — Preserve add-Session activation while confirming an invalid main clock
