@@ -1,9 +1,13 @@
 # Editor delle registrazioni delle Sessioni
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
-La suite autenticata delle registrazioni è passata 6/6 in 1,0 min su `e71c88768`
-con Chromium, un worker e PostgreSQL temporaneo 18.6. Questo esito non costituisce
-accettazione visiva manuale o PASS del gate completo. Regole di dominio:
+Evidenza corrente su `c14c19f51` (11 dicembre 2026): la suite autenticata delle
+registrazioni, 6 casi Chromium con un worker e PostgreSQL temporaneo 18.6, è
+terminata con exit zero; il blocco `set -e` prosegue alla suite strutturale.
+Nel log condiviso manca il riepilogo testuale della prima suite, quindi non ne
+si attribuisce una durata. Le 11 prove strutturali Home sono passate in 8,7 s.
+Il precedente 6/6 in 1,0 min resta evidenza su `e71c88768`. Questi esiti non
+costituiscono accettazione visiva manuale o PASS del gate completo. Regole di dominio:
 [`activity-session-operational-lifecycle-v2.md`](../../domain/decisions/activity-session-operational-lifecycle-v2.md).
 
 ## Flusso completo e stati della registrazione
@@ -295,5 +299,6 @@ stessa colonna a sinistra; Correggi/Annulla resta a destra. Per gli intervalli
 già registrati, date e orari sono sotto l'etichetta Intervallo, allineati a
 sinistra, con Correggi a destra. Stato e orari non occupano una colonna centrale
 la cui posizione varia con il nome. Queste rifiniture non cambiano la bozza,
-la persistenza o le regole operative; la loro accettazione browser appartiene
-alla candidata successiva a quella dei sei E2E riportati in testa.
+la persistenza o le regole operative. La suite autenticata su `c14c19f51`
+include i controlli di allineamento e del riquadro vuoto prima/dopo Salva;
+l'esito e i suoi limiti sono riportati in testa.

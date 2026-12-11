@@ -31,8 +31,12 @@ I tre tab Cronologia / Da verificare / Obiettivi usano testo a 14 px e peso 600,
 coerente con gli altri pulsanti. Sono una rifinitura di presentazione: selezione,
 contatori, navigazione con le frecce e comportamento delle tre viste restano
 invariati. Le prove browser strutturali esistenti verificano font e assenza di
-troncamento alle larghezze desktop già incluse nella suite; la nuova candidata
-richiede ancora la loro esecuzione nell'ambiente dell'owner.
+troncamento alle larghezze desktop già incluse nella suite; su `c14c19f51` l'owner ha eseguito gli 11 casi di composizione strutturale
+con Chromium e un worker: 11/11 PASS in 8,7 s. Si tratta di prove grafiche con
+fixture, distinte dalla suite autenticata su PostgreSQL. Il backend sulla porta
+8000 non era attivo e le letture dati accessorie hanno prodotto ECONNREFUSED;
+non è evidenza di successo delle API coinvolte. I controlli di composizione,
+font, ingombro e assenza del kicker sono comunque passati.
 
 ### Cronologia: inclusione, ordine e ricerca
 

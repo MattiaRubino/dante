@@ -15,8 +15,20 @@ has a pre-existing react-hooks/set-state-in-effect finding in chronology loading
 verified unchanged against its GitHub baseline. No complete lint PASS claimed.
 Existing real-stack recording journeys now assert summary alignment and absence
 of the empty group before/after save; existing Home structural cases assert tab
-font and fit at desktop widths. New Chromium runs and manual visual acceptance
-NOT_RUN; prior 6/6 PASS remains attached to e71c88768. No full gate PASS.
+font and fit at desktop widths.
+Owner evidence `Markdown incollato(20261211-090842).md` on `c14c19f51`:
+- Authenticated Chromium recording suite: six cases started with one worker,
+  disposable PostgreSQL 18.6; exit zero proven by the `set -e` shell proceeding
+  into the second command. Its textual summary/duration is absent from the log;
+  do not invent either. This includes the new alignment/empty-group checks.
+- Home fixture structural composition: 11/11 PASS in 8.7 s with one worker,
+  including desktop tab 14px/600, text fit and removed kicker checks.
+- Production and fixture builds plus entry/Faro bundle budget checks PASS.
+- ECONNREFUSED 127.0.0.1:8000 appears only during the fixture phase, whose
+  optional data reads have no active backend. This is not API acceptance and
+  does not negate the structural assertions; no product fix inferred from it.
+Manual visual acceptance and the full repository gate remain separate.
+Prior explicit 6/6 in 1.0 min remains attached to e71c88768.
 
 
 ## 2026-12-11 — Consolidated recording-editor workflow reference
