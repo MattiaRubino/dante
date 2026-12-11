@@ -9,7 +9,9 @@ test si ferma sul selettore parziale Registra, che intercetta Elimina registrazi
 Il confronto esatto e la presenza del comando Elimina sono stati verificati
 nell'ambiente dell'owner su `edb80ac2c`: il percorso prima fallito è PASS,
 1/1 in 24,7 s con Chromium, un worker e PostgreSQL temporaneo 18.6.
-La correzione cambia solo test/documentazione. Le evidenze restano distinte:
+Quelle evidenze precedono la candidata 195 (avviso futuro, azioni affiancate e
+blocco della cancellazione principale con secondarie registrate). Per la candidata
+195 PostgreSQL e browser restano NOT_RUN. Le evidenze restano distinte:
 cinque percorsi PASS su `6f6025b27` e uno PASS su `edb80ac2c`, senza attribuire
 un'esecuzione completa 6/6 a quest'ultima revisione.
 Evidenza browser precedente su `c14c19f51` (11 dicembre 2026): la suite autenticata delle
@@ -139,8 +141,12 @@ aggiuntivi. Per liberare spazio si modificano esplicitamente gli
 intervalli esistenti: nessuna divisione automatica del precedente.
 Se confermare la fine non lascia nemmeno un minuto tra l'inizio provvisorio
 e il limite attuale o del padre, la fine resta vuota: non si visualizza una
-fine precedente all'inizio. Il messaggio spiega il minuto di pausa e quello
-di durata necessari e indica la fine massima dell'intervallo precedente.
+fine precedente all'inizio. Se il limite è l'ora attuale, il messaggio è
+«Non puoi registrare nel futuro. Fine massima: …», anche se la fine resta vuota
+o il campo viene normalizzato. Non viene sostituito dall'avviso sulla pausa.
+Il vincolo di un minuto di pausa e uno di durata resta valido; il relativo
+messaggio si usa quando il problema riguarda gli intervalli o il padre,
+senza un valore richiesto oltre l'ora attuale.
 Le altre righe non sono corrette automaticamente.
 Dopo un POST accettato, la rilettura
 deve confermare tutte le ricevute prima di sostituire le righe e cancellare
@@ -330,6 +336,18 @@ Elimina registrazione riusa lo stesso dialogo di conferma e gli stessi comandi d
 Modifica. È disponibile sui tentativi principali e secondari, conclusi o ancora
 aperti, e sugli esiti Non svolta salvati. Una bozza mai salvata si annulla con i
 controlli locali: non è una registrazione persistente da eliminare.
+
+Nei riepiloghi di timing Correggi ed Elimina registrazione sono affiancati a destra
+dello stesso intervallo. Correggi diventa Annulla nello stesso gruppo durante
+la modifica; Elimina resta accanto, senza finire al centro della testata.
+
+Una principale reale non si elimina finché esistono registrazioni secondarie,
+anche in corso/in pausa o Non svolta salvate. Il comando è disabilitato con
+«Elimina prima le registrazioni delle Sessioni secondarie.» in entrambi i
+pannelli; occorre prima cancellare esplicitamente le secondarie. La stessa
+regola è nella migrazione 195 e nell'API (409), quindi vale anche con dati
+concorrenti o fuori dall'interfaccia. Nessuna cancellazione automatica delle
+registrazioni reali secondarie. Le relative definizioni restano configurate.
 
 Per un tentativo reale viene prima letto l’impatto corrente; la conferma invia
 l’identificativo della sola Sessione e il fingerprint dell’impatto. Una variazione

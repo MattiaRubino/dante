@@ -1,5 +1,5 @@
 import { Temporal } from '@dante/time';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { createWebFetch } from '../../../../platform/api/web-fetch';
@@ -90,6 +90,39 @@ function noRoomAfterPrevious(
   );
 }
 
+function futureRecordingIssue(
+  index: number,
+  interval: ActiveInterval,
+  zone: string,
+  now: number,
+): Issue | null {
+  const maximum = Math.floor(now / SESSION_MINUTE_MS) * SESSION_MINUTE_MS;
+  for (const boundary of ['start', 'end'] as const) {
+    if (!interval[boundary].slice(11, 16)) continue;
+    try {
+      const value = Temporal.Instant.from(
+        instant(
+          interval[boundary],
+          zone,
+          boundary === 'start' ? interval.startChoice : interval.endChoice,
+        ),
+      ).epochMilliseconds;
+      if (value + (boundary === 'start' ? SESSION_MINUTE_MS : 0) > maximum)
+        return {
+          field: 'interval-' + index,
+          boundary,
+          message:
+            'Non puoi registrare nel futuro. Fine massima: ' +
+            limitLabel(maximum, value, zone) +
+            '.',
+        };
+    } catch {
+      /* Let the existing date/DST validation report malformed clocks. */
+    }
+  }
+  return null;
+}
+
 function ambiguous(value: string, zone: string): boolean {
   if (!value) return false;
   try {
@@ -170,12 +203,14 @@ function IntervalFields({
   onChange,
   onRemove,
   onBoundaryCommit,
+  actions,
 }: Readonly<{
   interval: ActiveInterval;
   index: number;
   zone: string;
   fieldPath: string;
   issue: Issue | null;
+  actions?: ReactNode;
   onChange: (interval: ActiveInterval) => void;
   onRemove?: (() => void) | undefined;
   onBoundaryCommit?:
@@ -210,7 +245,10 @@ function IntervalFields({
         });
       }}
     >
-      <span className="timeline-session-editor__interval-label">{label}</span>
+      <div className="timeline-session-editor__interval-heading">
+        <span className="timeline-session-editor__interval-label">{label}</span>
+        {actions}
+      </div>
       <div className="timeline-session-editor__interval-fields temporal-schedule-time-grid">
         <TemporalCreateDatePicker
           label={`${label} · Data inizio`}
@@ -500,6 +538,13 @@ function validateDraft(
   const ranges: ResolvedInterval[] = [];
   for (const [index, interval] of draft.intervals.entries()) {
     const field = `interval-${index}`;
+    const future = futureRecordingIssue(
+      index,
+      interval,
+      zone,
+      Temporal.Now.instant().epochMilliseconds,
+    );
+    if (future) return future;
     if (!interval.start.slice(11, 16) || !interval.end.slice(11, 16))
       return {
         field,
@@ -975,7 +1020,19 @@ export function ActivitySessionRecordingEditor({
     notPerformed.length > 0 ||
     reopened.length > 0;
 
+  const childRecordingsExist =
+    children.some((child) => Boolean(child.attempt)) ||
+    (structure?.notPerformed ?? []).some((ref) => ref !== null);
+  const mainDeletionBlocked = (row: Row) =>
+    row.plannedRef === null && Boolean(row.attempt) && childRecordingsExist;
+  const childDeletionHint =
+    'Elimina prima le registrazioni delle Sessioni secondarie.';
+
   async function requestDeletion(row: Row) {
+    if (mainDeletionBlocked(row)) {
+      setError(childDeletionHint);
+      return;
+    }
     if (saving || deleteBusy || deleting) return;
     setError('');
     if (!row.attempt) {
@@ -985,6 +1042,11 @@ export function ActivitySessionRecordingEditor({
     setDeleteBusy(true);
     try {
       const impact = await deletionSource.sessionImpact(activityRef);
+      if (
+        row.plannedRef === null &&
+        impact.attempts.some((attempt) => attempt.plannedScheduleRef !== null)
+      )
+        throw new Error(childDeletionHint);
       if (
         !impact.attempts.some(
           (attempt) =>
@@ -1086,11 +1148,28 @@ export function ActivitySessionRecordingEditor({
       <button
         type="button"
         className="timeline-session-editor__delete"
-        disabled={saving || deleteBusy}
+        disabled={saving || deleteBusy || mainDeletionBlocked(row)}
+        title={mainDeletionBlocked(row) ? childDeletionHint : undefined}
         onClick={() => void requestDeletion(row)}
       >
         Elimina registrazione
       </button>
+    );
+  }
+
+  function renderRecordActions(row: Row, editing: boolean) {
+    return (
+      <div className="timeline-session-editor__actions">
+        <button
+          type="button"
+          onClick={() =>
+            editing ? cancelCorrection(row) : beginCorrection(row)
+          }
+        >
+          {editing ? 'Annulla' : 'Correggi'}
+        </button>
+        {renderDelete(row)}
+      </div>
     );
   }
 
@@ -1738,8 +1817,15 @@ export function ActivitySessionRecordingEditor({
     const start = boundary === 'start' ? adjusted : opposite;
     const end =
       boundary === 'end' ? (endHasNoRoom ? null : adjusted) : opposite;
-    let issue: Issue | null = null;
-    if (!feasible) {
+    let issue: Issue | null = futureRecordingIssue(
+      index,
+      interval,
+      timeZone,
+      Temporal.Now.instant().epochMilliseconds,
+    );
+    if (issue) {
+      // Preserve the actual cause even if normalization leaves the end empty.
+    } else if (!feasible) {
       const message =
         previous &&
         previous.end + SESSION_MINUTE_MS >=
@@ -1856,9 +1942,7 @@ export function ActivitySessionRecordingEditor({
                 {interval.end.replace('T', ' ').slice(0, 16)}
               </span>
             </div>
-            <button type="button" onClick={() => beginCorrection(row)}>
-              Correggi
-            </button>
+            {renderRecordActions(row, false)}
           </div>
         ) : (
           <IntervalFields
@@ -1868,6 +1952,9 @@ export function ActivitySessionRecordingEditor({
             fieldPath={'session-recording.' + row.key}
             issue={localIssue}
             onChange={(updated) => updateInterval(row, index, updated)}
+            actions={
+              row.attempt?.ended_at ? renderRecordActions(row, true) : null
+            }
             onBoundaryCommit={(boundary) =>
               commitBoundary(row, index, boundary, parentIndex)
             }
@@ -1951,13 +2038,9 @@ export function ActivitySessionRecordingEditor({
           <div>
             <h3>{row.name}</h3>
           </div>
-          {row.attempt ? renderDelete(row) : null}
+          {row.attempt && !row.attempt.ended_at ? renderDelete(row) : null}
           {!row.attempt && draft && !mainEnabled ? (
             <button type="button" onClick={() => unassignChild(row)}>
-              Annulla
-            </button>
-          ) : row.attempt?.ended_at && draft ? (
-            <button type="button" onClick={() => cancelCorrection(row)}>
               Annulla
             </button>
           ) : !row.attempt &&
@@ -2066,9 +2149,9 @@ export function ActivitySessionRecordingEditor({
 
   function renderMain() {
     if (!mainRow) return null;
-    // This callback runs on click; renderMain only creates the button.
+    // The ref is read by this click handler, never while rendering.
     // eslint-disable-next-line react-hooks/refs
-    const cancelMain = () => cancelCorrection(mainRow);
+    const addMainInterval = () => addInterval(mainRow);
     if (!mainRow.attempt && !pending[mainRow.key]) return renderChoice(mainRow);
     const editing = pending[mainRow.key];
     const display =
@@ -2081,7 +2164,9 @@ export function ActivitySessionRecordingEditor({
       <section className="timeline-session-editor__group has-main">
         <div className="timeline-session-editor__row-header">
           <h3>Sessione attività</h3>
-          {mainRow.attempt ? renderDelete(mainRow) : null}
+          {mainRow.attempt && !mainRow.attempt.ended_at
+            ? renderDelete(mainRow)
+            : null}
           {editing && !mainRow.attempt ? (
             <button
               type="button"
@@ -2096,15 +2181,16 @@ export function ActivitySessionRecordingEditor({
             >
               Annulla
             </button>
-          ) : editing && mainRow.attempt?.ended_at ? (
-            <button type="button" onClick={cancelMain}>
-              Annulla
-            </button>
           ) : null}
           {mainRow.attempt && !mainRow.attempt.ended_at ? (
             <small>In corso · usa i controlli live</small>
           ) : null}
         </div>
+        {mainDeletionBlocked(mainRow) ? (
+          <p className="timeline-session-editor__deletion-note" role="status">
+            {childDeletionHint}
+          </p>
+        ) : null}
         {display?.intervals.map((interval, index) => (
           <section
             className="timeline-session-editor__parent-interval"
@@ -2119,7 +2205,7 @@ export function ActivitySessionRecordingEditor({
             type="button"
             className="timeline-session-editor__add-interval"
             disabled={editing.intervals.length >= 100}
-            onClick={() => addInterval(mainRow)}
+            onClick={addMainInterval}
           >
             ＋ Aggiungi intervallo
           </button>

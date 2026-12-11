@@ -272,6 +272,65 @@ test('Inspector configures main and named child together with one atomic save an
       recordings.filter((row) => row.planned_schedule_ref !== null),
     ).toHaveLength(1);
     expect(recordings.every((row) => Boolean(row.ended_at))).toBe(true);
+
+    // Both entry surfaces use the same child-first deletion rule. In this
+    // editor correction and deletion stay in the interval's action group.
+    const mainActions = main
+      .locator(
+        ':scope > .timeline-session-editor__parent-interval > .timeline-session-editor__interval-block .timeline-session-editor__actions',
+      )
+      .first();
+    await expect(
+      mainActions.getByRole('button', {
+        name: 'Elimina registrazione',
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await mainActions
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    const correctionActions = main
+      .locator(
+        ':scope > .timeline-session-editor__parent-interval > .timeline-session-editor__interval-block .timeline-session-editor__actions',
+      )
+      .first();
+    await expect(
+      correctionActions.getByRole('button', { name: 'Annulla', exact: true }),
+    ).toBeVisible();
+    await expect(
+      correctionActions.getByRole('button', {
+        name: 'Elimina registrazione',
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await correctionActions
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    await editor
+      .locator('article.is-child')
+      .getByRole('button', { name: 'Elimina registrazione', exact: true })
+      .click();
+    const confirmation = page.getByRole('alertdialog', {
+      name: 'Eliminare la registrazione?',
+    });
+    await confirmation
+      .getByRole('button', { name: 'Sì, elimina', exact: true })
+      .click();
+    await expect(confirmation).toBeHidden();
+    await expect(
+      mainActions.getByRole('button', {
+        name: 'Elimina registrazione',
+        exact: true,
+      }),
+    ).toBeEnabled();
+    const remaining = (await serverRead(
+      page,
+      '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+    )) as Array<{ session_ref: string; planned_schedule_ref: string | null }>;
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]?.session_ref).toBe(
+      recordings.find((row) => row.planned_schedule_ref === null)?.session_ref,
+    );
   } finally {
     await user.close().catch(() => {});
   }
@@ -665,6 +724,11 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
     await expect(
       main.locator('input[type="time"], input[type="date"]'),
     ).toHaveCount(0);
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(
+      main.getByText(/Non puoi registrare nel futuro\. Fine massima:/),
+    ).toBeVisible();
+    await expect(main.getByText(/servono 1 min di pausa/)).toHaveCount(0);
     await setClock(main, 1, 'Inizio', date, '09:00');
     await setClock(main, 1, 'Fine', date, '09:10');
     await setClock(main, 2, 'Inizio', date, '09:11');
@@ -673,6 +737,9 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
       .getByRole('textbox', { name: 'Intervallo 2 · Fine: minuti' })
       .blur();
     await expect(main.getByText('Fine mancante.')).toHaveCount(0);
+    await expect(main.getByText(/Non puoi registrare nel futuro/)).toHaveCount(
+      0,
+    );
     await expect(
       main.getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
     ).toHaveValue('10');

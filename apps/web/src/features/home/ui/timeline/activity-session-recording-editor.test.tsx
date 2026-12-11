@@ -94,6 +94,16 @@ function outcomeFixture({
   conflict = false,
   stale = false,
   extra = false,
+  childRecording = '',
+}: {
+  main?: boolean;
+  recorded?: boolean;
+  open?: boolean;
+  absent?: boolean;
+  conflict?: boolean;
+  stale?: boolean;
+  extra?: boolean;
+  childRecording?: '' | 'open' | 'ended' | 'absent';
 } = {}) {
   const model = {
     records: recorded
@@ -126,6 +136,19 @@ function outcomeFixture({
     deletes: [] as unknown[],
     closed: vi.fn(),
   };
+  if (childRecording === 'absent') model.marks = [NAMED];
+  else if (childRecording)
+    model.records.push({
+      session_ref: MAIN,
+      planned_schedule_ref: NAMED,
+      timing_material_state_ref: ACTIVITY,
+      started_at: new Date(Date.now() - 3_000_000).toISOString(),
+      ended_at:
+        childRecording === 'ended'
+          ? new Date(Date.now() - 2_000_000).toISOString()
+          : null,
+      pause_ranges: [],
+    });
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -474,7 +497,9 @@ describe('Activity Session recording editor', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Salva registrazioni' }),
     );
-    expect(within(group).getByText('Fine mancante.')).toBeTruthy();
+    expect(
+      within(group).getByText(/Non puoi registrare nel futuro\. Fine massima:/),
+    ).toBeTruthy();
     const yesterday = new Date(Date.now() - 86_400_000)
       .toISOString()
       .slice(0, 10);
@@ -654,7 +679,7 @@ describe('Activity Session recording editor', () => {
       ).toHaveProperty('value', '17');
       expect(
         within(group).getByText(
-          /intervallo 2 servono 1 min di pausa e 1 min di durata: termina l’intervallo 1 entro le 19:12/,
+          /Non puoi registrare nel futuro. Fine massima: 19:14/,
         ),
       ).toBeTruthy();
       expect(
@@ -2456,7 +2481,12 @@ describe('Activity Session recording editor', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Elimina registrazione' }),
     );
-    await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('alertdialog');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(dialog).getByRole('button', { name: 'Annulla' }),
+      ),
+    );
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(model.deletes).toEqual([]);
@@ -2548,5 +2578,58 @@ describe('Activity Session recording editor', () => {
     expect(model.closed).toHaveBeenCalledOnce();
     expect(model.records).toEqual([]);
     expect(model.writes).toEqual([]);
+  });
+  it.each(['open', 'ended', 'absent'] as const)(
+    'blocks main deletion until the saved child recording is removed, child=%s',
+    async (childRecording) => {
+      const model = outcomeFixture({ recorded: true, childRecording });
+      await screen.findByText('Sessione attività');
+      const controls = screen.getAllByRole('button', {
+        name: 'Elimina registrazione',
+      });
+      expect(controls[0]).toHaveProperty('disabled', true);
+      expect(controls[0]).toHaveProperty(
+        'title',
+        'Elimina prima le registrazioni delle Sessioni secondarie.',
+      );
+      expect(controls[1]).toHaveProperty('disabled', false);
+      fireEvent.click(controls[1]!);
+      const dialog = await screen.findByRole('alertdialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Sì, elimina' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(
+        screen.getByRole('button', { name: 'Elimina registrazione' }),
+      ).toHaveProperty('disabled', false);
+      expect(
+        model.records.some((row) => row.planned_schedule_ref === null),
+      ).toBe(true);
+    },
+  );
+
+  it('keeps Correggi/Annulla next to deletion in the same interval action group', async () => {
+    outcomeFixture({ recorded: true });
+    const correct = await screen.findByRole('button', { name: 'Correggi' });
+    const actions = correct.closest('.timeline-session-editor__actions')!;
+    expect(
+      within(actions as HTMLElement).getByRole('button', {
+        name: 'Elimina registrazione',
+      }),
+    ).toBeTruthy();
+    fireEvent.click(correct);
+    const cancel = screen
+      .getAllByRole('button', { name: 'Annulla' })
+      .find((button) =>
+        button.closest('.timeline-session-editor__interval-heading'),
+      )!;
+    expect(cancel).toBeTruthy();
+    expect(
+      within(cancel.parentElement!).getByRole('button', {
+        name: 'Elimina registrazione',
+      }),
+    ).toBeTruthy();
+    fireEvent.click(cancel);
+    expect(screen.getByRole('button', { name: 'Correggi' })).toBeTruthy();
   });
 });

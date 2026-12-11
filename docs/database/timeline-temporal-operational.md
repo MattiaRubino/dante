@@ -1,3 +1,20 @@
+## 2026-12-11 — Main Session child-first deletion (candidate 195; PostgreSQL NOT_RUN)
+
+Forward revision `20261211_195` replaces only the existing owner-scoped
+`delete_self_activity_session_attempt(uuid,uuid,uuid,text)` capability.
+After Activity/Session ownership locks and current impact CAS, deleting a real
+main attempt refuses if any named real attempt (running, paused or ended) or
+saved named Non svolta remains. Remove those registrations explicitly first;
+the named configurations survive. The API maps the SQL constraint to HTTP 409
+`temporal.activity_session.children_recorded`. Recording editor and Activity
+Edit share the same refusal and hint. Explicit main Non svolta reopening keeps
+its already-confirmed inherited cascade; Activity/series hard deletion is unchanged.
+No tables, signatures, privileges or topology counts change:
+`248|5|278|111|505|448|619`. Current catalog assertions advance to `_195`.
+Ruff and SQL parsing are scratch checks, not PostgreSQL acceptance. New owner
+integration/catalog/browser execution remains NOT_RUN; prior `_194` evidence
+below remains attached to its own revision.
+
 ## 2026-12-10 — Correctable explicit Session outcomes (candidate 194)
 
 Forward revision 194 adds one private immutable outcome-operation receipt table,

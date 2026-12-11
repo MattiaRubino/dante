@@ -223,7 +223,16 @@ the end if stopped, active time (frozen on pause), and the runtime state.
 `Elimina registrazione` asks for a separate irreversible confirmation and
 deletes **only that attempt**, with its own pauses/runtime/owned dependent
 graph. Deleting an open attempt interrupts its clock; it does not silently
-record Stop. Ownership and the complete impact fingerprint are checked inside
+record Stop. A real main attempt cannot be deleted while any named real attempt (running,
+paused or ended) or saved named Non svolta remains. First explicitly delete the
+secondary registrations, then the main; no implicit real-child cascade occurs.
+This rule applies in both Activity Edit and the recording editor and is enforced
+inside the owner-scoped PostgreSQL deletion capability (forward revision 195).
+The UI disables the main deletion and explains the prerequisite; a stale client
+or direct API call receives HTTP 409 `temporal.activity_session.children_recorded`.
+Explicit reopening/deletion of a main Non svolta retains the already-confirmed
+inherited absence cascade; whole Activity/series deletion remains a distinct operation.
+Ownership and the complete impact fingerprint are checked inside
 the transaction. If the fact has changed, the operation refuses and the UI
 reloads; unrelated attempts survive. Removing the last blocking attempt
 unlocks planning if the remaining attempts are all concluded named Sessions;

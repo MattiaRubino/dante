@@ -792,6 +792,87 @@ describe('Recurring Activity profile scope', () => {
     );
   });
 
+  it.each(['running', 'ended', 'absent'] as const)(
+    'blocks main deletion in Edit while a secondary registration remains, child=%s',
+    async (childState) => {
+      loadSettings.mockResolvedValueOnce({
+        ...currentSettings,
+        capture: { mode: 'live', stateRef: null },
+        notPerformed: childState === 'absent' ? ['named-schedule'] : [],
+        schedules: [
+          {
+            scheduleRef: 'named-schedule',
+            role: 'planned',
+            order: 0,
+            name: 'Lettura',
+            placementStateRef: 'state',
+            temporalForm: 'untimed',
+          },
+        ],
+      });
+      const main = {
+        sessionRef: 'main-attempt',
+        plannedScheduleRef: null,
+        open: false,
+        paused: false,
+        startedAt: '2026-10-09T08:00:00Z',
+        endedAt: '2026-10-09T09:00:00Z',
+        activeSeconds: 3600,
+        evaluatedAt: '2026-10-09T09:00:00Z',
+      };
+      listActivitySessions.mockResolvedValueOnce([
+        main,
+        ...(childState === 'absent'
+          ? []
+          : [
+              {
+                ...main,
+                sessionRef: 'child-attempt',
+                plannedScheduleRef: 'named-schedule',
+                open: childState === 'running',
+                endedAt: childState === 'running' ? null : main.endedAt,
+              },
+            ]),
+      ]);
+      render(
+        <ActivityEditPanel
+          profile={profile}
+          closeRequestRef={createRef()}
+          onSaved={() => undefined}
+          onCancel={() => undefined}
+        />,
+      );
+      const record = await screen.findByRole('region', {
+        name: 'Registrazioni Sessione attività',
+      });
+      const removeMain = within(record).getByRole('button', {
+        name: 'Elimina registrazione main-attempt',
+      });
+      expect(removeMain).toHaveProperty('disabled', true);
+      expect(removeMain).toHaveProperty(
+        'title',
+        'Elimina prima le registrazioni delle Sessioni secondarie.',
+      );
+      expect(
+        within(record).getByText(
+          'Elimina prima le registrazioni delle Sessioni secondarie.',
+        ),
+      ).toBeTruthy();
+      fireEvent.click(removeMain);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(deleteSessionAttempt).not.toHaveBeenCalled();
+      const removeChild =
+        childState === 'absent'
+          ? screen.getByRole('button', {
+              name: 'Elimina registrazione',
+            })
+          : screen.getByRole('button', {
+              name: 'Elimina registrazione child-attempt',
+            });
+      expect(removeChild).toHaveProperty('disabled', false);
+    },
+  );
+
   it('confirms main and named Session deletion in a centered dialog', () => {
     const confirm = vi.fn();
     const cancel = vi.fn();

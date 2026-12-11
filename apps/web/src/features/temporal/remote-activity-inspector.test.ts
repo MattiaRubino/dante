@@ -22,6 +22,32 @@ function json(value: unknown, status = 200) {
 }
 
 describe('remote Activity Inspector', () => {
+  it('explains the recorded-child deletion veto without invalidating the Timeline', async () => {
+    const invalidated = vi.fn();
+    const unsubscribe = subscribeTemporalTimelineInvalidation(invalidated);
+    const fetchFn = vi.fn<typeof globalThis.fetch>((input) =>
+      Promise.resolve(
+        input === '/api/v1/auth/session'
+          ? json({ authenticated: true, csrf_token: 'token' })
+          : json({ code: 'temporal.activity_session.children_recorded' }, 409),
+      ),
+    );
+    try {
+      await expect(
+        createRemoteActivityInspector(fetchFn).deleteSessionAttempt(
+          ref,
+          ref,
+          'a'.repeat(64),
+        ),
+      ).rejects.toThrow(
+        'Elimina prima le registrazioni delle Sessioni secondarie.',
+      );
+      expect(invalidated).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
+  });
+
   it('deletes one factual attempt with CSRF and impact CAS, then invalidates the Timeline', async () => {
     const invalidated = vi.fn();
     const unsubscribe = subscribeTemporalTimelineInvalidation(invalidated);

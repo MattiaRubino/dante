@@ -384,12 +384,28 @@ export function ActivityEditPanel({
   const attemptStatus = (attempt: TemporalSessionView) =>
     !attempt.open ? 'conclusa' : attempt.paused ? 'in pausa' : 'in corso';
 
+  const mainAttemptDeletionBlocked = (attempt: TemporalSessionView) =>
+    !attempt.plannedScheduleRef &&
+    (sessionAttempts?.some((row) => row.plannedScheduleRef != null) ||
+      (settings?.notPerformed ?? []).some((ref) => ref !== null));
+  const childDeletionHint =
+    'Elimina prima le registrazioni delle Sessioni secondarie.';
+
   const requestAttemptDeletion = (attempt: TemporalSessionView) => {
+    if (mainAttemptDeletionBlocked(attempt)) {
+      setAttemptDeleteError(childDeletionHint);
+      return;
+    }
     setAttemptDeletePending(true);
     setAttemptDeleteError('');
     void sessionImpactSource
       .sessionImpact(profile.activityRef)
       .then((impact) => {
+        if (
+          !attempt.plannedScheduleRef &&
+          impact.attempts.some((row) => row.plannedScheduleRef != null)
+        )
+          throw new Error(childDeletionHint);
         if (
           !impact.attempts.some((row) => row.sessionRef === attempt.sessionRef)
         ) {
@@ -456,11 +472,22 @@ export function ActivityEditPanel({
           {attemptStatus(attempt)}
         </span>
         <span>{attemptLine(attempt)}</span>
+        {mainAttemptDeletionBlocked(attempt) ? (
+          <small>{childDeletionHint}</small>
+        ) : null}
       </div>
       <button
         type="button"
         className="timeline-activity-editor__delete-trigger"
-        disabled={pending || planPending || attemptDeletePending}
+        disabled={
+          pending ||
+          planPending ||
+          attemptDeletePending ||
+          mainAttemptDeletionBlocked(attempt)
+        }
+        title={
+          mainAttemptDeletionBlocked(attempt) ? childDeletionHint : undefined
+        }
         aria-label={`Elimina registrazione ${attempt.sessionRef}`}
         onClick={() => requestAttemptDeletion(attempt)}
       >

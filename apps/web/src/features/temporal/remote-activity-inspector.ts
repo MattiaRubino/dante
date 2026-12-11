@@ -95,15 +95,17 @@ async function checked(response: Response): Promise<unknown> {
         ? (body as Record<string, unknown>).code
         : null;
     throw new Error(
-      code === 'temporal.activity_profile.active_session'
-        ? 'Termina prima la sessione attiva su questa attività.'
-        : code === 'temporal.activity_profile.recorded_truth'
-          ? 'L’attività contiene sessioni o risultati registrati: correggi i dati storici senza eliminarli.'
-          : response.status === 409
-            ? 'L’attività è cambiata. Aggiorna e riprova.'
-            : response.status === 404
-              ? 'Attività non disponibile.'
-              : 'Operazione non riuscita. Riprova.',
+      code === 'temporal.activity_session.children_recorded'
+        ? 'Elimina prima le registrazioni delle Sessioni secondarie.'
+        : code === 'temporal.activity_profile.active_session'
+          ? 'Termina prima la sessione attiva su questa attività.'
+          : code === 'temporal.activity_profile.recorded_truth'
+            ? 'L’attività contiene sessioni o risultati registrati: correggi i dati storici senza eliminarli.'
+            : response.status === 409
+              ? 'L’attività è cambiata. Aggiorna e riprova.'
+              : response.status === 404
+                ? 'Attività non disponibile.'
+                : 'Operazione non riuscita. Riprova.',
     );
   }
   return body;

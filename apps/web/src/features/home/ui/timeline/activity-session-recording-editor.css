@@ -799,3 +799,35 @@ body:has(> .timeline-session-editor__backdrop)
 .timeline-session-editor__row-header {
   flex-wrap: wrap;
 }
+
+.timeline-session-editor__interval-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.timeline-session-editor__actions {
+  margin-left: auto;
+}
+.timeline-session-editor__actions button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #547998;
+  border-radius: 8px;
+  color: #d5eafe;
+  background: #1c344b;
+  font: inherit;
+  cursor: pointer;
+}
+.timeline-session-editor__actions .timeline-session-editor__delete {
+  border-color: #9c555b;
+  color: #ffc9cc;
+  background: #38212d;
+}
+.timeline-session-editor__deletion-note {
+  margin: 0;
+  color: #c6bda9;
+  font-size: 13px;
+}

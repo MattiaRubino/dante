@@ -37,8 +37,10 @@ pytestmark = pytest.mark.postgres
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("child_state", ["running", "paused", "ended"])
 async def test_single_attempt_delete_preserves_sibling_and_named_configuration(
     migrated_database: Any,
+    child_state: str,
 ) -> None:
     actor, other = _seed_self(migrated_database), _seed_self(migrated_database)
     runtime = create_database_runtime(migrated_database.runtime_settings())
@@ -70,6 +72,20 @@ async def test_single_attempt_delete_preserves_sibling_and_named_configuration(
             activity_ref=activity,
             schedule_ref=ScopedRecordRef(named.schedule_ref),
         )
+        if child_state == "paused":
+            child = await sessions.pause(
+                self_person_ref=actor,
+                operation_id="inspector:single:pause-child",
+                session_ref=child.session_ref,
+                expected_material_state_ref=child.timing_material_state_ref,
+            )
+        elif child_state == "ended":
+            child = await sessions.end(
+                self_person_ref=actor,
+                operation_id="inspector:single:end-child",
+                session_ref=child.session_ref,
+                expected_material_state_ref=child.timing_material_state_ref,
+            )
         request = cast(
             Request,
             SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(database_runtime=runtime))),
@@ -85,6 +101,17 @@ async def test_single_attempt_delete_preserves_sibling_and_named_configuration(
                 activity, child.session_ref, command, other_context, request, Response()
             )
         assert foreign.value.status == 404
+        with pytest.raises(ProblemError) as blocked:
+            await delete_self_activity_session_attempt(
+                activity, main.session_ref, command, context, request, Response()
+            )
+        assert blocked.value.status == 409
+        assert blocked.value.code == "temporal.activity_session.children_recorded"
+        preserved = await get_self_activity_session_impact(activity, context, request, Response())
+        assert {row.session_ref for row in preserved.attempts} == {
+            main.session_ref,
+            child.session_ref,
+        }
         await delete_self_activity_session_attempt(
             activity, child.session_ref, command, context, request, Response()
         )
@@ -107,6 +134,76 @@ async def test_single_attempt_delete_preserves_sibling_and_named_configuration(
             context,
             request,
             Response(),
+        )
+        assert (
+            await get_self_activity_session_impact(activity, context, request, Response())
+        ).attempts == []
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_main_attempt_delete_requires_removing_recorded_child_nonperformance(
+    migrated_database: Any,
+) -> None:
+    actor = _seed_self(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    try:
+        created = await TemporalAuthoringApplication(runtime.session_factory).create_activity(
+            self_person_ref=actor,
+            operation_id="inspector:guard-absent:create",
+            title="Studio",
+            planned_slices=(None,),
+            planned_slice_names=("Ripasso",),
+            session_capture_mode="live",
+        )
+        activity = created.item.subject_native_ref
+        async with runtime.session_factory() as session, session.begin():
+            snapshot = ActivityEditSnapshot.model_validate(
+                await session.scalar(_SNAPSHOT, {"actor": actor, "activity": activity})
+            )
+        named = next(row for row in snapshot.schedules if row.role_code == "planned")
+        sessions = SessionApplication(runtime.session_factory)
+        main = await sessions.start(
+            self_person_ref=actor,
+            operation_id="inspector:guard-absent:main",
+            subject_kind="activity",
+            subject_native_ref=activity,
+        )
+        await sessions.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=(),
+            not_performed=(ScopedRecordRef(named.schedule_ref),),
+            outcome_operation_id="inspector:guard-absent:mark",
+        )
+        request = cast(
+            Request,
+            SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(database_runtime=runtime))),
+        )
+        context = cast(DanteContext, SimpleNamespace(self_person_ref=actor))
+        impact = await get_self_activity_session_impact(activity, context, request, Response())
+        command = ActivitySessionAttemptDeleteCommand(
+            expected_session_fingerprint=impact.fingerprint
+        )
+        with pytest.raises(ProblemError) as blocked:
+            await delete_self_activity_session_attempt(
+                activity, main.session_ref, command, context, request, Response()
+            )
+        assert blocked.value.code == "temporal.activity_session.children_recorded"
+        assert blocked.value.status == 409
+        assert (
+            await get_self_activity_session_impact(activity, context, request, Response())
+        ).attempts[0].session_ref == main.session_ref
+        await sessions.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=(),
+            reopen_not_performed=(ScopedRecordRef(named.schedule_ref),),
+            outcome_operation_id="inspector:guard-absent:reopen",
+        )
+        await delete_self_activity_session_attempt(
+            activity, main.session_ref, command, context, request, Response()
         )
         assert (
             await get_self_activity_session_impact(activity, context, request, Response())

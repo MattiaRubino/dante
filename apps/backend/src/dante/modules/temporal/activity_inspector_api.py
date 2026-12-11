@@ -240,6 +240,14 @@ async def delete_self_activity_session_attempt(
             )
     except DBAPIError as exc:
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint == "activity_main_session_has_recorded_children":
+            raise ProblemError(
+                status=409,
+                code="temporal.activity_session.children_recorded",
+                category="conflict",
+                title="Recorded internal Sessions remain",
+                detail="Delete recorded internal Sessions before the main Session.",
+            ) from exc
         if constraint in (
             "activity_lifecycle_unavailable",
             "activity_lifecycle_session_unavailable",

@@ -1,12 +1,12 @@
 # DANTE Database System of Record
 
 - **Status:** CURRENT / AUTHORITATIVE DATABASE REFERENCE
-- **Last reconciled:** 2026-10-13 (Timeline candidate migration pointer; protected-main baseline unchanged)
+- **Last reconciled:** 2026-12-11 (Timeline candidate deletion guard; protected-main baseline unchanged)
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20260906_18`
 - **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
 - **Timeline candidate branch:** `feature/timeline-temporal-operational`
-- **Timeline candidate Alembic head:** `20261210_194` (Session outcome correction and edit protection; owner targeted PostgreSQL/catalog PASS on `96d650500`, 2026-12-10). Historical `_177` notes: `_172` binds the existing Event to its first generated Occurrence, `_174`–`_175` repair legacy first-instance bindings, `_176` extends hard deletion to that binding, and `_177` reconciles the legacy proof CHECK name. `_170` extends owner-scoped Schedule placement locks to Events. See `timeline-temporal-operational.md`. The current targeted PostgreSQL catalog regression passed in the owner's 2026-12-10 run; the full repository gate remains separate.
+- **Timeline candidate Alembic head:** `20261211_195` (main Session deletion refuses recorded children, including explicit non-performance; targeted PostgreSQL/catalog NOT_RUN for this revision). Historical `_177` notes: `_172` binds the existing Event to its first generated Occurrence, `_174`–`_175` repair legacy first-instance bindings, `_176` extends hard deletion to that binding, and `_177` reconciles the legacy proof CHECK name. `_170` extends owner-scoped Schedule placement locks to Events. See `timeline-temporal-operational.md`. The prior `_194` targeted PostgreSQL/catalog regression passed in the owner's 2026-12-10 run on `96d650500`; `_195` requires a new owner run. The full repository gate remains separate.
 - **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; latest `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
 - **Timeline candidate DB overlay:** `timeline-temporal-operational.md`
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`

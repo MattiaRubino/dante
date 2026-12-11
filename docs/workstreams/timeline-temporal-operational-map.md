@@ -1,3 +1,39 @@
+## 2026-12-11 — Future warning, stable correction actions and main deletion guard
+
+Approved fixes: a time beyond the current minute reports the future limit,
+including an impossible blank second end; interval/pause constraints remain.
+Correggi/Annulla and Elimina registrazione stay in one right-aligned interval
+action group. A real main cannot be deleted while any saved child real attempt
+or Non svolta remains: explicitly remove children first, then the main.
+Recording editor and Activity Edit disable the action with the same explanation;
+forward migration 195 enforces it inside the existing owner-scoped function,
+retaining ownership, Activity serialization and impact-fingerprint checks.
+API refusal is HTTP 409 `temporal.activity_session.children_recorded`.
+Explicit main absence reopening/cascade and Activity/series hard-delete semantics
+remain as established. No implicit deletion of real children or Schedule changes.
+Dictionary, DB reference and both current catalog assertions follow `_195`;
+topology remains `248|5|278|111|505|448|619`.
+
+Focused scratch evidence: 148/148 Vitest cases PASS across recording editor,
+Activity Edit/Inspector, remote Inspector and interval rules. Four new component
+regressions FAIL on the original editor source, then PASS with this candidate
+(child open/ended/absent veto and adjacent correction actions). Existing
+near-now cases now assert the explicit future warning and revalidation after
+clock advancement. Backend regressions cover running/paused/ended children,
+owner refusal, unchanged facts after refusal, child-first deletion and saved
+child absence. Existing E2E group journey adds disabled main deletion during
+correction, adjacent Annulla/Delete and child removal with canonical readback.
+PASS: Web typecheck; recording component/remote/E2E ESLint; changed Web
+Prettier; Ruff for migration/API/integration/catalog files; SQL and PL/pgSQL
+parsing; four direct Dictionary scope checks; naming and test registry integrity.
+Pre-existing lint findings in Activity Edit and component fixtures remain outside
+that scoped ESLint PASS. The Escape test now waits for dialog focus before the
+key event, preserving its no-deletion/no-editor-close assertions.
+New PostgreSQL/catalog, real-browser execution, manual review and full repository
+gate remain NOT_RUN here; prior acceptance below is not transferred to `_195`.
+Next step remains grouped Da verificare/direct editor/quick Non svolta admission,
+including unresolved children after a real main Stop before planned end.
+
 # Timeline / Temporal-Operational — Live Execution Ledger
 
 ## 2026-12-11 — Exact Registra assertion after adding Elimina registrazione
