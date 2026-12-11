@@ -1,5 +1,18 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-11 — Consolidated recording-editor workflow reference
+
+Documentation-only consolidation in the existing frontend recording-editor
+reference: entry/state and persistence tables; main/independent Session choices;
+dynamic remaining children and cascade; timing constraints; correction to review
+or actual timing; local vs footer Cancel; saved-outcome Edit protections; current
+acceptance and source links. Domain review wording now resolves the formerly
+deferred explicit Session disposition without changing queue admission rules.
+Direct Da verificare editor navigation and desk/tab refinements remain open;
+recording never implies completion of unrelated Objectives or Activity outcomes.
+No code/API/DB/test changes. Existing 6/6 Chromium evidence on `e71c88768` is
+preserved as source-candidate evidence; no new application test or global PASS.
+
 ## 2026-12-11 — Session recording editor visual finish and footer Cancel
 
 Owner-approved visual scope: remove the collapsed main header separator, keep

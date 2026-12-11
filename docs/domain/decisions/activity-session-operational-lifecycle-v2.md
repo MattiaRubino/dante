@@ -314,9 +314,9 @@ apply the destructive operations to real data until those checks pass.
 
 When every current Activity interval has ended, **Da verificare** projects "mai avviata" for the main Session and any named Sessions without a real attempt. Once the main Activity Session is started, these notices are **suspended while the main is open (running or paused)**. When the main is explicitly stopped, the main itself must **never** be called unstarted again, but each named Session that was never started enters Da verificare. A real main Stop triggers this review even if the Activity's current plan end is still in the future. An attempted named Session must never be called "mai avviata". This does not claim that any child happened or completed and does not change the accepted planning structure or execution facts.
 
-For an Activity with planned internal Sessions but **no main live capability**, unattempted named Sessions remain projected in Da verificare after the current Activity plan expires. Their later manual resolution/configuration workflow is deferred. A record-only Activity has no generic Play row and follows its separate Reality review policy. Time-derived visibility follows the current plan. These queue entries are not completion, failure, Actual, Outcome or Confirmation: recording, replanning or resolution are separate follow-up workflows.
+For an Activity with planned internal Sessions but **no main live capability**, unattempted named Sessions remain projected in Da verificare after the current Activity plan expires. Explicit resolution of unperformed Sessions is available through the recording editor described below; the direct Da verificare entry point remains a separate UI integration. A record-only Activity has no generic Play row and follows its separate Reality review policy. Time-derived visibility follows the current plan. These queue entries are not completion, failure, Actual, Outcome or Confirmation: recording, replanning or resolution are separate follow-up workflows. A saved explicit non-performance excludes its target from unresolved Session review; reopening that declaration and saving without timing makes it unresolved again only under the existing admission conditions. Neither opening the editor nor saving another target resolves it implicitly. Main non-performance resolves its named cascade; unrelated Objectives/results keep their own review rules.
 
-## Esiti «Non svolta» — 9 dicembre 2026
+## Esiti «Non svolta»
 
 Per una Sessione principale mai registrata il pannello propone Registra / Non svolta.
 Registra apre gli stessi intervalli esistenti. Non svolta comprende a cascata tutte
@@ -326,7 +326,7 @@ collocazione pianificata e indica «Sessione attività: non svolta» senza Play.
 Con principale disabilitata ogni Sessione interna ha la propria scelta iniziale.
 Le esecuzioni già registrate conservano presentazione e correzione esistenti.
 
-Con principale in registrazione o già registrata, una sezione Non svolte separata,
+Con principale in registrazione o già registrata, una sezione Sessioni non svolte separata,
 sotto l'intero gruppo, elenca le interne senza registrazione o bozza. Aggiungere una
 Sessione a un intervallo la toglie dalla sezione; rimuovere tutti i suoi intervalli
 la riporta lì. Salva registrazioni conferma anche gli esiti delle interne rimaste
@@ -334,7 +334,7 @@ in quella sezione. Aprire il pannello o scegliere Registra non persiste niente.
 Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
 Le dichiarazioni salvate sospendono i comandi live fino alla loro riapertura esplicita.
 
-## Correzione della registrazione «Non svolta» — 10 dicembre 2026
+## Correzione della registrazione «Non svolta»
 
 La sezione delle secondarie si chiama **Sessioni non svolte**. Non svolta è una
 registrazione esplicita: in Modifica mostra il proprio record e il comando
@@ -355,3 +355,10 @@ Riapertura, nuovi esiti e timing condividono una transazione SERIALIZABLE. Una
 ricevuta immutabile conserva gli esiti prima e dopo e impedisce che una ripetizione
 della stessa richiesta riapra una dichiarazione successiva. Nessun timing reale
 viene cancellato correggendo un esito di mancato svolgimento.
+
+Il flusso UI corrente, le differenze fra Annulla locale e chiusura del pannello,
+la struttura delle secondarie e i confini ancora aperti sono nel
+[riferimento dell'editor delle registrazioni](../../frontend/home/timeline-session-recording-editor.md).
+Annulla/X prima di Salva non modificano dichiarazioni o timing persistenti.
+La registrazione del mancato svolgimento risolve la verifica della Sessione,
+non completa l'Attività né i suoi Obiettivi.

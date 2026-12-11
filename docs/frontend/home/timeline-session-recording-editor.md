@@ -1,8 +1,53 @@
 # Editor delle registrazioni delle Sessioni
 
-**Stato:** candidate sul branch Timeline; E2E con PostgreSQL superato,
-revisione visiva locale ancora aperta. Regole di dominio:
+**Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
+La suite autenticata delle registrazioni è passata 6/6 in 1,0 min su `e71c88768`
+con Chromium, un worker e PostgreSQL temporaneo 18.6. Questo esito non costituisce
+accettazione visiva manuale o PASS del gate completo. Regole di dominio:
 [`activity-session-operational-lifecycle-v2.md`](../../domain/decisions/activity-session-operational-lifecycle-v2.md).
+
+## Flusso completo e stati della registrazione
+
+Il pannello gestisce le registrazioni dell'Attività selezionata: non modifica il
+piano e non completa l'Attività o i suoi Obiettivi. «Sessione attività» indica la
+principale generica; «Sessioni» indica le secondarie già configurate.
+
+| Situazione all'apertura | Azioni e contenuto |
+| --- | --- |
+| Principale configurata, senza registrazione | Riquadro compatto Sessione attività con Registra / Non svolta. |
+| Registra sulla principale | Si espandono gli intervalli attivi e, sotto ogni intervallo, + Registra sessione per le secondarie. |
+| Non svolta sulla principale | Riepilogo compatto della principale; tutte le secondarie sono comprese nella cascata e mostrate in Sessioni non svolte. La scelta resta una bozza fino a Salva. |
+| Principale assente/disabilitata | Ogni secondaria ha un riquadro autonomo con Registra / Non svolta; Registra espande soltanto quel riquadro. |
+| Timing già concluso | Intervalli salvati in sola lettura e Correggi; nessuna nuova scelta iniziale che sostituisca automaticamente la registrazione. |
+| Non svolta già salvata | Esito registrato con Correggi, compreso quello delle secondarie nella sezione inferiore quando applicabile. |
+| Tentativo live ancora aperto | Riepilogo visibile; la gestione resta affidata a Play/Pausa/Riprendi/Stop. |
+
+Con principale in registrazione o già registrata, **Sessioni non svolte** è una
+sezione unica sotto l'intero gruppo, non un elenco dentro ciascun intervallo.
+Comprende le secondarie senza timing o bozza: assegnarne una a un intervallo la
+toglie dall'elenco; rimuoverne tutti i tratti la riporta nell'elenco. Salva conferma
+come non svolte quelle rimaste, salvo le registrazioni riaperte esplicitamente
+con Correggi: queste restano irrisolte se non viene scelta di nuovo Non svolta.
+Una secondaria già dichiarata non svolta si riapre con Correggi prima di
+registrarla. Un nome in questo elenco prima del salvataggio non prova ancora
+un esito persistente.
+
+| Azione | Risultato persistente |
+| --- | --- |
+| Aprire, scegliere Registra/Non svolta, modificare gli intervalli | Nessuna scrittura fino a Salva registrazioni. |
+| Salva con timing valido | Registra/corregge l'esecuzione effettiva; non crea uno stato Non svolta per la stessa destinazione. |
+| Salva con Non svolta | Registra il mancato svolgimento senza Sessioni fittizie a 00:00; la principale comprende le secondarie a cascata. |
+| Correggi su Non svolta, poi Salva senza scegliere | Ritira l'esito e lascia la destinazione irrisolta, soggetta alle regole correnti di Da verificare. |
+| Correggi su Non svolta, poi Registra e Salva | Sostituisce l'esito corrente con timing effettivo, conservando l'evidenza dell'operazione di correzione. |
+| Annulla nel footer o X | Scarta le modifiche locali e mantiene tutte le registrazioni/esiti persistenti precedenti. |
+| Errore di validazione, scrittura o rilettura | Il pannello resta aperto con bozza ed errore; non presenta il gruppo come salvato. |
+
+L'Annulla nel riquadro riguarda la relativa scelta/correzione locale e lascia
+aperto il pannello; l'Annulla nel footer chiude l'intero editor. Durante la
+scrittura il footer Annulla e la X sono disabilitati. Il successo confermato
+dalla rilettura aggiorna Timeline/Inspector e chiude il flusso verso Home.
+
+## Accesso, fuso e struttura del pannello
 
 L'Inspector di un'Attività mostra l'azione «Registrazioni delle Sessioni»
 accanto alle altre azioni solo quando esiste la principale, una secondaria
@@ -10,7 +55,7 @@ configurata o almeno un tentativo storico. Il pannello separato riusa il nome
 dell'Attività, il fuso di visualizzazione della Timeline e il linguaggio
 grafico degli editor Dante. La testata e il titolo dell'Attività restano fissi:
 **solo il corpo delle registrazioni scorre** in un'area dedicata. Anche il
-footer con «Salva registrazioni» ed eventuali errori rimane sempre visibile,
+footer con «Annulla», eventuale «Salva registrazioni» ed errori rimane visibile,
 fuori dallo scorrimento; date, orari, menu e pulsanti mantengono gli stessi
 controlli interattivi.
 I popup di calendario e orario vicini al fondo della regione scorrono
@@ -36,8 +81,10 @@ separato «+ Pausa». Il salvataggio converte queste lacune nelle `pause_ranges`
 fattuali già previste dall'API. La barra distingue tempo attivo e pause.
 Il campo non rappresenta l'orario pianificato della Sessione interna.
 
-Il pannello usa gli stessi selettori data e ora di Crea/Modifica, con il fuso
-dell'Attività fisso. Quando è presente la Sessione attività, l'editor usa due livelli:
+Il pannello usa gli stessi selettori data e ora di Crea/Modifica, nel fuso di
+visualizzazione passato dall'Inspector (Timeline; fuso del dispositivo come
+fallback). Il fuso non si cambia dentro l'editor; gli orari locali sono convertiti
+in istanti assoluti prima della scrittura. Quando è presente la Sessione attività, l'editor usa due livelli:
 ogni intervallo attivo della principale è un padre, sotto il quale l'azione
 «Registra sessione» sceglie una Sessione secondaria già configurata.
 La scelta non crea una nuova definizione. La principale e le secondarie
@@ -126,7 +173,6 @@ Il pannello mantiene la stessa riga data/ora di Create/Edit ma
 rimuove il testo decorativo sul fuso. Il nome dell'Attività è sopra
 la card principale. Aggiungi intervallo modifica soltanto i tratti
 attivi della registrazione, mai gli Schedule dell'Activity.
-Il punto d'ingresso da «Da verificare» resta fuori da questa candidata.
 
 Il calendario usa orari locali nel fuso indicato e converte in istanti
 assoluti prima della scrittura. Un'ora inesistente durante il cambio d'ora
@@ -141,8 +187,42 @@ successo, il pannello rilegge la fonte canonica, notifica Timeline,
 Inspector e pannello destro e chiude l'Inspector. Una registrazione già conclusa non torna
 avviabile per effetto del salvataggio.
 
-Il punto d'ingresso da «Da verificare» è previsto come riuso dello stesso
-componente; non è incluso nel candidate di questa prima implementazione.
+## Relazione con Da verificare
+
+Restano valide le regole di ammissione della [decisione di dominio](../../domain/decisions/activity-session-operational-lifecycle-v2.md#review-queue):
+fine del piano corrente in assenza di esecuzione, sospensione durante la
+principale aperta, revisione delle secondarie mai avviate dopo uno Stop reale
+anche prima della fine pianificata. Un tentativo effettivo non torna mai
+«mai avviato» per uno spostamento del piano.
+
+Un Non svolta salvato risolve la destinazione interessata; quello della
+principale risolve anche le secondarie a cascata. Il gruppo non deve più
+richiedere verifica per queste Sessioni. Altri elementi ancora irrisolti
+restano governati dalle proprie regole: salvare una registrazione non conferma
+implicitamente Obiettivi o altri risultati. Una riapertura salvata torna
+verificabile solo quando ricorrono le condizioni di ammissione esistenti.
+
+Il collegamento diretto dalle card di Da verificare a questo stesso editor,
+la ricerca/card come Cronologia e le relative rifiniture dei tab sono richieste
+successive ancora da collegare; non sono dichiarate implementate dal presente
+documento. Non esiste qui una seconda versione dell'editor o una conferma
+automatica del mancato svolgimento alla sola apertura.
+
+## Verifica e fonti dell'implementazione
+
+La copertura corrente è nel componente
+[`activity-session-recording-editor.test.tsx`](../../../apps/web/src/features/home/ui/timeline/activity-session-recording-editor.test.tsx),
+nelle regole temporali
+[`session-recording-time-rules.test.ts`](../../../apps/web/src/features/home/ui/timeline/session-recording-time-rules.test.ts)
+e nella suite reale autenticata
+[`temporal-session-recording-editor.spec.ts`](../../../apps/web/e2e/auth/temporal-session-recording-editor.spec.ts).
+Gli esiti per SHA, ambiente e limiti di accettazione sono nel
+[ledger del workstream](../../workstreams/timeline-temporal-operational-map.md).
+Le migrazioni 193/194 e le garanzie di persistenza sono descritte nel
+[riferimento database del workstream](../../database/timeline-temporal-operational.md).
+
+Le esecuzioni sotto sono evidenza storica della prima implementazione, non
+sostituiscono il risultato corrente 6/6 riportato in testa.
 
 Il test browser autenticato `temporal-session-recording-editor.spec.ts`
 copre Create → Inspector → Registra → Correggi e rilegge la Sessione dal
@@ -151,7 +231,7 @@ con PostgreSQL migrato: **1 passato in 22,0 s** sul commit `9eefa40` e
 **1 passato in 20,9 s** dopo il riordino grafico del commit `e1e4d6c`.
 La revisione visiva manuale e il gate completo restano separati.
 
-## Esiti «Non svolta» — 9 dicembre 2026
+## Esiti «Non svolta»
 
 Per una Sessione principale mai registrata il pannello propone Registra / Non svolta.
 Registra apre gli stessi intervalli esistenti. Non svolta comprende a cascata tutte
@@ -161,7 +241,7 @@ collocazione pianificata e indica «Sessione attività: non svolta» senza Play.
 Con principale disabilitata ogni Sessione interna ha la propria scelta iniziale.
 Le esecuzioni già registrate conservano presentazione e correzione esistenti.
 
-Con principale in registrazione o già registrata, una sezione Non svolte separata,
+Con principale in registrazione o già registrata, una sezione Sessioni non svolte separata,
 sotto l'intero gruppo, elenca le interne senza registrazione o bozza. Aggiungere una
 Sessione a un intervallo la toglie dalla sezione; rimuovere tutti i suoi intervalli
 la riporta lì. Salva registrazioni conferma anche gli esiti delle interne rimaste
@@ -169,7 +249,7 @@ in quella sezione. Aprire il pannello o scegliere Registra non persiste niente.
 Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
 Le dichiarazioni salvate sospendono i comandi live fino alla loro riapertura esplicita.
 
-## Correzione della registrazione «Non svolta» — 10 dicembre 2026
+## Correzione della registrazione «Non svolta»
 
 La sezione delle secondarie si chiama **Sessioni non svolte**. Non svolta è una
 registrazione esplicita: in Modifica mostra il proprio record e il comando
@@ -192,7 +272,7 @@ della stessa richiesta riapra una dichiarazione successiva. Nessun timing reale
 viene cancellato correggendo un esito di mancato svolgimento.
 
 
-## Rifinitura del pannello — 11 dicembre 2026
+## Presentazione e uscita
 
 La scelta iniziale della Sessione attività e il riepilogo Non svolta non hanno
 il separatore sotto l'intestazione: questo resta solo nel riquadro espanso con
