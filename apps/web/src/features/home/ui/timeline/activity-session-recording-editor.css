@@ -183,6 +183,13 @@ body:has(> .timeline-session-editor__backdrop)
 .timeline-session-editor__row-header h3 {
   font-size: 16px;
 }
+.timeline-session-editor__row-copy {
+  flex: 1;
+  min-width: 0;
+}
+.timeline-session-editor__row-copy h3 {
+  margin: 0;
+}
 .timeline-session-editor__row-header span {
   display: block;
   margin-top: 5px;
@@ -579,7 +586,7 @@ body:has(> .timeline-session-editor__backdrop)
 
 .timeline-session-editor__recorded-interval {
   display: grid;
-  grid-template-columns: minmax(92px, 0.45fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-height: 42px;
@@ -591,7 +598,14 @@ body:has(> .timeline-session-editor__backdrop)
   text-transform: uppercase;
 }
 
-.timeline-session-editor__recorded-interval > span {
+.timeline-session-editor__recorded-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+}
+
+.timeline-session-editor__recorded-copy > span {
   color: #e1edf9;
   overflow-wrap: anywhere;
   font-size: 13px;
@@ -673,16 +687,6 @@ body:has(> .timeline-session-editor__backdrop)
 .timeline-session-editor__row-header small {
   color: #aabed4;
   font-size: 12px;
-}
-
-@media (max-width: 780px) {
-  .timeline-session-editor__recorded-interval {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .timeline-session-editor__recorded-interval strong {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (max-width: 650px) {

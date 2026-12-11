@@ -200,6 +200,9 @@ test('Inspector configures main and named child together with one atomic save an
     await expect(child).toBeVisible();
     await setClock(child, 1, 'Inizio', date, '09:22');
     await setClock(child, 1, 'Fine', date, '09:27');
+    await expect(
+      editor.getByRole('region', { name: 'Sessioni non svolte' }),
+    ).toHaveCount(0);
 
     const target =
       '/api/v1/temporal/activities/' +
@@ -231,6 +234,19 @@ test('Inspector configures main and named child together with one atomic save an
         .locator('article.is-child')
         .getByRole('button', { name: 'Correggi' }),
     ).toBeVisible();
+    await expect(
+      editor.getByRole('region', { name: 'Sessioni non svolte' }),
+    ).toHaveCount(0);
+    const summaries = editor.locator('.timeline-session-editor__recorded-copy');
+    await expect(summaries).toHaveCount(3);
+    for (const summary of await summaries.all()) {
+      const label = await summary.locator('strong').boundingBox();
+      const timing = await summary.locator('span').boundingBox();
+      if (!label || !timing)
+        throw new Error('Recorded interval summary is not visible');
+      expect(timing.y).toBeGreaterThanOrEqual(label.y + label.height);
+      expect(Math.abs(timing.x - label.x)).toBeLessThanOrEqual(1);
+    }
     const recordings = (await serverRead(
       page,
       '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
@@ -748,6 +764,18 @@ test('Inspector reopens a saved non-performed main and later records it without 
       .getByRole('button', { name: 'Non svolta', exact: true })
       .click();
     await expect(mainHeader).toHaveCSS('border-bottom-width', '0px');
+    const headingBox = await mainHeader
+      .getByRole('heading', { name: 'Sessione attività' })
+      .boundingBox();
+    const statusBox = await mainHeader
+      .getByText('Non svolta', { exact: true })
+      .boundingBox();
+    if (!headingBox || !statusBox)
+      throw new Error('Session status is not visible');
+    expect(statusBox.y).toBeGreaterThanOrEqual(
+      headingBox.y + headingBox.height,
+    );
+    expect(Math.abs(statusBox.x - headingBox.x)).toBeLessThanOrEqual(1);
     const absent = editor.getByRole('region', { name: 'Sessioni non svolte' });
     await expect(absent.getByRole('listitem')).toHaveText(['Lettura']);
     await editor

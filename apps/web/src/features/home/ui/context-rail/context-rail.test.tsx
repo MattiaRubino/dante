@@ -152,6 +152,12 @@ describe('Home resolution rail', () => {
       ),
     );
     const { container } = render(<ContextRail />);
+    expect(screen.queryByText('DA DANTE A TE')).toBeNull();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Cronologia',
+      'Da verificare',
+      'Obiettivi',
+    ]);
     const panel = container.querySelector<HTMLElement>(
       '[data-home-context="resolution"]',
     );

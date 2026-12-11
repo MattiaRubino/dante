@@ -103,6 +103,18 @@ for (const width of PRESSURE_WIDTHS) {
     const timelineBox = await visibleBox(timeline);
 
     if (width >= 1121) {
+      await expect(
+        rail.getByText('DA DANTE A TE', { exact: true }),
+      ).toHaveCount(0);
+      for (const label of ['Cronologia', 'Da verificare', 'Obiettivi']) {
+        const tab = rail.getByRole('tab', { name: label, exact: true });
+        await expect(tab).toHaveCSS('font-size', '14px');
+        await expect(tab).toHaveCSS('font-weight', '600');
+        const fits = await tab.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        );
+        expect(fits).toBe(true);
+      }
       const railBox = await visibleBox(rail);
       expect(aiBox.x + aiBox.width).toBeLessThanOrEqual(upperBox.x + 2);
       expect(timelineBox.x + timelineBox.width).toBeLessThanOrEqual(

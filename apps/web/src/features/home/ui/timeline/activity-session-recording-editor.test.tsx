@@ -2002,14 +2002,50 @@ describe('Activity Session recording editor', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Registra sessione/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
-    expect(within(notPerformed).queryByText('Focus')).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Sessioni non svolte' }),
+    ).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Rimuovi Focus da intervallo 1' }),
     );
-    expect(within(notPerformed).getByRole('listitem').textContent).toBe(
-      'Focus',
-    );
+    const restored = screen.getByRole('region', {
+      name: 'Sessioni non svolte',
+    });
+    expect(within(restored).getByRole('listitem').textContent).toBe('Focus');
   });
+  it.each(['Registra', 'Non svolta'])(
+    'omits Sessioni non svolte for a main without children after %s',
+    async (choice) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) => {
+          const path = fetchPath(input);
+          if (path.endsWith('/children'))
+            return mockResponse({
+              parent_activity_ref: ACTIVITY,
+              session_capture_mode: 'record_and_live',
+              schedules: [],
+            });
+          if (path.endsWith('/sessions/editor')) return mockResponse([]);
+          throw new Error('Unexpected request: ' + path);
+        }),
+      );
+      render(
+        <ActivitySessionRecordingEditor
+          activityRef={ACTIVITY}
+          activityTitle="Test"
+          timeZone="Etc/UTC"
+          onClose={vi.fn()}
+        />,
+      );
+      await screen.findByText('Sessione attività');
+      fireEvent.click(screen.getByRole('button', { name: choice }));
+      expect(
+        screen.queryByRole('region', { name: 'Sessioni non svolte' }),
+      ).toBeNull();
+      expect(screen.queryByText('Nessuna Sessione non svolta.')).toBeNull();
+    },
+  );
   it.each([true, false])(
     'saves an explicit non-performance without timing, main enabled=%s',
     async (mainEnabled) => {

@@ -1,5 +1,24 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-11 — Align recording summaries, hide empty absence groups, prepare work tabs
+
+Approved visual scope: Non svolta below the main/named Session name; recorded
+interval dates below their interval label, both left aligned with actions right.
+Hide Sessioni non svolte whenever no rows remain, including no-child main and
+all-children-assigned states; unassigning a child restores the group. Work rail
+tabs increase from 10px to 14px/600; remove DA DANTE A TE. No queue admission,
+navigation, persistence, API or database change.
+Regression evidence: empty-group and heading checks fail before the fix, then
+53/53 focused Vitest checks PASS (recording editor, time rules, context rail).
+Web typecheck PASS. Recorded-source and browser-file ESLint PASS; context rail
+has a pre-existing react-hooks/set-state-in-effect finding in chronology loading,
+verified unchanged against its GitHub baseline. No complete lint PASS claimed.
+Existing real-stack recording journeys now assert summary alignment and absence
+of the empty group before/after save; existing Home structural cases assert tab
+font and fit at desktop widths. New Chromium runs and manual visual acceptance
+NOT_RUN; prior 6/6 PASS remains attached to e71c88768. No full gate PASS.
+
+
 ## 2026-12-11 — Consolidated recording-editor workflow reference
 
 Documentation-only consolidation in the existing frontend recording-editor

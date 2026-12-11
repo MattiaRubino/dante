@@ -3081,8 +3081,8 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home structure",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise Home regional geometry across desktop and narrow widths, including readable work tabs and removal of the context kicker.",
+      "invariant": "Desktop work tabs fit their columns at 14px/600; hidden rail and existing macro geometry retain their established responsive behavior.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3441,7 +3441,7 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "context rail chronology and work views",
-      "purpose": "Exercise Home work tabs, past card Inspector dispatch, history search across pages and refresh after placement changes.",
+      "purpose": "Exercise the three labelled Home work tabs without the removed kicker, past card Inspector dispatch, history search across pages and placement refresh.",
       "invariant": "The fixed search filters historical placed cards while accepted moves and refresh replace stale results.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
@@ -5889,7 +5889,7 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify initial choices, structured dynamic Sessioni non svolte, saved-outcome correction and footer cancellation without writes.",
+      "purpose": "Verify initial choices, absent empty groups, dynamic Sessioni non svolte, saved-outcome correction and footer cancellation without writes.",
       "invariant": "Correggi stays provisional until Save; reopened outcomes without timing return unresolved, assigned children leave the absent list, and Cancel never persists drafts.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."

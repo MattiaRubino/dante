@@ -997,10 +997,11 @@ export function ActivitySessionRecordingEditor({
         key={row.plannedRef === null ? undefined : row.key}
       >
         <div className="timeline-session-editor__row-header">
-          <h3>{row.name}</h3>
-          {marked ? (
-            <span>Non svolta</span>
-          ) : (
+          <div className="timeline-session-editor__row-copy">
+            <h3>{row.name}</h3>
+            {marked ? <span>Non svolta</span> : null}
+          </div>
+          {!marked && (
             <div className="timeline-session-editor__choices">
               <button
                 type="button"
@@ -1054,6 +1055,7 @@ export function ActivitySessionRecordingEditor({
             !reopened.includes(row.plannedRef) ||
             notPerformed.includes(row.key),
         );
+    if (remaining.length === 0) return null;
     return (
       <section
         role="region"
@@ -1061,25 +1063,21 @@ export function ActivitySessionRecordingEditor({
         aria-label="Sessioni non svolte"
       >
         <h3>Sessioni non svolte</h3>
-        {remaining.length ? (
-          <ul className="timeline-session-editor__not-performed-list">
-            {remaining.map((row) => (
-              <li key={row.key}>
-                <div className="timeline-session-editor__row-header">
-                  <p>{row.name}</p>
-                  {!mainNotPerformed &&
-                  savedNotPerformed.includes(row.plannedRef) ? (
-                    <button type="button" onClick={() => reopenOutcome(row)}>
-                      Correggi
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>Nessuna Sessione non svolta.</p>
-        )}
+        <ul className="timeline-session-editor__not-performed-list">
+          {remaining.map((row) => (
+            <li key={row.key}>
+              <div className="timeline-session-editor__row-header">
+                <p>{row.name}</p>
+                {!mainNotPerformed &&
+                savedNotPerformed.includes(row.plannedRef) ? (
+                  <button type="button" onClick={() => reopenOutcome(row)}>
+                    Correggi
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
     );
   }
@@ -1677,12 +1675,14 @@ export function ActivitySessionRecordingEditor({
       >
         {readonly ? (
           <div className="timeline-session-editor__recorded-interval">
-            <strong>Intervallo {index + 1}</strong>
-            <span>
-              {interval.start.replace('T', ' ').slice(0, 16)}
-              {' → '}
-              {interval.end.replace('T', ' ').slice(0, 16)}
-            </span>
+            <div className="timeline-session-editor__recorded-copy">
+              <strong>Intervallo {index + 1}</strong>
+              <span>
+                {interval.start.replace('T', ' ').slice(0, 16)}
+                {' → '}
+                {interval.end.replace('T', ' ').slice(0, 16)}
+              </span>
+            </div>
             <button type="button" onClick={() => beginCorrection(row)}>
               Correggi
             </button>

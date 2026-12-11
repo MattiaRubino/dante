@@ -1,6 +1,6 @@
 # Home Timeline — controlli e pannello «Attività e risultati»
 
-**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (24 novembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
+**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (11 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
 
 Questo documento descrive le superfici attualmente implementate. Le regole di Schedule, Session, Actual, Outcome e Objective restano nei rispettivi documenti di dominio; un pannello Home non crea una nuova verità su ciò che è accaduto.
 
@@ -24,7 +24,15 @@ L'icona di Cattura rapida apre e richiude il pannello; `Escape`, la X o un click
 | **Da verificare** | Decisioni di riconciliazione, revisioni di Reality, revisioni di Objective e Sessioni mai avviate secondo le regole del relativo owner. | `GET /api/v1/temporal/resolution-queue`; usa i controlli dei rispettivi owner. La voce «mai avviata» è una domanda derivata dal piano, non una dichiarazione di mancata esecuzione. |
 | **Obiettivi** | Obiettivi privi di risultato confermato, raggruppati per Activity/Event/Occurrence; segnala anche un input provvisorio salvato. | `GET /api/v1/temporal/home/objective-work?limit=40`; espande gli stessi `ObjectiveControls` usati nell'Inspector. La bozza di input non equivale al risultato confermato. |
 
-Il vecchio endpoint `home/finished-work` descrive fatti di Session/Reality; non è la fonte della nuova Cronologia. Le viste **Da verificare** e **Obiettivi** conservano per ora i controlli già presenti: il futuro editor raggruppato delle registrazioni di Sessione è ancora una scelta di prodotto da implementare, non una funzione attuale.
+Il vecchio endpoint `home/finished-work` descrive fatti di Session/Reality; non è la fonte della nuova Cronologia. Le viste **Da verificare** e **Obiettivi** conservano per ora i controlli già presenti. L'[editor raggruppato delle registrazioni](timeline-session-recording-editor.md) esiste nell'Inspector; il suo collegamento diretto dalle card Da verificare, insieme a ricerca e card uniformate a Cronologia, è ancora da implementare.
+
+La testata mostra «Attività e risultati» e il contatore, senza «DA DANTE A TE».
+I tre tab Cronologia / Da verificare / Obiettivi usano testo a 14 px e peso 600,
+coerente con gli altri pulsanti. Sono una rifinitura di presentazione: selezione,
+contatori, navigazione con le frecce e comportamento delle tre viste restano
+invariati. Le prove browser strutturali esistenti verificano font e assenza di
+troncamento alle larghezze desktop già incluse nella suite; la nuova candidata
+richiede ancora la loro esecuzione nell'ambiente dell'owner.
 
 ### Cronologia: inclusione, ordine e ricerca
 

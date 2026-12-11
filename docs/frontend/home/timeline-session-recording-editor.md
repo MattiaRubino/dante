@@ -203,8 +203,7 @@ implicitamente Obiettivi o altri risultati. Una riapertura salvata torna
 verificabile solo quando ricorrono le condizioni di ammissione esistenti.
 
 Il collegamento diretto dalle card di Da verificare a questo stesso editor,
-la ricerca/card come Cronologia e le relative rifiniture dei tab sono richieste
-successive ancora da collegare; non sono dichiarate implementate dal presente
+la ricerca e le card come Cronologia sono richieste successive ancora da collegare; non sono dichiarate implementate dal presente
 documento. Non esiste qui una seconda versione dell'editor o una conferma
 automatica del mancato svolgimento alla sola apertura.
 
@@ -283,5 +282,18 @@ come la X.
 
 La sezione Sessioni non svolte presenta le secondarie in righe rientrate con
 raccordi laterali, sia per la cascata della principale sia per l'elenco dinamico
-sotto gli intervalli. Le righe conservano il comando Correggi quando previsto;
+sotto gli intervalli. Se l'elenco è vuoto, l'intera sezione è assente:
+nessun titolo, contenitore o messaggio «Nessuna Sessione non svolta». Rimuovere
+l'ultimo tratto assegnato a una secondaria la fa ricomparire e ripristina la sezione.
+Una principale senza secondarie non mostra il riquadro né dopo Registra né dopo
+Non svolta. Le righe conservano il comando Correggi quando previsto;
 i raccordi sono decorativi e non introducono espansioni o nuove azioni.
+
+
+Il riepilogo Non svolta è sotto il nome della principale o secondaria, nella
+stessa colonna a sinistra; Correggi/Annulla resta a destra. Per gli intervalli
+già registrati, date e orari sono sotto l'etichetta Intervallo, allineati a
+sinistra, con Correggi a destra. Stato e orari non occupano una colonna centrale
+la cui posizione varia con il nome. Queste rifiniture non cambiano la bozza,
+la persistenza o le regole operative; la loro accettazione browser appartiene
+alla candidata successiva a quella dei sei E2E riportati in testa.

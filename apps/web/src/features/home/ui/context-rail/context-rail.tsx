@@ -313,7 +313,6 @@ export function ContextRail() {
       <section className="home-resolution-panel" data-home-context="resolution">
         <header className="home-context-heading">
           <div>
-            <span className="home-context-kicker">DA DANTE A TE</span>
             <h2>Attività e risultati</h2>
           </div>
           <span
