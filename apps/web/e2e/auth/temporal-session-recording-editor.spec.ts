@@ -101,7 +101,12 @@ test('Inspector records and corrects a concluded named Session without offering 
       .getByRole('button', { name: 'Registrazioni delle Sessioni' })
       .click();
     await expect(row.getByRole('button', { name: 'Correggi' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Registra' })).toHaveCount(0);
+    await expect(
+      row.getByRole('button', { name: 'Elimina registrazione', exact: true }),
+    ).toBeVisible();
+    await expect(
+      row.getByRole('button', { name: 'Registra', exact: true }),
+    ).toHaveCount(0);
 
     const read = () =>
       serverRead(

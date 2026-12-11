@@ -2,7 +2,12 @@
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
 La candidata successiva separa Sessioni non registrate / Sessioni non svolte e
-riusa l’eliminazione confermata di Modifica; nuova accettazione Chromium da eseguire.
+riusa l’eliminazione confermata di Modifica. Sul sorgente `6f6025b27` l'owner ha
+eseguito i sei E2E autenticati: 5 PASS / 1 FAIL in 1,3 min. Passano anche la
+distinzione degli esiti e la cancellazione confermata con rilettura; il primo
+test si ferma sul selettore parziale Registra, che intercetta Elimina registrazione.
+Il confronto ora è esatto e verifica anche la presenza del comando Elimina;
+il solo percorso fallito richiede ancora riesecuzione. Nessuna modifica di prodotto.
 Evidenza browser precedente su `c14c19f51` (11 dicembre 2026): la suite autenticata delle
 registrazioni, 6 casi Chromium con un worker e PostgreSQL temporaneo 18.6, è
 terminata con exit zero; il blocco `set -e` prosegue alla suite strutturale.

@@ -1,5 +1,24 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-11 — Exact Registra assertion after adding Elimina registrazione
+
+Owner log `Markdown incollato(20261211-105146).md` on `6f6025b27`:
+authenticated Chromium 5 PASS / 1 FAIL in 1.3 min, one worker and disposable
+PostgreSQL 18.6. The failing named-Session journey successfully saves and
+reopens with Correggi visible, then its negative Registra assertion matches
+the new Elimina registrazione button through partial accessible-name matching.
+The other five journeys pass, including the expanded explicit-absence,
+confirmation cancellation and deletion/readback journey.
+
+Use exact accessible-name matching for the Registra absence assertion and
+positively assert Elimina registrazione remains visible. No removed assertion,
+timeout increase, product/API/DB change or changed test intent.
+Focused candidate checks: Prettier, E2E ESLint, naming/registry PASS; Playwright
+discovery selects exactly the one failed journey. Owner focused browser rerun
+NOT_RUN on this test correction; do not combine results into a same-SHA 6/6 PASS.
+Manual visual acceptance and the full repository gate remain separate.
+
+
 ## 2026-12-11 — Explicit unregistered/absent sections and confirmed deletion in recording editor
 
 Approved scope: three parts (timing, Sessioni non registrate, Sessioni non svolte),
