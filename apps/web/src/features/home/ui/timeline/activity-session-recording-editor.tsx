@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { createWebFetch } from '../../../../platform/api/web-fetch';
+import { createRemoteActivityInspector } from '../../../temporal/remote-activity-inspector';
+import { SessionAttemptDeleteDialog } from './session-attempt-delete-dialog';
 import { TimeControl } from '../../../temporal-create/ui/temporal-create-core-u2';
 import { TemporalCreateDatePicker } from '../../../temporal-create/ui/temporal-create-date-picker';
 import {
@@ -815,6 +817,13 @@ export function ActivitySessionRecordingEditor({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletionSource] = useState(createRemoteActivityInspector);
+  const [deleting, setDeleting] = useState<{
+    row: Row;
+    fingerprint: string | null;
+    operationId: string;
+  } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const operation = useRef<string | null>(null);
   useEffect(() => {
     // Reopening changes the requested outcome, so a failed earlier save must
@@ -954,16 +963,136 @@ export function ActivitySessionRecordingEditor({
   const unrecordedChildren = children.filter(
     (row) => !row.attempt && !pending[row.key],
   );
-  const dynamicNotPerformed =
-    mainEnabled && Boolean(mainDraft) && !mainNotPerformed;
+  const childMarkedAbsent = (row: Row) =>
+    mainNotPerformed ||
+    notPerformed.includes(row.key) ||
+    savedNotPerformed.includes(row.plannedRef);
+  const unregisteredChildren = unrecordedChildren.filter(
+    (row) => !childMarkedAbsent(row),
+  );
   const hasEdits =
     Object.keys(pending).length > 0 ||
     notPerformed.length > 0 ||
-    reopened.length > 0 ||
-    (dynamicNotPerformed &&
-      unrecordedChildren.some(
-        (row) => !savedNotPerformed.includes(row.plannedRef),
-      ));
+    reopened.length > 0;
+
+  async function requestDeletion(row: Row) {
+    if (saving || deleteBusy || deleting) return;
+    setError('');
+    if (!row.attempt) {
+      setDeleting({ row, fingerprint: null, operationId: crypto.randomUUID() });
+      return;
+    }
+    setDeleteBusy(true);
+    try {
+      const impact = await deletionSource.sessionImpact(activityRef);
+      if (
+        !impact.attempts.some(
+          (attempt) =>
+            attempt.sessionRef === row.attempt!.session_ref &&
+            attempt.timingMaterialStateRef ===
+              row.attempt!.timing_material_state_ref,
+        )
+      )
+        throw new Error('La registrazione è cambiata. Riapri il pannello.');
+      setDeleting({
+        row,
+        fingerprint: impact.fingerprint,
+        operationId: crypto.randomUUID(),
+      });
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Registrazione non disponibile.',
+      );
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
+  async function confirmDeletion() {
+    if (!deleting || saving || deleteBusy) return;
+    const { row, fingerprint, operationId } = deleting;
+    setDeleteBusy(true);
+    setError('');
+    try {
+      if (row.attempt && fingerprint) {
+        await deletionSource.deleteSessionAttempt(
+          activityRef,
+          row.attempt.session_ref,
+          fingerprint,
+        );
+      } else {
+        await deletionSource.reopenSessionOutcome(
+          activityRef,
+          row.plannedRef,
+          operationId,
+        );
+      }
+      const fresh = await reload(false);
+      if (
+        row.attempt
+          ? fresh.recorded.some(
+              (attempt) => attempt.session_ref === row.attempt!.session_ref,
+            )
+          : fresh.configured.notPerformed?.includes(row.plannedRef)
+      )
+        throw new Error(
+          'Eliminazione non confermata dalla rilettura. Riapri il pannello.',
+        );
+      setStructure(fresh.configured);
+      setMainEnabled(fresh.enabled);
+      setAttempts(fresh.recorded);
+      const next = { ...pendingRef.current };
+      delete next[row.key];
+      pendingRef.current = next;
+      setPending(next);
+      setNotPerformed((current) => current.filter((key) => key !== row.key));
+      const removedOutcomes =
+        !row.attempt && row.plannedRef === null
+          ? new Set([null, ...children.map((child) => child.plannedRef)])
+          : new Set([row.plannedRef]);
+      setReopened((current) =>
+        current.filter((ref) => !removedOutcomes.has(ref)),
+      );
+      setIssues((current) => {
+        const next = { ...current };
+        delete next[row.key];
+        return next;
+      });
+      setAssignments((current) => {
+        const next = { ...current };
+        delete next[row.key];
+        return next;
+      });
+      setSessionMenu(null);
+      operation.current = null;
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Registrazione non eliminata.',
+      );
+      await reload().catch(() => undefined);
+    } finally {
+      setDeleting(null);
+      setDeleteBusy(false);
+      requestAnimationFrame(() => closeButton.current?.focus());
+    }
+  }
+
+  function renderDelete(row: Row) {
+    return (
+      <button
+        type="button"
+        className="timeline-session-editor__delete"
+        disabled={saving || deleteBusy}
+        onClick={() => void requestDeletion(row)}
+      >
+        Elimina registrazione
+      </button>
+    );
+  }
 
   function chooseNotPerformed(row: Row) {
     setNotPerformed((current) => [...new Set([...current, row.key])]);
@@ -1003,16 +1132,20 @@ export function ActivitySessionRecordingEditor({
           </div>
           {!marked && (
             <div className="timeline-session-editor__choices">
-              <button
-                type="button"
-                onClick={() =>
-                  mainEnabled && row.plannedRef !== null
-                    ? assignChild(row, 0)
-                    : changeDraft(row, draftFrom(null, timeZone))
-                }
-              >
-                Registra
-              </button>
+              {!mainEnabled ||
+              row.plannedRef === null ||
+              reopened.includes(row.plannedRef) ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    mainEnabled && row.plannedRef !== null
+                      ? assignChild(row, 0)
+                      : changeDraft(row, draftFrom(null, timeZone))
+                  }
+                >
+                  Registra
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => chooseNotPerformed(row)}
@@ -1026,9 +1159,12 @@ export function ActivitySessionRecordingEditor({
             </div>
           )}
           {marked && savedNotPerformed.includes(row.plannedRef) ? (
-            <button type="button" onClick={() => reopenOutcome(row)}>
-              Correggi
-            </button>
+            <div className="timeline-session-editor__actions">
+              <button type="button" onClick={() => reopenOutcome(row)}>
+                Correggi
+              </button>
+              {renderDelete(row)}
+            </div>
           ) : marked && notPerformed.includes(row.key) ? (
             <button
               type="button"
@@ -1046,15 +1182,32 @@ export function ActivitySessionRecordingEditor({
     );
   }
 
+  function renderUnregistered() {
+    if (
+      (mainEnabled && !mainDraft && !mainRow?.attempt) ||
+      unregisteredChildren.length === 0
+    )
+      return null;
+    return (
+      <section
+        role="region"
+        aria-label="Sessioni non registrate"
+        className="timeline-session-editor__unregistered"
+      >
+        <h3>Sessioni non registrate</h3>
+        <ul className="timeline-session-editor__not-performed-list">
+          {unregisteredChildren.map((row) => (
+            <li key={row.key}>{renderChoice(row)}</li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
   function renderNotPerformed() {
-    if (!dynamicNotPerformed && !mainNotPerformed) return null;
     const remaining = mainNotPerformed
       ? children
-      : unrecordedChildren.filter(
-          (row) =>
-            !reopened.includes(row.plannedRef) ||
-            notPerformed.includes(row.key),
-        );
+      : unrecordedChildren.filter(childMarkedAbsent);
     if (remaining.length === 0) return null;
     return (
       <section
@@ -1068,11 +1221,31 @@ export function ActivitySessionRecordingEditor({
             <li key={row.key}>
               <div className="timeline-session-editor__row-header">
                 <p>{row.name}</p>
-                {!mainNotPerformed &&
-                savedNotPerformed.includes(row.plannedRef) ? (
-                  <button type="button" onClick={() => reopenOutcome(row)}>
-                    Correggi
-                  </button>
+                {!mainNotPerformed ? (
+                  <div className="timeline-session-editor__actions">
+                    {savedNotPerformed.includes(row.plannedRef) ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => reopenOutcome(row)}
+                        >
+                          Correggi
+                        </button>
+                        {renderDelete(row)}
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNotPerformed((current) =>
+                            current.filter((key) => key !== row.key),
+                          )
+                        }
+                      >
+                        Annulla
+                      </button>
+                    )}
+                  </div>
                 ) : null}
               </div>
             </li>
@@ -1778,6 +1951,7 @@ export function ActivitySessionRecordingEditor({
           <div>
             <h3>{row.name}</h3>
           </div>
+          {row.attempt ? renderDelete(row) : null}
           {!row.attempt && draft && !mainEnabled ? (
             <button type="button" onClick={() => unassignChild(row)}>
               Annulla
@@ -1840,7 +2014,7 @@ export function ActivitySessionRecordingEditor({
     );
     const available = children.filter(
       (row) =>
-        !savedNotPerformed.includes(row.plannedRef) &&
+        !childMarkedAbsent(row) &&
         (!row.attempt || row.attempt.ended_at) &&
         childIndicesForParent(row, index).length === 0,
     );
@@ -1907,6 +2081,7 @@ export function ActivitySessionRecordingEditor({
       <section className="timeline-session-editor__group has-main">
         <div className="timeline-session-editor__row-header">
           <h3>Sessione attività</h3>
+          {mainRow.attempt ? renderDelete(mainRow) : null}
           {editing && !mainRow.attempt ? (
             <button
               type="button"
@@ -1965,25 +2140,16 @@ export function ActivitySessionRecordingEditor({
   }
 
   async function commitAll() {
-    if (saving || !hasEdits) return;
+    if (saving || deleteBusy || deleting || !hasEdits) return;
     const notPerformedRefs =
       mainNotPerformed && !savedNotPerformed.includes(null)
         ? [null]
         : [
-            ...new Set([
-              ...allRows
+            ...new Set(
+              allRows
                 .filter((row) => notPerformed.includes(row.key))
                 .map((row) => row.plannedRef),
-              ...(dynamicNotPerformed
-                ? unrecordedChildren
-                    .filter(
-                      (row) =>
-                        !savedNotPerformed.includes(row.plannedRef) &&
-                        !reopened.includes(row.plannedRef),
-                    )
-                    .map((row) => row.plannedRef)
-                : []),
-            ]),
+            ),
           ];
     const drafts = pendingRef.current;
     const changes = allRows
@@ -2125,6 +2291,7 @@ export function ActivitySessionRecordingEditor({
     <div
       className="timeline-session-editor__backdrop"
       onKeyDown={(event) => {
+        if (deleting || deleteBusy) return;
         if (event.key === 'Escape' && !saving) onClose();
         if (event.key !== 'Tab') return;
         const dialog =
@@ -2151,6 +2318,7 @@ export function ActivitySessionRecordingEditor({
     >
       <section
         className="timeline-session-editor"
+        inert={deleting !== null || deleteBusy}
         role="dialog"
         aria-modal="true"
         aria-labelledby="session-editor-title"
@@ -2182,25 +2350,14 @@ export function ActivitySessionRecordingEditor({
               <p>Nessuna Sessione configurata.</p>
             ) : null}
             {!loading && mainRow ? renderMain() : null}
-            {!loading && !mainRow ? (
+            {!loading && (!mainRow || !mainDraft) ? (
               <div className="timeline-session-editor__independent">
-                {children.map((row) =>
-                  row.attempt || pending[row.key]
-                    ? renderChild(row)
-                    : renderChoice(row),
-                )}
+                {children
+                  .filter((row) => row.attempt || pending[row.key])
+                  .map((row) => renderChild(row))}
               </div>
             ) : null}
-            {!loading && mainEnabled && mainDraft
-              ? children
-                  .filter(
-                    (row) =>
-                      reopened.includes(row.plannedRef) &&
-                      !row.attempt &&
-                      !pending[row.key],
-                  )
-                  .map(renderChoice)
-              : null}
+            {!loading ? renderUnregistered() : null}
             {!loading ? renderNotPerformed() : null}
           </div>
         </div>
@@ -2229,6 +2386,18 @@ export function ActivitySessionRecordingEditor({
           </div>
         </footer>
       </section>
+      {deleting ? (
+        <SessionAttemptDeleteDialog
+          sessionType={deleting.row.plannedRef === null ? 'main' : 'named'}
+          notPerformed={!deleting.row.attempt}
+          inProgress={Boolean(
+            deleting.row.attempt && !deleting.row.attempt.ended_at,
+          )}
+          busy={deleteBusy}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void confirmDeletion()}
+        />
+      ) : null}
     </div>,
     document.body,
   );

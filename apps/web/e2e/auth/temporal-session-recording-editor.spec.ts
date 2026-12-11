@@ -204,6 +204,9 @@ test('Inspector configures main and named child together with one atomic save an
       editor.getByRole('region', { name: 'Sessioni non svolte' }),
     ).toHaveCount(0);
 
+    await expect(
+      editor.getByRole('region', { name: 'Sessioni non registrate' }),
+    ).toHaveCount(0);
     const target =
       '/api/v1/temporal/activities/' +
       item.sourceRef +
@@ -814,6 +817,81 @@ test('Inspector reopens a saved non-performed main and later records it without 
         `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
       ),
     ).toHaveLength(1);
+    expect(await serverRead(page, outcomePath)).toEqual([]);
+    editor = await openEditor();
+    const missing = editor.getByRole('region', {
+      name: 'Sessioni non registrate',
+    });
+    await expect(
+      missing.getByRole('heading', { name: 'Lettura', exact: true }),
+    ).toBeVisible();
+    await expect(missing).toHaveCSS('border-left-color', 'rgb(240, 191, 90)');
+    await expect(
+      editor.getByRole('region', { name: 'Sessioni non svolte' }),
+    ).toHaveCount(0);
+    await missing
+      .getByRole('button', { name: 'Non svolta', exact: true })
+      .click();
+    await expect(missing).toHaveCount(0);
+    await expect(
+      editor
+        .getByRole('region', { name: 'Sessioni non svolte' })
+        .getByText('Lettura', { exact: true }),
+    ).toBeVisible();
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(editor).toBeHidden();
+    expect(await serverRead(page, outcomePath)).toHaveLength(1);
+    editor = await openEditor();
+    await editor
+      .getByRole('region', { name: 'Sessioni non svolte' })
+      .getByRole('button', { name: 'Elimina registrazione', exact: true })
+      .click();
+    let confirmation = page.getByRole('alertdialog', {
+      name: 'Eliminare la registrazione?',
+    });
+    await expect(confirmation).toContainText('Non svolta');
+    await confirmation.getByRole('button', { name: 'Sì, elimina' }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(
+      editor.getByRole('region', { name: 'Sessioni non registrate' }),
+    ).toBeVisible();
+    expect(await serverRead(page, outcomePath)).toEqual([]);
+    await editor
+      .locator('section.timeline-session-editor__group.has-main')
+      .getByRole('button', { name: 'Elimina registrazione', exact: true })
+      .click();
+    confirmation = page.getByRole('alertdialog', {
+      name: 'Eliminare la registrazione?',
+    });
+    await expect(confirmation).toContainText('Tempi e pause');
+    await confirmation
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    await expect(
+      editor.getByRole('button', { name: 'Correggi', exact: true }),
+    ).toBeVisible();
+    await editor
+      .locator('section.timeline-session-editor__group.has-main')
+      .getByRole('button', { name: 'Elimina registrazione', exact: true })
+      .click();
+    confirmation = page.getByRole('alertdialog', {
+      name: 'Eliminare la registrazione?',
+    });
+    await confirmation.getByRole('button', { name: 'Sì, elimina' }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(
+      editor.getByRole('button', { name: 'Registra', exact: true }),
+    ).toBeVisible();
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
+      ),
+    ).toEqual([]);
+    await editor
+      .locator('footer')
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
   } finally {
     await user.close().catch(() => {});
   }

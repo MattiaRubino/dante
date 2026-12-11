@@ -76,6 +76,153 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const NAMED = '019b0000-0000-7000-8000-000000000003';
+const ATTEMPT = '019b0000-0000-7000-8000-000000000004';
+type FixtureRecord = {
+  session_ref: string;
+  planned_schedule_ref: string | null;
+  timing_material_state_ref: string;
+  started_at: string;
+  ended_at: string | null;
+  pause_ranges: { started_at: string; ended_at: string | null }[];
+};
+function outcomeFixture({
+  main = true,
+  recorded = false,
+  open = false,
+  absent = false,
+  conflict = false,
+  stale = false,
+  extra = false,
+} = {}) {
+  const model = {
+    records: recorded
+      ? ([
+          {
+            session_ref: ATTEMPT,
+            planned_schedule_ref: main ? null : NAMED,
+            timing_material_state_ref: ACTIVITY,
+            started_at: new Date(Date.now() - 3_600_000).toISOString(),
+            ended_at: open
+              ? null
+              : new Date(Date.now() - 1_800_000).toISOString(),
+            pause_ranges: [],
+          },
+        ] as FixtureRecord[])
+      : [],
+    marks: absent
+      ? ((main ? [null, NAMED] : [NAMED]) as (string | null)[])
+      : [],
+    writes: [] as {
+      commands: {
+        planned_schedule_ref: string | null;
+        started_at: string;
+        ended_at: string;
+        pause_ranges: FixtureRecord['pause_ranges'];
+      }[];
+      not_performed: (string | null)[];
+      reopen_not_performed: (string | null)[];
+    }[],
+    deletes: [] as unknown[],
+    closed: vi.fn(),
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const path = fetchPath(input);
+      if (path.endsWith('/children'))
+        return mockResponse({
+          parent_activity_ref: ACTIVITY,
+          session_capture_mode: main ? 'record_and_live' : 'disabled',
+          not_performed: model.marks,
+          schedules: [
+            {
+              schedule_ref: NAMED,
+              role_code: 'planned',
+              display_name: 'Focus',
+              presentation_order: 0,
+            },
+            ...(extra
+              ? [
+                  {
+                    schedule_ref: MAIN,
+                    role_code: 'planned',
+                    display_name: 'Seconda',
+                    presentation_order: 1,
+                  },
+                ]
+              : []),
+          ],
+        });
+      if (path.endsWith('/sessions/editor')) return mockResponse(model.records);
+      if (path.endsWith('/auth/session'))
+        return mockResponse({ authenticated: true, csrf_token: 'test' });
+      if (path.endsWith('/session-impact'))
+        return mockResponse({
+          fingerprint: 'a'.repeat(64),
+          attempts: model.records.map((row) => ({
+            session_ref: row.session_ref,
+            planned_schedule_ref: row.planned_schedule_ref,
+            timing_material_state_ref: stale
+              ? MAIN
+              : row.timing_material_state_ref,
+            status: row.ended_at ? 'conclusa' : 'in corso',
+          })),
+        });
+      if (init?.method === 'DELETE') {
+        model.deletes.push(JSON.parse(String(init.body)) as unknown);
+        if (conflict)
+          return mockResponse({ detail: 'Changed' }, { status: 409 });
+        model.records = model.records.filter(
+          (row) => !path.endsWith('/' + row.session_ref),
+        );
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (path.endsWith('/sessions/editor/batch') && init?.method === 'POST') {
+        const body = JSON.parse(
+          String(init.body),
+        ) as (typeof model.writes)[number];
+        model.writes.push(body);
+        model.marks = body.reopen_not_performed.includes(null)
+          ? []
+          : model.marks.filter(
+              (ref) => !body.reopen_not_performed.includes(ref),
+            );
+        model.marks = [
+          ...new Set([
+            ...model.marks,
+            ...body.not_performed.flatMap((ref) =>
+              ref === null ? [null, NAMED] : [ref],
+            ),
+          ]),
+        ];
+        const added = body.commands.map((command) => ({
+          ...command,
+          session_ref: ATTEMPT,
+          timing_material_state_ref: ACTIVITY,
+        }));
+        model.records.push(...added);
+        return mockResponse(
+          added.map((row) => ({
+            session_ref: row.session_ref,
+            timing_material_state_ref: row.timing_material_state_ref,
+          })),
+        );
+      }
+      throw new Error('Unexpected request: ' + path);
+    }),
+  );
+  render(
+    <ActivitySessionRecordingEditor
+      activityRef={ACTIVITY}
+      activityTitle="Registrazioni"
+      timeZone="Etc/UTC"
+      onClose={model.closed}
+    />,
+  );
+  return model;
+}
+
 describe('Activity Session recording editor', () => {
   it('does not expose the action without a configured or historical Session', async () => {
     vi.stubGlobal(
@@ -987,7 +1134,7 @@ describe('Activity Session recording editor', () => {
       />,
     );
     const independent = await screen.findByText('Sessione 1');
-    const list = independent.closest('.timeline-session-editor__independent');
+    const list = independent.closest('[aria-label="Sessioni non registrate"]');
     expect(list).not.toBeNull();
     const yesterday = new Date(Date.now() - 86_400_000)
       .toISOString()
@@ -997,7 +1144,11 @@ describe('Activity Session recording editor', () => {
       'Sessione 2',
       'Sessione 3',
     ].entries()) {
-      const card = within(list as HTMLElement)
+      const choice = within(list as HTMLElement)
+        .getByText(title, { selector: 'h3' })
+        .closest('article')!;
+      fireEvent.click(within(choice).getByRole('button', { name: 'Registra' }));
+      const card = screen
         .getByText(title, { selector: 'h3' })
         .closest('article')!;
       setClock(card, 1, 'Inizio', yesterday, '09:00');
@@ -1959,7 +2110,7 @@ describe('Activity Session recording editor', () => {
     },
   );
 
-  it('starts with an explicit main choice and dynamically removes assigned children from Non svolte', async () => {
+  it('starts with an explicit main choice and dynamically removes assigned children from Non registrate', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
@@ -1995,23 +2146,25 @@ describe('Activity Session recording editor', () => {
     ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Registra' }));
     const notPerformed = screen.getByRole('region', {
-      name: 'Sessioni non svolte',
+      name: 'Sessioni non registrate',
     });
-    expect(within(notPerformed).getByRole('listitem').textContent).toBe(
-      'Focus',
-    );
+    expect(
+      within(notPerformed).getByRole('heading', { name: 'Focus' }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Registra sessione/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
     expect(
-      screen.queryByRole('region', { name: 'Sessioni non svolte' }),
+      screen.queryByRole('region', { name: 'Sessioni non registrate' }),
     ).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Rimuovi Focus da intervallo 1' }),
     );
     const restored = screen.getByRole('region', {
-      name: 'Sessioni non svolte',
+      name: 'Sessioni non registrate',
     });
-    expect(within(restored).getByRole('listitem').textContent).toBe('Focus');
+    expect(
+      within(restored).getByRole('heading', { name: 'Focus' }),
+    ).toBeTruthy();
   });
   it.each(['Registra', 'Non svolta'])(
     'omits Sessioni non svolte for a main without children after %s',
@@ -2212,4 +2365,188 @@ describe('Activity Session recording editor', () => {
       expect((posted[0]?.commands as unknown[]).length).toBe(record ? 1 : 0);
     },
   );
+  it('keeps untouched children unregistered when saving a real main', async () => {
+    const model = outcomeFixture();
+    await screen.findByText('Sessione attività');
+    fireEvent.click(screen.getByRole('button', { name: 'Registra' }));
+    expect(
+      screen.getByRole('region', { name: 'Sessioni non registrate' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: 'Sessioni non svolte' }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salva registrazioni' }),
+    );
+    await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
+    expect(model.writes[0]?.commands).toHaveLength(1);
+    expect(model.writes[0]?.not_performed).toEqual([]);
+    expect(model.marks).toEqual([]);
+  });
+
+  it('moves an explicitly absent child out of unregistered and excludes it from the interval menu until cancelled', async () => {
+    const model = outcomeFixture();
+    await screen.findByText('Sessione attività');
+    fireEvent.click(screen.getByRole('button', { name: 'Registra' }));
+    const missing = screen.getByRole('region', {
+      name: 'Sessioni non registrate',
+    });
+    fireEvent.click(
+      within(missing).getByRole('button', { name: 'Non svolta' }),
+    );
+    expect(
+      screen.queryByRole('region', { name: 'Sessioni non registrate' }),
+    ).toBeNull();
+    const absent = screen.getByRole('region', { name: 'Sessioni non svolte' });
+    expect(within(absent).getByText('Focus')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Registra sessione/ }),
+    ).toBeNull();
+    expect(model.writes).toEqual([]);
+    fireEvent.click(within(absent).getByRole('button', { name: 'Annulla' }));
+    expect(
+      screen.queryByRole('region', { name: 'Sessioni non svolte' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Sessioni non registrate' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Registra sessione/ }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [true, false],
+    [false, false],
+    [true, true],
+    [false, true],
+  ])(
+    'deletes only the confirmed factual recording, main=%s open=%s',
+    async (main, open) => {
+      const model = outcomeFixture({ main, open, recorded: true });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Elimina registrazione' }),
+      );
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Eliminare la registrazione?',
+      });
+      expect(dialog.textContent).toContain(
+        'Tempi e pause saranno cancellati definitivamente.',
+      );
+      if (open) expect(dialog.textContent).toContain('cronometro');
+      expect(model.deletes).toEqual([]);
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Sì, elimina' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(model.deletes).toEqual([
+        { expected_session_fingerprint: 'a'.repeat(64) },
+      ]);
+      expect(model.records).toEqual([]);
+      expect(model.marks).toEqual([]);
+      expect(model.closed).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: 'Salva registrazioni' }),
+      ).toBeNull();
+    },
+  );
+
+  it('cancels the deletion dialog with Escape without closing the editor or deleting timing', async () => {
+    const model = outcomeFixture({ recorded: true });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Elimina registrazione' }),
+    );
+    await screen.findByRole('alertdialog');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(model.deletes).toEqual([]);
+    expect(model.records).toHaveLength(1);
+    expect(model.closed).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'reports deletion conflict or stale preview without removing timing, stale=%s',
+    async (stale) => {
+      const model = outcomeFixture({ recorded: true, stale, conflict: !stale });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Elimina registrazione' }),
+      );
+      if (!stale) {
+        const dialog = await screen.findByRole('alertdialog');
+        fireEvent.click(
+          within(dialog).getByRole('button', { name: 'Sì, elimina' }),
+        );
+      }
+      await screen.findByRole('alert');
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(model.records).toHaveLength(1);
+      expect(model.deletes).toHaveLength(stale ? 0 : 1);
+      expect(model.closed).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([true, false])(
+    'deletes a saved Non svolta through the shared reopen operation, main=%s',
+    async (main) => {
+      const model = outcomeFixture({ main, absent: true });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Elimina registrazione' }),
+      );
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog.textContent).toContain('Non svolta');
+      expect(model.writes).toEqual([]);
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Sì, elimina' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(model.writes[0]).toMatchObject({
+        commands: [],
+        not_performed: [],
+        reopen_not_performed: [main ? null : NAMED],
+      });
+      expect(model.marks).toEqual([]);
+      expect(model.deletes).toEqual([]);
+      expect(model.closed).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Registra' })).toBeTruthy();
+    },
+  );
+  it('keeps another Session draft while a confirmed deletion remains committed after closing', async () => {
+    const model = outcomeFixture({ main: false, recorded: true, extra: true });
+    const missing = await screen.findByRole('region', {
+      name: 'Sessioni non registrate',
+    });
+    const choice = within(missing)
+      .getByRole('heading', { name: 'Seconda' })
+      .closest('article')!;
+    fireEvent.click(within(choice).getByRole('button', { name: 'Registra' }));
+    const card = screen
+      .getByRole('heading', { name: 'Seconda' })
+      .closest('article')!;
+    const previousDay = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    setClock(card, 1, 'Inizio', previousDay, '08:00');
+    setClock(card, 1, 'Fine', previousDay, '09:00');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Elimina registrazione' }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Sì, elimina' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(
+      within(card).getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' }),
+    ).toHaveProperty('value', '08');
+    expect(model.deletes).toHaveLength(1);
+    expect(model.writes).toEqual([]);
+    fireEvent.click(
+      within(screen.getByRole('contentinfo')).getByRole('button', {
+        name: 'Annulla',
+      }),
+    );
+    expect(model.closed).toHaveBeenCalledOnce();
+    expect(model.records).toEqual([]);
+    expect(model.writes).toEqual([]);
+  });
 });

@@ -1,5 +1,37 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-11 — Explicit unregistered/absent sections and confirmed deletion in recording editor
+
+Approved scope: three parts (timing, Sessioni non registrate, Sessioni non svolte),
+missing-row section in amber; only explicit Non svolta choices persist. Untouched
+children stay unresolved after Save. Main Non svolta retains its cascade. Both
+empty lower sections disappear and draft choices exclude absent children from
+parent interval menus until cancelled/reopened.
+Elimina registrazione reuses Edit’s confirmation and owner-scoped commands for
+real ended/open attempts and saved Non svolta; actual attempt deletion uses the
+current impact fingerprint. It commits immediately, preserves unrelated drafts,
+reloads canonical facts and leaves the editor open. Cancel/Escape does not issue
+a write; conflicts/changed preview do not remove local factual history.
+Confirmation CSS is shared by the same component, extracted without restyling
+from Activity Edit. No API/migration/database schema change.
+Focused scratch verification on the worktree based on `824e4b344`:
+- PASS 140/140 Vitest cases across recording editor, Activity Edit/Inspector,
+  inspector remote and time rules; this includes 48 recording-editor cases.
+- Six new regressions fail on the original editor source, then pass on this
+  candidate (untouched-save, explicit partition, main/named open/ended deletion).
+- PASS Web typecheck; recording-editor/shared-dialog/E2E ESLint; Prettier,
+  naming/registry, unchanged extracted confirmation CSS and documentation links.
+- Playwright still discovers six authenticated recording journeys; the existing
+  reopen journey now proves explicit child absence, cancellation and confirmed
+  deletion of both absence and real timing with canonical reads.
+- NOT_RUN new real PostgreSQL/browser execution and manual visual acceptance.
+  Earlier c14c19f51/e71c88768 browser evidence stays on those source revisions.
+  No full repository gate PASS claimed.
+Next step remains grouped Da verificare, direct shared-editor entry and quick
+explicit Non svolta; main Stop should expose unresolved children before plan end.
+These queue changes are approved but NOT implemented by this editor candidate.
+
+
 ## 2026-12-11 — Align recording summaries, hide empty absence groups, prepare work tabs
 
 Approved visual scope: Non svolta below the main/named Session name; recorded

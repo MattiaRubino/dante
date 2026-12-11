@@ -768,3 +768,34 @@ body:has(> .timeline-session-editor__backdrop)
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.timeline-session-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.timeline-session-editor__row-header .timeline-session-editor__delete {
+  border-color: #9c555b;
+  color: #ffc9cc;
+  background: #38212d;
+}
+.timeline-session-editor__unregistered {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid #d5ad54;
+  border-left: 3px solid #f0bf5a;
+  border-radius: 12px;
+  background: #242323;
+}
+.timeline-session-editor__unregistered > h3 {
+  margin: 0 0 12px;
+  color: #f4cf84;
+}
+.timeline-session-editor__unregistered .timeline-session-editor__row {
+  border-left: 1px solid #536078;
+  padding: 10px 12px;
+}
+.timeline-session-editor__row-header {
+  flex-wrap: wrap;
+}

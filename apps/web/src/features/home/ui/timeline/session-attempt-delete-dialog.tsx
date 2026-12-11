@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import './session-attempt-delete-dialog.css';
 
 type SessionAttemptDeleteDialogProps = Readonly<{
   sessionType: 'main' | 'named';

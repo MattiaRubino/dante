@@ -1,7 +1,9 @@
 # Editor delle registrazioni delle Sessioni
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
-Evidenza corrente su `c14c19f51` (11 dicembre 2026): la suite autenticata delle
+La candidata successiva separa Sessioni non registrate / Sessioni non svolte e
+riusa l’eliminazione confermata di Modifica; nuova accettazione Chromium da eseguire.
+Evidenza browser precedente su `c14c19f51` (11 dicembre 2026): la suite autenticata delle
 registrazioni, 6 casi Chromium con un worker e PostgreSQL temporaneo 18.6, è
 terminata con exit zero; il blocco `set -e` prosegue alla suite strutturale.
 Nel log condiviso manca il riepilogo testuale della prima suite, quindi non ne
@@ -26,15 +28,25 @@ principale generica; «Sessioni» indica le secondarie già configurate.
 | Non svolta già salvata | Esito registrato con Correggi, compreso quello delle secondarie nella sezione inferiore quando applicabile. |
 | Tentativo live ancora aperto | Riepilogo visibile; la gestione resta affidata a Play/Pausa/Riprendi/Stop. |
 
-Con principale in registrazione o già registrata, **Sessioni non svolte** è una
-sezione unica sotto l'intero gruppo, non un elenco dentro ciascun intervallo.
-Comprende le secondarie senza timing o bozza: assegnarne una a un intervallo la
-toglie dall'elenco; rimuoverne tutti i tratti la riporta nell'elenco. Salva conferma
-come non svolte quelle rimaste, salvo le registrazioni riaperte esplicitamente
-con Correggi: queste restano irrisolte se non viene scelta di nuovo Non svolta.
-Una secondaria già dichiarata non svolta si riapre con Correggi prima di
-registrarla. Un nome in questo elenco prima del salvataggio non prova ancora
-un esito persistente.
+Il pannello distingue tre parti, senza dedurre il mancato svolgimento dall’assenza di timing:
+
+| Parte | Contenuto e azioni |
+| --- | --- |
+| Registrazioni | Principale e secondarie con timing salvato o in bozza, negli stessi intervalli padre. |
+| **Sessioni non registrate** | Secondarie senza timing, bozza o esito esplicito, in una sezione con bordo ambra. Con principale si assegnano tramite + Registra sessione nell’intervallo desiderato; ogni riga offre Non svolta. Senza principale le righe hanno Registra / Non svolta. |
+| **Sessioni non svolte** | Solo scelte Non svolta esplicite, provvisorie o già salvate, comprese le secondarie della cascata principale. Annulla ritira la scelta locale; Correggi riapre quella salvata. |
+
+Le sezioni inferiori sono uniche sotto l’intero gruppo e si nascondono se vuote.
+Con principale ancora nella scelta iniziale le secondarie da configurare si
+espongono dopo Registra; senza principale sono subito disponibili. Non registrata
+è assenza di risposta anche prima della scadenza, non un esito Non svolta.
+Assegnare una secondaria la toglie da Non registrate; rimuoverne tutti i tratti
+provvisori la riporta lì. Scegliere Non svolta la sposta nell’altra sezione e la
+esclude dal menu degli intervalli; Annulla rende nuovamente disponibile la scelta.
+Correggi su un esito salvato ripropone le scelte previste per la stessa Sessione.
+**Salva conserva irrisolte tutte le secondarie lasciate intatte**: persiste solo
+le bozze di timing, gli esiti Non svolta scelti e le riaperture esplicite. La
+cascata della principale Non svolta resta esplicita e invariata.
 
 | Azione | Risultato persistente |
 | --- | --- |
@@ -244,17 +256,16 @@ collocazione pianificata e indica «Sessione attività: non svolta» senza Play.
 Con principale disabilitata ogni Sessione interna ha la propria scelta iniziale.
 Le esecuzioni già registrate conservano presentazione e correzione esistenti.
 
-Con principale in registrazione o già registrata, una sezione Sessioni non svolte separata,
-sotto l'intero gruppo, elenca le interne senza registrazione o bozza. Aggiungere una
-Sessione a un intervallo la toglie dalla sezione; rimuovere tutti i suoi intervalli
-la riporta lì. Salva registrazioni conferma anche gli esiti delle interne rimaste
-in quella sezione. Aprire il pannello o scegliere Registra non persiste niente.
+Le secondarie senza risposta appartengono a Sessioni non registrate; quelle
+marcate esplicitamente appartengono a Sessioni non svolte. Il salvataggio non
+converte più le secondarie intatte in mancati svolgimenti. Aprire il pannello,
+scegliere Registra o spostare una scelta fra le sezioni non persiste niente fino a Salva.
 Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
 Le dichiarazioni salvate sospendono i comandi live fino alla loro riapertura esplicita.
 
 ## Correzione della registrazione «Non svolta»
 
-La sezione delle secondarie si chiama **Sessioni non svolte**. Non svolta è una
+Le secondarie esplicitamente dichiarate assenti sono in **Sessioni non svolte**. Non svolta è una
 registrazione esplicita: in Modifica mostra il proprio record e il comando
 Elimina registrazione con conferma, come le altre registrazioni. La principale
 non svolta blocca orari/intervalli; qualunque registrazione blocca il cambio della
@@ -302,3 +313,28 @@ la cui posizione varia con il nome. Queste rifiniture non cambiano la bozza,
 la persistenza o le regole operative. La suite autenticata su `c14c19f51`
 include i controlli di allineamento e del riquadro vuoto prima/dopo Salva;
 l'esito e i suoi limiti sono riportati in testa.
+
+
+## Eliminazione di una registrazione dal pannello
+
+Elimina registrazione riusa lo stesso dialogo di conferma e gli stessi comandi di
+Modifica. È disponibile sui tentativi principali e secondari, conclusi o ancora
+aperti, e sugli esiti Non svolta salvati. Una bozza mai salvata si annulla con i
+controlli locali: non è una registrazione persistente da eliminare.
+
+Per un tentativo reale viene prima letto l’impatto corrente; la conferma invia
+l’identificativo della sola Sessione e il fingerprint dell’impatto. Una variazione
+concorrente viene rifiutata. Eliminare un tentativo cancella definitivamente il
+suo grafo fattuale ammesso dal comando esistente, senza eliminare l’Attività o
+le definizioni delle secondarie; un cronometro aperto viene interrotto, senza
+registrare uno Stop implicito. Le altre registrazioni sopravvivono.
+
+Eliminare Non svolta richiama la riapertura owner-scoped già usata da Modifica;
+sulla principale include la cascata. La rilettura deve confermare la rimozione
+prima di aggiornare le righe. Il pannello resta aperto e conserva le bozze delle
+altre Sessioni. Errore o conflitto sono mostrati senza dichiarare successo.
+
+**La cancellazione confermata è immediata**: non dipende da Salva registrazioni
+e non viene annullata chiudendo con Annulla/X. Correggi rimane invece una bozza
+fino a Salva. La conferma ha focus e tastiera propri; il pannello sottostante è
+inattivo mentre il dialogo è aperto o la cancellazione è in corso.

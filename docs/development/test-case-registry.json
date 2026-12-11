@@ -5889,8 +5889,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify initial choices, absent empty groups, dynamic Sessioni non svolte, saved-outcome correction and footer cancellation without writes.",
-      "invariant": "Correggi stays provisional until Save; reopened outcomes without timing return unresolved, assigned children leave the absent list, and Cancel never persists drafts.",
+      "purpose": "Verify explicit unregistered/absent partition, untouched-save behavior and confirmation-gated deletion with stale, conflict, cancel and preserved unrelated drafts.",
+      "invariant": "Untouched children stay unresolved; only confirmed deletion commits immediately and only its chosen recording is removed while other drafts remain editable.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
     },
@@ -5909,8 +5909,8 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Authenticated Inspector factual Session editing with original blank-row controls and guarded interval creation",
-      "purpose": "Verify Inspector recording, correction, stable hierarchy, clocks and a saved non-performance reopened to review then recorded through the real stack.",
-      "invariant": "Reloaded canonical outcomes and real timing match explicit Save actions; no non-performance creates synthetic zero-duration execution.",
+      "purpose": "Exercise authenticated timing and correction, explicit absence versus unregistered children, confirmed deletion and canonical PostgreSQL readback.",
+      "invariant": "Saving timing never declares untouched children absent; cancelling deletion preserves timing and confirmed deletion is reflected by canonical owner-scoped reads.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 5/5 across 1f03aa3 and d636055; revised original-control blank-row scenario NOT_RUN."
     },

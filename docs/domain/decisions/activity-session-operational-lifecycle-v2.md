@@ -326,17 +326,16 @@ collocazione pianificata e indica «Sessione attività: non svolta» senza Play.
 Con principale disabilitata ogni Sessione interna ha la propria scelta iniziale.
 Le esecuzioni già registrate conservano presentazione e correzione esistenti.
 
-Con principale in registrazione o già registrata, una sezione Sessioni non svolte separata,
-sotto l'intero gruppo, elenca le interne senza registrazione o bozza. Aggiungere una
-Sessione a un intervallo la toglie dalla sezione; rimuovere tutti i suoi intervalli
-la riporta lì. Salva registrazioni conferma anche gli esiti delle interne rimaste
-in quella sezione. Aprire il pannello o scegliere Registra non persiste niente.
+Le secondarie senza risposta appartengono a Sessioni non registrate; quelle
+marcate esplicitamente appartengono a Sessioni non svolte. Il salvataggio non
+converte più le secondarie intatte in mancati svolgimenti. Aprire il pannello,
+scegliere Registra o spostare una scelta fra le sezioni non persiste niente fino a Salva.
 Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
 Le dichiarazioni salvate sospendono i comandi live fino alla loro riapertura esplicita.
 
 ## Correzione della registrazione «Non svolta»
 
-La sezione delle secondarie si chiama **Sessioni non svolte**. Non svolta è una
+Le secondarie con mancato svolgimento esplicito sono in **Sessioni non svolte**; quelle senza risposta sono **Sessioni non registrate**. Non svolta è una
 registrazione esplicita: in Modifica mostra il proprio record e il comando
 Elimina registrazione con conferma, come le altre registrazioni. La principale
 non svolta blocca orari/intervalli; qualunque registrazione blocca il cambio della
@@ -362,3 +361,15 @@ la struttura delle secondarie e i confini ancora aperti sono nel
 Annulla/X prima di Salva non modificano dichiarazioni o timing persistenti.
 La registrazione del mancato svolgimento risolve la verifica della Sessione,
 non completa l'Attività né i suoi Obiettivi.
+
+La chiusura dell’editor delle registrazioni non modifica le Sessioni non
+registrate. Salva registra esclusivamente timing ed esiti selezionati: nessuna
+assenza viene dedotta dalle righe lasciate intatte. Eliminare una registrazione
+qui segue la stessa conferma e lo stesso comando immediato già disponibile in
+Modifica; Annulla dell’editor non annulla una cancellazione già confermata.
+
+Confine d’implementazione ancora aperto: il raggruppamento della coda in una card
+per Attività, le azioni rapide e l’ingresso diretto nell’editor restano lo step
+successivo. È approvato mostrare le secondarie non registrate dopo uno Stop reale
+della principale anche prima della fine del piano; la proiezione backend attuale
+attende ancora la fine del piano e va riallineata in quello step.
