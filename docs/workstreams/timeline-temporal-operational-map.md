@@ -14,8 +14,14 @@ Use exact accessible-name matching for the Registra absence assertion and
 positively assert Elimina registrazione remains visible. No removed assertion,
 timeout increase, product/API/DB change or changed test intent.
 Focused candidate checks: Prettier, E2E ESLint, naming/registry PASS; Playwright
-discovery selects exactly the one failed journey. Owner focused browser rerun
-NOT_RUN on this test correction; do not combine results into a same-SHA 6/6 PASS.
+discovery selects exactly the one failed journey.
+Owner focused rerun received 2026-12-11 on `edb80ac2c`: PASS 1/1 in 24.7 s,
+Chromium one worker with disposable PostgreSQL 18.6. It verifies the named
+Session registration, exact Registra absence beside Elimina registrazione,
+correction with preserved Session identity and canonical pause readback.
+The reported selector failure is resolved. Preserve the earlier five passes
+on `6f6025b27` separately; no same-SHA six-journey or full gate PASS claimed.
+Production build and entry/Faro bundle budget checks also PASS in the rerun.
 Manual visual acceptance and the full repository gate remain separate.
 
 

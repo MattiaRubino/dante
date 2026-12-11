@@ -1,13 +1,17 @@
 # Editor delle registrazioni delle Sessioni
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
-La candidata successiva separa Sessioni non registrate / Sessioni non svolte e
+Il pannello separa Sessioni non registrate / Sessioni non svolte e
 riusa l’eliminazione confermata di Modifica. Sul sorgente `6f6025b27` l'owner ha
 eseguito i sei E2E autenticati: 5 PASS / 1 FAIL in 1,3 min. Passano anche la
 distinzione degli esiti e la cancellazione confermata con rilettura; il primo
 test si ferma sul selettore parziale Registra, che intercetta Elimina registrazione.
-Il confronto ora è esatto e verifica anche la presenza del comando Elimina;
-il solo percorso fallito richiede ancora riesecuzione. Nessuna modifica di prodotto.
+Il confronto esatto e la presenza del comando Elimina sono stati verificati
+nell'ambiente dell'owner su `edb80ac2c`: il percorso prima fallito è PASS,
+1/1 in 24,7 s con Chromium, un worker e PostgreSQL temporaneo 18.6.
+La correzione cambia solo test/documentazione. Le evidenze restano distinte:
+cinque percorsi PASS su `6f6025b27` e uno PASS su `edb80ac2c`, senza attribuire
+un'esecuzione completa 6/6 a quest'ultima revisione.
 Evidenza browser precedente su `c14c19f51` (11 dicembre 2026): la suite autenticata delle
 registrazioni, 6 casi Chromium con un worker e PostgreSQL temporaneo 18.6, è
 terminata con exit zero; il blocco `set -e` prosegue alla suite strutturale.
