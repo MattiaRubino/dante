@@ -190,3 +190,18 @@ Riapertura, nuovi esiti e timing condividono una transazione SERIALIZABLE. Una
 ricevuta immutabile conserva gli esiti prima e dopo e impedisce che una ripetizione
 della stessa richiesta riapra una dichiarazione successiva. Nessun timing reale
 viene cancellato correggendo un esito di mancato svolgimento.
+
+
+## Rifinitura del pannello — 11 dicembre 2026
+
+La scelta iniziale della Sessione attività e il riepilogo Non svolta non hanno
+il separatore sotto l'intestazione: questo resta solo nel riquadro espanso con
+gli intervalli. Il footer è sempre visibile e propone Annulla accanto a Salva
+registrazioni quando ci sono modifiche. Annulla chiude come la X, senza scrivere
+le bozze o ritirare gli esiti persistenti; durante il salvataggio è disabilitato
+come la X.
+
+La sezione Sessioni non svolte presenta le secondarie in righe rientrate con
+raccordi laterali, sia per la cascata della principale sia per l'elenco dinamico
+sotto gli intervalli. Le righe conservano il comando Correggi quando previsto;
+i raccordi sono decorativi e non introducono espansioni o nuove azioni.

@@ -737,12 +737,32 @@ test('Inspector reopens a saved non-performed main and later records it without 
       return page.getByRole('dialog', { name: 'Registrazioni delle Sessioni' });
     };
     let editor = await openEditor();
+    const mainHeader = editor.locator(
+      'section.timeline-session-editor__group.has-main > .timeline-session-editor__row-header',
+    );
+    await expect(
+      editor.getByRole('button', { name: 'Registra', exact: true }),
+    ).toBeVisible();
+    await expect(mainHeader).toHaveCSS('border-bottom-width', '0px');
+    await editor
+      .getByRole('button', { name: 'Non svolta', exact: true })
+      .click();
+    await expect(mainHeader).toHaveCSS('border-bottom-width', '0px');
+    const absent = editor.getByRole('region', { name: 'Sessioni non svolte' });
+    await expect(absent.getByRole('listitem')).toHaveText(['Lettura']);
+    await editor
+      .locator('footer')
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    await expect(editor).toBeHidden();
+    const outcomePath = `/api/v1/temporal/activities/${item.sourceRef}/sessions/not-performed`;
+    expect(await serverRead(page, outcomePath)).toEqual([]);
+    editor = await openEditor();
     await editor
       .getByRole('button', { name: 'Non svolta', exact: true })
       .click();
     await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
     await expect(editor).toBeHidden();
-    const outcomePath = `/api/v1/temporal/activities/${item.sourceRef}/sessions/not-performed`;
     expect(await serverRead(page, outcomePath)).toHaveLength(2);
     editor = await openEditor();
     await editor.getByRole('button', { name: 'Correggi', exact: true }).click();

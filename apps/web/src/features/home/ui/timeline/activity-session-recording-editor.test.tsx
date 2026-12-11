@@ -1916,6 +1916,49 @@ describe('Activity Session recording editor', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it.each(['initial', 'recording', 'non-performance'])(
+    'footer Cancel closes the %s editor without persisting the draft',
+    async (state) => {
+      const closed = vi.fn();
+      const fetcher = vi.fn((input: RequestInfo | URL) => {
+        const path = fetchPath(input);
+        if (path.endsWith('/children'))
+          return mockResponse({
+            parent_activity_ref: ACTIVITY,
+            session_capture_mode: 'record_and_live',
+            schedules: [],
+          });
+        if (path.endsWith('/sessions/editor')) return mockResponse([]);
+        throw new Error('Unexpected request: ' + path);
+      });
+      vi.stubGlobal('fetch', fetcher);
+      render(
+        <ActivitySessionRecordingEditor
+          activityRef={ACTIVITY}
+          activityTitle="Test"
+          timeZone="Etc/UTC"
+          onClose={closed}
+        />,
+      );
+      await screen.findByText('Sessione attività');
+      if (state !== 'initial')
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: state === 'recording' ? 'Registra' : 'Non svolta',
+          }),
+        );
+      const readsBeforeClose = fetcher.mock.calls.length;
+      const footer = screen.getByRole('contentinfo');
+      fireEvent.click(
+        within(footer).getByRole('button', {
+          name: 'Annulla',
+        }),
+      );
+      expect(closed).toHaveBeenCalledOnce();
+      expect(fetcher).toHaveBeenCalledTimes(readsBeforeClose);
+    },
+  );
+
   it('starts with an explicit main choice and dynamically removes assigned children from Non svolte', async () => {
     vi.stubGlobal(
       'fetch',
@@ -1954,14 +1997,18 @@ describe('Activity Session recording editor', () => {
     const notPerformed = screen.getByRole('region', {
       name: 'Sessioni non svolte',
     });
-    expect(within(notPerformed).getByText('Focus')).toBeTruthy();
+    expect(within(notPerformed).getByRole('listitem').textContent).toBe(
+      'Focus',
+    );
     fireEvent.click(screen.getByRole('button', { name: /Registra sessione/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
     expect(within(notPerformed).queryByText('Focus')).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Rimuovi Focus da intervallo 1' }),
     );
-    expect(within(notPerformed).getByText('Focus')).toBeTruthy();
+    expect(within(notPerformed).getByRole('listitem').textContent).toBe(
+      'Focus',
+    );
   });
   it.each([true, false])(
     'saves an explicit non-performance without timing, main enabled=%s',
@@ -2018,6 +2065,12 @@ describe('Activity Session recording editor', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Non svolta' }));
       expect(screen.queryByRole('textbox', { name: /Inizio: ore/ })).toBeNull();
       expect(closed).not.toHaveBeenCalled();
+      if (mainEnabled) {
+        const absent = screen.getByRole('region', {
+          name: 'Sessioni non svolte',
+        });
+        expect(within(absent).getByRole('listitem').textContent).toBe('Focus');
+      }
       fireEvent.click(
         screen.getByRole('button', { name: 'Salva registrazioni' }),
       );

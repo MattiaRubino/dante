@@ -991,7 +991,7 @@ export function ActivitySessionRecordingEditor({
       <Tag
         className={
           row.plannedRef === null
-            ? 'timeline-session-editor__group has-main'
+            ? 'timeline-session-editor__group has-main is-choice'
             : 'timeline-session-editor__row'
         }
         key={row.plannedRef === null ? undefined : row.key}
@@ -1062,17 +1062,21 @@ export function ActivitySessionRecordingEditor({
       >
         <h3>Sessioni non svolte</h3>
         {remaining.length ? (
-          remaining.map((row) => (
-            <div key={row.key} className="timeline-session-editor__row-header">
-              <p>{row.name}</p>
-              {!mainNotPerformed &&
-              savedNotPerformed.includes(row.plannedRef) ? (
-                <button type="button" onClick={() => reopenOutcome(row)}>
-                  Correggi
-                </button>
-              ) : null}
-            </div>
-          ))
+          <ul className="timeline-session-editor__not-performed-list">
+            {remaining.map((row) => (
+              <li key={row.key}>
+                <div className="timeline-session-editor__row-header">
+                  <p>{row.name}</p>
+                  {!mainNotPerformed &&
+                  savedNotPerformed.includes(row.plannedRef) ? (
+                    <button type="button" onClick={() => reopenOutcome(row)}>
+                      Correggi
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p>Nessuna Sessione non svolta.</p>
         )}
@@ -2200,28 +2204,30 @@ export function ActivitySessionRecordingEditor({
             {!loading ? renderNotPerformed() : null}
           </div>
         </div>
-        {hasEdits || error ? (
-          <footer className="timeline-session-editor__footer">
-            {error ? (
-              <p className="timeline-session-editor__error" role="alert">
-                {error}
-              </p>
-            ) : (
-              <span />
-            )}
+        <footer className="timeline-session-editor__footer">
+          {error ? (
+            <p className="timeline-session-editor__error" role="alert">
+              {error}
+            </p>
+          ) : (
+            <span />
+          )}
+          <div className="timeline-session-editor__save">
+            <button type="button" onClick={onClose} disabled={saving}>
+              Annulla
+            </button>
             {hasEdits ? (
-              <div className="timeline-session-editor__save">
-                <button
-                  type="button"
-                  disabled={saving || loading}
-                  onClick={() => void commitAll()}
-                >
-                  {saving ? 'Salvataggio…' : 'Salva registrazioni'}
-                </button>
-              </div>
+              <button
+                className="timeline-session-editor__submit"
+                type="button"
+                disabled={saving || loading}
+                onClick={() => void commitAll()}
+              >
+                {saving ? 'Salvataggio…' : 'Salva registrazioni'}
+              </button>
             ) : null}
-          </footer>
-        ) : null}
+          </div>
+        </footer>
       </section>
     </div>,
     document.body,

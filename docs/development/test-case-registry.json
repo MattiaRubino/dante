@@ -5889,8 +5889,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify initial choices, dynamic Sessioni non svolte and saved-outcome correction to unresolved or recorded state.",
-      "invariant": "Correggi stays provisional until Save; absent explicit timing a saved reopened outcome returns unresolved and assigned children are not marked absent.",
+      "purpose": "Verify initial choices, structured dynamic Sessioni non svolte, saved-outcome correction and footer cancellation without writes.",
+      "invariant": "Correggi stays provisional until Save; reopened outcomes without timing return unresolved, assigned children leave the absent list, and Cancel never persists drafts.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
     },

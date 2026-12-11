@@ -1,5 +1,22 @@
 # Timeline / Temporal-Operational — Live Execution Ledger
 
+## 2026-12-11 — Session recording editor visual finish and footer Cancel
+
+Owner-approved visual scope: remove the collapsed main header separator, keep
+Annulla beside Save in a persistent footer, and present Sessioni non svolte as
+indented connected rows for cascade and dynamic remaining children. No changes
+to Session timing, outcome persistence, correction rules or PostgreSQL.
+Cancel reuses X's close callback and saving guard, discarding provisional edits.
+Focused regressions fail before the change: three Cancel states and semantic
+list rendering in cascade/dynamic cases. After the change, scratch Vitest PASS
+43/43 (recording editor + time rules); Web typecheck, product/E2E ESLint,
+Prettier, naming/registry PASS. Playwright discovers all six existing journeys;
+the reopen journey now checks the collapsed separator, connected-list content
+and footer cancellation followed by canonical absence readback. Owner Chromium
+execution and manual visual acceptance NOT_RUN for this visual candidate.
+No full repository gate PASS claimed.
+
+
 ## 2026-12-10 — Reopen saved non-performance and treat it as a registration in Edit
 
 Approved correction: Sessioni non svolte label; Correggi returns to the initial
