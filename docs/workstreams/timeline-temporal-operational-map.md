@@ -12,8 +12,13 @@ list rendering in cascade/dynamic cases. After the change, scratch Vitest PASS
 43/43 (recording editor + time rules); Web typecheck, product/E2E ESLint,
 Prettier, naming/registry PASS. Playwright discovers all six existing journeys;
 the reopen journey now checks the collapsed separator, connected-list content
-and footer cancellation followed by canonical absence readback. Owner Chromium
-execution and manual visual acceptance NOT_RUN for this visual candidate.
+and footer cancellation followed by canonical absence readback.
+Owner console evidence received 2026-12-11 on source `e71c88768`:
+all six authenticated Chromium journeys PASS (6/6 in 1.0 min, one worker),
+using disposable PostgreSQL 18.6. Build and bundle budget checks also PASS.
+This includes the collapsed main separator, Sessioni non svolte list content,
+Cancel without persisting the provisional absence, subsequent save/reopen and
+actual recording. Manual visual acceptance of the layout remains separate.
 No full repository gate PASS claimed.
 
 
