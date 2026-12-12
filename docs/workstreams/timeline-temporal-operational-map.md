@@ -1,3 +1,31 @@
+## 2026-12-12 — Owner PostgreSQL/catalog and six-journey acceptance on 4a1438063
+
+Owner log `Markdown incollato(20261212-090355).md` records a fast-forward to
+`4a1438063` on `feature/timeline-temporal-operational` and the focused run:
+
+- Backend: `test_activity_inspector.py`, `test_current_catalog.py` and
+  `test_database_current_catalog.py` reach 100% with 18 successful progress
+  markers and no failures. The `set -e` shell continues to Playwright, proving
+  exit zero. The log omits the textual pytest summary and duration; neither
+  duration nor a separate full-backend gate is inferred.
+- Authenticated Chromium recording-editor suite: **6/6 PASS in 1.3 min**,
+  one worker with disposable PostgreSQL 18.6 and loopback SMTP capture.
+- Production build and entry/Faro bundle budget checks PASS. Vite's large-chunk
+  advisory is non-failing and separate from the passing bundle budget.
+
+This is focused acceptance of candidate migration 195 and its catalog, API
+child-first deletion refusals, preserved facts/named configuration, current-time
+warning and shared correction/deletion controls. The same six-journey suite
+also retains atomic main/child recording, preserved identities and pause
+readback, parent placement through invalid drafts, explicit absence versus
+unregistered children, correction and confirmed deletion.
+No code, migration, API or test changes accompany this evidence update.
+Manual visual acceptance, persistent workstation DB migration and the complete
+repository gate are not established by this disposable-stack run.
+Next approved implementation remains grouped Da verificare, direct entry into
+the shared editor, quick explicit Non svolta and unresolved children after a
+real main Stop before the planned Activity ends.
+
 ## 2026-12-11 — Future warning, stable correction actions and main deletion guard
 
 Approved fixes: a time beyond the current minute reports the future limit,

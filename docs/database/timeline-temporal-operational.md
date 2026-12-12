@@ -1,3 +1,18 @@
+## 2026-12-12 — Candidate 195 focused owner PostgreSQL/catalog acceptance
+
+Owner log `Markdown incollato(20261212-090355).md`, source `4a1438063`:
+`test_activity_inspector.py` and both current catalog test files complete at
+100% without failures (18 successful progress markers); the `set -e` shell
+continues into the browser command, proving backend exit zero. No pytest
+duration is present in the supplied log. Both catalog expectations are
+`20261211_195` with unchanged topology `248|5|278|111|505|448|619`.
+The same run reports 6/6 authenticated Chromium recording-editor journeys PASS
+in 1.3 min with one worker and disposable PostgreSQL 18.6. Production build
+and entry/Faro bundle checks also PASS. This supersedes the pending focused
+195 acceptance below, while preserving the original implementation checkpoint.
+The full repository gate, manual visual review and migration of the owner's
+persistent workstation database remain separate from this isolated run.
+
 ## 2026-12-11 — Main Session child-first deletion (candidate 195; PostgreSQL NOT_RUN)
 
 Forward revision `20261211_195` replaces only the existing owner-scoped

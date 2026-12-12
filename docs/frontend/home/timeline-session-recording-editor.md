@@ -1,6 +1,17 @@
 # Editor delle registrazioni delle Sessioni
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
+
+Accettazione mirata dell’owner del 12 dicembre 2026 su `4a1438063`:
+backend/PostgreSQL e i due cataloghi completati al 100% senza errori, con
+exit zero; **6/6 E2E Chromium PASS in 1,3 min**, un worker e PostgreSQL
+temporaneo 18.6. Passano anche build e budget dei bundle. Fonte:
+`Markdown incollato(20261212-090355).md`. Sono verificati anche avviso futuro,
+azioni Correggi/Annulla ed Elimina affiancate e cancellazione della principale
+bloccata fino alla rimozione delle secondarie registrate. Questa evidenza non
+attesta la revisione visiva manuale o il gate completo del repository.
+
+Evidenze precedenti, conservate sui rispettivi sorgenti:
 Il pannello separa Sessioni non registrate / Sessioni non svolte e
 riusa l’eliminazione confermata di Modifica. Sul sorgente `6f6025b27` l'owner ha
 eseguito i sei E2E autenticati: 5 PASS / 1 FAIL in 1,3 min. Passano anche la
@@ -10,8 +21,8 @@ Il confronto esatto e la presenza del comando Elimina sono stati verificati
 nell'ambiente dell'owner su `edb80ac2c`: il percorso prima fallito è PASS,
 1/1 in 24,7 s con Chromium, un worker e PostgreSQL temporaneo 18.6.
 Quelle evidenze precedono la candidata 195 (avviso futuro, azioni affiancate e
-blocco della cancellazione principale con secondarie registrate). Per la candidata
-195 PostgreSQL e browser restano NOT_RUN. Le evidenze restano distinte:
+blocco della cancellazione principale con secondarie registrate), ora verificata
+nell’esecuzione del 12 dicembre indicata sopra. Le evidenze precedenti restano distinte:
 cinque percorsi PASS su `6f6025b27` e uno PASS su `edb80ac2c`, senza attribuire
 un'esecuzione completa 6/6 a quest'ultima revisione.
 Evidenza browser precedente su `c14c19f51` (11 dicembre 2026): la suite autenticata delle
