@@ -1,3 +1,16 @@
+## 2026-12-12 — Owner PostgreSQL review-admission regression on 5d1ae086d
+
+Owner log `Markdown incollato(20261212-100407).md` executes the targeted
+Session Panel and Home workspace integration files to 100% without failures
+(11 successful progress markers). The `set -e` shell continues to Playwright,
+proving exit zero; no pytest duration is present in the supplied log.
+This exercises the new early-main-Stop review admission and existing
+owner-scoped workspace persistence. It is not a new whole-catalog or full gate.
+The browser's first six recording journeys pass; the seventh new review
+journey fails during sign-in with 429 before feature assertions. Test-account
+isolation is corrected separately; application persistence and migration head
+195 remain unchanged.
+
 ## 2026-12-12 — Grouped review UI and real-main-Stop admission projection
 
 The existing Python resolution-queue projection now admits unresolved named

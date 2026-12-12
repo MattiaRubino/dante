@@ -2,6 +2,14 @@
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
 
+Evidenza più recente, `5d1ae086d` (12 dicembre 2026):
+regressioni PostgreSQL Session Panel/Home workspace completate senza errori;
+**6/7 E2E passati in 1,5 min**. Il settimo, nuovo percorso Da verificare,
+riceve 429 durante il login e non raggiunge le verifiche funzionali.
+Fonte: `Markdown incollato(20261212-100407).md`. I sette test usano ora
+account predisposti distinti; il nuovo giro browser è ancora da eseguire.
+Le evidenze precedenti sotto restano riferite ai propri sorgenti.
+
 Verifica più recente dell’owner, 12 dicembre 2026 su `c444fe1bb`:
 **6/6 E2E Chromium PASS in 1,5 min**, un worker e PostgreSQL temporaneo 18.6.
 Il percorso aggiornato verifica anche Registra dalla sezione Sessioni non

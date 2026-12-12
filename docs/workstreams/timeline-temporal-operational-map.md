@@ -1,3 +1,31 @@
+## 2026-12-12 — Isolate recording journeys after the seventh sign-in hits 429
+
+Owner log `Markdown incollato(20261212-100407).md` on `5d1ae086d`:
+`test_session_panel.py` and `test_home_workspace.py` complete at 100% without
+failures (11 successful progress markers); the `set -e` shell continues into
+Playwright, proving exit zero. The supplied log has no pytest duration.
+Authenticated Chromium reports **6 PASS / 1 FAIL in 1.5 min**, one worker.
+The first six recording journeys pass. The added grouped-review journey fails
+at `signedInPage` before any feature assertion: POST auth/signin returns 429
+where setup requires 200. Production build and entry/Faro bundle checks PASS.
+
+Diagnosis: journeys five, six and seven reused slot 4 / synthetic account 84.
+The real-stack auth config deliberately sets sign-in token capacity to 2,
+and the limiter keys by normalized email. The third recent sign-in exhausts
+that account's bucket. Give the sixth journey slot 3 and the seventh slot 2:
+all seven now use distinct seeded slots 8,7,6,5,4,3,2. The helper maps these
+to 21 distinct existing accounts across Chromium/Firefox/WebKit, all within
+the runner's 431-account seed pool.
+
+This change is exactly two test account arguments. The real sign-in HTTP 200
+assertion, feature assertions, auth limits, helpers, retries, timeouts and
+application/API/database source stay intact. Focused checks PASS: E2E
+Prettier/ESLint, seven unique slots and valid cross-browser seeded accounts,
+naming/registry integrity, and discovery of the same seven journeys.
+The updated seven-journey browser run remains NOT_RUN; the review journey
+itself remains unverified until it proceeds beyond setup. No global PASS.
+The prior PostgreSQL/first-six evidence stays attached to `5d1ae086d`.
+
 ## 2026-12-12 — Grouped Da verificare, shared recording entry and quick explicit absence
 
 Approved implementation: one card per Activity with title, canonical placement

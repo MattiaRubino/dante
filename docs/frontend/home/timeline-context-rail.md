@@ -1,6 +1,15 @@
 # Home Timeline — controlli e pannello «Attività e risultati»
 
-**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (11 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
+**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (12 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
+
+Verifica mirata dell’owner del 12 dicembre su `5d1ae086d`, log
+`Markdown incollato(20261212-100407).md`: regressioni PostgreSQL Session Panel
+e Home workspace completate senza errori, con exit zero; Chromium **6 PASS /
+1 FAIL in 1,5 min**. La nuova prova Da verificare si ferma all’accesso (429),
+prima delle azioni del pannello. Build e budget dei bundle PASS.
+La candidata corregge l’isolamento degli account di test: ciascuno dei sette
+percorsi usa ora uno slot già predisposto diverso. Il nuovo giro browser
+resta da eseguire; nessun PASS della nuova prova è attribuito al log precedente.
 
 Questo documento descrive le superfici attualmente implementate. Le regole di Schedule, Session, Actual, Outcome e Objective restano nei rispettivi documenti di dominio; un pannello Home non crea una nuova verità su ciò che è accaduto.
 

@@ -797,7 +797,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 4);
+  const user = await signedInPage(browser, info, 3);
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -1026,7 +1026,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 4);
+  const user = await signedInPage(browser, info, 2);
   const { page } = user;
   try {
     const date = scenarioDate(-1);
