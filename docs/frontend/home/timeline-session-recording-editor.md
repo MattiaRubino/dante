@@ -2,6 +2,16 @@
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
 
+Verifica più recente dell’owner, 12 dicembre 2026 su `c444fe1bb`:
+**6/6 E2E Chromium PASS in 1,5 min**, un worker e PostgreSQL temporaneo 18.6.
+Il percorso aggiornato verifica anche Registra dalla sezione Sessioni non
+registrate, principale salvata invariata, salvataggio e rilettura della
+secondaria. Build e budget dei bundle PASS. Fonte: log del terminale condiviso
+in conversazione (avvio dello stack 09:23 UTC). Questa esecuzione non comprende
+un nuovo lancio separato dei test backend/catalogo e non attesta il gate completo
+o l’accettazione visiva manuale.
+
+
 Accettazione mirata dell’owner del 12 dicembre 2026 su `4a1438063`:
 backend/PostgreSQL e i due cataloghi completati al 100% senza errori, con
 exit zero; **6/6 E2E Chromium PASS in 1,3 min**, un worker e PostgreSQL

@@ -1,3 +1,24 @@
+## 2026-12-12 — Owner acceptance of direct Registra on c444fe1bb
+
+Owner console transcript shared on 2026-12-12 records the fast-forward to
+`c444fe1bb` and execution of
+`e2e/auth/temporal-session-recording-editor.spec.ts` with
+`playwright.auth.config.ts`, Chromium and one worker:
+**6/6 PASS in 1.5 min**, using disposable PostgreSQL 18.6 and loopback SMTP capture.
+The updated reopen journey exercises Registra directly from Sessioni non
+registrate, keeps the saved main summary read-only, saves and reads canonical
+child timing, then deletes the child before continuing the absence checks.
+Production build (473 ms) and entry/Faro bundle budget checks PASS; Vite's
+large-chunk advisory is non-failing.
+
+This supplies the previously pending browser evidence for the direct action.
+The standalone Backend/current-catalog tests were not rerun in this transcript;
+their earlier focused acceptance remains on `4a1438063`. No new source/API/DB
+change accompanies this documentation update. Manual visual acceptance and the
+full repository gate remain separate. The next approved work is grouped
+Da verificare with direct shared-editor entry, quick explicit Non svolta and
+unresolved children appearing after real main Stop before planned Activity end.
+
 ## 2026-12-12 — Direct Registra action for unregistered children
 
 Owner-requested addition: every Sessioni non registrate row offers Registra
