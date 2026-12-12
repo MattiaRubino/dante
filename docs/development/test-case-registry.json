@@ -3441,8 +3441,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "context rail chronology and work views",
-      "purpose": "Verify one review card per Activity, title/Session search, shared-editor entry, explicit quick absence, retries, canonical confirmation, stale-response rejection and viewing-zone/DST parity.",
-      "invariant": "Unrecorded targets never imply absence; only confirmed explicit writes resolve rows, unrelated owner controls remain available and a card opens the same editor in the Timeline viewing zone.",
+      "purpose": "Verify one review card per Activity, title/Session search, shared-editor entry, explicit quick absence, retries, canonical confirmation, stale-response rejection and viewing-zone/DST parity. Verify accepted placement loads before any viewport notification.",
+      "invariant": "Unrecorded targets never imply absence; only confirmed explicit writes resolve rows, unrelated owner controls remain available and a card opens the same editor in the Timeline viewing zone. Card timing does not depend on scrolling or observer delivery.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },

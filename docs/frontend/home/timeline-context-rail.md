@@ -11,6 +11,13 @@ La candidata corregge l’isolamento degli account di test: ciascuno dei sette
 percorsi usa ora uno slot già predisposto diverso. Il nuovo giro browser
 resta da eseguire; nessun PASS della nuova prova è attribuito al log precedente.
 
+Rilancio dopo l’isolamento degli account, fonte
+`Markdown incollato(20261212-101647).md`: **6 PASS / 1 FAIL in 1,4 min**.
+L’accesso riesce; la nuova prova raggiunge la card ma resta sulla data provvisoria
+invece dell’orario pianificato. La candidata rimuove l’attesa di visibilità dal
+caricamento dei dettagli; il nuovo caso di componente passa, mentre il rilancio
+browser mirato rimane da eseguire. Il controllo E2E sull’orario è conservato.
+
 Questo documento descrive le superfici attualmente implementate. Le regole di Schedule, Session, Actual, Outcome e Objective restano nei rispettivi documenti di dominio; un pannello Home non crea una nuova verità su ciò che è accaduto.
 
 ## Testata della Timeline
@@ -58,8 +65,9 @@ mantengono il testo durante il refresh. La ricerca locale, senza distinzione tra
 maiuscole/minuscole, confronta titolo e nomi delle Sessioni della coda corrente.
 
 La card mostra titolo, simbolo Activity e colore secondo la stessa regola della
-Timeline, poi gli intervalli accettati. Legge i dettagli canonici da `/children`
-quando entra in vista; per gli orari con fuso usa gli istanti risolti, comprese
+Timeline, poi gli intervalli accettati. Legge subito i dettagli canonici da `/children`
+per le card montate nella lista filtrata, senza attendere notifiche di visibilità;
+le letture superate sono annullate; per gli orari con fuso usa gli istanti risolti, comprese
 le scelte DST, nel fuso di visualizzazione della Timeline. Tutto il giorno
 mantiene le date civili e sottrae un giorno alla fine esclusiva. In assenza di
 dettagli leggibili mostra la data della verifica, senza inventare un orario.

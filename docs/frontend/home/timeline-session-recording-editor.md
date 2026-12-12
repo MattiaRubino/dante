@@ -2,6 +2,12 @@
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
 
+Rilancio più recente dopo il fix account: **6 PASS / 1 FAIL in 1,4 min**
+(`Markdown incollato(20261212-101647).md`). Il nuovo percorso Da verificare
+supera il login e si ferma sul caricamento dell’orario della card, prima di
+aprire questo editor. La candidata avvia subito la lettura del piano, senza
+attendere IntersectionObserver; la verifica browser mirata resta da ripetere.
+
 Evidenza più recente, `5d1ae086d` (12 dicembre 2026):
 regressioni PostgreSQL Session Panel/Home workspace completate senza errori;
 **6/7 E2E passati in 1,5 min**. Il settimo, nuovo percorso Da verificare,

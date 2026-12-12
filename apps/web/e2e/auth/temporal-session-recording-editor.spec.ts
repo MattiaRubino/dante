@@ -1059,6 +1059,8 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
     });
     await expect(card).toHaveCount(1);
     await expect(card.getByRole('listitem')).toHaveCount(2);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toBeVisible();
     await expect(card.locator('.home-past-card__time')).toContainText('09:00');
     await card
       .getByRole('button', { name: 'Registra: Lettura', exact: true })

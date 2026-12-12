@@ -1,3 +1,31 @@
+## 2026-12-12 — Load review placement independently of viewport observation
+
+Owner rerun after the account-isolation correction, log
+`Markdown incollato(20261212-101647).md`: **6 PASS / 1 FAIL in 1.4 min**,
+Chromium one worker with disposable PostgreSQL 18.6. Authentication now
+succeeds and the new review journey reaches its card. The planned-time assertion
+expects 09:00 but receives only the provisional verification date
+(`Da verificare dal 11 dic, 09:40`). Build (450 ms) and bundle budgets PASS.
+The log does not print HEAD; this is the rerun after the `541cf16d9`
+account fix, not a new whole-gate acceptance.
+
+The card deferred its /children read until IntersectionObserver reported
+visibility. DOM presence could therefore retain the provisional date without
+loading accepted placement. Remove that viewport gate: mounted/filtered review
+cards request canonical details immediately, retaining abort/obsolete-response
+protection and resolved-instant/DST/viewing-zone formatting.
+The browser journey explicitly scrolls the card into view and retains the
+original 09:00 assertion; no retry or timeout increase.
+
+Focused candidate evidence based on `541cf16d9`: the new component regression
+(with an observer that never emits a visibility notification) FAILS before
+and PASSES after; all 111 Web cases across rail/remote/editor/time/runtime PASS.
+Web typecheck, card/E2E ESLint, changed Web Prettier, naming/registry PASS.
+Playwright discovery selects the single new review journey for a focused rerun.
+Updated real-browser execution, manual review and the full repository gate
+remain NOT_RUN. The original source candidate's first-six passes and preceding
+PostgreSQL evidence remain separate; no API/schema/migration change.
+
 ## 2026-12-12 — Isolate recording journeys after the seventh sign-in hits 429
 
 Owner log `Markdown incollato(20261212-100407).md` on `5d1ae086d`:

@@ -238,6 +238,27 @@ function groupedReviewFixture() {
 }
 
 describe('Home resolution rail', () => {
+  it('loads accepted Activity times before any viewport notification', async () => {
+    const observed = vi.fn();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe = observed;
+        disconnect = vi.fn();
+        unobserve = vi.fn();
+      },
+    );
+    groupedReviewFixture();
+    render(<ContextRail />);
+    const card = await screen.findByRole('article', {
+      name: 'Da verificare: Studio',
+    });
+    expect(
+      await within(card).findByText('09:00–10:00 · 2026-10-04'),
+    ).toBeTruthy();
+    expect(within(card).queryByText(/Da verificare dal/)).toBeNull();
+  });
+
   it('uses the Timeline viewing zone and resolved DST instants for the card and shared editor', async () => {
     selectedReviewZone.value = 'Asia/Tokyo';
     const model = groupedReviewFixture();
