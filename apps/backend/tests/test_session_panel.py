@@ -107,9 +107,9 @@ def test_past_unstarted_main_and_children_enter_review_until_main_play() -> None
     assert _unstarted_session_items([record], at(18, 30), "UTC") == []
     pending = _unstarted_session_items([record], at(20), "UTC")
     assert {item.summary for item in pending} == {
-        "Sessione attività · mai avviata",
-        "Ripasso · mai avviata",
-        "Esercizi · mai avviata",
+        "Sessione attività · non registrata",
+        "Ripasso · non registrata",
+        "Esercizi · non registrata",
     }
 
     # Play, including Pause, hides the previously projected unstarted rows.
@@ -121,8 +121,8 @@ def test_past_unstarted_main_and_children_enter_review_until_main_play() -> None
     record["historical_attempts"][0]["ended_at"] = at(20).isoformat()
     restored = _unstarted_session_items([record], at(20, 30), "UTC")
     assert {item.summary for item in restored} == {
-        "Ripasso · mai avviata",
-        "Esercizi · mai avviata",
+        "Ripasso · non registrata",
+        "Esercizi · non registrata",
     }
     assert {str(item.planned_schedule_ref) for item in restored} == {
         first["schedule_ref"],
@@ -139,10 +139,10 @@ def test_after_main_stop_only_never_started_children_need_review() -> None:
         {"planned_schedule_ref": first["schedule_ref"], "ended_at": at(19, 15).isoformat()},
     ]
     assert [item.summary for item in _unstarted_session_items([record], at(20), "UTC")] == [
-        "Esercizi · mai avviata"
+        "Esercizi · non registrata"
     ]
     assert [item.summary for item in _unstarted_session_items([record], at(23), "UTC")] == [
-        "Esercizi · mai avviata"
+        "Esercizi · non registrata"
     ]
 
 
@@ -153,8 +153,8 @@ def test_internal_only_past_children_remain_in_review_without_main() -> None:
     record["historical_attempts"] = []
     review = _unstarted_session_items([record], at(20), "UTC")
     assert {item.summary for item in review} == {
-        "Ripasso · mai avviata",
-        "Esercizi · mai avviata",
+        "Ripasso · non registrata",
+        "Esercizi · non registrata",
     }
     assert {str(item.planned_schedule_ref) for item in review} == {
         first["schedule_ref"],
@@ -162,14 +162,21 @@ def test_internal_only_past_children_remain_in_review_without_main() -> None:
     }
 
 
-def test_main_stop_before_a_future_plan_does_not_flag_its_unstarted_child() -> None:
+def test_main_stop_before_a_future_plan_requires_review_of_its_unrecorded_child() -> None:
     child = schedule(display_name="Ripasso")
     record = owner(schedule("interval", at(23, 30), at(23, 59)), child)
+    record["historical_attempts"] = []
+    assert _unstarted_session_items([record], at(20, 48), "UTC") == []
+    record["historical_attempts"] = [{"planned_schedule_ref": None, "ended_at": None}]
+    assert _unstarted_session_items([record], at(20, 48), "UTC") == []
     record["historical_attempts"] = [
         {"planned_schedule_ref": None, "ended_at": at(20, 47).isoformat()},
     ]
     review = _unstarted_session_items([record], at(20, 48), "UTC")
-    assert review == []
+    assert len(review) == 1
+    assert str(review[0].planned_schedule_ref) == child["schedule_ref"]
+    assert review[0].effective_at == at(20, 47)
+    assert review[0].session_ref is None
 
 
 def test_main_started_hours_early_exposes_all_unstarted_internal_sessions() -> None:

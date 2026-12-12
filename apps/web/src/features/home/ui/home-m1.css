@@ -1657,3 +1657,82 @@
     min-height: 160px;
   }
 }
+
+/* Review keeps History's Activity card while exposing only unresolved Sessions. */
+.home-review-card {
+  cursor: pointer;
+}
+.home-review-card:focus-visible {
+  outline: 2px solid #ea5c12;
+  outline-offset: 2px;
+}
+.home-review-card__sessions {
+  margin: 0 12px 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(159, 177, 184, 0.22);
+}
+.home-review-card__label {
+  color: #f0bf5a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.home-review-card__sessions ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.home-review-card__sessions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid #34465d;
+  border-left: 2px solid #f0bf5a;
+  border-radius: 8px;
+  background: #152238;
+}
+.home-review-card__session-name {
+  flex: 1 1 90px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #e6ecf4;
+  font-size: 13px;
+}
+.home-review-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.home-past-card .home-review-card__actions button {
+  display: block;
+  width: auto;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid #40546d;
+  border-radius: 8px;
+  background: #17253a;
+  color: #f4f7fa;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.home-review-card__actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.home-review-card > .home-resolution-card {
+  margin: 0 12px 12px;
+  padding-top: 10px;
+  border-top: 1px solid #34465d;
+}
+.home-review-card > .home-review-card__error {
+  margin: 0 12px 12px;
+  color: #ff9a9a;
+  font-size: 13px;
+}

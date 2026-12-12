@@ -1,3 +1,45 @@
+## 2026-12-12 — Grouped Da verificare, shared recording entry and quick explicit absence
+
+Approved implementation: one card per Activity with title, canonical placement
+labels, shared Activity color and unresolved Session names. Search matches
+title/Session names; refresh preserves it. The counter counts cards. Non-Session
+Reality/Objective/reconciliation controls remain owned by their existing flows.
+Row Registra, heading, card body and keyboard all mount the same
+ActivitySessionRecordingEditor as Inspector, outside the per-card lifetime.
+The editor and labels share the Timeline's selected/effective viewing zone;
+named-zone clocks use resolved instants, preserving DST fold choices.
+Optional placement details load when cards enter view and abort when obsolete.
+
+Quick Non svolta uses the existing atomic editor batch with no timing commands,
+one explicit target and a stable operation id. It confirms the canonical mark
+before invalidating/reloading; refusal or missing readback keeps the row and
+shows an error, and retry retains the id. Main cascade is unchanged and no
+Activity/Objective/Reality completion is inferred. In-flight duplicate actions
+are blocked. Superseded queue responses cannot resurrect resolved cards.
+The Python Session-review projection now admits untouched children immediately
+after a real main Stop before plan end; an open/paused main still suspends
+notices. Without a real Stop, all current Activity intervals must have ended.
+Legacy reason/purpose codes and response schema remain unchanged.
+
+Focused scratch evidence on the candidate based on `281123424`:
+- PASS 110 Web cases across rail, remote Inspector, recording editor, interval
+  rules and Timeline runtime; PASS 29 non-PostgreSQL projection/panel cases.
+- Before the change, 11 selected Web regressions FAIL on the original rail;
+  5 Backend cases FAIL on the original projection. Candidate sources restored
+  before the passing runs. No weakened refusal assertions or timeout increases.
+- PASS Web typecheck; changed Web Prettier; Ruff check/format on Backend paths;
+  new card/remote/runtime/E2E ESLint; naming/registry integrity.
+- The rail retains its existing chronology set-state-in-effect lint finding,
+  also reproduced on the original rail source; no complete ESLint PASS claimed.
+- Playwright discovery now includes seven real-stack journeys. The added review
+  journey proves grouping/search, row and card entry, cancellation without writes,
+  main-only recording preserving unresolved child, quick absence, canonical
+  facts/marks/queue readback and search-preserving refresh.
+- NOT_RUN updated real PostgreSQL integration, real-browser execution, manual
+  visual acceptance and the full repository gate. Previous owner acceptance
+  below remains on its original source. No migration, SQL capability, API schema,
+  generated-client change or catalog-count change; candidate head stays 195.
+
 ## 2026-12-12 — Owner acceptance of direct Registra on c444fe1bb
 
 Owner console transcript shared on 2026-12-12 records the fast-forward to

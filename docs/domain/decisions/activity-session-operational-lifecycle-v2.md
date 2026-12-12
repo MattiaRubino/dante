@@ -321,9 +321,9 @@ apply the destructive operations to real data until those checks pass.
 
 ## Review queue
 
-When every current Activity interval has ended, **Da verificare** projects "mai avviata" for the main Session and any named Sessions without a real attempt. Once the main Activity Session is started, these notices are **suspended while the main is open (running or paused)**. When the main is explicitly stopped, the main itself must **never** be called unstarted again, but each named Session that was never started enters Da verificare. A real main Stop triggers this review even if the Activity's current plan end is still in the future. An attempted named Session must never be called "mai avviata". This does not claim that any child happened or completed and does not change the accepted planning structure or execution facts.
+When every current Activity interval has ended, **Da verificare** projects "non registrata" for the main Session and any named Sessions without a real attempt. Once the main Activity Session is started, these notices are **suspended while the main is open (running or paused)**. When the main is explicitly stopped, the main itself must **never** be called unstarted again, but each named Session that was never started enters Da verificare. A real main Stop triggers this review even if the Activity's current plan end is still in the future. An attempted named Session must never be called "non registrata". This does not claim that any child happened or completed and does not change the accepted planning structure or execution facts.
 
-For an Activity with planned internal Sessions but **no main live capability**, unattempted named Sessions remain projected in Da verificare after the current Activity plan expires. Explicit resolution of unperformed Sessions is available through the recording editor described below; the direct Da verificare entry point remains a separate UI integration. A record-only Activity has no generic Play row and follows its separate Reality review policy. Time-derived visibility follows the current plan. These queue entries are not completion, failure, Actual, Outcome or Confirmation: recording, replanning or resolution are separate follow-up workflows. A saved explicit non-performance excludes its target from unresolved Session review; reopening that declaration and saving without timing makes it unresolved again only under the existing admission conditions. Neither opening the editor nor saving another target resolves it implicitly. Main non-performance resolves its named cascade; unrelated Objectives/results keep their own review rules.
+For an Activity with planned internal Sessions but **no main live capability**, unattempted named Sessions remain projected in Da verificare after the current Activity plan expires. Explicit resolution of unperformed Sessions is available through the recording editor described below; the direct Da verificare entry point now opens that same shared editor. A record-only Activity has no generic Play row and follows its separate Reality review policy. Time-derived visibility follows the current plan. These queue entries are not completion, failure, Actual, Outcome or Confirmation: recording, replanning or resolution are separate follow-up workflows. A saved explicit non-performance excludes its target from unresolved Session review; reopening that declaration and saving without timing makes it unresolved again only under the existing admission conditions. Neither opening the editor nor saving another target resolves it implicitly. Main non-performance resolves its named cascade; unrelated Objectives/results keep their own review rules.
 
 ## Esiti «Non svolta»
 
@@ -377,8 +377,10 @@ assenza viene dedotta dalle righe lasciate intatte. Eliminare una registrazione
 qui segue la stessa conferma e lo stesso comando immediato già disponibile in
 Modifica; Annulla dell’editor non annulla una cancellazione già confermata.
 
-Confine d’implementazione ancora aperto: il raggruppamento della coda in una card
-per Attività, le azioni rapide e l’ingresso diretto nell’editor restano lo step
-successivo. È approvato mostrare le secondarie non registrate dopo uno Stop reale
-della principale anche prima della fine del piano; la proiezione backend attuale
-attende ancora la fine del piano e va riallineata in quello step.
+La coda raggruppa le verifiche in una card per Attività e separa Sessioni non
+registrate da esiti Non svolta già registrati. Registra e il click sulla card
+aprono l’editor condiviso; Non svolta registra subito soltanto la destinazione
+esplicita secondo le regole canoniche, con cascata sulla principale e rilettura.
+Uno Stop reale rende le secondarie non registrate verificabili anche prima della
+fine del piano. Le altre verifiche di Reality, Objective e riconciliazione restano
+indipendenti. Nessuna lettura della coda crea Session, Actual o risultato.

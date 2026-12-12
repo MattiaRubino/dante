@@ -268,12 +268,21 @@ async def test_main_started_before_preview_exposes_all_children_and_preserves_ca
         after = await get_session_panel(context, request, Response())
         assert all(group.activity_ref != activity for group in after.groups)
 
-        # Stopping the once-started main must not revive unstarted child
-        # notices. It also must not silently start either child.
+        # A real main Stop makes only the untouched child reviewable now,
+        # before the future plan ends. It never silently starts that child.
         pending = await list_resolution_queue(request, context)
-        assert all(
-            not (item.subject_ref == activity and item.reason_code == "session_unstarted")
+        unresolved = [
+            item
             for item in pending.items
+            if item.subject_ref == activity and item.reason_code == "session_unstarted"
+        ]
+        assert len(unresolved) == 1
+        assert unresolved[0].planned_schedule_ref == group.rows[2].planned_schedule_ref
+        assert unresolved[0].effective_at == ended.ended_at
+        assert unresolved[0].session_ref is None
+        assert not any(
+            item.subject_ref == activity
+            for item in (await list_resolution_queue(request, _fake_context(outsider))).items
         )
 
         # The Activity and its two planned children were never deleted.
@@ -328,9 +337,9 @@ async def test_past_unstarted_review_pauses_on_main_play_and_returns_for_childre
             if item.subject_ref == activity and item.reason_code == "session_unstarted"
         ]
         assert {item.summary for item in pending} == {
-            "Sessione attività · mai avviata",
-            "Ripasso · mai avviata",
-            "Esercizi · mai avviata",
+            "Sessione attività · non registrata",
+            "Ripasso · non registrata",
+            "Esercizi · non registrata",
         }
         outsider = await list_resolution_queue(request, _fake_context(other))
         assert all(item.subject_ref != activity for item in outsider.items)
@@ -363,8 +372,8 @@ async def test_past_unstarted_review_pauses_on_main_play_and_returns_for_childre
             if item.subject_ref == activity and item.reason_code == "session_unstarted"
         ]
         assert {item.summary for item in remaining} == {
-            "Ripasso · mai avviata",
-            "Esercizi · mai avviata",
+            "Ripasso · non registrata",
+            "Esercizi · non registrata",
         }
         assert all(item.planned_schedule_ref is not None for item in remaining)
     finally:

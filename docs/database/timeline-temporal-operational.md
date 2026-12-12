@@ -1,3 +1,18 @@
+## 2026-12-12 — Grouped review UI and real-main-Stop admission projection
+
+The existing Python resolution-queue projection now admits unresolved named
+Sessions after an already-ended real main even before the accepted plan expires.
+An open/running/paused main still suppresses these notices. With no real Stop,
+all current Activity intervals must have ended. Saved non-performance remains
+excluded through the existing canonical mark read. Legacy reason/purpose codes
+and response shape remain unchanged; displayed wording is non registrata.
+Quick absence reuses the existing owner-scoped Session editor batch and reads
+the canonical marks before announcing success. No SQL routine, schema, ACL,
+migration or generated API shape changes: head stays 195 and topology remains
+`248|5|278|111|505|448|619`. Scratch non-PostgreSQL projection/panel tests PASS
+29/29; the updated early-Stop PostgreSQL regression is pending owner execution.
+Earlier revision-195 catalog evidence remains attached to its original source.
+
 ## 2026-12-12 — Candidate 195 focused owner PostgreSQL/catalog acceptance
 
 Owner log `Markdown incollato(20261212-090355).md`, source `4a1438063`:

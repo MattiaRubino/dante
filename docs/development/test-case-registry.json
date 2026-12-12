@@ -1793,8 +1793,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T07",
       "candidate_behavior": "session panel py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify owner-isolated real Session transitions, untimed child provenance, retirement and immediate review after early main Stop.",
+      "invariant": "Before-plan-end Stop exposes only untouched named Sessions, preserves recorded children and configuration, and never leaks another actor's review.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2433,8 +2433,8 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "T07",
       "candidate_behavior": "session panel py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify live Session availability separately from unresolved review, early main Stop, current placements and named execution provenance.",
+      "invariant": "Open main suspends review; a concluded main independently exposes only unrecorded children before plan end while placement and execution facts remain unchanged.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2812,8 +2812,8 @@
       "suite": "backend-unit",
       "contract_id": "T08",
       "candidate_behavior": "Current Activity plan and actual attempt projection for pending Sessions",
-      "purpose": "Check past-to-future-to-past visibility, named versus generic capture, historical attempts, and multiple intervals.",
-      "invariant": "An unstarted Session is reviewable only after every current Activity interval ends and only if its own attempt has never started.",
+      "purpose": "Verify unresolved Session admission after plan expiry or an actual main Stop, with open-main suppression and retained child identities.",
+      "invariant": "Real main Stop exposes only unrecorded children before a future plan end; no read creates execution or a non-performance declaration.",
       "status": "QUALIFIED"
     },
     {
@@ -3441,8 +3441,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "context rail chronology and work views",
-      "purpose": "Exercise the three labelled Home work tabs without the removed kicker, past card Inspector dispatch, history search across pages and placement refresh.",
-      "invariant": "The fixed search filters historical placed cards while accepted moves and refresh replace stale results.",
+      "purpose": "Verify one review card per Activity, title/Session search, shared-editor entry, explicit quick absence, retries, canonical confirmation, stale-response rejection and viewing-zone/DST parity.",
+      "invariant": "Unrecorded targets never imply absence; only confirmed explicit writes resolve rows, unrelated owner controls remain available and a card opens the same editor in the Timeline viewing zone.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -4389,8 +4389,8 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "remote activity inspector",
-      "purpose": "Verify authenticated Inspector mutations, CSRF, impact CAS, conflict messages and Timeline invalidation only after accepted writes.",
-      "invariant": "Recorded-child deletion conflicts explain the child-first prerequisite and never emit a successful Timeline invalidation.",
+      "purpose": "Verify authenticated Inspector mutations, CSRF, impact CAS, explicit quick non-performance with canonical readback, conflicts and success-only Timeline invalidation.",
+      "invariant": "Quick non-performance submits no timing commands, preserves its operation id and announces success only after the canonical target mark is read.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -5909,8 +5909,8 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Authenticated Inspector factual Session editing with original blank-row controls and guarded interval creation",
-      "purpose": "Exercise authenticated timing, direct child registration from the unregistered section, correction controls, explicit absence and child-first deletion with canonical readback.",
-      "invariant": "Registering an untouched child needs no main correction and preserves its read-only summary; confirmed child deletion unlocks main deletion and untouched rows never become implicitly absent.",
+      "purpose": "Exercise authenticated Inspector and grouped review entry into the shared editor, factual timing/correction, direct child recording, explicit quick absence and guarded deletion with canonical readback.",
+      "invariant": "One Activity review card exposes unresolved Sessions; opening/cancelling writes nothing, recording a main preserves unresolved children and quick absence resolves only its explicit target.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 5/5 across 1f03aa3 and d636055; revised original-control blank-row scenario NOT_RUN."
     },

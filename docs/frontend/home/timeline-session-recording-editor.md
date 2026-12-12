@@ -264,10 +264,13 @@ restano governati dalle proprie regole: salvare una registrazione non conferma
 implicitamente Obiettivi o altri risultati. Una riapertura salvata torna
 verificabile solo quando ricorrono le condizioni di ammissione esistenti.
 
-Il collegamento diretto dalle card di Da verificare a questo stesso editor,
-la ricerca e le card come Cronologia sono richieste successive ancora da collegare; non sono dichiarate implementate dal presente
-documento. Non esiste qui una seconda versione dell'editor o una conferma
-automatica del mancato svolgimento alla sola apertura.
+Le card raggruppate di Da verificare aprono ora questo stesso editor tramite
+Registra sulla riga, titolo o click sul resto della card, mantenendo il fuso
+della Timeline. Ricerca e aggiornamento sono descritti nel
+[riferimento del pannello](timeline-context-rail.md). Il comando rapido Non
+svolta della coda scrive subito l’esito con la stessa transazione e rilettura;
+le scelte dentro l’editor restano invece bozze fino a Salva. Nessuna scelta è
+dedotta dalla sola apertura e non esiste una seconda versione dell’editor.
 
 ## Verifica e fonti dell'implementazione
 

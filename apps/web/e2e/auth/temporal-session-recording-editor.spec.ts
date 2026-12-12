@@ -1021,3 +1021,106 @@ test('Inspector reopens a saved non-performed main and later records it without 
     await user.close().catch(() => {});
   }
 });
+
+test('Review groups unresolved Sessions, opens the shared editor from card and row, then records quick non-performance', async ({
+  browser,
+}, info) => {
+  test.setTimeout(120_000);
+  const user = await signedInPage(browser, info, 4);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-1);
+    const title = uniqueTitle('Da verificare raggruppato');
+    await openHome(page, date);
+    const composer = await openCreate(page, 'activity');
+    await configureCreate(composer, {
+      kind: 'activity',
+      title,
+      date,
+      clock: '09:00',
+      plannedSession: 'Lettura',
+    });
+    await composer
+      .getByRole('checkbox', { name: 'Sessione', exact: true })
+      .check();
+    const item = await submitCreate(page, composer, {
+      kind: 'activity',
+      title,
+      recurring: false,
+    });
+    await page.getByRole('tab', { name: 'Da verificare', exact: true }).click();
+    const search = page.getByRole('searchbox', {
+      name: 'Cerca in Da verificare',
+    });
+    await search.fill(title);
+    const card = page.getByRole('article', {
+      name: `Da verificare: ${title}`,
+      exact: true,
+    });
+    await expect(card).toHaveCount(1);
+    await expect(card.getByRole('listitem')).toHaveCount(2);
+    await expect(card.locator('.home-past-card__time')).toContainText('09:00');
+    await card
+      .getByRole('button', { name: 'Registra: Lettura', exact: true })
+      .click();
+    const editor = page.getByRole('dialog', {
+      name: 'Registrazioni delle Sessioni',
+      exact: true,
+    });
+    await expect(editor).toBeVisible();
+    await expect(editor.getByText(title, { exact: true })).toBeVisible();
+    await editor
+      .locator('footer')
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    await expect(editor).toBeHidden();
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
+      ),
+    ).toEqual([]);
+    await card.locator('.home-review-card__label').click();
+    await expect(editor).toBeVisible();
+    const main = editor.locator(
+      'section.timeline-session-editor__group.has-main',
+    );
+    await setClock(main, 1, 'Inizio', date, '09:00');
+    await setClock(main, 1, 'Fine', date, '09:30');
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(editor).toBeHidden();
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await expect(
+      card.getByRole('button', { name: 'Registra: Lettura', exact: true }),
+    ).toBeVisible();
+    await card
+      .getByRole('button', { name: 'Non svolta: Lettura', exact: true })
+      .click();
+    await expect(card).toHaveCount(0);
+    await expect(editor).toBeHidden();
+    const facts = (await serverRead(
+      page,
+      `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
+    )) as Array<{ planned_schedule_ref: string | null }>;
+    expect(facts).toHaveLength(1);
+    expect(facts[0]?.planned_schedule_ref).toBeNull();
+    const marks = (await serverRead(
+      page,
+      `/api/v1/temporal/activities/${item.sourceRef}/sessions/not-performed`,
+    )) as Array<{ planned_schedule_ref: string | null }>;
+    expect(marks).toHaveLength(1);
+    expect(marks[0]?.planned_schedule_ref).not.toBeNull();
+    const queue = (await serverRead(
+      page,
+      '/api/v1/temporal/resolution-queue',
+    )) as { items: Array<{ subject_ref: string }> };
+    expect(queue.items.some((row) => row.subject_ref === item.sourceRef)).toBe(
+      false,
+    );
+    await page.getByRole('button', { name: 'Aggiorna Da verificare' }).click();
+    await expect(search).toHaveValue(title);
+    await expect(card).toHaveCount(0);
+  } finally {
+    await user.close().catch(() => {});
+  }
+});

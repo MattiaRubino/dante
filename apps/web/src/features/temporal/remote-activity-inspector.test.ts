@@ -22,6 +22,80 @@ function json(value: unknown, status = 200) {
 }
 
 describe('remote Activity Inspector', () => {
+  it.each([null, ref])(
+    'records explicit non-performance with canonical confirmation, target=%s',
+    async (target) => {
+      const invalidated = vi.fn();
+      const unsubscribe = subscribeTemporalTimelineInvalidation(invalidated);
+      const fetchFn = vi.fn<typeof globalThis.fetch>((input, init) => {
+        if (input === '/api/v1/auth/session')
+          return Promise.resolve(
+            json({ authenticated: true, csrf_token: 'token' }),
+          );
+        if (init?.method === 'POST') {
+          expect(input).toBe(
+            `/api/v1/temporal/activities/${ref}/sessions/editor/batch`,
+          );
+          expect(new Headers(init.headers).get('X-Dante-CSRF')).toBe('token');
+          expect(JSON.parse(fetchRequestBody(init.body))).toEqual({
+            commands: [],
+            not_performed: [target],
+            reopen_not_performed: [],
+            outcome_operation_id: 'outcome:stable',
+          });
+          expect(invalidated).not.toHaveBeenCalled();
+          return Promise.resolve(json([], 201));
+        }
+        expect(input).toBe(
+          `/api/v1/temporal/activities/${ref}/sessions/not-performed`,
+        );
+        expect(invalidated).not.toHaveBeenCalled();
+        return Promise.resolve(
+          json([{ activity_ref: ref, planned_schedule_ref: target }]),
+        );
+      });
+      try {
+        await createRemoteActivityInspector(fetchFn).recordSessionNotPerformed(
+          ref,
+          target,
+          'outcome:stable',
+        );
+        expect(invalidated).toHaveBeenCalledOnce();
+      } finally {
+        unsubscribe();
+      }
+    },
+  );
+
+  it.each([409, 200])(
+    'does not announce success on an outcome refusal or missing readback, status=%s',
+    async (status) => {
+      const invalidated = vi.fn();
+      const unsubscribe = subscribeTemporalTimelineInvalidation(invalidated);
+      const fetchFn = vi.fn<typeof globalThis.fetch>((input, init) =>
+        Promise.resolve(
+          input === '/api/v1/auth/session'
+            ? json({ authenticated: true, csrf_token: 'token' })
+            : init?.method === 'POST' && status === 409
+              ? json({ code: 'temporal.session.editor_conflict' }, 409)
+              : json([]),
+        ),
+      );
+      try {
+        await expect(
+          createRemoteActivityInspector(fetchFn).recordSessionNotPerformed(
+            ref,
+            ref,
+            'stable',
+          ),
+        ).rejects.toThrow();
+        expect(invalidated).not.toHaveBeenCalled();
+      } finally {
+        unsubscribe();
+      }
+    },
+  );
+
   it('explains the recorded-child deletion veto without invalidating the Timeline', async () => {
     const invalidated = vi.fn();
     const unsubscribe = subscribeTemporalTimelineInvalidation(invalidated);

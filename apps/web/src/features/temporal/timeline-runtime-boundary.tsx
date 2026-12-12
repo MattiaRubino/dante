@@ -1,4 +1,9 @@
-import { Temporal, detectDeviceTimeZone, validateNamedTimeZone, type PlainDate } from '@dante/time';
+import {
+  Temporal,
+  detectDeviceTimeZone,
+  validateNamedTimeZone,
+  type PlainDate,
+} from '@dante/time';
 import {
   createContext,
   useCallback,
@@ -104,6 +109,10 @@ type TemporalTimelineRuntimeBoundaryProps = Readonly<{
 const TemporalTimelineRuntimeContext =
   createContext<TemporalTimelineRuntimeContextValue | null>(null);
 
+export function useOptionalTemporalTimelineRuntime(): TemporalTimelineRuntimeContextValue | null {
+  return useContext(TemporalTimelineRuntimeContext);
+}
+
 export function useTemporalTimelineRuntime(): TemporalTimelineRuntimeContextValue {
   const value = useContext(TemporalTimelineRuntimeContext);
   if (value === null) {
@@ -135,7 +144,11 @@ function resolveRuntimeState(
   viewZoneId: string | null,
 ): TemporalTimelineRuntimeState {
   if (testMode) {
-    return { status: 'ready', effectiveZoneId: viewZoneId ?? 'Etc/UTC', window: null };
+    return {
+      status: 'ready',
+      effectiveZoneId: viewZoneId ?? 'Etc/UTC',
+      window: null,
+    };
   }
   if (settledState?.attempt !== attempt) {
     // Refreshes of the same window keep the last accepted Timeline visible
@@ -155,13 +168,14 @@ function resolveRuntimeState(
   if (settledState.status === 'ready') {
     // A new view zone is visible synchronously from the already loaded
     // canonical instants. The authoritative read reconciles afterward.
-    const displayZone = viewZoneId ?? (
-      settledState.attempt.request.viewZoneId
+    const displayZone =
+      viewZoneId ??
+      (settledState.attempt.request.viewZoneId
         ? detectDeviceTimeZone()
-        : settledState.window.effectiveZoneId
-    );
+        : settledState.window.effectiveZoneId);
     const window = projectTimelineWindowInZone(
-      settledState.window, displayZone,
+      settledState.window,
+      displayZone,
     );
     return {
       status: 'ready',
@@ -244,9 +258,10 @@ export function TemporalTimelineRuntimeBoundary({
     setWindowSelection({ viewedDateIso, testMode, request });
   }
   const viewedRequest = useMemo<TemporalTimelineWindowRequest | null>(
-    () => request === null || viewZoneId === null
-      ? request
-      : { ...request, viewZoneId },
+    () =>
+      request === null || viewZoneId === null
+        ? request
+        : { ...request, viewZoneId },
     [request, viewZoneId],
   );
   const priorityRequest = useMemo(() => {
@@ -266,20 +281,28 @@ export function TemporalTimelineRuntimeBoundary({
   const [retryRevision, setRetryRevision] = useState(0);
   // A view-only zone switch must not run occurrence checkpoint/mutations.
   // Normal navigation, refresh and initial loading retain their checkpoints.
-  const [viewOnlyRequestKey, setViewOnlyRequestKey] = useState<string | null>(null);
-  const setViewZoneId = useCallback((zoneId: string | null) => {
-    const next = zoneId === null ? null : validateNamedTimeZone(zoneId);
-    saveTimelineViewZonePreference(next);
-    setViewOnlyRequestKey(
-      request === null ? null
-        : `${request.startDate}/${request.endDateExclusive}/${retryRevision}`,
-    );
-    setStoredViewZoneId(next);
-  }, [request, retryRevision]);
-  const readKey = request === null ? null
-    : `${request.startDate}/${request.endDateExclusive}/${retryRevision}`;
-  const viewOnly = viewOnlyRequestKey !== null &&
-    viewOnlyRequestKey === readKey;
+  const [viewOnlyRequestKey, setViewOnlyRequestKey] = useState<string | null>(
+    null,
+  );
+  const setViewZoneId = useCallback(
+    (zoneId: string | null) => {
+      const next = zoneId === null ? null : validateNamedTimeZone(zoneId);
+      saveTimelineViewZonePreference(next);
+      setViewOnlyRequestKey(
+        request === null
+          ? null
+          : `${request.startDate}/${request.endDateExclusive}/${retryRevision}`,
+      );
+      setStoredViewZoneId(next);
+    },
+    [request, retryRevision],
+  );
+  const readKey =
+    request === null
+      ? null
+      : `${request.startDate}/${request.endDateExclusive}/${retryRevision}`;
+  const viewOnly =
+    viewOnlyRequestKey !== null && viewOnlyRequestKey === readKey;
   const attempt = useMemo<TemporalTimelineReadAttempt | null>(
     () =>
       testMode || viewedRequest === null || priorityRequest === null
@@ -290,13 +313,23 @@ export function TemporalTimelineRuntimeBoundary({
             source,
             priorityOperationId:
               source.checkpointWindow === undefined || viewOnly
-                ? null : ids.operationId(),
+                ? null
+                : ids.operationId(),
             fullOperationId:
               source.checkpointWindow === undefined || viewOnly
-                ? null : ids.operationId(),
+                ? null
+                : ids.operationId(),
             retryRevision,
           }),
-    [ids, priorityRequest, viewedRequest, retryRevision, source, testMode, viewOnly],
+    [
+      ids,
+      priorityRequest,
+      viewedRequest,
+      retryRevision,
+      source,
+      testMode,
+      viewOnly,
+    ],
   );
   const [settledState, setSettledState] =
     useState<TemporalTimelineSettledState | null>(null);
@@ -313,8 +346,10 @@ export function TemporalTimelineRuntimeBoundary({
     // Timeline days before completing the full window, with a canonical read
     // after each stage. No browser-generated occurrence enters Timeline.
     let checkpointSettled = false;
-    if (attempt.source.checkpointWindow !== undefined &&
-        attempt.priorityOperationId !== null) {
+    if (
+      attempt.source.checkpointWindow !== undefined &&
+      attempt.priorityOperationId !== null
+    ) {
       void attempt.source.loadWindow(attempt.request, controller.signal).then(
         (window) => {
           if (active && !checkpointSettled) {

@@ -130,6 +130,48 @@ export function createRemoteActivityInspector(
     return session.csrf_token;
   }
   return {
+    async recordSessionNotPerformed(
+      ref: string,
+      plannedRef: string | null,
+      operationId: string,
+    ): Promise<void> {
+      const token = await csrf();
+      await checked(
+        await request(`${url(ref)}/sessions/editor/batch`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Dante-CSRF': token,
+          },
+          body: JSON.stringify({
+            commands: [],
+            not_performed: [plannedRef],
+            reopen_not_performed: [],
+            outcome_operation_id: operationId,
+          }),
+        }),
+      );
+      const marks = await checked(
+        await request(`${url(ref)}/sessions/not-performed`),
+      );
+      if (
+        !Array.isArray(marks) ||
+        !marks.some((value: unknown) => {
+          if (!value || typeof value !== 'object') return false;
+          const row = value as Record<string, unknown>;
+          return (
+            row.activity_ref === ref && row.planned_schedule_ref === plannedRef
+          );
+        })
+      )
+        throw new Error('Esito non confermato dalla rilettura. Riprova.');
+      invalidateTemporalPlanningRead();
+      invalidateTemporalTimelineRead();
+      if (typeof window !== 'undefined')
+        window.dispatchEvent(
+          new CustomEvent('dante:session-changed', { detail: ref }),
+        );
+    },
     async reopenSessionOutcome(
       ref: string,
       plannedRef: string | null,

@@ -21,10 +21,10 @@ L'icona di Cattura rapida apre e richiude il pannello; `Escape`, la X o un click
 | Vista | Cosa presenta oggi | Fonte e azione |
 | --- | --- | --- |
 | **Cronologia** | Card di Activity, Event e Occurrence materializzate con una collocazione accettata il cui termine è passato. È una vista del piano corrente nel passato, non un attestato di esecuzione o completamento. | Candidati da `GET /api/v1/temporal/home/chronology-candidates`; card dalla lettura canonica `GET /api/v1/temporal/timeline/window`. Click sulla card apre lo stesso Inspector della Timeline. |
-| **Da verificare** | Decisioni di riconciliazione, revisioni di Reality, revisioni di Objective e Sessioni mai avviate secondo le regole del relativo owner. | `GET /api/v1/temporal/resolution-queue`; usa i controlli dei rispettivi owner. La voce «mai avviata» è una domanda derivata dal piano, non una dichiarazione di mancata esecuzione. |
+| **Da verificare** | Una card per Attività con titolo, orari e Sessioni non registrate; conserva eventuali verifiche di Reality, Objective e riconciliazione dello stesso owner. | `GET /api/v1/temporal/resolution-queue`; Registra e click sulla card aprono l’editor condiviso. Non svolta registra subito l’esito esplicito, con rilettura. |
 | **Obiettivi** | Obiettivi privi di risultato confermato, raggruppati per Activity/Event/Occurrence; segnala anche un input provvisorio salvato. | `GET /api/v1/temporal/home/objective-work?limit=40`; espande gli stessi `ObjectiveControls` usati nell'Inspector. La bozza di input non equivale al risultato confermato. |
 
-Il vecchio endpoint `home/finished-work` descrive fatti di Session/Reality; non è la fonte della nuova Cronologia. Le viste **Da verificare** e **Obiettivi** conservano per ora i controlli già presenti. L'[editor raggruppato delle registrazioni](timeline-session-recording-editor.md) esiste nell'Inspector; il suo collegamento diretto dalle card Da verificare, insieme a ricerca e card uniformate a Cronologia, è ancora da implementare.
+Il vecchio endpoint `home/finished-work` descrive fatti di Session/Reality; non è la fonte della nuova Cronologia. Da verificare riusa l’[editor raggruppato delle registrazioni](timeline-session-recording-editor.md) dell’Inspector. Gli altri controlli di Reality, Objective e riconciliazione rimangono affidati ai rispettivi owner; il tab Obiettivi conserva il proprio flusso.
 
 La testata mostra «Attività e risultati» e il contatore, senza «DA DANTE A TE».
 I tre tab Cronologia / Da verificare / Obiettivi usano testo a 14 px e peso 600,
@@ -37,6 +37,43 @@ fixture, distinte dalla suite autenticata su PostgreSQL. Il backend sulla porta
 8000 non era attivo e le letture dati accessorie hanno prodotto ECONNREFUSED;
 non è evidenza di successo delle API coinvolte. I controlli di composizione,
 font, ingombro e assenza del kicker sono comunque passati.
+
+### Da verificare: ricerca, card e azioni rapide
+
+Le voci Activity della coda canonica sono raggruppate per `subject_ref`: una sola
+card, anche quando principale, secondarie e altre verifiche sono irrisolte insieme.
+Il contatore conta le card, non le singole Sessioni. Event e Occurrence mantengono
+i controlli dei rispettivi owner. Ricerca e aggiornamento hanno la stessa
+presentazione della Cronologia, restano fuori dallo scorrimento delle card e
+mantengono il testo durante il refresh. La ricerca locale, senza distinzione tra
+maiuscole/minuscole, confronta titolo e nomi delle Sessioni della coda corrente.
+
+La card mostra titolo, simbolo Activity e colore secondo la stessa regola della
+Timeline, poi gli intervalli accettati. Legge i dettagli canonici da `/children`
+quando entra in vista; per gli orari con fuso usa gli istanti risolti, comprese
+le scelte DST, nel fuso di visualizzazione della Timeline. Tutto il giorno
+mantiene le date civili e sottrae un giorno alla fine esclusiva. In assenza di
+dettagli leggibili mostra la data della verifica, senza inventare un orario.
+Le Sessioni intatte sono elencate sotto, con nome, Non svolta e Registra a destra.
+
+- Registra sulla riga, click sul titolo o in uno spazio della card aprono lo
+  stesso `ActivitySessionRecordingEditor` dell’Inspector, per l’intera Attività,
+  con lo stesso fuso. La card è apribile anche con Invio/Spazio da tastiera.
+  Non crea timing, scelte o un secondo editor specifico della coda.
+- **Non svolta è una scrittura immediata**, mediante il batch atomico già usato
+  dall’editor: nessun comando di timing, solo la destinazione scelta. Per la
+  principale valgono la cascata e i rifiuti canonici già esistenti. Non si apre
+  l’editor e non si registra il mancato svolgimento delle altre verifiche.
+- L’azione rapida attende la rilettura dell’esito; poi ricarica la coda. La card
+  resta se contiene altre Sessioni/verifiche irrisolte. Conflitto, rete o rilettura
+  incompleta mantengono la riga e mostrano l’errore. I doppi click sono bloccati
+  durante la scrittura; un retry conserva lo stesso identificativo dell’operazione.
+- L’editor resta montato indipendentemente dalla presenza della card. Annulla
+  mantiene le bozze non salvate fuori dal database e ripristina il focus; Salva
+  aggiorna coda e Timeline. Un esito salvato si corregge dall’editor condiviso.
+- Refresh, invalidazioni Timeline/Sessione, ritorno in primo piano e controllo
+  periodico aggiornano l’elenco. Le risposte di richieste superate sono ignorate:
+  non possono far ricomparire una card già risolta dalla lettura più recente.
 
 ### Cronologia: inclusione, ordine e ricerca
 
@@ -63,11 +100,12 @@ Il click sulla card Cronologia invia l'item canonico e il pulsante di origine al
 
 ### Sessioni mai avviate: regole mantenute e chiusura esplicita
 
-La comparsa continua a derivare dalla proiezione corrente: tutti gli intervalli
-Activity devono essere terminati; senza intervalli espliciti si usa l'envelope.
-Una principale aperta, anche in pausa, sospende queste segnalazioni. Dopo la sua
-conclusione restano candidabili solo le interne senza tentativi. Nessuna scadenza
-crea da sola un fatto di mancata esecuzione. Un esito Non svolta salvato esclude
-solo la relativa segnalazione session_unstarted; non chiude Objective o Reality.
-Il collegamento diretto e la conferma rapida dal pannello destro restano lavoro
-successivo alla registrazione degli esiti, come concordato nella discussione.
+Senza Stop reale della principale, tutti gli intervalli Activity devono essere
+terminati; senza intervalli espliciti si usa l’envelope. Una principale aperta,
+anche in pausa, sospende le segnalazioni. Dopo uno Stop reale già avvenuto le
+secondarie senza registrazione sono verificabili subito, anche senza piano o
+prima della sua fine. La principale effettivamente registrata non torna mai
+non registrata per uno spostamento. Le secondarie già eseguite sono escluse.
+Il codice storico session_unstarted identifica le righe non registrate; non è
+un esito Non svolta. Solo la dichiarazione esplicita salvata risolve quel target
+(e la cascata della principale); Objective e Reality restano indipendenti.

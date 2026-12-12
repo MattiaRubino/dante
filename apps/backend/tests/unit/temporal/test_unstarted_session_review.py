@@ -107,3 +107,24 @@ def test_every_current_interval_must_have_ended() -> None:
         ]
     )
     assert _unstarted_session_items([record], now, "UTC") == []
+
+
+def test_main_stop_exposes_only_unrecorded_children_before_future_plan_end() -> None:
+    now = datetime(2026, 10, 10, 12, tzinfo=UTC)
+    record = _owner(datetime(2026, 10, 11, 10, tzinfo=UTC))
+    record["historical_attempts"] = [{"planned_schedule_ref": None, "ended_at": None}]
+    assert _unstarted_session_items([record], now, "UTC") == []
+    stopped = datetime(2026, 10, 10, 11, tzinfo=UTC)
+    record["historical_attempts"][0]["ended_at"] = stopped.isoformat()
+    items = _unstarted_session_items([record], now, "UTC")
+    assert len(items) == 1
+    assert items[0].planned_schedule_ref == record["schedules"][1]["schedule_ref"]
+    assert items[0].effective_at == stopped
+    assert items[0].summary == "Ripasso · non registrata"
+    assert items[0].session_ref is None
+    # A recorded child disappears; a new open main suspends the notices again.
+    record["historical_attempts"].append({"planned_schedule_ref": items[0].planned_schedule_ref})
+    assert _unstarted_session_items([record], now, "UTC") == []
+    record["historical_attempts"].pop()
+    record["historical_attempts"].append({"planned_schedule_ref": None, "ended_at": None})
+    assert _unstarted_session_items([record], now, "UTC") == []

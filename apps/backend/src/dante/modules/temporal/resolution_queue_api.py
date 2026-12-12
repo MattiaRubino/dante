@@ -106,9 +106,9 @@ def _unstarted_session_items(
 
     Before the first main Play, expired plans need review. While a main
     Session is open (including pause), review is suspended. A real main
-    Stop never makes a future plan overdue; once an expired plan is reviewed,
-    only its never-started named children remain eligible because the main
-    itself was started.
+    Stop makes unresolved named children reviewable immediately, even before
+    the plan ends. Without a real main Stop the accepted plan must have ended.
+    No missing timing is converted into explicit non-performance.
     """
     zone = ZoneInfo(zone_id)
     result: list[ResolutionQueueItem] = []
@@ -133,9 +133,16 @@ def _unstarted_session_items(
             # Play/Pause is an open real Session. No "mai avviata" notices
             # while children can still be started under their active main.
             continue
-        if plan_ended_at is None:
+        stopped_at = [
+            datetime.fromisoformat(str(attempt["ended_at"]))
+            for attempt in main_attempts
+            if attempt.get("ended_at") is not None
+        ]
+        stopped_at = [value for value in stopped_at if value <= now]
+        last_main_stop = max(stopped_at) if main_enabled and stopped_at else None
+        effective_at = last_main_stop or plan_ended_at
+        if effective_at is None:
             continue
-        effective_at = plan_ended_at
         attempted = {
             UUID(str(attempt["planned_schedule_ref"]))
             if attempt["planned_schedule_ref"] is not None
@@ -159,7 +166,7 @@ def _unstarted_session_items(
                     subject_kind="activity",
                     subject_ref=UUID(str(owner["activity_ref"])),
                     title=str(owner["title"]),
-                    summary=f"{name} · mai avviata",
+                    summary=f"{name} · non registrata",
                     effective_at=effective_at,
                     reconciliation_ref=None,
                     outcome_ref=None,

@@ -18,6 +18,7 @@ import { TemporalKindMarker } from '../../../temporal-create/ui/temporal-kind-ma
 import { subscribeTemporalTimelineInvalidation } from '../../../temporal/timeline-invalidation';
 import {
   canonicalItemPresentationColor,
+  canonicalActivityPresentationColor,
   canonicalOrganizationGroups,
   useTimelineOrganization,
 } from '../timeline/timeline-organization';
@@ -37,6 +38,10 @@ import {
   type ResolutionQueue,
 } from './resolution-queue-data-source';
 import { REVIEW_QUEUE_INVALIDATED } from './review-events';
+import { ActivityReviewCard } from './activity-review-card';
+import { ActivitySessionRecordingEditor } from '../timeline/activity-session-recording-editor';
+import { detectDeviceTimeZone } from '@dante/time';
+import { useOptionalTemporalTimelineRuntime } from '../../../temporal/timeline-runtime-boundary';
 
 function resolutionItemKey(item: ResolutionItem): string {
   if (item.reasonCode === 'reconciliation_open')
@@ -48,6 +53,13 @@ function resolutionItemKey(item: ResolutionItem): string {
 
 export function ContextRail() {
   const { t } = useTranslation('common');
+  const runtime = useOptionalTemporalTimelineRuntime();
+  const reviewZone =
+    runtime?.viewZoneId ??
+    (runtime?.state.status === 'ready'
+      ? runtime.state.effectiveZoneId
+      : null) ??
+    detectDeviceTimeZone();
   const source = useMemo(() => createResolutionQueueSource(), []);
   const workSource = useMemo(() => createContextRailWorkSource(), []);
   const [tab, setTab] = useState<'finished' | 'review' | 'objectives'>(
@@ -115,17 +127,55 @@ export function ContextRail() {
   const [queue, setQueue] = useState<ResolutionQueue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [reviewQuery, setReviewQuery] = useState('');
+  const [reviewEditor, setReviewEditor] = useState<{
+    ref: string;
+    title: string;
+    opener: HTMLElement;
+  } | null>(null);
+  const reviewSearch = useRef<HTMLInputElement>(null);
+  const requestEpoch = useRef(0);
+  const reviewGroups = useMemo(() => {
+    const groups = new Map<string, ResolutionItem[]>();
+    for (const item of queue?.items ?? []) {
+      const key =
+        item.subjectKind === 'activity'
+          ? `activity:${item.subjectRef}`
+          : resolutionItemKey(item);
+      groups.set(key, [...(groups.get(key) ?? []), item]);
+    }
+    return [...groups.entries()].map(([key, items]) => ({ key, items }));
+  }, [queue]);
+  const visibleReviewGroups = reviewGroups.filter(({ items }) =>
+    items
+      .map((item) => `${item.title} ${item.summary}`)
+      .join(' ')
+      .toLocaleLowerCase('it-IT')
+      .includes(reviewQuery.trim().toLocaleLowerCase('it-IT')),
+  );
+  const openReviewEditor = (ref: string, title: string, opener: HTMLElement) =>
+    setReviewEditor({ ref, title, opener });
+  const closeReviewEditor = () => {
+    const opener = reviewEditor?.opener;
+    setReviewEditor(null);
+    requestAnimationFrame(() => {
+      if (opener?.isConnected) opener.focus();
+      else reviewSearch.current?.focus();
+    });
+  };
 
   const refresh = useCallback(
     (signal?: AbortSignal) => {
+      const epoch = ++requestEpoch.current;
       void source
         .list(signal)
         .then((next) => {
+          if (epoch !== requestEpoch.current || signal?.aborted) return;
           setQueue(next);
           setError(null);
         })
         .catch((reason: unknown) => {
-          if (signal?.aborted) return;
+          if (signal?.aborted || epoch !== requestEpoch.current) return;
           setError(
             reason instanceof Error
               ? reason.message
@@ -171,10 +221,11 @@ export function ContextRail() {
 
   useEffect(
     () =>
-      subscribeTemporalTimelineInvalidation(() =>
-        setPastRevision((value) => value + 1),
-      ),
-    [],
+      subscribeTemporalTimelineInvalidation(() => {
+        setPastRevision((value) => value + 1);
+        refresh();
+      }),
+    [refresh],
   );
 
   useEffect(() => {
@@ -304,6 +355,119 @@ export function ContextRail() {
       window.clearInterval(interval);
     };
   }, [refresh, refreshWork]);
+  function renderReviewItem(item: ResolutionItem, compact = false) {
+    const Tag = compact ? 'div' : 'article';
+
+    const itemKey = resolutionItemKey(item);
+    const isExpanded = expanded === itemKey;
+    const isReality = item.reasonCode === 'realization_review';
+    const isObjective = item.reasonCode === 'objective_review';
+    const isUnstarted = item.reasonCode === 'session_unstarted';
+    const label = isUnstarted
+      ? 'Sessione'
+      : isReality
+        ? 'Realtà'
+        : isObjective
+          ? 'Obiettivi'
+          : 'Decisione';
+    const description = isUnstarted
+      ? item.summary
+      : isReality
+        ? item.subjectKind === 'activity'
+          ? item.sessionRef
+            ? 'Sessione conclusa · registra cosa è successo.'
+            : 'Orario passato senza Sessione · verifica se è avvenuta.'
+          : 'Evento concluso · registra cosa è successo.'
+        : isObjective
+          ? 'Registra e valuta gli obiettivi.'
+          : 'Decisione aperta sul risultato registrato.';
+    return (
+      <Tag key={itemKey} className="home-resolution-card">
+        <div className="home-resolution-row">
+          <span className="home-resolution-status is-partial">{label}</span>
+          {!compact ? (
+            <time dateTime={item.effectiveAt}>
+              {formatDateWithCapitalizedMonth(
+                new Intl.DateTimeFormat('it-IT', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+                new Date(item.effectiveAt),
+              )}
+            </time>
+          ) : null}
+        </div>
+        {!compact ? <strong>{item.title}</strong> : null}
+        <p>{description}</p>
+        {isUnstarted ? null : isReality ? (
+          <>
+            {item.subjectKind === 'activity' && item.sessionRef === null ? (
+              <SessionSubjectControls
+                kind="activity"
+                subjectRef={item.subjectRef}
+                label={item.title}
+                allowLive={false}
+                allowManual
+                onRecorded={ownerRecorded}
+              />
+            ) : null}
+            <ActualRealizationControls
+              kind={item.subjectKind}
+              subjectRef={item.subjectRef}
+              showObjectives={false}
+              {...(item.sessionRef && item.sessionTimingMaterialStateRef
+                ? {
+                    sessionBasis: {
+                      sessionRef: item.sessionRef,
+                      sessionTimingMaterialStateRef:
+                        item.sessionTimingMaterialStateRef,
+                    },
+                  }
+                : {})}
+              onRecorded={ownerRecorded}
+              compactReview={item.sessionRef === null}
+            />
+          </>
+        ) : (
+          <>
+            <button
+              className="home-resolution-details"
+              type="button"
+              aria-expanded={isExpanded}
+              aria-label={`${isExpanded ? 'Chiudi' : isObjective ? 'Valuta obiettivi' : 'Apri decisione'}: ${item.title}`}
+              onClick={() =>
+                setExpanded((current) => (current === itemKey ? null : itemKey))
+              }
+            >
+              {isExpanded
+                ? 'Chiudi'
+                : isObjective
+                  ? 'Valuta obiettivi'
+                  : 'Apri decisione'}
+            </button>
+            {isExpanded && item.reasonCode === 'reconciliation_open' ? (
+              <ReconciliationControls
+                kind={item.subjectKind}
+                subjectRef={item.subjectRef}
+                initialPurposeCode={item.purposeCode}
+                onRecorded={ownerRecorded}
+              />
+            ) : null}
+            {isExpanded && item.reasonCode === 'objective_review' ? (
+              <ObjectiveControls
+                kind={item.subjectKind}
+                subjectRef={item.subjectRef}
+                onRecorded={refresh}
+              />
+            ) : null}
+          </>
+        )}
+      </Tag>
+    );
+  }
+
   return (
     <aside
       className="home-context-rail"
@@ -319,14 +483,16 @@ export function ContextRail() {
             className="home-resolution-count"
             aria-label={
               tab === 'review'
-                ? `${queue?.count ?? 0} elementi da verificare`
+                ? `${reviewGroups.length} elementi da verificare`
                 : tab === 'finished'
                   ? `${past?.length ?? 0} elementi caricati in Cronologia`
                   : `${objectives?.length ?? 0} Obiettivi da compilare`
             }
           >
             {tab === 'review'
-              ? (queue?.count ?? '…')
+              ? queue
+                ? reviewGroups.length
+                : '…'
               : tab === 'finished'
                 ? (past?.length ?? '…')
                 : (objectives?.length ?? '…')}
@@ -371,21 +537,46 @@ export function ContextRail() {
             </button>
           ))}
         </div>
-        {tab === 'finished' && (
+        {tab !== 'objectives' && (
           <div className="home-past-toolbar">
             <input
               type="search"
-              aria-label="Cerca nella Cronologia"
-              placeholder="Cerca nella Cronologia…"
-              value={pastInput}
-              onChange={(event) => setPastInput(event.target.value)}
+              aria-label={
+                tab === 'finished'
+                  ? 'Cerca nella Cronologia'
+                  : 'Cerca in Da verificare'
+              }
+              ref={tab === 'review' ? reviewSearch : undefined}
+              placeholder={
+                tab === 'finished'
+                  ? 'Cerca nella Cronologia…'
+                  : 'Cerca in Da verificare…'
+              }
+              value={tab === 'finished' ? pastInput : reviewQuery}
+              onChange={(event) =>
+                tab === 'finished'
+                  ? setPastInput(event.target.value)
+                  : setReviewQuery(event.target.value)
+              }
             />
             <button
               type="button"
-              aria-label="Aggiorna Cronologia"
-              title="Aggiorna Cronologia"
-              aria-busy={pastLoading}
-              onClick={() => setPastRevision((value) => value + 1)}
+              aria-label={
+                tab === 'finished'
+                  ? 'Aggiorna Cronologia'
+                  : 'Aggiorna Da verificare'
+              }
+              title={
+                tab === 'finished'
+                  ? 'Aggiorna Cronologia'
+                  : 'Aggiorna Da verificare'
+              }
+              aria-busy={tab === 'finished' ? pastLoading : queue === null}
+              onClick={() =>
+                tab === 'finished'
+                  ? setPastRevision((value) => value + 1)
+                  : refresh()
+              }
             >
               <svg
                 viewBox="0 0 24 24"
@@ -451,122 +642,33 @@ export function ContextRail() {
                   Niente da verificare per ora.
                 </p>
               ) : null}
-              {queue?.items.map((item) => {
-                const itemKey = resolutionItemKey(item);
-                const isExpanded = expanded === itemKey;
-                const isReality = item.reasonCode === 'realization_review';
-                const isObjective = item.reasonCode === 'objective_review';
-                const isUnstarted = item.reasonCode === 'session_unstarted';
-                const label = isUnstarted
-                  ? 'Sessione'
-                  : isReality
-                    ? 'Realtà'
-                    : isObjective
-                      ? 'Obiettivi'
-                      : 'Decisione';
-                const description = isUnstarted
-                  ? item.summary
-                  : isReality
-                    ? item.subjectKind === 'activity'
-                      ? item.sessionRef
-                        ? 'Sessione conclusa · registra cosa è successo.'
-                        : 'Orario passato senza Sessione · verifica se è avvenuta.'
-                      : 'Evento concluso · registra cosa è successo.'
-                    : isObjective
-                      ? 'Registra e valuta gli obiettivi.'
-                      : 'Decisione aperta sul risultato registrato.';
-                return (
-                  <article key={itemKey} className="home-resolution-card">
-                    <div className="home-resolution-row">
-                      <span className="home-resolution-status is-partial">
-                        {label}
-                      </span>
-                      <time dateTime={item.effectiveAt}>
-                        {formatDateWithCapitalizedMonth(
-                          new Intl.DateTimeFormat('it-IT', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }),
-                          new Date(item.effectiveAt),
-                        )}
-                      </time>
-                    </div>
-                    <strong>{item.title}</strong>
-                    <p>{description}</p>
-                    {isUnstarted ? null : isReality ? (
-                      <>
-                        {item.subjectKind === 'activity' &&
-                        item.sessionRef === null ? (
-                          <SessionSubjectControls
-                            kind="activity"
-                            subjectRef={item.subjectRef}
-                            label={item.title}
-                            allowLive={false}
-                            allowManual
-                            onRecorded={ownerRecorded}
-                          />
-                        ) : null}
-                        <ActualRealizationControls
-                          kind={item.subjectKind}
-                          subjectRef={item.subjectRef}
-                          showObjectives={false}
-                          {...(item.sessionRef &&
-                          item.sessionTimingMaterialStateRef
-                            ? {
-                                sessionBasis: {
-                                  sessionRef: item.sessionRef,
-                                  sessionTimingMaterialStateRef:
-                                    item.sessionTimingMaterialStateRef,
-                                },
-                              }
-                            : {})}
-                          onRecorded={ownerRecorded}
-                          compactReview={item.sessionRef === null}
-                        />
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          className="home-resolution-details"
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-label={`${isExpanded ? 'Chiudi' : isObjective ? 'Valuta obiettivi' : 'Apri decisione'}: ${item.title}`}
-                          onClick={() =>
-                            setExpanded((current) =>
-                              current === itemKey ? null : itemKey,
-                            )
-                          }
-                        >
-                          {isExpanded
-                            ? 'Chiudi'
-                            : isObjective
-                              ? 'Valuta obiettivi'
-                              : 'Apri decisione'}
-                        </button>
-                        {isExpanded &&
-                        item.reasonCode === 'reconciliation_open' ? (
-                          <ReconciliationControls
-                            kind={item.subjectKind}
-                            subjectRef={item.subjectRef}
-                            initialPurposeCode={item.purposeCode}
-                            onRecorded={ownerRecorded}
-                          />
-                        ) : null}
-                        {isExpanded &&
-                        item.reasonCode === 'objective_review' ? (
-                          <ObjectiveControls
-                            kind={item.subjectKind}
-                            subjectRef={item.subjectRef}
-                            onRecorded={refresh}
-                          />
-                        ) : null}
-                      </>
+              {queue && queue.count > 0 && visibleReviewGroups.length === 0 ? (
+                <p className="home-resolution-empty">
+                  Nessun elemento trovato.
+                </p>
+              ) : null}
+              {visibleReviewGroups.map(({ key, items }) =>
+                items[0]!.subjectKind === 'activity' ? (
+                  <ActivityReviewCard
+                    key={key}
+                    items={items}
+                    accent={canonicalActivityPresentationColor(
+                      items[0]!.subjectRef,
+                      areas,
+                      assignments,
                     )}
-                  </article>
-                );
-              })}
+                    timeZone={reviewZone}
+                    onOpen={openReviewEditor}
+                    onResolved={ownerRecorded}
+                  >
+                    {items
+                      .filter((item) => item.reasonCode !== 'session_unstarted')
+                      .map((item) => renderReviewItem(item, true))}
+                  </ActivityReviewCard>
+                ) : (
+                  items.map((item) => renderReviewItem(item))
+                ),
+              )}
             </>
           ) : tab === 'finished' ? (
             <>
@@ -688,6 +790,18 @@ export function ContextRail() {
         </div>
       </section>
       <div className="home-create-panel-host" data-home-context-create-host />
+      {reviewEditor ? (
+        <ActivitySessionRecordingEditor
+          activityRef={reviewEditor.ref}
+          activityTitle={reviewEditor.title}
+          timeZone={reviewZone}
+          onClose={closeReviewEditor}
+          onSaved={() => {
+            closeReviewEditor();
+            ownerRecorded();
+          }}
+        />
+      ) : null}
     </aside>
   );
 }
