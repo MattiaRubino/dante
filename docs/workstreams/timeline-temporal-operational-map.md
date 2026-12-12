@@ -1,3 +1,27 @@
+## 2026-12-12 — Direct Registra action for unregistered children
+
+Owner-requested addition: every Sessioni non registrate row offers Registra
+beside Non svolta, including when a real main is already saved. It reuses the
+existing assignChild-to-first-parent path already used by reopened named
+outcomes; it does not enter main/sibling correction. Other parent intervals
+remain available through the existing per-parent add/resume menu. The main
+stays read-only, child timing is provisional until Save and removing that
+draft returns the row to the lower section. With an open live main and no
+editable retroactive parent, the direct action is disabled. No API, persistence,
+migration, timing constraints or inherited-absence behavior changes.
+
+Focused scratch evidence on the candidate based on `cbddebcd3`:
+- Four new component regressions FAIL on the original source (saved main with
+  existing sibling, two saved main intervals, draft main, open live main).
+- PASS 65/65 Vitest cases across recording editor (56) and interval rules (9).
+- PASS Web typecheck, product/E2E ESLint, changed Web Prettier, naming/registry.
+- Existing six-journey Playwright inventory retained; the saved-absence reopen
+  journey now also registers an untouched child directly, asserts unchanged
+  read-only main summary, saves, checks canonical facts and removes the child
+  before continuing the existing explicit-absence/deletion checks.
+- NOT_RUN updated real-stack browser execution, manual visual review and full
+  repository gate. Prior owner 6/6 PASS below remains on `4a1438063`.
+
 ## 2026-12-12 — Owner PostgreSQL/catalog and six-journey acceptance on 4a1438063
 
 Owner log `Markdown incollato(20261212-090355).md` records a fast-forward to

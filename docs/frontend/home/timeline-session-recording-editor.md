@@ -55,8 +55,18 @@ Il pannello distingue tre parti, senza dedurre il mancato svolgimento dall’ass
 | Parte | Contenuto e azioni |
 | --- | --- |
 | Registrazioni | Principale e secondarie con timing salvato o in bozza, negli stessi intervalli padre. |
-| **Sessioni non registrate** | Secondarie senza timing, bozza o esito esplicito, in una sezione con bordo ambra. Con principale si assegnano tramite + Registra sessione nell’intervallo desiderato; ogni riga offre Non svolta. Senza principale le righe hanno Registra / Non svolta. |
+| **Sessioni non registrate** | Secondarie senza timing, bozza o esito esplicito, in una sezione con bordo ambra. Ogni riga offre Registra / Non svolta. Registra apre la secondaria nel primo intervallo della principale; + Registra sessione resta disponibile nell’intervallo desiderato. Senza principale le righe hanno Registra / Non svolta. |
 | **Sessioni non svolte** | Solo scelte Non svolta esplicite, provvisorie o già salvate, comprese le secondarie della cascata principale. Annulla ritira la scelta locale; Correggi riapre quella salvata. |
+
+«Registra» nella sezione inferiore riusa l’assegnazione già presente: apre la
+secondaria nel primo intervallo attivo della principale, senza passare da
+Correggi sulla principale o su altre secondarie. Con più intervalli, gli altri
+rimangono accessibili tramite + Registra sessione / Riprendi. La principale
+salvata rimane in sola lettura e conserva la propria registrazione.
+Il nuovo timing resta una bozza fino a Salva registrazioni; rimuovere la bozza
+riporta la secondaria fra le non registrate. Se la principale è ancora live
+e non espone intervalli retroattivi modificabili, Registra resta disabilitato:
+i controlli live e i vincoli di registrazione non cambiano.
 
 Le sezioni inferiori sono uniche sotto l’intero gruppo e si nascondono se vuote.
 Con principale ancora nella scelta iniziale le secondarie da configurare si

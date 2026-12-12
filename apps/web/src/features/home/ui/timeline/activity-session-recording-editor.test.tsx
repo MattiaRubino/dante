@@ -94,6 +94,7 @@ function outcomeFixture({
   conflict = false,
   stale = false,
   extra = false,
+  splitMain = false,
   childRecording = '',
 }: {
   main?: boolean;
@@ -103,6 +104,7 @@ function outcomeFixture({
   conflict?: boolean;
   stale?: boolean;
   extra?: boolean;
+  splitMain?: boolean;
   childRecording?: '' | 'open' | 'ended' | 'absent';
 } = {}) {
   const model = {
@@ -116,7 +118,14 @@ function outcomeFixture({
             ended_at: open
               ? null
               : new Date(Date.now() - 1_800_000).toISOString(),
-            pause_ranges: [],
+            pause_ranges: splitMain
+              ? [
+                  {
+                    started_at: new Date(Date.now() - 3_000_000).toISOString(),
+                    ended_at: new Date(Date.now() - 2_400_000).toISOString(),
+                  },
+                ]
+              : [],
           },
         ] as FixtureRecord[])
       : [],
@@ -139,7 +148,7 @@ function outcomeFixture({
   if (childRecording === 'absent') model.marks = [NAMED];
   else if (childRecording)
     model.records.push({
-      session_ref: MAIN,
+      session_ref: '019b0000-0000-7000-8000-000000000099',
       planned_schedule_ref: NAMED,
       timing_material_state_ref: ACTIVITY,
       started_at: new Date(Date.now() - 3_000_000).toISOString(),
@@ -2407,6 +2416,120 @@ describe('Activity Session recording editor', () => {
     expect(model.writes[0]?.commands).toHaveLength(1);
     expect(model.writes[0]?.not_performed).toEqual([]);
     expect(model.marks).toEqual([]);
+  });
+
+  it.each([false, true])(
+    'registers an untouched child directly under an unchanged saved main, splitMain=%s',
+    async (splitMain) => {
+      const model = outcomeFixture({
+        recorded: true,
+        extra: true,
+        splitMain,
+        childRecording: splitMain ? '' : 'ended',
+      });
+      const before = structuredClone(model.records);
+      const missing = await screen.findByRole('region', {
+        name: 'Sessioni non registrate',
+      });
+      const choice = within(missing)
+        .getByRole('heading', { name: 'Seconda' })
+        .closest('article')!;
+      expect(
+        within(choice).getByRole('button', { name: 'Non svolta' }),
+      ).toBeTruthy();
+      fireEvent.click(within(choice).getByRole('button', { name: 'Registra' }));
+      const main = screen
+        .getByText('Sessione attività')
+        .closest('section.has-main')!;
+      const parents = main.querySelectorAll<HTMLElement>(
+        ':scope > .timeline-session-editor__parent-interval',
+      );
+      expect(parents).toHaveLength(splitMain ? 2 : 1);
+      const child = within(parents[0]!)
+        .getByRole('heading', { name: 'Seconda' })
+        .closest('article')!;
+      expect(
+        within(child).getByRole('textbox', {
+          name: 'Intervallo 1 · Inizio: ore',
+        }),
+      ).toHaveProperty('value', before[0]!.started_at.slice(11, 13));
+      const end = splitMain
+        ? before[0]!.pause_ranges[0]!.started_at
+        : before[0]!.ended_at!;
+      expect(
+        within(child).getByRole('textbox', {
+          name: 'Intervallo 1 · Fine: minuti',
+        }),
+      ).toHaveProperty('value', end.slice(14, 16));
+      for (const parent of parents) {
+        // The parent stays in its saved summary; only the chosen child opens.
+        expect(
+          parent.querySelector(
+            ':scope > .timeline-session-editor__interval-block input',
+          ),
+        ).toBeNull();
+      }
+      if (splitMain)
+        expect(
+          within(parents[1]!).queryByRole('heading', { name: 'Seconda' }),
+        ).toBeNull();
+      expect(model.records).toEqual(before);
+      expect(model.writes).toEqual([]);
+      fireEvent.click(
+        within(child).getByRole('button', {
+          name: 'Rimuovi Seconda da intervallo 1',
+        }),
+      );
+      const restored = screen.getByRole('region', {
+        name: 'Sessioni non registrate',
+      });
+      const restoredChoice = within(restored)
+        .getByRole('heading', { name: 'Seconda' })
+        .closest('article')!;
+      expect(
+        within(restoredChoice).getByRole('button', { name: 'Registra' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Salva registrazioni' }),
+      ).toBeNull();
+      expect(model.records).toEqual(before);
+    },
+  );
+
+  it('registers a child from the unregistered section while its main is still a draft', async () => {
+    const model = outcomeFixture();
+    fireEvent.click(await screen.findByRole('button', { name: 'Registra' }));
+    const missing = screen.getByRole('region', {
+      name: 'Sessioni non registrate',
+    });
+    fireEvent.click(within(missing).getByRole('button', { name: 'Registra' }));
+    expect(
+      screen.queryByRole('region', { name: 'Sessioni non registrate' }),
+    ).toBeNull();
+    const child = screen
+      .getByRole('heading', { name: 'Focus' })
+      .closest('article')!;
+    expect(
+      within(child).getByRole('textbox', {
+        name: 'Intervallo 1 · Inizio: minuti',
+      }),
+    ).toBeTruthy();
+    expect(model.writes).toEqual([]);
+    expect(model.marks).toEqual([]);
+  });
+
+  it('keeps retroactive child registration disabled while the main is live', async () => {
+    const model = outcomeFixture({ recorded: true, open: true });
+    const missing = await screen.findByRole('region', {
+      name: 'Sessioni non registrate',
+    });
+    const record = within(missing).getByRole('button', { name: 'Registra' });
+    expect(record).toHaveProperty('disabled', true);
+    fireEvent.click(record);
+    expect(
+      screen.queryByRole('button', { name: 'Salva registrazioni' }),
+    ).toBeNull();
+    expect(model.writes).toEqual([]);
   });
 
   it('moves an explicitly absent child out of unregistered and excludes it from the interval menu until cancelled', async () => {

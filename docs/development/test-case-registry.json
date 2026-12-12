@@ -5889,8 +5889,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify future-specific boundary warnings, adjacent correction/deletion actions, child-first main deletion and explicit unregistered/absent partition.",
-      "invariant": "Future times show the current-time limit; real main deletion is blocked by saved real or absent children; untouched children remain unresolved.",
+      "purpose": "Verify future-specific warnings, direct Registra for unregistered children, adjacent correction/deletion actions and guarded explicit outcome partition.",
+      "invariant": "Direct child registration preserves the saved main and sibling facts, remains provisional until Save and uses the existing first-parent assignment; a live main without editable intervals refuses retroactive registration.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
     },
@@ -5909,8 +5909,8 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Authenticated Inspector factual Session editing with original blank-row controls and guarded interval creation",
-      "purpose": "Exercise authenticated timing, correction controls, explicit absence, child-first main deletion and canonical PostgreSQL readback.",
-      "invariant": "Main deletion stays blocked while saved children remain and unlocks after confirmed child deletion; correction/deletion actions remain adjacent.",
+      "purpose": "Exercise authenticated timing, direct child registration from the unregistered section, correction controls, explicit absence and child-first deletion with canonical readback.",
+      "invariant": "Registering an untouched child needs no main correction and preserves its read-only summary; confirmed child deletion unlocks main deletion and untouched rows never become implicitly absent.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 5/5 across 1f03aa3 and d636055; revised original-control blank-row scenario NOT_RUN."
     },

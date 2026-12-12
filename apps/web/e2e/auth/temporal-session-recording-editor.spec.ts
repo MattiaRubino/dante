@@ -901,6 +901,59 @@ test('Inspector reopens a saved non-performed main and later records it without 
     await expect(
       editor.getByRole('region', { name: 'Sessioni non svolte' }),
     ).toHaveCount(0);
+    // The lower row opens child timing without correcting the saved main.
+    const savedMainSummary = await main
+      .locator(
+        ':scope > .timeline-session-editor__parent-interval > .timeline-session-editor__interval-block .timeline-session-editor__recorded-copy',
+      )
+      .textContent();
+    await missing
+      .getByRole('button', { name: 'Registra', exact: true })
+      .click();
+    const directChild = main.locator('article.is-child');
+    await expect(
+      directChild.getByRole('heading', { name: 'Lettura', exact: true }),
+    ).toBeVisible();
+    await expect(
+      directChild.getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' }),
+    ).toHaveValue('09');
+    await expect(
+      main.locator(
+        ':scope > .timeline-session-editor__parent-interval > .timeline-session-editor__interval-block input',
+      ),
+    ).toHaveCount(0);
+    await expect(
+      main.locator(
+        ':scope > .timeline-session-editor__parent-interval > .timeline-session-editor__interval-block .timeline-session-editor__recorded-copy',
+      ),
+    ).toHaveText(savedMainSummary!);
+    await expect(missing).toHaveCount(0);
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(editor).toBeHidden();
+    const afterDirectRegistration = (await serverRead(
+      page,
+      `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
+    )) as Array<{ session_ref: string; planned_schedule_ref: string | null }>;
+    expect(afterDirectRegistration).toHaveLength(2);
+    expect(
+      afterDirectRegistration.filter(
+        (row) => row.planned_schedule_ref !== null,
+      ),
+    ).toHaveLength(1);
+    expect(await serverRead(page, outcomePath)).toEqual([]);
+    editor = await openEditor();
+    await editor
+      .locator('article.is-child')
+      .getByRole('button', { name: 'Elimina registrazione', exact: true })
+      .click();
+    const directDelete = page.getByRole('alertdialog', {
+      name: 'Eliminare la registrazione?',
+    });
+    await directDelete
+      .getByRole('button', { name: 'Sì, elimina', exact: true })
+      .click();
+    await expect(directDelete).toBeHidden();
+    await expect(missing).toBeVisible();
     await missing
       .getByRole('button', { name: 'Non svolta', exact: true })
       .click();

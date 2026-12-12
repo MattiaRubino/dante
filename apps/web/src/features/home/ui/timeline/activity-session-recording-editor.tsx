@@ -1211,20 +1211,21 @@ export function ActivitySessionRecordingEditor({
           </div>
           {!marked && (
             <div className="timeline-session-editor__choices">
-              {!mainEnabled ||
-              row.plannedRef === null ||
-              reopened.includes(row.plannedRef) ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    mainEnabled && row.plannedRef !== null
-                      ? assignChild(row, 0)
-                      : changeDraft(row, draftFrom(null, timeZone))
-                  }
-                >
-                  Registra
-                </button>
-              ) : null}
+              <button
+                type="button"
+                disabled={
+                  mainEnabled &&
+                  row.plannedRef !== null &&
+                  !mainCanAcceptChildren
+                }
+                onClick={() =>
+                  mainEnabled && row.plannedRef !== null
+                    ? assignChild(row, 0)
+                    : changeDraft(row, draftFrom(null, timeZone))
+                }
+              >
+                Registra
+              </button>
               <button
                 type="button"
                 onClick={() => chooseNotPerformed(row)}
