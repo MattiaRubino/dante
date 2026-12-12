@@ -2,13 +2,25 @@
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
 
-Rilancio più recente dopo il fix account: **6 PASS / 1 FAIL in 1,4 min**
+Verifica mirata più recente dell’owner su `87ed46e8f` (12 dicembre 2026):
+**1/1 E2E Chromium PASS in 23,6 s**, un worker e PostgreSQL temporaneo 18.6,
+con filtro `Review groups unresolved Sessions`. Passano il caricamento
+dell’orario pianificato, il raggruppamento, l’apertura dell’editor da riga e card,
+Annulla senza scritture, registrazione della principale, Non svolta rapido della
+secondaria e riletture canoniche. Build e budget dei bundle PASS.
+La prova risolve il precedente errore sull’orario. Le altre sei prove passate
+nel giro precedente restano evidenze separate: non è un nuovo 7/7 sullo stesso
+sorgente, né accettazione visiva manuale o gate completo.
+
+Evidenze precedenti, conservate sui rispettivi sorgenti:
+
+Rilancio precedente dopo il fix account: **6 PASS / 1 FAIL in 1,4 min**
 (`Markdown incollato(20261212-101647).md`). Il nuovo percorso Da verificare
 supera il login e si ferma sul caricamento dell’orario della card, prima di
 aprire questo editor. La candidata avvia subito la lettura del piano, senza
-attendere IntersectionObserver; la verifica browser mirata resta da ripetere.
+attendere IntersectionObserver; la verifica browser mirata restava da ripetere (ora passata, come indicato sopra).
 
-Evidenza più recente, `5d1ae086d` (12 dicembre 2026):
+Evidenza precedente, `5d1ae086d` (12 dicembre 2026):
 regressioni PostgreSQL Session Panel/Home workspace completate senza errori;
 **6/7 E2E passati in 1,5 min**. Il settimo, nuovo percorso Da verificare,
 riceve 429 durante il login e non raggiunge le verifiche funzionali.
@@ -16,7 +28,7 @@ Fonte: `Markdown incollato(20261212-100407).md`. I sette test usano ora
 account predisposti distinti; il nuovo giro browser è ancora da eseguire.
 Le evidenze precedenti sotto restano riferite ai propri sorgenti.
 
-Verifica più recente dell’owner, 12 dicembre 2026 su `c444fe1bb`:
+Verifica precedente dell’owner, 12 dicembre 2026 su `c444fe1bb`:
 **6/6 E2E Chromium PASS in 1,5 min**, un worker e PostgreSQL temporaneo 18.6.
 Il percorso aggiornato verifica anche Registra dalla sezione Sessioni non
 registrate, principale salvata invariata, salvataggio e rilettura della

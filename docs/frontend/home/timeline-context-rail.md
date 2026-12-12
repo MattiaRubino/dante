@@ -2,6 +2,18 @@
 
 **Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (12 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
 
+Verifica mirata più recente dell’owner su `87ed46e8f` (12 dicembre 2026):
+**1/1 E2E Chromium PASS in 23,6 s**, un worker e PostgreSQL temporaneo 18.6,
+con filtro `Review groups unresolved Sessions`. Passano il caricamento
+dell’orario pianificato, il raggruppamento, l’apertura dell’editor da riga e card,
+Annulla senza scritture, registrazione della principale, Non svolta rapido della
+secondaria e riletture canoniche. Build e budget dei bundle PASS.
+La prova risolve il precedente errore sull’orario. Le altre sei prove passate
+nel giro precedente restano evidenze separate: non è un nuovo 7/7 sullo stesso
+sorgente, né accettazione visiva manuale o gate completo.
+
+Evidenze precedenti, conservate sui rispettivi sorgenti:
+
 Verifica mirata dell’owner del 12 dicembre su `5d1ae086d`, log
 `Markdown incollato(20261212-100407).md`: regressioni PostgreSQL Session Panel
 e Home workspace completate senza errori, con exit zero; Chromium **6 PASS /
@@ -15,8 +27,8 @@ Rilancio dopo l’isolamento degli account, fonte
 `Markdown incollato(20261212-101647).md`: **6 PASS / 1 FAIL in 1,4 min**.
 L’accesso riesce; la nuova prova raggiunge la card ma resta sulla data provvisoria
 invece dell’orario pianificato. La candidata rimuove l’attesa di visibilità dal
-caricamento dei dettagli; il nuovo caso di componente passa, mentre il rilancio
-browser mirato rimane da eseguire. Il controllo E2E sull’orario è conservato.
+caricamento dei dettagli; il nuovo caso di componente passava, mentre il rilancio
+browser mirato restava da eseguire (esito corrente sopra). Il controllo E2E sull’orario è conservato.
 
 Questo documento descrive le superfici attualmente implementate. Le regole di Schedule, Session, Actual, Outcome e Objective restano nei rispettivi documenti di dominio; un pannello Home non crea una nuova verità su ciò che è accaduto.
 

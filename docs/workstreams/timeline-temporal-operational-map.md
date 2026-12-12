@@ -1,3 +1,24 @@
+## 2026-12-12 — Owner focused grouped-review journey PASS on 87ed46e8f
+
+Owner terminal transcript shows the fast-forward to `87ed46e8f`, then the
+recording-editor suite filtered by `Review groups unresolved Sessions`:
+**1/1 PASS in 23.6 s**, Chromium one worker, disposable PostgreSQL 18.6 and
+loopback SMTP capture. Production build (516 ms) and entry/Faro bundle budget
+checks PASS. The supplied console output is the evidence; no trace was required.
+
+The complete new journey now passes: one Activity card with two unresolved
+Sessions, accepted planned-time label, shared-editor entry from row and card,
+Cancel without writes, main-only timing preserving unresolved child, quick
+explicit child non-performance, canonical facts/marks/queue readback and
+refresh retaining the search. It resolves the reported planned-time failure;
+the preceding account-isolation correction also reaches successful sign-in.
+
+This is the focused review journey on `87ed46e8f`. Preserve the other six
+passes from the prior run separately; no seven-journey same-SHA or full repository
+gate PASS is claimed. Prior PostgreSQL Session Panel/Home workspace proof
+remains on `5d1ae086d`. Manual visual acceptance remains separate.
+This update changes documentation only.
+
 ## 2026-12-12 — Load review placement independently of viewport observation
 
 Owner rerun after the account-isolation correction, log
