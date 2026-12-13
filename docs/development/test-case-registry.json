@@ -607,7 +607,7 @@
       "purpose": "Verify the absolute-window objects, owners, triggers and runtime ACL at the explicitly pinned current migration head.",
       "invariant": "Current-head reconciliation retains exact self-scoped capability security without changing historical schema stages.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/database/test_account_application_context.py",
@@ -727,7 +727,7 @@
       "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head and its forward-only downgrade refusal.",
       "invariant": "Accepted historical rows survive forward convergence and a refused downgrade leaves the current revision intact.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/database/test_movement_policy_catalog_acl.py",
@@ -827,7 +827,7 @@
       "purpose": "Compare the exact historical CP6-M04 schema to current Dictionary through proven later-column/nullability projections, retaining recurrence persistence and reversible-stage checks.",
       "invariant": "Only explicitly named post-stage additions are projected out; missing or changed historical columns, constraints and lifecycle invariants still fail.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/database/test_recurrence_reminder_catalog.py",
@@ -837,7 +837,7 @@
       "purpose": "Reconcile recurrence/reminder objects with the current Dictionary and explicitly pinned migration head, retaining owner capability objects.",
       "invariant": "Current-head reminder capabilities remain visible and no stale revision is mislabeled as live catalog proof.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/database/test_runtime_database_acl.py",
@@ -867,7 +867,7 @@
       "purpose": "Verify CP6-M03 persistence and exact historical Dictionary reconciliation while explicitly separating revision-187 end-zone additions.",
       "invariant": "The historical columns and checks match exactly after proving and removing only the one known later column and check; current-head full reconciliation remains independent.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/database/test_scoped_material_state_controls.py",
@@ -887,7 +887,7 @@
       "purpose": "Verify Session substrate columns, typed subject edge and bounded capabilities at the current pinned migration head.",
       "invariant": "Session identity and its owner-scoped timing/capability boundaries survive subsequent forward migrations.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/database/test_shared_schedule_migration.py",
@@ -907,7 +907,7 @@
       "purpose": "Verify exact historical Temporal Constraint stage topology, current repository head and owner-only trigger/routine ACL.",
       "invariant": "Historical stage counts remain fixed while the distinct current repository revision advances explicitly.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/database/test_transactions.py",
@@ -1337,7 +1337,7 @@
       "purpose": "Verify selected-instance and future-series Objective changes preserve protected exceptions and five-year propagation within explicitly dated recurrence fixtures.",
       "invariant": "Local Objective results/definitions do not leak across instances; five-year generation does not assume unapproved renewal of a Mai series beyond 730 occurrences.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_objective_verification.py",
@@ -1596,7 +1596,7 @@
       "purpose": "Verify untimed named Session configuration and two-day all-day Activity materialization across five years on a dated series.",
       "invariant": "Generated named parts remain unplaced, all-day envelopes preserve civil date bounds, and the fixture does not bypass the separate 730-occurrence Mai authorization.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_resolution_reality_objectives.py",
@@ -3465,7 +3465,7 @@
       "purpose": "Verify sibling Timeline/Context Rail geometry and the two distinct rail children: result workspace and Create host.",
       "invariant": "Create stays inside its dedicated rail host and closes untouched drafts without adding another stacked section.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444, 2026-12-13: both Home Create layout cases PASS within Web's 1576 PASS / 1 unrelated FAIL. Current rail section/Create-host ownership correction accepted; existing qualification retained."
     },
     {
       "path": "apps/web/src/features/home/ui/home-page.test.tsx",
@@ -3803,7 +3803,7 @@
       "purpose": "Verify canonical Schedule form rendering, compact all-day geometry and in-place overflow expansion/collapse, coarse precision and preserved zoned source coordinates.",
       "invariant": "All-day height follows the accepted 150/192px shape; selected Inspector identity is retained; coarse cards invent no clock geometry and keep profile in the accessible name.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
+      "audit_note": "Owner 0b1fc1444: Web 1576 PASS / 1 FAIL (23.65s). This file's only remaining failure expects two Inspector callback arguments while the current callback passes optional pointer position as argument three. Candidate asserts exact selected item/opener and undefined position for non-pointer activation, plus actual coordinates for pointer activation; preserves overflow expansion/collapse checks. Corrected runtime execution NOT_RUN, reserved for owner; no Backend rerun needed."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/timeline-schedule-revision.test.tsx",

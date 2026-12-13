@@ -1,3 +1,32 @@
+## 2026-12-13 — Entire Backend passes; one Web callback expectation remains
+
+Owner **0b1fc1444**, `Markdown incollato(20261213-162615).md`: ff-only update
+succeeded; 546 filename and 548/548 registry/integrity checks PASS. Entire
+Backend, including real PostgreSQL, **1267/1267 PASS in 1193.25 s (19:53)**.
+All 15 prior Backend failures are resolved: current head/catalog assertions,
+historical M03/M04 shape projection, forward-only refusal and dated five-year
+fixtures pass. This is now real execution evidence, not the previous candidate
+diagnosis. Web typecheck also completes successfully.
+
+Web: **1576 PASS / 1 FAIL**, 252/253 files PASS, **23.65 s**. Home Create and
+coarse form rendering pass. The one remaining all-day form case reaches the
+Inspector callback after expansion, then rejects the received three arguments
+because its old assertion specifies only two. The actual contract is selected
+item, opener element, and optional pointer coordinates; non-pointer activation
+passes explicit undefined as the third value. This mismatch was missed in the
+preceding assertion audit. The product handler is unchanged and correct.
+
+Correct the existing assertion to the exact selected item and exact opener,
+with undefined position for the initial synthetic/keyboard-like activation.
+Also verify a pointer activation forwards its actual clientX/clientY, keeping
+the same test's 150/192px expansion, Inspector identity and final collapse
+checks. No test is removed/skipped, and no product, Backend or generated file
+changes. Candidate execution remains **NOT_RUN**, reserved for owner.
+Only Web needs rerunning; do not repeat the successful 20-minute Backend group
+for this isolated Web-test change. Earlier API/i18n/time/tooling/prototype
+successes retain their original SHA. Whole-normal acceptance and E2E expansion
+remain pending the final Web result; no single-source full 27-group PASS is claimed.
+
 ## 2026-12-13 — Whole non-browser run: Session expansion passes; stale neighboring tests reconciled
 
 Owner **6f1969ad4**, `Testo incollato(6).txt`, successful ff-only pull:

@@ -60,10 +60,19 @@ describe('B02-E3 Schedule form rendering', () => {
     expect(screen.queryByText('Terzo')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Mostra altri 1/ }));
     expect(lane?.style.height).toBe('192px');
-    fireEvent.click(
-      screen.getByRole('button', { name: /Terzo · Tutto il giorno/ }),
-    );
-    expect(onOpen).toHaveBeenCalledWith(items[2], expect.any(HTMLElement));
+    const opener = screen.getByRole('button', {
+      name: /Terzo · Tutto il giorno/,
+    });
+    fireEvent.click(opener);
+    // Keyboard/programmatic activation has no pointer position; preserve the opener.
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenNthCalledWith(1, items[2], opener, undefined);
+    fireEvent.click(opener, { detail: 1, clientX: 240, clientY: 120 });
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(onOpen).toHaveBeenNthCalledWith(2, items[2], opener, {
+      clientX: 240,
+      clientY: 120,
+    });
     fireEvent.click(
       screen.getByRole('button', { name: /Nascondi altri elementi/ }),
     );
