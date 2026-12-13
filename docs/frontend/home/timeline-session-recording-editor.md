@@ -55,7 +55,13 @@ richiesta e la risposta accettata. Retry identico restituisce quella risposta;
 riutilizzo con un intento diverso viene rifiutato. Il token completo rileva anche
 una dichiarazione Non svolta riscritta sullo stesso target. Il server protegge
 owner, stato corrente, dipendenze Actual e gerarchia. La UI verifica ricevute,
-esiti e rimozioni tramite rilettura prima di cancellare la bozza.
+esiti e rimozioni tramite rilettura prima di cancellare la bozza. La verifica
+considera l’esito **finale**: eliminare una dichiarazione secondaria e dichiarare
+Non svolta la principale nello stesso Save ricrea legittimamente la dichiarazione
+della secondaria per cascata. La sua presenza finale non è un’eliminazione fallita;
+restano obbligatori la scomparsa dei timing selezionati e la conferma della nuova
+assenza principale. Senza una sostituzione richiesta, una dichiarazione ancora
+presente dopo la rimozione continua a bloccare la chiusura del pannello.
 
 Le capability singole restano disponibili per compatibilità e hanno test propri;
 non sono residui da eliminare perché l’editor usa un batch. Il client API/OpenAPI
@@ -150,7 +156,12 @@ del proprio caso. Nessuna suite vicina riutilizza questo nuovo intervallo.
 La sola intercettazione di rete del percorso 15 inoltra davvero il POST tramite
 `route.fetch()` e interrompe la risposta dopo l’accettazione: non inventa un 201,
 una ricevuta o un risultato del database. Coda e fatti si leggono dal server prima
-del retry. Gli altri percorsi non intercettano API di prodotto.
+del retry. Gli altri percorsi non intercettano API di prodotto. Le letture negative dopo
+hard delete inviano anch’esse `X-Dante-Time-Zone: Europe/Rome`: senza contesto
+l’API rifiuta la lettura con 400 prima di poter provare il 404 del soggetto assente.
+Nel percorso DST si porta il focus sulla select prima di `selectOption`, come
+fa l’utente uscendo dal campo ora. Il blur deve confermare il valore civile prima
+della scelta prima/seconda occorrenza; non dopo, al click su Salva.
 
 La pressione reale del percorso 14 affianca i due casi di geometria in
 `e2e/home-structure.spec.ts` (1856 e 1121px), che restano fixture browser esplicite.

@@ -2339,9 +2339,13 @@ export function ActivitySessionRecordingEditor({
           'Eliminazioni non confermate dalla rilettura. Riprova.',
         );
       }
+      // A new main absence intentionally recreates named absences by cascade.
+      // Verify the final outcome rather than requiring those old targets to
+      // remain absent after their selected declarations have been replaced.
       if (
         stagedDeletions?.notPerformed.some(
           (ref) =>
+            !notPerformedRefs.includes(null) &&
             !notPerformedRefs.includes(ref) &&
             configured.notPerformed?.includes(ref),
         )
@@ -2358,6 +2362,7 @@ export function ActivitySessionRecordingEditor({
       if (
         reopened.some(
           (ref) =>
+            !notPerformedRefs.includes(null) &&
             !notPerformedRefs.includes(ref) &&
             configured.notPerformed?.includes(ref),
         )

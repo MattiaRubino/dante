@@ -229,6 +229,22 @@ export async function fillRecording(
   await setRecordingClock(row, 1, 'Inizio', date, start);
   await setRecordingClock(row, 1, 'Fine', date, end);
 }
+export async function selectRecordingOccurrence(
+  row: Locator,
+  interval: number,
+  edge: 'Inizio' | 'Fine',
+  choice: 'earlier' | 'later',
+) {
+  const select = row.getByRole('combobox', {
+    name: `Intervallo ${interval} · ${edge} · occorrenza dell’ora`,
+  });
+  // selectOption dispatches change without focusing the select. Actual users
+  // first leave the clock input; its blur commits the civil value and resets
+  // ambiguity. Commit that input before choosing the DST occurrence.
+  await select.focus();
+  await select.selectOption(choice);
+  await expect(select).toHaveValue(choice);
+}
 export async function chooseViewZone(page: Page, zone: string) {
   const trigger = page.getByRole('button', {
     name: /^Fuso orario della Timeline:/,
@@ -301,13 +317,19 @@ export async function expectGone(
     (
       await page.request.get(
         `/api/v1/temporal/activities/${item.sourceRef}/profile`,
+        { headers: { 'X-Dante-Time-Zone': 'Europe/Rome' } },
       )
     ).status(),
   ).toBe(404);
   for (const fact of facts)
     expect(
       (
-        await page.request.get(`/api/v1/temporal/sessions/${fact.session_ref}`)
+        await page.request.get(
+          `/api/v1/temporal/sessions/${fact.session_ref}`,
+          {
+            headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
+          },
+        )
       ).status(),
     ).toBe(404);
   expect(await recordings(page, item.sourceRef)).toEqual([]);

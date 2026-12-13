@@ -1,3 +1,82 @@
+## 2026-12-13 — Diagnostic rerun: 16/20 PASS; final-outcome readback defect identified
+
+Owner files `summary(20261213-175347).json` and
+`E2E_DIAGNOSTICS.tar(20261213-175342).gz`: **20 discovered / 20 JUnit recorded,
+16 PASS, 3 failures + 1 error, zero skipped**, 377.65s (6:18) overall / 375.17s
+project. Explicit Chromium, one stack and one browser worker, filename grep;
+full logs, four compact traces and error contexts are present. This follows the
+**9e6142214** helper correction and the embedded source matches those changed
+helpers. The runner archive does **not** contain a pinned Git SHA/worktree
+fingerprint; do not pretend this is cryptographically source-pinned acceptance.
+The complete summary is authoritative over `partial-summary.json`, which labels
+itself incomplete observed progress. The browser run remains red.
+
+### Trace diagnosis
+
+1. **Real editor defect, recurrence journey 17.** POST batch 200 accepts timing
+   deletions, deletion of the old named absence, and `not_performed:[null]` in
+   one transaction. Readback correctly contains the new main absence and its
+   named cascade. The UI then falsely reports «Eliminazione Non svolta non
+   confermata» because it expects every individually deleted target to remain
+   absent, ignoring the new main cascade. Validate the final requested outcome:
+   main absence explicitly requested permits those named absences to reappear.
+   Keep checks for missing main outcome, retained timing, stale revisions,
+   receipts and deletion without replacement. Apply the same final-intent rule
+   to reopened named outcomes followed by a new main absence.
+2. **DST journey 13.** Trace ends with «Scegli prima/seconda ora» and no POST.
+   Playwright `selectOption` changes a select without focusing it. The minute
+   input remained focused; Save blurred it and recommitted the civil time,
+   clearing the ambiguity choice afterwards. Focus the select first, as a real
+   user does, then select and assert its choice. Keep 70/75-minute UTC duration,
+   same identity on correction, queue and viewing-zone checks. No DST rule or
+   clock-control product behavior changes.
+3. **Hard-delete journeys 19–20.** DELETE succeeds; helper's subsequent direct
+   GET `/profile` omits `X-Dante-Time-Zone`. Context resolution returns 400
+   (`context.device_timezone_required`) before resource lookup. Add the same
+   Rome context as `serverRead` to profile, Session and deleted child/objective
+   reads. Keep 404 assertions and every empty-graph, sibling and no-resurrection
+   check; accepting 400 would not prove cleanup.
+
+The component owner adds **three fast regressions**: saved main absence after
+staged absent-child deletion; the exact mixed case with recorded child plus
+another absent child, then parent removal and new cascade; stale child-absence
+readback **without** replacement still refuses closure. Fixture main cascade
+now includes its optional second configured child. In that same fixture owner,
+pre-existing lint debt is boundedly reconciled: require a string JSON request
+body instead of generic object stringification, type the initial record array,
+make focus/blur microtask flushes explicit, and type the existing asymmetric
+matcher as unknown. Existing test assertions remain. No pytest/backend/schema,
+generated client or applied migration changes. All 20 E2E cases remain active.
+
+**Corrected Vitest and E2E execution: NOT_RUN**, reserved for the owner. Prior
+16/20 does not exercise the downstream steps of the four interrupted journeys.
+Run the focused component owner before all twenty browser journeys; preserve
+the existing diagnostic wrapper and temporary PostgreSQL isolation:
+
+```bash
+(
+  set -e
+  cd ~/projects/dante
+  git pull --ff-only origin feature/timeline-temporal-operational
+  git rev-parse --short HEAD
+  pnpm --filter @dante/web typecheck
+  pnpm --filter @dante/web exec vitest run \
+    src/features/home/ui/timeline/activity-session-recording-editor.test.tsx
+  python3 tooling/testing/run_real_stack_playwright.py \
+    --workers 1 --project chromium \
+    --grep temporal-session-recording-editor
+)
+```
+
+This focused regression and 20-case Chromium selection are not the complete
+normal suite, cross-browser acceptance or the 27-group gate. Static preparation
+results are recorded separately and do not replace owner execution.
+
+Static preparation PASS: Web typecheck; ESLint and Prettier on the four changed
+TypeScript owners; 546 valid filenames / 548 registry-discovery entries; filtered
+Chromium discovery exactly 20 cases. These checks ran in the tool host, not the
+owner’s pinned WSL acceptance environment. No Vitest or browser journey ran here.
+
 ## 2026-12-13 — First twenty-case owner run: 8 PASS / 12 FAIL; shared test helpers corrected
 
 Owner evidence `Markdown incollato(20261213-173418).md`: successful ff-only pull

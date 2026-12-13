@@ -27,6 +27,7 @@ import {
   reviewCard,
   runtimeRows,
   saveRecording,
+  selectRecordingOccurrence,
   setRecordingClock as setClock,
   stageRemoval,
   activityEdit,
@@ -1871,16 +1872,8 @@ test('All-day independent recordings disambiguate the repeated Rome hour, surviv
     let editor = await openRecording(page, item, date);
     const row = namedOf(editor, 'Ora ripetuta');
     await fillRecording(row, date, '02:10', '02:20');
-    await row
-      .getByRole('combobox', {
-        name: 'Intervallo 1 · Inizio · occorrenza dell’ora',
-      })
-      .selectOption('earlier');
-    await row
-      .getByRole('combobox', {
-        name: 'Intervallo 1 · Fine · occorrenza dell’ora',
-      })
-      .selectOption('later');
+    await selectRecordingOccurrence(row, 1, 'Inizio', 'earlier');
+    await selectRecordingOccurrence(row, 1, 'Fine', 'later');
     await saveRecording(page, editor, item.sourceRef);
     const [fact] = await readRecordings(page, item.sourceRef);
     expect(fact!.planned_schedule_ref).toBe(first);
@@ -1903,11 +1896,12 @@ test('All-day independent recordings disambiguate the repeated Rome hour, surviv
     await setClock(namedOf(editor, 'Ora ripetuta'), 1, 'Fine', date, '02:25');
     // Editing a civil clock deliberately clears its DST choice: choose the
     // second occurrence again rather than relying on an obsolete selection.
-    await namedOf(editor, 'Ora ripetuta')
-      .getByRole('combobox', {
-        name: 'Intervallo 1 · Fine · occorrenza dell’ora',
-      })
-      .selectOption('later');
+    await selectRecordingOccurrence(
+      namedOf(editor, 'Ora ripetuta'),
+      1,
+      'Fine',
+      'later',
+    );
     await saveRecording(page, editor, item.sourceRef);
     const [corrected] = await readRecordings(page, item.sourceRef);
     expect(corrected!.session_ref).toBe(fact!.session_ref);
@@ -2510,6 +2504,7 @@ test('Cancelling Activity hard deletion preserves the graph and confirming remov
     for (const suffix of ['children', 'objectives']) {
       const response = await page.request.get(
         `/api/v1/temporal/activities/${item.sourceRef}/${suffix}`,
+        { headers: { 'X-Dante-Time-Zone': 'Europe/Rome' } },
       );
       // Collection owners can return an empty collection after root deletion.
       if (response.status() === 200) {

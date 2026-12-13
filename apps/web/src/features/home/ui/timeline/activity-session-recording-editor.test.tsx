@@ -71,6 +71,12 @@ const fetchPath = (input: RequestInfo | URL): string =>
 const mockResponse = (body: unknown, init?: ResponseInit): Promise<Response> =>
   Promise.resolve(Response.json(body, init));
 
+const requestBodyText = (init?: RequestInit): string => {
+  if (typeof init?.body !== 'string')
+    throw new Error('Expected a JSON request body');
+  return init.body;
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -96,6 +102,7 @@ function outcomeFixture({
   extra = false,
   splitMain = false,
   childRecording = '',
+  extraAbsent = false,
 }: {
   main?: boolean;
   recorded?: boolean;
@@ -106,32 +113,32 @@ function outcomeFixture({
   extra?: boolean;
   splitMain?: boolean;
   childRecording?: '' | 'open' | 'ended' | 'absent';
+  extraAbsent?: boolean;
 } = {}) {
+  const initialRecords: FixtureRecord[] = recorded
+    ? [
+        {
+          session_ref: ATTEMPT,
+          planned_schedule_ref: main ? null : NAMED,
+          timing_material_state_ref: ACTIVITY,
+          started_at: new Date(Date.now() - 3_600_000).toISOString(),
+          ended_at: open
+            ? null
+            : new Date(Date.now() - 1_800_000).toISOString(),
+          pause_ranges: splitMain
+            ? [
+                {
+                  started_at: new Date(Date.now() - 3_000_000).toISOString(),
+                  ended_at: new Date(Date.now() - 2_400_000).toISOString(),
+                },
+              ]
+            : [],
+        },
+      ]
+    : [];
   const model = {
-    records: recorded
-      ? ([
-          {
-            session_ref: ATTEMPT,
-            planned_schedule_ref: main ? null : NAMED,
-            timing_material_state_ref: ACTIVITY,
-            started_at: new Date(Date.now() - 3_600_000).toISOString(),
-            ended_at: open
-              ? null
-              : new Date(Date.now() - 1_800_000).toISOString(),
-            pause_ranges: splitMain
-              ? [
-                  {
-                    started_at: new Date(Date.now() - 3_000_000).toISOString(),
-                    ended_at: new Date(Date.now() - 2_400_000).toISOString(),
-                  },
-                ]
-              : [],
-          },
-        ] as FixtureRecord[])
-      : [],
-    marks: absent
-      ? ((main ? [null, NAMED] : [NAMED]) as (string | null)[])
-      : [],
+    records: initialRecords,
+    marks: absent ? (main ? [null, NAMED] : [NAMED]) : [],
     writes: [] as {
       deletions?: {
         expected_fingerprint: string;
@@ -150,6 +157,7 @@ function outcomeFixture({
     }[],
     deletes: [] as unknown[],
     rejectSave: conflict,
+    readbackMarks: null as (string | null)[] | null,
     closed: vi.fn(),
   };
   if (childRecording === 'absent') model.marks = [NAMED];
@@ -165,6 +173,7 @@ function outcomeFixture({
           : null,
       pause_ranges: [],
     });
+  if (extraAbsent) model.marks.push(MAIN);
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -173,7 +182,7 @@ function outcomeFixture({
         return mockResponse({
           parent_activity_ref: ACTIVITY,
           session_capture_mode: main ? 'record_and_live' : 'disabled',
-          not_performed: model.marks,
+          not_performed: model.readbackMarks ?? model.marks,
           schedules: [
             {
               schedule_ref: NAMED,
@@ -209,7 +218,7 @@ function outcomeFixture({
           })),
         });
       if (init?.method === 'DELETE') {
-        model.deletes.push(JSON.parse(String(init.body)) as unknown);
+        model.deletes.push(JSON.parse(requestBodyText(init)) as unknown);
         if (conflict)
           return mockResponse({ detail: 'Changed' }, { status: 409 });
         model.records = model.records.filter(
@@ -219,7 +228,7 @@ function outcomeFixture({
       }
       if (path.endsWith('/sessions/editor/batch') && init?.method === 'POST') {
         const body = JSON.parse(
-          String(init.body),
+          requestBodyText(init),
         ) as (typeof model.writes)[number];
         model.writes.push(body);
         if (model.rejectSave)
@@ -243,7 +252,7 @@ function outcomeFixture({
           ...new Set([
             ...model.marks,
             ...body.not_performed.flatMap((ref) =>
-              ref === null ? [null, NAMED] : [ref],
+              ref === null ? [null, NAMED, ...(extra ? [MAIN] : [])] : [ref],
             ),
           ]),
         ];
@@ -537,6 +546,7 @@ describe('Activity Session recording editor', () => {
     await act(async () => {
       end.focus();
       end.blur();
+      await Promise.resolve();
     });
     expect(within(group).queryByText('Fine mancante.')).toBeNull();
     expect(firstEnd).toHaveProperty('value', '10');
@@ -673,6 +683,7 @@ describe('Activity Session recording editor', () => {
         await act(async () => {
           field.focus();
           field.blur();
+          await Promise.resolve();
         });
         return field;
       };
@@ -797,6 +808,7 @@ describe('Activity Session recording editor', () => {
     await act(async () => {
       impossibleChildEnd.focus();
       impossibleChildEnd.blur();
+      await Promise.resolve();
     });
     expect(impossibleChildEnd).toHaveProperty('value', '');
     expect(
@@ -821,6 +833,7 @@ describe('Activity Session recording editor', () => {
     await act(async () => {
       secondEnd.focus();
       secondEnd.blur();
+      await Promise.resolve();
     });
     expect(within(child).queryByText('Fine mancante.')).toBeNull();
     expect(secondEnd).toHaveProperty('value', '25');
@@ -1103,6 +1116,7 @@ describe('Activity Session recording editor', () => {
     await act(async () => {
       endField.focus();
       endField.blur();
+      await Promise.resolve();
     });
     expect(
       within(child).getByRole('textbox', { name: 'Intervallo 1 · Fine: ore' }),
@@ -1630,7 +1644,7 @@ describe('Activity Session recording editor', () => {
           path.endsWith('/sessions/editor/batch') &&
           init?.method === 'POST'
         ) {
-          const payload = JSON.parse(String(init.body)) as {
+          const payload = JSON.parse(requestBodyText(init)) as {
             commands: Array<Record<string, unknown>>;
           };
           submitted.push(payload.commands);
@@ -1923,6 +1937,7 @@ describe('Activity Session recording editor', () => {
     await act(async () => {
       startField.focus();
       startField.blur();
+      await Promise.resolve();
     });
     await waitFor(() => {
       expect(
@@ -1991,6 +2006,7 @@ describe('Activity Session recording editor', () => {
     await act(async () => {
       endField.focus();
       endField.blur();
+      await Promise.resolve();
     });
     await waitFor(() => {
       expect(
@@ -2062,6 +2078,7 @@ describe('Activity Session recording editor', () => {
       await act(async () => {
         field.focus();
         field.blur();
+        await Promise.resolve();
       });
       expect(document.activeElement).not.toBe(field);
     };
@@ -2272,7 +2289,7 @@ describe('Activity Session recording editor', () => {
             path.endsWith('/sessions/editor/batch') &&
             init?.method === 'POST'
           ) {
-            payload = JSON.parse(String(init.body)) as typeof payload;
+            payload = JSON.parse(requestBodyText(init)) as typeof payload;
             marks = mainEnabled ? [null, MAIN] : [MAIN];
             return mockResponse([]);
           }
@@ -2303,7 +2320,7 @@ describe('Activity Session recording editor', () => {
         commands: [],
         not_performed: [mainEnabled ? null : MAIN],
         reopen_not_performed: [],
-        outcome_operation_id: expect.any(String),
+        outcome_operation_id: expect.any(String) as unknown,
       });
     },
   );
@@ -2855,6 +2872,96 @@ describe('Activity Session recording editor', () => {
     expect(model.writes[0]?.commands).toEqual([]);
     expect(model.records).toEqual([]);
     expect(model.deletes).toEqual([]);
+  });
+
+  it.each(['absent', 'mixed'] as const)(
+    'accepts a saved main absence that recreates staged %s child outcomes by cascade',
+    async (kind) => {
+      const model = outcomeFixture({
+        recorded: true,
+        childRecording: kind === 'mixed' ? 'ended' : 'absent',
+        extra: kind === 'mixed',
+        extraAbsent: kind === 'mixed',
+      });
+      const originals = model.records.map((row) => row.session_ref);
+      const originalMarks = [...model.marks];
+      await screen.findByText('Sessione attività');
+      for (let index = 0; index < (kind === 'mixed' ? 2 : 1); index++) {
+        const childDelete = screen
+          .getAllByRole('button', { name: 'Elimina registrazione' })
+          .find((button) => !(button as HTMLButtonElement).disabled)!;
+        expect(childDelete).toBeTruthy();
+        fireEvent.click(childDelete);
+        fireEvent.click(
+          within(await screen.findByRole('alertdialog')).getByRole('button', {
+            name: 'Sì, elimina',
+          }),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
+      }
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Elimina registrazione' }),
+      );
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Sì, elimina',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      const main = screen
+        .getByRole('heading', { name: 'Sessione attività' })
+        .closest('section')!;
+      fireEvent.click(within(main).getByRole('button', { name: 'Non svolta' }));
+      expect(model.records.map((row) => row.session_ref)).toEqual(originals);
+      expect(model.marks).toEqual(originalMarks);
+      expect(model.writes).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
+      expect(model.records).toEqual([]);
+      expect(model.marks).toEqual(
+        kind === 'mixed' ? [null, NAMED, MAIN] : [null, NAMED],
+      );
+      expect(model.writes).toHaveLength(1);
+      expect(model.writes[0]).toMatchObject({
+        commands: [],
+        not_performed: [null],
+        deletions: { not_performed: originalMarks },
+      });
+      expect(model.writes[0]!.deletions!.session_refs.slice().sort()).toEqual(
+        originals.slice().sort(),
+      );
+      expect(model.deletes).toEqual([]);
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('still refuses a retained deleted child absence when no replacement main absence was requested', async () => {
+    const model = outcomeFixture({ recorded: true, childRecording: 'absent' });
+    const controls = await screen.findAllByRole('button', {
+      name: 'Elimina registrazione',
+    });
+    fireEvent.click(
+      controls.find((button) => !(button as HTMLButtonElement).disabled)!,
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Sì, elimina',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    model.readbackMarks = [NAMED];
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      'Eliminazione Non svolta non confermata dalla rilettura. Riprova.',
+    );
+    expect(model.closed).not.toHaveBeenCalled();
+    expect(model.records).toHaveLength(1);
+    expect(model.writes).toHaveLength(1);
+    expect(model.writes[0]!.not_performed).toEqual([]);
+    expect(model.writes[0]!.deletions!.not_performed).toEqual([NAMED]);
   });
 
   it('keeps a refused deletion draft and retries the unchanged Save with the same operation identity', async () => {
