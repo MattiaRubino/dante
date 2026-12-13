@@ -604,10 +604,10 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "absolute window catalog py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify the absolute-window objects, owners, triggers and runtime ACL at the explicitly pinned current migration head.",
+      "invariant": "Current-head reconciliation retains exact self-scoped capability security without changing historical schema stages.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/database/test_account_application_context.py",
@@ -724,10 +724,10 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "migrations py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head and its forward-only downgrade refusal.",
+      "invariant": "Accepted historical rows survive forward convergence and a refused downgrade leaves the current revision intact.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/database/test_movement_policy_catalog_acl.py",
@@ -824,20 +824,20 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "recurrence persistence py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Compare the exact historical CP6-M04 schema to current Dictionary through proven later-column/nullability projections, retaining recurrence persistence and reversible-stage checks.",
+      "invariant": "Only explicitly named post-stage additions are projected out; missing or changed historical columns, constraints and lifecycle invariants still fail.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/database/test_recurrence_reminder_catalog.py",
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "recurrence reminder catalog py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Reconcile recurrence/reminder objects with the current Dictionary and explicitly pinned migration head, retaining owner capability objects.",
+      "invariant": "Current-head reminder capabilities remain visible and no stale revision is mislabeled as live catalog proof.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/database/test_runtime_database_acl.py",
@@ -864,10 +864,10 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "schedule actual session persistence py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify CP6-M03 persistence and exact historical Dictionary reconciliation while explicitly separating revision-187 end-zone additions.",
+      "invariant": "The historical columns and checks match exactly after proving and removing only the one known later column and check; current-head full reconciliation remains independent.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/database/test_scoped_material_state_controls.py",
@@ -884,10 +884,10 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "session catalog py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify Session substrate columns, typed subject edge and bounded capabilities at the current pinned migration head.",
+      "invariant": "Session identity and its owner-scoped timing/capability boundaries survive subsequent forward migrations.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/database/test_shared_schedule_migration.py",
@@ -904,10 +904,10 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "temporal constraint catalog py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify exact historical Temporal Constraint stage topology, current repository head and owner-only trigger/routine ACL.",
+      "invariant": "Historical stage counts remain fixed while the distinct current repository revision advances explicitly.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/database/test_transactions.py",
@@ -1334,10 +1334,10 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T09",
       "candidate_behavior": "objective recurring instance scope py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify selected-instance and future-series Objective changes preserve protected exceptions and five-year propagation within explicitly dated recurrence fixtures.",
+      "invariant": "Local Objective results/definitions do not leak across instances; five-year generation does not assume unapproved renewal of a Mai series beyond 730 occurrences.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_objective_verification.py",
@@ -1593,10 +1593,10 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T07",
       "candidate_behavior": "recurring untimed planned session py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify untimed named Session configuration and two-day all-day Activity materialization across five years on a dated series.",
+      "invariant": "Generated named parts remain unplaced, all-day envelopes preserve civil date bounds, and the fixture does not bypass the separate 730-occurrence Mai authorization.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_resolution_reality_objectives.py",
@@ -2815,7 +2815,7 @@
       "purpose": "Verify current-plan expiry, open-main suppression, real Stop without a plan, future replanning, DST civil midnight, 100 named parts and separate Activity identities.",
       "invariant": "Only unresolved targets enter review; civil expiry respects the viewing zone; real main Stop survives replanning and no read creates timing or explicit absence.",
       "status": "QUALIFIED",
-      "audit_note": "Owner e07c1a27f, 2026-12-13: this file completed successfully in the selected backend run (80 PASS / 1 FAIL overall, 12.82s); failure is the separate stale Session HTTP inventory. Expanded backend cases have execution proof on this source only. The corrective inventory candidate and broad non-browser run remain NOT_RUN; Web did not start because set -e stopped the block."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun."
     },
     {
       "path": "apps/backend/tests/unit/test_architecture_boundaries.py",
@@ -3445,7 +3445,7 @@
       "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection. Include a 100-named-part Activity resolved partially under a Session-name search.",
       "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade.",
       "status": "UNREVIEWED",
-      "audit_note": "Expanded Web assertions on e07c1a27f remain NOT_RUN: owner backend stage finished 80 PASS / 1 stale HTTP-inventory FAIL in 12.82s and set -e stopped before Web typecheck/Vitest. Earlier Web static preparation and older-source results do not prove these expanded cases. Await whole non-browser run after inventory reconciliation."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun."
     },
     {
       "path": "apps/web/src/features/home/ui/home-create-interaction-bridge.test.tsx",
@@ -3462,10 +3462,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home create layout",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify sibling Timeline/Context Rail geometry and the two distinct rail children: result workspace and Create host.",
+      "invariant": "Create stays inside its dedicated rail host and closes untouched drafts without adding another stacked section.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/web/src/features/home/ui/home-page.test.tsx",
@@ -3800,10 +3800,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "Schedule form rendering and absence of direct withdrawal controls",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify canonical Schedule form rendering, compact all-day geometry and in-place overflow expansion/collapse, coarse precision and preserved zoned source coordinates.",
+      "invariant": "All-day height follows the accepted 150/192px shape; selected Inspector identity is retained; coarse cards invent no clock geometry and keep profile in the accessible name.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: broad non-browser run has Backend 1252 PASS / 15 FAIL and Web 1574 PASS / 3 FAIL. Candidate reconciles this owner's obsolete head/historical projection/fixture/UI assertions with accepted contracts, without product or applied-migration changes. Corrected runtime execution NOT_RUN; existing qualification retained."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/timeline-schedule-revision.test.tsx",
@@ -5893,7 +5893,7 @@
       "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules. Include Cancel/X/Escape with Continue/discard, staged child-plus-main one-batch removal and unchanged-intent retry after refusal.",
       "invariant": "Confirmation sends no mutation; Cancel preserves real records and declarations; one Save batches deletions with other pending timing/outcome changes.",
       "status": "QUALIFIED",
-      "audit_note": "Expanded Web assertions on e07c1a27f remain NOT_RUN: owner backend stage finished 80 PASS / 1 stale HTTP-inventory FAIL in 12.82s and set -e stopped before Web typecheck/Vitest. Earlier Web static preparation and older-source results do not prove these expanded cases. Await whole non-browser run after inventory reconciliation."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/session-recording-time-rules.test.ts",
@@ -5903,7 +5903,7 @@
       "purpose": "Calculate factual interval start/end clamps against previous, next, parent and current time, with explicit one-minute duration and pause minima. Include the earliest now/parent cap, one feasible minute between neighbours, midnight rollover and non-finite typed boundaries.",
       "invariant": "A new factual slice never overlaps its predecessor; an impossible slot yields null and the preceding interval is unchanged.",
       "status": "QUALIFIED",
-      "audit_note": "Expanded Web assertions on e07c1a27f remain NOT_RUN: owner backend stage finished 80 PASS / 1 stale HTTP-inventory FAIL in 12.82s and set -e stopped before Web typecheck/Vitest. Earlier Web static preparation and older-source results do not prove these expanded cases. Await whole non-browser run after inventory reconciliation."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun."
     },
     {
       "path": "apps/web/e2e/auth/temporal-session-recording-editor.spec.ts",
@@ -5993,7 +5993,7 @@
       "purpose": "Reject invalid/duplicate deletion targets, malformed complete-impact tokens and overflow beyond 101 selections; require owning Save operation identity and fingerprint all companion edits.",
       "invariant": "Pure requests enforce bounded distinct target namespaces before persistence; actual ownership/rollback/replay remains at the separate PostgreSQL boundary.",
       "status": "QUALIFIED",
-      "audit_note": "Owner e07c1a27f, 2026-12-13: this file completed successfully in the selected backend run (80 PASS / 1 FAIL overall, 12.82s); failure is the separate stale Session HTTP inventory. Expanded backend cases have execution proof on this source only. The corrective inventory candidate and broad non-browser run remain NOT_RUN; Web did not start because set -e stopped the block."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun."
     }
   ]
 }

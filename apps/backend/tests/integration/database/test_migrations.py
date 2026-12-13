@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261125_192"
+_CURRENT_HEAD = "20261213_196"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -193,7 +193,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
     # exercised separately at their own historical revisions.
     with pytest.raises(
         RuntimeError,
-        match="Forward-only Dante migration",
+        match="Staged Session deletion history requires a forward migration",
     ):
         command.downgrade(alembic_config, "-1")
 

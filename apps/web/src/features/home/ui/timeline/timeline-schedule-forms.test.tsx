@@ -52,17 +52,23 @@ describe('B02-E3 Schedule form rendering', () => {
       />,
     );
 
-    expect(
-      container
-        .querySelector('[data-timeline-all-day-lane]')
-        ?.getAttribute('style'),
-    ).toContain('94px');
+    const lane = container.querySelector<HTMLElement>(
+      '[data-timeline-all-day-lane]',
+    );
+    // Accepted compact geometry: 34 header + 2 x 42 rows + 32 overflow control.
+    expect(lane?.style.height).toBe('150px');
     expect(screen.queryByText('Terzo')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '+ 1' }));
+    fireEvent.click(screen.getByRole('button', { name: /Mostra altri 1/ }));
+    expect(lane?.style.height).toBe('192px');
     fireEvent.click(
       screen.getByRole('button', { name: /Terzo · Tutto il giorno/ }),
     );
     expect(onOpen).toHaveBeenCalledWith(items[2], expect.any(HTMLElement));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Nascondi altri elementi/ }),
+    );
+    expect(lane?.style.height).toBe('150px');
+    expect(screen.queryByText('Terzo')).toBeNull();
   });
 
   it('projects date-span into the date lane with exact half-open canonical basis', () => {
@@ -121,7 +127,8 @@ describe('B02-E3 Schedule form rendering', () => {
 
     expect(screen.getByText('16 Set · Fascia')).toBeTruthy();
     expect(screen.getByText('Scrivere relazione')).toBeTruthy();
-    expect(screen.getByText(/Pomeriggio · 16 Set · Personale/)).toBeTruthy();
+    // Compact visible metadata omits the profile; the accessible name retains it.
+    expect(screen.getByText('Pomeriggio · 16 Set')).toBeTruthy();
     const coarseButton = screen.getByRole('button', {
       name: 'Attività: Scrivere relazione · Pomeriggio · Personale',
     });

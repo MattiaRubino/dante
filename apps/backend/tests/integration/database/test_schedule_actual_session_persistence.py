@@ -467,13 +467,21 @@ def test_m3_dictionary_matches_live_stage(
         for name, entry in entries.items()
         for c in entry["structure"]["columns"]
     }
-    assert dictionary_columns == database_columns
+    # Revision 187 added the distinct end zone; it did not exist at this CP6 stage.
+    # Assert its precise current shape before projecting only that known addition out.
+    # The current-head catalog tests separately compare the entire live schema.
+    later_columns = {("schedule_placement_named_zone_state", "end_zone_id", "text", "YES")}
+    assert later_columns <= dictionary_columns
+    assert dictionary_columns - later_columns == database_columns
     m3_entries = {name: entries[name] for name in _M3_TABLES}
     assert {e["implementation"]["alembic_revision"] for e in m3_entries.values()} == {_M3_REVISION}
     assert {e["implementation"]["introducing_stage"] for e in m3_entries.values()} == {"CP6-M03"}
-    assert {
+    current_check_names = {
         check["name"] for e in m3_entries.values() for check in e["structure"]["check_constraints"]
-    } == _M3_CHECKS
+    }
+    later_checks = {"ck_schedule_placement_named_zone_state_distinct_end_zone"}
+    assert later_checks <= current_check_names
+    assert current_check_names - later_checks == _M3_CHECKS
     assert {
         fk["name"] for e in m3_entries.values() for fk in e["structure"]["foreign_keys"]
     } == _M3_FOREIGN_KEYS

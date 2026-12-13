@@ -67,7 +67,13 @@ async def test_recurring_all_day_activity_materializes_date_spans_across_years(
             operation_id="recurring:all-day:create",
             title="Ritiro",
             life_area_intent=None,
-            recurrence=replace(_daily_named_zone(), wall_times=()),
+            # This tests all-day shape across years, not the separate Mai renewal flow.
+            recurrence=replace(
+                _daily_named_zone(),
+                wall_times=(),
+                range_kind="until_boundary",
+                effective_until=date(2031, 10, 26),
+            ),
             policy=RoutineAuthoringPolicy(
                 duration_minutes=2880,
                 reminder_lead_minutes=None,

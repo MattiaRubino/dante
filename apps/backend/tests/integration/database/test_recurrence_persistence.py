@@ -588,7 +588,7 @@ def test_m4_dictionary_matches_live_stage_and_current_scope(
                 """
             )
         }
-    # The Dictionary describes the *current* _145 canonical schema, but this
+    # The Dictionary describes the current canonical schema, but this
     # proof explicitly upgrades only through CP6-M04 (_04). The two elapsed
     # anchors were NOT NULL at _04; B11-A later admitted relative anchor
     # modes that require a NULL anchor. Check historical physical truth
@@ -610,7 +610,12 @@ def test_m4_dictionary_matches_live_stage_and_current_scope(
         for name, entry in historical_entries.items()
         for c in entry["structure"]["columns"]
     }
-    assert dictionary_columns == database_columns
+    # Revision 187 added the distinct end zone; it did not exist at this CP6 stage.
+    # Assert its precise current shape before projecting only that known addition out.
+    # The current-head catalog tests separately compare the entire live schema.
+    later_columns = {("schedule_placement_named_zone_state", "end_zone_id", "text", "YES")}
+    assert later_columns <= dictionary_columns
+    assert dictionary_columns - later_columns == database_columns
 
     m4_entries = {name: historical_entries[name] for name in _M4_TABLES}
     assert {e["implementation"]["alembic_revision"] for e in m4_entries.values()} == {_M4_REVISION}

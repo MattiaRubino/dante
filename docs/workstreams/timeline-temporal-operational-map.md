@@ -1,3 +1,65 @@
+## 2026-12-13 — Whole non-browser run: Session expansion passes; stale neighboring tests reconciled
+
+Owner **6f1969ad4**, `Testo incollato(6).txt`, successful ff-only pull:
+
+| Group | Observed result |
+| --- | --- |
+| Names / registry | 546 filenames PASS; 548 registered/discovered; integrity PASS. |
+| Workspace typecheck | 6/6 tasks PASS. |
+| Backend including PostgreSQL | **1252 PASS / 15 FAIL**, 1225.81 s (20:25). |
+| API client / i18n / time | **11 / 6 / 21 PASS**, respectively. |
+| Web Vitest | **1574 PASS / 3 FAIL**, 251/253 files PASS, 22.48 s. |
+| Eval / observability tooling | **22 / 7 PASS**, respectively. |
+| Frontend / World prototype contracts | PASS / PASS. |
+
+All **32 new fast Session cases** pass within their existing owners. Web reports
+editor **61/61**, rail **23/23**, timing rules **17/17**; backend model/projection
+owners have no failures. The old Session HTTP inventory fix now passes. These
+successes do not override the red overall normal suite or imply E2E acceptance.
+
+### Diagnosed failures and bounded test corrections
+
+- Ten failures across five current-head catalog/migration owners still pin
+  **192**, whereas the candidate and both complete current catalog tests use
+  **196**. Update only the explicit current revision constants. Historical
+  stage heads, topology, old downgrade checkpoints and data-bearing row-survival
+  assertions remain fixed. Current-head downgrade message is also bound to
+  revision 196's actual forward-only refusal, preserving refusal/state checks.
+- Two CP6-M03/M04 Dictionary comparisons use today's named-zone payload against
+  a database intentionally migrated only through 03/04. Revision **187** added
+  `end_zone_id text NULL` and its distinct-zone CHECK. Assert the exact present
+  shape before projecting that one known later column out; M03 also explicitly
+  projects its one later CHECK. Full historical set equality remains, including
+  the existing M04 relative-anchor nullability projection. Current-head tests
+  continue comparing the entire schema. Do not remove a current Dictionary
+  field or alter an applied migration to make a historical stage match it.
+- Three five-year materialization cases author an **open/Mai** daily source but
+  never authorize past occurrence 730. Empty checkpoints are consistent with
+  the accepted renewal policy, not proof of missing Objective/Session data.
+  These cases test propagation/untimed all-day shape, not renewal. Author dated
+  `until_boundary` fixtures ending after the unchanged five-year checkpoint.
+  Keep every five-year identity/exception/deletion/all-day assertion. The
+  separate open-series 730/renewal tests remain unchanged; no production limit
+  is bypassed or widened.
+- Home Create layout still expects two `section` children. The accepted rail
+  has one result workspace section and one independent Create host `div`.
+  Assert exactly two children and both specific direct owners, retaining
+  sibling/isolation and Create open/close assertions.
+- Schedule form rendering still expects a 94px all-day lane, old `+ 1` action
+  and visible profile text. Bind to the accepted Inspector/date-lane contract:
+  **150px** collapsed, **192px** after expanding a third item, current show-more
+  label, and collapse back to 150px. Retain Inspector item/opener identity,
+  coarse-period/date metadata and profile in the accessible name, without
+  reintroducing redundant visible metadata or invented clock geometry.
+
+Only eleven existing test files, this ledger and their registry records change.
+No product code, generated client, schema/Dictionary or applied migration changes.
+No case is skipped, removed, xfailed or silently deprecated; case count remains
+unchanged. Static candidate preparation: scoped Ruff/format and Web typecheck
+PASS. Pytest/Vitest/Playwright execution of these corrections is **NOT_RUN** and
+reserved for the owner. Broad normal acceptance and the subsequent E2E audit/
+expansion remain pending; this is not the 27-group gate or a global PASS.
+
 ## 2026-12-13 — Fast backend run finds an obsolete Session HTTP inventory
 
 Owner terminal on **e07c1a27f**: ff-only update succeeded; filename check

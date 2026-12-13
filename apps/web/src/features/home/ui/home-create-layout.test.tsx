@@ -69,7 +69,14 @@ describe('Home U1 Create rail contract', () => {
     expect(timeline?.contains(rail)).toBe(false);
     expect(rail?.contains(timeline)).toBe(false);
     expect(rail?.contains(createHost)).toBe(true);
-    expect(rail?.querySelectorAll(':scope > section')).toHaveLength(2);
+    // One workspace section and its separate Create host; no extra stacked panel.
+    expect(rail?.children).toHaveLength(2);
+    expect(
+      rail?.querySelector(':scope > [data-home-context="resolution"]'),
+    ).not.toBeNull();
+    expect(
+      rail?.querySelector(':scope > [data-home-context-create-host]'),
+    ).toBe(createHost);
   });
 
   it('mounts Create in the Context Rail and restores the closed state for an untouched draft', () => {

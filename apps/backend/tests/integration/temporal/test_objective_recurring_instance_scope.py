@@ -390,6 +390,9 @@ async def test_retiring_generated_objective_changes_only_selected_instance_and_n
             life_area_intent=None,
             recurrence=replace(
                 _daily(first),
+                # Five-year propagation uses a dated series, not an unrenewed Mai budget.
+                range_kind="until_boundary",
+                effective_until=later + timedelta(days=1),
                 clock_basis_code="named_zone",
                 zone_id=ZONE,
                 nonexistent_local_time_policy="skip_civil_candidate",
@@ -529,6 +532,9 @@ async def test_series_objective_removal_preserves_local_exception_and_later_year
             life_area_intent=None,
             recurrence=replace(
                 _daily(first),
+                # Five-year propagation uses a dated series, not an unrenewed Mai budget.
+                range_kind="until_boundary",
+                effective_until=future_day + timedelta(days=1),
                 clock_basis_code="named_zone",
                 zone_id=ZONE,
                 nonexistent_local_time_policy="skip_civil_candidate",
