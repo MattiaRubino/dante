@@ -637,7 +637,7 @@
       "purpose": "",
       "invariant": "",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Existing UNREVIEWED qualification retained; runtime success alone does not qualify the file. Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
     },
     {
       "path": "apps/backend/tests/integration/database/test_database_current_catalog.py",
@@ -647,7 +647,7 @@
       "purpose": "",
       "invariant": "",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Existing UNREVIEWED qualification retained; runtime success alone does not qualify the file. Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
     },
     {
       "path": "apps/backend/tests/integration/database/test_duration_constraint_catalog_acl.py",
@@ -1037,7 +1037,7 @@
       "purpose": "Verify Activity owner atomic edits including staged recording deletion composed with other changes and rollback/replay in real PostgreSQL.",
       "invariant": "A refused configuration/objective edit rolls back recording deletion; an accepted repeated Save returns its original response without repeating mutations.",
       "status": "UNREVIEWED",
-      "audit_note": "Deferred-deletion assertions added for candidate 196; updated real PostgreSQL/browser execution NOT_RUN here. Earlier acceptance remains attached to its original source."
+      "audit_note": "Existing UNREVIEWED qualification retained; runtime success alone does not qualify the file. Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_activity_session_execution_policy.py",
@@ -5882,7 +5882,7 @@
       "purpose": "Verify real PostgreSQL factual recording batches, deferred deletion with timing rollback, child-first deletion, full outcome CAS, owner isolation and retry preservation of newer history.",
       "invariant": "A failed Save restores every selected recording/outcome; accepted whole-request replay never deletes subsequently recorded facts.",
       "status": "QUALIFIED",
-      "audit_note": "Deferred-deletion assertions added for candidate 196; updated real PostgreSQL/browser execution NOT_RUN here. Earlier acceptance remains attached to its original source."
+      "audit_note": "Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/activity-session-recording-editor.test.tsx",
@@ -5912,7 +5912,7 @@
       "purpose": "Exercise authenticated recording and Activity Edit popup confirmation without persistence, Cancel/discard readback, mixed profile/deletion Save and real/non-performance batch deletion, with the established recording journeys.",
       "invariant": "Popup confirmation never changes canonical recordings. Cancel keeps all records; Save applies selected deletions and companion changes atomically, retaining untouched sibling work.",
       "status": "QUALIFIED",
-      "audit_note": "Deferred-deletion assertions added for candidate 196; updated real PostgreSQL/browser execution NOT_RUN here. Earlier acceptance remains attached to its original source."
+      "audit_note": "Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
     },
     {
       "path": "apps/web/e2e/auth/draft-vault-real-lifecycle.spec.ts",

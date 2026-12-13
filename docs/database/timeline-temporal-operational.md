@@ -1,3 +1,15 @@
+## 2026-12-13 — Owner verifies candidate 196 recording deletion and catalogs
+
+On `c13c35e0e`, owner log `Markdown incollato(20261213-110459).md`
+shows 35 successful PostgreSQL cases to 100% across the two recording/atomic
+Edit modules and both current catalog modules. The guarded shell continues
+and completes authenticated Chromium **7/7 PASS in 1.4 min** on disposable
+PostgreSQL 18.6, proving exit zero. Revision `20261213_196` and candidate
+topology `249|5|280|111|506|450|621` pass the targeted catalog assertions.
+This supersedes the scratch NOT_RUN frontier below for these suites only.
+It does not change protected-main or claim a full gate or separate production
+data-bearing upgrade proof.
+
 ## 2026-12-13 — Candidate 196: deferred recording deletions in the owning Save
 
 The popup is read-only. Both editor owners send selected real attempts and

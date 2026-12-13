@@ -5,9 +5,17 @@
 Aggiornamento candidato del 13 dicembre 2026: le eliminazioni sono preparate
 localmente e applicate soltanto con **Salva modifiche**, sia qui sia in Modifica
 Attività. Annulla/X scartano anche le eliminazioni preparate. La migrazione
-richiesta è `20261213_196`. Le nuove asserzioni PostgreSQL ed E2E descritte
-sotto sono da eseguire nell’ambiente dell’owner; i precedenti 7/7 si riferiscono
-al sorgente precedente, senza questa modifica.
+richiesta è `20261213_196`.
+
+Verifica dell’owner su **`c13c35e0e`** (13 dicembre 2026):
+**35 controlli PostgreSQL PASS** nei quattro moduli richiesti, inclusi i due
+cataloghi, e **7/7 E2E Chromium PASS in 1,4 min**, un worker e PostgreSQL
+temporaneo 18.6. Il pull è riuscito dopo il backup dei file generati e il blocco
+`set -e` è terminato regolarmente. Passano le nuove verifiche su eliminazione
+preparata senza scritture, Annulla/scarto, Salva definitivo, Modifica Attività e
+registrazioni reali/Non svolta. Build (430 ms) e budget PASS. Fonte:
+`Markdown incollato(20261213-110459).md`. Non è il gate completo né
+l’accettazione visiva manuale. Le evidenze seguenti restano sui rispettivi SHA.
 
 Verifica dell’owner su `b23f50b01` (13 dicembre 2026):
 **7/7 E2E Chromium PASS in 1,5 min**, un worker e PostgreSQL temporaneo 18.6.

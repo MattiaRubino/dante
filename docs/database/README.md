@@ -6,7 +6,7 @@
 - **Protected-main Alembic head:** `20260906_18`
 - **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
 - **Timeline candidate branch:** `feature/timeline-temporal-operational`
-- **Timeline candidate Alembic head:** `20261213_196` — staged Session deletions compose with their editor Save; expected topology `249|5|280|111|506|450|621`. Targeted PostgreSQL/catalog acceptance for 196 is NOT_RUN; protected-main and earlier evidence remain unchanged. See `timeline-temporal-operational.md`.
+- **Timeline candidate Alembic head:** `20261213_196` — staged Session deletions compose with their editor Save; verified candidate topology `249|5|280|111|506|450|621`. Owner targeted run on `c13c35e0e`: 35 PostgreSQL cases, including both current catalogs, PASS (13 December 2026; `Markdown incollato(20261213-110459).md`); protected-main remains unchanged. See `timeline-temporal-operational.md`.
 - **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; latest `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
 - **Timeline candidate DB overlay:** `timeline-temporal-operational.md`
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`

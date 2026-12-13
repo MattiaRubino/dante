@@ -1,3 +1,29 @@
+## 2026-12-13 — Owner accepts deferred recording deletion on c13c35e0e
+
+Owner log `Markdown incollato(20261213-110459).md` shows the dedicated generated
+client backup stash, successful ff-only update from dc6e3683a to **c13c35e0e**,
+and the guarded `set -e` sequence completing both requested suites:
+- Targeted PostgreSQL: **35 successful cases**, 100%, no failures. The four
+  requested modules cover Session recording/editor batches, Activity atomic
+  Edit, and both current catalogs at revision **20261213_196**. The subsequent
+  browser command and returned prompt establish exit zero; pytest duration is
+  not printed in this log.
+- Authenticated Chromium: **7/7 PASS in 1.4 min**, one worker, disposable
+  PostgreSQL 18.6. Updated journeys exercise prepare-without-persistence,
+  Cancel/discard canonical readback, definitive Save, Activity Edit companion
+  changes, and real/Non svolta removals alongside existing recording/review cases.
+- Production build **430 ms** and bundle budgets PASS: entry **294169 B**,
+  lazy Faro **203818 B**. The chunk-size message remains a non-fatal build warning.
+
+This accepts the candidate's targeted transactional deletion and catalog checks;
+it is not a full repository gate, manual visual acceptance, or a separately
+proven data-bearing production upgrade. The preceding run whose pull aborted
+ran the older working tree; its successes are not evidence for c13c35e0e.
+The generated client backup remains in the owner's dedicated stash and is not
+reapplied over the now-published generated contract. No application changes or
+new test execution accompany this evidence update. Previous NOT_RUN notes below
+describe the scratch implementation frontier before this owner run.
+
 ## 2026-12-13 — Stage recording deletions until the owning editor Save
 
 Approved behavior implemented in both Activity Edit and Session Recording Editor:
