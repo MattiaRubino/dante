@@ -1,4 +1,4 @@
-"""B08 Session authority lock for identity, timing, subject edge, and HTTP surface."""
+"""Current Session identity/timing authority and complete accepted HTTP surface."""
 
 from __future__ import annotations
 
@@ -100,6 +100,8 @@ def test_b08_session_http_operations_and_duration_contract_are_explicit() -> Non
         "/api/v1/temporal/activities/{activity_ref}/sessions",
         "/api/v1/temporal/activities/{activity_ref}/sessions/manual",
         "/api/v1/temporal/activities/{activity_ref}/sessions/editor",
+        "/api/v1/temporal/activities/{activity_ref}/sessions/editor/batch",
+        "/api/v1/temporal/activities/{activity_ref}/sessions/not-performed",
         "/api/v1/temporal/activities/{activity_ref}/planned-sessions/{schedule_ref}/sessions",
         "/api/v1/temporal/activities/{activity_ref}/planned-sessions/{schedule_ref}/name",
         "/api/v1/temporal/activities/{activity_ref}/session-impact",
@@ -111,6 +113,13 @@ def test_b08_session_http_operations_and_duration_contract_are_explicit() -> Non
         "/api/v1/temporal/sessions/{session_ref}/pause",
         "/api/v1/temporal/sessions/{session_ref}/resume",
     }
+
+    # Keep the exact inventory above, including legacy single-record capabilities.
+    # Grouped recording and explicit absence reads have distinct stable operations.
+    batch = paths["/api/v1/temporal/activities/{activity_ref}/sessions/editor/batch"]
+    assert batch["post"]["operationId"] == "temporal_write_activity_session_editor_batch"
+    absence = paths["/api/v1/temporal/activities/{activity_ref}/sessions/not-performed"]
+    assert absence["get"]["operationId"] == "temporal_list_activity_session_not_performed"
 
     schemas = document["components"]["schemas"]
     response = schemas["SessionResponse"]

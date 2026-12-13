@@ -2413,10 +2413,10 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "T07",
       "candidate_behavior": "session authority freeze py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify canonical Session identity/timing mappings, exact accepted Session HTTP paths including grouped recording and explicit absence reads, stable operation IDs and duration response fields.",
+      "invariant": "New accepted Session capabilities must be explicitly reconciled into the complete path inventory; legacy routes, duration fields, strict UUID/input validation and precise rejection messages remain protected.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner e07c1a27f, 2026-12-13: 80 PASS / 1 FAIL in 12.82s in the selected backend suite. This file's exact route set omitted two already-materialized Session routes. Candidate reconciles those paths and pins POST batch / GET not-performed operation IDs; original set equality and duration checks retained. Corrected execution NOT_RUN; UNREVIEWED qualification retained. Shell stopped before Web typecheck/Vitest."
     },
     {
       "path": "apps/backend/tests/test_session_duration_evaluation.py",
@@ -2815,7 +2815,7 @@
       "purpose": "Verify current-plan expiry, open-main suppression, real Stop without a plan, future replanning, DST civil midnight, 100 named parts and separate Activity identities.",
       "invariant": "Only unresolved targets enter review; civil expiry respects the viewing zone; real main Stop survives replanning and no read creates timing or explicit absence.",
       "status": "QUALIFIED",
-      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
+      "audit_note": "Owner e07c1a27f, 2026-12-13: this file completed successfully in the selected backend run (80 PASS / 1 FAIL overall, 12.82s); failure is the separate stale Session HTTP inventory. Expanded backend cases have execution proof on this source only. The corrective inventory candidate and broad non-browser run remain NOT_RUN; Web did not start because set -e stopped the block."
     },
     {
       "path": "apps/backend/tests/unit/test_architecture_boundaries.py",
@@ -3445,7 +3445,7 @@
       "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection. Include a 100-named-part Activity resolved partially under a Session-name search.",
       "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade.",
       "status": "UNREVIEWED",
-      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
+      "audit_note": "Expanded Web assertions on e07c1a27f remain NOT_RUN: owner backend stage finished 80 PASS / 1 stale HTTP-inventory FAIL in 12.82s and set -e stopped before Web typecheck/Vitest. Earlier Web static preparation and older-source results do not prove these expanded cases. Await whole non-browser run after inventory reconciliation."
     },
     {
       "path": "apps/web/src/features/home/ui/home-create-interaction-bridge.test.tsx",
@@ -5893,7 +5893,7 @@
       "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules. Include Cancel/X/Escape with Continue/discard, staged child-plus-main one-batch removal and unchanged-intent retry after refusal.",
       "invariant": "Confirmation sends no mutation; Cancel preserves real records and declarations; one Save batches deletions with other pending timing/outcome changes.",
       "status": "QUALIFIED",
-      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
+      "audit_note": "Expanded Web assertions on e07c1a27f remain NOT_RUN: owner backend stage finished 80 PASS / 1 stale HTTP-inventory FAIL in 12.82s and set -e stopped before Web typecheck/Vitest. Earlier Web static preparation and older-source results do not prove these expanded cases. Await whole non-browser run after inventory reconciliation."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/session-recording-time-rules.test.ts",
@@ -5903,7 +5903,7 @@
       "purpose": "Calculate factual interval start/end clamps against previous, next, parent and current time, with explicit one-minute duration and pause minima. Include the earliest now/parent cap, one feasible minute between neighbours, midnight rollover and non-finite typed boundaries.",
       "invariant": "A new factual slice never overlaps its predecessor; an impossible slot yields null and the preceding interval is unchanged.",
       "status": "QUALIFIED",
-      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
+      "audit_note": "Expanded Web assertions on e07c1a27f remain NOT_RUN: owner backend stage finished 80 PASS / 1 stale HTTP-inventory FAIL in 12.82s and set -e stopped before Web typecheck/Vitest. Earlier Web static preparation and older-source results do not prove these expanded cases. Await whole non-browser run after inventory reconciliation."
     },
     {
       "path": "apps/web/e2e/auth/temporal-session-recording-editor.spec.ts",
@@ -5993,7 +5993,7 @@
       "purpose": "Reject invalid/duplicate deletion targets, malformed complete-impact tokens and overflow beyond 101 selections; require owning Save operation identity and fingerprint all companion edits.",
       "invariant": "Pure requests enforce bounded distinct target namespaces before persistence; actual ownership/rollback/replay remains at the separate PostgreSQL boundary.",
       "status": "QUALIFIED",
-      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
+      "audit_note": "Owner e07c1a27f, 2026-12-13: this file completed successfully in the selected backend run (80 PASS / 1 FAIL overall, 12.82s); failure is the separate stale Session HTTP inventory. Expanded backend cases have execution proof on this source only. The corrective inventory candidate and broad non-browser run remain NOT_RUN; Web did not start because set -e stopped the block."
     }
   ]
 }

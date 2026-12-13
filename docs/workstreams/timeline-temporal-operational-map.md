@@ -1,3 +1,33 @@
+## 2026-12-13 — Fast backend run finds an obsolete Session HTTP inventory
+
+Owner terminal on **e07c1a27f**: ff-only update succeeded; filename check
+**546 PASS**, registry/discovery **548/548**, structural integrity PASS.
+Selected backend suite: **80 PASS / 1 FAIL in 12.82 s**. The sole failure is
+`test_b08_session_http_operations_and_duration_contract_are_explicit`:
+its exact path set predates the accepted recording batch and explicit
+Non svolta read. The new backend request/projection cases completed; this
+is not an all-green backend run. The guarded shell stopped before Web
+typecheck/Vitest; all expanded Web runtime assertions remain NOT_RUN.
+
+Reconcile the existing test against current owner routes and the separately
+frozen 211-operation Temporal inventory: add exactly
+`/activities/{activity_ref}/sessions/editor/batch` and
+`/activities/{activity_ref}/sessions/not-performed`, retaining full Temporal
+prefixes. Also pin their POST/GET operation IDs. Do not remove set equality,
+hide unexpected paths, drop legacy compatibility capabilities, change duration
+fields, skip the case or alter production/OpenAPI/generated files. Its other
+identity, mapping, duration and input/rejection checks remain intact.
+Registry keeps UNREVIEWED for this older file; execution evidence alone is not
+semantic qualification.
+
+Correction execution is **NOT_RUN**, reserved for the owner. Next authorized
+step is the **whole normal/non-browser suite**, rather than another tiny
+filtered rerun: all Backend pytest including PostgreSQL, Web and shared-package
+unit tests, eval/observability tooling and prototype contracts, with normal
+structural/type checks. E2E/Playwright remains the following separate phase
+after normal checks pass. This does not claim a complete 27-group gate,
+browser acceptance, lint/format/generated/build success or an upgrade proof.
+
 ## 2026-12-13 — Fast Session regression expansion before E2E expansion
 
 Phases 1–2 published at **ba93a2346**: one normative Session contract and technical
