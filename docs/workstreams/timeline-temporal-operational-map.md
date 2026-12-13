@@ -1,3 +1,42 @@
+## 2026-12-13 — Owner recording acceptance and scroll-test viewport setup
+
+Owner log `Markdown incollato(20261213-093609).md` shows the ff-only update
+87ed46e8f → b23f50b01, followed by both requested suites, one worker:
+- Authenticated Chromium: **7/7 PASS in 1.5 min**, real disposable PostgreSQL
+  18.6. This includes the expanded three-child review journey: main prerequisite,
+  Cancel, main timing save, child quick absence, another child's timing save,
+  pending sibling retention under Session-name search, final resolution and
+  canonical readback. Production build (401 ms) and bundle budgets PASS.
+- Home fixture/browser: **21 PASS / 2 FAIL in 27.5 s**. Both pressure cases
+  (1856px and 1121px) pass the rail-height bound, 101 rendered Session rows,
+  three visible standard rows, scrollbar/button separation, independent inner
+  scroll and positive outer scroll offset. They stop at the first final-card
+  viewport assertion, before the border and History pressure checks.
+  Test-mode build (402 ms) and bundle budgets PASS.
+- Proxy ECONNREFUSED noise concerns the fixture suite's existing ancillary API
+  reads to an absent backend. It is not the reported assertion failure; the
+  authenticated run starts its own real stack and passes.
+
+The new pressure test opened Home at the page top, where content above Today
+can leave the lower rail outside the browser window. Setting the outer list's
+scrollTop moves that list, never the Home page. Checking the last card against
+the browser viewport without first positioning the rail mixes those scroll
+boundaries. Correct **test setup only**: scroll the complete rail into view,
+assert its full viewport inclusion, then exercise the two internal scrolls.
+Keep both final-card viewport assertions and add checks that window.scrollY
+stays unchanged during internal scrolling. Heights, row counts, data pressure,
+color checks and timeouts are retained; no application, API or auth changes.
+
+The existing registry records now distinguish the owner-verified 7/7 from the
+fixture failures and the pending viewport-setup rerun. Focused source checks PASS: E2E ESLint, changed test/registry/rail-doc Prettier,
+filename/registry integrity (547 discovered/registered), and discovery of exactly
+the two pressure cases. The test adds seven lines: full rail viewport setup and
+page-scroll isolation; the previous final-card assertions remain. Corrected
+browser cases remain NOT_RUN
+in scratch because Chromium is unavailable (previous BLOCKED_ENV); rerun the
+two cases with `--grep "Review and History keep"` in the owner's WSL.
+Full gate and manual visual acceptance remain separate.
+
 ## 2026-12-13 — Bound review/history lists and clarify main/secondary actions
 
 Approved correction after owner clarification: the reported disappearance was

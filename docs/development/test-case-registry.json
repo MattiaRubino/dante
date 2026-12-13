@@ -527,7 +527,7 @@
       "purpose": "",
       "invariant": "",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner b23f50b01: 21 PASS / 2 FAIL in 27.5s, both failures at last-card viewport assertion after internal scroll checks. Rail positioning prerequisite corrected; original visibility assertions retained and page-scroll isolation added. Corrected browser rerun NOT_RUN; file remains UNREVIEWED."
     },
     {
       "path": "apps/backend/tests/integration/auth/test_auth_email_transaction_lifecycle.py",
@@ -5912,7 +5912,7 @@
       "purpose": "Exercise authenticated Inspector and grouped review with three children, factual timing/correction, direct child recording, explicit quick absence, guarded deletion and canonical partial-resolution readback.",
       "invariant": "Main save enables secondary actions; a single child absence or timing save leaves unresolved siblings in the same card even when searching the resolved Session name. Only the last unresolved target removes the card.",
       "status": "QUALIFIED",
-      "audit_note": "Owner verified 5/5 across 1f03aa3 and d636055; revised original-control blank-row scenario NOT_RUN."
+      "audit_note": "Owner b23f50b01: all seven authenticated Chromium journeys PASS in 1.5 min with one worker and disposable PostgreSQL 18.6, including three-child partial resolution and Session-name search retention."
     },
     {
       "path": "apps/web/e2e/auth/draft-vault-real-lifecycle.spec.ts",

@@ -2,15 +2,23 @@
 
 **Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (13 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
 
-Aggiornamento del 13 dicembre: bordi, scorrimenti, gerarchia e ricerca descritti
-sotto sono implementati sul candidato. **113 test Web mirati, typecheck e build
-PASS** nel workspace; tre regressioni fallivano sui componenti precedenti.
-La prova browser dei nuovi scorrimenti è **BLOCKED_ENV** qui (Chromium assente,
-download 403); il percorso E2E esteso a tre secondarie resta **NOT_RUN**.
-Il rilievo ESLint già presente nell’effetto Cronologia resta separato; dettagli e
-comandi nella [mappa operativa](../../workstreams/timeline-temporal-operational-map.md).
+Verifica dell’owner su `b23f50b01` (13 dicembre 2026), fonte
+`Markdown incollato(20261213-093609).md`: **7/7 E2E autenticati PASS in 1,5 min**,
+Chromium con un worker e PostgreSQL temporaneo 18.6. Passano anche gerarchia,
+salvataggi parziali, Non svolta della singola secondaria e ricerca per nome di
+Sessione mantenendo la card con le verifiche pendenti. Build e budget PASS.
 
-Verifica mirata più recente dell’owner su `87ed46e8f` (12 dicembre 2026):
+La suite strutturale Home riporta **21 PASS / 2 FAIL in 27,5 s**: le due nuove
+prove superano altezza del pannello, tre righe, spazio per la barra e scroll
+indipendenti, poi falliscono sulla visibilità dell’ultima card nella finestra.
+La preparazione del test viene corretta portando l’intero pannello nel viewport
+prima degli scroll interni. I controlli dell’ultima card restano e si verifica
+anche che la pagina non si sposti. Rilancio delle due prove corrette **NOT_RUN**
+qui (Chromium assente); accettazione visiva manuale e gate completo restano
+separati. Il rilievo ESLint già presente nell’effetto Cronologia è documentato
+nella [mappa operativa](../../workstreams/timeline-temporal-operational-map.md).
+
+Verifica mirata precedente dell’owner su `87ed46e8f` (12 dicembre 2026):
 **1/1 E2E Chromium PASS in 23,6 s**, un worker e PostgreSQL temporaneo 18.6,
 con filtro `Review groups unresolved Sessions`. Passano il caricamento
 dell’orario pianificato, il raggruppamento, l’apertura dell’editor da riga e card,

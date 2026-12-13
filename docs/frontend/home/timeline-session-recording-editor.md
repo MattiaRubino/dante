@@ -2,7 +2,18 @@
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
 
-Verifica mirata più recente dell’owner su `87ed46e8f` (12 dicembre 2026):
+Verifica dell’owner su `b23f50b01` (13 dicembre 2026):
+**7/7 E2E Chromium PASS in 1,5 min**, un worker e PostgreSQL temporaneo 18.6.
+Fonte: `Markdown incollato(20261213-093609).md`. Il percorso Da verificare
+esteso a tre secondarie passa: blocco dei comandi prima della principale,
+Annulla senza scritture, salvataggio della principale, Non svolta su una sola
+secondaria, registrazione di un’altra, conservazione dell’ultima pendente
+anche cercando il nome già risolto e riletture canoniche dopo la risoluzione.
+Build e budget PASS. La suite strutturale Home nello stesso log ha 21 PASS /
+2 FAIL sulla preparazione del viewport, corretta separatamente nel solo test;
+questa evidenza 7/7 non certifica quei due controlli o il gate completo.
+
+Verifica mirata precedente dell’owner su `87ed46e8f` (12 dicembre 2026):
 **1/1 E2E Chromium PASS in 23,6 s**, un worker e PostgreSQL temporaneo 18.6,
 con filtro `Review groups unresolved Sessions`. Passano il caricamento
 dell’orario pianificato, il raggruppamento, l’apertura dell’editor da riga e card,

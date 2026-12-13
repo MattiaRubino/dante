@@ -323,6 +323,11 @@ for (const width of [1856, 1121]) {
         'Realtà, verifiche e decisioni che aspettano una risposta.',
       ),
     ).toHaveCount(0);
+    // Home has page content above Today. Put the whole rail in the viewport
+    // before testing its internal scrolls; scrolling the list cannot move Home.
+    await rail.scrollIntoViewIfNeeded();
+    await expect(rail).toBeInViewport({ ratio: 1 });
+    const pageScrollBefore = await page.evaluate(() => window.scrollY);
     const railBefore = await documentBox(rail);
     const timeline = await documentBox(
       page.locator('[data-home-region="timeline"]'),
@@ -368,6 +373,7 @@ for (const width of [1856, 1121]) {
       0,
     );
     await expect(rail.getByRole('article').last()).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageScrollBefore);
     expectSameBox(await documentBox(rail), railBefore);
     const assertAccent = async () => {
       const matches = await rail
@@ -397,6 +403,7 @@ for (const width of [1856, 1121]) {
       element.scrollTop = element.scrollHeight;
     });
     await expect(rail.getByRole('article').last()).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageScrollBefore);
     expectSameBox(await documentBox(rail), railBefore);
     await assertAccent();
     await expectNoHorizontalPageOverflow(page);
