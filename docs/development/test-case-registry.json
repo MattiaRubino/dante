@@ -2812,9 +2812,10 @@
       "suite": "backend-unit",
       "contract_id": "T08",
       "candidate_behavior": "Current Activity plan and actual attempt projection for pending Sessions",
-      "purpose": "Verify unresolved Session admission after plan expiry or an actual main Stop, with open-main suppression and retained child identities.",
-      "invariant": "Real main Stop exposes only unrecorded children before a future plan end; no read creates execution or a non-performance declaration.",
-      "status": "QUALIFIED"
+      "purpose": "Verify current-plan expiry, open-main suppression, real Stop without a plan, future replanning, DST civil midnight, 100 named parts and separate Activity identities.",
+      "invariant": "Only unresolved targets enter review; civil expiry respects the viewing zone; real main Stop survives replanning and no read creates timing or explicit absence.",
+      "status": "QUALIFIED",
+      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
     },
     {
       "path": "apps/backend/tests/unit/test_architecture_boundaries.py",
@@ -3441,10 +3442,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "context rail chronology and work views",
-      "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection.",
+      "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection. Include a 100-named-part Activity resolved partially under a Session-name search.",
       "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
     },
     {
       "path": "apps/web/src/features/home/ui/home-create-interaction-bridge.test.tsx",
@@ -5889,20 +5890,20 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules.",
+      "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules. Include Cancel/X/Escape with Continue/discard, staged child-plus-main one-batch removal and unchanged-intent retry after refusal.",
       "invariant": "Confirmation sends no mutation; Cancel preserves real records and declarations; one Save batches deletions with other pending timing/outcome changes.",
       "status": "QUALIFIED",
-      "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
+      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/session-recording-time-rules.test.ts",
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Pure factual Session interval bounds and available-slot engine",
-      "purpose": "Calculate factual interval start/end clamps against previous, next, parent and current time, with explicit one-minute duration and pause minima.",
+      "purpose": "Calculate factual interval start/end clamps against previous, next, parent and current time, with explicit one-minute duration and pause minima. Include the earliest now/parent cap, one feasible minute between neighbours, midnight rollover and non-finite typed boundaries.",
       "invariant": "A new factual slice never overlaps its predecessor; an impossible slot yields null and the preceding interval is unchanged.",
       "status": "QUALIFIED",
-      "audit_note": "Owner verified 8/8 on 1f03aa3; replacement of withdrawn split scenario with minimum-space boundary NOT_RUN."
+      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
     },
     {
       "path": "apps/web/e2e/auth/temporal-session-recording-editor.spec.ts",
@@ -5989,9 +5990,10 @@
       "suite": "backend-unit",
       "contract_id": "T06",
       "candidate_behavior": "Staged Session deletion request validation",
-      "purpose": "Reject empty, duplicate or invalid recording targets before persistence, require owning Save operation identity and fingerprint the entire intent. Pure models only.",
-      "invariant": "Invalid deletion requests never reach persistence; changing a companion profile edit changes the idempotency fingerprint. PostgreSQL rollback is tested at its separate integration boundary.",
-      "status": "QUALIFIED"
+      "purpose": "Reject invalid/duplicate deletion targets, malformed complete-impact tokens and overflow beyond 101 selections; require owning Save operation identity and fingerprint all companion edits.",
+      "invariant": "Pure requests enforce bounded distinct target namespaces before persistence; actual ownership/rollback/replay remains at the separate PostgreSQL boundary.",
+      "status": "QUALIFIED",
+      "audit_note": "Session consolidation fast-test expansion, 2026-12-13: 32 added cases across five existing owners (18 backend, 14 Web); new/expanded execution NOT_RUN by the agent, reserved for the owner. Web typecheck and scoped Python formatting/lint pass. Prior c13c35e0e PostgreSQL/browser and earlier file results stay on their original source; they do not prove these added cases. Existing qualification status retained."
     }
   ]
 }

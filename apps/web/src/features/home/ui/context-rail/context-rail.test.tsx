@@ -496,6 +496,45 @@ describe('Home resolution rail', () => {
     expect(within(card).getAllByRole('listitem')).toHaveLength(3);
   });
 
+  it('keeps 99 unresolved siblings when one of 100 named Sessions is resolved from its searched Activity', async () => {
+    const model = groupedReviewFixture(100);
+    model.recorded = [null];
+    render(<ContextRail />);
+    const chosen = await screen.findByRole('button', {
+      name: 'Non svolta: Sessione 100',
+    });
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+      { target: { value: 'SESSIONE 100' } },
+    );
+    fireEvent.click(chosen);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Non svolta: Sessione 100' }),
+      ).toBeNull(),
+    );
+    const card = screen.getByRole('article', { name: 'Da verificare: Studio' });
+    expect(within(card).getAllByRole('listitem')).toHaveLength(99);
+    expect(model.writes).toHaveLength(1);
+    expect(model.writes[0]?.not_performed).toEqual([
+      model.children[99]!.schedule_ref,
+    ]);
+    expect(model.marks).toEqual([model.children[99]!.schedule_ref]);
+    expect(
+      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+    ).toHaveProperty('value', 'SESSIONE 100');
+    expect(
+      within(card).getByRole('button', { name: 'Registra: Ripasso' }),
+    ).toHaveProperty('disabled', false);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Aggiorna Da verificare' }),
+    );
+    await waitFor(() =>
+      expect(within(card).getAllByRole('listitem')).toHaveLength(99),
+    );
+    expect(model.writes).toHaveLength(1);
+  });
+
   it('records main non-performance with the canonical child cascade and removes the resolved card', async () => {
     const model = groupedReviewFixture();
     render(<ContextRail />);

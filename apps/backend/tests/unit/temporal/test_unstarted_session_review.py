@@ -1,8 +1,10 @@
 """Current-plan projection of never-started Activity Session review rows."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid7
+
+import pytest
 
 from dante.modules.temporal.decomposition_api import ActivityScheduleResponse
 from dante.modules.temporal.resolution_queue_api import _unstarted_session_items
@@ -127,4 +129,80 @@ def test_main_stop_exposes_only_unrecorded_children_before_future_plan_end() -> 
     assert _unstarted_session_items([record], now, "UTC") == []
     record["historical_attempts"].pop()
     record["historical_attempts"].append({"planned_schedule_ref": None, "ended_at": None})
+    assert _unstarted_session_items([record], now, "UTC") == []
+
+
+@pytest.mark.parametrize("end_offset", [-1, 0, 1])
+def test_all_day_review_uses_exclusive_civil_midnight_on_dst_fallback(
+    end_offset: int,
+) -> None:
+    # Rome's 25 October 2026 has 25 hours: next midnight is 23:00Z, not 22:00Z.
+    boundary = datetime(2026, 10, 25, 23, tzinfo=UTC)
+    record = _owner(boundary)
+    record["schedules"][0].update(
+        temporal_form="date_span",
+        starts_at=None,
+        ends_at=None,
+        start_date="2026-10-25",
+        end_date_exclusive="2026-10-26",
+    )
+    items = _unstarted_session_items(
+        [record], boundary + timedelta(seconds=end_offset), "Europe/Rome"
+    )
+    if end_offset < 0:
+        assert items == []
+    else:
+        assert len(items) == 2
+        assert all(item.effective_at == boundary for item in items)
+
+
+def test_large_activity_reviews_only_unrecorded_targets_and_preserves_other_owner_groups() -> None:
+    now = datetime(2026, 10, 10, 12, tzinfo=UTC)
+    first = _owner(datetime(2026, 10, 9, 10, tzinfo=UTC))
+    first["schedules"] = [first["schedules"][0]] + [
+        _schedule("planned", None, None) for _ in range(100)
+    ]
+    first["historical_attempts"] = [
+        {"planned_schedule_ref": None, "ended_at": now - timedelta(minutes=10)},
+        {"planned_schedule_ref": first["schedules"][1]["schedule_ref"], "ended_at": now},
+    ]
+    second = _owner(datetime(2026, 10, 9, 10, tzinfo=UTC))
+    # Same title/display names must not merge unrelated Activity identities.
+    items = _unstarted_session_items([first, second], now, "UTC")
+    assert len(items) == 101
+    first_items = [item for item in items if item.subject_ref == first["activity_ref"]]
+    assert len(first_items) == 99
+    assert {item.planned_schedule_ref for item in first_items} == {
+        schedule["schedule_ref"] for schedule in first["schedules"][2:]
+    }
+    assert len([item for item in items if item.subject_ref == second["activity_ref"]]) == 2
+    assert all(item.session_ref is None and item.actions == [] for item in items)
+
+
+def test_real_main_stop_admits_children_without_plan_and_survives_future_replan() -> None:
+    now = datetime(2026, 10, 10, 12, tzinfo=UTC)
+    stopped = now - timedelta(minutes=10)
+    record = _owner(now + timedelta(days=1))
+    record["schedules"] = [record["schedules"][1]]
+    assert _unstarted_session_items([record], now, "UTC") == []
+    record["historical_attempts"] = [{"planned_schedule_ref": None, "ended_at": stopped}]
+    items = _unstarted_session_items([record], now, "UTC")
+    assert len(items) == 1
+    assert items[0].planned_schedule_ref == record["schedules"][0]["schedule_ref"]
+    assert items[0].effective_at == stopped
+    record["schedules"].append(
+        _schedule("envelope", now + timedelta(days=1), now + timedelta(days=2))
+    )
+    assert _unstarted_session_items([record], now, "UTC") == items
+
+
+def test_unresolved_interval_boundary_cannot_be_treated_as_an_expired_plan() -> None:
+    now = datetime(2026, 10, 10, 12, tzinfo=UTC)
+    record = _owner(now - timedelta(hours=1))
+    record["schedules"].extend(
+        [
+            _schedule("interval", now - timedelta(hours=2), now - timedelta(hours=1)),
+            _schedule("interval", None, None),
+        ]
+    )
     assert _unstarted_session_items([record], now, "UTC") == []

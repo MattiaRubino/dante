@@ -1,3 +1,56 @@
+## 2026-12-13 — Fast Session regression expansion before E2E expansion
+
+Phases 1–2 published at **ba93a2346**: one normative Session contract and technical
+owner references, stale routing removed, historical proof retained. Phase 3.1
+adds **32 cases** to five existing owners, with no production changes and no
+new test files. All new/expanded test execution is **NOT_RUN**, reserved for the
+owner. Existing file qualification statuses remain unchanged; the registry
+records the new invariant and execution frontier.
+
+| Existing owner | Added cases | Observable coverage |
+| --- | ---: | --- |
+| `unit/temporal/test_staged_session_deletions.py` | 12 | 101/102 boundary for timing/outcome selections, invalid complete-impact tokens, distinct main/named namespaces and required operation identity. |
+| `unit/temporal/test_unstarted_session_review.py` | 6 | DST fallback civil-midnight expiry before/at/after, 100 parts with one resolved and another Activity of the same name, Stop without plan/future replan, unresolved temporal boundary. |
+| `session-recording-time-rules.test.ts` | 8 | Earliest now/parent cap, exactly one available minute between adjacent intervals and parent, midnight rollover, non-finite input refusal. |
+| `activity-session-recording-editor.test.tsx` | 5 | Footer/X/Escape retain staged removal when continuing, discard never writes; child/main removals form one Save; rejected Save retains draft and stable operation identity for retry. |
+| `context-rail.test.tsx` | 1 | Resolve one of 100 parts under its Session-name search; all 99 siblings and search survive refresh, with only the chosen explicit absence written. |
+
+Static preparation only: Web typecheck PASS; changed Python Ruff/format PASS;
+changed Web tests formatted. Mypy on the two changed test modules is BLOCKED_ENV
+(the copied venv interpreter is unavailable); no mypy PASS is claimed. No pytest,
+Vitest or Playwright execution occurred.
+Run the selected fast owners together with the existing Inspector, transport,
+live panel, runtime-boundary, OpenAPI and Dictionary checks, preserving original
+assertions. These model/component tests do not replace real PostgreSQL or browser
+geometry. The prior 35 PostgreSQL / 7 browser PASS remains on c13c35e0e.
+
+### E2E audit and next-stage routing
+
+Preliminary inspection: the seven existing authenticated recording journeys are
+active (no skip/fixme); retain them. They already cover single named correction,
+main+child atomic Save and Activity Edit deletion, two-parent resumed identity,
+invalid intermediate drafts/date popup, near-now blank interval, Non svolta
+reopening/deletion, and grouped review with partial resolution/search. The two
+pressure cases in `home-structure.spec.ts` own 100-part/many-card geometry.
+Do not duplicate these as a new parallel suite or treat fixture geometry as API
+proof. Legacy standalone Session API tests remain compatibility tests. Immediate
+Objective-result deletion in `temporal-stateful-runtime.spec.ts` belongs to the
+Objective owner and is not obsolete because Session editors now stage deletion.
+
+**After the owner passes phase 3.1**, audit the adjacent Session browser suites
+and extend the existing real journeys where ownership fits: independent named
+parts/all-day plan and another viewing zone; multi-interval correction across
+parent pause with persisted identity; deletion confirmation then X/Continue/
+discard and mixed replacement Save; pending sibling/other Activity retention
+across quick absence, recording and refresh; plan-derived review versus early
+real Stop; stale/refused Save/retry with canonical readback. Allocate further
+journeys only for capabilities that cannot be observed coherently in the
+existing ones. Review DST and recurrence instance isolation at their existing
+owners before adding overlapping setup. No deprecation or removal is authorized
+by filename alone: accepted invariant, actual assertions, current replacement
+and evidence must be mapped first. The E2E expansion is deliberately pending
+the requested fast-test result, not marked complete or PASS.
+
 ## 2026-12-13 — Consolidate the Session contract and remove competing routing
 
 All current Activity Session product rules now live in the existing normative

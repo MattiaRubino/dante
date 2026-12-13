@@ -146,8 +146,10 @@ function outcomeFixture({
       }[];
       not_performed: (string | null)[];
       reopen_not_performed: (string | null)[];
+      outcome_operation_id: string;
     }[],
     deletes: [] as unknown[],
+    rejectSave: conflict,
     closed: vi.fn(),
   };
   if (childRecording === 'absent') model.marks = [NAMED];
@@ -220,7 +222,7 @@ function outcomeFixture({
           String(init.body),
         ) as (typeof model.writes)[number];
         model.writes.push(body);
-        if (conflict)
+        if (model.rejectSave)
           return mockResponse({ detail: 'Changed' }, { status: 409 });
         if (body.deletions) {
           model.records = model.records.filter(
@@ -2759,5 +2761,126 @@ describe('Activity Session recording editor', () => {
     ).toBeTruthy();
     fireEvent.click(cancel);
     expect(screen.getByRole('button', { name: 'Correggi' })).toBeTruthy();
+  });
+
+  it.each(['footer', 'close', 'escape'] as const)(
+    'keeps a staged deletion while continuing after a %s close request, then discards without writes',
+    async (entry) => {
+      const model = outcomeFixture({ recorded: true });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Elimina registrazione' }),
+      );
+      const confirmation = await screen.findByRole('alertdialog', {
+        name: 'Eliminare la registrazione?',
+      });
+      fireEvent.click(
+        within(confirmation).getByRole('button', { name: 'Sì, elimina' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      const requestClose = () => {
+        if (entry === 'escape') {
+          fireEvent.keyDown(
+            screen.getByRole('dialog', {
+              name: 'Registrazioni delle Sessioni',
+            }),
+            { key: 'Escape' },
+          );
+        } else if (entry === 'close') {
+          fireEvent.click(
+            screen.getByRole('button', { name: 'Chiudi registrazioni' }),
+          );
+        } else {
+          fireEvent.click(
+            within(screen.getByRole('contentinfo')).getByRole('button', {
+              name: 'Annulla',
+            }),
+          );
+        }
+      };
+      requestClose();
+      const discard = screen.getByRole('alertdialog', {
+        name: 'Modifiche non salvate',
+      });
+      fireEvent.click(
+        within(discard).getByRole('button', { name: 'Continua a modificare' }),
+      );
+      expect(model.closed).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('button', { name: 'Salva modifiche' }),
+      ).toHaveProperty('disabled', false);
+      expect(model.records).toHaveLength(1);
+      expect(model.writes).toEqual([]);
+      expect(model.deletes).toEqual([]);
+      requestClose();
+      fireEvent.click(screen.getByRole('button', { name: 'Scarta modifiche' }));
+      expect(model.closed).toHaveBeenCalledOnce();
+      expect(model.records).toHaveLength(1);
+      expect(model.writes).toEqual([]);
+      expect(model.deletes).toEqual([]);
+    },
+  );
+
+  it('saves explicitly staged child and main deletions in one group without calling standalone DELETE', async () => {
+    const model = outcomeFixture({ recorded: true, childRecording: 'ended' });
+    const originals = model.records.map((row) => row.session_ref);
+    await screen.findByText('Sessione attività');
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Elimina registrazione',
+    });
+    expect(deleteButtons[0]).toHaveProperty('disabled', true);
+    fireEvent.click(deleteButtons[1]!);
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Sì, elimina',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Elimina registrazione' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Sì, elimina',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(model.records.map((row) => row.session_ref)).toEqual(originals);
+    expect(model.writes).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+    await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
+    expect(model.writes).toHaveLength(1);
+    expect(model.writes[0]?.deletions?.session_refs.slice().sort()).toEqual(
+      originals.slice().sort(),
+    );
+    expect(model.writes[0]?.commands).toEqual([]);
+    expect(model.records).toEqual([]);
+    expect(model.deletes).toEqual([]);
+  });
+
+  it('keeps a refused deletion draft and retries the unchanged Save with the same operation identity', async () => {
+    const model = outcomeFixture({ recorded: true, conflict: true });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Elimina registrazione' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Sì, elimina',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+    await screen.findByRole('alert');
+    expect(model.records).toHaveLength(1);
+    expect(model.closed).not.toHaveBeenCalled();
+    expect(model.writes).toHaveLength(1);
+    const first = model.writes[0];
+    expect(first?.outcome_operation_id).toEqual(expect.any(String));
+    model.rejectSave = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+    await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
+    expect(model.writes).toHaveLength(2);
+    expect(model.writes[1]).toEqual(first);
+    expect(model.records).toEqual([]);
+    expect(model.deletes).toEqual([]);
   });
 });
