@@ -1,3 +1,81 @@
+## 2026-12-13 — Normal reruns received; twenty real-stack Session journeys prepared
+
+The owner supplied the normal-suite reruns before authorizing E2E expansion:
+
+| Evidence / source revision | Observed result and boundary |
+| --- | --- |
+| `Markdown incollato(20261213-162615).md`, **0b1fc1444** | All **1267 backend tests PASS**, including PostgreSQL, 1193.25s (19:53). Web still had one neighboring fixture failure at that revision; do not label it globally green. |
+| `Markdown incollato(20261213-163157).md`, **0be242739** | Web typecheck PASS; **253 files / 1577 Vitest tests PASS**, 23.00s, following the bounded all-day fixture correction. |
+
+The earlier API/i18n/time 11/6/21, eval 22, observability 7 and prototype results
+remain on **6f1969ad4** as recorded below. These are separate source revisions,
+not a fabricated single-SHA 27-group gate. No production source changes are
+introduced by the present test expansion.
+
+### Implementation and audit boundary
+
+The existing `e2e/auth/temporal-session-recording-editor.spec.ts` now contains
+**20 journeys per browser: six original recording cases plus grouped Review,
+all expanded, and thirteen new cases**. The official technical owner reference
+[records the complete matrix and limitations](../frontend/home/timeline-session-recording-editor.md#matrice-e2e-dei-percorsi-di-registrazione-e-verifica).
+No alternate E2E suite or separate product rule document is introduced.
+
+Auth, UI creation/mutations and canonical readback exercise actual API/PostgreSQL.
+The new support module factors date/clock input, real-HTTP actor setup, recording,
+Review, Edit, hard delete and canonical assertions. The disposable auth runner
+adds only isolated fixture accounts 432–470 (thirteen per browser); it neither
+migrates a persistent database nor changes rate policy. The live cases use actual
+server time; existing calendar checkpoint navigation is not presented as time
+travel. One lost-response fault passes the POST to the real backend before
+interrupting delivery; retry must preserve payload and persisted identity.
+
+The review inspected the adjacent runtime, lifecycle, all-day/renewal and Home
+geometry owners. Their accepted invariants remain current: retain compatibility
+commands, independent Objective-result deletion, recurrence/plan lifecycles and
+the two fixture geometry cases. No case is removed, skipped, xfailed or declared
+deprecated. Existing recording assertions remain; expansions add independent
+queue, identity, pause, persistence and sibling checks rather than weaken them.
+
+### Verification frontier — current candidate
+
+- **PASS (static preparation only):** Web TypeScript check, scoped ESLint and
+  formatting; names **546** and registry/discovery **548/548** structurally
+  consistent; auth runner AST parses. Playwright discovery lists exactly
+  **20 cases per browser / 60 across Chromium, Firefox and WebKit**. Local
+  tool host uses Node 24.24.0 / pnpm 11.25.0 instead of the repository's pinned
+  24.19.0 / 11.22.0: the filtered pnpm command refuses that mismatch; direct
+  installed `tsc`/`eslint`/Playwright binaries provide static checks only. The
+  owner’s pinned WSL remains authoritative.
+- **NOT_RUN:** all twenty updated real-stack journeys, their Firefox/WebKit
+  variants, focused browser geometry rerun and the 27-group gate. Earlier
+  **7/7 Chromium PASS on c13c35e0e** is historical proof, not acceptance of these
+  expanded sources. No pytest, Vitest or real browser execution is performed
+  here, as requested by the owner.
+
+Owner execution after the published ff-only update (abort if pull is blocked;
+do not test an older checkout by continuing past Git failure):
+
+```bash
+(
+  set -e
+  cd ~/projects/dante
+  git pull --ff-only origin feature/timeline-temporal-operational
+  git rev-parse --short HEAD
+  pnpm --filter @dante/web typecheck
+  python3 tooling/check-test-file-names.py
+  python3 tooling/testing/verify_test_integrity.py
+  pnpm --filter @dante/web exec playwright test \
+    --config playwright.auth.config.ts \
+    --project=chromium --workers=1 \
+    e2e/auth/temporal-session-recording-editor.spec.ts
+)
+```
+
+Expected discovery: **20 cases**, not seven. Report original failure context/
+trace for any red case; do not loosen assertions to obtain a pass. Browser
+acceptance and any product defect exposed by these journeys remain open until
+that owner execution. No CI or full-stack server was started in preparation.
+
 ## 2026-12-13 — Entire Backend passes; one Web callback expectation remains
 
 Owner **0b1fc1444**, `Markdown incollato(20261213-162615).md`: ff-only update

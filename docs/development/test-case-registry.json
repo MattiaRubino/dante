@@ -5909,11 +5909,11 @@
       "path": "apps/web/e2e/auth/temporal-session-recording-editor.spec.ts",
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
-      "candidate_behavior": "Authenticated Inspector factual Session editing with original blank-row controls and guarded interval creation",
-      "purpose": "Exercise authenticated recording and Activity Edit popup confirmation without persistence, Cancel/discard readback, mixed profile/deletion Save and real/non-performance batch deletion, with the established recording journeys.",
-      "invariant": "Popup confirmation never changes canonical recordings. Cancel keeps all records; Save applies selected deletions and companion changes atomically, retaining untouched sibling work.",
+      "candidate_behavior": "Twenty real-stack Session recording, live lifecycle, Review, Edit and cleanup journeys; existing seven expanded plus thirteen new cases.",
+      "purpose": "Exercise live and retroactive main/named/mixed Session journeys through Inspector, Activity Edit and Review; repeated correction/deletion/non-performance/reopening, DST, recurrence isolation, replan, 100 parts, real lost-response retry, two-tab CAS and hard deletion with canonical persistence readback.",
+      "invariant": "Explicit Save alone persists editor changes; cancelled/stale work cannot rewrite facts. Only the resolved target leaves Session review, dependency locks hold, operation identity survives retry, and Activity/series deletion cleans its graph without changing unrelated subjects or shared Areas.",
       "status": "QUALIFIED",
-      "audit_note": "Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
+      "audit_note": "Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence. Expansion 2026-12-13: retain all original assertions, extend seven journeys and add thirteen (20 per browser). Adjacent runtime/geometry/compatibility owners remain active; no skips or deprecations. Static discovery/type/lint only; updated 20-case execution NOT_RUN, reserved for the owner. Prior 7/7 proof does not qualify expanded execution. Matrix: docs/frontend/home/timeline-session-recording-editor.md."
     },
     {
       "path": "apps/web/e2e/auth/draft-vault-real-lifecycle.spec.ts",

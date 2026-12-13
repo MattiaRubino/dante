@@ -1,8 +1,46 @@
 import { expect, test } from '@playwright/test';
-import type { Locator } from '@playwright/test';
+import { Temporal } from '@dante/time';
+
+import { seedExistingArea } from './temporal-stateful-journey-support';
+import {
+  authorRecording,
+  batchPath,
+  chooseViewZone,
+  clickLive,
+  currentPlan,
+  declarations,
+  definitions,
+  discardRecording,
+  editorOf,
+  expectGone,
+  expectQueue,
+  fillRecording,
+  hardDelete,
+  leaveRecording,
+  liveButtons,
+  mainOf,
+  materializedItem,
+  namedOf,
+  openRecording,
+  recordingAccount,
+  recordings as readRecordings,
+  reviewCard,
+  runtimeRows,
+  saveRecording,
+  setRecordingClock as setClock,
+  stageRemoval,
+  activityEdit,
+  closeInspector,
+  saveActivityEdit,
+  unresolvedRow,
+  markQuick,
+  setPlanDate,
+  expectScrollable,
+} from './temporal-session-recording-support';
 
 import {
   configureCreate,
+  dateAfter,
   openCreate,
   openHome,
   openInspector,
@@ -13,38 +51,8 @@ import {
   uniqueTitle,
 } from './temporal-user-journey-support';
 
-async function setClock(
-  row: Locator,
-  interval: number,
-  edge: 'Inizio' | 'Fine',
-  date: string,
-  time: string,
-) {
-  const register = row.getByRole('button', { name: 'Registra', exact: true });
-  const label = `Intervallo ${interval}`;
-  const dateLabel = `${label} · Data ${edge === 'Inizio' ? 'inizio' : 'fine'}`;
-  const dateTrigger = row.getByRole('button', {
-    name: new RegExp(`^${dateLabel}:`),
-  });
-  // /children and /sessions/editor load asynchronously after the dialog opens.
-  // count() does not wait: it can miss Registra and leave the clocks collapsed.
-  await expect(register.or(dateTrigger)).toBeVisible();
-  if (await register.isVisible()) await register.click();
-  await expect(dateTrigger).toBeVisible();
-  if ((await dateTrigger.getAttribute('data-temporal-date')) !== date) {
-    await dateTrigger.click();
-    await row
-      .getByRole('dialog', { name: dateLabel })
-      .locator(`button[data-temporal-date="${date}"]`)
-      .click();
-  }
-  await row
-    .getByRole('textbox', { name: `${label} · ${edge}: ore` })
-    .fill(time.slice(0, 2));
-  await row
-    .getByRole('textbox', { name: `${label} · ${edge}: minuti` })
-    .fill(time.slice(3));
-}
+// Bound individual missing controls without weakening the explicit journey deadlines.
+test.use({ actionTimeout: 15_000, navigationTimeout: 15_000 });
 
 test('Inspector records and corrects a concluded named Session without offering Registra again', async ({
   browser,
@@ -143,6 +151,10 @@ test('Inspector records and corrects a concluded named Session without offering 
     const [corrected] = await read();
     expect(corrected?.session_ref).toBe(recorded?.session_ref);
     expect(corrected?.pause_ranges).toHaveLength(1);
+    await expectQueue(page, item.sourceRef, []);
+    const persisted = await readRecordings(page, item.sourceRef);
+    await openHome(page, date);
+    expect(await readRecordings(page, item.sourceRef)).toEqual(persisted);
   } finally {
     // A test timeout can close the browser before cleanup. Preserve the
     // original assertion/timeout instead of replacing it with a close error.
@@ -403,6 +415,9 @@ test('Inspector configures main and named child together with one atomic save an
         '/api/v1/temporal/activities/' + item.sourceRef + '/profile',
       ),
     ).toMatchObject({ title: revisedTitle });
+    const parts = await definitions(page, item.sourceRef);
+    expect(parts).toHaveLength(1);
+    await expectQueue(page, item.sourceRef, [null, parts[0]!.schedule_ref]);
   } finally {
     await user.close().catch(() => {});
   }
@@ -574,6 +589,18 @@ test('Inspector distributes one child Session across two main intervals, pauses 
       child?.timing_material_state_ref,
     );
     expect(corrected?.pause_ranges).toHaveLength(1);
+    await expectQueue(page, item.sourceRef, []);
+    const persisted = await readRecordings(page, item.sourceRef);
+    const childFact = persisted.find(
+      (record) => record.planned_schedule_ref !== null,
+    )!;
+    expect(childFact.pause_ranges).toHaveLength(1);
+    expect(
+      Date.parse(childFact.pause_ranges[0]!.ended_at!) -
+        Date.parse(childFact.pause_ranges[0]!.started_at),
+    ).toBe(7 * 60_000);
+    await openHome(page, date);
+    expect(await readRecordings(page, item.sourceRef)).toEqual(persisted);
   } finally {
     await user.close().catch(() => {});
   }
@@ -718,6 +745,9 @@ test('Inspector preserves editable child clock and parent placement across inval
     expect(
       records.filter((record) => record.planned_schedule_ref !== null),
     ).toHaveLength(1);
+    await expectQueue(page, item.sourceRef, []);
+    await openHome(page, date);
+    expect(await readRecordings(page, item.sourceRef)).toEqual(records);
   } finally {
     await user.close().catch(() => {});
   }
@@ -860,6 +890,9 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
     expect(records).toHaveLength(1);
     expect(records[0]?.planned_schedule_ref).toBeNull();
     expect(records[0]?.pause_ranges).toHaveLength(1);
+    await expectQueue(page, item.sourceRef, []);
+    await openHome(page, date);
+    expect(await readRecordings(page, item.sourceRef)).toEqual(records);
   } finally {
     await user.close().catch(() => {});
   }
@@ -1120,6 +1153,14 @@ test('Inspector reopens a saved non-performed main and later records it without 
       ),
     ).toEqual([]);
     expect(await serverRead(page, outcomePath)).toEqual([]);
+    const parts = await definitions(page, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [
+      null,
+      ...parts.map((part) => part.schedule_ref),
+    ]);
+    await openHome(page, date);
+    expect(await readRecordings(page, item.sourceRef)).toEqual([]);
+    expect(await declarations(page, item.sourceRef)).toEqual([]);
   } finally {
     await user.close().catch(() => {});
   }
@@ -1270,7 +1311,1314 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
     await page.getByRole('button', { name: 'Aggiorna Da verificare' }).click();
     await expect(search).toHaveValue('Lettura');
     await expect(card).toHaveCount(0);
+    const before = await readRecordings(page, item.sourceRef);
+    const parts = await definitions(page, item.sourceRef);
+    const reading = parts.find((part) => part.display_name === 'Lettura')!;
+    await openRecording(page, item, date);
+    await editor
+      .getByRole('region', { name: 'Sessioni non svolte' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Lettura' })
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await saveRecording(page, editor, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [reading.schedule_ref]);
+    const restored = await reviewCard(page, title);
+    await expect(restored.getByRole('listitem')).toHaveCount(1);
+    await restored
+      .getByRole('button', { name: 'Registra: Lettura', exact: true })
+      .click();
+    await unresolvedRow(editor, 'Lettura')
+      .getByRole('button', { name: 'Registra', exact: true })
+      .click();
+    await saveRecording(page, editor, item.sourceRef);
+    const all = await readRecordings(page, item.sourceRef);
+    expect(all).toHaveLength(3);
+    for (const fact of before)
+      expect(all.find((row) => row.session_ref === fact.session_ref)).toEqual(
+        fact,
+      );
+    expect(await declarations(page, item.sourceRef)).toHaveLength(1);
+    await expectQueue(page, item.sourceRef, []);
   } finally {
     await user.close().catch(() => {});
+  }
+});
+
+// The calendar is navigated through the existing real checkpoint mechanism.
+// Live timers below use server time; no page clock or persistence is replaced.
+test('Live main keeps Review empty, advances only while running and preserves planning locks after Stop', async ({
+  browser,
+}, info) => {
+  test.setTimeout(150_000);
+  const user = await recordingAccount(browser, info, 1);
+  const { page } = user;
+  try {
+    const plan = currentPlan();
+    const item = await authorRecording(page, {
+      ...plan,
+      main: true,
+      extraInterval: true,
+    });
+    const planBefore = (await serverRead(
+      page,
+      `/api/v1/temporal/activities/${item.sourceRef}/children`,
+    )) as {
+      schedules: {
+        schedule_ref: string;
+        role_code: string;
+        starts_local_at?: string;
+      }[];
+    };
+    const bands = planBefore.schedules.filter(
+      (row) => row.role_code === 'interval',
+    );
+    expect(bands).toHaveLength(2);
+    let inspector = await openInspector(page, item);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Avvia');
+    const [started] = await runtimeRows(page, item.sourceRef);
+    expect(started).toMatchObject({
+      open: true,
+      paused: false,
+      ended_at: null,
+    });
+    await expectQueue(page, item.sourceRef, []);
+    await expect
+      .poll(
+        async () =>
+          (await runtimeRows(page, item.sourceRef))[0]!.active_seconds,
+        {
+          message: 'real server elapsed time advances without a fake clock',
+          timeout: 10_000,
+        },
+      )
+      .toBeGreaterThan(started!.active_seconds);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Pausa');
+    const [paused] = await runtimeRows(page, item.sourceRef);
+    expect(paused!.paused).toBe(true);
+    expect((await runtimeRows(page, item.sourceRef))[0]!.active_seconds).toBe(
+      paused!.active_seconds,
+    );
+    await inspector
+      .getByRole('button', {
+        name: 'Registrazioni delle Sessioni',
+        exact: true,
+      })
+      .click();
+    const editor = editorOf(page);
+    await expect(mainOf(editor)).toContainText('In corso');
+    await expect(
+      mainOf(editor).getByRole('button', { name: 'Correggi', exact: true }),
+    ).toHaveCount(0);
+    await expect(mainOf(editor).getByRole('textbox')).toHaveCount(0);
+    await leaveRecording(editor);
+    const form = await activityEdit(page, item, plan.date);
+    await expect(
+      form.getByRole('button', { name: /^Fuso orario:/ }),
+    ).toBeDisabled();
+    await expect(
+      form.getByRole('button', { name: 'Aggiungi intervallo', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      form.getByRole('checkbox', { name: 'Sessione', exact: true }),
+    ).toBeDisabled();
+    await form.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await closeInspector(page);
+    await chooseViewZone(page, 'America/New_York');
+    expect((await runtimeRows(page, item.sourceRef))[0]!.started_at).toBe(
+      started!.started_at,
+    );
+    expect((await runtimeRows(page, item.sourceRef))[0]!.paused).toBe(true);
+    await chooseViewZone(page, 'Europe/Rome');
+    await openHome(page, plan.date);
+    inspector = await openInspector(page, item);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Riprendi');
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Termina');
+    const [ended] = await runtimeRows(page, item.sourceRef);
+    expect(ended).toMatchObject({
+      session_ref: started!.session_ref,
+      open: false,
+      paused: false,
+    });
+    expect(ended!.ended_at).toEqual(expect.any(String));
+    expect(
+      (await readRecordings(page, item.sourceRef))[0]!.pause_ranges,
+    ).toHaveLength(1);
+    await expectQueue(page, item.sourceRef, []);
+    await openHome(page, plan.date);
+    const persisted = await runtimeRows(page, item.sourceRef);
+    expect(persisted[0]!.active_seconds).toBe(ended!.active_seconds);
+    expect(persisted[0]!.started_at).toBe(started!.started_at);
+    const tomorrow = dateAfter(plan.date, 1);
+    await openHome(page, tomorrow);
+    const projected = (await serverRead(
+      page,
+      `/api/v1/temporal/timeline/window?start_date=${tomorrow}&end_date_exclusive=${dateAfter(tomorrow, 1)}`,
+    )) as { items: { schedule_ref?: string }[] };
+    expect(
+      projected.items.filter((row) =>
+        bands.some(
+          (band) =>
+            band.schedule_ref !== item.scheduleRef &&
+            band.schedule_ref === row.schedule_ref,
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/children`,
+      ),
+    ).toEqual(planBefore);
+    const completed = await activityEdit(page, item, plan.date);
+    await expect(
+      completed.getByRole('button', { name: /^Fuso orario:/ }),
+    ).toBeDisabled();
+    await completed
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+  } finally {
+    await user.close();
+  }
+});
+
+test('Live independent part played on a past plan starts now and cancellation of deletion retains its live identity and pending sibling', async ({
+  browser,
+}, info) => {
+  test.setTimeout(150_000);
+  const user = await recordingAccount(browser, info, 2);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-2);
+    const item = await authorRecording(page, {
+      date,
+      main: false,
+      names: ['Lettura', 'Esercizi'],
+    });
+    const parts = await definitions(page, item.sourceRef);
+    const reading = parts.find(
+      (row) => row.display_name === 'Lettura',
+    )!.schedule_ref;
+    const exercises = parts.find(
+      (row) => row.display_name === 'Esercizi',
+    )!.schedule_ref;
+    await expectQueue(page, item.sourceRef, [reading, exercises]);
+    const inspector = await openInspector(page, item);
+    const before = Date.now();
+    await clickLive(page, inspector, item.sourceRef, 'Lettura', 'Avvia');
+    const [fact] = await runtimeRows(page, item.sourceRef);
+    expect(Date.parse(fact!.started_at)).toBeGreaterThanOrEqual(before - 2_000);
+    expect(fact!.planned_schedule_ref).toBe(reading);
+    await expectQueue(page, item.sourceRef, [exercises]);
+    await inspector
+      .getByRole('button', {
+        name: 'Registrazioni delle Sessioni',
+        exact: true,
+      })
+      .click();
+    const editor = editorOf(page);
+    const row = namedOf(editor, 'Lettura');
+    await expect(
+      row.getByRole('button', { name: 'Correggi', exact: true }),
+    ).toHaveCount(0);
+    await stageRemoval(page, row);
+    expect((await runtimeRows(page, item.sourceRef))[0]).toMatchObject({
+      session_ref: fact!.session_ref,
+      open: true,
+    });
+    await editor
+      .getByRole('button', { name: 'Chiudi registrazioni', exact: true })
+      .click();
+    const discard = page.getByRole('alertdialog', {
+      name: 'Modifiche non salvate',
+    });
+    await discard
+      .getByRole('button', { name: 'Continua a modificare', exact: true })
+      .click();
+    await expect(editor).toBeVisible();
+    await discardRecording(page, editor);
+    expect((await runtimeRows(page, item.sourceRef))[0]!.open).toBe(true);
+    const editingLive = await activityEdit(page, item, date);
+    await expect(
+      editingLive.getByRole('button', { name: /^Fuso orario:/ }),
+    ).toBeDisabled();
+    await expect(
+      editingLive.getByRole('button', {
+        name: 'Aggiungi intervallo',
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await expect(
+      editingLive.getByRole('checkbox', { name: 'Sessione', exact: true }),
+    ).toBeDisabled();
+    await editingLive
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    await openHome(page, date);
+    const running = await openInspector(page, item);
+    await clickLive(page, running, item.sourceRef, 'Lettura', 'Termina');
+    await closeInspector(page);
+    const card = await reviewCard(page, item.title);
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await card.focus();
+    await card.press('Enter');
+    await expect(editorOf(page)).toBeVisible();
+    await expect(namedOf(editorOf(page), 'Lettura')).toContainText('Lettura');
+    await leaveRecording(editorOf(page));
+    await markQuick(page, card, item.sourceRef, 'Esercizi');
+    await expectQueue(page, item.sourceRef, []);
+    const editor2 = await openRecording(page, item, date);
+    await stageRemoval(page, namedOf(editor2, 'Lettura'));
+    await saveRecording(page, editor2, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [reading]);
+    expect(await declarations(page, item.sourceRef)).toEqual([
+      expect.objectContaining({ planned_schedule_ref: exercises }),
+    ]);
+    const card2 = await reviewCard(page, item.title);
+    await card2
+      .getByRole('button', { name: 'Registra: Lettura', exact: true })
+      .click();
+    await fillRecording(
+      namedOf(editorOf(page), 'Lettura'),
+      date,
+      '09:05',
+      '09:20',
+    );
+    await saveRecording(page, editorOf(page), item.sourceRef);
+    const [replacement] = await readRecordings(page, item.sourceRef);
+    expect(replacement!.session_ref).not.toBe(fact!.session_ref);
+    expect(replacement!.planned_schedule_ref).toBe(reading);
+    await expectQueue(page, item.sourceRef, []);
+  } finally {
+    await user.close();
+  }
+});
+
+test('Live main on a past plan cascades Pause and Stop but Resume leaves children paused and Review retains only untouched parts', async ({
+  browser,
+}, info) => {
+  test.setTimeout(150_000);
+  const user = await recordingAccount(browser, info, 3);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-1);
+    const item = await authorRecording(page, {
+      date,
+      main: true,
+      names: ['Studio', 'Scrittura', 'Ripasso'],
+    });
+    const parts = await definitions(page, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [
+      null,
+      ...parts.map((row) => row.schedule_ref),
+    ]);
+    const blocked = await reviewCard(page, item.title);
+    for (const name of ['Studio', 'Scrittura', 'Ripasso']) {
+      await expect(
+        blocked.getByRole('button', { name: `Registra: ${name}`, exact: true }),
+      ).toBeDisabled();
+      await expect(
+        blocked.getByRole('button', {
+          name: `Non svolta: ${name}`,
+          exact: true,
+        }),
+      ).toBeDisabled();
+    }
+    const inspector = await openInspector(page, item);
+    await expect(
+      liveButtons(inspector, 'Studio').getByRole('button', { name: 'Avvia' }),
+    ).toHaveCount(0);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Avvia');
+    await clickLive(page, inspector, item.sourceRef, 'Studio', 'Avvia');
+    await clickLive(page, inspector, item.sourceRef, 'Scrittura', 'Avvia');
+    const initial = await runtimeRows(page, item.sourceRef);
+    expect(initial.filter((row) => row.open)).toHaveLength(3);
+    // While an enclosing main is open its named siblings are not overdue.
+    await expectQueue(page, item.sourceRef, []);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Pausa');
+    expect(
+      (await runtimeRows(page, item.sourceRef)).every((row) => row.paused),
+    ).toBe(true);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Riprendi');
+    const resumed = await runtimeRows(page, item.sourceRef);
+    expect(
+      resumed.find((row) => row.planned_schedule_ref === null)!.paused,
+    ).toBe(false);
+    expect(
+      resumed
+        .filter((row) => row.planned_schedule_ref !== null)
+        .every((row) => row.paused),
+    ).toBe(true);
+    await clickLive(page, inspector, item.sourceRef, 'Studio', 'Riprendi');
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Termina');
+    const finished = await runtimeRows(page, item.sourceRef);
+    expect(finished).toHaveLength(3);
+    expect(finished.every((row) => !row.open && row.ended_at !== null)).toBe(
+      true,
+    );
+    const parent = finished.find((row) => row.planned_schedule_ref === null)!;
+    for (const child of finished.filter(
+      (row) => row.planned_schedule_ref !== null,
+    )) {
+      expect(Date.parse(child.started_at)).toBeGreaterThanOrEqual(
+        Date.parse(parent.started_at),
+      );
+      expect(Date.parse(child.ended_at!)).toBeLessThanOrEqual(
+        Date.parse(parent.ended_at!),
+      );
+      expect(initial.some((row) => row.session_ref === child.session_ref)).toBe(
+        true,
+      );
+    }
+    const pending = parts.find((row) => row.display_name === 'Ripasso')!;
+    await expectQueue(page, item.sourceRef, [pending.schedule_ref]);
+    await closeInspector(page);
+    const card = await reviewCard(page, item.title);
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await markQuick(page, card, item.sourceRef, 'Ripasso');
+    await expectQueue(page, item.sourceRef, []);
+    expect(await readRecordings(page, item.sourceRef)).toHaveLength(3);
+    const editor = await openRecording(page, item, date);
+    // Use the owning action group; never allow orphaning the two real children.
+    await expect(
+      mainOf(editor)
+        .locator('.timeline-session-editor__actions')
+        .first()
+        .getByRole('button', { name: 'Elimina registrazione', exact: true }),
+    ).toBeDisabled();
+    await leaveRecording(editor);
+  } finally {
+    await user.close();
+  }
+});
+
+test('Stopping a current all-day main exposes untouched children immediately without waiting for the plan end', async ({
+  browser,
+}, info) => {
+  test.setTimeout(120_000);
+  const user = await recordingAccount(browser, info, 4);
+  const { page } = user;
+  try {
+    const date = scenarioDate(0);
+    const item = await authorRecording(page, {
+      date,
+      allDay: true,
+      main: true,
+      names: ['Da compilare', 'Da leggere'],
+    });
+    const parts = await definitions(page, item.sourceRef);
+    await expectQueue(page, item.sourceRef, []);
+    const inspector = await openInspector(page, item);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Avvia');
+    await expectQueue(page, item.sourceRef, []);
+    await clickLive(page, inspector, item.sourceRef, item.title, 'Termina');
+    await expectQueue(
+      page,
+      item.sourceRef,
+      parts.map((row) => row.schedule_ref),
+    );
+    await closeInspector(page);
+    const card = await reviewCard(page, item.title);
+    await expect(card.locator('.home-past-card__time')).toContainText(
+      'Tutto il giorno',
+    );
+    await markQuick(page, card, item.sourceRef, 'Da compilare');
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await expectQueue(page, item.sourceRef, [
+      parts.find((row) => row.display_name === 'Da leggere')!.schedule_ref,
+    ]);
+    await page.reload();
+    const remaining = await reviewCard(page, item.title);
+    await expect(remaining.getByRole('listitem')).toHaveCount(1);
+    await markQuick(page, remaining, item.sourceRef, 'Da leggere');
+    await expectQueue(page, item.sourceRef, []);
+    expect(await readRecordings(page, item.sourceRef)).toHaveLength(1);
+    expect(await declarations(page, item.sourceRef)).toHaveLength(2);
+  } finally {
+    await user.close();
+  }
+});
+
+test('Main recording survives correction and cancelled removal, then cycles through deletion, non-performance, reopening and re-recording', async ({
+  browser,
+}, info) => {
+  test.setTimeout(180_000);
+  const user = await recordingAccount(browser, info, 5);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-1);
+    const item = await authorRecording(page, { date, main: true });
+    await expectQueue(page, item.sourceRef, [null]);
+    let editor = await openRecording(page, item, date);
+    await fillRecording(mainOf(editor), date);
+    await saveRecording(page, editor, item.sourceRef);
+    const [original] = await readRecordings(page, item.sourceRef);
+    await expectQueue(page, item.sourceRef, []);
+    editor = await openRecording(page, item, date);
+    await mainOf(editor)
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await setClock(mainOf(editor), 1, 'Fine', date, '09:25');
+    await saveRecording(page, editor, item.sourceRef);
+    const [corrected] = await readRecordings(page, item.sourceRef);
+    expect(corrected!.session_ref).toBe(original!.session_ref);
+    expect(corrected!.timing_material_state_ref).not.toBe(
+      original!.timing_material_state_ref,
+    );
+    editor = await openRecording(page, item, date);
+    await mainOf(editor)
+      .getByRole('button', { name: 'Elimina registrazione', exact: true })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Eliminare la registrazione?' })
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    expect(await readRecordings(page, item.sourceRef)).toEqual([corrected]);
+    await stageRemoval(page, mainOf(editor));
+    await discardRecording(page, editor);
+    expect(await readRecordings(page, item.sourceRef)).toEqual([corrected]);
+    editor = await openRecording(page, item, date);
+    await stageRemoval(page, mainOf(editor));
+    await saveRecording(page, editor, item.sourceRef);
+    expect(await readRecordings(page, item.sourceRef)).toEqual([]);
+    await expectQueue(page, item.sourceRef, [null]);
+    const card = await reviewCard(page, item.title);
+    await markQuick(page, card, item.sourceRef, 'Sessione attività');
+    await expectQueue(page, item.sourceRef, []);
+    expect(await declarations(page, item.sourceRef)).toEqual([
+      expect.objectContaining({ planned_schedule_ref: null }),
+    ]);
+    editor = await openRecording(page, item, date);
+    await mainOf(editor)
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await saveRecording(page, editor, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [null]);
+    editor = await openRecording(page, item, date);
+    await fillRecording(mainOf(editor), date, '10:00', '10:30');
+    await saveRecording(page, editor, item.sourceRef);
+    const [replacement] = await readRecordings(page, item.sourceRef);
+    expect(replacement!.session_ref).not.toBe(original!.session_ref);
+    expect(await declarations(page, item.sourceRef)).toEqual([]);
+    const form = await activityEdit(page, item, date);
+    await expect(
+      form.getByRole('button', { name: /^Fuso orario:/ }),
+    ).toBeDisabled();
+    const renamed = item.title + ' rinominata';
+    await form
+      .getByRole('textbox', { name: 'Titolo', exact: true })
+      .fill(renamed);
+    await saveActivityEdit(page, form, item.sourceRef);
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/profile`,
+      ),
+    ).toMatchObject({ title: renamed });
+    expect(await readRecordings(page, item.sourceRef)).toEqual([replacement]);
+    await expectQueue(page, item.sourceRef, []);
+  } finally {
+    await user.close();
+  }
+});
+
+test('All-day independent recordings disambiguate the repeated Rome hour, survive viewing-zone changes and retain an unresolved sibling', async ({
+  browser,
+}, info) => {
+  test.setTimeout(180_000);
+  const user = await recordingAccount(browser, info, 6);
+  const { page } = user;
+  try {
+    const today = Temporal.Now.plainDateISO('Europe/Rome');
+    let fallback = Temporal.PlainDate.from({
+      year: today.year,
+      month: 10,
+      day: 31,
+    });
+    fallback = fallback.subtract({ days: fallback.dayOfWeek % 7 });
+    if (Temporal.PlainDate.compare(fallback, today) >= 0) {
+      fallback = Temporal.PlainDate.from({
+        year: today.year - 1,
+        month: 10,
+        day: 31,
+      });
+      fallback = fallback.subtract({ days: fallback.dayOfWeek % 7 });
+    }
+    const date = fallback.toString();
+    const item = await authorRecording(page, {
+      date,
+      allDay: true,
+      main: false,
+      names: ['Ora ripetuta', 'Resta aperta'],
+    });
+    const parts = await definitions(page, item.sourceRef);
+    const first = parts.find(
+      (row) => row.display_name === 'Ora ripetuta',
+    )!.schedule_ref;
+    const other = parts.find(
+      (row) => row.display_name === 'Resta aperta',
+    )!.schedule_ref;
+    let editor = await openRecording(page, item, date);
+    const row = namedOf(editor, 'Ora ripetuta');
+    await fillRecording(row, date, '02:10', '02:20');
+    await row
+      .getByRole('combobox', {
+        name: 'Intervallo 1 · Inizio · occorrenza dell’ora',
+      })
+      .selectOption('earlier');
+    await row
+      .getByRole('combobox', {
+        name: 'Intervallo 1 · Fine · occorrenza dell’ora',
+      })
+      .selectOption('later');
+    await saveRecording(page, editor, item.sourceRef);
+    const [fact] = await readRecordings(page, item.sourceRef);
+    expect(fact!.planned_schedule_ref).toBe(first);
+    expect(Date.parse(fact!.ended_at!) - Date.parse(fact!.started_at)).toBe(
+      70 * 60_000,
+    );
+    await expectQueue(page, item.sourceRef, [other]);
+    await chooseViewZone(page, 'America/New_York');
+    expect(await readRecordings(page, item.sourceRef)).toEqual([fact]);
+    await chooseViewZone(page, 'Europe/Rome');
+    editor = await openRecording(page, item, date);
+    await namedOf(editor, 'Ora ripetuta')
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await expect(
+      namedOf(editor, 'Ora ripetuta').getByRole('combobox', {
+        name: 'Intervallo 1 · Fine · occorrenza dell’ora',
+      }),
+    ).toHaveValue('later');
+    await setClock(namedOf(editor, 'Ora ripetuta'), 1, 'Fine', date, '02:25');
+    // Editing a civil clock deliberately clears its DST choice: choose the
+    // second occurrence again rather than relying on an obsolete selection.
+    await namedOf(editor, 'Ora ripetuta')
+      .getByRole('combobox', {
+        name: 'Intervallo 1 · Fine · occorrenza dell’ora',
+      })
+      .selectOption('later');
+    await saveRecording(page, editor, item.sourceRef);
+    const [corrected] = await readRecordings(page, item.sourceRef);
+    expect(corrected!.session_ref).toBe(fact!.session_ref);
+    expect(
+      Date.parse(corrected!.ended_at!) - Date.parse(corrected!.started_at),
+    ).toBe(75 * 60_000);
+    editor = await openRecording(page, item, date);
+    await stageRemoval(page, namedOf(editor, 'Ora ripetuta'));
+    await unresolvedRow(editor, 'Ora ripetuta')
+      .getByRole('button', { name: 'Non svolta', exact: true })
+      .click();
+    await saveRecording(page, editor, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [other]);
+    expect(await readRecordings(page, item.sourceRef)).toEqual([]);
+    expect(await declarations(page, item.sourceRef)).toEqual([
+      expect.objectContaining({ planned_schedule_ref: first }),
+    ]);
+    const card = await reviewCard(page, item.title);
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await markQuick(page, card, item.sourceRef, 'Resta aperta');
+    await expectQueue(page, item.sourceRef, []);
+    expect(await definitions(page, item.sourceRef)).toEqual(parts);
+  } finally {
+    await user.close();
+  }
+});
+
+test('One hundred real configured parts retain 98 pending siblings, Activity colors, Objectives, search and independent bounded scrolls', async ({
+  browser,
+}, info) => {
+  // 100 actual controls and their persisted definitions, rather than a mocked queue.
+  test.setTimeout(300_000);
+  const user = await recordingAccount(browser, info, 7);
+  const { page } = user;
+  try {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    const date = scenarioDate(-1);
+    const areaName = uniqueTitle('Area registrazioni');
+    const areaRef = await seedExistingArea(page, areaName, '#3B82F6');
+    const names = Array.from(
+      { length: 100 },
+      (_, index) => `Parte ${String(index + 1).padStart(3, '0')}`,
+    );
+    const item = await authorRecording(page, {
+      date,
+      main: true,
+      names,
+      lifeArea: areaName,
+      objective: 'Risultato da confermare',
+    });
+    const parts = await definitions(page, item.sourceRef);
+    expect(parts).toHaveLength(100);
+    const objectives = await serverRead(
+      page,
+      `/api/v1/temporal/activities/${item.sourceRef}/objectives`,
+    );
+    let editor = await openRecording(page, item, date);
+    await fillRecording(mainOf(editor), date);
+    await saveRecording(page, editor, item.sourceRef);
+    const others = [];
+    for (let index = 0; index < 12; index++) {
+      others.push(
+        await authorRecording(page, {
+          date,
+          main: false,
+          names: ['Da leggere'],
+          lifeArea: areaName,
+        }),
+      );
+    }
+    let card = await reviewCard(page, item.title);
+    await expect(card.getByRole('listitem')).toHaveCount(100);
+    const outer = page.locator('.home-resolution-list');
+    const inner = card.locator('.home-review-card__sessions ul');
+    await expectScrollable(inner);
+    await expect(card).toHaveCSS('--home-past-accent', '#3B82F6');
+    const search = page.getByRole('searchbox', {
+      name: 'Cerca in Da verificare',
+    });
+    await search.fill('');
+    await expect(
+      page.getByRole('article', { name: /^Da verificare:/ }),
+    ).toHaveCount(13);
+    await expectScrollable(outer);
+    const outerTop = await outer.evaluate((node) => node.scrollTop);
+    await inner.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    expect(await outer.evaluate((node) => node.scrollTop)).toBe(outerTop);
+    await search.fill('Parte 100');
+    await expect(card).toBeVisible();
+    await expect(
+      page.getByRole('article', { name: /^Da verificare:/ }),
+    ).toHaveCount(1);
+    await markQuick(page, card, item.sourceRef, 'Parte 100');
+    const absent = parts.find(
+      (row) => row.display_name === 'Parte 100',
+    )!.schedule_ref;
+    await expectQueue(
+      page,
+      item.sourceRef,
+      parts
+        .filter((row) => row.schedule_ref !== absent)
+        .map((row) => row.schedule_ref),
+    );
+    await search.fill('Parte 001');
+    await card
+      .getByRole('button', { name: 'Registra: Parte 001', exact: true })
+      .click();
+    editor = editorOf(page);
+    await unresolvedRow(editor, 'Parte 001')
+      .getByRole('button', { name: 'Registra', exact: true })
+      .click();
+    await saveRecording(page, editor, item.sourceRef);
+    const recorded = parts.find(
+      (row) => row.display_name === 'Parte 001',
+    )!.schedule_ref;
+    await expectQueue(
+      page,
+      item.sourceRef,
+      parts
+        .filter((row) => ![absent, recorded].includes(row.schedule_ref))
+        .map((row) => row.schedule_ref),
+    );
+    expect(await readRecordings(page, item.sourceRef)).toHaveLength(2);
+    expect(await declarations(page, item.sourceRef)).toHaveLength(1);
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/objectives`,
+      ),
+    ).toEqual(objectives);
+    await openHome(page, date);
+    card = await reviewCard(page, item.title);
+    await expect(card.getByRole('listitem')).toHaveCount(98);
+    await expect(card).toHaveCSS('--home-past-accent', '#3B82F6');
+    for (const other of others) {
+      const [part] = await definitions(page, other.sourceRef);
+      await expectQueue(page, other.sourceRef, [part!.schedule_ref]);
+    }
+    expect(
+      (
+        (await serverRead(page, '/api/v1/temporal/life-areas')) as {
+          life_area_ref: string;
+        }[]
+      ).some((row) => row.life_area_ref === areaRef),
+    ).toBe(true);
+    await page.getByRole('tab', { name: 'Cronologia', exact: true }).click();
+    await page
+      .getByRole('searchbox', { name: 'Cerca nella Cronologia' })
+      .fill('');
+    await expect(page.locator('.home-past-card--activity')).toHaveCount(13);
+    await expectScrollable(page.locator('.home-resolution-list'));
+    await expect(
+      page.locator('.home-past-card--activity').filter({ hasText: item.title }),
+    ).toHaveCSS('--home-past-accent', '#3B82F6');
+  } finally {
+    await user.close();
+  }
+});
+
+test('Invalid recording never writes and a lost successful response retries the same operation without duplicate facts or collateral resolution', async ({
+  browser,
+}, info) => {
+  test.setTimeout(150_000);
+  const user = await recordingAccount(browser, info, 8);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-1);
+    const item = await authorRecording(page, {
+      date,
+      main: false,
+      names: ['Bozza', 'In sospeso'],
+    });
+    const parts = await definitions(page, item.sourceRef);
+    const first = parts.find(
+      (row) => row.display_name === 'Bozza',
+    )!.schedule_ref;
+    const pending = parts.find(
+      (row) => row.display_name === 'In sospeso',
+    )!.schedule_ref;
+    const editor = await openRecording(page, item, date);
+    const row = namedOf(editor, 'Bozza');
+    await fillRecording(row, date, '09:25', '09:10');
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        request.url().endsWith(batchPath(item.sourceRef))
+      )
+        requests.push(request.postData()!);
+    });
+    await editor
+      .getByRole('button', { name: 'Salva modifiche', exact: true })
+      .click();
+    await expect(editor).toContainText('Correggi i campi rossi.');
+    expect(requests).toEqual([]);
+    expect(await readRecordings(page, item.sourceRef)).toEqual([]);
+    await expectQueue(page, item.sourceRef, [first, pending]);
+    await setClock(row, 1, 'Fine', date, '09:40');
+    // Deliver the POST to the real backend and lose only its response. The
+    // oracle reads the committed row before the browser retries its draft.
+    let acceptedStatus = 0;
+    await page.route(
+      '**' + batchPath(item.sourceRef),
+      async (route) => {
+        const accepted = await route.fetch();
+        acceptedStatus = accepted.status();
+        await route.abort('failed');
+      },
+      { times: 1 },
+    );
+    await editor
+      .getByRole('button', { name: 'Salva modifiche', exact: true })
+      .click();
+    await expect(
+      editor.getByRole('button', { name: 'Salva modifiche', exact: true }),
+    ).toBeEnabled();
+    await expect.poll(() => acceptedStatus).toBe(201);
+    await expect(editor).toBeVisible();
+    const committed = await readRecordings(page, item.sourceRef);
+    expect(committed).toHaveLength(1);
+    await expect(
+      row.getByRole('textbox', { name: 'Intervallo 1 · Fine: minuti' }),
+    ).toHaveValue('40');
+    await saveRecording(page, editor, item.sourceRef);
+    expect(requests).toHaveLength(2);
+    expect(JSON.parse(requests[1]!)).toEqual(JSON.parse(requests[0]!));
+    expect(await readRecordings(page, item.sourceRef)).toEqual(committed);
+    await expectQueue(page, item.sourceRef, [pending]);
+    await openHome(page, date);
+    const card = await reviewCard(page, item.title);
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await expect(card).toContainText('In sospeso');
+  } finally {
+    await user.close();
+  }
+});
+
+test('Two tabs cannot overwrite a newer accepted correction and stale Save preserves the unsaved clocks until explicit discard', async ({
+  browser,
+}, info) => {
+  test.setTimeout(150_000);
+  const user = await recordingAccount(browser, info, 9);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-1);
+    const item = await authorRecording(page, {
+      date,
+      main: false,
+      names: ['Lettura', 'Da rivedere'],
+    });
+    let editor = await openRecording(page, item, date);
+    await fillRecording(namedOf(editor, 'Lettura'), date);
+    await saveRecording(page, editor, item.sourceRef);
+    const [original] = await readRecordings(page, item.sourceRef);
+    editor = await openRecording(page, item, date);
+    await namedOf(editor, 'Lettura')
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await setClock(namedOf(editor, 'Lettura'), 1, 'Fine', date, '09:35');
+    const otherPage = await page.context().newPage();
+    const otherEditor = await openRecording(otherPage, item, date);
+    await namedOf(otherEditor, 'Lettura')
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await setClock(namedOf(otherEditor, 'Lettura'), 1, 'Fine', date, '09:40');
+    await saveRecording(otherPage, otherEditor, item.sourceRef);
+    const accepted = await readRecordings(otherPage, item.sourceRef);
+    expect(accepted[0]!.session_ref).toBe(original!.session_ref);
+    expect(accepted[0]!.timing_material_state_ref).not.toBe(
+      original!.timing_material_state_ref,
+    );
+    const refusal = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(batchPath(item.sourceRef)) &&
+        response.request().method() === 'POST',
+    );
+    await editor
+      .getByRole('button', { name: 'Salva modifiche', exact: true })
+      .click();
+    expect((await refusal).status()).toBe(409);
+    await expect(editor).toBeVisible();
+    await expect(
+      namedOf(editor, 'Lettura').getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
+    ).toHaveValue('35');
+    expect(await readRecordings(page, item.sourceRef)).toEqual(accepted);
+    await discardRecording(page, editor);
+    editor = await openRecording(page, item, date);
+    await namedOf(editor, 'Lettura')
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await expect(
+      namedOf(editor, 'Lettura').getByRole('textbox', {
+        name: 'Intervallo 1 · Fine: minuti',
+      }),
+    ).toHaveValue('40');
+    await discardRecording(page, editor);
+    const parts = await definitions(page, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [
+      parts.find((row) => row.display_name === 'Da rivedere')!.schedule_ref,
+    ]);
+    await otherPage.close();
+  } finally {
+    await user.close();
+  }
+});
+
+test('Recurring instance recording, correction and main non-performance never rewrite neighboring occurrences or their Review targets', async ({
+  browser,
+}, info) => {
+  test.setTimeout(180_000);
+  const user = await recordingAccount(browser, info, 10);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-4);
+    const areaName = uniqueTitle('Area ricorrenza');
+    await seedExistingArea(page, areaName, '#A142F4');
+    const first = await authorRecording(page, {
+      date,
+      main: true,
+      names: ['Studio', 'Appunti'],
+      recurrence: true,
+      lifeArea: areaName,
+      objective: 'Risultato ricorrente',
+    });
+    const selectedDate = dateAfter(date, 1);
+    const selected = await materializedItem(page, first.title, selectedDate);
+    const following = await materializedItem(
+      page,
+      first.title,
+      dateAfter(date, 2),
+    );
+    expect(
+      new Set([first.sourceRef, selected.sourceRef, following.sourceRef]).size,
+    ).toBe(3);
+    const firstParts = await definitions(page, first.sourceRef);
+    const followingParts = await definitions(page, following.sourceRef);
+    const parts = await definitions(page, selected.sourceRef);
+    const objectives = await serverRead(
+      page,
+      `/api/v1/temporal/activities/${selected.sourceRef}/objectives`,
+    );
+    let editor = await openRecording(page, selected, selectedDate);
+    await fillRecording(mainOf(editor), selectedDate);
+    await unresolvedRow(editor, 'Studio')
+      .getByRole('button', { name: 'Registra', exact: true })
+      .click();
+    await saveRecording(page, editor, selected.sourceRef);
+    const original = await readRecordings(page, selected.sourceRef);
+    await expectQueue(page, selected.sourceRef, [
+      parts.find((row) => row.display_name === 'Appunti')!.schedule_ref,
+    ]);
+    await expectQueue(page, first.sourceRef, [
+      null,
+      ...firstParts.map((row) => row.schedule_ref),
+    ]);
+    await expectQueue(page, following.sourceRef, [
+      null,
+      ...followingParts.map((row) => row.schedule_ref),
+    ]);
+    editor = await openRecording(page, selected, selectedDate);
+    await namedOf(editor, 'Studio')
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await setClock(namedOf(editor, 'Studio'), 1, 'Fine', selectedDate, '09:25');
+    await saveRecording(page, editor, selected.sourceRef);
+    const corrected = await readRecordings(page, selected.sourceRef);
+    expect(corrected.map((row) => row.session_ref).sort()).toEqual(
+      original.map((row) => row.session_ref).sort(),
+    );
+    const card = (await reviewCard(page, selected.title)).filter({
+      has: page
+        .locator('.home-past-card__time')
+        .filter({ hasText: selectedDate }),
+    });
+    await expect(card).toHaveCount(1);
+    await markQuick(page, card, selected.sourceRef, 'Appunti');
+    await expectQueue(page, selected.sourceRef, []);
+    expect(await readRecordings(page, first.sourceRef)).toEqual([]);
+    expect(await readRecordings(page, following.sourceRef)).toEqual([]);
+    editor = await openRecording(page, selected, selectedDate);
+    await stageRemoval(page, namedOf(editor, 'Studio'));
+    await expect(
+      mainOf(editor).getByRole('button', {
+        name: 'Elimina registrazione',
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await stageRemoval(
+      page,
+      editor
+        .getByRole('region', { name: 'Sessioni non svolte' })
+        .getByRole('listitem')
+        .filter({ hasText: 'Appunti' }),
+    );
+    await stageRemoval(page, mainOf(editor));
+    await mainOf(editor)
+      .getByRole('button', { name: 'Non svolta', exact: true })
+      .click();
+    await saveRecording(page, editor, selected.sourceRef);
+    expect(await readRecordings(page, selected.sourceRef)).toEqual([]);
+    expect(await declarations(page, selected.sourceRef)).toHaveLength(3);
+    await expectQueue(page, selected.sourceRef, []);
+    editor = await openRecording(page, selected, selectedDate);
+    await mainOf(editor)
+      .getByRole('button', { name: 'Correggi', exact: true })
+      .click();
+    await saveRecording(page, editor, selected.sourceRef);
+    await expectQueue(page, selected.sourceRef, [
+      null,
+      ...parts.map((row) => row.schedule_ref),
+    ]);
+    for (const day of [dateAfter(date, 3), date, selectedDate])
+      await openHome(page, day);
+    expect(await declarations(page, selected.sourceRef)).toEqual([]);
+    expect(await readRecordings(page, first.sourceRef)).toEqual([]);
+    expect(await readRecordings(page, following.sourceRef)).toEqual([]);
+    expect(await declarations(page, first.sourceRef)).toEqual([]);
+    expect(await definitions(page, selected.sourceRef)).toEqual(parts);
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${selected.sourceRef}/objectives`,
+      ),
+    ).toEqual(objectives);
+    await expectQueue(page, first.sourceRef, [
+      null,
+      ...firstParts.map((row) => row.schedule_ref),
+    ]);
+    await expectQueue(page, following.sourceRef, [
+      null,
+      ...followingParts.map((row) => row.schedule_ref),
+    ]);
+  } finally {
+    await user.close();
+  }
+});
+
+test('Activity Edit replans concluded independent facts without rewriting them, then removes only a deliberately cleared Session definition', async ({
+  browser,
+}, info) => {
+  test.setTimeout(180_000);
+  const user = await recordingAccount(browser, info, 11);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-2);
+    const future = scenarioDate(3);
+    const areaName = uniqueTitle('Area ripianificazione');
+    await seedExistingArea(page, areaName, '#0F9D58');
+    const item = await authorRecording(page, {
+      date,
+      main: false,
+      names: ['Lettura', 'Esercizi'],
+      lifeArea: areaName,
+      objective: 'Non confermare implicitamente',
+    });
+    const parts = await definitions(page, item.sourceRef);
+    const reading = parts.find(
+      (row) => row.display_name === 'Lettura',
+    )!.schedule_ref;
+    const other = parts.find(
+      (row) => row.display_name === 'Esercizi',
+    )!.schedule_ref;
+    const objectives = await serverRead(
+      page,
+      `/api/v1/temporal/activities/${item.sourceRef}/objectives`,
+    );
+    const editor = await openRecording(page, item, date);
+    await fillRecording(namedOf(editor, 'Lettura'), date);
+    await saveRecording(page, editor, item.sourceRef);
+    const accepted = await readRecordings(page, item.sourceRef);
+    let form = await activityEdit(page, item, date);
+    await expect(
+      form
+        .locator(`[data-edit-planned-session="${reading}"]`)
+        .getByRole('button', { name: 'Rimuovi Sessione' }),
+    ).toHaveCount(0);
+    await expect(
+      form.getByRole('checkbox', { name: 'Sessione', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      form.getByRole('button', { name: /^Fuso orario:/ }),
+    ).toBeEnabled();
+    await setPlanDate(form, 'fine', future);
+    await setPlanDate(form, 'inizio', future);
+    await saveActivityEdit(page, form, item.sourceRef);
+    expect(await readRecordings(page, item.sourceRef)).toEqual(accepted);
+    await expectQueue(page, item.sourceRef, []);
+    await openHome(page, future);
+    const moved = await materializedItem(page, item.title, future);
+    expect(moved.sourceRef).toBe(item.sourceRef);
+    form = await activityEdit(page, moved, future);
+    await setPlanDate(form, 'inizio', date);
+    await setPlanDate(form, 'fine', date);
+    await saveActivityEdit(page, form, item.sourceRef);
+    await expectQueue(page, item.sourceRef, [other]);
+    expect(await readRecordings(page, item.sourceRef)).toEqual(accepted);
+    form = await activityEdit(page, item, date);
+    await form.getByRole('button', { name: /^Elimina registrazione/ }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Eliminare la registrazione?' })
+      .getByRole('button', { name: 'Sì, elimina', exact: true })
+      .click();
+    const config = form.locator(`[data-edit-planned-session="${reading}"]`);
+    await expect(
+      config.getByRole('button', { name: 'Rimuovi Sessione', exact: true }),
+    ).toBeEnabled();
+    await config
+      .getByRole('button', { name: 'Rimuovi Sessione', exact: true })
+      .click();
+    expect(await readRecordings(page, item.sourceRef)).toEqual(accepted);
+    expect(await definitions(page, item.sourceRef)).toEqual(parts);
+    await saveActivityEdit(page, form, item.sourceRef);
+    expect(await readRecordings(page, item.sourceRef)).toEqual([]);
+    expect(
+      (await definitions(page, item.sourceRef)).map((row) => row.schedule_ref),
+    ).toEqual([other]);
+    await expectQueue(page, item.sourceRef, [other]);
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/objectives`,
+      ),
+    ).toEqual(objectives);
+    const card = await reviewCard(page, item.title);
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await expect(card).toContainText('Esercizi');
+    await expect(
+      card.getByRole('button', { name: 'Registra: Lettura', exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    await user.close();
+  }
+});
+
+test('Cancelling Activity hard deletion preserves the graph and confirming removes recordings, outcomes and Review while retaining shared Area and another Activity', async ({
+  browser,
+}, info) => {
+  test.setTimeout(180_000);
+  const user = await recordingAccount(browser, info, 12);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-1);
+    const areaName = uniqueTitle('Area condivisa');
+    const areaRef = await seedExistingArea(page, areaName, '#DB4437');
+    const survivor = await authorRecording(page, {
+      date,
+      main: false,
+      names: ['Da leggere'],
+      lifeArea: areaName,
+    });
+    const item = await authorRecording(page, {
+      date,
+      main: true,
+      names: ['Studio', 'Assente', 'In sospeso'],
+      lifeArea: areaName,
+      objective: 'Obiettivo eliminato col proprietario',
+    });
+    const editor = await openRecording(page, item, date);
+    await fillRecording(mainOf(editor), date);
+    await unresolvedRow(editor, 'Studio')
+      .getByRole('button', { name: 'Registra', exact: true })
+      .click();
+    await unresolvedRow(editor, 'Assente')
+      .getByRole('button', { name: 'Non svolta', exact: true })
+      .click();
+    await saveRecording(page, editor, item.sourceRef);
+    const facts = await readRecordings(page, item.sourceRef);
+    const marks = await declarations(page, item.sourceRef);
+    const parts = await definitions(page, item.sourceRef);
+    const objectives = await serverRead(
+      page,
+      `/api/v1/temporal/activities/${item.sourceRef}/objectives`,
+    );
+    const inspector = await openInspector(page, item);
+    await inspector
+      .getByRole('button', { name: 'Elimina', exact: true })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Elimina attività' })
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    expect(await readRecordings(page, item.sourceRef)).toEqual(facts);
+    expect(await declarations(page, item.sourceRef)).toEqual(marks);
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/objectives`,
+      ),
+    ).toEqual(objectives);
+    await expectQueue(page, item.sourceRef, [
+      parts.find((row) => row.display_name === 'In sospeso')!.schedule_ref,
+    ]);
+    await closeInspector(page);
+    await hardDelete(page, item, 'Elimina definitivamente');
+    await expectGone(page, item, facts);
+    for (const suffix of ['children', 'objectives']) {
+      const response = await page.request.get(
+        `/api/v1/temporal/activities/${item.sourceRef}/${suffix}`,
+      );
+      // Collection owners can return an empty collection after root deletion.
+      if (response.status() === 200) {
+        const body = (await response.json()) as
+          { schedules: unknown[] } | unknown[];
+        if (suffix === 'children')
+          expect((body as { schedules: unknown[] }).schedules).toEqual([]);
+        else expect(body).toEqual([]);
+      } else expect(response.status()).toBe(404);
+    }
+    await openHome(page, dateAfter(date, 3));
+    await openHome(page, date);
+    await expect(
+      page.locator(`[data-timeline-event="${item.scheduleRef}"]`),
+    ).toHaveCount(0);
+    await expectQueue(page, item.sourceRef, []);
+    const [survivingPart] = await definitions(page, survivor.sourceRef);
+    await expectQueue(page, survivor.sourceRef, [survivingPart!.schedule_ref]);
+    expect(
+      (
+        (await serverRead(page, '/api/v1/temporal/life-areas')) as {
+          life_area_ref: string;
+        }[]
+      ).some((row) => row.life_area_ref === areaRef),
+    ).toBe(true);
+    const card = await reviewCard(page, survivor.title);
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await page
+      .getByRole('searchbox', { name: 'Cerca in Da verificare' })
+      .fill(item.title);
+    await expect(
+      page.getByRole('article', {
+        name: `Da verificare: ${item.title}`,
+        exact: true,
+      }),
+    ).toHaveCount(0);
+  } finally {
+    await user.close();
+  }
+});
+
+test('Deleting a recorded recurrence occurrence never resurrects it and whole-series deletion cleans a live neighboring graph without touching another Activity', async ({
+  browser,
+}, info) => {
+  test.setTimeout(180_000);
+  const user = await recordingAccount(browser, info, 13);
+  const { page } = user;
+  try {
+    const date = scenarioDate(-3);
+    const survivor = await authorRecording(page, {
+      date,
+      main: false,
+      names: ['Indipendente'],
+    });
+    const first = await authorRecording(page, {
+      date,
+      main: true,
+      names: ['Studio', 'Appunti'],
+      recurrence: true,
+      objective: 'Risultato della serie',
+    });
+    const selectedDate = dateAfter(date, 1);
+    const selected = await materializedItem(page, first.title, selectedDate);
+    const followingDate = dateAfter(date, 2);
+    const following = await materializedItem(page, first.title, followingDate);
+    const editor = await openRecording(page, selected, selectedDate);
+    await fillRecording(mainOf(editor), selectedDate);
+    await unresolvedRow(editor, 'Studio')
+      .getByRole('button', { name: 'Registra', exact: true })
+      .click();
+    await unresolvedRow(editor, 'Appunti')
+      .getByRole('button', { name: 'Non svolta', exact: true })
+      .click();
+    await saveRecording(page, editor, selected.sourceRef);
+    const selectedFacts = await readRecordings(page, selected.sourceRef);
+    await hardDelete(page, selected, 'Solo questa istanza');
+    await expectGone(page, selected, selectedFacts);
+    for (const day of [followingDate, dateAfter(date, 3), selectedDate])
+      await openHome(page, day);
+    await expect(
+      page.locator(`[data-timeline-event="${selected.scheduleRef}"]`),
+    ).toHaveCount(0);
+    const retained = await materializedItem(
+      page,
+      following.title,
+      followingDate,
+    );
+    expect(retained.sourceRef).toBe(following.sourceRef);
+    const inspector = await openInspector(page, retained);
+    await clickLive(
+      page,
+      inspector,
+      retained.sourceRef,
+      retained.title,
+      'Avvia',
+    );
+    await clickLive(page, inspector, retained.sourceRef, 'Studio', 'Avvia');
+    const live = await readRecordings(page, retained.sourceRef);
+    expect(live).toHaveLength(2);
+    expect(live.every((row) => row.ended_at === null)).toBe(true);
+    await closeInspector(page);
+    await hardDelete(page, retained, 'Tutta la serie');
+    await expectGone(page, retained, live);
+    await expectGone(page, first, []);
+    await expectGone(page, selected, selectedFacts);
+    for (const day of [date, selectedDate, followingDate, dateAfter(date, 3)]) {
+      await openHome(page, day);
+      await expect(
+        page.locator('[data-timeline-event]').filter({
+          has: page.getByRole('button', { name: first.title, exact: true }),
+        }),
+      ).toHaveCount(0);
+    }
+    const [surviving] = await definitions(page, survivor.sourceRef);
+    await expectQueue(page, survivor.sourceRef, [surviving!.schedule_ref]);
+    expect(await readRecordings(page, survivor.sourceRef)).toEqual([]);
+    const card = await reviewCard(page, first.title);
+    await expect(card).toHaveCount(0);
+  } finally {
+    await user.close();
   }
 });

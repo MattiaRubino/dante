@@ -77,7 +77,7 @@ della singola istanza. Questo limite corrente è esplicito nel contratto.
 | Ricerca, gerarchia e risoluzione parziale della coda | `context-rail.test.tsx`; geometria in `e2e/home-structure.spec.ts`. |
 | Ammissione temporale senza fatti inventati | Backend `test_session_panel.py`, `unit/temporal/test_unstarted_session_review.py`. |
 | PostgreSQL atomico, rollback, replay, owner e pause | Integrazione `test_session_recording_editor.py`, `test_activity_replan.py`, `test_session_hierarchy.py` e `test_session_panel.py`. |
-| Browser autenticato → API → PostgreSQL → rilettura | Sette percorsi di `e2e/auth/temporal-session-recording-editor.spec.ts`. |
+| Browser autenticato → API → PostgreSQL → rilettura | Venti percorsi di `e2e/auth/temporal-session-recording-editor.spec.ts`; matrice sotto. |
 
 Prova dell’owner su **c13c35e0e**, 13 dicembre 2026: **35 controlli PostgreSQL PASS**
 nei quattro moduli richiesti, inclusi entrambi i cataloghi; **7/7 Chromium PASS in
@@ -87,3 +87,76 @@ una prova separata di upgrade produttivo con dati o accettazione visiva manuale.
 La cronologia per SHA e gli errori intermedi restano nel
 [ledger esistente](../../workstreams/timeline-temporal-operational-map.md).
 Una successiva espansione dei test richiede nuove esecuzioni sul proprio sorgente.
+
+## Matrice E2E dei percorsi di registrazione e verifica
+
+Un unico proprietario eseguibile: `apps/web/e2e/auth/temporal-session-recording-editor.spec.ts`.
+I **sei percorsi originali dell’editor e quello di Da verificare sono ampliati**;
+si aggiungono tredici percorsi indipendenti, per **20 totali per browser**. Le
+asserzioni precedenti restano attive. Il supporto condiviso è nel modulo
+`temporal-session-recording-support.ts`, senza test o prodotto alternativi.
+
+Ogni percorso crea i propri soggetti dalla UI. Letture HTTP indipendenti verificano
+SessionRef, ScheduleRef, revisione, pause, dichiarazioni, definizioni e soli target
+`session_unstarted`; un Obiettivo ancora da verificare non viene scambiato per una
+Sessione irrisolta. Il risultato degli Obiettivi non viene confermato dalle
+registrazioni temporali. Le mutazioni provate attraversano Browser → API reale →
+PostgreSQL temporaneo; Area e autenticazione dei nuovi account sono fixture HTTP
+reali, non sostituzioni di risposte o dati condivisi del database personale.
+
+| Percorso | Scenario e conseguenza verificata |
+| --- | --- |
+| 1 — ampliato | Secondaria indipendente: Registra, Correggi con pausa, stessa identità e rilettura dopo navigazione; nessuna verifica residua. |
+| 2 — ampliato | Principale e secondaria in due tratti: Save atomico; eliminazione principale bloccata; rimozione figlia differita; Modifica Activity conferma/scarta/rinomina e salva la rimozione senza perdere la configurazione; coda riaperta. |
+| 3 — ampliato | Una secondaria ripresa su due tratti della principale: una SessionRef, pausa reale di sette minuti dopo correzione, revisione nuova, attacco ai tratti e rilettura/coda. |
+| 4 — ampliato | Bozza figlia temporaneamente invalida: input e attacco al padre conservati, popup data nel viewport, Save corretto e due registrazioni persistite. |
+| 5 — ampliato | Aggiungi intervallo vicino a ora: fine inizialmente vuota, warning corretto, controlli originali e popup scorrevole, pausa salvata e assenza di verifiche residue. |
+| 6 — ampliato | Non svolta della principale con cascata: scarto senza effetti, riapertura, registrazione, secondaria diretta, sostituzione con Non svolta e rimozione differita di entrambe le forme; coda e reload finali. |
+| 7 — ampliato | Una card Da verificare per Activity; gerarchia e prerequisito principale; click card/riga; ricerca Sessione; risoluzioni parziali; riaprire una sola assenza e registrarla conserva fatti e assenza degli altri. |
+| 8 — nuovo | Principale live nel piano corrente a più intervalli: timer reale cresce, Pausa lo ferma, Resume/Stop conserva identità; correzione retroattiva non disponibile mentre aperta; blocchi in Modifica e cambio del solo fuso di vista; Stop nasconde gli intervalli successivi senza cancellare i Schedule. |
+| 9 — nuovo | Play di secondaria indipendente su piano passato usa l’ora reale; altra secondaria resta da verificare; preparare una cancellazione live e scartarla conserva il timer; Modifica bloccata durante il live; Stop, ingresso da tastiera sulla card, Non svolta rapida, eliminazione salvata e nuova registrazione. |
+| 10 — nuovo | Principale e secondarie live su piano passato: prerequisito, Pause a cascata, Resume solo della principale, ripresa esplicita di una figlia, Stop a cascata, contenimento effettivo, sola figlia mai avviata in coda, rimozione principale ancora bloccata. |
+| 11 — nuovo | Principale di oggi tutto il giorno: coda vuota prima/durante Play; Stop espone subito le due secondarie, prima della fine del piano; assenze rapide una alla volta, refresh e readback. |
+| 12 — nuovo | Principale sola: registra → correggi → annulla popup → prepara/scarta rimozione → elimina al Save → Non svolta rapida → riapri → registra di nuovo. Metadata modificabili, tempo bloccato e nuova SessionRef solo dopo eliminazione reale. |
+| 13 — nuovo | Secondarie indipendenti tutto il giorno nel cambio DST di Roma: scelta prima/seconda occorrenza 02:10–02:20 = 70 minuti; correzione a 75 minuti con la stessa SessionRef; proiezione New York/Roma; sostituzione timing con assenza, sorella ancora irrisolta. |
+| 14 — nuovo | 100 secondarie reali, principale, Obiettivo, Area blu e altre 12 Activity: scroll esterno e interno con gutter, ricerca per nome figlia, una assenza e una registrazione lasciano 98 target; altre Activity intatte, colori e Cronologia scorrevole, Obiettivo non confermato. |
+| 15 — nuovo | Fine prima dell’inizio: nessuna richiesta di scrittura. Correzione della bozza, POST reale accettato ma risposta persa, retry identico e una sola registrazione; sorella ancora da verificare. |
+| 16 — nuovo | Due schede dello stesso utente: B salva una correzione, A obsoleta riceve 409 e conserva i propri input; nessuna sovrascrittura, scarto esplicito, riapertura legge B, sorella ancora irrisolta. |
+| 17 — nuovo | Ricorrenza con Area e Obiettivo: tre Activity fisiche distinte; registra/corregge l’istanza selezionata, Non svolta rapida sulla card individuata anche per data, rimozioni figlia/assenza prima della principale, cascata e riapertura; nessuna propagazione alle istanze adiacenti. |
+| 18 — nuovo | Modifica Activity con sola secondaria conclusa: date spostate al futuro e riportate nel passato senza riscrivere il fatto; coda coerente, capture bloccata, configurazione con fatto non rimovibile; elimina fatto e configurazione in un Save, preservando sorella e Obiettivo. |
+| 19 — nuovo | Activity completa con principale, secondaria registrata, assenza, sorella in sospeso e Obiettivo: annulla hard delete conserva tutto; conferma pulisce fatti/esiti/figli/Obiettivo/coda, non ricompare navigando; Area e un’altra Activity sopravvivono. |
+| 20 — nuovo | Hard delete della sola istanza registrata: skip persistente dopo checkpoint avanti/indietro; istanza vicina ancora distinta; Play principale+figlia, poi hard delete dell’intera serie pulisce anche il grafo live senza toccare un’Activity estranea. |
+
+### Tempo, isolamento e limiti della prova
+
+`scenarioDate`, `dateAfter` e `openHome` riusano la metodologia delle suite
+esistenti: navigazione di date e checkpoint veri. **Navigare il calendario non
+avanza l’orologio del server.** Play/Pausa/Stop usano il tempo server reale; il
+percorso 8 osserva l’aumento del timer tramite polling, senza attese di ore, clock
+finto o SQL che retrodata i fatti. Il percorso 13 sceglie l’ultima domenica di
+ottobre già trascorsa e controlla gli istanti UTC, non una durata civile inventata.
+Le soglie esatte prima/al/dopo il confine e il DST di scadenza restano anche nei
+proprietari normali della proiezione e delle regole temporali.
+
+I sette account originali rimangono invariati. I nuovi tredici percorsi usano gli
+account **432–444 Chromium, 445–457 Firefox, 458–470 WebKit**, un account per
+percorso/browser; il runner prepara 470 account solo nel database E2E temporaneo.
+La seconda scheda del percorso 16 condivide deliberatamente soltanto l’account
+del proprio caso. Nessuna suite vicina riutilizza questo nuovo intervallo.
+
+La sola intercettazione di rete del percorso 15 inoltra davvero il POST tramite
+`route.fetch()` e interrompe la risposta dopo l’accettazione: non inventa un 201,
+una ricevuta o un risultato del database. Coda e fatti si leggono dal server prima
+del retry. Gli altri percorsi non intercettano API di prodotto.
+
+La pressione reale del percorso 14 affianca i due casi di geometria in
+`e2e/home-structure.spec.ts` (1856 e 1121px), che restano fixture browser esplicite.
+`temporal-stateful-runtime.spec.ts` conserva i propri controlli live e Obiettivi;
+le capability Session singole mantengono le prove di compatibilità. Nessun vecchio
+caso è deprecato, saltato o sostituito soltanto per raggiungere il numero 20.
+
+I percorsi hanno deadline esplicite 120–180 secondi; il caso con 100 configurazioni
+e altre 12 Activity ha 300 secondi. Ogni azione mancante si ferma dopo 15 secondi;
+non ci sono retry di suite o attese fisse per nascondere fallimenti. L’elenco statico
+non è accettazione: esecuzione dei 20 percorsi, prove degli altri browser e gate
+completo devono essere registrati sul proprio SHA nel ledger esistente.
