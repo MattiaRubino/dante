@@ -527,7 +527,7 @@
       "purpose": "",
       "invariant": "",
       "status": "UNREVIEWED",
-      "audit_note": "Owner b23f50b01: 21 PASS / 2 FAIL in 27.5s, both failures at last-card viewport assertion after internal scroll checks. Rail positioning prerequisite corrected; original visibility assertions retained and page-scroll isolation added. Corrected browser rerun NOT_RUN; file remains UNREVIEWED."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
     {
       "path": "apps/backend/tests/integration/auth/test_auth_email_transaction_lifecycle.py",
@@ -3084,7 +3084,7 @@
       "purpose": "Exercise Home regional geometry across desktop and narrow widths, readable work tabs, canonical card borders and nested review/History scrolling under many-card and hundred-child pressure.",
       "invariant": "The rail never grows with its contents; outer lists and three-row Session lists scroll independently, reserve scrollbar space and preserve reachable controls and canonical border colors.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Owner dc6e3683a: the two nested-scroll pressure cases PASS in 5.0s at 1856px and 1121px after viewport setup correction, with all original visibility/geometry/color assertions and page-scroll isolation. The other 21 structural cases passed earlier on b23f50b01; no single-SHA unfiltered 23/23 claim. File remains UNREVIEWED."
     },
     {
       "path": "apps/web/e2e/temporal-create-appearance.spec.ts",

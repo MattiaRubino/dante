@@ -1,3 +1,28 @@
+## 2026-12-13 — Owner accepts both nested-scroll pressure cases
+
+Owner terminal rerun on `dc6e3683a` (ff-only update from b23f50b01),
+`e2e/home-structure.spec.ts --workers 1 --grep "Review and History keep"`:
+**2/2 PASS in 5.0 s**, at 1856px and 1121px. The retained assertions now
+complete: 12 Activity cards, 100 children plus main per card, three visible
+standard rows, reserved scrollbar space, independent inner/outer scrolling,
+last-card reachability, stable page scroll/rail geometry, canonical border
+color after skin, and 25 History cards with bounded scrolling. Test-mode build
+(436 ms) and bundle budgets PASS (entry 294203 B; lazy Faro 203818 B).
+
+This confirms the viewport preparation diagnosis; no production fix was
+needed after b23f50b01. The 21 other structural cases passed in the previous
+b23f50b01 run; this filtered rerun is not a new unfiltered 23/23 on one SHA.
+The authenticated 7/7 in 1.5 min with disposable PostgreSQL 18.6 remains
+separate b23f50b01 evidence. Proxy ECONNREFUSED messages remain from ancillary
+fixture reads to the absent backend; they do not prove API success or invalidate
+these fulfilled geometry assertions. Full repository gate and manual visual
+acceptance remain separate.
+
+Update the Home rail reference and exact browser registry entry with the
+accepted rerun. Also restore the Apple account-grant test's original generic
+audit note: the preceding documentation edit had mistakenly attached the
+Home viewport failure note there. No Apple test, status or behavior changed.
+
 ## 2026-12-13 — Owner recording acceptance and scroll-test viewport setup
 
 Owner log `Markdown incollato(20261213-093609).md` shows the ff-only update

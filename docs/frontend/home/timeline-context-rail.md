@@ -13,8 +13,14 @@ prove superano altezza del pannello, tre righe, spazio per la barra e scroll
 indipendenti, poi falliscono sulla visibilità dell’ultima card nella finestra.
 La preparazione del test viene corretta portando l’intero pannello nel viewport
 prima degli scroll interni. I controlli dell’ultima card restano e si verifica
-anche che la pagina non si sposti. Rilancio delle due prove corrette **NOT_RUN**
-qui (Chromium assente); accettazione visiva manuale e gate completo restano
+anche che la pagina non si sposti. Il rilancio dell’owner su `dc6e3683a`
+con filtro `Review and History keep` passa: **2/2 in 5,0 s**, alle larghezze
+1856 e 1121 px, con un worker. Passano anche visibilità dell’ultima card,
+pagina ferma durante gli scroll, bordi e 25 card in Cronologia. Build (436 ms)
+e budget PASS. I 21 casi strutturali precedenti e il 7/7 autenticato restano
+evidenze distinte su `b23f50b01`: non è un nuovo 23/23 sullo stesso sorgente.
+Gli ECONNREFUSED sono le letture accessorie della suite fixture senza backend;
+non attestano successo API. Accettazione visiva manuale e gate completo restano
 separati. Il rilievo ESLint già presente nell’effetto Cronologia è documentato
 nella [mappa operativa](../../workstreams/timeline-temporal-operational-map.md).
 
