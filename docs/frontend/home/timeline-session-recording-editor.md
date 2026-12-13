@@ -94,7 +94,10 @@ Un unico proprietario eseguibile: `apps/web/e2e/auth/temporal-session-recording-
 I **sei percorsi originali dell’editor e quello di Da verificare sono ampliati**;
 si aggiungono tredici percorsi indipendenti, per **20 totali per browser**. Le
 asserzioni precedenti restano attive. Il supporto condiviso è nel modulo
-`temporal-session-recording-support.ts`, senza test o prodotto alternativi.
+`temporal-session-recording-support.ts`, senza test o prodotto alternativi. I filtri
+`has` per heading partono dal candidato, senza ripetere il dialogo esterno. Il
+proprietario comune `temporal-user-journey-support.ts` apre sia il pulsante titolo
+delle card precise sia il pulsante della barra data nella corsia selezionata.
 
 Ogni percorso crea i propri soggetti dalla UI. Letture HTTP indipendenti verificano
 SessionRef, ScheduleRef, revisione, pause, dichiarazioni, definizioni e soli target
@@ -113,7 +116,7 @@ reali, non sostituzioni di risposte o dati condivisi del database personale.
 | 5 — ampliato | Aggiungi intervallo vicino a ora: fine inizialmente vuota, warning corretto, controlli originali e popup scorrevole, pausa salvata e assenza di verifiche residue. |
 | 6 — ampliato | Non svolta della principale con cascata: scarto senza effetti, riapertura, registrazione, secondaria diretta, sostituzione con Non svolta e rimozione differita di entrambe le forme; coda e reload finali. |
 | 7 — ampliato | Una card Da verificare per Activity; gerarchia e prerequisito principale; click card/riga; ricerca Sessione; risoluzioni parziali; riaprire una sola assenza e registrarla conserva fatti e assenza degli altri. |
-| 8 — nuovo | Principale live nel piano corrente a più intervalli: timer reale cresce, Pausa lo ferma, Resume/Stop conserva identità; correzione retroattiva non disponibile mentre aperta; blocchi in Modifica e cambio del solo fuso di vista; Stop nasconde gli intervalli successivi senza cancellare i Schedule. |
+| 8 — nuovo | Principale live nel piano corrente a più intervalli: timer reale cresce, Pausa lo ferma, Resume/Stop conserva identità; correzione retroattiva non disponibile mentre aperta; blocchi in Modifica e cambio del solo fuso di vista; Stop nasconde gli intervalli successivi nel DOM, mentre `/timeline/window` e `/children` mantengono i Schedule. |
 | 9 — nuovo | Play di secondaria indipendente su piano passato usa l’ora reale; altra secondaria resta da verificare; preparare una cancellazione live e scartarla conserva il timer; Modifica bloccata durante il live; Stop, ingresso da tastiera sulla card, Non svolta rapida, eliminazione salvata e nuova registrazione. |
 | 10 — nuovo | Principale e secondarie live su piano passato: prerequisito, Pause a cascata, Resume solo della principale, ripresa esplicita di una figlia, Stop a cascata, contenimento effettivo, sola figlia mai avviata in coda, rimozione principale ancora bloccata. |
 | 11 — nuovo | Principale di oggi tutto il giorno: coda vuota prima/durante Play; Stop espone subito le due secondarie, prima della fine del piano; assenze rapide una alla volta, refresh e readback. |
@@ -160,3 +163,24 @@ e altre 12 Activity ha 300 secondi. Ogni azione mancante si ferma dopo 15 second
 non ci sono retry di suite o attese fisse per nascondere fallimenti. L’elenco statico
 non è accettazione: esecuzione dei 20 percorsi, prove degli altri browser e gate
 completo devono essere registrati sul proprio SHA nel ledger esistente.
+
+
+### Lancio con diagnostica in temp
+
+Per questo sottoinsieme usare il runner esistente con progetto esplicito; il
+filtro sul nome file viene validato anche dall’inventario Playwright (**20 casi**):
+
+```bash
+python3 tooling/testing/run_real_stack_playwright.py \
+  --workers 1 --project chromium \
+  --grep temporal-session-recording-editor
+```
+
+Il progetto esplicito evita il ramo di compatibilità seriale diretto senza
+raccolta. Il runner crea `temp/dante-realstack-…/`, salva build, inventario,
+`chromium/playwright.log`, JUnit, riepilogo e diagnostica; stampa il percorso di
+`E2E_DIAGNOSTICS.tar.gz` alla fine. Le trace originali rimangono nel rispettivo
+output, anche quando il pacchetto compatto ne include soltanto una selezione.
+Non cambiano i 20 scenari, i worker Playwright (uno), i timeout o il database
+isolato. Il comando diretto `pnpm … playwright test …` esegue gli stessi casi ma
+non attiva questa raccolta: scrive i risultati in `apps/web/test-results/`.

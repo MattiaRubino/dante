@@ -1368,12 +1368,24 @@ test('Live main keeps Review empty, advances only while running and preserves pl
         schedule_ref: string;
         role_code: string;
         starts_local_at?: string;
+        ends_local_at?: string;
       }[];
     };
     const bands = planBefore.schedules.filter(
       (row) => row.role_code === 'interval',
     );
     expect(bands).toHaveLength(2);
+    const later = bands.find((row) => row.schedule_ref !== item.scheduleRef)!;
+    const tomorrow = dateAfter(plan.date, 1);
+    expect(later).toMatchObject({
+      starts_local_at: tomorrow + 'T09:00:00',
+      ends_local_at: tomorrow + 'T09:30:00',
+    });
+    await openHome(page, tomorrow);
+    await expect(
+      page.locator(`[data-timeline-event="${later.schedule_ref}"]`),
+    ).toHaveCount(1);
+    await openHome(page, plan.date);
     let inspector = await openInspector(page, item);
     await clickLive(page, inspector, item.sourceRef, item.title, 'Avvia');
     const [started] = await runtimeRows(page, item.sourceRef);
@@ -1449,21 +1461,19 @@ test('Live main keeps Review empty, advances only while running and preserves pl
     const persisted = await runtimeRows(page, item.sourceRef);
     expect(persisted[0]!.active_seconds).toBe(ended!.active_seconds);
     expect(persisted[0]!.started_at).toBe(started!.started_at);
-    const tomorrow = dateAfter(plan.date, 1);
     await openHome(page, tomorrow);
     const projected = (await serverRead(
       page,
       `/api/v1/temporal/timeline/window?start_date=${tomorrow}&end_date_exclusive=${dateAfter(tomorrow, 1)}`,
     )) as { items: { schedule_ref?: string }[] };
+    // /timeline/window is the accepted Schedule read. It must keep the
+    // plan; client execution projection retires the later rendered card.
     expect(
-      projected.items.filter((row) =>
-        bands.some(
-          (band) =>
-            band.schedule_ref !== item.scheduleRef &&
-            band.schedule_ref === row.schedule_ref,
-        ),
-      ),
-    ).toEqual([]);
+      projected.items.filter((row) => row.schedule_ref === later.schedule_ref),
+    ).toHaveLength(1);
+    await expect(
+      page.locator(`[data-timeline-event="${later.schedule_ref}"]`),
+    ).toHaveCount(0);
     expect(
       await serverRead(
         page,
@@ -2384,8 +2394,8 @@ test('Activity Edit replans concluded independent facts without rewriting them, 
     await expect(
       form.getByRole('button', { name: /^Fuso orario:/ }),
     ).toBeEnabled();
-    await setPlanDate(form, 'fine', future);
     await setPlanDate(form, 'inizio', future);
+    await setPlanDate(form, 'fine', future);
     await saveActivityEdit(page, form, item.sourceRef);
     expect(await readRecordings(page, item.sourceRef)).toEqual(accepted);
     await expectQueue(page, item.sourceRef, []);

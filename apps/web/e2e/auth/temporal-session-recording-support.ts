@@ -45,10 +45,11 @@ export const editorOf = (page: Page) =>
   });
 export const mainOf = (editor: Locator) =>
   editor.locator('section.timeline-session-editor__group.has-main');
+// Inner has locators start at the candidate, not at the outer editor dialog.
 export const namedOf = (editor: Locator, name: string) =>
   editor
     .locator('article')
-    .filter({ has: editor.getByRole('heading', { name, exact: true }) })
+    .filter({ has: editor.page().getByRole('heading', { name, exact: true }) })
     .first();
 export const batchPath = (ref: string) =>
   `/api/v1/temporal/activities/${ref}/sessions/editor/batch`;
@@ -401,8 +402,8 @@ export async function authorRecording(
       .getByRole('button', { name: 'Aggiungi intervallo', exact: true })
       .click();
     const extra = composer.locator('.temporal-create-activity-interval').last();
-    await setPlanDate(extra, 'fine', dateAfter(options.date, 1));
     await setPlanDate(extra, 'inizio', dateAfter(options.date, 1));
+    await setPlanDate(extra, 'fine', dateAfter(options.date, 1));
     await extra
       .getByRole('textbox', { name: 'Inizio: ore', exact: true })
       .fill('09');
@@ -415,6 +416,15 @@ export async function authorRecording(
     await extra
       .getByRole('textbox', { name: 'Fine: minuti', exact: true })
       .fill('30');
+    // Create can preserve duration or roll the end date while individual
+    // fields are edited. Assert the intended intraday coordinates explicitly.
+    await setPlanDate(extra, 'fine', dateAfter(options.date, 1));
+    await expect(
+      extra.getByRole('button', { name: /^Data inizio:/ }),
+    ).toHaveAttribute('data-temporal-date', dateAfter(options.date, 1));
+    await expect(
+      extra.getByRole('button', { name: /^Data fine:/ }),
+    ).toHaveAttribute('data-temporal-date', dateAfter(options.date, 1));
   }
   for (const name of options.names?.slice(1) ?? []) {
     await composer
@@ -475,7 +485,7 @@ export const unresolvedRow = (editor: Locator, name: string) =>
   editor
     .getByRole('region', { name: 'Sessioni non registrate', exact: true })
     .getByRole('listitem')
-    .filter({ has: editor.getByRole('heading', { name, exact: true }) });
+    .filter({ has: editor.page().getByRole('heading', { name, exact: true }) });
 export async function closeInspector(page: Page) {
   const inspector = page.locator('.timeline-event-modal[role="dialog"]');
   if (await inspector.isVisible())

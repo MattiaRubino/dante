@@ -1,3 +1,73 @@
+## 2026-12-13 — First twenty-case owner run: 8 PASS / 12 FAIL; shared test helpers corrected
+
+Owner evidence `Markdown incollato(20261213-173418).md`: successful ff-only pull
+to **9d5641698**, Web typecheck PASS, actual Chromium **20 collected, 8 PASS /
+12 FAIL in 6.8 minutes**. Disposable PostgreSQL 18.6, one worker; build 440ms and
+bundle budgets PASS. This is a red browser run. The six original recording cases
+and the new mixed-live/cascade and main-only repeated-cycle cases passed; grouped
+Review and eleven other new journeys failed before completing their intended paths.
+Do not treat their later assertions as exercised.
+
+### Diagnosis and bounded correction
+
+- **Nine failures:** `namedOf` and `unresolvedRow` passed a `has` locator already
+  rooted at the outer editor dialog. Playwright evaluates `has` relative to the
+  candidate article/listitem, so it required that outer dialog *inside* the row.
+  Start the inner exact heading locator at Page, preserving outer Activity/editor
+  scope, exact target identity, expected counts and action checks.
+- **Two failures:** shared `openInspector` only selected `data-timeline-event`
+  cards. Date-only bars use `data-timeline-all-day-item` and are themselves
+  buttons. Support the actual date-lane owner for the viewed day; timed cards
+  keep their title-button path. Retain one-physical-Schedule and Inspector-title
+  assertions. Existing all-day persona journeys already use the bar-button path.
+- **One failure:** case 8 demanded the later Schedule disappear from the raw
+  `/timeline/window` response. That read is accepted planning, deliberately kept
+  for Edit/history. `applyTimelineSessionReality` retires later rendered cards
+  after main Stop. Verify the later card exists before Play, is absent from DOM
+  after Stop, and remains in canonical window/children with unchanged plan.
+  The extra Create interval and future Edit fixture also set start before end:
+  changing a start preserves duration, so setting end first had unintentionally
+  shifted the end another day. Reassert the exact next-day 09:00–09:30 bounds.
+
+Only three E2E/support TypeScript owners plus official test documentation,
+registry and this existing ledger change. No product, migration, API/generated
+client or persisted database changes; no scenario, dependency check, refusal,
+queue assertion or cleanup obligation is removed. Twenty cases remain active.
+**Corrected E2E execution NOT_RUN**, reserved for the owner. Static source checks
+and filtered discovery do not turn the red owner result green.
+
+### Restore the existing diagnostic runner
+
+The prior direct pnpm command ran all twenty cases but bypassed automatic
+`temp` collection. Existing outputs remain in `apps/web/test-results/`. No rerun
+was requested while that command was still active. For the corrected whole file,
+use the existing runner with **explicit Chromium**, one worker and filename grep:
+
+```bash
+(
+  set -e
+  cd ~/projects/dante
+  git pull --ff-only origin feature/timeline-temporal-operational
+  git rev-parse --short HEAD
+  pnpm --filter @dante/web typecheck
+  python3 tooling/testing/run_real_stack_playwright.py \
+    --workers 1 --project chromium \
+    --grep temporal-session-recording-editor
+)
+```
+
+Expected filtered inventory is **20 Chromium cases**. The project-specific
+runner creates `temp/dante-realstack-…/`, original logs, JUnit, summary and
+`E2E_DIAGNOSTICS.tar.gz`; no replacement runner or changed concurrency policy is
+introduced. Filename grep selects exactly the existing executable owner; static
+`--list` verifies it without starting the stack. Chromium-only, cross-browser
+and whole-gate acceptance remain separate.
+
+Static preparation of this correction: Web typecheck, scoped ESLint and
+Prettier PASS; names 546 / registry-discovery 548/548 consistent. Filtered
+Chromium discovery via the runner's filename grep returns exactly 20 cases.
+No stack, pytest, Vitest or browser journey was executed here.
+
 ## 2026-12-13 — Normal reruns received; twenty real-stack Session journeys prepared
 
 The owner supplied the normal-suite reruns before authorizing E2E expansion:

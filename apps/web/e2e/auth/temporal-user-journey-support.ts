@@ -147,21 +147,33 @@ export async function openHome(page: Page, date: string): Promise<void> {
   const response = await read;
   expect(response.status(), 'canonical Timeline GET HTTP status').toBe(200);
   try {
-    await expect(page.locator('[data-temporal-read-state="ready"]')).toBeVisible({
+    await expect(
+      page.locator('[data-temporal-read-state="ready"]'),
+    ).toBeVisible({
       timeout: 15_000,
     });
   } catch (reason) {
     // A 200 on the window request is not proof that the SPA successfully
     // rendered it. Distinguish an unavailable Timeline from a slow/absent
     // selector while retaining the original real-stack failure.
-    const readState = await page.locator('[data-temporal-read-state]')
-      .first().getAttribute('data-temporal-read-state').catch(() => null);
-    const alerts = await page.getByRole('alert')
-      .allTextContents().catch(() => []);
+    const readState = await page
+      .locator('[data-temporal-read-state]')
+      .first()
+      .getAttribute('data-temporal-read-state')
+      .catch(() => null);
+    const alerts = await page
+      .getByRole('alert')
+      .allTextContents()
+      .catch(() => []);
     throw new Error(
-      'Timeline did not become ready after HTTP ' + response.status() +
-      ' for ' + date + '; readState=' + String(readState) +
-      '; alerts=' + JSON.stringify(alerts),
+      'Timeline did not become ready after HTTP ' +
+        response.status() +
+        ' for ' +
+        date +
+        '; readState=' +
+        String(readState) +
+        '; alerts=' +
+        JSON.stringify(alerts),
       { cause: reason },
     );
   }
@@ -492,10 +504,38 @@ export async function openInspector(
   if (!item.scheduleRef) {
     throw new Error('A physical Schedule is required to open this instance.');
   }
-  const card = page.locator('[data-timeline-event="' + item.scheduleRef + '"]');
-  await expect(card).toHaveCount(1);
+  const viewedDate = new URL(page.url()).searchParams.get('date');
+  const timedSelector = '[data-timeline-event="' + item.scheduleRef + '"]';
+  // Precise placements spanning midnight have one canonical projection ID
+  // per date. Restrict its suffix to this viewed day, never a title match.
+  const timedCard = page.locator(
+    viewedDate
+      ? timedSelector +
+          ',[data-timeline-event="' +
+          item.scheduleRef +
+          '@' +
+          viewedDate +
+          '"]'
+      : timedSelector,
+  );
+  const dateLane = viewedDate
+    ? page.locator('[data-timeline-all-day-lane="' + viewedDate + '"]')
+    : page.locator('[data-timeline-all-day-lane]');
+  const dateCard = dateLane.locator(
+    '[data-timeline-all-day-item="' + item.scheduleRef + '"]',
+  );
+  const card = timedCard.or(dateCard);
+  await expect(
+    card,
+    'one physical placement for this Schedule in the current view',
+  ).toHaveCount(1);
   await card.scrollIntoViewIfNeeded();
-  await card.getByRole('button', { name: item.title, exact: true }).click();
+  // Date-only bars are themselves buttons; precise cards own a title button.
+  if ((await card.getAttribute('data-timeline-all-day-item')) !== null) {
+    await card.click();
+  } else {
+    await card.getByRole('button', { name: item.title, exact: true }).click();
+  }
   const inspector = page.locator('.timeline-event-modal[role="dialog"]');
   await expect(inspector).toBeVisible();
   await expect(
