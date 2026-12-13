@@ -1,3 +1,61 @@
+## 2026-12-13 — Bound review/history lists and clarify main/secondary actions
+
+Approved correction after owner clarification: the reported disappearance was
+Non svolta on the main, whose existing canonical cascade includes children.
+Keep that rule. Show the unresolved main first, indent secondary rows with tree
+connectors and disable their quick Non svolta/Registra until main recording is
+saved. Explain the prerequisite and cascade beside the list. Independent-child
+mode stays directly actionable; clicking the card still opens the shared editor.
+A secondary outcome resolves only that target; pending siblings remain.
+
+Remove the review intro sentence. Preserve canonical card border colors after
+the generic skin, for review and History. Size containment stops the rail's
+contents from growing the Home grid; existing outer card-list scrolling now
+works in both tabs. Review Session lists scroll independently after about three
+standard rows, reserve scrollbar space and accept keyboard focus. Long names
+wrap instead of overlapping buttons. No schema/API/generated changes.
+
+Review search includes Activity title, queue fallback descriptions and canonical
+names of every configured Session, including resolved ones. Keep pending owner
+cards mounted but hidden while filtering so a name absent from current queue
+rows can still load. Resolving a searched Session leaves matching owner cards
+with other pending work visible. All-resolved cards leave the canonical queue.
+
+Regression boundary: expand the existing rail fixture to three children, reverse
+queue order, saved-main gating, sibling retention and name search after partial
+resolution/initial reload. The existing authenticated journey now uses three
+children, asserts disabled actions before main save, then main save, one quick
+absence, a child timing save, remaining sibling and final absence, with canonical
+readback. It retains its unique auth slot; no extra sign-in journey.
+Existing Home structural browser suite adds 1856/1121px pressure cases with
+12 Activities, 100 children each and 25 History cards: three visible rows,
+independent scroll offsets, last-row reachability, stable rail geometry,
+scrollbar/button separation and canonical accent after skin.
+
+Focused evidence on the dirty scratch candidate based on fb24b2aa3:
+- PASS: three selected regressions FAIL against the two original review
+  components (ordering/gating and Session-name retention) and PASS after the fix.
+- PASS: 113 Web cases across rail (22), remote Inspector, recording editor,
+  time rules and runtime boundary; Web typecheck; changed Web/registry Prettier;
+  card/test ESLint; filename and registry integrity (547 discovered/registered).
+- PASS: current production Vite build (987 ms) and bundle budgets (entry 294103 B,
+  lazy Faro 203818 B). The existing large-chunk advisory remains.
+- FAIL (pre-existing): ContextRail ESLint react-hooks/set-state-in-effect at
+  setPastLoading(true) in the unchanged History loading effect. It also exists
+  in the remote baseline; no new hook suppression or unrelated flow rewrite.
+- BLOCKED_ENV: new fixture-browser execution cannot start Chromium in scratch;
+  the system launcher points to a missing executable and the browser download
+  returns HTTP 403. No geometry PASS is claimed. The two pressure cases are
+  present and discoverable. Expanded auth journey: NOT_RUN here, discovery still
+  finds seven unique-account journeys; owner WSL/PostgreSQL remains authoritative.
+- NOT_RUN: manual visual acceptance and the complete 27-group repository gate.
+
+Owner commands after the usual ff-only pull on this branch:
+`pnpm --filter @dante/web exec playwright test e2e/home-structure.spec.ts --workers 1`
+and `pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --project chromium --workers 1 e2e/auth/temporal-session-recording-editor.spec.ts`.
+The owner's previous 1/1 on 87ed46e8f remains evidence of the preceding journey,
+not these expanded assertions. Full repository acceptance is separate.
+
 ## 2026-12-12 — Owner focused grouped-review journey PASS on 87ed46e8f
 
 Owner terminal transcript shows the fast-forward to `87ed46e8f`, then the

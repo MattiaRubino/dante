@@ -134,6 +134,12 @@ export function ContextRail() {
     opener: HTMLElement;
   } | null>(null);
   const reviewSearch = useRef<HTMLInputElement>(null);
+  const [reviewNames, setReviewNames] = useState<Record<string, string>>({});
+  const rememberReviewNames = useCallback((ref: string, names: string) => {
+    setReviewNames((current) =>
+      current[ref] === names ? current : { ...current, [ref]: names },
+    );
+  }, []);
   const requestEpoch = useRef(0);
   const reviewGroups = useMemo(() => {
     const groups = new Map<string, ResolutionItem[]>();
@@ -149,6 +155,7 @@ export function ContextRail() {
   const visibleReviewGroups = reviewGroups.filter(({ items }) =>
     items
       .map((item) => `${item.title} ${item.summary}`)
+      .concat(reviewNames[items[0]!.subjectRef] ?? '')
       .join(' ')
       .toLocaleLowerCase('it-IT')
       .includes(reviewQuery.trim().toLocaleLowerCase('it-IT')),
@@ -625,9 +632,6 @@ export function ContextRail() {
         >
           {tab === 'review' ? (
             <>
-              <p className="home-resolution-intro">
-                Realtà, verifiche e decisioni che aspettano una risposta.
-              </p>
               {error ? (
                 <p role="alert">
                   {error}{' '}
@@ -647,11 +651,15 @@ export function ContextRail() {
                   Nessun elemento trovato.
                 </p>
               ) : null}
-              {visibleReviewGroups.map(({ key, items }) =>
+              {reviewGroups.map(({ key, items }) =>
                 items[0]!.subjectKind === 'activity' ? (
                   <ActivityReviewCard
                     key={key}
                     items={items}
+                    hidden={
+                      !visibleReviewGroups.some((group) => group.key === key)
+                    }
+                    onSessionNames={rememberReviewNames}
                     accent={canonicalActivityPresentationColor(
                       items[0]!.subjectRef,
                       areas,
@@ -665,9 +673,9 @@ export function ContextRail() {
                       .filter((item) => item.reasonCode !== 'session_unstarted')
                       .map((item) => renderReviewItem(item, true))}
                   </ActivityReviewCard>
-                ) : (
+                ) : visibleReviewGroups.some((group) => group.key === key) ? (
                   items.map((item) => renderReviewItem(item))
-                ),
+                ) : null,
               )}
             </>
           ) : tab === 'finished' ? (

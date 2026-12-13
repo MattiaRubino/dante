@@ -1191,6 +1191,8 @@
 }
 
 .home-m1 .home-context-rail {
+  /* Contents scroll inside the sibling Timeline's grid track, never size it. */
+  contain: size;
   grid-template-rows: minmax(0, 1fr);
 }
 
@@ -1662,6 +1664,9 @@
 .home-review-card {
   cursor: pointer;
 }
+.home-review-card[hidden] {
+  display: none;
+}
 .home-review-card:focus-visible {
   outline: 2px solid #ea5c12;
   outline-offset: 2px;
@@ -1676,11 +1681,21 @@
   font-size: 13px;
   font-weight: 600;
 }
+.home-review-card__hint {
+  margin: 8px 0 0;
+  color: #b7c5d6;
+  font-size: 12px;
+}
 .home-review-card__sessions ul {
   display: grid;
+  max-height: 178px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   gap: 8px;
   margin: 10px 0 0;
-  padding: 0;
+  padding: 0 5px 0 0;
   list-style: none;
 }
 .home-review-card__sessions li {
@@ -1694,6 +1709,29 @@
   border-left: 2px solid #f0bf5a;
   border-radius: 8px;
   background: #152238;
+}
+.home-review-card__sessions li.is-secondary {
+  position: relative;
+  margin-left: 18px;
+}
+.home-review-card__sessions li.is-secondary::before {
+  content: '';
+  position: absolute;
+  left: -15px;
+  top: -9px;
+  bottom: -9px;
+  border-left: 1px solid #53667c;
+}
+.home-review-card__sessions li.is-secondary:last-child::before {
+  bottom: 50%;
+}
+.home-review-card__sessions li.is-secondary::after {
+  content: '';
+  position: absolute;
+  left: -15px;
+  top: 50%;
+  width: 12px;
+  border-top: 1px solid #53667c;
 }
 .home-review-card__session-name {
   flex: 1 1 90px;

@@ -221,3 +221,184 @@ for (const width of TIMELINE_EXPANSION_WIDTHS) {
     expectSameBox(restoredTimeline, beforeTimeline, 2);
   });
 }
+
+// Browser geometry only: deterministic HTTP read fixtures, no persistence claim.
+for (const width of [1856, 1121]) {
+  test(`Review and History keep independent bounded scrolls at ${width}px`, async ({
+    page,
+  }) => {
+    const uuid = (value: number) =>
+      `019a45a2-7180-7000-8000-${String(value).padStart(12, '0')}`;
+    const owners = Array.from({ length: 12 }, (_, index) => uuid(index + 1));
+    const children = Array.from({ length: 100 }, (_, index) => ({
+      schedule_ref: uuid(index + 100),
+      role_code: 'planned',
+      display_name: `Sessione ${index + 1}`,
+      presentation_order: index,
+    }));
+    const queue = owners.flatMap((ref, index) =>
+      [null, ...children.map((child) => child.schedule_ref)].map((planned) => ({
+        reason_code: 'session_unstarted',
+        subject_kind: 'activity',
+        subject_ref: ref,
+        title: `Attività ${index + 1}`,
+        summary:
+          planned === null
+            ? 'Sessione attività · non registrata'
+            : `${children.find((child) => child.schedule_ref === planned)!.display_name} · non registrata`,
+        effective_at: '2000-10-04T10:00:00Z',
+        reconciliation_ref: null,
+        outcome_ref: null,
+        purpose_code: 'activity.session.unstarted',
+        session_ref: null,
+        session_timing_material_state_ref: null,
+        planned_schedule_ref: planned,
+        actions: [],
+      })),
+    );
+    const history = Array.from({ length: 25 }, (_, index) => ({
+      kind: 'scheduled_event',
+      event_ref: uuid(index + 300),
+      schedule_ref: uuid(index + 400),
+      placement_material_state_ref: uuid(index + 500),
+      title: `Evento passato ${index + 1}`,
+      temporal_form: 'floating_local',
+      starts_local_at: '2000-10-04T09:00:00',
+      ends_local_at: '2000-10-04T10:00:00',
+    }));
+    await page.route('**/api/v1/temporal/resolution-queue', (route) =>
+      route.fulfill({ json: { items: queue, count: queue.length } }),
+    );
+    await page.route('**/api/v1/temporal/activities/*/children', (route) =>
+      route.fulfill({
+        json: {
+          parent_activity_ref: route.request().url().split('/').at(-2),
+          session_capture_mode: 'record_and_live',
+          schedules: [
+            ...children,
+            {
+              schedule_ref: uuid(999),
+              role_code: 'envelope',
+              temporal_form: 'floating_local',
+              starts_local_at: '2000-10-04T09:00:00',
+              ends_local_at: '2000-10-04T10:00:00',
+            },
+          ],
+        },
+      }),
+    );
+    await page.route(
+      '**/api/v1/temporal/home/chronology-candidates?*',
+      (route) =>
+        route.fulfill({
+          json: {
+            items: history.map((item) => ({
+              schedule_ref: item.schedule_ref,
+              end_local_at: item.ends_local_at,
+              view_date: '2000-10-04',
+            })),
+            next_end_local_at: null,
+            next_schedule_ref: null,
+          },
+        }),
+    );
+    await page.route('**/api/v1/temporal/timeline/window?*', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      return route.fulfill({
+        json: {
+          kind: 'window',
+          start_date: params.get('start_date'),
+          end_date_exclusive: params.get('end_date_exclusive'),
+          effective_zone_id: 'Europe/Rome',
+          items: history,
+        },
+      });
+    });
+    await openHomeAt(page, width);
+    const rail = page.locator('.home-context-rail');
+    const list = rail.locator('.home-resolution-list');
+    await expect(rail.getByRole('article')).toHaveCount(12);
+    await expect(
+      rail.getByText(
+        'Realtà, verifiche e decisioni che aspettano una risposta.',
+      ),
+    ).toHaveCount(0);
+    const railBefore = await documentBox(rail);
+    const timeline = await documentBox(
+      page.locator('[data-home-region="timeline"]'),
+    );
+    expect(railBefore.height).toBeLessThanOrEqual(timeline.height + 2);
+    const inner = rail.getByRole('list', {
+      name: 'Sessioni da verificare: Attività 1',
+      exact: true,
+    });
+    await expect(inner.getByRole('listitem')).toHaveCount(101);
+    const measurements = await inner.evaluate((element) => {
+      const rows = [...element.children].map((row) =>
+        row.getBoundingClientRect(),
+      );
+      const box = element.getBoundingClientRect();
+      const buttons = [...element.querySelectorAll('button')];
+      return {
+        overflow: element.scrollHeight > element.clientHeight,
+        height: box.height,
+        rowsVisible: rows.filter(
+          (row) => row.top >= box.top && row.bottom <= box.bottom + 1,
+        ).length,
+        buttonsInside: buttons.every(
+          (button) =>
+            button.getBoundingClientRect().right <=
+            box.left + element.clientWidth,
+        ),
+        gutter: getComputedStyle(element).scrollbarGutter,
+      };
+    });
+    expect(measurements.overflow).toBe(true);
+    expect(measurements.rowsVisible).toBe(3);
+    expect(measurements.buttonsInside).toBe(true);
+    expect(measurements.gutter).toBe('stable');
+    await inner.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
+    await list.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(
+      0,
+    );
+    await expect(rail.getByRole('article').last()).toBeInViewport();
+    expectSameBox(await documentBox(rail), railBefore);
+    const assertAccent = async () => {
+      const matches = await rail
+        .locator('article.home-past-card')
+        .first()
+        .evaluate((element) => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--home-past-accent)';
+          element.append(probe);
+          const equal =
+            getComputedStyle(element).borderLeftColor ===
+            getComputedStyle(probe).color;
+          probe.remove();
+          return equal;
+        });
+      expect(matches).toBe(true);
+    };
+    await assertAccent();
+    await rail.getByRole('tab', { name: 'Cronologia', exact: true }).click();
+    await expect(rail.getByRole('article')).toHaveCount(25);
+    expect(
+      await list.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    ).toBe(true);
+    await list.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(rail.getByRole('article').last()).toBeInViewport();
+    expectSameBox(await documentBox(rail), railBefore);
+    await assertAccent();
+    await expectNoHorizontalPageOverflow(page);
+  });
+}

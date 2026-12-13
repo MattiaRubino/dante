@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type CSSProperties,
@@ -61,6 +62,8 @@ function scheduleLabel(
 /** One Activity card, with the same editor and explicit-outcome capability as Inspector. */
 export function ActivityReviewCard({
   items,
+  hidden = false,
+  onSessionNames,
   accent,
   timeZone,
   onOpen,
@@ -68,6 +71,8 @@ export function ActivityReviewCard({
   children,
 }: Readonly<{
   items: readonly ResolutionItem[];
+  hidden?: boolean;
+  onSessionNames?: (ref: string, names: string) => void;
   accent: string | null;
   timeZone: string;
   onOpen: (ref: string, title: string, opener: HTMLElement) => void;
@@ -75,6 +80,7 @@ export function ActivityReviewCard({
   children?: ReactNode;
 }>) {
   const first = items[0]!;
+  const hintId = useId();
   const [request] = useState(() => createWebFetch(globalThis.fetch));
   const [source] = useState(createRemoteActivityInspector);
   const [settings, setSettings] = useState<
@@ -106,7 +112,13 @@ export function ActivityReviewCard({
         const labels = plan
           .map((row) => scheduleLabel(row, timeZone))
           .filter((label): label is string => label !== null);
-        if (active) setSettings({ ...structure, labels });
+        if (active) {
+          setSettings({ ...structure, labels });
+          onSessionNames?.(
+            first.subjectRef,
+            structure.rows.map((row) => row.name).join(' '),
+          );
+        }
       })
       .catch(() => {
         /* Keep the queue/editor usable if optional plan details are unavailable. */
@@ -115,11 +127,20 @@ export function ActivityReviewCard({
       active = false;
       controller.abort();
     };
-  }, [first.subjectRef, items, request, timeZone]);
+  }, [first.subjectRef, items, request, timeZone, onSessionNames]);
   const labels = settings?.labels ?? [];
-  const pending = items.filter(
-    (item) => item.reasonCode === 'session_unstarted',
-  );
+  const pending = items
+    .filter((item) => item.reasonCode === 'session_unstarted')
+    .sort((a, b) => {
+      if (a.plannedScheduleRef === null) return -1;
+      if (b.plannedScheduleRef === null) return 1;
+      const order = (ref: string) =>
+        settings?.rows.findIndex((row) => row.scheduleRef === ref) ?? 0;
+      return order(a.plannedScheduleRef) - order(b.plannedScheduleRef);
+    });
+  const mainPending = pending.some((item) => item.plannedScheduleRef === null);
+  const hasMain =
+    mainPending || (settings !== null && !settings.independentChildren);
   async function markAbsent(item: (typeof pending)[number]) {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -154,6 +175,7 @@ export function ActivityReviewCard({
     <article
       className="home-past-card home-past-card--activity home-review-card"
       aria-label={`Da verificare: ${first.title}`}
+      hidden={hidden}
       tabIndex={0}
       style={{ '--home-past-accent': accent ?? '#7F8B9D' } as CSSProperties}
       onClick={(event) => {
@@ -207,7 +229,17 @@ export function ActivityReviewCard({
           <span className="home-review-card__label">
             Sessioni non registrate
           </span>
-          <ul>
+          {mainPending && pending.length > 1 ? (
+            <p id={hintId} className="home-review-card__hint">
+              Registra prima la Sessione attività. «Non svolta» include tutte le
+              secondarie.
+            </p>
+          ) : null}
+          <ul
+            className={hasMain ? 'has-main' : undefined}
+            aria-label={`Sessioni da verificare: ${first.title}`}
+            tabIndex={0}
+          >
             {pending.map((item) => {
               const key = item.plannedScheduleRef ?? 'main';
               const name =
@@ -217,12 +249,27 @@ export function ActivityReviewCard({
                       (row) => row.scheduleRef === item.plannedScheduleRef,
                     )?.name || reviewSessionName(item);
               return (
-                <li key={key}>
+                <li
+                  key={key}
+                  className={
+                    hasMain && item.plannedScheduleRef !== null
+                      ? 'is-secondary'
+                      : undefined
+                  }
+                >
                   <span className="home-review-card__session-name">{name}</span>
                   <div className="home-review-card__actions">
                     <button
                       type="button"
-                      disabled={busy !== null}
+                      disabled={
+                        busy !== null ||
+                        (mainPending && item.plannedScheduleRef !== null)
+                      }
+                      aria-describedby={
+                        mainPending && item.plannedScheduleRef !== null
+                          ? hintId
+                          : undefined
+                      }
                       aria-busy={busy === key}
                       aria-label={`Non svolta: ${name}`}
                       onClick={() => void markAbsent(item)}
@@ -231,7 +278,15 @@ export function ActivityReviewCard({
                     </button>
                     <button
                       type="button"
-                      disabled={busy !== null}
+                      disabled={
+                        busy !== null ||
+                        (mainPending && item.plannedScheduleRef !== null)
+                      }
+                      aria-describedby={
+                        mainPending && item.plannedScheduleRef !== null
+                          ? hintId
+                          : undefined
+                      }
                       aria-label={`Registra: ${name}`}
                       onClick={(event) =>
                         onOpen(

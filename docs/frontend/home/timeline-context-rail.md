@@ -1,6 +1,14 @@
 # Home Timeline — controlli e pannello «Attività e risultati»
 
-**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (12 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
+**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (13 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
+
+Aggiornamento del 13 dicembre: bordi, scorrimenti, gerarchia e ricerca descritti
+sotto sono implementati sul candidato. **113 test Web mirati, typecheck e build
+PASS** nel workspace; tre regressioni fallivano sui componenti precedenti.
+La prova browser dei nuovi scorrimenti è **BLOCKED_ENV** qui (Chromium assente,
+download 403); il percorso E2E esteso a tre secondarie resta **NOT_RUN**.
+Il rilievo ESLint già presente nell’effetto Cronologia resta separato; dettagli e
+comandi nella [mappa operativa](../../workstreams/timeline-temporal-operational-map.md).
 
 Verifica mirata più recente dell’owner su `87ed46e8f` (12 dicembre 2026):
 **1/1 E2E Chromium PASS in 23,6 s**, un worker e PostgreSQL temporaneo 18.6,
@@ -74,16 +82,43 @@ Il contatore conta le card, non le singole Sessioni. Event e Occurrence mantengo
 i controlli dei rispettivi owner. Ricerca e aggiornamento hanno la stessa
 presentazione della Cronologia, restano fuori dallo scorrimento delle card e
 mantengono il testo durante il refresh. La ricerca locale, senza distinzione tra
-maiuscole/minuscole, confronta titolo e nomi delle Sessioni della coda corrente.
+maiuscole/minuscole, confronta il titolo e tutti i nomi delle Sessioni configurate
+nell’Attività, anche quelle già registrate. Le descrizioni della coda sono il
+ripiego mentre arrivano i dettagli. Anche le card temporaneamente nascoste dal
+filtro caricano i nomi: cercare una Sessione già registrata ritrova l’Attività se
+ha altre verifiche pendenti. Risolvere la Sessione cercata non nasconde le altre;
+la card scompare quando non ha più verifiche o non corrisponde alla ricerca.
 
 La card mostra titolo, simbolo Activity e colore secondo la stessa regola della
 Timeline, poi gli intervalli accettati. Legge subito i dettagli canonici da `/children`
-per le card montate nella lista filtrata, senza attendere notifiche di visibilità;
+per le card della coda, anche nascoste dalla ricerca, senza attendere notifiche di visibilità;
 le letture superate sono annullate; per gli orari con fuso usa gli istanti risolti, comprese
 le scelte DST, nel fuso di visualizzazione della Timeline. Tutto il giorno
 mantiene le date civili e sottrae un giorno alla fine esclusiva. In assenza di
 dettagli leggibili mostra la data della verifica, senza inventare un orario.
 Le Sessioni intatte sono elencate sotto, con nome, Non svolta e Registra a destra.
+La Sessione attività, quando irrisolta, precede sempre le secondarie; queste
+hanno rientro e collegamenti a scaletta, nell’ordine della struttura accettata.
+Finché la principale è non registrata, i pulsanti Non svolta/Registra delle
+secondarie sono disabilitati: si registra prima la principale dall’editor, oppure
+si dichiara Non svolta per la principale e tutte le sue secondarie. Un testo
+vicino alla lista spiega la cascata. Dopo il salvataggio della principale si
+abilitano i comandi delle secondarie; Annulla non li abilita. Se la principale
+non è prevista, le Sessioni indipendenti restano subito azionabili.
+
+La frase introduttiva «Realtà, verifiche e decisioni che aspettano una risposta.»
+è rimossa. In Da verificare e Cronologia il bordo della card conserva il colore
+canonico di Area/elemento anche dopo lo skin generale del pannello; senza colore
+assegnato resta il neutro già previsto.
+
+Il contenuto del pannello non determina più l’altezza della griglia Home: resta
+nella colonna della Timeline. Testata, schede e ricerca rimangono ferme; la lista
+delle card ha scorrimento verticale interno, anche in Cronologia. Dentro ogni
+card Da verificare l’elenco Sessioni ha un secondo scorrimento indipendente,
+con circa tre righe standard visibili. Nomi lunghi possono occupare più spazio;
+non sono troncati e non impongono un’altezza fissa alle righe. Entrambi gli
+scorrimenti riservano la sede della barra; i pulsanti rimangono fuori dalla
+barra e la lista interna è raggiungibile da tastiera.
 
 - Registra sulla riga, click sul titolo o in uno spazio della card aprono lo
   stesso `ActivitySessionRecordingEditor` dell’Inspector, per l’intera Attività,

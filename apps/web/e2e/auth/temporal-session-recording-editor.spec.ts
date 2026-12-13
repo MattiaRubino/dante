@@ -1040,6 +1040,16 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
       clock: '09:00',
       plannedSession: 'Lettura',
     });
+    for (const name of ['Scrittura', 'Ripasso']) {
+      await composer
+        .locator('[aria-label="Aggiungi Sessione pianificata"]')
+        .getByRole('button', { name: 'Sessione' })
+        .click();
+      await composer
+        .getByRole('textbox', { name: 'Nome Sessione' })
+        .last()
+        .fill(name);
+    }
     await composer
       .getByRole('checkbox', { name: 'Sessione', exact: true })
       .check();
@@ -1058,12 +1068,18 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
       exact: true,
     });
     await expect(card).toHaveCount(1);
-    await expect(card.getByRole('listitem')).toHaveCount(2);
+    await expect(card.getByRole('listitem')).toHaveCount(4);
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeVisible();
     await expect(card.locator('.home-past-card__time')).toContainText('09:00');
+    await expect(
+      card.getByRole('button', { name: 'Registra: Lettura', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      card.getByRole('button', { name: 'Non svolta: Lettura', exact: true }),
+    ).toBeDisabled();
     await card
-      .getByRole('button', { name: 'Registra: Lettura', exact: true })
+      .getByRole('button', { name: 'Registra: Sessione attività', exact: true })
       .click();
     const editor = page.getByRole('dialog', {
       name: 'Registrazioni delle Sessioni',
@@ -1091,12 +1107,39 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
     await setClock(main, 1, 'Fine', date, '09:30');
     await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
     await expect(editor).toBeHidden();
-    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await expect(card.getByRole('listitem')).toHaveCount(3);
     await expect(
       card.getByRole('button', { name: 'Registra: Lettura', exact: true }),
     ).toBeVisible();
+    await search.fill('Lettura');
     await card
       .getByRole('button', { name: 'Non svolta: Lettura', exact: true })
+      .click();
+    await expect(card.getByRole('listitem')).toHaveCount(2);
+    await expect(
+      card.getByRole('button', { name: 'Non svolta: Ripasso', exact: true }),
+    ).toBeEnabled();
+    await card
+      .getByRole('button', { name: 'Registra: Scrittura', exact: true })
+      .click();
+    const missing = editor.getByRole('region', {
+      name: 'Sessioni non registrate',
+    });
+    await missing
+      .getByRole('listitem')
+      .filter({
+        has: page.getByRole('heading', { name: 'Scrittura', exact: true }),
+      })
+      .getByRole('button', { name: 'Registra', exact: true })
+      .click();
+    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await expect(editor).toBeHidden();
+    await expect(card.getByRole('listitem')).toHaveCount(1);
+    await expect(
+      card.getByRole('button', { name: 'Non svolta: Ripasso', exact: true }),
+    ).toBeEnabled();
+    await card
+      .getByRole('button', { name: 'Non svolta: Ripasso', exact: true })
       .click();
     await expect(card).toHaveCount(0);
     await expect(editor).toBeHidden();
@@ -1104,13 +1147,15 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
       page,
       `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
     )) as Array<{ planned_schedule_ref: string | null }>;
-    expect(facts).toHaveLength(1);
-    expect(facts[0]?.planned_schedule_ref).toBeNull();
+    expect(facts).toHaveLength(2);
+    expect(
+      facts.filter((fact) => fact.planned_schedule_ref === null),
+    ).toHaveLength(1);
     const marks = (await serverRead(
       page,
       `/api/v1/temporal/activities/${item.sourceRef}/sessions/not-performed`,
     )) as Array<{ planned_schedule_ref: string | null }>;
-    expect(marks).toHaveLength(1);
+    expect(marks).toHaveLength(2);
     expect(marks[0]?.planned_schedule_ref).not.toBeNull();
     const queue = (await serverRead(
       page,
@@ -1120,7 +1165,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
       false,
     );
     await page.getByRole('button', { name: 'Aggiorna Da verificare' }).click();
-    await expect(search).toHaveValue(title);
+    await expect(search).toHaveValue('Lettura');
     await expect(card).toHaveCount(0);
   } finally {
     await user.close().catch(() => {});

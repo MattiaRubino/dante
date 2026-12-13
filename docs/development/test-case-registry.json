@@ -3081,8 +3081,8 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home structure",
-      "purpose": "Exercise Home regional geometry across desktop and narrow widths, including readable work tabs and removal of the context kicker.",
-      "invariant": "Desktop work tabs fit their columns at 14px/600; hidden rail and existing macro geometry retain their established responsive behavior.",
+      "purpose": "Exercise Home regional geometry across desktop and narrow widths, readable work tabs, canonical card borders and nested review/History scrolling under many-card and hundred-child pressure.",
+      "invariant": "The rail never grows with its contents; outer lists and three-row Session lists scroll independently, reserve scrollbar space and preserve reachable controls and canonical border colors.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3441,8 +3441,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "context rail chronology and work views",
-      "purpose": "Verify one review card per Activity, title/Session search, shared-editor entry, explicit quick absence, retries, canonical confirmation, stale-response rejection and viewing-zone/DST parity. Verify accepted placement loads before any viewport notification.",
-      "invariant": "Unrecorded targets never imply absence; only confirmed explicit writes resolve rows, unrelated owner controls remain available and a card opens the same editor in the Timeline viewing zone. Card timing does not depend on scrolling or observer delivery.",
+      "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection.",
+      "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -5909,8 +5909,8 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Authenticated Inspector factual Session editing with original blank-row controls and guarded interval creation",
-      "purpose": "Exercise authenticated Inspector and grouped review entry into the shared editor, factual timing/correction, direct child recording, explicit quick absence and guarded deletion with canonical readback.",
-      "invariant": "One Activity review card exposes unresolved Sessions; opening/cancelling writes nothing, recording a main preserves unresolved children and quick absence resolves only its explicit target.",
+      "purpose": "Exercise authenticated Inspector and grouped review with three children, factual timing/correction, direct child recording, explicit quick absence, guarded deletion and canonical partial-resolution readback.",
+      "invariant": "Main save enables secondary actions; a single child absence or timing save leaves unresolved siblings in the same card even when searching the resolved Session name. Only the last unresolved target removes the card.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 5/5 across 1f03aa3 and d636055; revised original-control blank-row scenario NOT_RUN."
     },

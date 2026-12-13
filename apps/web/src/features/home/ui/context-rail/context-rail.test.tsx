@@ -127,9 +127,18 @@ const realizationReviewItem = {
   actions: ['record_realization'],
 };
 
-function groupedReviewFixture() {
+function groupedReviewFixture(childCount = 1) {
   const ref = '019a45a2-7180-7000-8000-000000000041';
   const planned = '019a45a2-7180-7000-8000-000000000042';
+  const children = Array.from({ length: childCount }, (_, index) => ({
+    schedule_ref:
+      index === 0
+        ? planned
+        : `019a45a2-7180-7000-8000-${String(43 + index).padStart(12, '0')}`,
+    role_code: 'planned',
+    display_name: index === 0 ? 'Ripasso' : `Sessione ${index + 1}`,
+    presentation_order: index,
+  }));
   const base = {
     reason_code: 'session_unstarted',
     subject_kind: 'activity',
@@ -148,6 +157,9 @@ function groupedReviewFixture() {
   const model = {
     ref,
     planned,
+    children,
+    recorded: [] as (string | null)[],
+    reverseQueue: false,
     envelope: {} as Record<string, unknown>,
     fail: false,
     confirm: true,
@@ -170,12 +182,17 @@ function groupedReviewFixture() {
       if (path.endsWith('/resolution-queue')) {
         const items = [
           base,
-          {
+          ...children.map((child) => ({
             ...base,
-            summary: 'Ripasso · non registrata',
-            planned_schedule_ref: planned,
-          },
-        ].filter((row) => !model.marks.includes(row.planned_schedule_ref));
+            summary: `${child.display_name} · non registrata`,
+            planned_schedule_ref: child.schedule_ref,
+          })),
+        ].filter(
+          (row) =>
+            !model.marks.includes(row.planned_schedule_ref) &&
+            !model.recorded.includes(row.planned_schedule_ref),
+        );
+        if (model.reverseQueue) items.reverse();
         return Promise.resolve(Response.json({ items, count: items.length }));
       }
       if (path.endsWith('/children'))
@@ -193,12 +210,7 @@ function groupedReviewFixture() {
                 ends_local_at: '2026-10-04T10:00:00',
                 ...model.envelope,
               },
-              {
-                schedule_ref: planned,
-                role_code: 'planned',
-                display_name: 'Ripasso',
-                presentation_order: 0,
-              },
+              ...children,
             ],
           }),
         );
@@ -217,8 +229,8 @@ function groupedReviewFixture() {
           );
         if (model.confirm)
           model.marks = body.not_performed.includes(null)
-            ? [null, planned]
-            : [...body.not_performed];
+            ? [null, ...children.map((child) => child.schedule_ref)]
+            : [...new Set([...model.marks, ...body.not_performed])];
         return Promise.resolve(Response.json([], { status: 201 }));
       }
       if (path.endsWith('/sessions/not-performed'))
@@ -367,6 +379,7 @@ describe('Home resolution rail', () => {
     'opens the shared recording editor from %s',
     async (entry) => {
       const model = groupedReviewFixture();
+      if (entry === 'row') model.recorded = [null];
       render(<ContextRail />);
       const card = await screen.findByRole('article', {
         name: 'Da verificare: Studio',
@@ -397,12 +410,17 @@ describe('Home resolution rail', () => {
     },
   );
 
-  it('records only the chosen absent child, prevents double submission and retains its Activity card', async () => {
-    const model = groupedReviewFixture();
+  it('records only the chosen absent child, prevents double submission and retains siblings and a Session-name search', async () => {
+    const model = groupedReviewFixture(3);
+    model.recorded = [null];
     render(<ContextRail />);
     const button = await screen.findByRole('button', {
       name: 'Non svolta: Ripasso',
     });
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+      { target: { value: 'RIPASSO' } },
+    );
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() =>
@@ -414,10 +432,68 @@ describe('Home resolution rail', () => {
     expect(model.writes[0]?.not_performed).toEqual([model.planned]);
     expect(model.writes[0]?.commands).toEqual([]);
     expect(
-      screen.getByRole('button', { name: 'Non svolta: Sessione attività' }),
+      screen.getByRole('button', { name: 'Non svolta: Sessione 2' }),
     ).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      screen
+        .getByRole('button', { name: 'Registra: Sessione 3' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(model.marks).toEqual([model.planned]);
+  });
+
+  it('finds an unresolved Activity by an already recorded Session name after initial load', async () => {
+    const model = groupedReviewFixture(3);
+    model.recorded = [null, model.planned];
+    render(<ContextRail />);
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+      { target: { value: 'RIPASSO' } },
+    );
+    const card = await screen.findByRole('article', {
+      name: 'Da verificare: Studio',
+    });
+    expect(within(card).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(card).queryByText('Ripasso')).toBeNull();
+    expect(
+      within(card)
+        .getByRole('button', { name: 'Registra: Sessione 2' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  it('puts the pending main first and blocks child actions until the main is recorded', async () => {
+    const model = groupedReviewFixture(3);
+    model.reverseQueue = true;
+    render(<ContextRail />);
+    const card = await screen.findByRole('article', {
+      name: 'Da verificare: Studio',
+    });
+    expect(within(card).getAllByRole('listitem')[0]?.textContent).toContain(
+      'Sessione attività',
+    );
+    const child = within(card).getByRole('button', {
+      name: 'Non svolta: Sessione 2',
+    });
+    expect(child.hasAttribute('disabled')).toBe(true);
+    expect(
+      within(card)
+        .getByRole('button', { name: 'Registra: Sessione 2' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.click(child);
+    expect(model.writes).toEqual([]);
+    expect(
+      within(card).getByText(/Registra prima la Sessione attività/),
+    ).toBeTruthy();
+    model.recorded = [null];
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Aggiorna Da verificare' }),
+    );
+    await waitFor(() => expect(child.hasAttribute('disabled')).toBe(false));
+    expect(within(card).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('records main non-performance with the canonical child cascade and removes the resolved card', async () => {
@@ -438,6 +514,7 @@ describe('Home resolution rail', () => {
     'keeps unresolved rows on %s and retries with the same operation id',
     async (failure) => {
       const model = groupedReviewFixture();
+      model.recorded = [null];
       model.fail = failure === 'conflict';
       model.confirm = failure !== 'readback';
       render(<ContextRail />);
@@ -853,7 +930,11 @@ it('switches three views and only opens one selected Objective owner', async () 
   fireEvent.click(pastCard);
   expect(opened).toHaveBeenCalledOnce();
   expect(
-    (opened.mock.calls[0]?.[0] as CustomEvent).detail.item.scheduleRef,
+    (
+      opened.mock.calls[0]?.[0] as CustomEvent<{
+        item: { scheduleRef: string };
+      }>
+    ).detail.item.scheduleRef,
   ).toBe('019a45a2-7180-7000-8000-000000000033');
   fireEvent.click(screen.getByRole('tab', { name: 'Obiettivi' }));
   await screen.findByText('Vocaboli');
