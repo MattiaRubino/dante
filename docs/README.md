@@ -62,6 +62,11 @@ The **mandatory** [DANTE Test Engineering Standard](development/testing-standard
 
 ## Active Timeline / Temporal-Operational vertical
 
+**Session reference:** [Activity and Session lifecycle](domain/decisions/activity-session-operational-lifecycle-v2.md)
+is the consolidated current Session contract. The
+[editor reference](frontend/home/timeline-session-recording-editor.md) indexes
+technical owners; the workstream ledger retains historical proof.
+
 Current authority:
 
 1. `workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md` — accepted vertical boundary and sequencing;

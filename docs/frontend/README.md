@@ -17,6 +17,11 @@ Do not reconstruct current sequencing from old C1/T1 handoffs or obsolete `NEXT`
 
 ## 2. Home / Timeline / Temporal — current state
 
+For Sessions, start from the consolidated
+[Activity/Session contract](../domain/decisions/activity-session-operational-lifecycle-v2.md),
+then the [recording editor owner map](home/timeline-session-recording-editor.md).
+Historical B14/v1 panel notes do not override current rules.
+
 The former `feature/home-timeline` C1/T1 frontend roadmap is **historical pre-vertical evidence**. The real backend/persistence Timeline vertical is now owned by:
 
 1. `docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md`;
@@ -35,7 +40,7 @@ Constraints / Movement Policy                      ✅ canonical backend-backed
 Life Area / Tags                                    ✅ canonical backend-backed
 Routine / Recurrence / Occurrence                  ✅ canonical backend-backed
 Expected/scheduled recurring Timeline              ✅ real backend-backed
-B08 Session Runtime                                ← NEXT
+Activity Session runtime / recording / review       materialized branch candidate
 B07 final UI/UX consolidation                      ⏸ DEFERRED until after B12
 ```
 

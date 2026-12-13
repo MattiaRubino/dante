@@ -1,9 +1,9 @@
 # Activity execution / Session desk / dynamic Timeline — accepted product contract
 
-- **Status:** APPROVED PRODUCT BEHAVIOR; implementation candidate pending user-local gate and real-app acceptance
+- **Status:** HISTORICAL / superseded operational presentation; retained rationale and checkpoint evidence
 - **Date:** 2026-10-10
 - **Branch:** `feature/timeline-temporal-operational`
-- **Current presentation authority for this scope:** this decision plus `docs/frontend/home/timeline-session-panel.md`
+- **Current operational authority:** [Activity and Session lifecycle](activity-session-operational-lifecycle-v2.md). Timed named-Session availability, old panel placement and prior edit/delete rules below must not override that consolidated contract.
 - **Structural authority:** `docs/domain/concepts/session.md`, `docs/domain/concepts/schedule.md`, `activity-intervals-and-sessions-v2.md`
 - **Historical, superseded presentation:** `activity-planned-session-reschedule-product-v1.md` §4.1 and any single-envelope/old session-desk presentation rule; preserve that document as historical evidence, not competing current UX.
 

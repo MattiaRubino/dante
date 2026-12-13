@@ -1,12 +1,21 @@
 # Activity and Session operational lifecycle v2
 
 **Status:** CURRENT / NORMATIVE
-**Accepted:** 2026-10-14
+**Accepted:** 2026-10-14; consolidated current Session contract 2026-12-13
 **Supersedes:** the timed-internal-Session availability and edit/delete rules in `activity-session-live-timeline-v1.md` and `activity-intervals-and-sessions-v2.md`.
 
-These are accepted product rules. They are not evidence that every rule is
-implemented or accepted in PostgreSQL and the browser. Track that separately
-in `../../workstreams/timeline-temporal-operational-lifecycle-matrix.md`.
+This is the single current product contract for Activity Sessions: live capture,
+retrospective recording, explicit non-performance, correction/deletion, planning
+locks and the Session part of Da verificare. Read the rules below directly;
+chronological amendments are not required to reconstruct the current behavior.
+The broader Session concept remains in [Session](../concepts/session.md).
+Frontend/API ownership is indexed in the existing
+[recording editor reference](../../frontend/home/timeline-session-recording-editor.md).
+
+Acceptance is separate from the contract. Exact-source execution evidence and
+the pending test stages live in the existing
+[workstream ledger](../../workstreams/timeline-temporal-operational-map.md).
+The candidate is not protected-main integration or a full repository gate.
 
 ## Model
 
@@ -88,76 +97,149 @@ gain an Activity Session.
 
 ## Availability and timer rules
 
-### Registrazioni manuali nell'Inspector (2026-11-24)
+### Recording targets, states and limits
 
-L'azione «Registrazioni delle Sessioni» compare soltanto se l'Attività ha
-la Sessione principale abilitata, almeno una Sessione interna configurata o
-tentativi fattuali ancora esistenti. L'editor è dedicato agli intervalli
-**effettivi**, anche per tentativi conclusi: non avvia, mette in pausa o ferma
-il timer live e non aggiunge/rimuove configurazioni pianificate. Mostra tutti
-i tentativi della stessa Attività, distinguendo principale e secondarie.
+The UI name «Sessione attività» means the optional generic main. A named
+«Sessione» is an execution part configured on the Activity, identified by its
+planned Schedule reference; that definition has no independent planned clock.
+A real attempt has its own SessionRef and timing MaterialState. These identities
+must not be merged. There is no real Session created just because a definition,
+Activity interval or recurring instance exists. The Activity can configure up to
+100 named parts; a recording supports up to 100 active intervals (99 gaps/pauses).
+The batch admits at most 101 timing/outcome targets: main plus 100 named parts.
+These are separate limits; neither is a limit of three visible Session rows.
 
-**Editor di gruppo approvato il 25 novembre:** l'utente può configurare
-in una sola bozza principale e secondarie, con gerarchia visiva per
-intervallo attivo della principale. Registra sessione sceglie una
-Sessione pianificata già configurata, non crea una seconda configurazione.
-Ogni Sessione conserva un unico tentativo con fino a 100 intervalli attivi
-e pause derivate dagli spazi fra i tratti.
-Se una secondaria è presente nell'intervallo 1 e riprende
-nell'intervallo 2 della principale, «Riprendi» aggiunge un **nuovo tratto
-attivo alla stessa SessionRef**, senza duplicare il tentativo.
-Lo spazio fra i tratti è pausa anche per la secondaria; deve contenere
-tutta la pausa della principale. Ogni tratto secondario compare nella
-rispettiva sezione padre anche dopo la rilettura canonica. Una ripresa
-retroattiva di un tentativo già concluso è una **correzione**, con un
-nuovo MaterialState e stessa SessionRef. Quando la principale è
-disabilitata, le secondarie sono blocchi autonomi. Il salvataggio
-di gruppo è atomico; PostgreSQL revalida contenimento, storia,
-idempotenza, proprietario e revisioni. Una correzione non può
-invalidare una secondaria già registrata. Durante l'immissione di ore/minuti la UI **non può** restringere
-in modo sincrono il campo: un valore ancora parziale, valido o no, deve
-restare editabile e il suo componente non può smontarsi né cambiare
-intervallo padre. La UI segnala localmente il superamento e applica
-il minimo/massimo alla conferma dell'orario, senza pulsante dedicato;
-il salvataggio rifiuta valori fuori limite senza modificare i fatti.
-La scelta di una secondaria e l'aggiunta dei suoi intervalli restano
-possibili anche se l'ora del padre è provvisoriamente incompleta:
-si genera solo una bozza, mai un fatto valido prima della verifica.
-La verifica transazionale resta autorevole.
-Per nuovi intervalli manuali: durata minima e pausa minima
-di 1 minuto, con precisione al minuto. La conferma di un singolo
-campo può normalizzarlo al minimo/massimo calcolato da precedente,
-successivo, padre e ora attuale; la digitazione parziale resta libera.
-Se non c'è spazio, Aggiungi produce una riga con inizio precompilato a fine precedente + 1 minuto se noto e fine vuota nei
-controlli standard, non una copia sovrapposta. Per liberare spazio si
-modifica esplicitamente l'intervallo precedente; nessun taglio automatico
-né pulsante aggiuntivo.
-Non si alterano silenziosamente gli storici né altre SessionRef:
-correzioni coordinate sono atomiche e producono revisioni MaterialState.
-Il minimo nuovo non si applica retroattivamente ai fatti non corretti. Il nuovo editor non modifica
-Play/Pausa/Stop, Schedule o le regole di ricorrenza.
+| State of one target | Meaning | Permitted recording-editor action |
+| --- | --- | --- |
+| Non registrata | No real timing and no explicit Non svolta | Registra / Non svolta, subject to the main prerequisite. Passage of time alone is never Non svolta. |
+| Timing drafted | Local proposal, no canonical Session yet | Edit/remove local active intervals, cancel choice, or Save. |
+| Real attempt running/paused | Existing live execution with unknown end | Read its summary; use live Pause/Resume/Stop. Retrospective timing correction requires Stop first. Explicit deletion may be prepared separately. |
+| Real attempt ended | Persisted timing and identity | Correggi the same attempt, or prepare its explicit deletion. No fresh Registra for the same recorded definition. |
+| Non svolta drafted | Local declaration of absence | Cancel/change the local choice or Save; not a zero-duration Session. |
+| Non svolta saved | Explicit canonical non-performance | Correggi/reopen or prepare deletion. Live controls remain suppressed until an explicit reopening is saved. |
 
-Se principale e secondaria già registrate sono corrette nello stesso gruppo,
-PostgreSQL valuta il contenimento sullo stato finale della transazione. Il
-controllo differito si applica anche alla correzione singola: nessun commit
-può lasciare una secondaria fuori dai tratti attivi della principale.
+A stopped attempt does not become startable because the plan moves, an editor
+opens, or a correction is saved. Distinct live-attempt admission remains governed
+by the Session-panel rules below. Session timing never confirms an Activity,
+Actual, Reality, Objective or other result automatically. Events do not acquire
+an Activity Session from these controls.
 
-«Registra» accetta inizio/fine nel passato e pause ordinate. Il risultato è
-una Sessione conclusa, non una Sessione pronta per Play. Una configurazione
-già registrata non offre una seconda registrazione manuale; resta «Correggi»
-sulla sua identità fattuale. Correggere una Sessione conclusa crea un nuovo
-MaterialState temporale e conserva lo stato precedente nella storia; il
-piano resta intatto. Un tentativo aperto deve prima concludersi con i controlli
-live. La correzione rifiuta una revisione stale o un tentativo già utilizzato
-come base di un Actual registrato; quest'ultimo deve essere risolto
-esplicitamente prima di cambiare il suo fondamento temporale.
+### Shared retrospective editor and presentation
 
-Con la principale abilitata, gli intervalli attivi delle secondarie devono
-rientrare nel suo intervallo attivo, senza occupare le pause della principale.
-La correzione della principale verifica di nuovo tutte le secondarie già
-registrate. Ogni comando è owner-scoped, con idempotency receipt e controllo
-della versione corrente. Le righe «Da verificare» continueranno ad aprire
-questo stesso editor nella fase di integrazione del pannello destro.
+Inspector exposes «Registrazioni delle Sessioni» when the Activity has main
+capture, a configured named part, or existing real attempts. This availability
+uses structural/attempt reads, not a successful editor-only fetch. Opening the
+editor loads its own factual data; a failure stays visible there with retry.
+The same editor opens from Da verificare. It manages the whole selected Activity;
+opening it from one row does not silently prefill or persist that target.
+
+The Activity title, modal header and footer remain fixed. Only the recording
+body scrolls. Narrow screens stack time fields; date/time popups near the end
+are brought into view within that region. The footer always offers **Annulla**
+and **Salva modifiche**, disabled when there is no change to save. Save/X/Cancel
+cannot interrupt an in-flight Save. No decorative divider is shown beneath an
+unexpanded main choice or compact absence summary. Status is below its name;
+saved times are below the interval label. Correggi/Annulla and Elimina stay
+adjacent on the same interval, never in an unstable middle column.
+
+| Visible section | Inclusion and actions |
+| --- | --- |
+| Registrations | Saved/drafted real main and named timing. With a main, its active intervals are parents and named active parts are nested under their assigned parent. Without a main, named parts are independent blocks. |
+| Sessioni non registrate | Configured named targets with no real/drafted timing or explicit absence. Amber border; Registra / Non svolta per row. Registra assigns the first available main interval; + Registra sessione allows choosing another interval. |
+| Sessioni non svolte | Only explicit local or saved absences, including the main's inherited cascade. Indented rows and tree connectors; saved declarations retain their correction action. |
+
+Empty lower sections disappear entirely: no empty box, title or «Nessuna…».
+A main without named parts never creates an empty named list. With the main at
+its initial choice, named registration choices appear after Registra. Selecting
+Non svolta moves only the explicit target to that section, except for the
+explicit main cascade. Removing every drafted active part returns that named
+target to Non registrate. Untouched targets remain unresolved after Save.
+A live main without editable historical intervals cannot accept retrospective
+child registration; use its live controls and Stop first.
+
+### Factual intervals, parent containment and time input
+
+Registra creates a concluded real attempt with start/end in the past. It never
+starts/stops a live timer or changes configured Activity intervals. The main and
+its named parts can be prepared together in one draft and saved atomically.
+«Registra sessione» selects an already-configured named part, never creates a
+new definition. «Nome · Riprendi» in another main interval adds an active part to
+the same SessionRef/draft. Resuming a historically ended recording here is an
+explicit correction, preserving identity and adding a timing MaterialState.
+
+Each named active part must fit wholly inside an active main part. It cannot
+occupy a main pause. Its own gap between parts includes the entire main pause.
+Different named Sessions may overlap each other; active parts of the same
+Session may not overlap. Without main capture there is no invented parent.
+Saved paused time is derived from gaps between active parts; there is no separate
+«+ Pausa» form. Active duration excludes those gaps, while elapsed duration
+includes them. The progress bar distinguishes the two.
+
+New manual parts have minute precision, minimum duration one minute and minimum
+gap one minute. These minima do not retroactively rewrite uncorrected history.
+Previous/next active parts, parent boundaries and the current instant constrain
+new or explicitly corrected values. A configured Schedule is never the factual
+upper/lower bound merely because it was planned there.
+
+During typing, hour/minute fields remain editable without synchronous clamping,
+unmounting a child or moving it between parents. On field confirmation (blur,
+Enter or date selection), only the confirmed boundary may normalize within its
+admissible range. Arrow-driven temporary inversion remains editable so the
+other boundary can also be moved. Invalid final input cannot be saved.
+Parent/child assignments stay stable throughout invalid intermediate drafts;
+canonical saved data reconstructs them only after a successful Save.
+
+Aggiungi intervallo proposes previous end + one minute and a past end within
+now/parent limits. If no valid slot exists it creates an editable row with the
+normal controls, tentative start and blank end. It never copies an overlapping
+interval, splits/truncates the previous one, or adds an extra adjustment button.
+If no positive minute fits, the end stays blank rather than preceding its start.
+After explicit edits or time advancement the row can become valid.
+
+Errors identify the responsible interval and clock. A future-bound failure
+uses «Non puoi registrare nel futuro. Fine massima: …», including a blank or
+normalized end caused by that bound. The pause/duration warning is used for
+spacing or parent limits instead. It must not hide a future-time violation.
+Other fields/rows are not rewritten to make a local proposal pass.
+
+The editor receives the Timeline viewing IANA zone, falling back to device zone;
+it does not provide another zone selector. It reuses the ordinary Dante date/time
+controls, converts local values to instants and persists those instants.
+A nonexistent DST wall time is refused. Repeated wall times require the
+existing «Prima volta» / «Seconda volta» choice, preserved on correction.
+Date rollover, all-day Activity plans and a different viewing zone do not change
+factual duration or silently change Schedule coordinates.
+
+### Save, correction, cancellation and conflicts
+
+| Action | Canonical effect |
+| --- | --- |
+| Open, choose Registra/Non svolta, type, add/remove local intervals | None. These are drafts. |
+| Correggi on ended timing | Draft revision of the same SessionRef; current timing is unchanged before Save. |
+| Correggi on saved Non svolta, then Save with no replacement | Explicit reopening; the target becomes unresolved under current queue admission. |
+| Correggi on saved Non svolta, choose Registra and Save | Reopen absence and write factual timing in one transaction. |
+| Cancel one local choice/correction | Restore that row's saved state, keeping unrelated drafts. |
+| Footer Annulla, X or Escape | If dirty, confirm discard; discard all local choices/corrections/deletions without changing facts. Continue editing keeps the complete draft. |
+| Save accepted and canonically read back | Clear draft, notify Timeline/Inspector/rail and return to Home. |
+| Invalid/stale/failed Save or incomplete readback | Keep editor open with inputs/error; no success claim. Retry of unchanged intent retains operation identities. |
+
+Batch Save is one owner-scoped SERIALIZABLE transaction. Main writes precede
+named writes. Coordinated main/child corrections are checked on their **final**
+transaction state, so old bounds cannot reject a valid coordinated move; the
+single-record compatibility command still enforces the final invariant.
+Foreign ownership, obsolete timing revisions, invalid containment and immutable
+Actual dependencies are refused. Correcting a consumed timing basis requires
+explicitly resolving its owning Actual first. A refusal rolls back the complete
+group, not merely the last row. Canonical readback must confirm every expected
+receipt/outcome/removal before the UI clears the draft.
+
+Confirmation of recording deletion is also only a local intent in both editors;
+the deletion contract, child-first rule and Save receipt are specified under
+[Editing, moving and deleting](#editing-moving-and-deleting). A running recording
+staged for deletion keeps running until Save. Whole Activity/series hard deletion
+and Objective-result deletion are separate operations, not this draft protocol.
+
+### Live panel availability and directional controls
 
 The Session panel uses the Activity interval, not an internal Session time:
 
@@ -168,7 +250,7 @@ The Session panel uses the Activity interval, not an internal Session time:
 - unstarted review is suspended while the real main Session is open; after main Stop, only named Sessions without any real attempt appear in **Da verificare**, including if Stop precedes the planned end;
 - explicitly starting the main Activity Session makes all its configured internal Session rows visible immediately, even hours before the five-minute preview or beyond the planned end. This never starts any internal Session automatically or changes the accepted Activity interval;
 - pausing the main keeps its unstarted internal rows visible but not startable; resuming the main makes them startable again without auto-resuming any child;
-- stopping an internal Session removes its completed attempt from the panel for the current main attempt, including outside the normal preview; starting a genuinely new main attempt makes configured internal rows eligible again;
+- stopping an internal Session removes its completed attempt from the panel for the current main attempt, including outside the normal preview; a genuinely admissible new main attempt can make configured internal rows eligible again; a completed main is not restarted by a later planned interval;
 - an open or paused row remains actionable after the Activity interval ends until explicitly stopped or deleted.
 
 If generic Activity capture is enabled, a named Session requires the generic Session to be running. Pausing or stopping generic capture pauses or stops open named Sessions. Resuming the generic Session does not resume a named Session. With generic capture disabled, named Sessions run independently.
@@ -249,6 +331,12 @@ both configuration drafts and staged factual removals. A failed owning Save
 rolls back all its changes, including every selected deletion. An owner-scoped
 whole-request receipt prevents a lost-response retry from deleting newer facts.
 
+Prepared deletions belong only to the selected Activity/instance. They cannot
+be silently propagated through a wider recurring-series edit scope. Establishing
+a **new** recurrence currently uses a separate command: the editor refuses to
+combine that conversion with pending recording deletions and asks to save the
+deletions first. This is a declared transaction boundary, not a partial Save.
+
 Deleting a non-recurring Activity is a hard cascade after one confirmation:
 Activity, Objectives, Schedule and intervals, reminders, named Session
 configuration and every real Session are deleted. Dante does not retain an
@@ -324,68 +412,98 @@ apply the destructive operations to real data until those checks pass.
 
 ## Review queue
 
-When every current Activity interval has ended, **Da verificare** projects "non registrata" for the main Session and any named Sessions without a real attempt. Once the main Activity Session is started, these notices are **suspended while the main is open (running or paused)**. When the main is explicitly stopped, the main itself must **never** be called unstarted again, but each named Session that was never started enters Da verificare. A real main Stop triggers this review even if the Activity's current plan end is still in the future. An attempted named Session must never be called "non registrata". This does not claim that any child happened or completed and does not change the accepted planning structure or execution facts.
+Da verificare is a read projection of the current plan and real facts, not a
+second owner of Session truth. Technical reason `session_unstarted` means
+**Non registrata**, never an automatically inferred Non svolta.
 
-For an Activity with planned internal Sessions but **no main live capability**, unattempted named Sessions remain projected in Da verificare after the current Activity plan expires. Explicit resolution of unperformed Sessions is available through the recording editor described below; the direct Da verificare entry point now opens that same shared editor. A record-only Activity has no generic Play row and follows its separate Reality review policy. Time-derived visibility follows the current plan. These queue entries are not completion, failure, Actual, Outcome or Confirmation: recording, replanning or resolution are separate follow-up workflows. A saved explicit non-performance excludes its target from unresolved Session review; reopening that declaration and saving without timing makes it unresolved again only under the existing admission conditions. Neither opening the editor nor saving another target resolves it implicitly. Main non-performance resolves its named cascade; unrelated Objectives/results keep their own review rules.
+| Current situation | Session admission to Da verificare |
+| --- | --- |
+| No real main Stop; at least one current Activity interval has not ended | No time-derived Session review yet. Use all intervals, or the envelope when explicit intervals are absent. |
+| Every current interval has ended; no real main attempt | Unrecorded enabled main and unrecorded configured named parts. |
+| Main real attempt open, including paused | Suspend unstarted Session notices while the main is open. |
+| Main explicitly stopped at an instant already reached | Unrecorded named parts immediately, even before planned end or without a plan. The main is recorded and never becomes unstarted. |
+| Main capture disabled | Only unrecorded named parts after current-plan expiry; no invented generic main. |
+| Target has any real attempt | Exclude it from unrecorded-target notices; other Reality/Objective reviews may still apply. |
+| Target has saved explicit Non svolta | Exclude it; main absence covers its named cascade. |
+| Absence/deletion reopening saved | Re-evaluate the ordinary admission rules; reopening alone need not make a future Activity visible. |
 
-## Esiti «Non svolta»
+Moving the current plan into the future clears a review caused only by time.
+It cannot erase a real main Stop or make a recorded part unrecorded. A plan gap
+is not the end of all remaining Activity intervals. A missing/malformed temporal
+boundary does not fabricate a minute-level deadline. All-day expiry uses the
+exclusive next civil midnight in the viewing zone, including DST days.
 
-Per una Sessione principale mai registrata il pannello propone Registra / Non svolta.
-Registra apre gli stessi intervalli esistenti. Non svolta comprende a cascata tutte
-le Sessioni interne; non crea timing o Sessioni di durata zero. Non può sostituire
-esecuzioni già esistenti, comprese quelle ancora aperte. La card rimane nella
-collocazione pianificata e indica «Sessione attività: non svolta» senza Play.
-Con principale disabilitata ogni Sessione interna ha la propria scelta iniziale.
-Le esecuzioni già registrate conservano presentazione e correzione esistenti.
+### One Activity card, hierarchy, actions, search and scrolling
 
-Le secondarie senza risposta appartengono a Sessioni non registrate; quelle
-marcate esplicitamente appartengono a Sessioni non svolte. Il salvataggio non
-converte più le secondarie intatte in mancati svolgimenti. Aprire il pannello,
-scegliere Registra o spostare una scelta fra le sezioni non persiste niente fino a Salva.
-Il salvataggio resta atomico e la rilettura canonica deve confermare gli esiti.
-Le dichiarazioni salvate sospendono i comandi live fino alla loro riapertura esplicita.
+The rail groups by Activity subject reference, never by title: one card for all
+its unresolved Sessions and any other owner-specific checks. Title/symbol and
+Area/element border color follow the ordinary card; accepted planned intervals
+are below the title. All-day labels show inclusive civil date ranges converted
+from the exclusive end; exact zoned times use resolved instants in the Timeline
+viewing zone. A missing optional detail falls back to the review timestamp,
+without inventing a planned clock.
 
-## Correzione della registrazione «Non svolta»
+Main first, then configured named order with indentation and tree connectors.
+While the main is unrecorded, named Non svolta/Registra actions are disabled,
+with the main prerequisite and absence cascade explained. Saving main timing
+unlocks them; cancelling the main draft does not. Independent named parts have
+no invented main prerequisite. Registra on a row, title/card click, or keyboard
+Enter/Space opens the same whole-Activity editor as Inspector, in the same zone.
+No route creates timing or an absence just by opening the editor.
 
-Le secondarie con mancato svolgimento esplicito sono in **Sessioni non svolte**; quelle senza risposta sono **Sessioni non registrate**. Non svolta è una
-registrazione esplicita: in Modifica mostra il proprio record e il comando
-Elimina registrazione con conferma, come le altre registrazioni. La principale
-non svolta blocca orari/intervalli; qualunque registrazione blocca il cambio della
-configurazione principale; una secondaria non svolta protegge la sua rimozione,
-con la stessa distinzione già applicata ai tentativi conclusi delle secondarie.
+**Quick Non svolta outside the editor is an immediate explicit Save**, distinct
+from local editor choices. It uses the existing atomic batch/outcome command,
+waits for canonical readback, then refreshes the queue. On a named part it
+resolves that target only; pending siblings and other owner checks remain. On
+the main it explicitly includes the named cascade. Busy guards stop double
+submission. Error, conflict or incomplete readback keeps the pending row and
+an error; unchanged retry preserves operation identity. Editor Save also keeps
+untouched siblings pending. The editor remains mounted independently of its
+opener card, so a refreshed/removed card cannot discard an unsaved draft.
 
-Nel pannello delle registrazioni Correggi riapre la scelta Registra / Non svolta.
-Salvare dalla scelta iniziale ritira l'esito corrente e lascia la Sessione da
-verificare secondo le regole esistenti. Registra consente invece un nuovo timing
-fattuale. Riaprire la principale riapre anche tutte le secondarie della cascata.
-Le secondarie riaperte singolarmente non tornano automaticamente non svolte al
-salvataggio, finché non viene scelta nuovamente quell'opzione. Prima di salvare,
-chiudere il pannello conserva l'esito persistente precedente.
+Search is case-insensitive over Activity title and **all configured Session
+names**, including recorded/resolved parts; the resulting card still shows its
+remaining unresolved parts. Search text survives refresh and partial resolution.
+Details load even for temporarily filtered-out cards. Superseded requests are
+cancelled/ignored. A resolved target must not make its other pending siblings
+vanish merely because it was the searched name. Cards leave only when no checks
+remain, or the Activity no longer matches the filter/current queue.
 
-Riapertura, nuovi esiti e timing condividono una transazione SERIALIZABLE. Una
-ricevuta immutabile conserva gli esiti prima e dopo e impedisce che una ripetizione
-della stessa richiesta riapra una dichiarazione successiva. Nessun timing reale
-viene cancellato correggendo un esito di mancato svolgimento.
+Header, tabs and search stay fixed. Da verificare and Cronologia each have an
+outer vertical card scroller bounded by the Timeline column; content cannot
+extend Home height indefinitely. Each review card also has an independent
+keyboard-reachable Session-list scroller, approximately three standard rows
+visible (long names can increase row height). Both reserve scrollbar space so
+bars do not cover text/buttons. This viewport limit never truncates the number
+of configured or pending Sessions. Cronologia has paged past-plan cards and
+opens Inspector; it does not assert execution and does not inherit Session-name
+search, which is specific to Da verificare.
 
-Il flusso UI corrente, le differenze fra Annulla locale e chiusura del pannello,
-la struttura delle secondarie e i confini ancora aperti sono nel
-[riferimento dell'editor delle registrazioni](../../frontend/home/timeline-session-recording-editor.md).
-Annulla/X prima di Salva non modificano dichiarazioni o timing persistenti.
-La registrazione del mancato svolgimento risolve la verifica della Sessione,
-non completa l'Attività né i suoi Obiettivi.
+Focus/visibility, refresh, periodic reconciliation and Session/Timeline
+invalidations reload canonical reads without clock-driven writes. The headings
+«DA DANTE A TE» and «Realtà, verifiche e decisioni che aspettano una risposta.»
+are absent; rail tabs use the established 14px/600 button text.
 
-La chiusura dell’editor delle registrazioni non modifica le Sessioni non
-registrate. Salva registra esclusivamente timing ed esiti selezionati: nessuna
-assenza viene dedotta dalle righe lasciate intatte. Eliminare una registrazione
-qui e in Modifica prepara una rimozione locale: Salva modifiche applica il
-comando definitivo insieme alle altre modifiche, Annulla/X scarta anche quella
-rimozione. Il popup non produce scritture; un errore del gruppo non lascia
-cancellazioni parziali.
+## Explicit non-performance and reopening
 
-La coda raggruppa le verifiche in una card per Attività e separa Sessioni non
-registrate da esiti Non svolta già registrati. Registra e il click sulla card
-aprono l’editor condiviso; Non svolta registra subito soltanto la destinazione
-esplicita secondo le regole canoniche, con cascata sulla principale e rilettura.
-Uno Stop reale rende le secondarie non registrate verificabili anche prima della
-fine del piano. Le altre verifiche di Reality, Objective e riconciliazione restano
-indipendenti. Nessuna lettura della coda crea Session, Actual o risultato.
+Non svolta is an explicit declaration, not a real Session of zero duration,
+not failure inferred from missing input, and not Activity/Objective completion.
+The main declaration is offered only without existing execution, includes all
+its named parts, leaves planned card coordinates intact and suppresses main
+Play. Independent named parts can be declared separately. A conflicting real
+attempt, including a running one, cannot be overwritten by an absence.
+
+Saved Non svolta protects the corresponding definition/capture configuration;
+a main declaration also protects the planned clock/intervals. A named declaration
+follows the same narrower planning policy as a concluded named attempt.
+Activity Edit shows its record with the confirmed, staged deletion command.
+
+Correggi in the recording editor reopens the initial choice locally. Save with
+no replacement removes the explicit outcome; Save with timing records execution
+instead, in the same transaction. Reopening main removes its inherited absence
+cascade, never real timing. A separately reopened named part stays unresolved
+until deliberately chosen again; saving another row does not reapply absence.
+Cancel keeps all saved declarations. Outcome receipts preserve accepted before/
+after evidence and prevent replay from clearing a newer declaration. The
+whole-editor deletion receipt likewise returns its original accepted response.
+No Session read or queue refresh manufactures Actual, Outcome or Objective facts.

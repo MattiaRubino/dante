@@ -1,3 +1,41 @@
+## 2026-12-13 — Consolidate the Session contract and remove competing routing
+
+All current Activity Session product rules now live in the existing normative
+`docs/domain/decisions/activity-session-operational-lifecycle-v2.md`: identities,
+100 named parts / 100 active intervals, live admission and directional cascade,
+retrospective hierarchy/pauses, stable invalid drafts, future/minute/DST limits,
+three recording sections, explicit absence/reopening, Save-only deletion,
+planning locks, recurrence boundaries and grouped review with search/scroll.
+Recording/panel references are technical owner maps with direct links, not
+competing product contracts or accumulations of old execution banners.
+The rail reference retains Cronologia/Objective ownership while routing Session
+semantics centrally. Domain/index navigation points to the same authority.
+
+Knowledge coverage: current rules moved centrally; API/migration/source
+boundaries remain in the technical reference/Database Dictionary; existing
+execution evidence stays in this ledger; abstract import/split/merge futures
+stay in the broader Session concept. One UI-only historical result previously
+only in the editor reference is retained here: **e1e4d6c**, one real-stack
+recording journey PASS in **20.9 s** after graphical reorder; predecessor
+**9eefa40** was one PASS in 22.0 s. These do not accept future test expansions.
+Removed text is redundant or superseded routing, recoverable in the parent Git
+revision; no applied migration, generated client, product code or test changed.
+
+Residual sources reconciled: obsolete independently timed named rows/old panel
+status banners, v1 claiming current presentation authority, the frontend B08
+NEXT banner, obsolete Salva registrazioni wording and mixed pending/accepted
+proof banners. v1 stays historical; the intervals decision still owns planned
+envelope semantics. Objective-result immediate deletion and legacy API tests
+are separate capabilities, not deprecated Session-editor tests. The owner's
+generated backup stash remains untouched, neither reapplied nor dropped.
+
+Phases 1–2 are documentation/routing cleanup only. No tests were run. Prior
+owner evidence c13c35e0e (35 PostgreSQL, 7/7 authenticated) and dc6e3683a (2/2
+pressure cases) stays scoped to those sources. Next: review/extend the existing
+fast-test owners, let the owner execute them, then review and expand real E2E
+journeys after the fast checks pass. No speculative full-gate PASS or deprecation
+is inferred from filenames. Objectives remain outside this bounded Session work.
+
 ## 2026-12-13 — Owner accepts deferred recording deletion on c13c35e0e
 
 Owner log `Markdown incollato(20261213-110459).md` shows the dedicated generated
