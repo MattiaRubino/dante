@@ -220,12 +220,14 @@ Session, and its factual times never become new planned times automatically.
 Edit shows each factual attempt under its named Session, or below the Session
 configuration block for a generic attempt. Each row labels the actual start,
 the end if stopped, active time (frozen on pause), and the runtime state.
-`Elimina registrazione` asks for a separate irreversible confirmation and
-deletes **only that attempt**, with its own pauses/runtime/owned dependent
-graph. Deleting an open attempt interrupts its clock; it does not silently
-record Stop. A real main attempt cannot be deleted while any named real attempt (running,
-paused or ended) or saved named Non svolta remains. First explicitly delete the
-secondary registrations, then the main; no implicit real-child cascade occurs.
+`Elimina registrazione` asks for confirmation of a local removal intent;
+**only Salva modifiche commits it** (approved 13 December 2026). The selected
+attempt and its permitted pauses/runtime/owned dependent graph are deleted
+inside the same transaction as the owning editor's other changes. Until Save,
+an open attempt keeps running; committed deletion interrupts it without an
+implicit Stop. A real main attempt cannot be deleted while any named real attempt (running,
+paused or ended) or saved named Non svolta remains. First explicitly prepare the secondary removals, then the main; the Save
+deletes children first and no implicit real-child cascade occurs.
 This rule applies in both Activity Edit and the recording editor and is enforced
 inside the owner-scoped PostgreSQL deletion capability (forward revision 195).
 The UI disables the main deletion and explains the prerequisite; a stale client
@@ -242,9 +244,10 @@ attempt again uses the ordinary movement path.
 Removing a named internal Session without real attempts remains a draft
 operation applied on Save. A named Session with attempts cannot be removed
 with its configuration X until its individual factual attempts are explicitly
-deleted. Cancelling Edit does not apply draft configuration changes, while a
-confirmed factual deletion is committed immediately and cannot be undone by
-cancelling Edit.
+deleted. Confirmed removals remain local until Save; cancelling Edit discards
+both configuration drafts and staged factual removals. A failed owning Save
+rolls back all its changes, including every selected deletion. An owner-scoped
+whole-request receipt prevents a lost-response retry from deleting newer facts.
 
 Deleting a non-recurring Activity is a hard cascade after one confirmation:
 Activity, Objectives, Schedule and intervals, reminders, named Session
@@ -374,8 +377,10 @@ non completa l'Attività né i suoi Obiettivi.
 La chiusura dell’editor delle registrazioni non modifica le Sessioni non
 registrate. Salva registra esclusivamente timing ed esiti selezionati: nessuna
 assenza viene dedotta dalle righe lasciate intatte. Eliminare una registrazione
-qui segue la stessa conferma e lo stesso comando immediato già disponibile in
-Modifica; Annulla dell’editor non annulla una cancellazione già confermata.
+qui e in Modifica prepara una rimozione locale: Salva modifiche applica il
+comando definitivo insieme alle altre modifiche, Annulla/X scarta anche quella
+rimozione. Il popup non produce scritture; un errore del gruppo non lascia
+cancellazioni parziali.
 
 La coda raggruppa le verifiche in una card per Attività e separa Sessioni non
 registrate da esiti Non svolta già registrati. Registra e il click sulla card

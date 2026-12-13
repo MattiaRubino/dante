@@ -762,3 +762,266 @@ async def test_correcting_non_performance_keeps_history_and_replay_cannot_clear_
             ).all() == []
     finally:
         await runtime.dispose()
+
+
+async def _staged_deletion_fixture(database: Any) -> tuple[Any, ...]:
+    """Real main, one real child and a second configured child; no mock writes."""
+    actor = _seed_self(database)
+    runtime = create_database_runtime(database.runtime_settings())
+    end = datetime.now(UTC) - timedelta(hours=1)
+    start = end - timedelta(hours=1)
+    activity = (
+        await TemporalAuthoringApplication(runtime.session_factory).create_activity(
+            self_person_ref=actor,
+            operation_id="deferred:create",
+            title="Deferred recordings",
+            placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=end),
+            planned_slices=(None, None),
+            planned_slice_names=("First", "Second"),
+            session_capture_mode="record_and_live",
+        )
+    ).item.subject_native_ref
+    async with runtime.session_factory() as session, session.begin():
+        planned = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT schedule_ref FROM dante.get_self_activity_schedule_roles(:actor,CAST(ARRAY[:activity] AS uuid[])) WHERE role_code='planned' ORDER BY presentation_order"
+                    ),
+                    {"actor": actor, "activity": activity},
+                )
+            )
+            .scalars()
+            .all()
+        )
+    app = SessionApplication(runtime.session_factory)
+    main = await app.write_editor(
+        self_person_ref=actor,
+        operation_id="deferred:main",
+        activity_ref=activity,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=start,
+        ended_at=end,
+        pause_ranges=[],
+    )
+    child = await app.write_editor(
+        self_person_ref=actor,
+        operation_id="deferred:child",
+        activity_ref=activity,
+        planned_schedule_ref=planned[0],
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=start,
+        ended_at=end,
+        pause_ranges=[],
+    )
+    return runtime, actor, activity, planned, main, child, start, end
+
+
+async def _recording_hash(runtime: Any, actor: Any, activity: Any) -> str:
+    async with runtime.session_factory() as session, session.begin():
+        return str(
+            await session.scalar(
+                text("SELECT dante.get_self_activity_recording_impact_hash(:actor,:activity)"),
+                {"actor": actor, "activity": activity},
+            )
+        )
+
+
+async def _recording_refs(runtime: Any, actor: Any, activity: Any) -> set[Any]:
+    async with runtime.session_factory() as session, session.begin():
+        return set(
+            (
+                await session.execute(
+                    text(
+                        "SELECT session_ref FROM dante.list_self_subject_sessions(:actor,:activity)"
+                    ),
+                    {"actor": actor, "activity": activity},
+                )
+            ).scalars()
+        )
+
+
+@pytest.mark.asyncio
+async def test_staged_deletions_rollback_with_invalid_timing_and_replay_without_erasing_new_facts(
+    migrated_database: Any,
+) -> None:
+    from dante.modules.temporal.session_recording_deletion import SessionRecordingDeletions
+
+    runtime, actor, activity, planned, main, child, start, end = await _staged_deletion_fixture(
+        migrated_database
+    )
+    app = SessionApplication(runtime.session_factory)
+    try:
+        await app.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=[],
+            not_performed=[planned[1]],
+            outcome_operation_id="deferred:absence",
+        )
+        changes = SessionRecordingDeletions(
+            expected_fingerprint=await _recording_hash(runtime, actor, activity),
+            session_refs=[main.session_ref, child.session_ref],
+            not_performed=[planned[1]],
+        )
+        bad = SessionEditorWrite(
+            operation_id="deferred:orphan",
+            planned_schedule_ref=planned[0],
+            session_ref=None,
+            expected_material_state_ref=None,
+            started_at=start,
+            ended_at=end,
+            pause_ranges=(),
+        )
+        with pytest.raises((SessionInputError, SessionEditorConflictError)):
+            await app.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=[bad],
+                deletions=changes,
+                outcome_operation_id="deferred:save",
+            )
+        assert await _recording_refs(runtime, actor, activity) == {
+            main.session_ref,
+            child.session_ref,
+        }
+        async with runtime.session_factory() as session, session.begin():
+            marks = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT planned_schedule_ref FROM dante.list_self_session_not_performed(:actor,:activity)"
+                        ),
+                        {"actor": actor, "activity": activity},
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        assert marks == [planned[1]]
+        with pytest.raises(SessionInputError, match="principale"):
+            await app.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=[],
+                deletions=changes,
+                not_performed=[planned[0]],
+                outcome_operation_id="deferred:orphan-outcome",
+            )
+        assert await _recording_refs(runtime, actor, activity) == {
+            main.session_ref,
+            child.session_ref,
+        }
+
+        assert (
+            await app.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=[],
+                deletions=changes,
+                outcome_operation_id="deferred:save",
+            )
+            == ()
+        )
+        assert await _recording_refs(runtime, actor, activity) == set()
+        replacement = await app.write_editor(
+            self_person_ref=actor,
+            operation_id="deferred:new-main",
+            activity_ref=activity,
+            planned_schedule_ref=None,
+            session_ref=None,
+            expected_material_state_ref=None,
+            started_at=start,
+            ended_at=end,
+            pause_ranges=[],
+        )
+        # A lost-response retry returns the saved receipt without deleting new history.
+        assert (
+            await app.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=[],
+                deletions=changes,
+                outcome_operation_id="deferred:save",
+            )
+            == ()
+        )
+        assert await _recording_refs(runtime, actor, activity) == {replacement.session_ref}
+        from dante.modules.temporal.session_runtime import SessionOperationReuseError
+
+        with pytest.raises(SessionOperationReuseError):
+            await app.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=[],
+                deletions=SessionRecordingDeletions(
+                    expected_fingerprint=await _recording_hash(runtime, actor, activity),
+                    session_refs=[replacement.session_ref],
+                ),
+                outcome_operation_id="deferred:save",
+            )
+        assert await _recording_refs(runtime, actor, activity) == {replacement.session_ref}
+
+    finally:
+        await runtime.engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_staged_deletion_rejects_stale_outcomes_foreign_owner_and_remaining_child(
+    migrated_database: Any,
+) -> None:
+    from dante.modules.temporal.session_recording_deletion import SessionRecordingDeletions
+    from dante.modules.temporal.session_runtime import SessionNotFoundError
+
+    runtime, actor, activity, planned, main, child, _, _ = await _staged_deletion_fixture(
+        migrated_database
+    )
+    app = SessionApplication(runtime.session_factory)
+    try:
+        fingerprint = await _recording_hash(runtime, actor, activity)
+        changes = SessionRecordingDeletions(
+            expected_fingerprint=fingerprint, session_refs=[main.session_ref]
+        )
+        with pytest.raises(SessionEditorConflictError, match="secondarie"):
+            await app.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=[],
+                deletions=changes,
+                outcome_operation_id="deferred:blocked",
+            )
+        outsider = _seed_self(migrated_database)
+        with pytest.raises(SessionNotFoundError):
+            await app.write_editor_batch(
+                self_person_ref=outsider,
+                activity_ref=activity,
+                commands=[],
+                deletions=changes,
+                outcome_operation_id="deferred:foreign",
+            )
+        await app.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=activity,
+            commands=[],
+            not_performed=[planned[1]],
+            outcome_operation_id="deferred:changed-outcome",
+        )
+        with pytest.raises(SessionEditorConflictError, match="cambiate"):
+            await app.write_editor_batch(
+                self_person_ref=actor,
+                activity_ref=activity,
+                commands=[],
+                deletions=SessionRecordingDeletions(
+                    expected_fingerprint=fingerprint, session_refs=[child.session_ref]
+                ),
+                outcome_operation_id="deferred:stale",
+            )
+        assert await _recording_refs(runtime, actor, activity) == {
+            main.session_ref,
+            child.session_ref,
+        }
+    finally:
+        await runtime.engine.dispose()

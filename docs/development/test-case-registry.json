@@ -1034,10 +1034,10 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T02",
       "candidate_behavior": "activity replan py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify Activity owner atomic edits including staged recording deletion composed with other changes and rollback/replay in real PostgreSQL.",
+      "invariant": "A refused configuration/objective edit rolls back recording deletion; an accepted repeated Save returns its original response without repeating mutations.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Deferred-deletion assertions added for candidate 196; updated real PostgreSQL/browser execution NOT_RUN here. Earlier acceptance remains attached to its original source."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_activity_session_execution_policy.py",
@@ -2493,8 +2493,8 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
       "candidate_behavior": "temporal openapi inventory py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Freeze the complete Temporal operation inventory, retaining published IDs and explicitly naming the existing non-performance read exposed by the reconciled client.",
+      "invariant": "Actual and published OpenAPI operations are equal and unique; accepted pre-B04 IDs remain frozen and later routes use stable semantic names.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3501,8 +3501,8 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "activity inspector actions",
-      "purpose": "Verify Activity editing, explicit outcome records, confirmed removal and shared main deletion protection for real or absent child registrations.",
-      "invariant": "Main registration deletion is disabled while recorded children remain; named deletions remain available and timing/capture locks follow saved facts.",
+      "purpose": "Verify Activity Edit registration guards and staged deletion submission through the owning atomic Save, including explicit non-performance and all established Inspector actions.",
+      "invariant": "Real and Non svolta deletion confirmation changes only the draft; the atomic edit request owns persistence and generic capture unlock follows the intended retained records.",
       "status": "UNREVIEWED",
       "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending."
     },
@@ -4379,8 +4379,8 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "remote activity edit settings",
-      "purpose": "Activity atomic Edit HTTP transport and user-visible error shaping",
-      "invariant": "Prove empty no-op payload does not reach auth/backend, genuine edits serialize canonical CAS intent, and HTTP 422 does not leak backend framework English into Edit.",
+      "purpose": "Verify one-request serialization of staged recording deletions and profile edits with canonical CAS, alongside existing Activity owner settings contracts.",
+      "invariant": "No standalone DELETE/reopen precedes atomic Edit; a refusal leaves the whole Save rejected and uses a stable operation identity.",
       "status": "UNREVIEWED",
       "audit_note": "Behavior and assertions reviewed against 2026-11-09 recorded-Objective contract; new fixes await focused Vitest/real-stack proof. Retains UNREVIEWED until execution and whole-file semantic qualification."
     },
@@ -5879,18 +5879,18 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T06",
       "candidate_behavior": "Retrospective Activity Session recording and correction",
-      "purpose": "Verify retrospective timing, explicit non-performance and atomic correction with retained before/after evidence and replay.",
-      "invariant": "Reopening never deletes real timing; failed recording rolls back the reopen and replay cannot erase a newer explicit outcome.",
+      "purpose": "Verify real PostgreSQL factual recording batches, deferred deletion with timing rollback, child-first deletion, full outcome CAS, owner isolation and retry preservation of newer history.",
+      "invariant": "A failed Save restores every selected recording/outcome; accepted whole-request replay never deletes subsequently recorded facts.",
       "status": "QUALIFIED",
-      "audit_note": "Owner-local PostgreSQL run passed 1/1 on a90a1de; browser acceptance remains separate."
+      "audit_note": "Deferred-deletion assertions added for candidate 196; updated real PostgreSQL/browser execution NOT_RUN here. Earlier acceptance remains attached to its original source."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/activity-session-recording-editor.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify future-specific warnings, direct Registra for unregistered children, adjacent correction/deletion actions and guarded explicit outcome partition.",
-      "invariant": "Direct child registration preserves the saved main and sibling facts, remains provisional until Save and uses the existing first-parent assignment; a live main without editable intervals refuses retroactive registration.",
+      "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules.",
+      "invariant": "Confirmation sends no mutation; Cancel preserves real records and declarations; one Save batches deletions with other pending timing/outcome changes.",
       "status": "QUALIFIED",
       "audit_note": "Owner verified 22/22 on 1f03aa3; standard-layout blank-row correction candidate NOT_RUN."
     },
@@ -5909,10 +5909,10 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Authenticated Inspector factual Session editing with original blank-row controls and guarded interval creation",
-      "purpose": "Exercise authenticated Inspector and grouped review with three children, factual timing/correction, direct child recording, explicit quick absence, guarded deletion and canonical partial-resolution readback.",
-      "invariant": "Main save enables secondary actions; a single child absence or timing save leaves unresolved siblings in the same card even when searching the resolved Session name. Only the last unresolved target removes the card.",
+      "purpose": "Exercise authenticated recording and Activity Edit popup confirmation without persistence, Cancel/discard readback, mixed profile/deletion Save and real/non-performance batch deletion, with the established recording journeys.",
+      "invariant": "Popup confirmation never changes canonical recordings. Cancel keeps all records; Save applies selected deletions and companion changes atomically, retaining untouched sibling work.",
       "status": "QUALIFIED",
-      "audit_note": "Owner b23f50b01: all seven authenticated Chromium journeys PASS in 1.5 min with one worker and disposable PostgreSQL 18.6, including three-child partial resolution and Session-name search retention."
+      "audit_note": "Deferred-deletion assertions added for candidate 196; updated real PostgreSQL/browser execution NOT_RUN here. Earlier acceptance remains attached to its original source."
     },
     {
       "path": "apps/web/e2e/auth/draft-vault-real-lifecycle.spec.ts",
@@ -5983,6 +5983,15 @@
       "invariant": "Verify failed capacity save preserves the Create content and allows a safe return.",
       "status": "QUALIFIED",
       "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending."
+    },
+    {
+      "path": "apps/backend/tests/unit/temporal/test_staged_session_deletions.py",
+      "suite": "backend-unit",
+      "contract_id": "T06",
+      "candidate_behavior": "Staged Session deletion request validation",
+      "purpose": "Reject empty, duplicate or invalid recording targets before persistence, require owning Save operation identity and fingerprint the entire intent. Pure models only.",
+      "invariant": "Invalid deletion requests never reach persistence; changing a companion profile edit changes the idempotency fingerprint. PostgreSQL rollback is tested at its separate integration boundary.",
+      "status": "QUALIFIED"
     }
   ]
 }

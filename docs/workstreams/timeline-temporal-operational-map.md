@@ -1,3 +1,61 @@
+## 2026-12-13 — Stage recording deletions until the owning editor Save
+
+Approved behavior implemented in both Activity Edit and Session Recording Editor:
+confirmation prepares a local removal; **Salva modifiche** commits it, together
+with the other edits. **Annulla**, X and Escape follow the existing unsaved-change
+confirmation and discard the prepared removals. Popup copy explicitly states
+that deletion occurs on Save. This covers real recordings and Non svolta outcomes;
+it does not change the separate Objective-result deletion capability.
+
+Both existing Save commands accept the same typed deletion group. The shared
+server phase runs in their SERIALIZABLE transaction: ownership, complete recording
+snapshot (real Sessions plus explicit outcome timestamps), child-first real
+deletion, existing absence reopening, companion changes and final response
+receipt. A validation failure rolls back the complete Save. Replaying the same
+operation returns its original response without touching newer recordings;
+reusing that identity for a different intent is refused. Standalone legacy
+commands remain compatible but neither of these editors calls them on confirmation.
+A real main cannot be removed while recorded children remain; prepare children
+first, then main, in one draft. Main Non svolta reopening retains its existing
+inherited-outcome behavior. New named absences cannot be saved orphaned after
+removing their main.
+
+Migration `20261213_196` follows 195, adding one private receipt table and two
+owner-scoped SECURITY DEFINER routines. Candidate topology is
+`249|5|280|111|506|450|621` (534 dictionary objects); PostgreSQL verification
+is pending, not inferred from source inventory. Mappings and dictionary align.
+OpenAPI and Orval output were regenerated, including the already-existing
+Non svolta read that was absent from the published client. Its stable operation
+ID is now explicit; the frozen Temporal inventory reconciles 209 to 211 actual
+operations (published prior contract had 210). No HTTP endpoint was added here.
+
+The existing new-recurrence conversion is a separate transaction: combining it
+with pending deletions is refused with guidance to save deletions first. Wide
+series edits likewise cannot silently drop per-instance removals. Ordinary
+instance edits, including companion title changes, use the atomic Save.
+
+Focused scratch verification before the owner requested to run remaining tests:
+- Web: 212 PASS across seven focused files; final editor rerun 56 PASS after the
+  last local-state cleanup. API client: 11 PASS. Web/client typechecks PASS.
+- Backend pure/schema/inventory: 52 PASS. Scoped Ruff and mypy (eight files) PASS.
+- Production build and bundle budgets PASS (entry 294103 B; lazy Faro 203818 B).
+- Registry and filename integrity PASS: 548 registered/discovered records.
+- PostgreSQL cases collected only: 35 across the editor, atomic Edit and two
+  catalog modules. Actual PostgreSQL/upgrade and seven updated authenticated
+  browser cases are **NOT_RUN**, delegated to the owner's WSL environment.
+- Scoped ESLint retains 20 pre-existing violations in three touched legacy
+  files; the same rule/count inventory was reproduced on remote baseline
+  `0741b696c` before restoring candidate content. No full-lint/gate PASS claimed.
+- The generator wrapper rejects this host's Node/pnpm engine versions; export
+  and installed Orval 8.26 CLI ran directly with the repository config, followed
+  by normal generated-file formatting. Generated code was not hand-edited.
+
+Owner runs the two PostgreSQL behavior modules and two current-catalog modules,
+then all seven authenticated cases in `temporal-session-recording-editor.spec.ts`
+with Chromium and one worker. The existing auth stack upgrades Alembic to head.
+Previous owner 7/7 recording and 2/2 scroll evidence below remains attached to
+its previous source, not this new transactional deletion behavior.
+
 ## 2026-12-13 — Owner accepts both nested-scroll pressure cases
 
 Owner terminal rerun on `dc6e3683a` (ff-only update from b23f50b01),

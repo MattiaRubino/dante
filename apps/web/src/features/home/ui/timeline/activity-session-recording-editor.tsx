@@ -1,3 +1,8 @@
+import {
+  serializeRecordingDeletions,
+  type SessionRecordingDeletions,
+} from '../../../temporal/session-recording-deletions';
+import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import { Temporal } from '@dante/time';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -770,6 +775,7 @@ async function saveEditorGroup(
   operationId: string,
   notPerformed: readonly (string | null)[] = [],
   reopenNotPerformed: readonly (string | null)[] = [],
+  deletions: SessionRecordingDeletions | null = null,
 ): Promise<Array<{ session_ref: string; timing_material_state_ref: string }>> {
   const auth = await webFetch('/api/v1/auth/session');
   if (!auth.ok) throw new Error('Sessione di accesso scaduta.');
@@ -794,6 +800,9 @@ async function saveEditorGroup(
       },
       body: JSON.stringify({
         commands,
+        ...(deletions
+          ? { deletions: serializeRecordingDeletions(deletions) }
+          : {}),
         not_performed: notPerformed,
         reopen_not_performed: reopenNotPerformed,
         outcome_operation_id: operationId,
@@ -866,15 +875,17 @@ export function ActivitySessionRecordingEditor({
   const [deleting, setDeleting] = useState<{
     row: Row;
     fingerprint: string | null;
-    operationId: string;
   } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [stagedDeletions, setStagedDeletions] =
+    useState<SessionRecordingDeletions | null>(null);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const operation = useRef<string | null>(null);
   useEffect(() => {
     // Reopening changes the requested outcome, so a failed earlier save must
     // not reuse that request's idempotency key.
     operation.current = null;
-  }, [reopened]);
+  }, [reopened, stagedDeletions]);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   async function reload(publish = true) {
@@ -938,7 +949,9 @@ export function ActivitySessionRecordingEditor({
 
   const forConfigured = (plannedRef: string | null, name: string): Row[] => {
     const found = attempts.filter(
-      (attempt) => attempt.planned_schedule_ref === plannedRef,
+      (attempt) =>
+        attempt.planned_schedule_ref === plannedRef &&
+        !stagedDeletions?.sessionRefs.includes(attempt.session_ref),
     );
     return found.length
       ? found.map((attempt) => ({
@@ -999,7 +1012,11 @@ export function ActivitySessionRecordingEditor({
   const mainCanAcceptChildren =
     !mainEnabled || Boolean(mainDraft?.intervals.length);
   const savedNotPerformed = (structure?.notPerformed ?? []).filter(
-    (ref) => !reopened.includes(null) && !reopened.includes(ref),
+    (ref) =>
+      !reopened.includes(null) &&
+      !reopened.includes(ref) &&
+      !stagedDeletions?.notPerformed.includes(null) &&
+      !stagedDeletions?.notPerformed.includes(ref),
   );
   const mainNotPerformed = Boolean(
     mainRow &&
@@ -1018,11 +1035,16 @@ export function ActivitySessionRecordingEditor({
   const hasEdits =
     Object.keys(pending).length > 0 ||
     notPerformed.length > 0 ||
-    reopened.length > 0;
+    reopened.length > 0 ||
+    stagedDeletions !== null;
 
   const childRecordingsExist =
-    children.some((child) => Boolean(child.attempt)) ||
-    (structure?.notPerformed ?? []).some((ref) => ref !== null);
+    children.some(
+      (child) =>
+        Boolean(child.attempt) ||
+        Boolean(pending[child.key]) ||
+        notPerformed.includes(child.key),
+    ) || savedNotPerformed.some((ref) => ref !== null);
   const mainDeletionBlocked = (row: Row) =>
     row.plannedRef === null && Boolean(row.attempt) && childRecordingsExist;
   const childDeletionHint =
@@ -1035,19 +1057,20 @@ export function ActivitySessionRecordingEditor({
     }
     if (saving || deleteBusy || deleting) return;
     setError('');
-    if (!row.attempt) {
-      setDeleting({ row, fingerprint: null, operationId: crypto.randomUUID() });
-      return;
-    }
     setDeleteBusy(true);
     try {
       const impact = await deletionSource.sessionImpact(activityRef);
       if (
         row.plannedRef === null &&
-        impact.attempts.some((attempt) => attempt.plannedScheduleRef !== null)
+        impact.attempts.some(
+          (attempt) =>
+            attempt.plannedScheduleRef !== null &&
+            !stagedDeletions?.sessionRefs.includes(attempt.sessionRef),
+        )
       )
         throw new Error(childDeletionHint);
       if (
+        row.attempt &&
         !impact.attempts.some(
           (attempt) =>
             attempt.sessionRef === row.attempt!.session_ref &&
@@ -1058,8 +1081,7 @@ export function ActivitySessionRecordingEditor({
         throw new Error('La registrazione è cambiata. Riapri il pannello.');
       setDeleting({
         row,
-        fingerprint: impact.fingerprint,
-        operationId: crypto.randomUUID(),
+        fingerprint: impact.recordingFingerprint ?? impact.fingerprint,
       });
     } catch (reason) {
       setError(
@@ -1072,75 +1094,61 @@ export function ActivitySessionRecordingEditor({
     }
   }
 
-  async function confirmDeletion() {
+  function confirmDeletion() {
     if (!deleting || saving || deleteBusy) return;
-    const { row, fingerprint, operationId } = deleting;
-    setDeleteBusy(true);
-    setError('');
-    try {
-      if (row.attempt && fingerprint) {
-        await deletionSource.deleteSessionAttempt(
-          activityRef,
-          row.attempt.session_ref,
-          fingerprint,
-        );
-      } else {
-        await deletionSource.reopenSessionOutcome(
-          activityRef,
-          row.plannedRef,
-          operationId,
-        );
-      }
-      const fresh = await reload(false);
-      if (
-        row.attempt
-          ? fresh.recorded.some(
-              (attempt) => attempt.session_ref === row.attempt!.session_ref,
-            )
-          : fresh.configured.notPerformed?.includes(row.plannedRef)
-      )
-        throw new Error(
-          'Eliminazione non confermata dalla rilettura. Riapri il pannello.',
-        );
-      setStructure(fresh.configured);
-      setMainEnabled(fresh.enabled);
-      setAttempts(fresh.recorded);
-      const next = { ...pendingRef.current };
-      delete next[row.key];
-      pendingRef.current = next;
-      setPending(next);
-      setNotPerformed((current) => current.filter((key) => key !== row.key));
-      const removedOutcomes =
-        !row.attempt && row.plannedRef === null
-          ? new Set([null, ...children.map((child) => child.plannedRef)])
-          : new Set([row.plannedRef]);
-      setReopened((current) =>
-        current.filter((ref) => !removedOutcomes.has(ref)),
-      );
-      setIssues((current) => {
-        const next = { ...current };
-        delete next[row.key];
-        return next;
-      });
-      setAssignments((current) => {
-        const next = { ...current };
-        delete next[row.key];
-        return next;
-      });
-      setSessionMenu(null);
-      operation.current = null;
-    } catch (reason) {
+    const { row, fingerprint } = deleting;
+    if (!fingerprint) return;
+    if (
+      stagedDeletions &&
+      stagedDeletions.expectedFingerprint !== fingerprint
+    ) {
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Registrazione non eliminata.',
+        'Le registrazioni sono cambiate. Riapri il pannello prima di eliminare.',
       );
-      await reload().catch(() => undefined);
-    } finally {
       setDeleting(null);
-      setDeleteBusy(false);
-      requestAnimationFrame(() => closeButton.current?.focus());
+      return;
     }
+    setStagedDeletions({
+      expectedFingerprint: fingerprint,
+      sessionRefs: [
+        ...new Set([
+          ...(stagedDeletions?.sessionRefs ?? []),
+          ...(row.attempt ? [row.attempt.session_ref] : []),
+        ]),
+      ],
+      notPerformed: [
+        ...new Set([
+          ...(stagedDeletions?.notPerformed ?? []),
+          ...(!row.attempt ? [row.plannedRef] : []),
+        ]),
+      ],
+    });
+    const next = { ...pendingRef.current };
+    delete next[row.key];
+    pendingRef.current = next;
+    setPending(next);
+    setNotPerformed((current) => current.filter((key) => key !== row.key));
+    setIssues((current) => {
+      const next = { ...current };
+      delete next[row.key];
+      return next;
+    });
+    setAssignments((current) => {
+      const next = { ...current };
+      delete next[row.key];
+      return next;
+    });
+    setSessionMenu(null);
+    setDeleting(null);
+    setError('');
+    operation.current = null;
+    requestAnimationFrame(() => closeButton.current?.focus());
+  }
+
+  function requestClose() {
+    if (saving || deleteBusy || deleting) return;
+    if (hasEdits) setConfirmingDiscard(true);
+    else onClose();
   }
 
   function renderDelete(row: Row) {
@@ -2319,8 +2327,29 @@ export function ActivitySessionRecordingEditor({
         operation.current,
         notPerformedRefs,
         reopened,
+        stagedDeletions,
       );
       const { configured, enabled, recorded } = await reload(false);
+      if (
+        stagedDeletions?.sessionRefs.some((ref) =>
+          recorded.some((attempt) => attempt.session_ref === ref),
+        )
+      ) {
+        throw new Error(
+          'Eliminazioni non confermate dalla rilettura. Riprova.',
+        );
+      }
+      if (
+        stagedDeletions?.notPerformed.some(
+          (ref) =>
+            !notPerformedRefs.includes(ref) &&
+            configured.notPerformed?.includes(ref),
+        )
+      ) {
+        throw new Error(
+          'Eliminazione Non svolta non confermata dalla rilettura. Riprova.',
+        );
+      }
       if (
         notPerformedRefs.some((ref) => !configured.notPerformed?.includes(ref))
       ) {
@@ -2356,6 +2385,7 @@ export function ActivitySessionRecordingEditor({
       setPending({});
       setNotPerformed([]);
       setReopened([]);
+      setStagedDeletions(null);
       setIssues({});
       setAssignments({});
       setSessionMenu(null);
@@ -2379,7 +2409,19 @@ export function ActivitySessionRecordingEditor({
       className="timeline-session-editor__backdrop"
       onKeyDown={(event) => {
         if (deleting || deleteBusy) return;
-        if (event.key === 'Escape' && !saving) onClose();
+        if (confirmingDiscard) {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            setConfirmingDiscard(false);
+          }
+          return;
+        }
+        if (event.key === 'Escape' && !saving) {
+          event.preventDefault();
+          event.stopPropagation();
+          requestClose();
+        }
         if (event.key !== 'Tab') return;
         const dialog =
           event.currentTarget.querySelector<HTMLElement>('[role="dialog"]');
@@ -2405,7 +2447,7 @@ export function ActivitySessionRecordingEditor({
     >
       <section
         className="timeline-session-editor"
-        inert={deleting !== null || deleteBusy}
+        inert={deleting !== null || deleteBusy || confirmingDiscard}
         role="dialog"
         aria-modal="true"
         aria-labelledby="session-editor-title"
@@ -2416,7 +2458,7 @@ export function ActivitySessionRecordingEditor({
             type="button"
             ref={closeButton}
             aria-label="Chiudi registrazioni"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={saving}
           >
             ×
@@ -2456,23 +2498,35 @@ export function ActivitySessionRecordingEditor({
           ) : (
             <span />
           )}
+          {stagedDeletions ? (
+            <p role="status">
+              Eliminazioni da salvare:{' '}
+              {stagedDeletions.sessionRefs.length +
+                stagedDeletions.notPerformed.length}
+              .
+            </p>
+          ) : null}
           <div className="timeline-session-editor__save">
-            <button type="button" onClick={onClose} disabled={saving}>
+            <button type="button" onClick={requestClose} disabled={saving}>
               Annulla
             </button>
-            {hasEdits ? (
-              <button
-                className="timeline-session-editor__submit"
-                type="button"
-                disabled={saving || loading}
-                onClick={() => void commitAll()}
-              >
-                {saving ? 'Salvataggio…' : 'Salva registrazioni'}
-              </button>
-            ) : null}
+            <button
+              className="timeline-session-editor__submit"
+              type="button"
+              disabled={saving || loading || !hasEdits}
+              onClick={() => void commitAll()}
+            >
+              {saving ? 'Salvataggio…' : 'Salva modifiche'}
+            </button>
           </div>
         </footer>
       </section>
+      {confirmingDiscard ? (
+        <UnsavedChangesDialog
+          onDiscard={onClose}
+          onContinue={() => setConfirmingDiscard(false)}
+        />
+      ) : null}
       {deleting ? (
         <SessionAttemptDeleteDialog
           sessionType={deleting.row.plannedRef === null ? 'main' : 'named'}

@@ -1,3 +1,34 @@
+## 2026-12-13 — Candidate 196: deferred recording deletions in the owning Save
+
+The popup is read-only. Both editor owners send selected real attempts and
+explicit Non svolta removals only on Save, in the same SERIALIZABLE transaction
+as their other edits. Preserve revision-195 child-first refusal; delete selected
+secondary outcomes/attempts before selected mains. No real-child cascade is
+introduced; reopening a main Non svolta retains its existing explicit cascade.
+
+Forward revision `20261213_196` adds:
+- `activity_session_deletion_operation`: owner/operation identity, Activity,
+  whole-request fingerprint and original accepted response. The pending result
+  is finalized in the same transaction; an accepted receipt is never overwritten.
+- `get_self_activity_recording_impact_hash(uuid,uuid)`: old real-attempt token
+  plus current explicit declarations and their timestamps, owner-scoped.
+- `apply_self_session_recording_deletions(uuid,uuid,text,text,text,jsonb,jsonb,jsonb)`:
+  owner/native/Session locks, complete-token CAS, scoped explicit deletions,
+  original 195 guard, and whole-Save receipt finalization/replay.
+
+The legacy immediate delete capability remains for compatibility; the two
+editors compose through batch/atomic-edit instead. Operation reuse with another
+Save intent fails; replay returns the accepted result and does not erase newer
+recordings. A later timing/configuration/objective failure rolls back deletions,
+receipt and other writes together. No Activity or named definition is inferred
+as deleted from removal of a recording.
+
+Expected candidate topology: `249|5|280|111|506|450|621` (one table, two routines,
+one PK index, two FK and two CHECK added; views/triggers unchanged). Metadata,
+Dictionary and catalog expectations advance together. Local pure/schema checks
+are separate from PostgreSQL/catalog and data-bearing upgrade proof, which
+remain NOT_RUN for 196 in scratch (Docker unavailable). Owner WSL is required.
+
 ## 2026-12-12 — Owner PostgreSQL review-admission regression on 5d1ae086d
 
 Owner log `Markdown incollato(20261212-100407).md` executes the targeted

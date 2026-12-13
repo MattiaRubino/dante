@@ -12,61 +12,154 @@ export const temporalWriteActivitySessionEditorBatchBodyCommandsItemPauseRangesM
 
 export const temporalWriteActivitySessionEditorBatchBodyCommandsMax = 101;
 
+export const temporalWriteActivitySessionEditorBatchBodyDeletionsOneExpectedFingerprintRegExp =
+  new RegExp('^[0-9a-f]{64}$');
+export const temporalWriteActivitySessionEditorBatchBodyDeletionsOneNotPerformedMax = 101;
+
+export const temporalWriteActivitySessionEditorBatchBodyDeletionsOneSessionRefsMax = 101;
+
+export const temporalWriteActivitySessionEditorBatchBodyNotPerformedMax = 101;
+
+export const temporalWriteActivitySessionEditorBatchBodyOutcomeOperationIdOneMax = 200;
+
+export const temporalWriteActivitySessionEditorBatchBodyReopenNotPerformedMax = 101;
+
 export const TemporalWriteActivitySessionEditorBatchBody = /*#__PURE__*/ zod
   .object({
-    commands: /*#__PURE__*/ zod
-      .array(
-        /*#__PURE__*/ zod.object({
-          ended_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-          expected_material_state_ref: /*#__PURE__*/ zod.optional(
-            /*#__PURE__*/ zod.union([
-              /*#__PURE__*/ zod.uuid(),
-              /*#__PURE__*/ zod.null(),
-            ]),
+    commands: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(
+          /*#__PURE__*/ zod.object({
+            ended_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+            expected_material_state_ref: /*#__PURE__*/ zod.optional(
+              /*#__PURE__*/ zod.union([
+                /*#__PURE__*/ zod.uuid(),
+                /*#__PURE__*/ zod.null(),
+              ]),
+            ),
+            operation_id: /*#__PURE__*/ zod
+              .string()
+              .check(/*#__PURE__*/ zod.minLength(1))
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  temporalWriteActivitySessionEditorBatchBodyCommandsItemOperationIdMax,
+                ),
+              ),
+            pause_ranges: /*#__PURE__*/ zod.optional(
+              /*#__PURE__*/ zod
+                .array(
+                  /*#__PURE__*/ zod.object({
+                    ended_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+                    started_at: /*#__PURE__*/ zod.iso.datetime({
+                      offset: true,
+                    }),
+                  }),
+                )
+                .check(
+                  /*#__PURE__*/ zod.maxLength(
+                    temporalWriteActivitySessionEditorBatchBodyCommandsItemPauseRangesMax,
+                  ),
+                ),
+            ),
+            planned_schedule_ref: /*#__PURE__*/ zod.optional(
+              /*#__PURE__*/ zod.union([
+                /*#__PURE__*/ zod.uuid(),
+                /*#__PURE__*/ zod.null(),
+              ]),
+            ),
+            session_ref: /*#__PURE__*/ zod.optional(
+              /*#__PURE__*/ zod.union([
+                /*#__PURE__*/ zod.uuid(),
+                /*#__PURE__*/ zod.null(),
+              ]),
+            ),
+            started_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+          }),
+        )
+        .check(
+          /*#__PURE__*/ zod.maxLength(
+            temporalWriteActivitySessionEditorBatchBodyCommandsMax,
           ),
-          operation_id: /*#__PURE__*/ zod
+        ),
+    ),
+    deletions: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected_fingerprint: /*#__PURE__*/ zod
             .string()
-            .check(/*#__PURE__*/ zod.minLength(1))
             .check(
-              /*#__PURE__*/ zod.maxLength(
-                temporalWriteActivitySessionEditorBatchBodyCommandsItemOperationIdMax,
+              /*#__PURE__*/ zod.regex(
+                temporalWriteActivitySessionEditorBatchBodyDeletionsOneExpectedFingerprintRegExp,
               ),
             ),
-          pause_ranges: /*#__PURE__*/ zod.optional(
+          not_performed: /*#__PURE__*/ zod.optional(
             /*#__PURE__*/ zod
               .array(
-                /*#__PURE__*/ zod.object({
-                  ended_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-                  started_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-                }),
+                /*#__PURE__*/ zod.union([
+                  /*#__PURE__*/ zod.uuid(),
+                  /*#__PURE__*/ zod.null(),
+                ]),
               )
               .check(
                 /*#__PURE__*/ zod.maxLength(
-                  temporalWriteActivitySessionEditorBatchBodyCommandsItemPauseRangesMax,
+                  temporalWriteActivitySessionEditorBatchBodyDeletionsOneNotPerformedMax,
                 ),
               ),
           ),
-          planned_schedule_ref: /*#__PURE__*/ zod.optional(
-            /*#__PURE__*/ zod.union([
-              /*#__PURE__*/ zod.uuid(),
-              /*#__PURE__*/ zod.null(),
-            ]),
+          session_refs: /*#__PURE__*/ zod.optional(
+            /*#__PURE__*/ zod
+              .array(/*#__PURE__*/ zod.uuid())
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  temporalWriteActivitySessionEditorBatchBodyDeletionsOneSessionRefsMax,
+                ),
+              ),
           ),
-          session_ref: /*#__PURE__*/ zod.optional(
-            /*#__PURE__*/ zod.union([
-              /*#__PURE__*/ zod.uuid(),
-              /*#__PURE__*/ zod.null(),
-            ]),
-          ),
-          started_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
         }),
-      )
-      .check(/*#__PURE__*/ zod.minLength(1))
-      .check(
-        /*#__PURE__*/ zod.maxLength(
-          temporalWriteActivitySessionEditorBatchBodyCommandsMax,
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    not_performed: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod.uuid(),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        )
+        .check(
+          /*#__PURE__*/ zod.maxLength(
+            temporalWriteActivitySessionEditorBatchBodyNotPerformedMax,
+          ),
         ),
-      ),
+    ),
+    outcome_operation_id: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod
+          .string()
+          .check(/*#__PURE__*/ zod.minLength(1))
+          .check(
+            /*#__PURE__*/ zod.maxLength(
+              temporalWriteActivitySessionEditorBatchBodyOutcomeOperationIdOneMax,
+            ),
+          ),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    reopen_not_performed: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod.uuid(),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        )
+        .check(
+          /*#__PURE__*/ zod.maxLength(
+            temporalWriteActivitySessionEditorBatchBodyReopenNotPerformedMax,
+          ),
+        ),
+    ),
   })
   .check(
     /*#__PURE__*/ zod.describe(

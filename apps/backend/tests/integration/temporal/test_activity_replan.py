@@ -105,9 +105,7 @@ async def test_atomic_edit_assigns_stable_name_to_new_and_cleared_planned_sessio
             Response(),
         )
         assert [
-            row.display_name
-            for row in accepted.snapshot.schedules
-            if row.role_code == "planned"
+            row.display_name for row in accepted.snapshot.schedules if row.role_code == "planned"
         ] == ["Prima", "Sessione 2", "Sessione 3"]
         renamed = await revise_self_planned_session_name(
             activity,
@@ -446,7 +444,8 @@ async def test_replanning_named_zone_keeps_wall_times_and_persists_the_selected_
         assert current.ends_local_at == root.ends_local_at
         assert current.placement_material_state_ref != root.placement_material_state_ref
         persisted = next(
-            row for row in (await _snapshot(runtime, actor, activity)).schedules
+            row
+            for row in (await _snapshot(runtime, actor, activity)).schedules
             if row.role_code == "envelope"
         )
         assert persisted.zone_id == "Europe/London"
@@ -464,10 +463,14 @@ async def test_replanning_named_zone_keeps_wall_times_and_persists_the_selected_
                 Response(),
             )
         assert invalid.value.status == 422
-        assert next(
-            row for row in (await _snapshot(runtime, actor, activity)).schedules
-            if row.role_code == "envelope"
-        ).zone_id == "Europe/London"
+        assert (
+            next(
+                row
+                for row in (await _snapshot(runtime, actor, activity)).schedules
+                if row.role_code == "envelope"
+            ).zone_id
+            == "Europe/London"
+        )
     finally:
         await runtime.dispose()
 
@@ -753,11 +756,13 @@ async def test_locked_envelope_allows_atomic_named_session_replacement_but_not_l
         envelope = next(row for row in before.schedules if row.role_code == "envelope")
         interval = next(row for row in before.schedules if row.role_code == "interval")
         removed = next(
-            row for row in before.schedules
+            row
+            for row in before.schedules
             if row.role_code == "planned" and row.display_name == "Da sostituire"
         )
         retained = next(
-            row for row in before.schedules
+            row
+            for row in before.schedules
             if row.role_code == "planned" and row.display_name == "Da mantenere"
         )
         async with runtime.session_factory() as session, session.begin():
@@ -785,9 +790,7 @@ async def test_locked_envelope_allows_atomic_named_session_replacement_but_not_l
                             expected_material_state_ref=removed.placement_material_state_ref,
                         )
                     ],
-                    new_planned_sessions=[
-                        NewPlannedRow(client_ref=uuid7(), name="Sessione nuova")
-                    ],
+                    new_planned_sessions=[NewPlannedRow(client_ref=uuid7(), name="Sessione nuova")],
                 ),
             ),
             _context(actor),
@@ -798,21 +801,16 @@ async def test_locked_envelope_allows_atomic_named_session_replacement_but_not_l
         after_envelope = next(row for row in after.schedules if row.role_code == "envelope")
         after_interval = next(row for row in after.schedules if row.role_code == "interval")
         assert after_envelope.schedule_ref == envelope.schedule_ref
-        assert (
-            after_envelope.placement_material_state_ref
-            == envelope.placement_material_state_ref
-        )
+        assert after_envelope.placement_material_state_ref == envelope.placement_material_state_ref
         assert after_interval.schedule_ref == interval.schedule_ref
-        assert (
-            after_interval.placement_material_state_ref
-            == interval.placement_material_state_ref
-        )
+        assert after_interval.placement_material_state_ref == interval.placement_material_state_ref
         assert after.placement_lock is not None
         assert after.placement_lock.locked is True
         planned = [row for row in after.schedules if row.role_code == "planned"]
         assert len(planned) == 2
         assert {row.display_name for row in planned} == {
-            "Da mantenere", "Sessione nuova",
+            "Da mantenere",
+            "Sessione nuova",
         }
         assert any(row.schedule_ref == retained.schedule_ref for row in planned)
         assert all(row.schedule_ref != removed.schedule_ref for row in planned)
@@ -1274,3 +1272,91 @@ async def test_generic_undo_cannot_restore_removed_activity_interval_around_a_ru
         assert [row.session_ref for row in after.attempts] == [started.session_ref]
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_activity_save_rolls_back_recording_deletion_on_other_edit_failure_and_replays_accepted_save(
+    migrated_database: Any,
+) -> None:
+    from datetime import UTC, timedelta
+
+    from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+    from dante.modules.temporal.session_recording_deletion import SessionRecordingDeletions
+
+    actor = _seed_self(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    end = datetime.now(UTC) - timedelta(hours=1)
+    start = end - timedelta(minutes=30)
+    try:
+        activity = (
+            await TemporalAuthoringApplication(runtime.session_factory).create_activity(
+                self_person_ref=actor,
+                operation_id="deferred-edit:create",
+                title="Atomic delete",
+                placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=end),
+                session_capture_mode="record_and_live",
+            )
+        ).item.subject_native_ref
+        app = SessionApplication(runtime.session_factory)
+        attempt = await app.write_editor(
+            self_person_ref=actor,
+            operation_id="deferred-edit:record",
+            activity_ref=activity,
+            planned_schedule_ref=None,
+            session_ref=None,
+            expected_material_state_ref=None,
+            started_at=start,
+            ended_at=end,
+            pause_ranges=[],
+        )
+        async with runtime.session_factory() as session, session.begin():
+            fingerprint = await session.scalar(
+                text("SELECT dante.get_self_activity_recording_impact_hash(:actor,:activity)"),
+                {"actor": actor, "activity": activity},
+            )
+        deletions = SessionRecordingDeletions(
+            expected_fingerprint=fingerprint, session_refs=[attempt.session_ref]
+        )
+        bad = ActivityAtomicEditCommand(
+            operation_id="deferred-edit:save",
+            session_deletions=deletions,
+            objectives=ActivityObjectiveBatchCommand(
+                retire=[
+                    ObjectiveBatchRetirement(
+                        objective_ref=uuid7(), operation_id="deferred-edit:bad", expected_revision=0
+                    )
+                ]
+            ),
+        )
+        with pytest.raises(ProblemError):
+            await apply_activity_atomic_edit(
+                activity, bad, _context(actor), _request(runtime), Response()
+            )
+        async with runtime.session_factory() as session, session.begin():
+            assert (
+                await session.scalar(
+                    text("SELECT count(*) FROM dante.list_self_subject_sessions(:actor,:activity)"),
+                    {"actor": actor, "activity": activity},
+                )
+                == 1
+            )
+        good = ActivityAtomicEditCommand(
+            operation_id="deferred-edit:save", session_deletions=deletions
+        )
+        accepted = await apply_activity_atomic_edit(
+            activity, good, _context(actor), _request(runtime), Response()
+        )
+        replayed = await apply_activity_atomic_edit(
+            activity, good, _context(actor), _request(runtime), Response()
+        )
+        assert accepted == replayed
+        async with runtime.session_factory() as session, session.begin():
+            assert (
+                await session.scalar(
+                    text("SELECT count(*) FROM dante.list_self_subject_sessions(:actor,:activity)"),
+                    {"actor": actor, "activity": activity},
+                )
+                == 0
+            )
+    finally:
+        await runtime.engine.dispose()

@@ -15,6 +15,7 @@ export type ActivityProfile = Readonly<{
 
 export type ActivitySessionImpact = Readonly<{
   fingerprint: string;
+  recordingFingerprint?: string;
   attempts: readonly Readonly<{
     sessionRef: string;
     plannedScheduleRef: string | null;
@@ -60,7 +61,14 @@ function parseSessionImpact(value: unknown): ActivitySessionImpact {
       status,
     };
   });
-  return { fingerprint: record.fingerprint, attempts };
+  return {
+    fingerprint: record.fingerprint,
+    recordingFingerprint:
+      typeof record.recording_fingerprint === 'string'
+        ? record.recording_fingerprint
+        : record.fingerprint,
+    attempts,
+  };
 }
 
 export function parseProfile(value: unknown): ActivityProfile {

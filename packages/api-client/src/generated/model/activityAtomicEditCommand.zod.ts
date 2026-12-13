@@ -110,6 +110,12 @@ export const activityAtomicEditCommandReplanOneRemoveIntervalsMax = 100;
 export const activityAtomicEditCommandReplanOneRemovePlannedSessionsMax = 0;
 
 export const activityAtomicEditCommandReplanOneSplitEnvelopeDefault = false;
+export const activityAtomicEditCommandSessionDeletionsOneExpectedFingerprintRegExp =
+  new RegExp('^[0-9a-f]{64}$');
+export const activityAtomicEditCommandSessionDeletionsOneNotPerformedMax = 101;
+
+export const activityAtomicEditCommandSessionDeletionsOneSessionRefsMax = 101;
+
 export const ActivityAtomicEditCommand = /*#__PURE__*/ zod
   .object({
     core: /*#__PURE__*/ zod.optional(
@@ -949,6 +955,43 @@ export const ActivityAtomicEditCommand = /*#__PURE__*/ zod
               /*#__PURE__*/ zod.string(),
               /*#__PURE__*/ zod.null(),
             ]),
+          ),
+        }),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    session_deletions: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected_fingerprint: /*#__PURE__*/ zod
+            .string()
+            .check(
+              /*#__PURE__*/ zod.regex(
+                activityAtomicEditCommandSessionDeletionsOneExpectedFingerprintRegExp,
+              ),
+            ),
+          not_performed: /*#__PURE__*/ zod.optional(
+            /*#__PURE__*/ zod
+              .array(
+                /*#__PURE__*/ zod.union([
+                  /*#__PURE__*/ zod.uuid(),
+                  /*#__PURE__*/ zod.null(),
+                ]),
+              )
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  activityAtomicEditCommandSessionDeletionsOneNotPerformedMax,
+                ),
+              ),
+          ),
+          session_refs: /*#__PURE__*/ zod.optional(
+            /*#__PURE__*/ zod
+              .array(/*#__PURE__*/ zod.uuid())
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  activityAtomicEditCommandSessionDeletionsOneSessionRefsMax,
+                ),
+              ),
           ),
         }),
         /*#__PURE__*/ zod.null(),

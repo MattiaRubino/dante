@@ -981,6 +981,16 @@
                 "type": "null"
               }
             ]
+          },
+          "session_deletions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionRecordingDeletions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "ActivityAtomicEditCommand",
@@ -1089,6 +1099,21 @@
               "$ref": "#/components/schemas/ActivityChildResponse"
             },
             "title": "Children",
+            "type": "array"
+          },
+          "not_performed": {
+            "items": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Not Performed",
             "type": "array"
           },
           "parent_activity_ref": {
@@ -1225,6 +1250,21 @@
               }
             ],
             "title": "Life Area Ref"
+          },
+          "not_performed": {
+            "items": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Not Performed",
+            "type": "array"
           },
           "objectives": {
             "items": {
@@ -1991,9 +2031,18 @@
           "fingerprint": {
             "title": "Fingerprint",
             "type": "string"
+          },
+          "recording_fingerprint": {
+            "title": "Recording Fingerprint",
+            "type": "string"
           }
         },
-        "required": ["activity_ref", "fingerprint", "attempts"],
+        "required": [
+          "activity_ref",
+          "fingerprint",
+          "recording_fingerprint",
+          "attempts"
+        ],
         "title": "ActivitySessionImpactResponse",
         "type": "object"
       },
@@ -17425,12 +17474,65 @@
               "$ref": "#/components/schemas/SessionEditorCommand"
             },
             "maxItems": 101,
-            "minItems": 1,
             "title": "Commands",
+            "type": "array"
+          },
+          "deletions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionRecordingDeletions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_performed": {
+            "items": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 101,
+            "title": "Not Performed",
+            "type": "array"
+          },
+          "outcome_operation_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Operation Id"
+          },
+          "reopen_not_performed": {
+            "items": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 101,
+            "title": "Reopen Not Performed",
             "type": "array"
           }
         },
-        "required": ["commands"],
         "title": "SessionEditorBatchCommand",
         "type": "object"
       },
@@ -17623,6 +17725,35 @@
         },
         "required": ["duration_microseconds"],
         "title": "SessionMinimumDurationRuleRequest",
+        "type": "object"
+      },
+      "SessionNotPerformedResponse": {
+        "properties": {
+          "activity_ref": {
+            "format": "uuid",
+            "title": "Activity Ref",
+            "type": "string"
+          },
+          "planned_schedule_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Schedule Ref"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": ["activity_ref", "planned_schedule_ref", "recorded_at"],
+        "title": "SessionNotPerformedResponse",
         "type": "object"
       },
       "SessionPanelExecution": {
@@ -17834,6 +17965,44 @@
           "pause_ranges"
         ],
         "title": "SessionPanelVisual",
+        "type": "object"
+      },
+      "SessionRecordingDeletions": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Fingerprint",
+            "type": "string"
+          },
+          "not_performed": {
+            "items": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 101,
+            "title": "Not Performed",
+            "type": "array"
+          },
+          "session_refs": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 101,
+            "title": "Session Refs",
+            "type": "array"
+          }
+        },
+        "required": ["expected_fingerprint"],
+        "title": "SessionRecordingDeletions",
         "type": "object"
       },
       "SessionResponse": {
@@ -31674,6 +31843,51 @@
           }
         },
         "summary": "Record Manual Activity Session",
+        "tags": ["temporal"]
+      }
+    },
+    "/api/v1/temporal/activities/{activity_ref}/sessions/not-performed": {
+      "get": {
+        "operationId": "temporal_list_activity_session_not_performed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_ref",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Activity Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionNotPerformedResponse"
+                  },
+                  "title": "Response Temporal List Activity Session Not Performed",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Session Not Performed",
         "tags": ["temporal"]
       }
     },

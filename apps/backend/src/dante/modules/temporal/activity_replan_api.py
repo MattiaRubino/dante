@@ -49,6 +49,12 @@ from dante.platform.database.references import MaterialStateRef, NativeRef, Scop
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import validate_iana_timezone
 
+from .session_recording_deletion import (
+    SessionRecordingDeletions,
+    apply_recording_deletions,
+    deletion_intent,
+)
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/temporal/activities", tags=["temporal"])
@@ -280,6 +286,7 @@ class ActivityAtomicEditCommand(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     operation_id: str | None = Field(default=None, min_length=1, max_length=200)
+    session_deletions: SessionRecordingDeletions | None = None
     replan: ActivityReplanCommand | None = None
     objectives: ActivityObjectiveBatchCommand | None = None
     core: ActivityCoreEditCommand | None = None
@@ -299,6 +306,7 @@ class ActivityAtomicEditCommand(BaseModel):
                 self.planned_names,
                 self.life_area,
                 self.occurrence_profile,
+                self.session_deletions,
             )
         ):
             raise ValueError("At least one Activity edit is required.")
@@ -306,6 +314,8 @@ class ActivityAtomicEditCommand(BaseModel):
             raise ValueError("Choose the instance profile instead of the Activity source profile.")
         if self.occurrence_profile is not None and self.operation_id is None:
             raise ValueError("An instance profile edit requires an operation id.")
+        if self.session_deletions is not None and not self.operation_id:
+            raise ValueError("Recording deletions require an operation id.")
         return self
 
 
@@ -1254,6 +1264,18 @@ async def _commit_activity_atomic_edit_once(
     actor = context.self_person_ref
     async with request.app.state.database_runtime.session_factory() as session, session.begin():
         await session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+        fingerprint = deletion_intent(body.model_dump(mode="json"))
+        if body.session_deletions is not None:
+            receipt = await apply_recording_deletions(
+                session,
+                actor=actor,
+                activity=activity_ref,
+                changes=body.session_deletions,
+                operation_id=body.operation_id or "",
+                fingerprint=fingerprint,
+            )
+            if receipt["replayed"]:
+                return ActivityAtomicEditResponse.model_validate(receipt["result"])
         if body.placement_lock is not None and not body.placement_lock.locked:
             await _set_atomic_lock(session, actor, body.placement_lock, False)
         if body.replan is not None:
@@ -1323,11 +1345,22 @@ async def _commit_activity_atomic_edit_once(
                 context.effective_zone_id,
                 body.operation_id or "",
             )
-        return ActivityAtomicEditResponse(
+        response = ActivityAtomicEditResponse(
             snapshot=await _read(session, actor, activity_ref),
             objectives=objectives,
             core=core,
         )
+        if body.session_deletions is not None:
+            await apply_recording_deletions(
+                session,
+                actor=actor,
+                activity=activity_ref,
+                changes=body.session_deletions,
+                operation_id=body.operation_id or "",
+                fingerprint=fingerprint,
+                result=response.model_dump(mode="json"),
+            )
+        return response
 
 
 @router.put(

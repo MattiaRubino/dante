@@ -30,6 +30,8 @@ from dante.modules.temporal.session_runtime import (
 from dante.platform.database.references import MaterialStateRef, NativeRef, ScopedRecordRef
 from dante.platform.http.problem import ProblemError
 
+from .session_recording_deletion import SessionRecordingDeletions
+
 router = APIRouter(prefix="/api/v1/temporal", tags=["temporal"])
 
 
@@ -74,6 +76,7 @@ class SessionEditorBatchCommand(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    deletions: SessionRecordingDeletions | None = None
     commands: list[SessionEditorCommand] = Field(default_factory=list, max_length=101)
     reopen_not_performed: list[Annotated[UUID, Field(strict=False)] | None] = Field(
         default_factory=list, max_length=101
@@ -379,6 +382,7 @@ async def write_activity_session_editor_batch(
                 ScopedRecordRef(ref) if ref else None for ref in payload.reopen_not_performed
             ),
             outcome_operation_id=payload.outcome_operation_id,
+            deletions=payload.deletions,
             not_performed=tuple(
                 ScopedRecordRef(ref) if ref else None for ref in payload.not_performed
             ),
@@ -655,6 +659,7 @@ class SessionNotPerformedResponse(BaseModel):
 @router.get(
     "/activities/{activity_ref}/sessions/not-performed",
     response_model=list[SessionNotPerformedResponse],
+    operation_id="temporal_list_activity_session_not_performed",
 )
 async def list_session_not_performed(
     activity_ref: UUID, context: Context, request: Request, response: Response

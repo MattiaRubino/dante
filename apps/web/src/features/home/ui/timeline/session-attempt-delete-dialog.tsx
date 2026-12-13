@@ -12,7 +12,7 @@ type SessionAttemptDeleteDialogProps = Readonly<{
 }>;
 
 /**
- * One factual Session-attempt deletion, not Activity deletion or editor Save.
+ * Confirmation stages a factual recording deletion; only editor Save persists it.
  * The portal is intentionally outside the scrolling Activity editor form.
  */
 export function SessionAttemptDeleteDialog({
@@ -81,6 +81,7 @@ export function SessionAttemptDeleteDialog({
           {sessionType === 'main'
             ? 'Sessione principale.'
             : 'Sessione interna.'}{' '}
+          La registrazione verrà eliminata quando salvi le modifiche.{' '}
           {notPerformed
             ? 'La registrazione Non svolta sarà riaperta da verificare.' +
               (sessionType === 'main'
@@ -107,7 +108,7 @@ export function SessionAttemptDeleteDialog({
             disabled={busy}
             onClick={onConfirm}
           >
-            {busy ? 'Eliminazione…' : 'Sì, elimina'}
+            {busy ? 'Verifica…' : 'Sì, elimina'}
           </button>
         </div>
       </section>

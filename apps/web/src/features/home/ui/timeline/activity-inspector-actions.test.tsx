@@ -717,20 +717,18 @@ describe('Recurring Activity profile scope', () => {
         },
       ],
     });
-    listActivitySessions
-      .mockResolvedValueOnce([
-        {
-          sessionRef: 'attempt',
-          plannedScheduleRef: null,
-          open: true,
-          paused: true,
-          startedAt: '2026-10-09T08:25:00Z',
-          endedAt: null,
-          activeSeconds: 180,
-          evaluatedAt: '2026-10-09T08:28:00Z',
-        },
-      ])
-      .mockResolvedValueOnce([]);
+    listActivitySessions.mockResolvedValueOnce([
+      {
+        sessionRef: 'attempt',
+        plannedScheduleRef: null,
+        open: true,
+        paused: true,
+        startedAt: '2026-10-09T08:25:00Z',
+        endedAt: null,
+        activeSeconds: 180,
+        evaluatedAt: '2026-10-09T08:28:00Z',
+      },
+    ]);
     sessionImpact.mockResolvedValueOnce({
       fingerprint: 'b'.repeat(64),
       attempts: [{ sessionRef: 'attempt' }],
@@ -773,11 +771,21 @@ describe('Recurring Activity profile scope', () => {
     fireEvent.click(
       within(confirmation).getByRole('button', { name: 'Sì, elimina' }),
     );
+    expect(deleteSessionAttempt).not.toHaveBeenCalled();
+    expect(applyAtomicEdit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() =>
-      expect(deleteSessionAttempt).toHaveBeenCalledWith(
-        ref,
-        'attempt',
-        'b'.repeat(64),
+      expect(applyAtomicEdit).toHaveBeenCalledWith(
+        profile,
+        expect.anything(),
+        expect.objectContaining({
+          sessionDeletions: {
+            expectedFingerprint: 'b'.repeat(64),
+            sessionRefs: ['attempt'],
+            notPerformed: [],
+          },
+        }),
+        expect.any(String),
       ),
     );
     await waitFor(() =>
@@ -927,7 +935,7 @@ describe('Recurring Activity profile scope', () => {
       within(dialog).getByRole('button', { name: 'Annulla' }),
     ).toHaveProperty('disabled', true);
     expect(
-      within(dialog).getByRole('button', { name: 'Eliminazione…' }),
+      within(dialog).getByRole('button', { name: 'Verifica…' }),
     ).toHaveProperty('disabled', true);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(cancel).toHaveBeenCalledTimes(1);
@@ -4341,9 +4349,7 @@ describe('Activity Inspector', () => {
           },
         ],
       };
-      loadSettings
-        .mockResolvedValueOnce(settings)
-        .mockResolvedValueOnce({ ...settings, notPerformed: [] });
+      loadSettings.mockResolvedValueOnce(settings);
       listActivitySessions.mockResolvedValueOnce([]);
       render(
         <ActivityEditPanel
@@ -4365,17 +4371,27 @@ describe('Activity Inspector', () => {
       fireEvent.click(
         screen.getByRole('button', { name: /^Elimina registrazione$/ }),
       );
-      const dialog = screen.getByRole('alertdialog', {
+      const dialog = await screen.findByRole('alertdialog', {
         name: 'Eliminare la registrazione?',
       });
       expect(within(dialog).getByText(/Non svolta sarà riaperta/)).toBeTruthy();
       fireEvent.click(
         within(dialog).getByRole('button', { name: 'Sì, elimina' }),
       );
+      expect(reopenSessionOutcome).not.toHaveBeenCalled();
+      expect(applyAtomicEdit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
       await waitFor(() =>
-        expect(reopenSessionOutcome).toHaveBeenCalledWith(
-          ref,
-          target,
+        expect(applyAtomicEdit).toHaveBeenCalledWith(
+          profile,
+          expect.anything(),
+          expect.objectContaining({
+            sessionDeletions: {
+              expectedFingerprint: 'a'.repeat(64),
+              sessionRefs: [],
+              notPerformed: [target],
+            },
+          }),
           expect.any(String),
         ),
       );

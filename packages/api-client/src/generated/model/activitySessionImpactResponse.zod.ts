@@ -20,6 +20,7 @@ export const ActivitySessionImpactResponse = /*#__PURE__*/ zod.object({
     }),
   ),
   fingerprint: /*#__PURE__*/ zod.string(),
+  recording_fingerprint: /*#__PURE__*/ zod.string(),
 });
 
 export type ActivitySessionImpactResponse = zod.input<

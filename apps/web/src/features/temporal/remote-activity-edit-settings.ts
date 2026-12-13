@@ -1,3 +1,7 @@
+import {
+  serializeRecordingDeletions,
+  type SessionRecordingDeletions,
+} from './session-recording-deletions';
 import { createWebFetch } from '../../platform/api/web-fetch';
 import {
   createRemoteActivityInspector,
@@ -401,6 +405,7 @@ export function createRemoteActivityEditSettings(
   }>;
 
   type AtomicExtras = Readonly<{
+    sessionDeletions?: SessionRecordingDeletions;
     draft?: ActivityReplanDraft;
     objectives?: ActivityObjectiveBatch;
     changes?: CoreChanges;
@@ -501,7 +506,16 @@ export function createRemoteActivityEditSettings(
           'X-Dante-CSRF': await csrf(),
         },
         body: JSON.stringify({
-          ...(edit.occurrenceProfile ? { operation_id: operationId } : {}),
+          ...(edit.occurrenceProfile || edit.sessionDeletions
+            ? { operation_id: operationId }
+            : {}),
+          ...(edit.sessionDeletions
+            ? {
+                session_deletions: serializeRecordingDeletions(
+                  edit.sessionDeletions,
+                ),
+              }
+            : {}),
           ...(edit.draft
             ? { replan: replanBody(settings, edit.draft, operationId) }
             : {}),
@@ -614,6 +628,11 @@ export function createRemoteActivityEditSettings(
       }
       invalidateTemporalTimelineRead();
       invalidateTemporalPlanningRead();
+      if (edit.sessionDeletions && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('dante:session-changed', { detail: ref }),
+        );
+      }
       if (edit.changes?.capture) {
         invalidateActivitySessionCardCapability(ref);
         if (typeof window !== 'undefined') {

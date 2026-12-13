@@ -110,6 +110,12 @@ export const temporalApplyActivityAtomicEditBodyReplanOneRemoveIntervalsMax = 10
 export const temporalApplyActivityAtomicEditBodyReplanOneRemovePlannedSessionsMax = 0;
 
 export const temporalApplyActivityAtomicEditBodyReplanOneSplitEnvelopeDefault = false;
+export const temporalApplyActivityAtomicEditBodySessionDeletionsOneExpectedFingerprintRegExp =
+  new RegExp('^[0-9a-f]{64}$');
+export const temporalApplyActivityAtomicEditBodySessionDeletionsOneNotPerformedMax = 101;
+
+export const temporalApplyActivityAtomicEditBodySessionDeletionsOneSessionRefsMax = 101;
+
 export const TemporalApplyActivityAtomicEditBody = /*#__PURE__*/ zod
   .object({
     core: /*#__PURE__*/ zod.optional(
@@ -951,6 +957,43 @@ export const TemporalApplyActivityAtomicEditBody = /*#__PURE__*/ zod
               /*#__PURE__*/ zod.string(),
               /*#__PURE__*/ zod.null(),
             ]),
+          ),
+        }),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    session_deletions: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected_fingerprint: /*#__PURE__*/ zod
+            .string()
+            .check(
+              /*#__PURE__*/ zod.regex(
+                temporalApplyActivityAtomicEditBodySessionDeletionsOneExpectedFingerprintRegExp,
+              ),
+            ),
+          not_performed: /*#__PURE__*/ zod.optional(
+            /*#__PURE__*/ zod
+              .array(
+                /*#__PURE__*/ zod.union([
+                  /*#__PURE__*/ zod.uuid(),
+                  /*#__PURE__*/ zod.null(),
+                ]),
+              )
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  temporalApplyActivityAtomicEditBodySessionDeletionsOneNotPerformedMax,
+                ),
+              ),
+          ),
+          session_refs: /*#__PURE__*/ zod.optional(
+            /*#__PURE__*/ zod
+              .array(/*#__PURE__*/ zod.uuid())
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  temporalApplyActivityAtomicEditBodySessionDeletionsOneSessionRefsMax,
+                ),
+              ),
           ),
         }),
         /*#__PURE__*/ zod.null(),

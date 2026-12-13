@@ -133,6 +133,11 @@ function outcomeFixture({
       ? ((main ? [null, NAMED] : [NAMED]) as (string | null)[])
       : [],
     writes: [] as {
+      deletions?: {
+        expected_fingerprint: string;
+        session_refs: string[];
+        not_performed: (string | null)[];
+      };
       commands: {
         planned_schedule_ref: string | null;
         started_at: string;
@@ -215,6 +220,18 @@ function outcomeFixture({
           String(init.body),
         ) as (typeof model.writes)[number];
         model.writes.push(body);
+        if (conflict)
+          return mockResponse({ detail: 'Changed' }, { status: 409 });
+        if (body.deletions) {
+          model.records = model.records.filter(
+            (row) => !body.deletions!.session_refs.includes(row.session_ref),
+          );
+          model.marks = body.deletions.not_performed.includes(null)
+            ? []
+            : model.marks.filter(
+                (ref) => !body.deletions!.not_performed.includes(ref),
+              );
+        }
         model.marks = body.reopen_not_performed.includes(null)
           ? []
           : model.marks.filter(
@@ -393,9 +410,7 @@ describe('Activity Session recording editor', () => {
       .slice(0, 10);
     setClock(group!, 1, 'Inizio', yesterday, '09:00');
     setClock(group!, 1, 'Fine', yesterday, '10:00');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     const correct = await screen.findByRole('button', { name: 'Correggi' });
     expect(submitted).toHaveLength(1);
     expect(submitted[0]?.session_ref).toBeNull();
@@ -416,9 +431,7 @@ describe('Activity Session recording editor', () => {
     );
     setClock(group!, 3, 'Inizio', yesterday, '09:50');
     setClock(group!, 3, 'Fine', yesterday, '10:00');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() => expect(submitted).toHaveLength(2));
     expect(submitted[1]?.session_ref).toBe(MAIN);
     expect(submitted[1]?.pause_ranges).toEqual([
@@ -503,9 +516,7 @@ describe('Activity Session recording editor', () => {
     ).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     expect(
       within(group).getByText(/Non puoi registrare nel futuro\. Fine massima:/),
     ).toBeTruthy();
@@ -576,9 +587,7 @@ describe('Activity Session recording editor', () => {
       expect(hour('Fine')).toHaveProperty('value', '07');
       expect(hour('Inizio')).toHaveProperty('value', '08');
       expect(within(group).getByText('Durata minima: 1 min.')).toBeTruthy();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Salva registrazioni' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
       expect(within(group).getByText('Durata minima: 1 min.')).toBeTruthy();
       expect(
         vi
@@ -793,9 +802,7 @@ describe('Activity Session recording editor', () => {
         name: 'Intervallo 2 · Inizio: minuti',
       }),
     ).toHaveProperty('value', '31');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     expect(within(child).getByText('Fine mancante.')).toBeTruthy();
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
       false,
@@ -877,17 +884,13 @@ describe('Activity Session recording editor', () => {
     ).closest<HTMLElement>('section.timeline-session-editor__group')!;
     setClock(group, 1, 'Inizio', yesterday, '09:00');
     setClock(group, 1, 'Fine', yesterday, '09:30');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await screen.findByText(/Registrazione non confermata dalla rilettura/);
     expect(
       group.querySelectorAll('.timeline-session-editor__parent-interval'),
     ).toHaveLength(1);
     expect(onSaved).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(submitted).toHaveLength(2);
     expect(submitted[1]).toBe(submitted[0]);
@@ -999,9 +1002,7 @@ describe('Activity Session recording editor', () => {
       .closest('article')!;
     setClock(child, 1, 'Inizio', yesterday, '09:15');
     setClock(child, 1, 'Fine', yesterday, '09:35');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toHaveLength(2);
     expect(sent[0]?.[0]?.planned_schedule_ref).toBeNull();
@@ -1189,9 +1190,7 @@ describe('Activity Session recording editor', () => {
       setClock(card, 1, 'Fine', yesterday, '10:00');
       expect(index).toBeGreaterThanOrEqual(0);
     }
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() => expect(submissions).toHaveLength(1));
     expect(submissions[0]).toHaveLength(3);
     expect(
@@ -1305,7 +1304,7 @@ describe('Activity Session recording editor', () => {
     const region = screen.getByRole('region', {
       name: 'Intervalli e Sessioni',
     });
-    const save = screen.getByRole('button', { name: 'Salva registrazioni' });
+    const save = screen.getByRole('button', { name: 'Salva modifiche' });
     expect(region.contains(save)).toBe(false);
     expect(save.closest('footer')?.className).toContain(
       'timeline-session-editor__footer',
@@ -1435,9 +1434,7 @@ describe('Activity Session recording editor', () => {
     expect(secondChild).not.toBeNull();
     setClock(secondChild, 2, 'Inizio', yesterday, '09:22');
     setClock(secondChild, 2, 'Fine', yesterday, '09:32');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(corrections).toHaveLength(1);
     expect(corrections[0]?.session_ref).toBe(childRef);
@@ -1702,9 +1699,7 @@ describe('Activity Session recording editor', () => {
     expect(
       within(cards[1]!).queryByText(/Inizio minimo|Fine massima/),
     ).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(submitted).toHaveLength(1);
     expect(submitted[0]).toHaveLength(4);
@@ -2139,6 +2134,12 @@ describe('Activity Session recording editor', () => {
           name: 'Annulla',
         }),
       );
+      if (state !== 'initial') {
+        expect(closed).not.toHaveBeenCalled();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Scarta modifiche' }),
+        );
+      }
       expect(closed).toHaveBeenCalledOnce();
       expect(fetcher).toHaveBeenCalledTimes(readsBeforeClose);
     },
@@ -2294,9 +2295,7 @@ describe('Activity Session recording editor', () => {
         });
         expect(within(absent).getByRole('listitem').textContent).toBe('Focus');
       }
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Salva registrazioni' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
       await waitFor(() => expect(closed).toHaveBeenCalledOnce());
       expect(payload).toEqual({
         commands: [],
@@ -2388,9 +2387,7 @@ describe('Activity Session recording editor', () => {
       expect(posted).toHaveLength(0);
       if (record)
         fireEvent.click(screen.getByRole('button', { name: /^Registra$/ }));
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Salva registrazioni' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
       await waitFor(() => expect(closed).toHaveBeenCalledOnce());
       expect(posted[0]).toMatchObject({
         reopen_not_performed: [target],
@@ -2409,9 +2406,7 @@ describe('Activity Session recording editor', () => {
     expect(
       screen.queryByRole('region', { name: 'Sessioni non svolte' }),
     ).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Salva registrazioni' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
     await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
     expect(model.writes[0]?.commands).toHaveLength(1);
     expect(model.writes[0]?.not_performed).toEqual([]);
@@ -2490,8 +2485,8 @@ describe('Activity Session recording editor', () => {
         within(restoredChoice).getByRole('button', { name: 'Registra' }),
       ).toBeTruthy();
       expect(
-        screen.queryByRole('button', { name: 'Salva registrazioni' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Salva modifiche' }),
+      ).toHaveProperty('disabled', true);
       expect(model.records).toEqual(before);
     },
   );
@@ -2527,8 +2522,8 @@ describe('Activity Session recording editor', () => {
     expect(record).toHaveProperty('disabled', true);
     fireEvent.click(record);
     expect(
-      screen.queryByRole('button', { name: 'Salva registrazioni' }),
-    ).toBeNull();
+      screen.getByRole('button', { name: 'Salva modifiche' }),
+    ).toHaveProperty('disabled', true);
     expect(model.writes).toEqual([]);
   });
 
@@ -2569,7 +2564,7 @@ describe('Activity Session recording editor', () => {
     [true, true],
     [false, true],
   ])(
-    'deletes only the confirmed factual recording, main=%s open=%s',
+    'stages a factual deletion and persists it only on Save, main=%s open=%s',
     async (main, open) => {
       const model = outcomeFixture({ main, open, recorded: true });
       fireEvent.click(
@@ -2587,15 +2582,16 @@ describe('Activity Session recording editor', () => {
         within(dialog).getByRole('button', { name: 'Sì, elimina' }),
       );
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-      expect(model.deletes).toEqual([
-        { expected_session_fingerprint: 'a'.repeat(64) },
-      ]);
+      expect(model.deletes).toEqual([]);
+      expect(model.writes).toEqual([]);
+      expect(model.records).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
+      expect(model.writes[0]?.deletions).toMatchObject({
+        session_refs: [ATTEMPT],
+      });
       expect(model.records).toEqual([]);
       expect(model.marks).toEqual([]);
-      expect(model.closed).not.toHaveBeenCalled();
-      expect(
-        screen.queryByRole('button', { name: 'Salva registrazioni' }),
-      ).toBeNull();
     },
   );
 
@@ -2629,17 +2625,21 @@ describe('Activity Session recording editor', () => {
         fireEvent.click(
           within(dialog).getByRole('button', { name: 'Sì, elimina' }),
         );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Salva modifiche' }),
+        );
       }
       await screen.findByRole('alert');
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(model.records).toHaveLength(1);
-      expect(model.deletes).toHaveLength(stale ? 0 : 1);
+      expect(model.deletes).toHaveLength(0);
+      expect(model.writes).toHaveLength(stale ? 0 : 1);
       expect(model.closed).not.toHaveBeenCalled();
     },
   );
 
   it.each([true, false])(
-    'deletes a saved Non svolta through the shared reopen operation, main=%s',
+    'stages saved Non svolta deletion until the shared Save, main=%s',
     async (main) => {
       const model = outcomeFixture({ main, absent: true });
       fireEvent.click(
@@ -2652,18 +2652,21 @@ describe('Activity Session recording editor', () => {
         within(dialog).getByRole('button', { name: 'Sì, elimina' }),
       );
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(model.writes).toEqual([]);
+      expect(model.marks.length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
       expect(model.writes[0]).toMatchObject({
         commands: [],
         not_performed: [],
-        reopen_not_performed: [main ? null : NAMED],
+        deletions: { not_performed: [main ? null : NAMED] },
       });
       expect(model.marks).toEqual([]);
       expect(model.deletes).toEqual([]);
-      expect(model.closed).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: 'Registra' })).toBeTruthy();
+      expect(model.closed).toHaveBeenCalledOnce();
     },
   );
-  it('keeps another Session draft while a confirmed deletion remains committed after closing', async () => {
+  it('discards a staged deletion and another Session draft together on Cancel', async () => {
     const model = outcomeFixture({ main: false, recorded: true, extra: true });
     const missing = await screen.findByRole('region', {
       name: 'Sessioni non registrate',
@@ -2691,15 +2694,17 @@ describe('Activity Session recording editor', () => {
     expect(
       within(card).getByRole('textbox', { name: 'Intervallo 1 · Inizio: ore' }),
     ).toHaveProperty('value', '08');
-    expect(model.deletes).toHaveLength(1);
+    expect(model.deletes).toHaveLength(0);
     expect(model.writes).toEqual([]);
     fireEvent.click(
       within(screen.getByRole('contentinfo')).getByRole('button', {
         name: 'Annulla',
       }),
     );
+    expect(model.closed).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Scarta modifiche' }));
     expect(model.closed).toHaveBeenCalledOnce();
-    expect(model.records).toEqual([]);
+    expect(model.records).toHaveLength(1);
     expect(model.writes).toEqual([]);
   });
   it.each(['open', 'ended', 'absent'] as const)(

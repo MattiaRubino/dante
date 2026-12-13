@@ -2,6 +2,13 @@
 
 **Stato:** riferimento corrente della candidata `feature/timeline-temporal-operational`.
 
+Aggiornamento candidato del 13 dicembre 2026: le eliminazioni sono preparate
+localmente e applicate soltanto con **Salva modifiche**, sia qui sia in Modifica
+Attività. Annulla/X scartano anche le eliminazioni preparate. La migrazione
+richiesta è `20261213_196`. Le nuove asserzioni PostgreSQL ed E2E descritte
+sotto sono da eseguire nell’ambiente dell’owner; i precedenti 7/7 si riferiscono
+al sorgente precedente, senza questa modifica.
+
 Verifica dell’owner su `b23f50b01` (13 dicembre 2026):
 **7/7 E2E Chromium PASS in 1,5 min**, un worker e PostgreSQL temporaneo 18.6.
 Fonte: `Markdown incollato(20261213-093609).md`. Il percorso Da verificare
@@ -110,7 +117,7 @@ secondaria nel primo intervallo attivo della principale, senza passare da
 Correggi sulla principale o su altre secondarie. Con più intervalli, gli altri
 rimangono accessibili tramite + Registra sessione / Riprendi. La principale
 salvata rimane in sola lettura e conserva la propria registrazione.
-Il nuovo timing resta una bozza fino a Salva registrazioni; rimuovere la bozza
+Il nuovo timing resta una bozza fino a Salva modifiche; rimuovere la bozza
 riporta la secondaria fra le non registrate. Se la principale è ancora live
 e non espone intervalli retroattivi modificabili, Registra resta disabilitato:
 i controlli live e i vincoli di registrazione non cambiano.
@@ -129,7 +136,7 @@ cascata della principale Non svolta resta esplicita e invariata.
 
 | Azione | Risultato persistente |
 | --- | --- |
-| Aprire, scegliere Registra/Non svolta, modificare gli intervalli | Nessuna scrittura fino a Salva registrazioni. |
+| Aprire, scegliere Registra/Non svolta, modificare gli intervalli | Nessuna scrittura fino a Salva modifiche. |
 | Salva con timing valido | Registra/corregge l'esecuzione effettiva; non crea uno stato Non svolta per la stessa destinazione. |
 | Salva con Non svolta | Registra il mancato svolgimento senza Sessioni fittizie a 00:00; la principale comprende le secondarie a cascata. |
 | Correggi su Non svolta, poi Salva senza scegliere | Ritira l'esito e lascia la destinazione irrisolta, soggetta alle regole correnti di Da verificare. |
@@ -150,7 +157,7 @@ configurata o almeno un tentativo storico. Il pannello separato riusa il nome
 dell'Attività, il fuso di visualizzazione della Timeline e il linguaggio
 grafico degli editor Dante. La testata e il titolo dell'Attività restano fissi:
 **solo il corpo delle registrazioni scorre** in un'area dedicata. Anche il
-footer con «Annulla», eventuale «Salva registrazioni» ed errori rimane visibile,
+footer con «Annulla», eventuale «Salva modifiche» ed errori rimane visibile,
 fuori dallo scorrimento; date, orari, menu e pulsanti mantengono gli stessi
 controlli interattivi.
 I popup di calendario e orario vicini al fondo della regione scorrono
@@ -230,7 +237,7 @@ successivo, padre e ora attuale, correggendo **solo il campo confermato**.
 Quando una freccia sposta un estremo oltre l'altro, il valore appena scelto
 resta provvisoriamente visibile: si può spostare anche l'altro estremo senza
 che il primo torni al vecchio orario. La riga segnala la durata minima finché
-l'intervallo è invalido e «Salva registrazioni» lo rifiuta. Restano invariati
+l'intervallo è invalido e «Salva modifiche» lo rifiuta. Restano invariati
 i limiti fattuali dell'ora attuale, degli intervalli vicini e del padre.
 Se non esiste un valore ammissibile, la riga resta editabile con
 messaggio locale con i limiti effettivi («Inizio minimo: 10:32»,
@@ -403,36 +410,46 @@ l'esito e i suoi limiti sono riportati in testa.
 
 ## Eliminazione di una registrazione dal pannello
 
-Elimina registrazione riusa lo stesso dialogo di conferma e gli stessi comandi di
-Modifica. È disponibile sui tentativi principali e secondari, conclusi o ancora
-aperti, e sugli esiti Non svolta salvati. Una bozza mai salvata si annulla con i
-controlli locali: non è una registrazione persistente da eliminare.
+Regola approvata il 13 dicembre 2026: il popup prepara la rimozione; **solo
+Salva modifiche la rende definitiva**. Vale nel pannello Registrazioni delle
+Sessioni e in Modifica attività, per tentativi reali (conclusi, attivi o in pausa)
+e registrazioni Non svolta. La conferma legge l’impatto corrente, ma non scrive.
+Il testo chiarisce «La registrazione verrà eliminata quando salvi le modifiche».
+Le righe rimosse dalla bozza tornano disponibili secondo la struttura corrente;
+un riepilogo indica quante eliminazioni devono ancora essere salvate.
 
-Nei riepiloghi di timing Correggi ed Elimina registrazione sono affiancati a destra
-dello stesso intervallo. Correggi diventa Annulla nello stesso gruppo durante
-la modifica; Elimina resta accanto, senza finire al centro della testata.
+Il footer espone Annulla e Salva modifiche; nel pannello registrazioni Salva è
+disabilitato senza modifiche. Annulla e X, con dati pendenti, chiedono se scartare
+e chiudono solo dopo conferma: conservano tutti i dati persistenti, comprese le
+registrazioni di cui era stata preparata l’eliminazione. Un cronometro eliminato
+in bozza continua sul server fino al salvataggio; lo scarto non deve ricrearlo.
+Annulla della singola correzione continua a riguardare soltanto quella riga.
 
-Una principale reale non si elimina finché esistono registrazioni secondarie,
-anche in corso/in pausa o Non svolta salvate. Il comando è disabilitato con
-«Elimina prima le registrazioni delle Sessioni secondarie.» in entrambi i
-pannelli; occorre prima cancellare esplicitamente le secondarie. La stessa
-regola è nella migrazione 195 e nell'API (409), quindi vale anche con dati
-concorrenti o fuori dall'interfaccia. Nessuna cancellazione automatica delle
-registrazioni reali secondarie. Le relative definizioni restano configurate.
+Correggi/Annulla ed Elimina restano affiancati sullo stesso intervallo. La
+principale reale resta protetta dalle registrazioni secondarie: preparare prima
+le rimozioni delle secondarie sblocca la scelta della principale nella stessa
+bozza. Il server cancella gli esiti e i tentativi secondari selezionati prima
+delle principali. Nessuna cascata automatica elimina timing reali secondari.
+La rimozione esplicita di Non svolta sulla principale mantiene invece la sua
+cascata di riapertura. Le definizioni delle Sessioni rimangono configurate,
+salvo una loro ulteriore rimozione esplicita in Modifica attività.
 
-Per un tentativo reale viene prima letto l’impatto corrente; la conferma invia
-l’identificativo della sola Sessione e il fingerprint dell’impatto. Una variazione
-concorrente viene rifiutata. Eliminare un tentativo cancella definitivamente il
-suo grafo fattuale ammesso dal comando esistente, senza eliminare l’Attività o
-le definizioni delle secondarie; un cronometro aperto viene interrotto, senza
-registrare uno Stop implicito. Le altre registrazioni sopravvivono.
+Le eliminazioni viaggiano nella stessa transazione SERIALIZABLE delle altre
+modifiche: batch delle registrazioni per timing/esiti e atomic-edit per dati,
+piano, obiettivi e impostazioni dell’Attività. Un rifiuto annulla anche tutte le
+eliminazioni e conserva la bozza. Sono verificati owner, impronta delle
+registrazioni reali e degli esiti (anche i timestamp Non svolta), ordine
+principale/secondarie e fingerprint dell’intera richiesta. La ricevuta del Save
+conserva la risposta accettata: un retry identico non ripete le cancellazioni e
+non elimina registrazioni aggiunte dopo il primo salvataggio.
 
-Eliminare Non svolta richiama la riapertura owner-scoped già usata da Modifica;
-sulla principale include la cascata. La rilettura deve confermare la rimozione
-prima di aggiornare le righe. Il pannello resta aperto e conserva le bozze delle
-altre Sessioni. Errore o conflitto sono mostrati senza dichiarare successo.
+Le eliminazioni restano riferite alla sola Attività/istanza: non sono estese
+alle altre istanze selezionando un ambito di serie. La conversione a una nuova
+ripetizione usa una capability separata; se è richiesta insieme a eliminazioni
+pendenti, il pannello chiede prima di salvare queste ultime, senza scritture
+parziali. La configurazione e gli esiti rapidi esterni ai due editor conservano
+i propri confini operativi.
 
-**La cancellazione confermata è immediata**: non dipende da Salva registrazioni
-e non viene annullata chiudendo con Annulla/X. Correggi rimane invece una bozza
-fino a Salva. La conferma ha focus e tastiera propri; il pannello sottostante è
-inattivo mentre il dialogo è aperto o la cancellazione è in corso.
+Implementazione candidata: migrazione 196, nuova ricevuta owner-scoped e token
+completo delle registrazioni; client API rigenerato. Le verifiche locali e le
+prove PostgreSQL/browser ancora necessarie sono registrate nella mappa operativa.

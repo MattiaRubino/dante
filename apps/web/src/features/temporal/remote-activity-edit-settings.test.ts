@@ -17,24 +17,119 @@ describe('Activity editor settings remote contract', () => {
   it('refuses empty writes before even requesting CSRF or touching the API', async () => {
     const fetchFn = vi.fn() as unknown as typeof fetch;
     const source = createRemoteActivityEditSettings(fetchFn);
-    await expect(source.applyAtomicEdit(
-      {
-        activityRef: ref, title: 'Studio', description: null,
-        location: null, colorCode: null, revision: 1,
-      },
-      {
-        capture: { mode: 'disabled', stateRef: null },
-        reality: { mode: 'manual', stateRef: null },
-        schedules: [], objectives: [], lifeAreaRef: null,
-        placementProtected: false, placementLockScheduleRef: null,
-        placementLockRevision: null, reminderLeadMinutes: null,
-        reminderScheduleRef: null, reminderStateRef: null,
-        childGuardMode: 'none',
-      },
-      {},
-      'no-op',
-    )).rejects.toThrow('Nessuna modifica da salvare.');
+    await expect(
+      source.applyAtomicEdit(
+        {
+          activityRef: ref,
+          title: 'Studio',
+          description: null,
+          location: null,
+          colorCode: null,
+          revision: 1,
+        },
+        {
+          capture: { mode: 'disabled', stateRef: null },
+          reality: { mode: 'manual', stateRef: null },
+          schedules: [],
+          objectives: [],
+          lifeAreaRef: null,
+          placementProtected: false,
+          placementLockScheduleRef: null,
+          placementLockRevision: null,
+          reminderLeadMinutes: null,
+          reminderScheduleRef: null,
+          reminderStateRef: null,
+          childGuardMode: 'none',
+        },
+        {},
+        'no-op',
+      ),
+    ).rejects.toThrow('Nessuna modifica da salvare.');
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('sends staged deletions and profile changes as one atomic Save and keeps a refusal visible', async () => {
+    const requests: {
+      path: string;
+      method: string | undefined;
+      body: Record<string, unknown>;
+    }[] = [];
+    const fetchFn = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const path = fetchRequestUrl(input);
+      if (path.endsWith('/auth/session'))
+        return Promise.resolve(
+          response({ authenticated: true, csrf_token: 'csrf' }),
+        );
+      requests.push({
+        path,
+        method: init?.method,
+        body: JSON.parse(fetchRequestBody(init?.body)) as Record<
+          string,
+          unknown
+        >,
+      });
+      return Promise.resolve(
+        response({ detail: 'Registrazioni cambiate.' }, 409),
+      );
+    }) as unknown as typeof fetch;
+    const profile = {
+      activityRef: ref,
+      title: 'Prima',
+      description: null,
+      location: null,
+      colorCode: null,
+      revision: 1,
+    };
+    const settings = {
+      capture: { mode: 'disabled' as const, stateRef: null },
+      reality: { mode: 'manual' as const, stateRef: null },
+      schedules: [],
+      objectives: [],
+      lifeAreaRef: null,
+      placementProtected: false,
+      placementLockScheduleRef: null,
+      placementLockRevision: null,
+      reminderLeadMinutes: null,
+      reminderScheduleRef: null,
+      reminderStateRef: null,
+      childGuardMode: 'none' as const,
+    };
+    await expect(
+      createRemoteActivityEditSettings(fetchFn).applyAtomicEdit(
+        profile,
+        settings,
+        {
+          sessionDeletions: {
+            expectedFingerprint: 'a'.repeat(64),
+            sessionRefs: [ref],
+            notPerformed: [null],
+          },
+          changes: {
+            profile: {
+              title: 'Dopo',
+              description: null,
+              location: null,
+              colorCode: null,
+            },
+          },
+        },
+        'whole-save',
+      ),
+    ).rejects.toThrow('Registrazioni cambiate.');
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      path: `/api/v1/temporal/activities/${ref}/atomic-edit`,
+      method: 'PUT',
+      body: {
+        operation_id: 'whole-save',
+        session_deletions: {
+          expected_fingerprint: 'a'.repeat(64),
+          session_refs: [ref],
+          not_performed: [null],
+        },
+        core: { profile: { title: 'Dopo' } },
+      },
+    });
   });
 
   it('does not show raw Pydantic 422 messages in the Activity Editor', async () => {
@@ -49,25 +144,34 @@ describe('Activity editor settings remote contract', () => {
       );
     }) as unknown as typeof fetch;
     const source = createRemoteActivityEditSettings(fetchFn);
-    await expect(source.applyAtomicEdit(
-      {
-        activityRef: ref, title: 'Studio', description: null,
-        location: null, colorCode: null, revision: 1,
-      },
-      {
-        capture: { mode: 'disabled', stateRef: null },
-        reality: { mode: 'manual', stateRef: null },
-        schedules: [], objectives: [], lifeAreaRef: null,
-        placementProtected: false, placementLockScheduleRef: null,
-        placementLockRevision: null, reminderLeadMinutes: null,
-        reminderScheduleRef: null, reminderStateRef: null,
-        childGuardMode: 'none',
-      },
-      { objectives: { add: [], revise: [], retire: [] } },
-      'invalid-request',
-    )).rejects.toThrow(
-      'Modifica non salvata: alcuni dati non sono validi.',
-    );
+    await expect(
+      source.applyAtomicEdit(
+        {
+          activityRef: ref,
+          title: 'Studio',
+          description: null,
+          location: null,
+          colorCode: null,
+          revision: 1,
+        },
+        {
+          capture: { mode: 'disabled', stateRef: null },
+          reality: { mode: 'manual', stateRef: null },
+          schedules: [],
+          objectives: [],
+          lifeAreaRef: null,
+          placementProtected: false,
+          placementLockScheduleRef: null,
+          placementLockRevision: null,
+          reminderLeadMinutes: null,
+          reminderScheduleRef: null,
+          reminderStateRef: null,
+          childGuardMode: 'none',
+        },
+        { objectives: { add: [], revise: [], retire: [] } },
+        'invalid-request',
+      ),
+    ).rejects.toThrow('Modifica non salvata: alcuni dati non sono validi.');
   });
 
   it('sends selected occurrence metadata and the other instance fields in one request', async () => {

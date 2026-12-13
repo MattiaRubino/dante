@@ -219,6 +219,14 @@ export const ActivityAtomicEditResponse = /*#__PURE__*/ zod.object({
       /*#__PURE__*/ zod.uuid(),
       /*#__PURE__*/ zod.null(),
     ]),
+    not_performed: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.array(
+        /*#__PURE__*/ zod.union([
+          /*#__PURE__*/ zod.uuid(),
+          /*#__PURE__*/ zod.null(),
+        ]),
+      ),
+    ),
     objectives: /*#__PURE__*/ zod.array(
       /*#__PURE__*/ zod.object({
         assessment_code: /*#__PURE__*/ zod.optional(

@@ -90,7 +90,7 @@ test('Inspector records and corrects a concluded named Session without offering 
           ) && response.request().method() === 'POST',
       { timeout: 15_000 },
     );
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     const firstResponse = await firstWrite;
     expect(firstResponse.status()).toBe(201);
     await expect(editor).toBeHidden();
@@ -135,7 +135,7 @@ test('Inspector records and corrects a concluded named Session without offering 
           ) && response.request().method() === 'POST',
       { timeout: 15_000 },
     );
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     const correctionResponse = await correction;
     expect(correctionResponse.status()).toBe(200);
     await expect(editor).toBeHidden();
@@ -221,7 +221,7 @@ test('Inspector configures main and named child together with one atomic save an
         response.url().endsWith(target) &&
         response.request().method() === 'POST',
     );
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     const groupReceipt = await groupWrite;
     expect(groupReceipt.status()).toBe(201);
     const submitted = groupReceipt.request().postDataJSON() as {
@@ -323,6 +323,16 @@ test('Inspector configures main and named child together with one atomic save an
         exact: true,
       }),
     ).toBeEnabled();
+    expect(
+      await serverRead(
+        page,
+        '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      ),
+    ).toHaveLength(2);
+    await editor
+      .getByRole('button', { name: 'Salva modifiche', exact: true })
+      .click();
+    await expect(editor).toBeHidden();
     const remaining = (await serverRead(
       page,
       '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
@@ -331,6 +341,68 @@ test('Inspector configures main and named child together with one atomic save an
     expect(remaining[0]?.session_ref).toBe(
       recordings.find((row) => row.planned_schedule_ref === null)?.session_ref,
     );
+    const editInspector = await openInspector(page, item);
+    await editInspector
+      .getByRole('button', { name: 'Modifica', exact: true })
+      .click();
+    const editForm = editInspector.locator('form.timeline-activity-editor');
+    await editForm
+      .getByRole('button', { name: /^Elimina registrazione/ })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Eliminare la registrazione?' })
+      .getByRole('button', { name: 'Sì, elimina' })
+      .click();
+    expect(
+      await serverRead(
+        page,
+        '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      ),
+    ).toHaveLength(1);
+    await editForm
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Modifiche non salvate' })
+      .getByRole('button', { name: 'Scarta modifiche' })
+      .click();
+    await expect(editForm).toBeHidden();
+    expect(
+      await serverRead(
+        page,
+        '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      ),
+    ).toHaveLength(1);
+    await editInspector
+      .getByRole('button', { name: 'Modifica', exact: true })
+      .click();
+    await editForm
+      .getByRole('button', { name: /^Elimina registrazione/ })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Eliminare la registrazione?' })
+      .getByRole('button', { name: 'Sì, elimina' })
+      .click();
+    const revisedTitle = title + ' corretto';
+    await editForm
+      .getByRole('textbox', { name: 'Titolo', exact: true })
+      .fill(revisedTitle);
+    await editForm
+      .getByRole('button', { name: 'Salva modifiche', exact: true })
+      .click();
+    await expect(editForm).toBeHidden();
+    expect(
+      await serverRead(
+        page,
+        '/api/v1/temporal/activities/' + item.sourceRef + '/sessions/editor',
+      ),
+    ).toEqual([]);
+    expect(
+      await serverRead(
+        page,
+        '/api/v1/temporal/activities/' + item.sourceRef + '/profile',
+      ),
+    ).toMatchObject({ title: revisedTitle });
   } finally {
     await user.close().catch(() => {});
   }
@@ -423,7 +495,7 @@ test('Inspector distributes one child Session across two main intervals, pauses 
       editor.locator('.timeline-session-editor__footer'),
     ).toBeVisible();
     await expect(
-      editor.getByRole('button', { name: 'Salva registrazioni' }),
+      editor.getByRole('button', { name: 'Salva modifiche' }),
     ).toBeVisible();
 
     const target =
@@ -435,7 +507,7 @@ test('Inspector distributes one child Session across two main intervals, pauses 
         response.url().endsWith(target) &&
         response.request().method() === 'POST',
     );
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     const receipt = await write;
     expect(receipt.status()).toBe(201);
     const submitted = receipt.request().postDataJSON() as {
@@ -488,7 +560,7 @@ test('Inspector distributes one child Session across two main intervals, pauses 
         response.url().endsWith(target) &&
         response.request().method() === 'POST',
     );
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     expect((await correction).status()).toBe(200);
     await expect(editor).toBeHidden();
     await expect(inspectedAgain).toBeHidden();
@@ -630,7 +702,7 @@ test('Inspector preserves editable child clock and parent placement across inval
         response.url().endsWith(target) &&
         response.request().method() === 'POST',
     );
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     expect((await writing).status()).toBe(201);
     await expect(editor).toBeHidden();
     await expect(inspector).toBeHidden();
@@ -724,7 +796,7 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
     await expect(
       main.locator('input[type="time"], input[type="date"]'),
     ).toHaveCount(0);
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(
       main.getByText(/Non puoi registrare nel futuro\. Fine massima:/),
     ).toBeVisible();
@@ -773,7 +845,7 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
         response.url().endsWith(endpoint) &&
         response.request().method() === 'POST',
     );
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     expect((await writing).status()).toBe(201);
     await expect(editor).toBeHidden();
     await expect(inspector).toBeHidden();
@@ -857,6 +929,10 @@ test('Inspector reopens a saved non-performed main and later records it without 
       .locator('footer')
       .getByRole('button', { name: 'Annulla', exact: true })
       .click();
+    await page
+      .getByRole('alertdialog', { name: 'Modifiche non salvate' })
+      .getByRole('button', { name: 'Scarta modifiche' })
+      .click();
     await expect(editor).toBeHidden();
     const outcomePath = `/api/v1/temporal/activities/${item.sourceRef}/sessions/not-performed`;
     expect(await serverRead(page, outcomePath)).toEqual([]);
@@ -864,7 +940,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
     await editor
       .getByRole('button', { name: 'Non svolta', exact: true })
       .click();
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(editor).toBeHidden();
     expect(await serverRead(page, outcomePath)).toHaveLength(2);
     editor = await openEditor();
@@ -872,7 +948,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
     await expect(
       editor.getByRole('button', { name: 'Registra', exact: true }),
     ).toBeVisible();
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(editor).toBeHidden();
     expect(await serverRead(page, outcomePath)).toEqual([]);
     editor = await openEditor();
@@ -881,7 +957,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
     );
     await setClock(main, 1, 'Inizio', date, '09:00');
     await setClock(main, 1, 'Fine', date, '09:30');
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(editor).toBeHidden();
     expect(
       await serverRead(
@@ -928,7 +1004,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
       ),
     ).toHaveText(savedMainSummary!);
     await expect(missing).toHaveCount(0);
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(editor).toBeHidden();
     const afterDirectRegistration = (await serverRead(
       page,
@@ -963,7 +1039,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
         .getByRole('region', { name: 'Sessioni non svolte' })
         .getByText('Lettura', { exact: true }),
     ).toBeVisible();
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(editor).toBeHidden();
     expect(await serverRead(page, outcomePath)).toHaveLength(1);
     editor = await openEditor();
@@ -980,7 +1056,26 @@ test('Inspector reopens a saved non-performed main and later records it without 
     await expect(
       editor.getByRole('region', { name: 'Sessioni non registrate' }),
     ).toBeVisible();
-    expect(await serverRead(page, outcomePath)).toEqual([]);
+    expect(await serverRead(page, outcomePath)).toHaveLength(1);
+    await editor
+      .locator('footer')
+      .getByRole('button', { name: 'Annulla', exact: true })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Modifiche non salvate' })
+      .getByRole('button', { name: 'Scarta modifiche' })
+      .click();
+    await expect(editor).toBeHidden();
+    expect(await serverRead(page, outcomePath)).toHaveLength(1);
+    editor = await openEditor();
+    await editor
+      .getByRole('region', { name: 'Sessioni non svolte' })
+      .getByRole('button', { name: 'Elimina registrazione', exact: true })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Eliminare la registrazione?' })
+      .getByRole('button', { name: 'Sì, elimina' })
+      .click();
     await editor
       .locator('section.timeline-session-editor__group.has-main')
       .getByRole('button', { name: 'Elimina registrazione', exact: true })
@@ -1012,11 +1107,19 @@ test('Inspector reopens a saved non-performed main and later records it without 
         page,
         `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
       ),
-    ).toEqual([]);
+    ).toHaveLength(1);
+    expect(await serverRead(page, outcomePath)).toHaveLength(1);
     await editor
-      .locator('footer')
-      .getByRole('button', { name: 'Annulla', exact: true })
+      .getByRole('button', { name: 'Salva modifiche', exact: true })
       .click();
+    await expect(editor).toBeHidden();
+    expect(
+      await serverRead(
+        page,
+        `/api/v1/temporal/activities/${item.sourceRef}/sessions/editor`,
+      ),
+    ).toEqual([]);
+    expect(await serverRead(page, outcomePath)).toEqual([]);
   } finally {
     await user.close().catch(() => {});
   }
@@ -1105,7 +1208,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
     );
     await setClock(main, 1, 'Inizio', date, '09:00');
     await setClock(main, 1, 'Fine', date, '09:30');
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(editor).toBeHidden();
     await expect(card.getByRole('listitem')).toHaveCount(3);
     await expect(
@@ -1132,7 +1235,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
       })
       .getByRole('button', { name: 'Registra', exact: true })
       .click();
-    await editor.getByRole('button', { name: 'Salva registrazioni' }).click();
+    await editor.getByRole('button', { name: 'Salva modifiche' }).click();
     await expect(editor).toBeHidden();
     await expect(card.getByRole('listitem')).toHaveCount(1);
     await expect(

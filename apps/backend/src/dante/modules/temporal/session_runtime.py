@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
@@ -22,6 +22,12 @@ from dante.platform.database.references import (
     ScopedRecordRef,
     new_material_state_ref,
     new_native_ref,
+)
+
+from .session_recording_deletion import (
+    SessionRecordingDeletions,
+    apply_recording_deletions,
+    deletion_intent,
 )
 
 SubjectKind = Literal["activity", "occurrence"]
@@ -362,6 +368,7 @@ class SessionApplication:
         not_performed: Sequence[ScopedRecordRef | None] = (),
         reopen_not_performed: Sequence[ScopedRecordRef | None] = (),
         outcome_operation_id: str | None = None,
+        deletions: SessionRecordingDeletions | None = None,
     ) -> tuple[SessionView, ...]:
         """Apply all intended factual edits in one PostgreSQL transaction.
 
@@ -370,11 +377,30 @@ class SessionApplication:
         transaction—including already inserted main attempts—is rolled back.
         """
         if (
-            (not commands and not not_performed and not reopen_not_performed)
+            (not commands and not not_performed and not reopen_not_performed and deletions is None)
             or len(commands) + len(not_performed) > 101
             or len(reopen_not_performed) > 101
         ):
             raise SessionInputError("Inserisci da 1 a 101 registrazioni.")
+        if deletions is not None:
+            if not outcome_operation_id:
+                raise SessionInputError("Le eliminazioni richiedono un identificativo operazione.")
+            if set(deletions.session_refs).intersection(
+                command.session_ref for command in commands
+            ):
+                raise SessionInputError(
+                    "Una registrazione eliminata non può essere corretta insieme."
+                )
+        deletion_fingerprint = deletion_intent(
+            {
+                "scope": "session_editor",
+                "activity": activity_ref,
+                "commands": [asdict(command) for command in commands],
+                "not_performed": not_performed,
+                "reopen": reopen_not_performed,
+                "deletions": deletions.model_dump(mode="json") if deletions else None,
+            }
+        )
         if len(set(not_performed)) != len(not_performed):
             raise SessionInputError("Sessioni non svolte duplicate.")
         if set(not_performed).intersection(command.planned_schedule_ref for command in commands):
@@ -467,43 +493,108 @@ class SessionApplication:
         try:
             async with self._session_factory() as database_session, database_session.begin():
                 await database_session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
-                if not_performed or reopen_not_performed:
-                    await database_session.execute(
-                        text(
-                            "SELECT dante.apply_self_session_outcomes(:actor,:activity,:operation,:fingerprint,CAST(:reopen AS jsonb),CAST(:marks AS jsonb))"
-                        ),
-                        {
-                            "actor": self_person_ref,
-                            "activity": activity_ref,
-                            "operation": _normalize_operation_id(
-                                outcome_operation_id or str(new_native_ref())
-                            ),
-                            "fingerprint": _fingerprint(
-                                {
-                                    "activity": str(activity_ref),
-                                    "reopen": json.dumps(
-                                        [str(ref) if ref else None for ref in reopen_not_performed]
-                                    ),
-                                    "marks": json.dumps(
-                                        [str(ref) if ref else None for ref in not_performed]
-                                    ),
-                                    "commands": "|".join(
-                                        str(item["fingerprint"]) for item in prepared
-                                    ),
-                                }
-                            ),
-                            "reopen": json.dumps(
-                                [str(ref) if ref else None for ref in reopen_not_performed]
-                            ),
-                            "marks": json.dumps(
-                                [str(ref) if ref else None for ref in not_performed]
-                            ),
-                        },
+                replayed = False
+                if deletions is not None:
+                    receipt = await apply_recording_deletions(
+                        database_session,
+                        actor=self_person_ref,
+                        activity=activity_ref,
+                        changes=deletions,
+                        operation_id=outcome_operation_id or "",
+                        fingerprint=deletion_fingerprint,
                     )
-                for parameters in prepared:
-                    result = await database_session.execute(statement, parameters)
-                    row = result.mappings().one()
-                    views.append(_view(row, replayed=bool(row["replayed"])))
+                    replayed = bool(receipt["replayed"])
+                    if replayed:
+                        views = [
+                            SessionView(
+                                session_ref=NativeRef(UUID(item["session_ref"])),
+                                subject_native_ref=activity_ref,
+                                timing_material_state_ref=MaterialStateRef(
+                                    UUID(item["timing_material_state_ref"])
+                                ),
+                                started_at=datetime.fromisoformat(item["started_at"]),
+                                ended_at=datetime.fromisoformat(item["ended_at"]),
+                                replayed=True,
+                            )
+                            for item in receipt["result"]
+                        ]
+                if not replayed:
+                    if not_performed or reopen_not_performed:
+                        await database_session.execute(
+                            text(
+                                "SELECT dante.apply_self_session_outcomes(:actor,:activity,:operation,:fingerprint,CAST(:reopen AS jsonb),CAST(:marks AS jsonb))"
+                            ),
+                            {
+                                "actor": self_person_ref,
+                                "activity": activity_ref,
+                                "operation": _normalize_operation_id(
+                                    outcome_operation_id or str(new_native_ref())
+                                ),
+                                "fingerprint": _fingerprint(
+                                    {
+                                        "activity": str(activity_ref),
+                                        "reopen": json.dumps(
+                                            [
+                                                str(ref) if ref else None
+                                                for ref in reopen_not_performed
+                                            ]
+                                        ),
+                                        "marks": json.dumps(
+                                            [str(ref) if ref else None for ref in not_performed]
+                                        ),
+                                        "commands": "|".join(
+                                            str(item["fingerprint"]) for item in prepared
+                                        ),
+                                    }
+                                ),
+                                "reopen": json.dumps(
+                                    [str(ref) if ref else None for ref in reopen_not_performed]
+                                ),
+                                "marks": json.dumps(
+                                    [str(ref) if ref else None for ref in not_performed]
+                                ),
+                            },
+                        )
+                    for parameters in prepared:
+                        result = await database_session.execute(statement, parameters)
+                        row = result.mappings().one()
+                        views.append(_view(row, replayed=bool(row["replayed"])))
+                    if deletions is not None and any(ref is not None for ref in not_performed):
+                        orphaned_outcome = await database_session.scalar(
+                            text("""SELECT policy.mode_code IN ('live','record_and_live')
+                              AND NOT EXISTS(SELECT 1 FROM dante.list_self_subject_sessions(:actor,:activity) real
+                                WHERE dante.get_self_session_planned_schedule(:actor,real.session_ref) IS NULL)
+                              AND NOT EXISTS(SELECT 1 FROM dante.list_self_session_not_performed(:actor,:activity) mark
+                                WHERE mark.activity_ref=:activity AND mark.planned_schedule_ref IS NULL)
+                              FROM dante.get_self_activity_execution_policy(:actor,:activity) policy"""),
+                            {"actor": self_person_ref, "activity": activity_ref},
+                        )
+                        if orphaned_outcome:
+                            raise SessionInputError(
+                                "Registra la principale prima delle Sessioni secondarie."
+                            )
+                    if deletions is not None:
+                        await apply_recording_deletions(
+                            database_session,
+                            actor=self_person_ref,
+                            activity=activity_ref,
+                            changes=deletions,
+                            operation_id=outcome_operation_id or "",
+                            fingerprint=deletion_fingerprint,
+                            result=[
+                                {
+                                    "session_ref": str(view.session_ref),
+                                    "timing_material_state_ref": str(
+                                        view.timing_material_state_ref
+                                    ),
+                                    "started_at": view.started_at.isoformat(),
+                                    "ended_at": view.ended_at.isoformat()
+                                    if view.ended_at
+                                    else None,
+                                }
+                                for view in views
+                            ],
+                        )
         except (IntegrityError, DBAPIError) as exc:
             self._raise_known(exc)
             raise SessionPersistenceError("Salvataggio delle registrazioni annullato.") from exc
@@ -837,6 +928,8 @@ class SessionApplication:
                 "Una Sessione già avviata o registrata non può essere segnata non svolta."
             ) from exc
         editor_conflicts = {
+            "activity_lifecycle_stale": "Le registrazioni sono cambiate. Riapri il pannello.",
+            "activity_main_session_has_recorded_children": "Elimina prima le registrazioni delle Sessioni secondarie.",
             "session_editor_stale": "La registrazione è cambiata. Ricarica i dati prima di salvarla.",
             "session_editor_already_recorded": "Questa Sessione è già registrata. Apri la correzione.",
             "session_editor_dependent_actual": (

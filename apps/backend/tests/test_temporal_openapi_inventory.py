@@ -9,7 +9,7 @@ from dante.bootstrap.openapi_export import openapi_document
 _PUBLISHED_OPENAPI = (
     Path(__file__).resolve().parents[3] / "packages/api-client/openapi/dante-v1.openapi.json"
 )
-_CURRENT_ACCEPTED_TEMPORAL_OPERATION_COUNT = 209
+_CURRENT_ACCEPTED_TEMPORAL_OPERATION_COUNT = 211
 
 _HTTP_METHODS = frozenset({"get", "post", "put", "patch", "delete", "options", "head", "trace"})
 
@@ -61,6 +61,10 @@ _PRE_B04_TEMPORAL_OPERATIONS = {
 # here, while _PRE_B04_TEMPORAL_OPERATIONS remains immutable compatibility
 # history so new operations cannot inherit the legacy implicit-ID exception.
 _EXPECTED_TEMPORAL_OPERATIONS = {
+    (
+        "/api/v1/temporal/activities/{activity_ref}/sessions/not-performed",
+        "get",
+    ): "temporal_list_activity_session_not_performed",
     **_PRE_B04_TEMPORAL_OPERATIONS,
     (
         "/api/v1/temporal/activities/{activity_ref}/atomic-edit",

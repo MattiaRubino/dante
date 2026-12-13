@@ -112,6 +112,14 @@ export const ActivityChildrenResponse = /*#__PURE__*/ zod.object({
       state_ref: /*#__PURE__*/ zod.uuid(),
     }),
   ),
+  not_performed: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.array(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.uuid(),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+  ),
   parent_activity_ref: /*#__PURE__*/ zod.uuid(),
   schedules: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod

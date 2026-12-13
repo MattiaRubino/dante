@@ -56,6 +56,7 @@ class ActivitySessionAttemptImpact(BaseModel):
 class ActivitySessionImpactResponse(BaseModel):
     activity_ref: UUID
     fingerprint: str
+    recording_fingerprint: str
     attempts: list[ActivitySessionAttemptImpact]
 
 
@@ -123,6 +124,10 @@ async def get_self_activity_session_impact(
                 .mappings()
                 .all()
             )
+            recording_fingerprint = await session.scalar(
+                text("SELECT dante.get_self_activity_recording_impact_hash(:actor,:activity)"),
+                {"actor": context.self_person_ref, "activity": activity_ref},
+            )
     except SQLAlchemyError as exc:
         raise _unavailable() from exc
     attempts = [ActivitySessionAttemptImpact.model_validate(dict(row)) for row in rows]
@@ -132,7 +137,10 @@ async def get_self_activity_session_impact(
         ).encode("utf-8")
     ).hexdigest()
     return ActivitySessionImpactResponse(
-        activity_ref=activity_ref, fingerprint=digest, attempts=attempts
+        activity_ref=activity_ref,
+        fingerprint=digest,
+        recording_fingerprint=recording_fingerprint,
+        attempts=attempts,
     )
 
 

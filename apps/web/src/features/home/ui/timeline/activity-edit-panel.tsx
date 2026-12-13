@@ -1,3 +1,4 @@
+import type { SessionRecordingDeletions } from '../../../temporal/session-recording-deletions';
 import {
   useCallback,
   useEffect,
@@ -337,14 +338,23 @@ export function ActivityEditPanel({
   } | null>(null);
   const [deletingNotPerformed, setDeletingNotPerformed] = useState<{
     ref: string | null;
-    operationId: string;
+    fingerprint: string;
   } | null>(null);
   const [attemptDeletePending, setAttemptDeletePending] = useState(false);
   const [attemptDeleteError, setAttemptDeleteError] = useState('');
   const [clockNow, setClockNow] = useState(() => Date.now());
-  const [sessionAttempts, setSessionAttempts] = useState<
+  const [stagedDeletions, setStagedDeletions] =
+    useState<SessionRecordingDeletions | null>(null);
+  const [savedSessionAttempts, setSessionAttempts] = useState<
     readonly TemporalSessionView[] | null
   >(null);
+  const sessionAttempts =
+    savedSessionAttempts === null
+      ? null
+      : savedSessionAttempts.filter(
+          (attempt) =>
+            !stagedDeletions?.sessionRefs.includes(attempt.sessionRef),
+        );
   const [sessionAttemptsError, setSessionAttemptsError] = useState('');
   useEffect(() => {
     let active = true;
@@ -387,7 +397,12 @@ export function ActivityEditPanel({
   const mainAttemptDeletionBlocked = (attempt: TemporalSessionView) =>
     !attempt.plannedScheduleRef &&
     (sessionAttempts?.some((row) => row.plannedScheduleRef != null) ||
-      (settings?.notPerformed ?? []).some((ref) => ref !== null));
+      (settings?.notPerformed ?? []).some(
+        (ref) =>
+          ref !== null &&
+          !stagedDeletions?.notPerformed.includes(null) &&
+          !stagedDeletions?.notPerformed.includes(ref),
+      ));
   const childDeletionHint =
     'Elimina prima le registrazioni delle Sessioni secondarie.';
 
@@ -403,7 +418,11 @@ export function ActivityEditPanel({
       .then((impact) => {
         if (
           !attempt.plannedScheduleRef &&
-          impact.attempts.some((row) => row.plannedScheduleRef != null)
+          impact.attempts.some(
+            (row) =>
+              row.plannedScheduleRef != null &&
+              !stagedDeletions?.sessionRefs.includes(row.sessionRef),
+          )
         )
           throw new Error(childDeletionHint);
         if (
@@ -423,33 +442,65 @@ export function ActivityEditPanel({
       .finally(() => setAttemptDeletePending(false));
   };
 
+  const stageDeletion = (
+    fingerprint: string,
+    sessionRef: string | null,
+    outcome?: string | null,
+  ) => {
+    if (
+      stagedDeletions &&
+      stagedDeletions.expectedFingerprint !== fingerprint
+    ) {
+      setAttemptDeleteError(
+        'Le registrazioni sono cambiate. Riapri Modifica prima di eliminare.',
+      );
+      return;
+    }
+    setStagedDeletions({
+      expectedFingerprint: fingerprint,
+      sessionRefs: [
+        ...new Set([
+          ...(stagedDeletions?.sessionRefs ?? []),
+          ...(sessionRef ? [sessionRef] : []),
+        ]),
+      ],
+      notPerformed: [
+        ...new Set([
+          ...(stagedDeletions?.notPerformed ?? []),
+          ...(outcome !== undefined ? [outcome] : []),
+        ]),
+      ],
+    });
+    setPlanOperation(null);
+  };
   const confirmAttemptDeletion = () => {
     if (!deletingAttempt) return;
+    stageDeletion(
+      deletingAttempt.impact.recordingFingerprint ??
+        deletingAttempt.impact.fingerprint,
+      deletingAttempt.attempt.sessionRef,
+    );
+    setDeletingAttempt(null);
+  };
+
+  const requestNotPerformedDeletion = (ref: string | null) => {
     setAttemptDeletePending(true);
     setAttemptDeleteError('');
     void sessionImpactSource
-      .deleteSessionAttempt(
-        profile.activityRef,
-        deletingAttempt.attempt.sessionRef,
-        deletingAttempt.impact.fingerprint,
-      )
-      .then(() => sessionSource.list('activity', profile.activityRef))
-      .then((attempts) => {
-        setSessionAttempts(attempts);
-        setDeletingAttempt(null);
+      .sessionImpact(profile.activityRef)
+      .then((impact) => {
+        setDeletingNotPerformed({
+          ref,
+          fingerprint: impact.recordingFingerprint ?? impact.fingerprint,
+        });
       })
-      .catch((reason: unknown) => {
-        setDeletingAttempt(null);
+      .catch((reason: unknown) =>
         setAttemptDeleteError(
           reason instanceof Error
             ? reason.message
-            : 'Impossibile eliminare la registrazione.',
-        );
-        void sessionSource
-          .list('activity', profile.activityRef)
-          .then(setSessionAttempts)
-          .catch(() => setSessionAttempts(null));
-      })
+            : 'Registrazione non disponibile.',
+        ),
+      )
       .finally(() => setAttemptDeletePending(false));
   };
 
@@ -658,7 +709,11 @@ export function ActivityEditPanel({
     );
   // Completed named attempts are factual history, not a lock on future planning.
   // The generic capture setting still requires deleting every real attempt.
-  const notPerformed = settings?.notPerformed ?? [];
+  const notPerformed = (settings?.notPerformed ?? []).filter(
+    (ref) =>
+      !stagedDeletions?.notPerformed.includes(null) &&
+      !stagedDeletions?.notPerformed.includes(ref),
+  );
   const nonPerformedRecord = (ref: string | null) => (
     <div
       className="timeline-activity-editor__record"
@@ -678,9 +733,7 @@ export function ActivityEditPanel({
           attemptDeletePending ||
           (ref !== null && notPerformed.includes(null))
         }
-        onClick={() =>
-          setDeletingNotPerformed({ ref, operationId: crypto.randomUUID() })
-        }
+        onClick={() => requestNotPerformedDeletion(ref)}
       >
         Elimina registrazione
       </button>
@@ -798,7 +851,8 @@ export function ActivityEditPanel({
     areaDirty ||
     objectiveDirty ||
     nameDirty ||
-    recurrenceSelected;
+    recurrenceSelected ||
+    stagedDeletions !== null;
 
   const loadSettings = useCallback(() => {
     return settingsSource
@@ -1461,6 +1515,12 @@ export function ActivityEditPanel({
           );
           return;
         }
+        if (proposedRecurrence && stagedDeletions) {
+          setError(
+            'Salva le eliminazioni delle registrazioni prima di impostare una nuova ripetizione.',
+          );
+          return;
+        }
         if (recurrenceResume.current && !proposedRecurrence) {
           const accepted = recurrenceResume.current;
           recurrenceResume.current = null;
@@ -1483,6 +1543,7 @@ export function ActivityEditPanel({
             return;
           }
           if (
+            stagedDeletions !== null ||
             planDirty ||
             lockDirty ||
             areaDirty ||
@@ -1552,7 +1613,8 @@ export function ActivityEditPanel({
           !lockDirty &&
           !areaDirty &&
           !objectiveDirty &&
-          !nameDirty
+          !nameDirty &&
+          stagedDeletions === null
         ) {
           onSaved(profile);
           return;
@@ -1595,7 +1657,8 @@ export function ActivityEditPanel({
                 lockDirty ||
                 areaDirty ||
                 objectiveDirty ||
-                nameDirty
+                nameDirty ||
+                stagedDeletions !== null
               )
             ) {
               if (!envelope?.placementStateRef) {
@@ -1673,6 +1736,9 @@ export function ActivityEditPanel({
               profile,
               settings,
               {
+                ...(stagedDeletions
+                  ? { sessionDeletions: stagedDeletions }
+                  : {}),
                 ...(planDirty ? { draft: replanDraft } : {}),
                 ...(objectiveDirty
                   ? { objectives: await prepareObjectiveRows() }
@@ -3007,6 +3073,14 @@ export function ActivityEditPanel({
           </fieldset>
         ) : null}
       </div>
+      {stagedDeletions ? (
+        <p role="status">
+          Eliminazioni da salvare:{' '}
+          {stagedDeletions.sessionRefs.length +
+            stagedDeletions.notPerformed.length}
+          .
+        </p>
+      ) : null}
       <div
         className="timeline-activity-editor__actions dante-temporal-panel-actions"
         inert={confirmingDiscard || objectiveDeletePending || undefined}
@@ -3059,28 +3133,12 @@ export function ActivityEditPanel({
           busy={attemptDeletePending}
           onCancel={() => setDeletingNotPerformed(null)}
           onConfirm={() => {
-            setAttemptDeletePending(true);
-            void sessionImpactSource
-              .reopenSessionOutcome(
-                profile.activityRef,
-                deletingNotPerformed.ref,
-                deletingNotPerformed.operationId,
-              )
-              .then(async () => {
-                const refreshed = await settingsSource.load(
-                  profile.activityRef,
-                );
-                setSettings(refreshed);
-                setDeletingNotPerformed(null);
-              })
-              .catch((reason: unknown) =>
-                setAttemptDeleteError(
-                  reason instanceof Error
-                    ? reason.message
-                    : 'Registrazione non eliminata.',
-                ),
-              )
-              .finally(() => setAttemptDeletePending(false));
+            stageDeletion(
+              deletingNotPerformed.fingerprint,
+              null,
+              deletingNotPerformed.ref,
+            );
+            setDeletingNotPerformed(null);
           }}
         />
       ) : null}

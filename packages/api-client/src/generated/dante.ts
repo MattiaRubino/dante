@@ -245,6 +245,7 @@ import type {
   SessionEditorCommand,
   SessionEndCommand,
   SessionManualCommand,
+  SessionNotPerformedResponse,
   SessionPanelResponse,
   SessionResponse,
   SetExpectedParticipationRequest,
@@ -6135,6 +6136,63 @@ export const temporalRecordManualActivitySession = async (
     status: res.status,
     headers: res.headers,
   } as temporalRecordManualActivitySessionResponse;
+};
+
+export type temporalListActivitySessionNotPerformedResponse200 = {
+  data: SessionNotPerformedResponse[];
+  status: 200;
+};
+
+export type temporalListActivitySessionNotPerformedResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListActivitySessionNotPerformedResponseSuccess =
+  temporalListActivitySessionNotPerformedResponse200 & {
+    headers: Headers;
+  };
+export type temporalListActivitySessionNotPerformedResponseError =
+  temporalListActivitySessionNotPerformedResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListActivitySessionNotPerformedResponse =
+  | temporalListActivitySessionNotPerformedResponseSuccess
+  | temporalListActivitySessionNotPerformedResponseError;
+
+export const getTemporalListActivitySessionNotPerformedUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions/not-performed`;
+};
+
+/**
+ * @summary List Session Not Performed
+ */
+export const temporalListActivitySessionNotPerformed = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListActivitySessionNotPerformedResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListActivitySessionNotPerformedUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListActivitySessionNotPerformedResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListActivitySessionNotPerformedResponse;
 };
 
 export type temporalAttachActivityTagResponse200 = {
