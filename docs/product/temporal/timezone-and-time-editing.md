@@ -18,7 +18,17 @@
   gli stessi segmenti. Ogni segmento ha due frecce da 8 px e una riga di cifre
   da 20 px. Il bordo appartiene al campo esterno. Gli stili generici del
   modulo non devono sovrapporre cifre e frecce. Le [durate degli Obiettivi](../../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
-  condividono la presentazione e includono i secondi.
+  usano lo stesso componente `TimeSegments` e includono i secondi. Il componente
+  gestisce digitazione, incolla, selezione, passaggio al segmento successivo,
+  Invio, Esc e frecce. Nessun gestore globale deve reinterpretare le cifre.
+  Minuti e secondi ammettono solo 00–59. L'orologio ammette 00–23 come ore.
+  Una coppia fuori limite viene respinta subito e ripristina il valore precedente
+  o il campo vuoto. La prima cifra della coppia errata non diventa un risultato.
+  Una sola cifra valida si completa con zero a sinistra all'uscita dal campo.
+  Le frecce effettuano il riporto. L'orologio riparte da 00 dopo 23, mentre
+  una durata può superare 24 e anche 99 ore e si ferma a zero in diminuzione.
+  I vincoli di pianificazione e la validazione delle registrazioni continuano
+  ad applicarsi dopo la validazione delle cifre.
 - **TMP-CLOCK-008 (fonte della verità):** le date/ore nei form sono rappresentazioni locali della programmazione; l'eventuale conversione di fuso nel selettore della **Timeline** non deve mai riscriverle in Create/Edit, né produrre salvataggi impliciti.
 - **TMP-CLOCK-009 (Tutto il giorno):** in Create rapido/avanzato e negli Edit Activity/Event, anche per le serie compatibili, inizio e fine inclusiva sono pulsanti data bordati come i controlli a orario, disposti in due colonne uguali a tutta larghezza. Dopo una creazione singola confermata, la corsia della Timeline mostra subito lo Schedule date-span con identità, colore e date civili restituiti dal server, poi lo riconcilia con la lettura canonica. Nessuna card locale senza Schedule accettato.
 

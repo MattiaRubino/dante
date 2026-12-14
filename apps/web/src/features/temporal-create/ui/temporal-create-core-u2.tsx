@@ -6,13 +6,7 @@ import {
   projectElapsedEndToZone,
   elapsedMinutesBetweenZonedBounds,
 } from '@dante/time';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { createTemporalCreateFields } from '../model/temporal-create-session';
@@ -45,7 +39,7 @@ import { useTemporalCreateU2Draft } from './temporal-create-u2-draft-context';
 import type { TemporalCreateContextOption } from './temporal-create-ui-types';
 
 import './temporal-create-core-u2.css';
-import { TimeSegment, TimeSeparator } from '../../temporal/time-segment';
+import { TimeSegments, clockMinutes } from '../../temporal/time-segment';
 import './temporal-create-time-visual-parity.css';
 
 type Props = Readonly<{
@@ -76,6 +70,7 @@ type TimeControlProps = Readonly<{
   dataPath: string;
   onChange: (value: string) => void;
   allowEmpty?: boolean;
+  clearable?: boolean;
   onCommit?: () => string | undefined;
   helper?: ReactNode;
   invalid?: boolean;
@@ -109,16 +104,6 @@ export const TIME_BANDS: readonly TimeBand[] = Object.freeze([
   Object.freeze({ key: 'night', start: '23:00', end: '06:00' }),
 ]);
 
-function timeToMinute(value: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
-    ? hour * 60 + minute
-    : null;
-}
-
 function minuteToTime(value: number): string {
   const minute = ((value % 1440) + 1440) % 1440;
   return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(
@@ -126,12 +111,8 @@ function minuteToTime(value: number): string {
   ).padStart(2, '0')}`;
 }
 
-function shiftTime(value: string, deltaMinutes: number): string {
-  return minuteToTime((timeToMinute(value) ?? 0) + deltaMinutes);
-}
-
 function nearestQuarter(value: string): string {
-  return minuteToTime(Math.round((timeToMinute(value) ?? 0) / 15) * 15);
+  return minuteToTime(Math.round((clockMinutes(value) ?? 0) / 15) * 15);
 }
 
 function weekdayForDate(date: string): TemporalCreateWeekday {
@@ -182,24 +163,22 @@ export function TimeControl({
   helper,
   invalid = false,
   allowEmpty = false,
+  clearable = false,
   onCommit,
   zoneId,
 }: TimeControlProps) {
-  const parsedValue = timeToMinute(value);
+  const parsedValue = clockMinutes(value);
   const normalizedValue =
     parsedValue === null
       ? allowEmpty
         ? ''
         : '00:00'
       : minuteToTime(parsedValue);
-  const [hourDraft, setHourDraft] = useState(normalizedValue.slice(0, 2));
-  const [minuteDraft, setMinuteDraft] = useState(normalizedValue.slice(3, 5));
   const [committedValue, setCommittedValue] = useState(normalizedValue);
   const [previousValue, setPreviousValue] = useState(value);
   const [pickerOpen, setPickerOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
-  const minuteRef = useRef<HTMLInputElement | null>(null);
   const lastValidRef = useRef(normalizedValue);
 
   // A controlled value may change externally (date/reseed/Inspector edit).
@@ -210,13 +189,11 @@ export function TimeControl({
     setPreviousValue(value);
     if (parsedValue !== null || allowEmpty) {
       setCommittedValue(normalizedValue);
-      setHourDraft(normalizedValue.slice(0, 2));
-      setMinuteDraft(normalizedValue.slice(3, 5));
     }
   }
 
   useEffect(() => {
-    const parsed = timeToMinute(value);
+    const parsed = clockMinutes(value);
     if (parsed !== null) lastValidRef.current = minuteToTime(parsed);
     else if (allowEmpty) lastValidRef.current = '';
   }, [value, allowEmpty]);
@@ -266,14 +243,7 @@ export function TimeControl({
   const syncDraft = (next: string) => {
     lastValidRef.current = next;
     setCommittedValue(next);
-    setHourDraft(next.slice(0, 2));
-    setMinuteDraft(next.slice(3, 5));
     onChange(next);
-  };
-
-  const restore = () => {
-    setHourDraft(lastValidRef.current.slice(0, 2));
-    setMinuteDraft(lastValidRef.current.slice(3, 5));
   };
 
   const confirmClock = () => {
@@ -283,44 +253,11 @@ export function TimeControl({
     // segmented draft even when the controlled prop returns to its old value.
     lastValidRef.current = normalized;
     setCommittedValue(normalized);
-    setHourDraft(normalized.slice(0, 2));
-    setMinuteDraft(normalized.slice(3, 5));
   };
 
   const commitSelection = (next: string) => {
     syncDraft(next);
     confirmClock();
-  };
-
-  const commitParts = (hourValue: string, minuteValue: string) => {
-    // Preserve incomplete segmented input in a new blank factual row.
-    if (allowEmpty && (!hourValue || !minuteValue)) return false;
-    if (!/^\d{1,2}$/.test(hourValue) || !/^\d{1,2}$/.test(minuteValue)) {
-      restore();
-      return false;
-    }
-    const hour = Number(hourValue);
-    const minute = Number(minuteValue);
-    if (hour > 23 || minute > 59) {
-      restore();
-      return false;
-    }
-    syncDraft(
-      `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
-    );
-    return true;
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      commitParts(hourDraft, minuteDraft);
-      event.currentTarget.blur();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      restore();
-      event.currentTarget.blur();
-    }
   };
 
   return (
@@ -349,88 +286,20 @@ export function TimeControl({
         aria-hidden="true"
         value={committedValue}
         onChange={(event) => {
-          const parsed = timeToMinute(event.currentTarget.value);
+          const parsed = clockMinutes(event.currentTarget.value);
           if (parsed !== null) syncDraft(minuteToTime(parsed));
         }}
       />
       <div className="temporal-create-time-control__field">
-        <div className="temporal-create-inline-time-editor">
-          <TimeSegment
-            label={label}
-            unit="ora"
-            onStep={(direction) =>
-              commitSelection(shiftTime(lastValidRef.current, direction * 60))
-            }
-          >
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              aria-label={`${label}: ore`}
-              value={hourDraft}
-              placeholder={allowEmpty ? '--' : undefined}
-              onFocus={(event) => {
-                setPickerOpen(false);
-                event.currentTarget.select();
-              }}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                if (!/^\d{0,2}$/.test(next)) return;
-                setHourDraft(next);
-                if (next.length === 2 && Number(next) <= 23) {
-                  commitParts(next, minuteDraft);
-                  const hourInput = event.currentTarget;
-                  if (!onCommit || document.activeElement === hourInput) {
-                    queueMicrotask(() => {
-                      if (onCommit && document.activeElement !== hourInput)
-                        return;
-                      minuteRef.current?.focus();
-                      minuteRef.current?.select();
-                    });
-                  }
-                }
-              }}
-              onBlur={() => commitParts(hourDraft, minuteDraft)}
-              onKeyDown={handleKeyDown}
-              autoComplete="off"
-              spellCheck="false"
-            />
-          </TimeSegment>
-          <TimeSeparator />
-          <TimeSegment
-            label={label}
-            unit="1 minuto"
-            onStep={(direction) =>
-              commitSelection(shiftTime(lastValidRef.current, direction))
-            }
-          >
-            <input
-              ref={minuteRef}
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              aria-label={`${label}: minuti`}
-              value={minuteDraft}
-              placeholder={allowEmpty ? '--' : undefined}
-              onFocus={(event) => {
-                setPickerOpen(false);
-                event.currentTarget.select();
-              }}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                if (!/^\d{0,2}$/.test(next)) return;
-                setMinuteDraft(next);
-                if (next.length === 2 && Number(next) <= 59) {
-                  commitParts(hourDraft, next);
-                }
-              }}
-              onBlur={() => commitParts(hourDraft, minuteDraft)}
-              onKeyDown={handleKeyDown}
-              autoComplete="off"
-              spellCheck="false"
-            />
-          </TimeSegment>
-        </div>
+        <TimeSegments
+          mode="clock"
+          clearable={clearable}
+          value={committedValue}
+          label={label}
+          onFocus={() => setPickerOpen(false)}
+          onChange={syncDraft}
+          onCommit={confirmClock}
+        />
         <button
           className="temporal-create-clock-trigger"
           type="button"
@@ -913,8 +782,8 @@ export function TemporalCreateCoreFieldsU2({
 
   const applyTimeBand = (band: TimeBand) => {
     setInvalidEnd(null);
-    const startMinute = timeToMinute(band.start) ?? 0;
-    const endMinute = timeToMinute(band.end) ?? 0;
+    const startMinute = clockMinutes(band.start) ?? 0;
+    const endMinute = clockMinutes(band.end) ?? 0;
     const endDate =
       endMinute <= startMinute
         ? Temporal.PlainDate.from(fields.date).add({ days: 1 }).toString()

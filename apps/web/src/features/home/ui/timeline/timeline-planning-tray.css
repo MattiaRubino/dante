@@ -255,7 +255,9 @@
   outline: none;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-tray__search input:focus-visible {
+.timeline-draft-vault__anchor
+  .timeline-planning-tray__search
+  input:focus-visible {
   border-color: #84baff;
   box-shadow: 0 0 0 2px rgba(132, 186, 255, 0.32);
 }
@@ -271,7 +273,8 @@
   width: 8px;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-tray__body::-webkit-scrollbar-thumb {
+.timeline-draft-vault__anchor
+  .timeline-planning-tray__body::-webkit-scrollbar-thumb {
   border-radius: 8px;
   background: #566a76;
 }
@@ -300,7 +303,9 @@
   margin-bottom: 0;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-planning-card__main {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__main {
   display: block;
   padding: 0;
   cursor: default;
@@ -308,16 +313,22 @@
   user-select: text;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-event-card__top {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__top {
   padding: 0;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-event-card__heading {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__heading {
   padding-bottom: 3px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.11);
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-event-card__title {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__title {
   width: 100%;
   font-size: 15px;
   font-weight: 700;
@@ -325,13 +336,18 @@
   cursor: default;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-event-card__title .temporal-kind-marker {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__title
+  .temporal-kind-marker {
   width: 1em;
   height: 1em;
   font-size: 1em;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-event-card__time {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__time {
   margin-top: 0;
   padding: 3px 0;
   color: var(--dante-semantic-color-home-text-secondary, #b2bdc1);
@@ -340,12 +356,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-planning-card__actions {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions {
   gap: 7px;
   padding: 0 2px;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-planning-card__actions button {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button {
   min-width: 0;
   height: 36px;
   padding: 0 12px;
@@ -356,17 +377,26 @@
   font-weight: 650;
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-planning-card__actions button:first-child {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button:first-child {
   border-color: rgba(234, 92, 18, 0.5);
   background: rgba(234, 92, 18, 0.18);
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-planning-card__actions button:hover:not(:disabled) {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button:hover:not(:disabled) {
   border-color: var(--dante-timeline-accent, #ea5c12);
   background: rgba(234, 92, 18, 0.26);
 }
 
-.timeline-draft-vault__anchor .timeline-planning-card--draft .timeline-planning-card__actions button:disabled {
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -567,7 +597,7 @@
 
 .timeline-planning-quick-place {
   display: grid;
-  grid-template-columns: 1fr 0.72fr;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 0.85fr);
   gap: 8px;
 }
 
@@ -593,6 +623,7 @@
   font-size: 8px;
 }
 
+.timeline-planning-quick-place__clock,
 .timeline-planning-quick-place label {
   display: grid;
   gap: 4px;
@@ -600,7 +631,7 @@
   font-size: 7.5px;
 }
 
-.timeline-planning-quick-place input {
+.timeline-planning-quick-place > label > input {
   width: 100%;
   min-width: 0;
   height: 32px;

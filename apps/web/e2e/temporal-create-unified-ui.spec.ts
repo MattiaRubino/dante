@@ -1365,9 +1365,20 @@ test('Advanced Activity and Event headings, Objectives and native menus share on
     const hours = duration.getByRole('textbox', { name: 'Target: ore' });
     const minutes = duration.getByRole('textbox', { name: 'Target: minuti' });
     const seconds = duration.getByRole('textbox', { name: 'Target: secondi' });
+    await seconds.fill('99');
+    await expect(seconds).toHaveValue('');
     await hours.fill('26');
     await minutes.fill('29');
     await seconds.fill('59');
+    await minutes.fill('60');
+    await expect(minutes).toHaveValue('29');
+    await seconds.click();
+    await seconds.pressSequentially('99');
+    await expect(seconds).toHaveValue('59');
+    await seconds.pressSequentially('58');
+    await expect(seconds).toHaveValue('58');
+    await seconds.press('ArrowUp');
+    await expect(seconds).toHaveValue('59');
     await duration
       .getByRole('button', { name: 'Target: aumenta 1 secondo' })
       .click();

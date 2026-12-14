@@ -116,7 +116,9 @@ describe('Temporal Create U1 top controls', () => {
       within(menu).getByRole('option', { name: 'Ricorda · 15 min prima' }),
     );
     expect(onChange).toHaveBeenLastCalledWith(15);
-    rendered.rerender(<TemporalReminderControl value={15} onChange={onChange} />);
+    rendered.rerender(
+      <TemporalReminderControl value={15} onChange={onChange} />,
+    );
     fireEvent.keyDown(trigger, { key: 'ArrowUp' });
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(trigger, { key: 'Enter' });
@@ -143,60 +145,104 @@ describe('Temporal Create U1 top controls', () => {
         fireEvent.click(screen.getByRole('radio', { name: 'Evento' }));
       }
       if (surface === 'Advanced') {
-        fireEvent.click(screen.getByRole('button', { name: /Opzioni avanzate/ }));
+        fireEvent.click(
+          screen.getByRole('button', { name: /Opzioni avanzate/ }),
+        );
       }
-      fireEvent.click(screen.getByRole('button', { name: 'Inizio: scegli orario' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Inizio: scegli orario' }),
+      );
       const clock = screen.getByRole('dialog', { name: 'Inizio' });
-      expect(within(clock).queryByRole('button', { name: /Fuso orario/ })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Inizio: scegli orario' }));
-      expect(screen.getAllByRole('button', { name: /^Fuso orario:/ })).toHaveLength(1);
+      expect(
+        within(clock).queryByRole('button', { name: /Fuso orario/ }),
+      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Inizio: scegli orario' }),
+      );
+      expect(
+        screen.getAllByRole('button', { name: /^Fuso orario:/ }),
+      ).toHaveLength(1);
 
       fireEvent.click(screen.getByRole('button', { name: /^Fuso orario:/ }));
       const panel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
       expect(panel.hasAttribute('data-temporal-create-portal')).toBe(true);
-      expect(within(panel).getByRole('checkbox', {
-        name: 'Utilizza fusi orari diversi per inizio e fine',
-      })).toHaveProperty('checked', false);
+      expect(
+        within(panel).getByRole('checkbox', {
+          name: 'Utilizza fusi orari diversi per inizio e fine',
+        }),
+      ).toHaveProperty('checked', false);
       fireEvent.click(within(panel).getByRole('button', { name: /GMT/ }));
-      fireEvent.change(within(panel).getByRole('searchbox', { name: 'Cerca fuso orario' }), {
-        target: { value: 'Europe/Rome' },
-      });
-      fireEvent.click(within(panel).getByRole('option', { name: /Europe\/Rome/ }));
+      fireEvent.change(
+        within(panel).getByRole('searchbox', { name: 'Cerca fuso orario' }),
+        {
+          target: { value: 'Europe/Rome' },
+        },
+      );
+      fireEvent.click(
+        within(panel).getByRole('option', { name: /Europe\/Rome/ }),
+      );
       fireEvent.click(within(panel).getByRole('button', { name: 'OK' }));
-      expect(screen.queryByRole('dialog', { name: 'Imposta fuso orario' })).toBeNull();
+      expect(
+        screen.queryByRole('dialog', { name: 'Imposta fuso orario' }),
+      ).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: /^Fuso orario:/ }));
-      const customPanel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-      fireEvent.click(within(customPanel).getByRole('checkbox', {
-        name: 'Utilizza fusi orari diversi per inizio e fine',
-      }));
-      const endPicker = within(customPanel).getByText('Fuso orario di fine')
+      const customPanel = screen.getByRole('dialog', {
+        name: 'Imposta fuso orario',
+      });
+      fireEvent.click(
+        within(customPanel).getByRole('checkbox', {
+          name: 'Utilizza fusi orari diversi per inizio e fine',
+        }),
+      );
+      const endPicker = within(customPanel)
+        .getByText('Fuso orario di fine')
         .closest('.temporal-zone-dialog__picker');
-      if (!endPicker) throw new Error('Expected the shared end timezone field.');
+      if (!endPicker)
+        throw new Error('Expected the shared end timezone field.');
       fireEvent.click(within(endPicker as HTMLElement).getByRole('button'));
-      fireEvent.change(within(endPicker as HTMLElement).getByRole('searchbox', {
-        name: 'Cerca fuso orario',
-      }), { target: { value: 'Asia/Tokyo' } });
-      fireEvent.click(within(endPicker as HTMLElement).getByRole('option', {
-        name: /Asia\/Tokyo/,
-      }));
+      fireEvent.change(
+        within(endPicker as HTMLElement).getByRole('searchbox', {
+          name: 'Cerca fuso orario',
+        }),
+        { target: { value: 'Asia/Tokyo' } },
+      );
+      fireEvent.click(
+        within(endPicker as HTMLElement).getByRole('option', {
+          name: /Asia\/Tokyo/,
+        }),
+      );
       fireEvent.click(within(customPanel).getByRole('button', { name: 'OK' }));
 
-      expect(screen.getByRole('button', {
-        name: 'Fuso orario: Personalizzato',
-      })).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', {
-        name: 'Fuso orario: Personalizzato',
-      }));
-      const reopened = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-      expect(within(reopened).getByRole('checkbox', {
-        name: 'Utilizza fusi orari diversi per inizio e fine',
-      })).toHaveProperty('checked', true);
-      expect(within(reopened).getByText(/GMT\+09:00.*Asia\/Tokyo/)).toBeTruthy();
-      fireEvent.click(within(reopened).getByRole('button', { name: 'Annulla' }));
-      expect(screen.getByRole('button', {
-        name: 'Fuso orario: Personalizzato',
-      })).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Fuso orario: Personalizzato',
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Fuso orario: Personalizzato',
+        }),
+      );
+      const reopened = screen.getByRole('dialog', {
+        name: 'Imposta fuso orario',
+      });
+      expect(
+        within(reopened).getByRole('checkbox', {
+          name: 'Utilizza fusi orari diversi per inizio e fine',
+        }),
+      ).toHaveProperty('checked', true);
+      expect(
+        within(reopened).getByText(/GMT\+09:00.*Asia\/Tokyo/),
+      ).toBeTruthy();
+      fireEvent.click(
+        within(reopened).getByRole('button', { name: 'Annulla' }),
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Fuso orario: Personalizzato',
+        }),
+      ).toBeTruthy();
     },
   );
 
@@ -276,9 +322,7 @@ describe('Temporal Create U1 top controls', () => {
         '12:59',
       ]);
       expect(
-        within(screen.getByRole('group', { name: 'Fine' })).getByText(
-          '3 h',
-        ),
+        within(screen.getByRole('group', { name: 'Fine' })).getByText('3 h'),
       ).toBeTruthy();
 
       fireEvent.click(
@@ -289,9 +333,7 @@ describe('Temporal Create U1 top controls', () => {
         '11:59',
       ]);
       expect(
-        within(screen.getByRole('group', { name: 'Fine' })).getByText(
-          '2 h',
-        ),
+        within(screen.getByRole('group', { name: 'Fine' })).getByText('2 h'),
       ).toBeTruthy();
 
       setClock('Inizio', '08:30');
@@ -300,9 +342,7 @@ describe('Temporal Create U1 top controls', () => {
         '10:30',
       ]);
       expect(
-        within(screen.getByRole('group', { name: 'Fine' })).getByText(
-          '2 h',
-        ),
+        within(screen.getByRole('group', { name: 'Fine' })).getByText('2 h'),
       ).toBeTruthy();
     },
   );
@@ -341,10 +381,15 @@ describe('Temporal Create U1 top controls', () => {
       const picker = screen.getByRole('dialog', { name: 'Fine' });
       const custom = within(picker).getByRole('button', { name: '10:31' });
       expect(custom.classList.contains('is-selected')).toBe(true);
-      const orderedTimes = Array.from(picker.querySelectorAll<HTMLElement>('[data-time-value]'))
-        .map((option) => option.dataset.timeValue);
-      expect(orderedTimes.indexOf('10:31')).toBe(orderedTimes.indexOf('10:30') + 1);
-      expect(orderedTimes.indexOf('10:45')).toBe(orderedTimes.indexOf('10:31') + 1);
+      const orderedTimes = Array.from(
+        picker.querySelectorAll<HTMLElement>('[data-time-value]'),
+      ).map((option) => option.dataset.timeValue);
+      expect(orderedTimes.indexOf('10:31')).toBe(
+        orderedTimes.indexOf('10:30') + 1,
+      );
+      expect(orderedTimes.indexOf('10:45')).toBe(
+        orderedTimes.indexOf('10:31') + 1,
+      );
       expect(
         within(picker)
           .getByRole('button', { name: '10:30' })
@@ -487,19 +532,31 @@ describe('Temporal Create U1 top controls', () => {
     expect(endRaw.value).not.toBe(endBefore);
 
     const validHour = hour.value;
+    const committed = startRaw.value;
+    fireEvent.change(hour, { target: { value: '24' } });
+    expect(hour.value).toBe(validHour);
     fireEvent.change(hour, { target: { value: 'ab' } });
     expect(hour.value).toBe(validHour);
 
     fireEvent.change(hour, { target: { value: '99' } });
-    expect(hour.value).toBe('99');
+    expect(hour.value).toBe(validHour);
     fireEvent.blur(hour);
     expect(hour.value).toBe(validHour);
 
     const validMinute = minute.value;
     fireEvent.change(minute, { target: { value: '99' } });
-    expect(minute.value).toBe('99');
+    expect(minute.value).toBe(validMinute);
     fireEvent.blur(minute);
     expect(minute.value).toBe(validMinute);
+    fireEvent.change(minute, { target: { value: '60' } });
+    expect(minute.value).toBe(validMinute);
+    expect(startRaw.value).toBe(committed);
+    fireEvent.paste(minute, { clipboardData: { getData: () => '23:60' } });
+    expect(startRaw.value).toBe(committed);
+    fireEvent.paste(minute, { clipboardData: { getData: () => '23:59' } });
+    expect(startRaw.value).toBe('23:59');
+    fireEvent.keyDown(minute, { key: 'ArrowUp' });
+    expect(startRaw.value).toBe('00:00');
   });
 
   it('keeps Quick clocks focused and offers day bands in Advanced', () => {
@@ -535,9 +592,13 @@ describe('Temporal Create U1 top controls', () => {
 
     const zoneTrigger = screen.getByRole('button', { name: /Fuso orario:/ });
     fireEvent.click(zoneTrigger);
-    const localDialog = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
+    const localDialog = screen.getByRole('dialog', {
+      name: 'Imposta fuso orario',
+    });
     fireEvent.click(within(localDialog).getByRole('button', { name: /GMT/ }));
-    fireEvent.click(within(localDialog).getByRole('option', { name: /Ora locale/ }));
+    fireEvent.click(
+      within(localDialog).getByRole('option', { name: /Ora locale/ }),
+    );
     fireEvent.click(within(localDialog).getByRole('button', { name: 'OK' }));
     expect(
       domElement(
@@ -547,7 +608,9 @@ describe('Temporal Create U1 top controls', () => {
     ).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: /Fuso orario:/ }));
-    const zoneDialog = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
+    const zoneDialog = screen.getByRole('dialog', {
+      name: 'Imposta fuso orario',
+    });
     fireEvent.click(within(zoneDialog).getByRole('button', { name: /GMT/ }));
     fireEvent.change(
       within(zoneDialog).getByRole('searchbox', { name: 'Cerca fuso orario' }),
@@ -659,7 +722,9 @@ describe('Temporal Create U1 top controls', () => {
     expect(zone.textContent).not.toContain('Fuso orario');
     expect(within(timing).queryByText('Intervallo 1')).toBeNull();
     const primaryGrid = timing.querySelector('.temporal-create-u2-when');
-    expect(primaryGrid?.classList.contains('temporal-schedule-time-grid')).toBe(true);
+    expect(primaryGrid?.classList.contains('temporal-schedule-time-grid')).toBe(
+      true,
+    );
     expect(primaryGrid?.classList.contains('has-remove-track')).toBe(false);
     const areaSection = within(advancedComposer!).getByRole('region', {
       name: 'Area',
@@ -680,10 +745,16 @@ describe('Temporal Create U1 top controls', () => {
       within(eventTiming).getByRole('button', { name: /Fuso orario:/ }),
     ).toBeTruthy();
     expect(within(eventTiming).queryByText('Intervallo 1')).toBeNull();
-    expect(eventTiming.querySelector('.temporal-create-u2-when')?.classList
-      .contains('temporal-schedule-time-grid')).toBe(true);
-    expect(eventTiming.querySelector('.temporal-create-u2-when')?.classList
-      .contains('has-remove-track')).toBe(false);
+    expect(
+      eventTiming
+        .querySelector('.temporal-create-u2-when')
+        ?.classList.contains('temporal-schedule-time-grid'),
+    ).toBe(true);
+    expect(
+      eventTiming
+        .querySelector('.temporal-create-u2-when')
+        ?.classList.contains('has-remove-track'),
+    ).toBe(false);
     const eventAreaSection = within(advancedComposer!).getByRole('region', {
       name: 'Area',
     });
@@ -702,7 +773,8 @@ describe('Temporal Create U1 top controls', () => {
     const resetActivityTiming = advancedComposer?.querySelector<HTMLElement>(
       '.temporal-create-timing-section.is-activity',
     );
-    if (!resetActivityTiming) throw new Error('Expected fresh Activity timing.');
+    if (!resetActivityTiming)
+      throw new Error('Expected fresh Activity timing.');
     fireEvent.click(
       within(resetActivityTiming).getByRole('button', {
         name: /Aggiungi intervallo/,
@@ -710,10 +782,16 @@ describe('Temporal Create U1 top controls', () => {
     );
     expect(within(resetActivityTiming).getByText('Intervallo 1')).toBeTruthy();
     expect(within(resetActivityTiming).getByText('Intervallo 2')).toBeTruthy();
-    expect(resetActivityTiming.querySelector('.temporal-create-u2-when')?.classList
-      .contains('has-remove-track')).toBe(true);
-    expect(resetActivityTiming.querySelector('.temporal-create-activity-interval__fields')
-      ?.classList.contains('has-remove-track')).toBe(true);
+    expect(
+      resetActivityTiming
+        .querySelector('.temporal-create-u2-when')
+        ?.classList.contains('has-remove-track'),
+    ).toBe(true);
+    expect(
+      resetActivityTiming
+        .querySelector('.temporal-create-activity-interval__fields')
+        ?.classList.contains('has-remove-track'),
+    ).toBe(true);
 
     // Reminder remains one primary Create control, not a second Advanced copy.
     expect(screen.getAllByLabelText('Ricorda')).toHaveLength(1);
@@ -755,23 +833,38 @@ describe('Temporal Create U1 top controls', () => {
     );
     if (!timing) throw new Error('Expected Advanced Activity timing.');
 
-    fireEvent.click(within(timing).getByRole('button', { name: /^Fuso orario:/ }));
-    const baseZonePanel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
+    fireEvent.click(
+      within(timing).getByRole('button', { name: /^Fuso orario:/ }),
+    );
+    const baseZonePanel = screen.getByRole('dialog', {
+      name: 'Imposta fuso orario',
+    });
     fireEvent.click(within(baseZonePanel).getByRole('button', { name: /GMT/ }));
     fireEvent.change(
-      within(baseZonePanel).getByRole('searchbox', { name: 'Cerca fuso orario' }),
+      within(baseZonePanel).getByRole('searchbox', {
+        name: 'Cerca fuso orario',
+      }),
       { target: { value: 'Europe/Rome' } },
     );
-    fireEvent.click(within(baseZonePanel).getByRole('option', { name: /Europe\/Rome/ }));
+    fireEvent.click(
+      within(baseZonePanel).getByRole('option', { name: /Europe\/Rome/ }),
+    );
     fireEvent.click(within(baseZonePanel).getByRole('button', { name: 'OK' }));
     const originalEnd = clockValues().end.value;
 
-    fireEvent.click(within(timing).getByRole('button', { name: /^Fuso orario:/ }));
-    const distinctPanel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-    fireEvent.click(within(distinctPanel).getByRole('checkbox', {
-      name: 'Utilizza fusi orari diversi per inizio e fine',
-    }));
-    const endPicker = within(distinctPanel).getByText('Fuso orario di fine')
+    fireEvent.click(
+      within(timing).getByRole('button', { name: /^Fuso orario:/ }),
+    );
+    const distinctPanel = screen.getByRole('dialog', {
+      name: 'Imposta fuso orario',
+    });
+    fireEvent.click(
+      within(distinctPanel).getByRole('checkbox', {
+        name: 'Utilizza fusi orari diversi per inizio e fine',
+      }),
+    );
+    const endPicker = within(distinctPanel)
+      .getByText('Fuso orario di fine')
       .closest('.temporal-zone-dialog__picker');
     if (!endPicker) throw new Error('Expected end timezone field.');
     fireEvent.click(within(endPicker as HTMLElement).getByRole('button'));
@@ -781,34 +874,50 @@ describe('Temporal Create U1 top controls', () => {
       }),
       { target: { value: 'Asia/Tokyo' } },
     );
-    fireEvent.click(within(endPicker as HTMLElement).getByRole('option', {
-      name: /Asia\/Tokyo/,
-    }));
+    fireEvent.click(
+      within(endPicker as HTMLElement).getByRole('option', {
+        name: /Asia\/Tokyo/,
+      }),
+    );
     fireEvent.click(within(distinctPanel).getByRole('button', { name: 'OK' }));
-    expect(within(timing).getByRole('button', {
-      name: 'Fuso orario: Personalizzato',
-    })).toBeTruthy();
+    expect(
+      within(timing).getByRole('button', {
+        name: 'Fuso orario: Personalizzato',
+      }),
+    ).toBeTruthy();
 
-    const add = within(timing).getByRole('button', { name: /Aggiungi intervallo/ });
+    const add = within(timing).getByRole('button', {
+      name: /Aggiungi intervallo/,
+    });
     expect(add).toHaveProperty('disabled', false);
     fireEvent.click(add);
 
-    expect(within(timing).getByRole('button', {
-      name: 'Fuso orario: Europe/Rome',
-    })).toBeTruthy();
+    expect(
+      within(timing).getByRole('button', {
+        name: 'Fuso orario: Europe/Rome',
+      }),
+    ).toBeTruthy();
     expect(clockValues().end.value).toBe(originalEnd);
     expect(within(timing).getByText('Intervallo 1')).toBeTruthy();
     expect(within(timing).getByText('Intervallo 2')).toBeTruthy();
-    expect(within(timing).getByRole('button', {
-      name: 'Rimuovi intervallo 2',
-    })).toBeTruthy();
+    expect(
+      within(timing).getByRole('button', {
+        name: 'Rimuovi intervallo 2',
+      }),
+    ).toBeTruthy();
 
-    fireEvent.click(within(timing).getByRole('button', {
-      name: 'Fuso orario: Europe/Rome',
-    }));
-    const singlePanel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-    expect(within(singlePanel).queryByRole('checkbox', {
-      name: 'Utilizza fusi orari diversi per inizio e fine',
-    })).toBeNull();
+    fireEvent.click(
+      within(timing).getByRole('button', {
+        name: 'Fuso orario: Europe/Rome',
+      }),
+    );
+    const singlePanel = screen.getByRole('dialog', {
+      name: 'Imposta fuso orario',
+    });
+    expect(
+      within(singlePanel).queryByRole('checkbox', {
+        name: 'Utilizza fusi orari diversi per inizio e fine',
+      }),
+    ).toBeNull();
   });
 });

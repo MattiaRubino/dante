@@ -496,6 +496,15 @@ describe('Activity Session recording editor', () => {
     const previousClock = within(group)
       .getByRole('group', { name: 'Intervallo 1 · Fine' })
       .querySelector<HTMLInputElement>('.temporal-create-time-raw-input')!;
+    const savedClock = previousClock.value;
+    fireEvent.change(firstEnd, { target: { value: '99' } });
+    expect(firstEnd).toHaveProperty('value', savedClock.slice(3));
+    expect(previousClock.value).toBe(savedClock);
+    const blankEnd = within(group).getByRole('textbox', {
+      name: 'Intervallo 2 · Fine: minuti',
+    });
+    fireEvent.change(blankEnd, { target: { value: '60' } });
+    expect(blankEnd).toHaveProperty('value', '');
     const expectedStart = Temporal.PlainTime.from(previousClock.value)
       .add({ minutes: 1 })
       .toString({ smallestUnit: 'minute' });

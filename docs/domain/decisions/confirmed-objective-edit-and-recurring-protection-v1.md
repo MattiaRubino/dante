@@ -44,7 +44,9 @@ distinte.
 
 In Crea, Modifica, Inspector e Rettifica le durate usano il controllo a
 segmenti degli [orari](../../product/temporal/timezone-and-time-editing.md)
-con ore, minuti e secondi. Vale anche per Target, Min e Max delle misure
+con ore, minuti e secondi. La regola TMP-CLOCK-007 si applica anche
+a digitazione e incolla. Il rifiuto di 60 o 99 nei minuti o secondi conserva
+il valore precedente, anche quando è assente. Vale per Target, Min e Max delle misure
 temporali di Sessione. Le frecce aggiungono o sottraggono l'unità indicata,
 con riporto fra i segmenti e limite inferiore zero. Un campo interamente
 vuoto resta senza dato. La durata può superare 24 ore e si salva in secondi.

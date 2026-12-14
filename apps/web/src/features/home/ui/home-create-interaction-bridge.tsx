@@ -127,74 +127,12 @@ function reseedOpenCreate(section: HTMLElement, clientY: number): void {
   apply();
 }
 
-function timeSegmentInput(target: EventTarget | null): HTMLInputElement | null {
-  if (!(target instanceof HTMLInputElement)) {
-    return null;
-  }
-  if (!target.closest('[data-temporal-create="composer"]')) {
-    return null;
-  }
-  if (!target.closest('.temporal-create-time-segment')) {
-    return null;
-  }
-  return target;
-}
-
 function ensureCreateDatesRequired(composer: HTMLElement): void {
   for (const input of composer.querySelectorAll<HTMLInputElement>(
     'input[type="date"]',
   )) {
     input.required = true;
   }
-}
-
-function closeOpenTimePicker(input: HTMLInputElement): void {
-  const control = input.closest('.temporal-create-time-control');
-  const trigger = control?.querySelector<HTMLButtonElement>(
-    '.temporal-create-clock-trigger[aria-expanded="true"]',
-  );
-  trigger?.click();
-}
-
-function selectTimeSegment(target: EventTarget | null): void {
-  const input = timeSegmentInput(target);
-  if (!input) {
-    return;
-  }
-
-  closeOpenTimePicker(input);
-  queueMicrotask(() => {
-    if (input.isConnected) {
-      input.select();
-    }
-  });
-}
-
-function advanceHourToMinutes(target: EventTarget | null): void {
-  const input = timeSegmentInput(target);
-  if (!input || !input.getAttribute('aria-label')?.endsWith(': ore')) {
-    return;
-  }
-  if (!/^\d{2}$/.test(input.value) || Number(input.value) > 23) {
-    return;
-  }
-
-  const editor = input.closest('.temporal-create-inline-time-editor');
-  const segments = editor?.querySelectorAll<HTMLInputElement>(
-    '.temporal-create-time-segment input',
-  );
-  const minuteInput = segments?.[1];
-  if (!minuteInput) {
-    return;
-  }
-
-  queueMicrotask(() => {
-    if (!minuteInput.isConnected) {
-      return;
-    }
-    minuteInput.focus({ preventScroll: true });
-    minuteInput.select();
-  });
 }
 
 export function HomeCreateInteractionBridge() {
@@ -277,34 +215,19 @@ export function HomeCreateInteractionBridge() {
       event.stopImmediatePropagation();
     };
 
-    const onTimeSegmentFocus = (event: FocusEvent) => {
+    const onCreateFocus = () => {
       const composer = document.querySelector<HTMLElement>(
         '[data-temporal-create="composer"]',
       );
-      if (composer) {
-        ensureCreateDatesRequired(composer);
-      }
-      selectTimeSegment(event.target);
-    };
-
-    const onTimeSegmentClick = (event: MouseEvent) => {
-      selectTimeSegment(event.target);
-    };
-
-    const onTimeSegmentInput = (event: Event) => {
-      advanceHourToMinutes(event.target);
+      if (composer) ensureCreateDatesRequired(composer);
     };
 
     document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('focusin', onTimeSegmentFocus, true);
-    document.addEventListener('click', onTimeSegmentClick, true);
-    document.addEventListener('input', onTimeSegmentInput);
+    document.addEventListener('focusin', onCreateFocus, true);
     window.addEventListener('dblclick', onDoubleClick, true);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('focusin', onTimeSegmentFocus, true);
-      document.removeEventListener('click', onTimeSegmentClick, true);
-      document.removeEventListener('input', onTimeSegmentInput);
+      document.removeEventListener('focusin', onCreateFocus, true);
       window.removeEventListener('dblclick', onDoubleClick, true);
     };
   }, []);

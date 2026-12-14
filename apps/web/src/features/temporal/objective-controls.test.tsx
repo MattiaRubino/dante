@@ -378,13 +378,23 @@ it('keeps hours above 24 and stages integral seconds only on valid input', async
     name: 'Durata per Studio: secondi',
   });
   expect(screen.getByText('Obiettivo ≥ 25:00:00')).toBeTruthy();
+  for (const field of [minutes, seconds]) {
+    for (const digits of ['60', '99', '1e', '-5']) {
+      fireEvent.change(field, { target: { value: digits } });
+      expect(field).toHaveProperty('value', '');
+    }
+    fireEvent.blur(field);
+  }
+  fireEvent.paste(seconds, { clipboardData: { getData: () => '25:01:99' } });
+  expect(seconds).toHaveProperty('value', '');
+  expect(source.stageObjectiveInput).not.toHaveBeenCalled();
   fireEvent.change(hours, { target: { value: '24' } });
   fireEvent.blur(hours, { relatedTarget: minutes });
-  fireEvent.change(minutes, { target: { value: '61' } });
-  fireEvent.blur(minutes);
-  expect(source.stageObjectiveInput).not.toHaveBeenCalled();
   fireEvent.change(minutes, { target: { value: '59' } });
   fireEvent.change(seconds, { target: { value: '59' } });
+  fireEvent.change(seconds, { target: { value: '9' } });
+  fireEvent.change(seconds, { target: { value: '99' } });
+  expect(seconds).toHaveProperty('value', '59');
   fireEvent.keyDown(seconds, { key: 'ArrowUp' });
   expect(hours).toHaveProperty('value', '25');
   expect(minutes).toHaveProperty('value', '00');

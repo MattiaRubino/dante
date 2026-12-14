@@ -1,3 +1,24 @@
+## 2026-12-14 — One input for clocks and Objective durations on `4f102e097`
+
+The previous shared markup still let separate handlers display 99 seconds.
+[The clock contract](../product/temporal/timezone-and-time-editing.md) now places
+the actual inputs, limits, paste, selection, stepping and focus in `TimeSegments`.
+Create, Edit, Session recording, planning constraints, quick placement and
+Objective duration fields use it. Home no longer reprocesses digits through
+document listeners. The placement form keeps its quarter-hour constraint.
+A Session boundary still requires both segments before supplying a clock.
+
+Local Chromium inspection of the Vite fixture covered refusal of 24 as a
+clock hour, 60 and 99 in bounded segments, empty and filled targets, typing
+two separate digits, immediate recovery, invalid and valid duration paste,
+minute-to-second focus and both Session bounds. Stepping from 23:59 wrapped
+to 00:00 and 26:59:59 advanced to 27:00:00. A 102-hour duration remained
+representable. Web typecheck, ESLint, Prettier, filenames and registry integrity
+passed. Updated Vitest and Playwright suites and authenticated acceptance are
+**NOT_RUN**. This entry does not extend prior Session suite evidence.
+
+---
+
 ## 2026-12-14 — Clock layout regression and Objective durations on `f218d61fe`
 
 Chromium reproduced generic form input styles overriding clock digits in

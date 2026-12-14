@@ -1,14 +1,21 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 
+import { TimeControl } from '../../temporal-create/ui/temporal-create-core-u2';
 import { HomeCreateInteractionBridge } from './home-create-interaction-bridge';
 import { DraftVaultCapacityDialog } from '../../temporal-create/ui/draft-vault-capacity-dialog';
 
 function Harness({ onEscape }: { onEscape: () => void }) {
   const [date, setDate] = useState('2026-10-01');
   const [time, setTime] = useState('09:00');
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [clock, setClock] = useState('17:30');
 
   return (
     <>
@@ -37,26 +44,12 @@ function Harness({ onEscape }: { onEscape: () => void }) {
           value={time}
           onChange={(event) => setTime(event.currentTarget.value)}
         />
-        <div className="temporal-create-time-control">
-          <div className="temporal-create-inline-time-editor">
-            <div className="temporal-create-time-segment">
-              <input aria-label="Inizio: ore" defaultValue="17" />
-            </div>
-            <div className="temporal-create-time-segment">
-              <input aria-label="Inizio: minuti" defaultValue="30" />
-            </div>
-          </div>
-          <button
-            type="button"
-            className="temporal-create-clock-trigger"
-            aria-label="Inizio: scegli orario"
-            aria-expanded={pickerOpen}
-            onClick={() => setPickerOpen((current) => !current)}
-          >
-            clock
-          </button>
-          {pickerOpen ? <div role="dialog" aria-label="Inizio" /> : null}
-        </div>
+        <TimeControl
+          label="Inizio"
+          dataPath="clock"
+          value={clock}
+          onChange={setClock}
+        />
       </div>
       <section
         className="timeline-day-section"
@@ -249,7 +242,7 @@ describe('Home U1 Create interaction bridge', () => {
     fireEvent.click(clock);
     expect(screen.getByRole('dialog', { name: 'Inizio' })).toBeTruthy();
 
-    fireEvent.focus(hour);
+    act(() => hour.focus());
     await Promise.resolve();
     expect(screen.queryByRole('dialog', { name: 'Inizio' })).toBeNull();
     expect(hour.selectionStart).toBe(0);

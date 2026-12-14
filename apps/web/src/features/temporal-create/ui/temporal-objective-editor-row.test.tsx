@@ -335,6 +335,11 @@ it.each(['create', 'edit'] as const)(
     ).toHaveLength(6);
     const target = within(screen.getByRole('group', { name: 'Target' }));
     expect(target.getAllByRole('textbox')).toHaveLength(3);
+    update.mockClear();
+    const seconds = target.getByRole('textbox', { name: 'Target: secondi' });
+    fireEvent.change(seconds, { target: { value: '99' } });
+    expect(seconds).toHaveProperty('value', '05');
+    expect(update).not.toHaveBeenCalled();
     fireEvent.click(
       target.getByRole('button', { name: 'Target: aumenta 1 secondo' }),
     );

@@ -6,6 +6,7 @@ import type {
   TemporalCreateSurface,
 } from '../model/temporal-create-session';
 
+import { TimeControl } from './temporal-create-core-u2';
 import './temporal-create-activity-polish.css';
 
 type ActivityFieldsProps = Readonly<{
@@ -95,18 +96,21 @@ export function TemporalCreateActivityFields({
               }
             />
           </label>
-          <label className="temporal-create-control">
+          <div className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.windowStartTime)}
             </span>
-            <input
-              type="time"
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.windowStartTime,
+              )}
+              dataPath="scheduling.windowStartTime"
               value={scheduling.windowStartTime}
-              onChange={(event) =>
-                patchScheduling({ windowStartTime: event.currentTarget.value })
-              }
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ windowStartTime: time })}
             />
-          </label>
+          </div>
           <label className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.windowEndDate)}
@@ -119,18 +123,21 @@ export function TemporalCreateActivityFields({
               }
             />
           </label>
-          <label className="temporal-create-control">
+          <div className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.windowEndTime)}
             </span>
-            <input
-              type="time"
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.windowEndTime,
+              )}
+              dataPath="scheduling.windowEndTime"
               value={scheduling.windowEndTime}
-              onChange={(event) =>
-                patchScheduling({ windowEndTime: event.currentTarget.value })
-              }
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ windowEndTime: time })}
             />
-          </label>
+          </div>
           {renderError('scheduling.window')}
         </div>
       ) : null}
@@ -154,20 +161,21 @@ export function TemporalCreateActivityFields({
               }
             />
           </label>
-          <label className="temporal-create-control">
+          <div className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.earliestTime)}
             </span>
-            <input
-              type="time"
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.earliestTime,
+              )}
+              dataPath="scheduling.earliestStartTime"
               value={scheduling.earliestStartTime}
-              onChange={(event) =>
-                patchScheduling({
-                  earliestStartTime: event.currentTarget.value,
-                })
-              }
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ earliestStartTime: time })}
             />
-          </label>
+          </div>
           <label className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.deadlineDate)}
@@ -180,18 +188,21 @@ export function TemporalCreateActivityFields({
               }
             />
           </label>
-          <label className="temporal-create-control">
+          <div className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.deadlineTime)}
             </span>
-            <input
-              type="time"
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.deadlineTime,
+              )}
+              dataPath="scheduling.deadlineTime"
               value={scheduling.deadlineTime}
-              onChange={(event) =>
-                patchScheduling({ deadlineTime: event.currentTarget.value })
-              }
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ deadlineTime: time })}
             />
-          </label>
+          </div>
           {renderError('scheduling.deadline')}
         </div>
       ) : null}
@@ -201,32 +212,36 @@ export function TemporalCreateActivityFields({
           className="temporal-create-grid two"
           data-create-path="scheduling.preferredWindow"
         >
-          <label className="temporal-create-control">
+          <div className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.preferredStart)}
             </span>
-            <input
-              type="time"
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.preferredStart,
+              )}
+              dataPath="scheduling.preferredStartTime"
               value={scheduling.preferredStartTime}
-              onChange={(event) =>
-                patchScheduling({
-                  preferredStartTime: event.currentTarget.value,
-                })
-              }
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ preferredStartTime: time })}
             />
-          </label>
-          <label className="temporal-create-control">
+          </div>
+          <div className="temporal-create-control">
             <span>
               {t(($) => $.common.home.timeline.create.planning.preferredEnd)}
             </span>
-            <input
-              type="time"
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.preferredEnd,
+              )}
+              dataPath="scheduling.preferredEndTime"
               value={scheduling.preferredEndTime}
-              onChange={(event) =>
-                patchScheduling({ preferredEndTime: event.currentTarget.value })
-              }
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ preferredEndTime: time })}
             />
-          </label>
+          </div>
           {renderError('scheduling.preferredWindow')}
         </div>
       ) : null}

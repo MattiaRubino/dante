@@ -1,11 +1,7 @@
+import { TimeControl } from './temporal-create-core-u2';
+import { clockMinutes } from '../../temporal/time-segment';
 import { Temporal } from '@dante/time';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type {
@@ -38,14 +34,6 @@ type TemporalCreateCoreFieldsProps = Readonly<{
 type QuickRecurrence =
   'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
 
-type TimeControlProps = Readonly<{
-  label: string;
-  value: string;
-  dataPath: string;
-  onChange: (value: string) => void;
-  helper?: ReactNode;
-}>;
-
 type TimeBand = Readonly<{
   key: 'morning' | 'afternoon' | 'evening' | 'night';
   start: string;
@@ -61,15 +49,6 @@ const WEEKDAYS: readonly TemporalCreateWeekday[] = Object.freeze([
   'SA',
   'SU',
 ]);
-
-const TIME_OPTIONS = Object.freeze(
-  Array.from({ length: 96 }, (_, index) => {
-    const minute = index * 15;
-    return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(
-      minute % 60,
-    ).padStart(2, '0')}`;
-  }),
-);
 
 const TIME_BANDS: readonly TimeBand[] = Object.freeze([
   Object.freeze({ key: 'morning', start: '06:00', end: '12:00' }),
@@ -154,328 +133,12 @@ function safeAllDayEndDate(startDate: string, currentEndDate: string): string {
   }
 }
 
-function timeToMinute(value: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match) {
-    return null;
-  }
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-    return null;
-  }
-  return hour * 60 + minute;
-}
-
-function minuteToTime(value: number): string {
-  const minute = ((value % 1440) + 1440) % 1440;
-  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(
-    minute % 60,
-  ).padStart(2, '0')}`;
-}
-
-function shiftTime(value: string, deltaMinutes: number): string {
-  return minuteToTime((timeToMinute(value) ?? 0) + deltaMinutes);
-}
-
-function nearestQuarter(value: string): string {
-  const minute = timeToMinute(value) ?? 0;
-  return minuteToTime(Math.round(minute / 15) * 15);
-}
-
-function ClockIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 7v5l3 2" />
-    </svg>
-  );
-}
-
 function GlobeIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="8" />
       <path d="M4 12h16M12 4c2.2 2.1 3.3 4.8 3.3 8S14.2 17.9 12 20M12 4c-2.2 2.1-3.3 4.8-3.3 8S9.8 17.9 12 20" />
     </svg>
-  );
-}
-
-function TemporalCreateTimeControl({
-  label,
-  value,
-  dataPath,
-  onChange,
-  helper,
-}: TimeControlProps) {
-  const parsedValue = timeToMinute(value);
-  const normalizedValue =
-    parsedValue === null ? '00:00' : minuteToTime(parsedValue);
-  const [hourDraft, setHourDraft] = useState(normalizedValue.slice(0, 2));
-  const [minuteDraft, setMinuteDraft] = useState(normalizedValue.slice(3, 5));
-  const [committedValue, setCommittedValue] = useState(normalizedValue);
-  const [previousValue, setPreviousValue] = useState(value);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const lastValidRef = useRef(normalizedValue);
-
-  // A controlled value may change externally (date/reseed/Inspector edit).
-  // Synchronize the visible segmented draft during render only when that
-  // prop actually changes. This guarded update avoids an extra effect render
-  // and does not remount the inputs while the user types.
-  if (previousValue !== value) {
-    setPreviousValue(value);
-    if (parsedValue !== null) {
-      setCommittedValue(normalizedValue);
-      setHourDraft(normalizedValue.slice(0, 2));
-      setMinuteDraft(normalizedValue.slice(3, 5));
-    }
-  }
-
-  useEffect(() => {
-    const parsed = timeToMinute(value);
-    if (parsed !== null) lastValidRef.current = minuteToTime(parsed);
-  }, [value]);
-
-  useEffect(() => {
-    if (!pickerOpen) {
-      return;
-    }
-    const dismiss = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !rootRef.current?.contains(event.target)
-      ) {
-        setPickerOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', dismiss, true);
-    return () => document.removeEventListener('pointerdown', dismiss, true);
-  }, [pickerOpen]);
-
-  useEffect(() => {
-    if (!pickerOpen) {
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      const selected = nearestQuarter(lastValidRef.current);
-      const option = Array.from(
-        listRef.current?.querySelectorAll<HTMLElement>('[data-time-value]') ??
-          [],
-      ).find(
-        (candidate) =>
-          candidate.dataset.timeValue === lastValidRef.current ||
-          candidate.dataset.timeValue === selected,
-      );
-      option?.scrollIntoView({ block: 'center' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [pickerOpen]);
-
-  const syncDraft = (next: string) => {
-    lastValidRef.current = next;
-    setCommittedValue(next);
-    setHourDraft(next.slice(0, 2));
-    setMinuteDraft(next.slice(3, 5));
-    onChange(next);
-  };
-
-  const restore = () => {
-    setHourDraft(lastValidRef.current.slice(0, 2));
-    setMinuteDraft(lastValidRef.current.slice(3, 5));
-  };
-
-  const commitParts = (hourValue: string, minuteValue: string) => {
-    if (!/^\d{1,2}$/.test(hourValue) || !/^\d{1,2}$/.test(minuteValue)) {
-      restore();
-      return;
-    }
-    const hour = Number(hourValue);
-    const minute = Number(minuteValue);
-    if (hour > 23 || minute > 59) {
-      restore();
-      return;
-    }
-    syncDraft(
-      `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
-    );
-  };
-
-  const adjust = (delta: number) => {
-    syncDraft(shiftTime(lastValidRef.current, delta));
-  };
-
-  const handleSegmentKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      commitParts(hourDraft, minuteDraft);
-      event.currentTarget.blur();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      restore();
-      event.currentTarget.blur();
-    }
-  };
-
-  return (
-    <div
-      ref={rootRef}
-      className="temporal-create-time-control"
-      role="group"
-      aria-label={label}
-    >
-      <input
-        className="temporal-create-time-raw-input"
-        data-create-path={dataPath}
-        type="text"
-        tabIndex={-1}
-        aria-hidden="true"
-        value={committedValue}
-        onChange={(event) => {
-          const next = event.currentTarget.value;
-          const parsed = timeToMinute(next);
-          if (parsed !== null) {
-            syncDraft(minuteToTime(parsed));
-          }
-        }}
-      />
-
-      <div className="temporal-create-time-control__field">
-        <div className="temporal-create-inline-time-editor">
-          <div className="temporal-create-time-segment">
-            <button
-              type="button"
-              aria-label={`${label}: aumenta ora`}
-              onClick={() => adjust(60)}
-            >
-              ▲
-            </button>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              aria-label={`${label}: ore`}
-              value={hourDraft}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                if (/^\d{0,2}$/.test(next)) {
-                  setHourDraft(next);
-                  if (next.length === 2 && Number(next) <= 23) {
-                    commitParts(next, minuteDraft);
-                  }
-                }
-              }}
-              onBlur={() => commitParts(hourDraft, minuteDraft)}
-              onKeyDown={handleSegmentKeyDown}
-              autoComplete="off"
-              spellCheck="false"
-            />
-            <button
-              type="button"
-              aria-label={`${label}: diminuisci ora`}
-              onClick={() => adjust(-60)}
-            >
-              ▼
-            </button>
-          </div>
-
-          <span
-            className="temporal-create-inline-time-editor__separator"
-            aria-hidden="true"
-          >
-            :
-          </span>
-
-          <div className="temporal-create-time-segment">
-            <button
-              type="button"
-              aria-label={`${label}: aumenta 1 minuto`}
-              onClick={() => adjust(1)}
-            >
-              ▲
-            </button>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              aria-label={`${label}: minuti`}
-              value={minuteDraft}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                if (/^\d{0,2}$/.test(next)) {
-                  setMinuteDraft(next);
-                  if (next.length === 2 && Number(next) <= 59) {
-                    commitParts(hourDraft, next);
-                  }
-                }
-              }}
-              onBlur={() => commitParts(hourDraft, minuteDraft)}
-              onKeyDown={handleSegmentKeyDown}
-              autoComplete="off"
-              spellCheck="false"
-            />
-            <button
-              type="button"
-              aria-label={`${label}: diminuisci 1 minuto`}
-              onClick={() => adjust(-1)}
-            >
-              ▼
-            </button>
-          </div>
-        </div>
-
-        <button
-          className="temporal-create-clock-trigger"
-          type="button"
-          aria-label={`${label}: scegli orario`}
-          aria-expanded={pickerOpen}
-          onClick={() => setPickerOpen((current) => !current)}
-        >
-          <ClockIcon />
-        </button>
-      </div>
-
-      {helper ? <small>{helper}</small> : null}
-
-      {pickerOpen ? (
-        <div
-          className="temporal-create-time-picker"
-          role="dialog"
-          aria-label={label}
-        >
-          <div ref={listRef} className="temporal-create-time-list">
-            {!TIME_OPTIONS.includes(committedValue) ? (
-              <button
-                type="button"
-                data-time-value={committedValue}
-                className="is-selected"
-                onClick={() => {
-                  syncDraft(committedValue);
-                  setPickerOpen(false);
-                }}
-              >
-                {committedValue}
-              </button>
-            ) : null}
-            {TIME_OPTIONS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                data-time-value={option}
-                className={committedValue === option ? 'is-selected' : ''}
-                onClick={() => {
-                  syncDraft(option);
-                  setPickerOpen(false);
-                }}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -660,8 +323,8 @@ export function TemporalCreateCoreFields({
 
   const applyTimeBand = (band: TimeBand) => {
     let endDate = fields.date;
-    const startMinute = timeToMinute(band.start);
-    const endMinute = timeToMinute(band.end);
+    const startMinute = clockMinutes(band.start);
+    const endMinute = clockMinutes(band.end);
     if (
       startMinute !== null &&
       endMinute !== null &&
@@ -912,7 +575,7 @@ export function TemporalCreateCoreFields({
               {renderError('date')}
             </label>
 
-            <TemporalCreateTimeControl
+            <TimeControl
               label={startLabel}
               value={fields.startTime}
               dataPath="startTime"
@@ -954,7 +617,7 @@ export function TemporalCreateCoreFields({
               ) : null}
             </div>
 
-            <TemporalCreateTimeControl
+            <TimeControl
               label={copy.event.end}
               value={end.time}
               dataPath="endTime"

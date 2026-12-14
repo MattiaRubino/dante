@@ -3142,10 +3142,10 @@
       "suite": "browser-fixture",
       "contract_id": "T01",
       "candidate_behavior": "Create and Activity Edit shared authoring geometry",
-      "purpose": "Verify shared timing controls and title-header geometry in a real browser fixture, Advanced Create interval-1 removal and timezone draft Cancel. Exercise the Duration control in Advanced Create.",
-      "invariant": "An empty-title validation error cannot stretch the Advanced title row or displace its header actions. Advanced Create exposes removal of interval 1 only when a second interval exists, and cancelling dual timezone intent never changes the accepted form. Clock digits occupy 20px between 8px arrows without inner borders. Duration seconds carry into minutes above 24 hours. No per-objective prompt remains.",
+      "purpose": "Verify shared timing controls and title-header geometry in a real browser fixture, Advanced Create interval-1 removal and timezone draft Cancel. Exercise the Duration control in Advanced Create. Exercise a rejected pair and immediate keyboard replacement.",
+      "invariant": "An empty-title validation error cannot stretch the Advanced title row or displace its header actions. Advanced Create exposes removal of interval 1 only when a second interval exists, and cancelling dual timezone intent never changes the accepted form. Clock digits occupy 20px between 8px arrows without inner borders. Duration seconds carry into minutes above 24 hours. No per-objective prompt remains. 99 seconds cannot displace a valid value. Corrected digits work immediately and arrow keys carry to minutes.",
       "status": "QUALIFIED",
-      "audit_note": "Covers the browser geometry boundary for the unified Create/Edit authoring surface. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "Covers the browser geometry boundary for the unified Create/Edit authoring surface. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
     },
     {
       "path": "apps/web/e2e/timeline-controls.spec.ts",
@@ -3452,10 +3452,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home create interaction bridge",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise the real clock inside the open Create composer alongside date reseeding and outside dismissal.",
+      "invariant": "The component selects digits and advances focus without a second document-level input handler.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/home-create-layout.test.tsx",
@@ -4160,20 +4160,20 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "temporal create top controls",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise shared clock boundaries on manual input, paste and keyboard steps.",
+      "invariant": "Invalid hour and minute pairs are refused immediately. One step after 23:59 wraps to 00:00.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal-create/ui/temporal-objective-editor-row.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "Shared Objective row editing",
-      "purpose": "Verify identical Create/Edit Objective controls, owner callback routing and pending-state disabling. Exercise Duration and the six Session measures in Create and Edit.",
-      "invariant": "An Objective edit keeps its owner-specific callback while pending mutations disable every interactive control. The selected source persists independently of its name. Time targets step in seconds in Create and Edit. Manual results expose no Session picker.",
+      "purpose": "Verify identical Create/Edit Objective controls, owner callback routing and pending-state disabling. Exercise Duration and the six Session measures in Create and Edit. Exercise Session time targets with invalid seconds in Create and Edit.",
+      "invariant": "An Objective edit keeps its owner-specific callback while pending mutations disable every interactive control. The selected source persists independently of its name. Time targets step in seconds in Create and Edit. Manual results expose no Session picker. Rejected seconds leave the target unchanged and send no update.",
       "status": "QUALIFIED",
-      "audit_note": "Covers the shared Objective editor component used by Create and Activity Edit. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "Covers the shared Objective editor component used by Create and Activity Edit. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal/activity-planned-sessions-card-detail.test.tsx",
@@ -4270,10 +4270,10 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "objective controls",
-      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour.",
-      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged.",
+      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds.",
+      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal/outcome-controls.test.tsx",
@@ -5890,10 +5890,10 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules. Include Cancel/X/Escape with Continue/discard, staged child-plus-main one-batch removal and unchanged-intent retry after refusal.",
-      "invariant": "Confirmation sends no mutation; Cancel preserves real records and declarations; one Save batches deletions with other pending timing/outcome changes. A new main non-performance may recreate staged named absences through its accepted cascade; deletion without replacement still requires their canonical disappearance.",
+      "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules. Include Cancel/X/Escape with Continue/discard, staged child-plus-main one-batch removal and unchanged-intent retry after refusal. Check invalid minute pairs in filled and empty recording boundaries.",
+      "invariant": "Confirmation sends no mutation; Cancel preserves real records and declarations; one Save batches deletions with other pending timing/outcome changes. A new main non-performance may recreate staged named absences through its accepted cascade; deletion without replacement still requires their canonical disappearance. The last valid clock and unresolved blank boundary survive invalid input.",
       "status": "QUALIFIED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun. 2026-12-13 diagnostic rerun exposes false final-state readback refusal in the real editor. Add three focused component regressions for absent/mixed child replacement by new main cascade and retained absence without replacement. Updated execution NOT_RUN, reserved for owner; prior component results remain historical."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun. 2026-12-13 diagnostic rerun exposes false final-state readback refusal in the real editor. Add three focused component regressions for absent/mixed child replacement by new main cascade and retained absence without replacement. Updated execution NOT_RUN, reserved for owner; prior component results remain historical. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/session-recording-time-rules.test.ts",
