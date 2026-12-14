@@ -114,8 +114,7 @@ test.describe('Temporal v2 — recorded facts survive Edit', () => {
         }),
       ).toHaveCount(0);
       // Independent unsaved draft: reproduces the real visual-test report.
-      // Deleting a different accepted result must neither demand Save nor
-      // erase the incomplete Objective, even after canonical readback.
+      // Confirming removal stays local, including when another draft is incomplete.
       await inspector
         .getByRole('button', {
           name: '+ Obiettivo',
@@ -147,20 +146,45 @@ test.describe('Temporal v2 — recorded facts survive Edit', () => {
           name: 'Elimina registrazione',
         })
         .click();
-      const deleted = page.waitForResponse(
+      const stage = confirmation.getByRole('button', { name: 'Sì, elimina' });
+      await stage.click();
+      await expect(recorded.getByText('Eliminazione da salvare')).toBeVisible();
+      await expect(
+        inspector.getByRole('textbox', { name: 'Nome obiettivo' }),
+      ).toHaveValue('');
+      const readResults = async () =>
+        (await serverRead(
+          page,
+          '/api/v1/temporal/events/' + authored.item.sourceRef + '/objectives',
+        )) as Record<string, unknown>[];
+      expect((await readResults())[0]!.observation_ref).toBe(
+        after[0]!.observation_ref,
+      );
+      await inspector
+        .locator('.timeline-event-profile-editor__actions')
+        .getByRole('button', { name: 'Annulla' })
+        .click();
+      await page.getByRole('button', { name: 'Scarta modifiche' }).click();
+      await expect(recorded).toHaveCount(0);
+      expect((await readResults())[0]!.observation_ref).toBe(
+        after[0]!.observation_ref,
+      );
+      await inspector.getByRole('button', { name: 'Modifica' }).click();
+      await expect(recorded.getByText('Risultato: Sì')).toBeVisible();
+      await recorded
+        .getByRole('button', { name: 'Elimina registrazione' })
+        .click();
+      await stage.click();
+      await expect(recorded.getByText('Eliminazione da salvare')).toBeVisible();
+      const saved = page.waitForResponse(
         (response) =>
-          response.request().method() === 'POST' &&
+          response.request().method() === 'PUT' &&
           response
             .url()
-            .endsWith(
-              '/api/v1/temporal/objectives/' +
-                String(after[0]!.objective_ref) +
-                '/delete-recording',
-            ),
+            .endsWith('/events/' + authored.item.sourceRef + '/atomic-edit'),
       );
-      await confirmation.getByRole('button', { name: 'Sì, elimina' }).click();
-      expect((await deleted).status()).toBe(200);
-      await expect(confirmation).toHaveCount(0);
+      await inspector.getByRole('button', { name: 'Salva modifiche' }).click();
+      expect((await saved).status()).toBe(200);
       const restored = (await serverRead(
         page,
         '/api/v1/temporal/events/' + authored.item.sourceRef + '/objectives',
@@ -169,23 +193,6 @@ test.describe('Temporal v2 — recorded facts survive Edit', () => {
       expect(restored[0]!.objective_ref).toBe(before[0]!.objective_ref);
       expect(restored[0]!.observation_ref).toBeNull();
       expect(restored[0]!.evaluation_state_ref).toBeNull();
-      await expect(recorded).toHaveCount(0);
-      await expect(
-        inspector.getByRole('textbox', { name: 'Nome obiettivo' }),
-      ).toHaveCount(2);
-      await expect(
-        inspector.getByRole('textbox', { name: 'Nome obiettivo' }).nth(0),
-      ).toHaveValue(goal.label);
-      await expect(
-        inspector.getByRole('textbox', { name: 'Nome obiettivo' }).nth(1),
-      ).toHaveValue('');
-      // The incomplete draft exists only in the editor and has not
-      // accidentally been persisted by the independent result deletion.
-      const noUnexpectedObjective = (await serverRead(
-        page,
-        '/api/v1/temporal/events/' + authored.item.sourceRef + '/objectives',
-      )) as Record<string, unknown>[];
-      expect(noUnexpectedObjective).toHaveLength(1);
       await openHome(page, day);
       const persisted = (await serverRead(
         page,

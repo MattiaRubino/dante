@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { durationUnit } from '../../../temporal/objective-measure';
 import { createRef } from 'react';
 import {
   act,
@@ -1442,61 +1443,123 @@ describe('Objective correction in Activity Editor', () => {
     expect(saveCore).not.toHaveBeenCalled();
   });
 
-  it('closes an unchanged Activity with all four recorded Objective types without HTTP mutation', async () => {
+  const recordedExamples = [
+    {
+      ...objective,
+      objectiveRef: 'b1',
+      label: 'Sì o no',
+      resultKind: 'boolean',
+      comparatorCode: null,
+      targetValue: null,
+      targetMin: null,
+      targetMax: null,
+      unitCode: null,
+      observedBoolean: true,
+      observedNumeric: null,
+      presentationOrder: 0,
+    },
+    {
+      ...objective,
+      objectiveRef: 'q1',
+      label: 'Mele',
+      targetValue: 12,
+      observedNumeric: 123,
+      unitCode: null,
+      presentationOrder: 1,
+    },
+    {
+      ...objective,
+      objectiveRef: 'v1',
+      label: 'Valutazione',
+      resultKind: 'qualitative',
+      comparatorCode: null,
+      targetValue: null,
+      targetMin: null,
+      targetMax: null,
+      unitCode: null,
+      observedNumeric: null,
+      qualitativeCode: 'satisfied',
+      presentationOrder: 2,
+    },
+    {
+      ...objective,
+      objectiveRef: 'r1',
+      label: 'Intervallo',
+      resultKind: 'range',
+      comparatorCode: 'between',
+      targetValue: null,
+      targetMin: 12,
+      targetMax: 123,
+      observedNumeric: 1333,
+      unitCode: null,
+      presentationOrder: 3,
+    },
+    {
+      ...objective,
+      objectiveRef: 'd1',
+      label: 'Durata',
+      unitCode: durationUnit,
+      observedNumeric: 3600,
+      targetValue: 4200,
+      presentationOrder: 4,
+    },
+  ];
+
+  it('stages all manual result kinds and saves only the retained deletion choices', async () => {
     loadSettings.mockResolvedValueOnce({
       ...currentSettings,
-      objectives: [
-        {
-          ...objective,
-          objectiveRef: 'b1',
-          label: 'Sì o no',
-          resultKind: 'boolean',
-          comparatorCode: null,
-          targetValue: null,
-          targetMin: null,
-          targetMax: null,
-          unitCode: null,
-          observedBoolean: true,
-          observedNumeric: null,
-          presentationOrder: 0,
-        },
-        {
-          ...objective,
-          objectiveRef: 'q1',
-          label: 'Mele',
-          targetValue: 12,
-          observedNumeric: 123,
-          unitCode: null,
-          presentationOrder: 1,
-        },
-        {
-          ...objective,
-          objectiveRef: 'v1',
-          label: 'Valutazione',
-          resultKind: 'qualitative',
-          comparatorCode: null,
-          targetValue: null,
-          targetMin: null,
-          targetMax: null,
-          unitCode: null,
-          observedNumeric: null,
-          qualitativeCode: 'satisfied',
-          presentationOrder: 2,
-        },
-        {
-          ...objective,
-          objectiveRef: 'r1',
-          label: 'Intervallo',
-          resultKind: 'range',
-          comparatorCode: 'between',
-          targetValue: null,
-          targetMin: 12,
-          targetMax: 123,
-          observedNumeric: 1333,
-          unitCode: null,
-          presentationOrder: 3,
-        },
-      ],
+      objectives: recordedExamples,
+    });
+    render(
+      <ActivityEditPanel
+        profile={profile}
+        closeRequestRef={createRef()}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const records = await screen.findAllByRole('group', {
+      name: /^Obiettivo registrato /,
+    });
+    expect(records).toHaveLength(5);
+    for (const row of records) {
+      fireEvent.click(
+        within(row).getByRole('button', { name: 'Elimina registrazione' }),
+      );
+      const popup = screen.getByRole('alertdialog', {
+        name: 'Eliminare la registrazione?',
+      });
+      expect(popup.textContent).toContain('solo con «Salva modifiche»');
+      fireEvent.click(
+        within(popup).getByRole('button', { name: 'Sì, elimina' }),
+      );
+    }
+    expect(screen.getAllByText('Eliminazione da salvare')).toHaveLength(5);
+    fireEvent.click(
+      within(records[1]!).getByRole('button', { name: 'Ripristina' }),
+    );
+    expect(deleteRecordedResult).not.toHaveBeenCalled();
+    expect(applyAtomicEdit).not.toHaveBeenCalled();
+    await submitEditor();
+    await waitFor(() => expect(applyAtomicEdit).toHaveBeenCalledOnce());
+    expect(applyAtomicEdit.mock.calls[0]?.[2]).toMatchObject({
+      objectives: {
+        recordings: ['b1', 'v1', 'r1', 'd1'].map((objectiveRef) => ({
+          type: 'delete',
+          objectiveRef,
+          expectedEvaluationStateRef: objective.evaluationStateRef,
+        })),
+        retire: [],
+        revise: [],
+        add: [],
+      },
+    });
+  });
+
+  it('closes an unchanged Activity with all manual Objective types without HTTP mutation', async () => {
+    loadSettings.mockResolvedValueOnce({
+      ...currentSettings,
+      objectives: recordedExamples,
     });
     const onSaved = vi.fn();
     render(
@@ -1514,7 +1577,7 @@ describe('Objective correction in Activity Editor', () => {
       screen.getAllByRole('group', {
         name: /^Obiettivo registrato /,
       }),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
     await submitEditor();
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(profile));
     expect(applyAtomicEdit).not.toHaveBeenCalled();
@@ -1524,17 +1587,10 @@ describe('Objective correction in Activity Editor', () => {
     ).toBeNull();
   });
 
-  it('locks a registered Activity Objective, confirms physical deletion and restores Edit', async () => {
+  it('preserves other Activity drafts and keeps a stale Objective deletion pending until atomic Save', async () => {
     loadSettings.mockResolvedValueOnce({
       ...currentSettings,
       objectives: [objective],
-    });
-    deleteRecordedResult
-      .mockRejectedValueOnce(new Error('Registrazione cambiata.'))
-      .mockResolvedValueOnce(1);
-    refreshObjectives.mockResolvedValueOnce({
-      ...currentSettings,
-      objectives: [unrecordedObjective],
     });
     render(
       <ActivityEditPanel
@@ -1551,8 +1607,7 @@ describe('Objective correction in Activity Editor', () => {
     expect(
       screen.queryByRole('textbox', { name: 'Nome obiettivo' }),
     ).toBeNull();
-    // A half-written new Objective is not a prerequisite for deleting an
-    // unrelated confirmed result; its draft must survive the readback.
+    // Confirming the popup must not submit or discard an unrelated draft.
     fireEvent.click(screen.getByRole('button', { name: '+ Obiettivo' }));
     const unfinished = screen.getByRole('textbox', { name: 'Nome obiettivo' });
     expect(unfinished).toHaveProperty('value', '');
@@ -1578,67 +1633,71 @@ describe('Objective correction in Activity Editor', () => {
         }),
       ).getByRole('button', { name: 'Sì, elimina' }),
     );
-    await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain(
-        'Registrazione cambiata.',
-      );
-    });
-    expect(deleteRecordedResult).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByRole('textbox', { name: 'Nome obiettivo' }),
-    ).toHaveProperty('value', '');
-    expect(
-      screen.getByRole('group', {
-        name: 'Obiettivo registrato Corsa 10 km',
-      }),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(recorded).getByRole('button', {
-        name: 'Elimina registrazione',
-      }),
+    expect(within(recorded).getByText('Eliminazione da salvare')).toBeTruthy();
+    expect(deleteRecordedResult).not.toHaveBeenCalled();
+    expect(applyAtomicEdit).not.toHaveBeenCalled();
+    expect(unfinished).toHaveProperty('value', '');
+    await submitEditor();
+    expect(applyAtomicEdit).not.toHaveBeenCalled();
+    fireEvent.change(unfinished, { target: { value: 'Idratazione' } });
+    applyActivityEdits.mockRejectedValueOnce(
+      new Error('Registrazione cambiata.'),
     );
-    fireEvent.click(
-      within(
-        screen.getByRole('alertdialog', {
-          name: 'Eliminare la registrazione?',
-        }),
-      ).getByRole('button', { name: 'Sì, elimina' }),
-    );
-    await waitFor(() => {
-      expect(deleteRecordedResult).toHaveBeenCalledTimes(2);
-      expect(deleteRecordedResult).toHaveBeenLastCalledWith(
-        objective.objectiveRef,
-        objective.evaluationStateRef,
-      );
-      expect(
-        screen
-          .getAllByRole('textbox', { name: 'Nome obiettivo' })
-          .map((input) => (input as HTMLInputElement).value),
-      ).toEqual(['Corsa 10 km', '']);
+    await submitEditor();
+    await screen.findByText(/Registrazione cambiata/);
+    expect(within(recorded).getByText('Eliminazione da salvare')).toBeTruthy();
+    expect(applyAtomicEdit.mock.calls.at(-1)?.[2]).toMatchObject({
+      objectives: {
+        add: [{ label: 'Idratazione' }],
+        recordings: [
+          {
+            type: 'delete',
+            objectiveRef: objective.objectiveRef,
+            expectedEvaluationStateRef: objective.evaluationStateRef,
+          },
+        ],
+      },
     });
-    expect(
-      screen.queryByRole('group', {
-        name: 'Obiettivo registrato Corsa 10 km',
-      }),
-    ).toBeNull();
-    expect(reviseDefinition).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(recorded).getByRole('button', { name: 'Ripristina' }),
+    );
+    expect(within(recorded).getByText('Risultato: 8 km')).toBeTruthy();
+    expect(unfinished).toHaveProperty('value', 'Idratazione');
+    expect(deleteRecordedResult).not.toHaveBeenCalled();
+  });
+
+  it('discards a staged recording deletion without writing any Activity or Objective data', async () => {
+    loadSettings.mockResolvedValueOnce({
+      ...currentSettings,
+      objectives: [objective],
+    });
+    const onCancel = vi.fn();
+    render(
+      <ActivityEditPanel
+        profile={profile}
+        closeRequestRef={createRef()}
+        onSaved={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+    const recorded = await screen.findByRole('group', {
+      name: 'Obiettivo registrato Corsa 10 km',
+    });
+    fireEvent.click(
+      within(recorded).getByRole('button', { name: 'Elimina registrazione' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Scarta modifiche' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(deleteRecordedResult).not.toHaveBeenCalled();
+    expect(applyAtomicEdit).not.toHaveBeenCalled();
   });
 
   it('corrects a measured result while keeping the same Objective identity', async () => {
     loadSettings.mockResolvedValueOnce({
       ...currentSettings,
       objectives: [objective],
-    });
-    correctResult.mockResolvedValueOnce(undefined);
-    refreshObjectives.mockResolvedValueOnce({
-      ...currentSettings,
-      objectives: [
-        {
-          ...objective,
-          observedNumeric: 6,
-          assessmentCode: 'not_satisfied',
-        },
-      ],
     });
     render(
       <ActivityEditPanel
@@ -1657,17 +1716,30 @@ describe('Objective correction in Activity Editor', () => {
         target: { value: '6' },
       },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Salva rettifica' }));
-    await waitFor(() =>
-      expect(correctResult).toHaveBeenCalledWith(objective.objectiveRef, {
-        operationId: anyInstance(String),
-        expectedEvaluationStateRef: objective.evaluationStateRef,
-        observedBoolean: null,
-        observedNumeric: 6,
-        qualitativeCode: null,
-        assessmentCode: null,
-      }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Applica rettifica' }));
+    expect(screen.getByText('Risultato: 6 km')).toBeTruthy();
+    expect(correctResult).not.toHaveBeenCalled();
+    expect(applyAtomicEdit).not.toHaveBeenCalled();
+    await submitEditor();
+    await waitFor(() => expect(applyAtomicEdit).toHaveBeenCalledOnce());
+    expect(applyAtomicEdit.mock.calls[0]?.[2]).toMatchObject({
+      objectives: {
+        recordings: [
+          {
+            type: 'correct',
+            objectiveRef: objective.objectiveRef,
+            change: {
+              operationId: anyInstance(String),
+              expectedEvaluationStateRef: objective.evaluationStateRef,
+              observedBoolean: null,
+              observedNumeric: 6,
+              qualitativeCode: null,
+              assessmentCode: null,
+            },
+          },
+        ],
+      },
+    });
     expect(reviseDefinition).not.toHaveBeenCalled();
   });
 });

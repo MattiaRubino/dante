@@ -24,6 +24,16 @@ export const temporalApplyActivityObjectiveEditsBodyAddItemUnitCodeOneMax = 40;
 export const temporalApplyActivityObjectiveEditsBodyAddItemVerificationModeDefault = `none`;
 export const temporalApplyActivityObjectiveEditsBodyAddMax = 100;
 
+export const temporalApplyActivityObjectiveEditsBodyCorrectionsItemChangeObservedNumericTwoRegExp =
+  new RegExp('^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$');
+export const temporalApplyActivityObjectiveEditsBodyCorrectionsItemChangeOperationIdMax = 200;
+
+export const temporalApplyActivityObjectiveEditsBodyCorrectionsItemChangeQualitativeCodeOneMax = 120;
+
+export const temporalApplyActivityObjectiveEditsBodyCorrectionsMax = 100;
+
+export const temporalApplyActivityObjectiveEditsBodyDeleteRecordingsMax = 100;
+
 export const temporalApplyActivityObjectiveEditsBodyRetireItemExpectedRevisionMin = 0;
 
 export const temporalApplyActivityObjectiveEditsBodyRetireItemOperationIdMax = 200;
@@ -166,6 +176,87 @@ export const TemporalApplyActivityObjectiveEditsBody = /*#__PURE__*/ zod
         .check(
           /*#__PURE__*/ zod.maxLength(
             temporalApplyActivityObjectiveEditsBodyAddMax,
+          ),
+        ),
+    ),
+    corrections: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(
+          /*#__PURE__*/ zod.object({
+            change: /*#__PURE__*/ zod.object({
+              assessment_code: /*#__PURE__*/ zod.optional(
+                /*#__PURE__*/ zod.union([
+                  /*#__PURE__*/ zod.enum([
+                    'satisfied',
+                    'partial',
+                    'not_satisfied',
+                    'unknown',
+                    'indeterminate',
+                  ]),
+                  /*#__PURE__*/ zod.null(),
+                ]),
+              ),
+              expected_evaluation_state_ref: /*#__PURE__*/ zod.uuid(),
+              observed_boolean: /*#__PURE__*/ zod.optional(
+                /*#__PURE__*/ zod.union([
+                  /*#__PURE__*/ zod.boolean(),
+                  /*#__PURE__*/ zod.null(),
+                ]),
+              ),
+              observed_numeric: /*#__PURE__*/ zod.optional(
+                /*#__PURE__*/ zod.union([
+                  /*#__PURE__*/ zod.number(),
+                  /*#__PURE__*/ zod
+                    .string()
+                    .check(
+                      /*#__PURE__*/ zod.regex(
+                        temporalApplyActivityObjectiveEditsBodyCorrectionsItemChangeObservedNumericTwoRegExp,
+                      ),
+                    ),
+                  /*#__PURE__*/ zod.null(),
+                ]),
+              ),
+              operation_id: /*#__PURE__*/ zod
+                .string()
+                .check(/*#__PURE__*/ zod.minLength(1))
+                .check(
+                  /*#__PURE__*/ zod.maxLength(
+                    temporalApplyActivityObjectiveEditsBodyCorrectionsItemChangeOperationIdMax,
+                  ),
+                ),
+              qualitative_code: /*#__PURE__*/ zod.optional(
+                /*#__PURE__*/ zod.union([
+                  /*#__PURE__*/ zod
+                    .string()
+                    .check(
+                      /*#__PURE__*/ zod.maxLength(
+                        temporalApplyActivityObjectiveEditsBodyCorrectionsItemChangeQualitativeCodeOneMax,
+                      ),
+                    ),
+                  /*#__PURE__*/ zod.null(),
+                ]),
+              ),
+            }),
+            objective_ref: /*#__PURE__*/ zod.uuid(),
+          }),
+        )
+        .check(
+          /*#__PURE__*/ zod.maxLength(
+            temporalApplyActivityObjectiveEditsBodyCorrectionsMax,
+          ),
+        ),
+    ),
+    delete_recordings: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(
+          /*#__PURE__*/ zod.object({
+            expected_evaluation_state_ref: /*#__PURE__*/ zod.uuid(),
+            objective_ref: /*#__PURE__*/ zod.uuid(),
+          }),
+        )
+        .check(
+          /*#__PURE__*/ zod.maxLength(
+            temporalApplyActivityObjectiveEditsBodyDeleteRecordingsMax,
           ),
         ),
     ),

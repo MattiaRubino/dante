@@ -279,32 +279,40 @@ function ObjectiveInputRow({
         >
           {objective.label}
         </span>
-        {objective.resultKind === 'quantity' ||
-        objective.resultKind === 'range' ? (
-          <small title={targetLabel(objective)}>
-            Obiettivo {targetLabel(objective)}
-          </small>
-        ) : null}
         {objective.assessmentCode !== null ? (
           <em>{assessmentLabel(objective.assessmentCode)}</em>
         ) : null}
+        {(confirmed ||
+          objective.resultKind === 'quantity' ||
+          objective.resultKind === 'range') && (
+          <div className="timeline-objective-controls__details">
+            {objective.resultKind === 'quantity' ||
+            objective.resultKind === 'range' ? (
+              <small title={targetLabel(objective)}>
+                Obiettivo {targetLabel(objective)}
+              </small>
+            ) : null}
+            {confirmed && (
+              <small className="timeline-objective-controls__observation">
+                Valore confermato ·{' '}
+                {objective.observedNumeric !== null
+                  ? objective.unitCode === durationUnit
+                    ? formatSeconds(objective.observedNumeric)
+                    : `${objective.observedNumeric}${objective.unitCode ? ` ${objective.unitCode}` : ''}`
+                  : objective.observedBoolean !== null
+                    ? objective.observedBoolean
+                      ? 'Sì'
+                      : 'No'
+                    : objective.qualitativeCode
+                      ? assessmentLabel(objective.assessmentCode)
+                      : 'Registrato'}
+              </small>
+            )}
+          </div>
+        )}
       </div>
       {confirmed ? (
         <>
-          <small className="timeline-objective-controls__observation">
-            Valore confermato ·{' '}
-            {objective.observedNumeric !== null
-              ? objective.unitCode === durationUnit
-                ? formatSeconds(objective.observedNumeric)
-                : `${objective.observedNumeric}${objective.unitCode ? ` ${objective.unitCode}` : ''}`
-              : objective.observedBoolean !== null
-                ? objective.observedBoolean
-                  ? 'Sì'
-                  : 'No'
-                : objective.qualitativeCode
-                  ? assessmentLabel(objective.assessmentCode)
-                  : 'Registrato'}
-          </small>
           {objective.evaluationStateRef && !future && (
             <div className="timeline-objective-controls__value">
               <button
@@ -480,15 +488,13 @@ function ObjectiveInputRow({
           {invalidMessage}
         </small>
       ) : null}
-      {!recorded && !future && draft && (
+      {!recorded && !future && draft && (busy || dirty) && (
         <small aria-live="polite">
           {busy === 'saving'
             ? 'Salvataggio bozza…'
             : busy === 'confirming'
               ? 'Conferma…'
-              : dirty
-                ? 'Modifica non ancora salvata'
-                : 'Bozza salvata · non confermata'}
+              : 'Modifica non ancora salvata'}
         </small>
       )}
       {error && <small role="alert">{error}</small>}
@@ -571,38 +577,46 @@ export function ObjectiveControls({
       className="timeline-objective-controls"
       data-timeline-objectives={subjectRef}
       aria-label="Obiettivi"
-      tabIndex={validateOnConfirm && objectives.length > 4 ? 0 : undefined}
     >
       <strong>Obiettivi</strong>
-      {objectives.map((objective) => {
-        const sourceMeasure = sessionMeasure(objective.unitCode);
-        if (sourceMeasure)
-          return (
-            <SessionObjective
-              key={objective.objectiveRef}
-              objective={objective}
-              source={sourceMeasure}
-              state={sessionState}
-              target={targetLabel(objective)}
-            />
-          );
-        return (
-          <ObjectiveInputRow
-            key={
-              objective.objectiveRef +
-              '-' +
-              (objective.evaluationStateRef ?? 'new')
-            }
-            objective={objective}
-            initialDraft={drafts.find(
-              (d) => d.objectiveRef === objective.objectiveRef,
-            )}
-            source={source}
-            onConfirmed={confirmed}
-            validateOnConfirm={validateOnConfirm}
-          />
-        );
-      })}
+      {objectives.length > 0 && (
+        <div
+          className="timeline-objective-controls__list"
+          role="group"
+          aria-label="Elenco obiettivi"
+          tabIndex={validateOnConfirm && objectives.length > 2 ? 0 : undefined}
+        >
+          {objectives.map((objective) => {
+            const sourceMeasure = sessionMeasure(objective.unitCode);
+            if (sourceMeasure)
+              return (
+                <SessionObjective
+                  key={objective.objectiveRef}
+                  objective={objective}
+                  source={sourceMeasure}
+                  state={sessionState}
+                  target={targetLabel(objective)}
+                />
+              );
+            return (
+              <ObjectiveInputRow
+                key={
+                  objective.objectiveRef +
+                  '-' +
+                  (objective.evaluationStateRef ?? 'new')
+                }
+                objective={objective}
+                initialDraft={drafts.find(
+                  (d) => d.objectiveRef === objective.objectiveRef,
+                )}
+                source={source}
+                onConfirmed={confirmed}
+                validateOnConfirm={validateOnConfirm}
+              />
+            );
+          })}
+        </div>
+      )}
       {message ? <span role="alert">{message}</span> : null}
     </section>
   );

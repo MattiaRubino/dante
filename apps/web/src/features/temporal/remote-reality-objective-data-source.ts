@@ -85,7 +85,37 @@ export type ActivityObjectiveBatchRetirement = Readonly<{
   expectedRevision: number;
 }>;
 
+export type ObjectiveCorrection = Readonly<{
+  operationId: string;
+  expectedEvaluationStateRef: string;
+  observedBoolean: boolean | null;
+  observedNumeric: number | null;
+  qualitativeCode: string | null;
+  assessmentCode: ObjectiveAssessment | null;
+}>;
+
+function serializeCorrection(command: ObjectiveCorrection) {
+  return {
+    operation_id: command.operationId,
+    expected_evaluation_state_ref: command.expectedEvaluationStateRef,
+    observed_boolean: command.observedBoolean,
+    observed_numeric: command.observedNumeric,
+    qualitative_code: command.qualitativeCode,
+    assessment_code: command.assessmentCode,
+  };
+}
+
+export type ObjectiveRecordingEdit = Readonly<
+  {
+    objectiveRef: string;
+  } & (
+    | { type: 'delete'; expectedEvaluationStateRef: string }
+    | { type: 'correct'; change: ObjectiveCorrection }
+  )
+>;
+
 export type ActivityObjectiveBatch = Readonly<{
+  recordings?: readonly ObjectiveRecordingEdit[];
   add: readonly ActivityObjectiveBatchCreate[];
   revise: readonly ActivityObjectiveBatchRevision[];
   retire: readonly ActivityObjectiveBatchRetirement[];
@@ -228,6 +258,31 @@ export function parseObjectiveView(value: unknown): ObjectiveView {
 
 export function serializeActivityObjectiveEdits(edit: ActivityObjectiveBatch) {
   return {
+    ...(edit.recordings?.length
+      ? {
+          delete_recordings: edit.recordings.flatMap((item) =>
+            item.type === 'delete'
+              ? [
+                  {
+                    objective_ref: item.objectiveRef,
+                    expected_evaluation_state_ref:
+                      item.expectedEvaluationStateRef,
+                  },
+                ]
+              : [],
+          ),
+          corrections: edit.recordings.flatMap((item) =>
+            item.type === 'correct'
+              ? [
+                  {
+                    objective_ref: item.objectiveRef,
+                    change: serializeCorrection(item.change),
+                  },
+                ]
+              : [],
+          ),
+        }
+      : {}),
     add: edit.add.map((item) => ({
       operation_id: item.operationId,
       verification_mode: item.verificationMode ?? 'none',
@@ -379,11 +434,7 @@ export function createRemoteRealityObjectiveDataSource(
 
     async applyActivityEdits(
       activityRef: string,
-      edit: Readonly<{
-        add: readonly ActivityObjectiveBatchCreate[];
-        revise: readonly ActivityObjectiveBatchRevision[];
-        retire: readonly ActivityObjectiveBatchRetirement[];
-      }>,
+      edit: ActivityObjectiveBatch,
     ): Promise<readonly ObjectiveView[]> {
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -648,27 +699,13 @@ export function createRemoteRealityObjectiveDataSource(
 
     async correctResult(
       objectiveRef: string,
-      command: Readonly<{
-        operationId: string;
-        expectedEvaluationStateRef: string;
-        observedBoolean: boolean | null;
-        observedNumeric: number | null;
-        qualitativeCode: string | null;
-        assessmentCode: ObjectiveAssessment | null;
-      }>,
+      command: ObjectiveCorrection,
     ): Promise<void> {
       const row = record(
         await send(
           `/api/v1/temporal/objectives/${encodeURIComponent(objectiveRef)}/correction`,
           'POST',
-          {
-            operation_id: command.operationId,
-            expected_evaluation_state_ref: command.expectedEvaluationStateRef,
-            observed_boolean: command.observedBoolean,
-            observed_numeric: command.observedNumeric,
-            qualitative_code: command.qualitativeCode,
-            assessment_code: command.assessmentCode,
-          },
+          serializeCorrection(command),
         ),
       );
       if (row.objective_ref !== objectiveRef) {

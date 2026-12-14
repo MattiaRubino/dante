@@ -1,5 +1,4 @@
-import { ObjectiveDurationInput } from '../../../temporal/objective-duration-input';
-import { durationUnit } from '../../../temporal/objective-measure';
+import { useObjectiveRecordingEdit } from './use-objective-recording-edit';
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { detectDeviceTimeZone } from '@dante/time';
@@ -8,8 +7,6 @@ import type { TemporalEventDetailRecord } from '../../../temporal/event-data-sou
 import {
   createRemoteRealityObjectiveDataSource,
   type ActivityObjectiveBatch,
-  type ObjectiveAssessment,
-  type ObjectiveView,
   type RealityMode,
 } from '../../../temporal/remote-reality-objective-data-source';
 import {
@@ -80,7 +77,6 @@ import { ExistingRecurrenceControl } from './existing-recurrence-control';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import { TemporalDeleteDialog } from './temporal-delete-dialog';
 import { VaultMoveConfirmation } from './vault-move-confirmation';
-import { ObjectiveRecordingDeleteDialog } from '../../../temporal/objective-recording-delete-dialog';
 import {
   EventScheduleEditor,
   eventScheduleDraftFromPlacement,
@@ -91,6 +87,7 @@ import {
 import {
   ActivityObjectiveRow,
   existingObjectiveDraft,
+  stagedRecordings,
   newObjectiveDraft,
   objectiveChanged,
   objectiveData,
@@ -213,16 +210,6 @@ export function EventInspectorActions({
   const [objectiveRows, setObjectiveRows] = useState<ActivityObjectiveDraft[]>(
     [],
   );
-  const [correctingObjective, setCorrectingObjective] =
-    useState<ObjectiveView | null>(null);
-  const [deletingObjective, setDeletingObjective] =
-    useState<ObjectiveView | null>(null);
-  const [objectiveDeletePending, setObjectiveDeletePending] = useState(false);
-  const [correctedValue, setCorrectedValue] = useState('');
-  const [correctedBoolean, setCorrectedBoolean] = useState('true');
-  const [correctedAssessment, setCorrectedAssessment] =
-    useState<ObjectiveAssessment>('unknown');
-  const correctionOperation = useRef<string | null>(null);
   const [realityPolicy, setRealityPolicy] = useState<Readonly<{
     mode: RealityMode;
     stateRef: string | null;
@@ -276,6 +263,11 @@ export function EventInspectorActions({
   const [recurringContext, setRecurringContext] =
     useState<RecurringProfileContext | null>(null);
   const [busy, setBusy] = useState(false);
+  const recordingEdit = useObjectiveRecordingEdit(
+    setObjectiveRows,
+    setObjectiveError,
+    busy,
+  );
   const [error, setError] = useState('');
   const [profileNotice, setProfileNotice] = useState('');
 
@@ -381,8 +373,7 @@ export function EventInspectorActions({
       setParticipantsDraft(expectedParticipants);
       setObjectiveRows(objectives.map(existingObjectiveDraft));
       setObjectiveValidationVisible(false);
-      setCorrectingObjective(null);
-      correctionOperation.current = null;
+      recordingEdit.reset();
       setRealityPolicy(reality);
       setRealityMode(reality?.mode ?? 'manual');
       setRemovedObjectives([]);
@@ -484,6 +475,7 @@ export function EventInspectorActions({
     }
     if (profile && profileDraft) {
       const changed =
+        recordingEdit.isCorrecting ||
         profileDraft.title !== profile.title ||
         (profileDraft.description ?? '') !== (profile.description ?? '') ||
         (profileDraft.location ?? '') !== (profile.location ?? '') ||
@@ -492,7 +484,7 @@ export function EventInspectorActions({
           (part, index) => part !== profile.agendaParts?.[index],
         ) ||
         agendaDraft.length !== (profile.agendaParts?.length ?? 0) ||
-        objectiveRows.some((row) => objectiveChanged(row)) ||
+        objectiveRows.some((row) => row.recording || objectiveChanged(row)) ||
         removedObjectives.length > 0 ||
         JSON.stringify(scheduleDraft) !== JSON.stringify(scheduleInitial) ||
         reminderLead !== reminderInitial ||
@@ -517,8 +509,7 @@ export function EventInspectorActions({
     recurrenceOperation.current = null;
     recurrenceResume.current = null;
     setPlacementLockInitial(null);
-    setCorrectingObjective(null);
-    correctionOperation.current = null;
+    recordingEdit.reset();
     setEditingProfile(false);
   };
 
@@ -534,156 +525,6 @@ export function EventInspectorActions({
       closeRequestRef.current = null;
     };
   });
-
-  const beginResultCorrection = (objective: ObjectiveView) => {
-    if (busy || !objective.observationRef || !objective.evaluationStateRef) {
-      setObjectiveError(
-        'Rettifica non disponibile senza una valutazione corrente.',
-      );
-      return;
-    }
-    if (
-      removedObjectives.length > 0 ||
-      objectiveRows.some((row) => objectiveChanged(row))
-    ) {
-      setObjectiveError(
-        'Salva prima le modifiche agli obiettivi, poi rettifica il risultato.',
-      );
-      return;
-    }
-    setCorrectingObjective(objective);
-    setCorrectedValue(
-      objective.resultKind === 'qualitative'
-        ? (objective.qualitativeCode ?? '')
-        : (objective.observedNumeric?.toString() ?? ''),
-    );
-    setCorrectedBoolean(objective.observedBoolean === false ? 'false' : 'true');
-    setCorrectedAssessment(objective.assessmentCode ?? 'unknown');
-    correctionOperation.current = null;
-    setObjectiveError('');
-  };
-
-  const applyResultCorrection = () => {
-    if (!correctingObjective || busy) return;
-    const objective = correctingObjective;
-    if (!objective.evaluationStateRef) {
-      setObjectiveError('Aggiorna la scheda: manca la valutazione corrente.');
-      return;
-    }
-    const numeric =
-      objective.resultKind === 'quantity' || objective.resultKind === 'range'
-        ? Number(correctedValue)
-        : null;
-    if (
-      (numeric !== null &&
-        (!correctedValue.trim() || !Number.isFinite(numeric))) ||
-      (objective.resultKind === 'qualitative' && !correctedValue.trim())
-    ) {
-      setObjectiveError('Inserisci il risultato corretto.');
-      return;
-    }
-    setBusy(true);
-    setObjectiveError('');
-    const kind = recurringContext ? 'occurrence' : 'event';
-    const subjectRef = recurringContext?.occurrenceRef ?? eventRef;
-    void objectiveSource
-      .correctResult(objective.objectiveRef, {
-        operationId: (correctionOperation.current ??= crypto.randomUUID()),
-        expectedEvaluationStateRef: objective.evaluationStateRef,
-        observedBoolean:
-          objective.resultKind === 'boolean'
-            ? correctedBoolean === 'true'
-            : null,
-        observedNumeric: numeric,
-        qualitativeCode:
-          objective.resultKind === 'qualitative' ? correctedValue.trim() : null,
-        assessmentCode:
-          objective.resultKind === 'qualitative' ? correctedAssessment : null,
-      })
-      .then(() => objectiveSource.listObjectives(kind, subjectRef))
-      .then((fresh) => {
-        setObjectiveRows(fresh.map(existingObjectiveDraft));
-        setCorrectingObjective(null);
-        correctionOperation.current = null;
-      })
-      .catch((reason: unknown) => {
-        setObjectiveError(
-          reason instanceof Error
-            ? reason.message
-            : 'Rettifica del risultato non riuscita.',
-        );
-      })
-      .finally(() => setBusy(false));
-  };
-
-  const requestRecordedObjectiveDeletion = (objective: ObjectiveView) => {
-    if (
-      busy ||
-      objectiveDeletePending ||
-      !objective.evaluationStateRef ||
-      !objective.observationRef
-    )
-      return;
-    // Recorded-result removal must not destroy or block unrelated
-    // unfinished Objective drafts in this Edit form.
-    setObjectiveError('');
-    setDeletingObjective(objective);
-  };
-
-  const confirmRecordedObjectiveDeletion = () => {
-    if (!deletingObjective?.evaluationStateRef || objectiveDeletePending)
-      return;
-    const objective = deletingObjective;
-    const kind = recurringContext ? 'occurrence' : 'event';
-    const subjectRef = recurringContext?.occurrenceRef ?? eventRef;
-    setObjectiveDeletePending(true);
-    setBusy(true);
-    setObjectiveError('');
-    void objectiveSource
-      .deleteRecordedResult(
-        objective.objectiveRef,
-        objective.evaluationStateRef!,
-      )
-      .then(() => objectiveSource.listObjectives(kind, subjectRef))
-      .then((fresh) => {
-        const restored = fresh.find(
-          (item) => item.objectiveRef === objective.objectiveRef,
-        );
-        if (
-          !restored ||
-          restored.observationRef ||
-          restored.evaluationStateRef
-        ) {
-          throw new Error(
-            'Registrazione eliminata, ma rilettura non coerente. Riapri Modifica.',
-          );
-        }
-        // Merge the accepted readback into the single affected row only.
-        // Existing draft edits, unfinished new Objectives and removals survive.
-        setObjectiveRows((rows) =>
-          rows.map((row) =>
-            row.objectiveRef === objective.objectiveRef
-              ? existingObjectiveDraft(restored)
-              : row,
-          ),
-        );
-        setCorrectingObjective(null);
-        setDeletingObjective(null);
-        correctionOperation.current = null;
-      })
-      .catch((reason: unknown) => {
-        setDeletingObjective(null);
-        setObjectiveError(
-          reason instanceof Error
-            ? reason.message
-            : 'Impossibile eliminare la registrazione. Riapri Modifica.',
-        );
-      })
-      .finally(() => {
-        setBusy(false);
-        setObjectiveDeletePending(false);
-      });
-  };
 
   const prepareObjectives =
     async (): Promise<ActivityObjectiveBatch | null> => {
@@ -704,7 +545,11 @@ export function EventInspectorActions({
       const retired = objectiveRows.filter(
         (row) => row.objectiveRef && removedObjectives.includes(row.id),
       );
-      if (added.length + revised.length + retired.length === 0) return null;
+      if (
+        !retained.some((row) => row.recording) &&
+        added.length + revised.length + retired.length === 0
+      )
+        return null;
       const definitions = await Promise.all(
         [...revised, ...retired].map(async (row) => {
           const current = await objectiveSource.getDefinition(
@@ -733,6 +578,7 @@ export function EventInspectorActions({
         }),
       );
       return {
+        ...stagedRecordings(retained),
         add: added.map((row) => ({
           ...objectiveData(row),
           operationId: row.operationId,
@@ -761,7 +607,14 @@ export function EventInspectorActions({
     };
 
   const saveProfile = async () => {
-    if (!profile || !profileDraft || busy) return;
+    if (
+      !profile ||
+      !profileDraft ||
+      busy ||
+      recordingEdit.isDeleting ||
+      recordingEdit.isCorrecting
+    )
+      return;
     if (!titleFeedback.validate()) {
       titleRef.current?.focus();
       return;
@@ -786,6 +639,11 @@ export function EventInspectorActions({
     setError('');
     try {
       const proposedRecurrence = recurrenceControl.current?.getRule() ?? null;
+      if (proposedRecurrence && objectiveRows.some((row) => row.recording)) {
+        throw new Error(
+          'Salva le modifiche alle registrazioni prima di impostare una nuova ripetizione.',
+        );
+      }
       if (recurrenceResume.current && !proposedRecurrence) {
         recurrenceResume.current = null;
         setProfile(null);
@@ -1537,7 +1395,7 @@ export function EventInspectorActions({
         >
           <div
             className="timeline-event-profile-editor__body"
-            inert={confirmingDiscard || undefined}
+            inert={confirmingDiscard || recordingEdit.isDeleting || undefined}
           >
             <TemporalAuthoringTitleRow
               kind="event"
@@ -1786,7 +1644,11 @@ export function EventInspectorActions({
                           row={row}
                           index={index}
                           total={visible.length}
-                          disabled={busy || objectiveDeletePending}
+                          disabled={
+                            busy ||
+                            recordingEdit.isDeleting ||
+                            recordingEdit.isCorrecting
+                          }
                           issues={
                             objectiveValidationVisible
                               ? editableObjectiveFieldIssues(row)
@@ -1794,11 +1656,13 @@ export function EventInspectorActions({
                           }
                           onCorrectRecorded={() => {
                             if (row.original)
-                              beginResultCorrection(row.original);
+                              recordingEdit.startResultCorrection(row.original);
                           }}
                           onDeleteRecorded={() => {
                             if (row.original)
-                              requestRecordedObjectiveDeletion(row.original);
+                              recordingEdit.requestRecordedObjectiveDeletion(
+                                row.original,
+                              );
                           }}
                           onChange={(patch) => {
                             setObjectiveValidationVisible(false);
@@ -1879,97 +1743,7 @@ export function EventInspectorActions({
                         + Obiettivo
                       </button>
                     </div>
-                    {correctingObjective ? (
-                      <fieldset disabled={busy}>
-                        <legend>
-                          Rettifica risultato — {correctingObjective.label}
-                        </legend>
-                        {correctingObjective.resultKind === 'boolean' ? (
-                          <label>
-                            Risultato corretto
-                            <select
-                              value={correctedBoolean}
-                              onChange={(event) => {
-                                setCorrectedBoolean(event.target.value);
-                                correctionOperation.current = null;
-                              }}
-                            >
-                              <option value="true">Sì</option>
-                              <option value="false">No</option>
-                            </select>
-                          </label>
-                        ) : correctingObjective.unitCode === durationUnit ? (
-                          <div>
-                            Risultato corretto
-                            <ObjectiveDurationInput
-                              aria-label="Risultato corretto"
-                              value={correctedValue}
-                              onValue={(value) => {
-                                setCorrectedValue(value);
-                                correctionOperation.current = null;
-                              }}
-                            />
-                          </div>
-                        ) : (
-                          <label>
-                            Risultato corretto
-                            <input
-                              type={
-                                correctingObjective.resultKind === 'qualitative'
-                                  ? 'text'
-                                  : 'number'
-                              }
-                              step="any"
-                              value={correctedValue}
-                              onChange={(event) => {
-                                setCorrectedValue(event.target.value);
-                                correctionOperation.current = null;
-                              }}
-                            />
-                          </label>
-                        )}
-                        {correctingObjective.resultKind === 'qualitative' ? (
-                          <label>
-                            Valutazione corretta
-                            <select
-                              value={correctedAssessment}
-                              onChange={(event) => {
-                                setCorrectedAssessment(
-                                  event.target.value as ObjectiveAssessment,
-                                );
-                                correctionOperation.current = null;
-                              }}
-                            >
-                              <option value="satisfied">Raggiunto</option>
-                              <option value="partial">Parziale</option>
-                              <option value="not_satisfied">
-                                Non raggiunto
-                              </option>
-                              <option value="unknown">Sconosciuto</option>
-                              <option value="indeterminate">
-                                Indeterminato
-                              </option>
-                            </select>
-                          </label>
-                        ) : null}
-                        <button type="button" onClick={applyResultCorrection}>
-                          Salva rettifica
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCorrectingObjective(null);
-                            correctionOperation.current = null;
-                          }}
-                        >
-                          Annulla rettifica
-                        </button>
-                        <p>
-                          La rettifica non elimina osservazioni o valutazioni
-                          precedenti.
-                        </p>
-                      </fieldset>
-                    ) : null}
+                    {recordingEdit.correction}
                     {objectiveError ? (
                       <small
                         className="temporal-create-field-error"
@@ -2036,7 +1810,7 @@ export function EventInspectorActions({
           </div>
           <div
             className="timeline-event-profile-editor__actions dante-temporal-panel-actions"
-            inert={confirmingDiscard || undefined}
+            inert={confirmingDiscard || recordingEdit.isDeleting || undefined}
           >
             <button type="button" disabled={busy} onClick={cancelProfile}>
               Annulla
@@ -2046,6 +1820,7 @@ export function EventInspectorActions({
               className="is-primary"
               disabled={
                 busy ||
+                recordingEdit.isCorrecting ||
                 (scheduleDraft !== null &&
                   !isValidEventScheduleDraft(scheduleDraft))
               }
@@ -2058,6 +1833,8 @@ export function EventInspectorActions({
             <UnsavedChangesDialog
               onDiscard={() => {
                 setConfirmingDiscard(false);
+                recordingEdit.reset();
+                setObjectiveRows([]);
                 setProfileDraft(null);
                 setRecurrenceSelected(false);
                 recurrenceOperation.current = null;
@@ -2153,14 +1930,7 @@ export function EventInspectorActions({
           }}
         />
       ) : null}
-      {deletingObjective ? (
-        <ObjectiveRecordingDeleteDialog
-          objectiveLabel={deletingObjective.label}
-          busy={objectiveDeletePending}
-          onConfirm={confirmRecordedObjectiveDeletion}
-          onCancel={() => setDeletingObjective(null)}
-        />
-      ) : null}
+      {recordingEdit.confirmation}
       {error && !deletePreviews && !vaultMove ? (
         <p role="alert">{error}</p>
       ) : null}

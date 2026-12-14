@@ -33,9 +33,9 @@ L'Inspector è la modalità `timeline-event-modal--inspector` del `EventDetailDi
 
 - **Separatori di sezione:** spazio verticale e linea principale sopra Area, Sessioni, Obiettivi, Descrizione e blocchi Event (Partecipazione, Agenda, Verifica, ecc.), solo quando i blocchi sono effettivamente presenti. I titoli delle sezioni visibili in Activity e Event usano la stessa tipografia discreta in maiuscolo, senza cambiare le etichette accessibili.
 - **Descrizione:** quando presente è sempre l'ultima sezione dell'Inspector, identica per Activity ed Event e distinta dalla scaletta e dagli Obiettivi. Il titolo «Descrizione» resta fuori dalla cornice; solo il testo è nel riquadro bordato, come nelle altre sezioni. `ActivityInspectorActions` non ripete più descrizione o località sotto il titolo: la Località compare nella propria sezione finale prima della Descrizione. Un eventuale riferimento di contesto per un elemento secondario rimane distinto e compare come sezione «Contesto» verso il fondo. L'Event continua a leggere il profilo una sola volta per scaletta e descrizione.
-- **Separatori interni:** righe sottili *dentro un unico contenitore arrotondato* per più Obiettivi o più punti della scaletta. Le Sessioni interne restano compatte, senza un enorme box per Sessione. Nessun doppio bordo sovrapposto o riuso dei selettori CSS degli Editor.
+- La scaletta mantiene i separatori sottili. Gli Obiettivi condividono una cornice esterna. Ogni voce ha il proprio bordo arrotondato e uno spazio fra le card. Le Sessioni interne rimangono compatte.
 - **Scroll generale Inspector:** rimane esattamente disponibile come oggi.
-- **Scroll interno solo al bisogno:** `overflow-y: auto` e `max-height` indicativi per Sessioni secondarie **320px**, Obiettivi **390px**, agenda Event **310px**, intervalli multipli **240px**. Nelle Sessioni scorre solo l'elenco dentro la cornice, con il titolo di sezione fuori e spazio riservato tra barra e Play/Stop. Se il contenuto è più corto, nessuno scrollbar interno. Su viewport piccoli limitare in rapporto a `dvh`, mantenendo tastiera/focus e scorrimento accessibili; non lasciare che i controlli sovrappongano o escano dal pannello.
+- **Scroll interno solo al bisogno:** `overflow-y: auto` e `max-height` indicativi per Sessioni secondarie **320px**, elenco Obiettivi **350px**, agenda Event **310px**, intervalli multipli **240px**. Nelle Sessioni scorre solo l'elenco dentro la cornice, con il titolo di sezione fuori e spazio riservato tra barra e Play/Stop. Se il contenuto è più corto, nessuno scrollbar interno. Su viewport piccoli limitare in rapporto a `dvh`, mantenendo tastiera/focus e scorrimento accessibili; non lasciare che i controlli sovrappongano o escano dal pannello.
 - **Nomi troppo lunghi** (Activity, Sessione, Obiettivo, punto Agenda) visualmente tronchi con `…`; testo completo conservato nel DOM e disponibile con attributo `title` ove applicabile. **Non troncare** timer, errori, target, orari o stato necessario a decidere.
 
 ## 5. Sessioni e realtà: invarianti di ogni stato
@@ -52,7 +52,14 @@ Proteggere combinazioni Activity con/ senza Sessione principale; mai avviata, li
 
 Applicare il [contratto degli Obiettivi](../../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
 sia entrando dalla Timeline sia aprendo una card della tab Obiettivi.
-Il nome resta leggibile. Affiancare valore e pulsanti finché c'è spazio.
+La larghezza dell'Inspector rimane invariata. Il titolo della sezione resta fuori
+dall'elenco scorrevole, con spazio riservato alla barra e margine fra barra e
+controlli. Titolo dell'obiettivo e stato condividono la prima riga. Criterio e
+valore confermato si affiancano quando possibile. Usare il semigrassetto con
+titolo da 16 px e dettagli e comandi da 14 px. I pulsanti vanno a capo se
+necessario. I segmenti della durata mantengono lo stile del controllo condiviso.
+La bozza salvata rimane compilata senza una didascalia permanente. Mantenere
+sempre visibili gli errori e distinguere il risultato confermato.
 Mostrare la soglia per Quantità, Intervallo e Durata. Per Sessione mostrare
 sorgente, misura, eventuale soglia e stato. Per i risultati già confermati
 mostrare il dato e le azioni esplicite di correzione e cancellazione.

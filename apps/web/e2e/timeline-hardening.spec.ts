@@ -154,12 +154,18 @@ test('Inspector uses equal main and internal buttons without overflowing a long 
       <div class="timeline-activity-planned-sessions__summary">Sessione</div>
       <div class="timeline-session-controls__runtime-actions"><button class="timeline-session-controls__runtime-button">▶</button></div>
     </div></div></div>
-    <div class="timeline-objective-controls"><div class="timeline-objective-controls__item">
+    <div class="timeline-objective-controls"><strong>Obiettivi</strong><div class="timeline-objective-controls__list"><div class="timeline-objective-controls__item">
       <div class="timeline-objective-controls__summary">
         <span class="timeline-objective-controls__name">${'Obiettivo lunghissimo '.repeat(15)}</span>
-        <small>Obiettivo ≥ 12 mele</small>
+        <div class="timeline-objective-controls__details"><small>Obiettivo ≥ 12 mele</small></div>
       </div>
-    </div></div>`;
+      <div class="timeline-objective-controls__value"><button>Correggi risultato</button><button>Elimina registrazione</button></div>
+    </div></div></div>`;
+    const list = root.querySelector<HTMLElement>(
+      '.timeline-objective-controls__list',
+    )!;
+    const item = list.firstElementChild!;
+    for (let i = 1; i < 30; i++) list.append(item.cloneNode(true));
     document.body.appendChild(root);
     const buttons = [
       ...root.querySelectorAll('.timeline-session-controls__runtime-button'),
@@ -172,6 +178,17 @@ test('Inspector uses equal main and internal buttons without overflowing a long 
       .querySelector('.timeline-objective-controls__summary small')!
       .getBoundingClientRect();
     const result = {
+      borders: [list, item, item.nextElementSibling!].every(
+        (node) => parseFloat(getComputedStyle(node).borderTopWidth) > 0,
+      ),
+      verticalOnly:
+        list.scrollHeight > list.clientHeight &&
+        list.scrollWidth === list.clientWidth,
+      gutter: Array.from(list.querySelectorAll('button')).every(
+        (b) =>
+          b.getBoundingClientRect().right <=
+          list.getBoundingClientRect().left + list.clientWidth - 4,
+      ),
       buttonSizes: buttons.map((button) => [button.width, button.height]),
       nameFits: name.right <= root.getBoundingClientRect().right + 1,
       nameTruncates:
@@ -184,6 +201,9 @@ test('Inspector uses equal main and internal buttons without overflowing a long 
     return result;
   });
   expect(geometry).toEqual({
+    borders: true,
+    verticalOnly: true,
+    gutter: true,
     buttonSizes: [
       [30, 30],
       [30, 30],
@@ -214,7 +234,9 @@ test('Inspector scrolls inside the bordered Session list without covering Play o
     root.innerHTML = `<div class="timeline-activity-planned-sessions">
       <span class="timeline-activity-planned-sessions__label">Sessioni</span>
       <div class="timeline-activity-planned-sessions__list">
-        ${Array.from({ length: 9 }, (_, index) => `
+        ${Array.from(
+          { length: 9 },
+          (_, index) => `
           <div class="timeline-activity-planned-sessions__row">
             <span class="timeline-activity-planned-sessions__summary">
               <span class="timeline-activity-planned-sessions__name">Sessione ${index + 1}</span>
@@ -224,7 +246,8 @@ test('Inspector scrolls inside the bordered Session list without covering Play o
               <button class="timeline-session-controls__runtime-button" aria-label="Termina">■</button>
             </div>
             <span class="timeline-activity-planned-sessions__state">Non avviata</span>
-          </div>`).join('')}
+          </div>`,
+        ).join('')}
       </div>
     </div>`;
     document.body.appendChild(root);
@@ -246,7 +269,8 @@ test('Inspector scrolls inside the bordered Session list without covering Play o
     )!;
     const result = {
       overflowing,
-      listScrolls: list.scrollTop > 0 && first.getBoundingClientRect().top < firstTop,
+      listScrolls:
+        list.scrollTop > 0 && first.getBoundingClientRect().top < firstTop,
       headingStays: label.getBoundingClientRect().top === labelTop,
       borderAroundList: getComputedStyle(list).borderTopWidth === '1px',
       stopClearOfScrollbar:
@@ -417,8 +441,12 @@ test('a long Activity title stays on one ellipsized line', async ({ page }) => {
 
   // Keep the type symbol in place while measuring the title's own ellipsis.
   const result = await title.evaluate((element) => {
-    const text = element.querySelector<HTMLElement>('.timeline-event-card__title-text')!;
-    const marker = element.querySelector<SVGElement>('[data-temporal-kind-marker]')!;
+    const text = element.querySelector<HTMLElement>(
+      '.timeline-event-card__title-text',
+    )!;
+    const marker = element.querySelector<SVGElement>(
+      '[data-temporal-kind-marker]',
+    )!;
     text.textContent = 'L'.repeat(140);
     const css = getComputedStyle(text);
     return {
@@ -430,7 +458,9 @@ test('a long Activity title stays on one ellipsized line', async ({ page }) => {
       scrollWidth: text.scrollWidth,
       clientWidth: text.clientWidth,
       markerWidth: marker.getBoundingClientRect().width,
-      gap: text.getBoundingClientRect().left - marker.getBoundingClientRect().right,
+      gap:
+        text.getBoundingClientRect().left -
+        marker.getBoundingClientRect().right,
     };
   });
   expect(result.whitespace).toBe('nowrap');
@@ -453,9 +483,10 @@ test('Session Objective and agenda indicators sit near the lower card edge', asy
   const agenda = footer.locator('.timeline-event-card__indicator');
   await expect(agenda).toContainText('Scaletta');
   const typeScale = await event.evaluate((element) => {
-    const size = (selector: string) => Number.parseFloat(
-      getComputedStyle(element.querySelector(selector)!).fontSize,
-    );
+    const size = (selector: string) =>
+      Number.parseFloat(
+        getComputedStyle(element.querySelector(selector)!).fontSize,
+      );
     const marker = element.querySelector<SVGElement>(
       '.timeline-event-card__title .temporal-kind-marker',
     )!;
@@ -473,7 +504,8 @@ test('Session Objective and agenda indicators sit near the lower card edge', asy
       marker: marker.getBoundingClientRect().width,
       markerOffset: Math.abs(centerY(marker) - centerY(titleText)),
       topPadding: Number.parseFloat(
-        getComputedStyle(element.querySelector('.timeline-event-card__top')!).paddingTop,
+        getComputedStyle(element.querySelector('.timeline-event-card__top')!)
+          .paddingTop,
       ),
     };
   });
@@ -513,7 +545,9 @@ test('Session Objective and agenda indicators sit near the lower card edge', asy
   await expect
     .poll(() =>
       plain.evaluate((element) => {
-        const footer = element.querySelector('.timeline-event-card__indicators');
+        const footer = element.querySelector(
+          '.timeline-event-card__indicators',
+        );
         if (!footer) return false;
         const [objectives, agenda] = [...footer.children].map((indicator) =>
           indicator.getBoundingClientRect(),

@@ -1360,6 +1360,22 @@
             "title": "Add",
             "type": "array"
           },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveBatchCorrection"
+            },
+            "maxItems": 100,
+            "title": "Corrections",
+            "type": "array"
+          },
+          "delete_recordings": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveBatchRecordingDeletion"
+            },
+            "maxItems": 100,
+            "title": "Delete Recordings",
+            "type": "array"
+          },
           "retire": {
             "items": {
               "$ref": "#/components/schemas/ObjectiveBatchRetirement"
@@ -8742,6 +8758,40 @@
         },
         "required": ["client_ref"],
         "title": "NewPlannedRow",
+        "type": "object"
+      },
+      "ObjectiveBatchCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/ObjectiveResultCorrectionCommand"
+          },
+          "objective_ref": {
+            "format": "uuid",
+            "title": "Objective Ref",
+            "type": "string"
+          }
+        },
+        "required": ["objective_ref", "change"],
+        "title": "ObjectiveBatchCorrection",
+        "type": "object"
+      },
+      "ObjectiveBatchRecordingDeletion": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_evaluation_state_ref": {
+            "format": "uuid",
+            "title": "Expected Evaluation State Ref",
+            "type": "string"
+          },
+          "objective_ref": {
+            "format": "uuid",
+            "title": "Objective Ref",
+            "type": "string"
+          }
+        },
+        "required": ["expected_evaluation_state_ref", "objective_ref"],
+        "title": "ObjectiveBatchRecordingDeletion",
         "type": "object"
       },
       "ObjectiveBatchRetirement": {

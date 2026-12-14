@@ -201,13 +201,13 @@ _FUTURE_INPUT = text(
 
 
 async def _check_manual_input(
-    session: AsyncSession, context: DanteContext, objective: UUID, value: Decimal | None
+    session: AsyncSession, actor: UUID, zone: str, objective: UUID, value: Decimal | None
 ) -> None:
     unit = await session.scalar(
         text(
             "SELECT unit_code FROM dante.get_self_temporal_objective_definition(:actor,:objective)"
         ),
-        {"actor": context.self_person_ref, "objective": objective},
+        {"actor": actor, "objective": objective},
     )
     if unit and SESSION_MEASURE.fullmatch(unit):
         raise _invalid_measure("Correggi la registrazione della Sessione associata.")
@@ -216,8 +216,8 @@ async def _check_manual_input(
     if await session.scalar(
         _FUTURE_INPUT,
         {
-            "actor": context.self_person_ref,
-            "zone": context.effective_zone_id,
+            "actor": actor,
+            "zone": zone,
             "objective": objective,
         },
     ):
@@ -392,6 +392,33 @@ class ObjectiveBatchRetirement(BaseModel):
     expected_revision: int = Field(ge=0)
 
 
+class ObjectiveResultCorrectionCommand(ObjectiveResultCommand):
+    expected_evaluation_state_ref: UUID
+
+
+class ObjectiveRecordedResultDeletionCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_evaluation_state_ref: UUID
+
+
+class ObjectiveRecordedResultDeletionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    objective_ref: UUID
+    removed_observations: int
+
+
+class ObjectiveBatchRecordingDeletion(ObjectiveRecordedResultDeletionCommand):
+    objective_ref: UUID
+
+
+class ObjectiveBatchCorrection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    objective_ref: UUID
+    change: ObjectiveResultCorrectionCommand
+
+
 class ActivityObjectiveBatchCommand(BaseModel):
     """One transaction for all Objective edits submitted by the Activity editor."""
 
@@ -401,27 +428,32 @@ class ActivityObjectiveBatchCommand(BaseModel):
     revise: list[ObjectiveBatchRevision] = Field(default_factory=list, max_length=100)
     retire: list[ObjectiveBatchRetirement] = Field(default_factory=list, max_length=100)
 
+    delete_recordings: list[ObjectiveBatchRecordingDeletion] = Field(
+        default_factory=list, max_length=100
+    )
+    corrections: list[ObjectiveBatchCorrection] = Field(default_factory=list, max_length=100)
+
     @model_validator(mode="after")
     def distinct_targets(self) -> ActivityObjectiveBatchCommand:
-        if len(self.add) + len(self.revise) + len(self.retire) > 100:
-            raise ValueError("At most 100 Objective edits are supported.")
-        refs = [item.objective_ref for item in self.revise] + [
-            item.objective_ref for item in self.retire
+        refs = [
+            *(x.objective_ref for x in self.revise),
+            *(x.objective_ref for x in self.retire),
+            *(x.objective_ref for x in self.delete_recordings),
+            *(x.objective_ref for x in self.corrections),
         ]
+        if len(self.add) + len(refs) > 100:
+            raise ValueError("At most 100 Objective edits are supported.")
         if len(refs) != len(set(refs)):
-            raise ValueError("The same Objective cannot be edited and retired together.")
+            raise ValueError("Only one edit per Objective is allowed.")
         operations = [
             *(item.operation_id for item in self.add),
             *(item.change.operation_id for item in self.revise),
+            *(item.change.operation_id for item in self.corrections),
             *(item.operation_id for item in self.retire),
         ]
         if len(operations) != len(set(operations)):
             raise ValueError("Objective operations must have unique replay identifiers.")
         return self
-
-
-class ObjectiveResultCorrectionCommand(ObjectiveResultCommand):
-    expected_evaluation_state_ref: UUID
 
 
 class ObjectiveResultResponse(BaseModel):
@@ -1006,8 +1038,12 @@ async def _apply_objective_edits_in_session(
             )
         ).all()
     )
-    for revision in payload.revise:
-        if revision.objective_ref not in existing:
+    for ref in [
+        *(x.objective_ref for x in payload.revise),
+        *(x.objective_ref for x in payload.corrections),
+        *(x.objective_ref for x in payload.delete_recordings),
+    ]:
+        if ref not in existing:
             raise ProblemError(
                 status=409,
                 code="temporal.objective_edit.stale",
@@ -1015,6 +1051,15 @@ async def _apply_objective_edits_in_session(
                 title="Obiettivo cambiato",
                 detail="Un obiettivo è stato modificato. Riapri Modifica e riprova.",
             )
+    for deletion in payload.delete_recordings:
+        await _delete_recorded_objective_result_in_session(
+            session, actor, deletion.objective_ref, deletion
+        )
+    for correction in payload.corrections:
+        await _correct_objective_result_in_session(
+            session, actor, correction.objective_ref, correction.change, effective_zone_id
+        )
+    for revision in payload.revise:
         # The privileged capability takes the same Objective row lock used
         # by result recording; a concurrent confirmation cannot sneak in.
         await session.execute(
@@ -1550,17 +1595,12 @@ async def revise_objective_definition(
     return ObjectiveDefinitionReviseResponse(**dict(row))
 
 
-@router.post(
-    "/objectives/{objective_ref}/correction",
-    response_model=ObjectiveResultResponse,
-    operation_id="temporal_correct_objective_result",
-)
-async def correct_objective_result(
+async def _correct_objective_result_in_session(
+    session: AsyncSession,
+    actor: UUID,
     objective_ref: UUID,
     payload: ObjectiveResultCorrectionCommand,
-    context: MutatingContext,
-    request: Request,
-    response: Response,
+    effective_zone_id: str,
 ) -> ObjectiveResultResponse:
     intent = {
         "version": 1,
@@ -1574,34 +1614,54 @@ async def correct_objective_result(
         if payload.expected_evaluation_state_ref is not None
         else None,
     }
+    await _check_manual_input(
+        session, actor, effective_zone_id, objective_ref, payload.observed_numeric
+    )
+    row = (
+        (
+            await session.execute(
+                text(
+                    "SELECT * FROM dante.correct_self_temporal_objective_result("
+                    ":actor,:operation,:fingerprint,:objective,:observation,:state,"
+                    ":boolean,:numeric,:qualitative,:assessment,:expected)"
+                ),
+                {
+                    "actor": actor,
+                    "operation": payload.operation_id,
+                    "fingerprint": _fingerprint(intent),
+                    "objective": objective_ref,
+                    "observation": uuid7(),
+                    "state": uuid7(),
+                    "boolean": payload.observed_boolean,
+                    "numeric": payload.observed_numeric,
+                    "qualitative": payload.qualitative_code,
+                    "assessment": payload.assessment_code,
+                    "expected": payload.expected_evaluation_state_ref,
+                },
+            )
+        )
+        .mappings()
+        .one()
+    )
+    return ObjectiveResultResponse(**dict(row))
+
+
+@router.post(
+    "/objectives/{objective_ref}/correction",
+    response_model=ObjectiveResultResponse,
+    operation_id="temporal_correct_objective_result",
+)
+async def correct_objective_result(
+    objective_ref: UUID,
+    payload: ObjectiveResultCorrectionCommand,
+    context: MutatingContext,
+    request: Request,
+    response: Response,
+) -> ObjectiveResultResponse:
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
-            await _check_manual_input(session, context, objective_ref, payload.observed_numeric)
-            row = (
-                (
-                    await session.execute(
-                        text(
-                            "SELECT * FROM dante.correct_self_temporal_objective_result("
-                            ":actor,:operation,:fingerprint,:objective,:observation,:state,"
-                            ":boolean,:numeric,:qualitative,:assessment,:expected)"
-                        ),
-                        {
-                            "actor": context.self_person_ref,
-                            "operation": payload.operation_id,
-                            "fingerprint": _fingerprint(intent),
-                            "objective": objective_ref,
-                            "observation": uuid7(),
-                            "state": uuid7(),
-                            "boolean": payload.observed_boolean,
-                            "numeric": payload.observed_numeric,
-                            "qualitative": payload.qualitative_code,
-                            "assessment": payload.assessment_code,
-                            "expected": payload.expected_evaluation_state_ref,
-                        },
-                    )
-                )
-                .mappings()
-                .one()
+            result = await _correct_objective_result_in_session(
+                session, context.self_person_ref, objective_ref, payload, context.effective_zone_id
             )
     except DBAPIError as exc:
         raise _problem(exc, noun="objective_result") from exc
@@ -1615,7 +1675,7 @@ async def correct_objective_result(
             retryable=True,
         ) from exc
     response.headers["Cache-Control"] = "no-store"
-    return ObjectiveResultResponse(**dict(row))
+    return result
 
 
 @router.post(
@@ -1640,7 +1700,13 @@ async def record_objective_result(
             request.app.state.database_runtime.session_factory() as session,
             session.begin(),
         ):
-            await _check_manual_input(session, context, objective_ref, payload.observed_numeric)
+            await _check_manual_input(
+                session,
+                context.self_person_ref,
+                context.effective_zone_id,
+                objective_ref,
+                payload.observed_numeric,
+            )
             row = (
                 (
                     await session.execute(
@@ -1815,7 +1881,11 @@ async def save_objective_input_draft(
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
             await _check_manual_input(
-                session, context, objective_ref, payload.input.observed_numeric
+                session,
+                context.self_person_ref,
+                context.effective_zone_id,
+                objective_ref,
+                payload.input.observed_numeric,
             )
             row = (
                 (
@@ -1894,7 +1964,13 @@ async def confirm_objective_input_draft(
                     detail="Prima inserisci un valore.",
                 )
             values = ObjectiveInputDraftPayload.model_validate(draft["payload"])
-            await _check_manual_input(session, context, objective_ref, values.observed_numeric)
+            await _check_manual_input(
+                session,
+                context.self_person_ref,
+                context.effective_zone_id,
+                objective_ref,
+                values.observed_numeric,
+            )
             fingerprint = _fingerprint(
                 {
                     "version": 1,
@@ -1939,17 +2015,30 @@ async def confirm_objective_input_draft(
         ) from exc
 
 
-class ObjectiveRecordedResultDeletionCommand(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    expected_evaluation_state_ref: UUID
-
-
-class ObjectiveRecordedResultDeletionResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    objective_ref: UUID
-    removed_observations: int
+async def _delete_recorded_objective_result_in_session(
+    session: AsyncSession,
+    actor: UUID,
+    objective_ref: UUID,
+    payload: ObjectiveRecordedResultDeletionCommand,
+) -> ObjectiveRecordedResultDeletionResponse:
+    row = (
+        (
+            await session.execute(
+                text(
+                    "SELECT * FROM dante.delete_self_temporal_objective_recording("
+                    ":actor,:objective,:expected)"
+                ),
+                {
+                    "actor": actor,
+                    "objective": objective_ref,
+                    "expected": payload.expected_evaluation_state_ref,
+                },
+            )
+        )
+        .mappings()
+        .one()
+    )
+    return ObjectiveRecordedResultDeletionResponse(**dict(row))
 
 
 @router.post(
@@ -1972,22 +2061,8 @@ async def delete_recorded_objective_result(
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
             await session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
-            row = (
-                (
-                    await session.execute(
-                        text(
-                            "SELECT * FROM dante.delete_self_temporal_objective_recording("
-                            ":actor,:objective,:expected)"
-                        ),
-                        {
-                            "actor": context.self_person_ref,
-                            "objective": objective_ref,
-                            "expected": payload.expected_evaluation_state_ref,
-                        },
-                    )
-                )
-                .mappings()
-                .one()
+            result = await _delete_recorded_objective_result_in_session(
+                session, context.self_person_ref, objective_ref, payload
             )
     except DBAPIError as exc:
         raise _problem(exc, noun="objective_recording") from exc
@@ -2001,7 +2076,7 @@ async def delete_recorded_objective_result(
             retryable=True,
         ) from exc
     response.headers["Cache-Control"] = "no-store"
-    return ObjectiveRecordedResultDeletionResponse(**dict(row))
+    return result
 
 
 # B14 hard deletion is a distinct authority from ordinary Objective edits.

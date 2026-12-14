@@ -249,6 +249,66 @@ def test_recorded_objective_is_immutable_until_its_entire_result_is_deleted(
         assert unlocked.status_code == 200, unlocked.text
         assert unlocked.json()["definition_revision"] == 2
 
+        # A stale sibling correction must roll back an earlier deletion in the same Save.
+        recorded = client.post(
+            result_url, json={"operation_id": "m2:again", "observed_numeric": 10}, headers=headers
+        )
+        assert recorded.status_code == 201, recorded.text
+        sibling = client.post(
+            list_url,
+            json={
+                "operation_id": "m2:sibling",
+                "label": "Stretching",
+                "result_kind": "boolean",
+                "presentation_order": 1,
+            },
+            headers=headers,
+        )
+        assert sibling.status_code == 201, sibling.text
+        sibling_ref = sibling.json()["objective_ref"]
+        accepted = client.post(
+            f"/api/v1/temporal/objectives/{sibling_ref}/result",
+            json={"operation_id": "m2:stretch", "observed_boolean": True},
+            headers=headers,
+        )
+        assert accepted.status_code == 201, accepted.text
+        batch_url = f"/api/v1/temporal/activities/{activity_ref}/objective-edits"
+        deletion = {
+            "objective_ref": objective_ref,
+            "expected_evaluation_state_ref": recorded.json()["evaluation_state_ref"],
+        }
+        correction = {
+            "operation_id": "m2:stretch:correct",
+            "observed_boolean": False,
+            "expected_evaluation_state_ref": first["evaluation_state_ref"],
+        }
+        batch = {
+            "delete_recordings": [deletion],
+            "corrections": [{"objective_ref": sibling_ref, "change": correction}],
+        }
+        repeated = client.put(
+            batch_url, json={"delete_recordings": [deletion, deletion]}, headers=headers
+        )
+        assert repeated.status_code == 422, repeated.text
+        rejected = client.put(batch_url, json=batch, headers=headers)
+        assert rejected.status_code == 409, rejected.text
+        unchanged = {
+            row["objective_ref"]: row
+            for row in client.get(list_url, headers=_base_headers()).json()
+        }
+        assert unchanged[objective_ref]["observation_ref"] == recorded.json()["observation_ref"]
+        assert unchanged[sibling_ref]["observation_ref"] == accepted.json()["observation_ref"]
+        correction["expected_evaluation_state_ref"] = accepted.json()["evaluation_state_ref"]
+        saved = client.put(batch_url, json=batch, headers=headers)
+        assert saved.status_code == 200, saved.text
+        final = {
+            row["objective_ref"]: row
+            for row in client.get(list_url, headers=_base_headers()).json()
+        }
+        assert final[objective_ref]["observation_ref"] is None
+        assert final[sibling_ref]["observed_boolean"] is False
+        assert final[sibling_ref]["observation_ref"] != accepted.json()["observation_ref"]
+
 
 def test_event_objective_same_identity_definition_revision(
     migrated_database: Any,

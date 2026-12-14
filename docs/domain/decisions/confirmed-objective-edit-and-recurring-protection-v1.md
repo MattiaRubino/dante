@@ -140,10 +140,22 @@ rimozione ordinaria. Una lettura incompleta non autorizza lo sblocco.
 La cancellazione esplicita deve superare tutti i controlli seguenti.
 
 - Il popup identifica l'obiettivo e offre Annulla e la conferma distruttiva.
-  Annulla lascia tutto invariato. La conferma dell'eliminazione di un risultato
-  manuale ha effetto immediato. Il comando riguarda quel risultato, anche se
-  si apre il popup da Modifica. Le registrazioni di Sessione seguono invece
-  il proprio flusso con Salva modifiche.
+  Annulla nel popup lascia tutto invariato. Nell'Inspector la conferma agisce
+  sul solo risultato selezionato. Il salvataggio automatico di un input
+  provvisorio resta distinto dalla conferma.
+- In Modifica, per Attività, Eventi e singole istanze, confermare il popup
+  prepara l'eliminazione. «Applica rettifica» prepara il nuovo valore.
+  La riga mostra l'operazione da salvare e mantiene la definizione protetta.
+  «Ripristina» scarta la singola operazione. Annullare o chiudere scegliendo
+  «Scarta modifiche» conserva tutti i risultati accettati.
+- Solo «Salva modifiche» invia insieme al resto del modulo le operazioni
+  preparate per Sì/No, Quantità, Intervallo, Valutazione e Durata.
+  Una sola operazione per obiettivo e valutazione attesa obbligatoria.
+  Una registrazione appartiene alla sola istanza selezionata. Un conflitto
+  o un errore annulla la transazione e lascia disponibili le modifiche locali.
+  Per gli obiettivi di tipo Sessione si modifica la registrazione sorgente
+  secondo il [ciclo delle Sessioni](activity-session-operational-lifecycle-v2.md).
+  Non si crea un secondo risultato manuale.
 - L'eliminazione fisica comprende osservazioni, valutazioni, correzioni,
   cronologia, conferme degli input e dati di ripetizione del comando relativi
   a quel risultato. Non rimane un risultato marcato come cancellato. Non

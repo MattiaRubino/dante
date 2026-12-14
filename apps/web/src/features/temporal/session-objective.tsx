@@ -140,18 +140,22 @@ export function SessionObjective({
       className="timeline-objective-controls__item"
       data-objective-ref={objective.objectiveRef}
     >
-      <span
-        className="timeline-objective-controls__name"
-        title={objective.label}
-      >
-        {objective.label}
-      </span>
-      <small>
-        {[name, measures[metric][0], metric !== 'performed' ? target : null]
-          .filter(Boolean)
-          .join(' · ')}
-      </small>
-      <span>{status}</span>
+      <div className="timeline-objective-controls__summary">
+        <span
+          className="timeline-objective-controls__name"
+          title={objective.label}
+        >
+          {objective.label}
+        </span>
+        <em>{status}</em>
+        <div className="timeline-objective-controls__details">
+          <small>
+            {[name, measures[metric][0], metric !== 'performed' ? target : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        </div>
+      </div>
     </div>
   );
 }

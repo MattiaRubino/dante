@@ -1626,16 +1626,8 @@ describe('Event Inspector actions', () => {
       observationRef: 'previous-observation',
       evaluationStateRef: 'current-evaluation-state',
     };
-    const newResult = {
-      ...oldResult,
-      observedBoolean: false,
-      assessmentCode: 'not_satisfied',
-      observationRef: 'new-observation',
-      evaluationStateRef: 'new-evaluation-state',
-    };
-    listObjectives
-      .mockResolvedValueOnce([oldResult])
-      .mockResolvedValueOnce([newResult]);
+    listObjectives.mockResolvedValueOnce([oldResult]);
+    reviseAtomic.mockResolvedValue({});
     loadProfile.mockResolvedValue({
       eventRef,
       title: 'Conferenza',
@@ -1661,24 +1653,28 @@ describe('Event Inspector actions', () => {
     fireEvent.change(screen.getByLabelText('Risultato corretto'), {
       target: { value: 'false' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Salva rettifica' }));
-    await waitFor(() => expect(correctResult).toHaveBeenCalledOnce());
-    expect(correctResult).toHaveBeenCalledWith(
-      oldResult.objectiveRef,
-      expect.objectContaining({
-        expectedEvaluationStateRef: 'current-evaluation-state',
-        observedBoolean: false,
-        observedNumeric: null,
-        qualitativeCode: null,
-      }),
-    );
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('button', { name: 'Salva rettifica' }),
-      ).toBeNull();
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Applica rettifica' }));
+    expect(screen.getByText('Risultato: No')).toBeTruthy();
+    expect(correctResult).not.toHaveBeenCalled();
     expect(reviseAtomic).not.toHaveBeenCalled();
-    expect(listObjectives).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+    await waitFor(() => expect(reviseAtomic).toHaveBeenCalledOnce());
+    expect(reviseAtomic.mock.calls[0]?.[2]).toMatchObject({
+      objectives: {
+        recordings: [
+          {
+            type: 'correct',
+            objectiveRef: oldResult.objectiveRef,
+            change: {
+              expectedEvaluationStateRef: 'current-evaluation-state',
+              observedBoolean: false,
+              observedNumeric: null,
+              qualitativeCode: null,
+            },
+          },
+        ],
+      },
+    });
   });
 
   it('shows a registered Event Objective as read-only and deletes only its result', async () => {
@@ -1700,15 +1696,8 @@ describe('Event Inspector actions', () => {
       observationRef: 'old-accepted-observation',
       evaluationStateRef: 'old-evaluation-state',
     };
-    listObjectives.mockResolvedValueOnce([stored]).mockResolvedValueOnce([
-      {
-        ...stored,
-        observationRef: null,
-        evaluationStateRef: null,
-        observedBoolean: null,
-        assessmentCode: null,
-      },
-    ]);
+    listObjectives.mockResolvedValueOnce([stored]);
+    reviseAtomic.mockResolvedValue({});
     loadProfile.mockResolvedValue({
       eventRef,
       title: 'Conferenza',
@@ -1719,9 +1708,6 @@ describe('Event Inspector actions', () => {
       agendaRevision: 0,
       agendaParts: [],
     });
-    deleteRecordedResult
-      .mockRejectedValueOnce(new Error('Registrazione cambiata.'))
-      .mockResolvedValueOnce(1);
     render(
       <EventInspectorActions
         eventRef={eventRef}
@@ -1737,10 +1723,6 @@ describe('Event Inspector actions', () => {
     expect(
       screen.queryByRole('textbox', { name: 'Nome obiettivo' }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '+ Obiettivo' }));
-    expect(
-      screen.getByRole('textbox', { name: 'Nome obiettivo' }),
-    ).toHaveProperty('value', '');
     fireEvent.click(
       within(recorded).getByRole('button', {
         name: 'Elimina registrazione',
@@ -1763,45 +1745,26 @@ describe('Event Inspector actions', () => {
         }),
       ).getByRole('button', { name: 'Sì, elimina' }),
     );
-    await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain(
-        'Registrazione cambiata.',
-      );
-    });
-    expect(deleteRecordedResult).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByRole('textbox', { name: 'Nome obiettivo' }),
-    ).toHaveProperty('value', '');
-    expect(
-      screen.getByRole('group', {
-        name: 'Obiettivo registrato Presenza',
-      }),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(recorded).getByRole('button', {
-        name: 'Elimina registrazione',
-      }),
-    );
-    fireEvent.click(
-      within(
-        screen.getByRole('alertdialog', {
-          name: 'Eliminare la registrazione?',
-        }),
-      ).getByRole('button', { name: 'Sì, elimina' }),
-    );
-    await waitFor(() => {
-      expect(deleteRecordedResult).toHaveBeenCalledTimes(2);
-      expect(deleteRecordedResult).toHaveBeenLastCalledWith(
-        stored.objectiveRef,
-        stored.evaluationStateRef,
-      );
-      expect(
-        screen
-          .getAllByRole('textbox', { name: 'Nome obiettivo' })
-          .map((input) => (input as HTMLInputElement).value),
-      ).toEqual(['Presenza', '']);
-    });
+    expect(screen.getByText('Eliminazione da salvare')).toBeTruthy();
+    expect(deleteRecordedResult).not.toHaveBeenCalled();
     expect(reviseAtomic).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+    await waitFor(() => expect(reviseAtomic).toHaveBeenCalledOnce());
+    expect(reviseAtomic.mock.calls[0]?.[2]).toMatchObject({
+      objectives: {
+        add: [],
+        revise: [],
+        retire: [],
+        recordings: [
+          {
+            type: 'delete',
+            objectiveRef: stored.objectiveRef,
+            expectedEvaluationStateRef: stored.evaluationStateRef,
+          },
+        ],
+      },
+    });
+    expect(deleteRecordedResult).not.toHaveBeenCalled();
   });
 
   it('saves Event metadata, Scaletta and Life Area in one aggregate request', async () => {

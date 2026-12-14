@@ -1313,11 +1313,11 @@
       "path": "apps/backend/tests/integration/temporal/test_objective_definition_result_correction.py",
       "suite": "temporal-postgresql-integration",
       "contract_id": "T09",
-      "candidate_behavior": "objective definition result correction py",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "Objective recording history, isolation and atomic Save",
+      "purpose": "Verify result history, definition protection and a mixed Objective recording batch in PostgreSQL.",
+      "invariant": "Duplicate targets are rejected. A stale correction rolls back sibling deletion. A valid retry preserves both definitions and records false.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_objective_input.py",
@@ -3162,10 +3162,10 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "Timeline card presentation and interactions",
-      "purpose": "Verify card title readability, text truncation, adjacent indicator geometry and existing interaction constraints in a fixture browser.",
-      "invariant": "Timeline and Day card titles remain at least 15px, their kind marker centers on the title, and heading/time rows and controls retain their placement.",
+      "purpose": "Verify card title readability, text truncation, adjacent indicator geometry and existing interaction constraints in a fixture browser. Inspect thirty Objective cards with long labels and actions.",
+      "invariant": "Timeline and Day card titles remain at least 15px, their kind marker centers on the title, and heading/time rows and controls retain their placement. The list has its own vertical scroll. Borders remain separate and controls stay clear of the scrollbar.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner WSL focused title scale browser case PASS at 3117f6e; marker alignment/top padding assertions updated 2026-11-23, NOT_RUN. Other legacy cases need review."
+      "audit_note": "Owner WSL focused title scale browser case PASS at 3117f6e; marker alignment/top padding assertions updated 2026-11-23, NOT_RUN. Other legacy cases need review. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
     },
     {
       "path": "apps/web/e2e/timeline-interactions.spec.ts",
@@ -3502,20 +3502,20 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "activity inspector actions",
-      "purpose": "Verify Activity Edit registration guards and staged deletion submission through the owning atomic Save, including explicit non-performance and all established Inspector actions. Copy objective definitions without legacy prompts.",
-      "invariant": "Real and Non svolta deletion confirmation changes only the draft; the atomic edit request owns persistence and generic capture unlock follows the intended retained records. Copies have no independent recorded observations or automatic review.",
+      "purpose": "Verify Activity Edit registration guards and staged deletion submission through the owning atomic Save, including explicit non-performance and all established Inspector actions. Copy objective definitions without legacy prompts. Exercise Objective recording changes in Activity Edit with an incomplete sibling and a failed Save.",
+      "invariant": "Real and Non svolta deletion confirmation changes only the draft; the atomic edit request owns persistence and generic capture unlock follows the intended retained records. Copies have no independent recorded observations or automatic review. Cancel writes nothing. Save submits corrections and removals with their expected evaluations. Restore preserves other drafts.",
       "status": "UNREVIEWED",
-      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/event-inspector-actions.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "event inspector actions",
-      "purpose": "Event Edit recorded Objective regression and independent draft isolation Copy objective definitions without legacy prompts.",
-      "invariant": "Prove unchanged Event Edit has no mutation, registered Objective deletion requires confirmation, and newly drafted Objective edits are not discarded during canonical result refresh. Copies have no independent recorded observations or automatic review.",
+      "purpose": "Event Edit recorded Objective regression and independent draft isolation Copy objective definitions without legacy prompts. Check pending corrections and deletions in Event Edit.",
+      "invariant": "Unchanged Event Edit has no mutation. Copies have no independent recorded observations or automatic review. Only the atomic Save can change the stored value. A false result remains distinct from deletion.",
       "status": "UNREVIEWED",
-      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/event-schedule-editor.test.ts",
@@ -4270,10 +4270,10 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "objective controls",
-      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds.",
-      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit.",
+      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds. Check grouped Inspector cards, quiet autosave and explicit Inspector deletion.",
+      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit. A staged input stays unconfirmed. Inspector deletion refreshes the same card after acceptance.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
     },
     {
       "path": "apps/web/src/features/temporal/outcome-controls.test.tsx",
@@ -5710,10 +5710,10 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T09",
       "candidate_behavior": "recorded Objective and factual Session lifecycle through real UI",
-      "purpose": "Exercise RT-01 registered Event Objective read-only Edit, correction/deletion confirmation, CAS readback and reload, plus RT-02 Activity live Session Pause/Stop, Schedule timezone/replan protection, view-only Timeline zone switching during execution, and post-Stop recorded-main lock. Confirm a past Event result through the Inspector opened from Objectives.",
-      "invariant": "A recorded Objective cannot be modified as a normal definition, must survive cancel, and can be permanently removed only via explicit confirmation; live and completed main Session truth lock Schedule timezone/replan but permit view-only Timeline timezone changes without interruption, identity loss or rewriting started_at, and persist through reload. Edit protects the confirmed result until an explicit correction or deletion.",
+      "purpose": "Exercise RT-01 registered Event Objective read-only Edit, correction/deletion confirmation, CAS readback and reload, plus RT-02 Activity live Session Pause/Stop, Schedule timezone/replan protection, view-only Timeline zone switching during execution, and post-Stop recorded-main lock. Confirm a past Event result through the Inspector opened from Objectives. Read back Event results after discarding an Edit and after saving a second Edit.",
+      "invariant": "A recorded Objective cannot be modified as a normal definition, must survive cancel, and can be permanently removed only via explicit confirmation; live and completed main Session truth lock Schedule timezone/replan but permit view-only Timeline timezone changes without interruption, identity loss or rewriting started_at, and persist through reload. Edit protects the confirmed result until an explicit correction or deletion. Popup approval alone preserves the observation. Atomic Save removes it and keeps the definition after reload.",
       "status": "QUALIFIED",
-      "audit_note": "Scenario assertions and API/readback reviewed 2026-11-09; new deletion flow and session scenario require fresh local browser evidence; no PASS claimed. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "Scenario assertions and API/readback reviewed 2026-11-09; new deletion flow and session scenario require fresh local browser evidence; no PASS claimed. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/objective-recording-delete-dialog.test.tsx",

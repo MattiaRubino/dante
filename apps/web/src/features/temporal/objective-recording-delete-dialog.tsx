@@ -3,17 +3,14 @@ import { createPortal } from 'react-dom';
 
 type ObjectiveRecordingDeleteDialogProps = Readonly<{
   objectiveLabel: string;
+  staged?: boolean;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }>;
 
-/**
- * A confirmed Observation/Evaluation is irreversibly deleted, not merely
- * hidden from the editor. The canonical Objective definition stays intact.
- * This portal does not participate in the parent's unsaved Edit transaction.
- */
 export function ObjectiveRecordingDeleteDialog({
+  staged = false,
   objectiveLabel,
   busy,
   onConfirm,
@@ -73,9 +70,19 @@ export function ObjectiveRecordingDeleteDialog({
       >
         <h2 id={titleId}>Eliminare la registrazione?</h2>
         <p id={descriptionId}>
-          {objectiveLabel}: il risultato e tutte le sue registrazioni saranno
-          cancellati definitivamente. L’obiettivo rimarrà disponibile in
-          Modifica, senza risultati registrati.
+          {staged ? (
+            <>
+              Il risultato di «{objectiveLabel}» e le sue registrazioni saranno
+              eliminati solo con «Salva modifiche». L’obiettivo resterà
+              disponibile.
+            </>
+          ) : (
+            <>
+              {objectiveLabel}: il risultato e tutte le sue registrazioni
+              saranno cancellati definitivamente. L’obiettivo rimarrà
+              disponibile in Modifica, senza risultati registrati.
+            </>
+          )}
         </p>
         <div className="timeline-session-attempt-delete__actions">
           <button

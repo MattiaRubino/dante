@@ -217,6 +217,8 @@ export * from './mutationRequest.zod';
 export * from './namedZoneLocalIntervalPlacementRequest.zod';
 export * from './newIntervalRow.zod';
 export * from './newPlannedRow.zod';
+export * from './objectiveBatchCorrection.zod';
+export * from './objectiveBatchRecordingDeletion.zod';
 export * from './objectiveBatchRetirement.zod';
 export * from './objectiveBatchRevision.zod';
 export * from './objectiveCreateCommand.zod';

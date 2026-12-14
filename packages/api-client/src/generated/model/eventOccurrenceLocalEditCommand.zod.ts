@@ -26,6 +26,16 @@ export const eventOccurrenceLocalEditCommandObjectivesOneAddItemUnitCodeOneMax =
 export const eventOccurrenceLocalEditCommandObjectivesOneAddItemVerificationModeDefault = `none`;
 export const eventOccurrenceLocalEditCommandObjectivesOneAddMax = 100;
 
+export const eventOccurrenceLocalEditCommandObjectivesOneCorrectionsItemChangeObservedNumericTwoRegExp =
+  new RegExp('^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$');
+export const eventOccurrenceLocalEditCommandObjectivesOneCorrectionsItemChangeOperationIdMax = 200;
+
+export const eventOccurrenceLocalEditCommandObjectivesOneCorrectionsItemChangeQualitativeCodeOneMax = 120;
+
+export const eventOccurrenceLocalEditCommandObjectivesOneCorrectionsMax = 100;
+
+export const eventOccurrenceLocalEditCommandObjectivesOneDeleteRecordingsMax = 100;
+
 export const eventOccurrenceLocalEditCommandObjectivesOneRetireItemExpectedRevisionMin = 0;
 
 export const eventOccurrenceLocalEditCommandObjectivesOneRetireItemOperationIdMax = 200;
@@ -207,6 +217,87 @@ export const EventOccurrenceLocalEditCommand = /*#__PURE__*/ zod.object({
               .check(
                 /*#__PURE__*/ zod.maxLength(
                   eventOccurrenceLocalEditCommandObjectivesOneAddMax,
+                ),
+              ),
+          ),
+          corrections: /*#__PURE__*/ zod.optional(
+            /*#__PURE__*/ zod
+              .array(
+                /*#__PURE__*/ zod.object({
+                  change: /*#__PURE__*/ zod.object({
+                    assessment_code: /*#__PURE__*/ zod.optional(
+                      /*#__PURE__*/ zod.union([
+                        /*#__PURE__*/ zod.enum([
+                          'satisfied',
+                          'partial',
+                          'not_satisfied',
+                          'unknown',
+                          'indeterminate',
+                        ]),
+                        /*#__PURE__*/ zod.null(),
+                      ]),
+                    ),
+                    expected_evaluation_state_ref: /*#__PURE__*/ zod.uuid(),
+                    observed_boolean: /*#__PURE__*/ zod.optional(
+                      /*#__PURE__*/ zod.union([
+                        /*#__PURE__*/ zod.boolean(),
+                        /*#__PURE__*/ zod.null(),
+                      ]),
+                    ),
+                    observed_numeric: /*#__PURE__*/ zod.optional(
+                      /*#__PURE__*/ zod.union([
+                        /*#__PURE__*/ zod.number(),
+                        /*#__PURE__*/ zod
+                          .string()
+                          .check(
+                            /*#__PURE__*/ zod.regex(
+                              eventOccurrenceLocalEditCommandObjectivesOneCorrectionsItemChangeObservedNumericTwoRegExp,
+                            ),
+                          ),
+                        /*#__PURE__*/ zod.null(),
+                      ]),
+                    ),
+                    operation_id: /*#__PURE__*/ zod
+                      .string()
+                      .check(/*#__PURE__*/ zod.minLength(1))
+                      .check(
+                        /*#__PURE__*/ zod.maxLength(
+                          eventOccurrenceLocalEditCommandObjectivesOneCorrectionsItemChangeOperationIdMax,
+                        ),
+                      ),
+                    qualitative_code: /*#__PURE__*/ zod.optional(
+                      /*#__PURE__*/ zod.union([
+                        /*#__PURE__*/ zod
+                          .string()
+                          .check(
+                            /*#__PURE__*/ zod.maxLength(
+                              eventOccurrenceLocalEditCommandObjectivesOneCorrectionsItemChangeQualitativeCodeOneMax,
+                            ),
+                          ),
+                        /*#__PURE__*/ zod.null(),
+                      ]),
+                    ),
+                  }),
+                  objective_ref: /*#__PURE__*/ zod.uuid(),
+                }),
+              )
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  eventOccurrenceLocalEditCommandObjectivesOneCorrectionsMax,
+                ),
+              ),
+          ),
+          delete_recordings: /*#__PURE__*/ zod.optional(
+            /*#__PURE__*/ zod
+              .array(
+                /*#__PURE__*/ zod.object({
+                  expected_evaluation_state_ref: /*#__PURE__*/ zod.uuid(),
+                  objective_ref: /*#__PURE__*/ zod.uuid(),
+                }),
+              )
+              .check(
+                /*#__PURE__*/ zod.maxLength(
+                  eventOccurrenceLocalEditCommandObjectivesOneDeleteRecordingsMax,
                 ),
               ),
           ),

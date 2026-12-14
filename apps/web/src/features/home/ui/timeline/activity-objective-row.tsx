@@ -4,6 +4,7 @@ import {
   type SessionOption,
 } from '../../../temporal/objective-measure';
 import type {
+  ObjectiveRecordingEdit,
   ObjectiveComparator,
   ObjectiveKind,
   ObjectiveSeriesEditState,
@@ -31,6 +32,7 @@ export type ActivityObjectiveDraft = Readonly<{
   scope: 'only_this' | 'this_and_following';
   seriesState: ObjectiveSeriesEditState | null;
   original: ObjectiveView | null;
+  recording?: ObjectiveRecordingEdit | undefined;
   verificationMode?: 'none' | 'review_on_end' | undefined;
 }>;
 
@@ -100,6 +102,22 @@ export function objectiveData(draft: ActivityObjectiveDraft) {
     presentationOrder: draft.presentationOrder,
     verificationMode: draft.verificationMode ?? 'none',
   };
+}
+
+export function stagedRecordings(rows: readonly ActivityObjectiveDraft[]) {
+  const recordings = rows.flatMap((row) =>
+    row.recording ? [row.recording] : [],
+  );
+  return recordings.length ? { recordings } : {};
+}
+
+export function stageRecording(
+  rows: ActivityObjectiveDraft[],
+  recording: ObjectiveRecordingEdit,
+) {
+  return rows.map((row) =>
+    row.objectiveRef === recording.objectiveRef ? { ...row, recording } : row,
+  );
 }
 
 export function objectiveChanged(draft: ActivityObjectiveDraft): boolean {
@@ -221,7 +239,11 @@ export function ActivityObjectiveRow({
   issues?: readonly ObjectiveFieldIssue[] | undefined;
 }>) {
   if (row.original?.observationRef) {
-    const summary = recordedObjectiveSummary(row.original);
+    const summary = recordedObjectiveSummary(
+      row.recording?.type === 'correct'
+        ? { ...row.original, ...row.recording.change }
+        : row.original,
+    );
     return (
       <div
         className="timeline-activity-editor__record"
@@ -232,29 +254,49 @@ export function ActivityObjectiveRow({
         <div className="timeline-activity-editor__record-content">
           <strong>{row.original.label}</strong>
           <span className="timeline-activity-editor__record-state">
-            Registrato
+            {row.recording?.type === 'delete'
+              ? 'Eliminazione da salvare'
+              : row.recording
+                ? 'Rettifica da salvare'
+                : 'Registrato'}
           </span>
           <span>{summary.criterion}</span>
           <span>Risultato: {summary.result}</span>
         </div>
         <div className="timeline-activity-editor__record-actions">
-          {onCorrectRecorded ? (
+          {row.recording ? (
             <button
               type="button"
               disabled={disabled}
-              onClick={onCorrectRecorded}
+              onClick={() => onChange({ recording: undefined })}
             >
-              Correggi risultato
+              Ripristina
             </button>
-          ) : null}
-          <button
-            type="button"
-            className="timeline-activity-editor__delete-trigger"
-            disabled={disabled || !onDeleteRecorded}
-            onClick={onDeleteRecorded}
-          >
-            Elimina registrazione
-          </button>
+          ) : (
+            <>
+              {onCorrectRecorded ? (
+                <button
+                  type="button"
+                  disabled={disabled || !row.original.evaluationStateRef}
+                  onClick={onCorrectRecorded}
+                >
+                  Correggi risultato
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="timeline-activity-editor__delete-trigger"
+                disabled={
+                  disabled ||
+                  !onDeleteRecorded ||
+                  !row.original.evaluationStateRef
+                }
+                onClick={onDeleteRecorded}
+              >
+                Elimina registrazione
+              </button>
+            </>
+          )}
         </div>
       </div>
     );

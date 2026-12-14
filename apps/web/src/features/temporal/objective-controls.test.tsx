@@ -27,6 +27,7 @@ const source = vi.hoisted(() => ({
   listObjectiveInputDrafts: vi.fn(),
   stageObjectiveInput: vi.fn(),
   confirmObjectiveInput: vi.fn(),
+  deleteRecordedResult: vi.fn(),
 }));
 
 vi.mock('./remote-reality-objective-data-source', () => ({
@@ -101,7 +102,10 @@ it('persists a provisional value, confirms explicitly, and never records on mere
       expect.any(String),
     ),
   );
-  await screen.findByText('Bozza salvata · non confermata');
+  await waitFor(() =>
+    expect(source.stageObjectiveInput).toHaveBeenCalledOnce(),
+  );
+  expect(screen.queryByText('Bozza salvata · non confermata')).toBeNull();
   expect(source.confirmObjectiveInput).not.toHaveBeenCalled();
 
   fireEvent.click(
@@ -120,6 +124,40 @@ it('persists a provisional value, confirms explicitly, and never records on mere
   expect(screen.getByRole('region', { name: 'Obiettivi' })).toBeTruthy();
 });
 
+it('keeps direct Inspector deletion explicit and refreshes the same card after acceptance', async () => {
+  source.listObjectives
+    .mockResolvedValueOnce([
+      {
+        ...quantity,
+        observationRef: 'recorded',
+        evaluationStateRef: 'revision',
+        observedNumeric: 8,
+      },
+    ])
+    .mockResolvedValue([quantity]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  source.deleteRecordedResult.mockResolvedValueOnce(1);
+  render(
+    <ObjectiveControls
+      kind="activity"
+      subjectRef="activity-1"
+      validateOnConfirm
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Elimina registrazione' }),
+  );
+  expect(source.deleteRecordedResult).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina' }));
+  await screen.findByRole('spinbutton', {
+    name: 'Valore reale per Quanti chilometri?',
+  });
+  expect(source.deleteRecordedResult).toHaveBeenCalledWith(
+    quantity.objectiveRef,
+    'revision',
+  );
+});
+
 it('loads a previously staged value without falsely confirming it', async () => {
   source.listObjectives.mockResolvedValue([quantity]);
   source.listObjectiveInputDrafts.mockResolvedValue([
@@ -136,7 +174,7 @@ it('loads a previously staged value without falsely confirming it', async () => 
     name: 'Valore reale per Quanti chilometri?',
   });
   await waitFor(() => expect(input).toHaveProperty('value', '7'));
-  expect(screen.getByText('Bozza salvata · non confermata')).toBeTruthy();
+  expect(screen.queryByText('Bozza salvata · non confermata')).toBeNull();
   expect(source.confirmObjectiveInput).not.toHaveBeenCalled();
 });
 
@@ -157,6 +195,10 @@ it('keeps a long name readable without overlapping the numeric target and omits 
   await screen.findByText('Obiettivo ≥ 10 km');
   const name = document.querySelector('.timeline-objective-controls__name');
   expect(name?.getAttribute('title')).toBe(longName);
+  const list = screen.getByRole('group', { name: 'Elenco obiettivi' });
+  expect(list.querySelectorAll(':scope > [data-objective-ref]')).toHaveLength(
+    2,
+  );
   expect(screen.getByText('Obiettivo ≥ 10 km')).toBeTruthy();
   expect(screen.queryByText('Da verificare')).toBeNull();
   expect(screen.queryByText('Sì / No')).toBeNull();
@@ -400,7 +442,10 @@ it('keeps hours above 24 and stages integral seconds only on valid input', async
   expect(minutes).toHaveProperty('value', '00');
   expect(seconds).toHaveProperty('value', '00');
   fireEvent.blur(seconds);
-  await screen.findByText('Bozza salvata · non confermata');
+  await waitFor(() =>
+    expect(source.stageObjectiveInput).toHaveBeenCalledOnce(),
+  );
+  expect(screen.queryByText('Bozza salvata · non confermata')).toBeNull();
   expect(source.stageObjectiveInput).toHaveBeenCalledWith(
     quantity.objectiveRef,
     { observed_numeric: 90000 },

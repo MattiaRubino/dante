@@ -1,3 +1,23 @@
+## 2026-12-14 — Objective recordings in Edit and Inspector on `cf5258af2`
+
+[Objective recording rules](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
+and [Inspector presentation](../product/temporal/inspector-presentation.md)
+cover the two entry points. Activity and Event Edit now stage corrections and
+confirmed removals on the corresponding rows. Save checks ownership and
+evaluation revisions in the existing transaction. Discard preserves the
+accepted results. Session measures continue to use their recording source.
+The OpenAPI snapshot and client were regenerated. No schema migration.
+
+Web and client typechecks, targeted ESLint, Ruff and mypy, test filenames,
+registry integrity and Vite test build passed. A standalone Chromium layout
+fixture with the built CSS and 30 example cards at 340, 480 and 590 px had
+vertical scrolling, space beside the actions and no horizontal overflow.
+This was a layout check only. Updated Vitest, PostgreSQL and Playwright
+suites are **NOT_RUN**, including the authenticated Event discard and
+Save journey V2-RT-01.
+
+---
+
 ## 2026-12-14 — One input for clocks and Objective durations on `4f102e097`
 
 The previous shared markup still let separate handlers display 99 seconds.
