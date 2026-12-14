@@ -1,3 +1,25 @@
+## 2026-12-14 — Session recording and Review, Chromium 20/20 PASS
+
+Owner archive `E2E_DIAGNOSTICS.tar(20261214-081918).gz` (run 2026-12-13 UTC,
+SHA-256 `14ffdc38232188d7b4518b4ae80a5c64d271d8aa11d98c2b6e97ea9f9ae88457`).
+The [20 Session journeys](../frontend/home/timeline-session-recording-editor.md)
+ran with `--workers 1 --project chromium --grep temporal-session-recording-editor`
+on disposable PostgreSQL 18.6. Inventory, JUnit and progress agree on all 20
+distinct names. **20 passed, 0 failed, 0 errors, 0 skipped, 0 Playwright retries**.
+Exit 0 in 456.45s overall (453.86s for Chromium). Web bundle budgets passed.
+
+All four previously interrupted journeys finished. Case 13 covered the repeated
+Rome hour and viewing-zone changes. Case 17 verified the final main Non svolta
+cascade after staged deletions and isolation of neighboring occurrences. Cases
+19 and 20 verified cleanup for one Activity, one occurrence and the whole series.
+Case 14 also retained 98 pending siblings after resolving two of 100 parts.
+
+Names and source lines match `7ee5c3f57`. The archive contains no Git SHA or
+worktree fingerprint. This result covers the selected Chromium suite only.
+The archive provides no separate Vitest, Firefox, WebKit or full-gate result.
+
+---
+
 ## 2026-12-13 — Diagnostic rerun: 16/20 PASS; final-outcome readback defect identified
 
 Owner files `summary(20261213-175347).json` and
