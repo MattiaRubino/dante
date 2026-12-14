@@ -441,6 +441,7 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
         unknown
       >[];
       expect(before[0]!.observation_ref).toEqual(expect.any(String));
+      await expect(pending).toHaveCount(0);
       const inspector = await inspectorFor(page, day, title);
       await inspector.getByRole('button', { name: 'Sposta in Bozze' }).click();
       const review = inspector.getByRole('region', {
@@ -472,6 +473,17 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
         .getByRole('button', { name: 'Elimina registrazioni e sposta' })
         .click();
       expect((await committed).status()).toBe(200);
+      const work = (await serverRead(
+        page,
+        '/api/v1/temporal/home/objective-work?limit=100',
+      )) as { subject_ref: string; objective_ref: string }[];
+      expect(
+        work.filter(
+          (entry) =>
+            entry.subject_ref === original.item.sourceRef ||
+            entry.objective_ref === before[0]!.objective_ref,
+        ),
+      ).toEqual([]);
       const drafts = (await vaultRows(page)).filter(
         (row) => row.title === title,
       );

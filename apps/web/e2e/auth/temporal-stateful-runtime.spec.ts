@@ -90,6 +90,7 @@ test.describe('Temporal v2 — recorded facts survive Edit', () => {
       expect(after[0]!.objective_ref).toBe(before[0]!.objective_ref);
       expect(after[0]!.observation_ref).toEqual(expect.any(String));
       expect(after[0]!.observed_boolean).toBe(true);
+      await expect(pending).toHaveCount(0);
 
       await openHome(page, day);
       const card = cardOn(page, day, title);
@@ -199,6 +200,10 @@ test.describe('Temporal v2 — recorded facts survive Edit', () => {
         '/api/v1/temporal/events/' + authored.item.sourceRef + '/objectives',
       )) as Record<string, unknown>[];
       expect(persisted[0]!.observation_ref).toBeNull();
+      await page.getByRole('tab', { name: 'Obiettivi', exact: true }).click();
+      await expect(pending).toHaveCount(1);
+      await expect(pending).toContainText(goal.label);
+      await expect(pending).toContainText('1 obiettivo');
     } finally {
       await user.close();
     }

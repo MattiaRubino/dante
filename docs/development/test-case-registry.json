@@ -5716,14 +5716,24 @@
       "audit_note": "Static source reviewed for per-step truth and accepted UI selectors, 2026-11-09. New bounded-last and nested Event SchedulePlacement assertions not yet executed; PASS remains unclaimed."
     },
     {
+      "path": "apps/web/e2e/auth/temporal-objective-recording.spec.ts",
+      "suite": "web-browser-real-stack",
+      "contract_id": "T09",
+      "candidate_behavior": "Objective recording, Session measurements and pending work in Home",
+      "purpose": "Use the real authenticated UI and independent canonical reads for twenty distinct Activity and Event scenarios. Exercise the five manual inputs, local start and end placement, agenda, Life Area, Session evidence, paging, search, recurring scope, duplication, deletion, stale writes and atomic Edit.",
+      "invariant": "Manual results require explicit confirmation. Session measures use only their selected evidence. Home lists outstanding manual results after the last interval and opens the correct owner. Cancellation, stale writes, duplicates and scoped edits preserve unrelated observations and Session facts.",
+      "status": "QUALIFIED",
+      "audit_note": "2026-12-14 Reviewed UI actions, independent reads, user isolation and negative assertions in V2-OBJ-01 through V2-OBJ-20. Browser execution NOT_RUN."
+    },
+    {
       "path": "apps/web/e2e/auth/temporal-stateful-runtime.spec.ts",
       "suite": "web-browser-real-stack",
       "contract_id": "T09",
       "candidate_behavior": "recorded Objective and factual Session lifecycle through real UI",
-      "purpose": "Exercise RT-01 registered Event Objective read-only Edit, correction/deletion confirmation, CAS readback and reload, plus RT-02 Activity live Session Pause/Stop, Schedule timezone/replan protection, view-only Timeline zone switching during execution, and post-Stop recorded-main lock. Confirm a past Event result through the Inspector opened from Objectives. Read back Event results after discarding an Edit and after saving a second Edit.",
-      "invariant": "A recorded Objective cannot be modified as a normal definition, must survive cancel, and can be permanently removed only via explicit confirmation; live and completed main Session truth lock Schedule timezone/replan but permit view-only Timeline timezone changes without interruption, identity loss or rewriting started_at, and persist through reload. Edit protects the confirmed result until an explicit correction or deletion. Popup approval alone preserves the observation. Atomic Save removes it and keeps the definition after reload.",
+      "purpose": "Exercise RT-01 registered Event Objective read-only Edit, correction/deletion confirmation, CAS readback and reload, plus RT-02 Activity live Session Pause/Stop, Schedule timezone/replan protection, view-only Timeline zone switching during execution, and post-Stop recorded-main lock. Confirm a past Event result through the Inspector opened from Objectives. Read back Event results after discarding an Edit and after saving a second Edit. Verify the Home card after confirmation and after reopening a result from Event Edit.",
+      "invariant": "A recorded Objective cannot be modified as a normal definition, must survive cancel, and can be permanently removed only via explicit confirmation; live and completed main Session truth lock Schedule timezone/replan but permit view-only Timeline timezone changes without interruption, identity loss or rewriting started_at, and persist through reload. Edit protects the confirmed result until an explicit correction or deletion. Popup approval alone preserves the observation. Atomic Save removes it and keeps the definition after reload. The pending card disappears on confirmation and returns once with the same Objective label after committed removal.",
       "status": "QUALIFIED",
-      "audit_note": "Scenario assertions and API/readback reviewed 2026-11-09; new deletion flow and session scenario require fresh local browser evidence; no PASS claimed. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
+      "audit_note": "Scenario assertions and API/readback reviewed 2026-11-09; new deletion flow and session scenario require fresh local browser evidence; no PASS claimed. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Pending-work assertions added. Browser execution NOT_RUN."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/objective-recording-delete-dialog.test.tsx",
@@ -5930,10 +5940,10 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T02",
       "candidate_behavior": "Actual owner-backed Draft Vault create, duplicate, move and delete paths.",
-      "purpose": "Actual owner-backed Draft Vault create, duplicate, move and delete paths. Enter the result in the shared Inspector before moving an Event.",
-      "invariant": "Verify state transitions are read back from the authenticated database rather than a fixture. A draft receives definitions only.",
+      "purpose": "Actual owner-backed Draft Vault create, duplicate, move and delete paths. Enter the result in the shared Inspector before moving an Event. Check pending work before and after the irreversible move to Drafts.",
+      "invariant": "Verify state transitions are read back from the authenticated database rather than a fixture. A draft receives definitions only. Moving the confirmed Event cannot leave orphaned work for its prior subject or Objective.",
       "status": "QUALIFIED",
-      "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Pending-work assertions added. Browser execution NOT_RUN."
     },
     {
       "path": "apps/web/e2e/draft-vault-new-stress.spec.ts",

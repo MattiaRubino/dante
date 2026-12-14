@@ -30,7 +30,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 408-410: converted-first-Event duplicate regression, isolated per browser.
 # 411-431: all-day/renewal focused full-stack probes, seven per browser.
 # 432-470: Session recording/review expansion, thirteen accounts per browser.
-_E2E_ACCOUNT_COUNT = 470
+# 471-530: Objective journeys, twenty accounts per browser.
+_E2E_ACCOUNT_COUNT = 530
 
 
 def _load_core() -> ModuleType:

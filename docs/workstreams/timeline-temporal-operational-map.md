@@ -1,3 +1,35 @@
+## 2026-12-14 — Objective recording browser coverage on `3660008ad`
+
+The [Objective contract](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
+and [Home rail](../frontend/home/timeline-context-rail.md) govern these cases.
+The owner's focused run on the parent revision passed 31 backend tests and
+221 Web tests. The complete normal gate is pending.
+
+[Twenty authenticated journeys](../../apps/web/e2e/auth/temporal-objective-recording.spec.ts)
+use the shared authoring and Session controls. Each scenario and browser has a
+separate account in the disposable stack (471–530). UI actions write results.
+Independent authenticated reads check persisted facts and outstanding work.
+
+| Case | Expected behavior |
+| --- | --- |
+| V2-OBJ-01–04 | Manual Activity and Event results survive reload, including zero and explicit No. Edit, correction and removal preserve unrelated results, Session definitions, Life Area and agenda. A draft stays pending until confirmed. |
+| V2-OBJ-05–07 | The real start instant opens input without Play. Only the last interval ending makes missing manual results due. All-day placements use the local day. Case 05 waits for a planned minute boundary on the same clock as the server. |
+| V2-OBJ-08–11 | Six Session measures follow real timing, pauses, slot selection, non-performance, correction, cancelled and committed removal, reopening and replacement. Manual answers remain independent. |
+| V2-OBJ-12–14 | Home updates missing-result counts, resolves identical titles, preserves search, loads the second page of 43 results and scrolls both the rail and Inspector. |
+| V2-OBJ-15–16 | Routine and recurring Event edits protect prior results across single-instance and following scopes. A Session in one instance cannot supply another instance's measurement. |
+| V2-OBJ-17–20 | Duplication copies definitions. Deletion clears owner facts. A stale tab cannot erase a correction. Activity Edit applies or discards title and result changes together. |
+
+V2-RT-01 also checks the Home card after confirmation and committed removal.
+DV-REAL-04 checks that moving a recorded Event to Drafts leaves no pending
+work for the original subject. No prior scenario was retired.
+
+Playwright discovery lists 20 new cases per browser and 22 affected cases
+for Chromium including the two extended journeys. Browser execution is
+**NOT_RUN** pending owner acceptance of the normal gate. Discovery alone
+does not establish runtime behavior.
+
+---
+
 ## 2026-12-14 — Objective unit and component coverage on `1cec3faa2`
 
 [Objective recording rules](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)

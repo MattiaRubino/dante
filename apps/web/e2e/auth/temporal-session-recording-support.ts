@@ -345,7 +345,15 @@ export async function recordingAccount(
   if (index < 0 || !Number.isInteger(ordinal) || ordinal < 1 || ordinal > 13)
     throw new Error('Invalid recording account partition');
   // 432..470: thirteen accounts per browser, disjoint from all existing suites.
-  const email = `synthetic.user+e2e-${431 + index * 13 + ordinal}@example.com`;
+  return isolatedTemporalAccount(browser, info, 431 + index * 13 + ordinal);
+}
+
+export async function isolatedTemporalAccount(
+  browser: Browser,
+  info: TestInfo,
+  account: number,
+) {
+  const email = `synthetic.user+e2e-${account}@example.com`;
   const base = info.project.use.baseURL;
   if (!base) throw new Error('Real-stack baseURL is required');
   const context = await browser.newContext({
@@ -388,6 +396,7 @@ export async function authorRecording(
     objective?: string;
     lifeArea?: string;
     extraInterval?: boolean;
+    configureObjectives?: (composer: Locator) => Promise<void>;
   },
 ) {
   const title = options.title ?? uniqueTitle('Sessioni reali');
@@ -461,6 +470,7 @@ export async function authorRecording(
   await composer
     .getByRole('checkbox', { name: 'Sessione', exact: true })
     .setChecked(options.main);
+  await options.configureObjectives?.(composer);
   const item = await submitCreate(page, composer, {
     kind: 'activity',
     title,
