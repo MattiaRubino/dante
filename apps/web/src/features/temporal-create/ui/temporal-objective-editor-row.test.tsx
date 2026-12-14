@@ -333,6 +333,12 @@ it.each(['create', 'edit'] as const)(
     expect(
       within(screen.getByLabelText('Misura')).getAllByRole('option'),
     ).toHaveLength(6);
+    const target = within(screen.getByRole('group', { name: 'Target' }));
+    expect(target.getAllByRole('textbox')).toHaveLength(3);
+    fireEvent.click(
+      target.getByRole('button', { name: 'Target: aumenta 1 secondo' }),
+    );
+    expect(update).toHaveBeenLastCalledWith(objective.id, { targetValue: '6' });
     fireEvent.change(screen.getByLabelText('Misura'), {
       target: { value: 'performed' },
     });

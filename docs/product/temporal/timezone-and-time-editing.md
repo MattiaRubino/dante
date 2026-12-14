@@ -14,6 +14,11 @@
 - **TMP-CLOCK-005:** spostare l'inizio di una collocazione Tutto il giorno conserva il numero di giorni civili inclusivi. La fine inclusiva non può precedere l'inizio.
 - **TMP-CLOCK-006:** stesse regole in Create rapido, Avanzate, Edit normale, singola istanza e scope ricorrenti compatibili; nessuna logica divergente per layout.
 - **TMP-CLOCK-007 (controlli orario):** per il tempo si utilizzano segmenti ore/minuti modificabili e selettore orario; il cambio dell'inizio mantiene la durata, il cambio della fine modifica la durata, senza correggere automaticamente intervalli invalidi. I diversi editor condividono semantiche, validazioni e posizione degli elementi temporali secondo il contratto del relativo scope.
+  Crea veloce, Crea avanzato, Modifica e Registrazioni delle Sessioni usano
+  gli stessi segmenti. Ogni segmento ha due frecce da 8 px e una riga di cifre
+  da 20 px. Il bordo appartiene al campo esterno. Gli stili generici del
+  modulo non devono sovrapporre cifre e frecce. Le [durate degli Obiettivi](../../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
+  condividono la presentazione e includono i secondi.
 - **TMP-CLOCK-008 (fonte della verità):** le date/ore nei form sono rappresentazioni locali della programmazione; l'eventuale conversione di fuso nel selettore della **Timeline** non deve mai riscriverle in Create/Edit, né produrre salvataggi impliciti.
 - **TMP-CLOCK-009 (Tutto il giorno):** in Create rapido/avanzato e negli Edit Activity/Event, anche per le serie compatibili, inizio e fine inclusiva sono pulsanti data bordati come i controlli a orario, disposti in due colonne uguali a tutta larghezza. Dopo una creazione singola confermata, la corsia della Timeline mostra subito lo Schedule date-span con identità, colore e date civili restituiti dal server, poi lo riconcilia con la lettura canonica. Nessuna card locale senza Schedule accettato.
 

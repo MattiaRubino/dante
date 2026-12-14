@@ -352,6 +352,15 @@ test('Advanced Activity and Event share one actual title rail without displaced 
 async function expectEditStyleChevrons(
   when: import('@playwright/test').Locator,
 ) {
+  const digits = when.locator(
+    ':scope > .temporal-create-time-control .temporal-create-time-segment > input',
+  );
+  await expect(digits).toHaveCount(4);
+  for (const digit of await digits.all()) {
+    await expect(digit).toHaveCSS('height', '20px');
+    await expect(digit).toHaveCSS('padding-left', '0px');
+    await expect(digit).toHaveCSS('border-top-width', '0px');
+  }
   const arrows = when.locator(
     ':scope > .temporal-create-time-control .temporal-create-time-segment > button',
   );
@@ -869,6 +878,8 @@ test('Activity Edit keeps Create clock controls contained and the series recurre
         timeInputs.length === 4 &&
         timeInputs.every(
           (input) =>
+            input.getBoundingClientRect().height === 20 &&
+            getComputedStyle(input).borderTopWidth === '0px' &&
             input.getBoundingClientRect().width <= 42 &&
             getComputedStyle(input).paddingLeft === '0px',
         ),
@@ -876,7 +887,8 @@ test('Activity Edit keeps Create clock controls contained and the series recurre
         arrows.length === 8 &&
         arrows.every(
           (arrow) =>
-            arrow.getBoundingClientRect().height <= 10 &&
+            arrow.getBoundingClientRect().height === 8 &&
+            getComputedStyle(arrow).fontSize === '5px' &&
             getComputedStyle(arrow).paddingLeft === '0px',
         ),
       recurrenceStacked:
@@ -1346,12 +1358,24 @@ test('Advanced Activity and Event headings, Objectives and native menus share on
     await expect(reminder).toContainText('15 min prima');
 
     await result.selectOption('duration');
-    const duration = objective.getByRole('textbox', {
-      name: 'Target (hh:mm:ss)',
+    const duration = objective.getByRole('group', {
+      name: 'Target',
+      exact: true,
     });
-    await duration.fill('26:30:00');
-    await duration.blur();
-    await expect(duration).toHaveValue('26:30:00');
+    const hours = duration.getByRole('textbox', { name: 'Target: ore' });
+    const minutes = duration.getByRole('textbox', { name: 'Target: minuti' });
+    const seconds = duration.getByRole('textbox', { name: 'Target: secondi' });
+    await hours.fill('26');
+    await minutes.fill('29');
+    await seconds.fill('59');
+    await duration
+      .getByRole('button', { name: 'Target: aumenta 1 secondo' })
+      .click();
+    await expect(hours).toHaveValue('26');
+    await expect(minutes).toHaveValue('30');
+    await expect(seconds).toHaveValue('00');
+    await expect(seconds).toHaveCSS('height', '20px');
+    await expect(hours).toHaveCSS('border-top-width', '0px');
     await result.selectOption('quantity');
     await expect(
       objective.getByRole('spinbutton', {

@@ -45,6 +45,7 @@ import { useTemporalCreateU2Draft } from './temporal-create-u2-draft-context';
 import type { TemporalCreateContextOption } from './temporal-create-ui-types';
 
 import './temporal-create-core-u2.css';
+import { TimeSegment, TimeSeparator } from '../../temporal/time-segment';
 import './temporal-create-time-visual-parity.css';
 
 type Props = Readonly<{
@@ -186,7 +187,11 @@ export function TimeControl({
 }: TimeControlProps) {
   const parsedValue = timeToMinute(value);
   const normalizedValue =
-    parsedValue === null ? (allowEmpty ? '' : '00:00') : minuteToTime(parsedValue);
+    parsedValue === null
+      ? allowEmpty
+        ? ''
+        : '00:00'
+      : minuteToTime(parsedValue);
   const [hourDraft, setHourDraft] = useState(normalizedValue.slice(0, 2));
   const [minuteDraft, setMinuteDraft] = useState(normalizedValue.slice(3, 5));
   const [committedValue, setCommittedValue] = useState(normalizedValue);
@@ -235,15 +240,25 @@ export function TimeControl({
     const frame = requestAnimationFrame(() => {
       const list = listRef.current;
       if (!list) return;
-      const clock = lastValidRef.current ||
-        Temporal.Now.zonedDateTimeISO(zoneId ?? undefined).toPlainTime().toString({ smallestUnit: 'minute' });
+      const clock =
+        lastValidRef.current ||
+        Temporal.Now.zonedDateTimeISO(zoneId ?? undefined)
+          .toPlainTime()
+          .toString({ smallestUnit: 'minute' });
       const selected = clock > '23:45' ? '23:45' : nearestQuarter(clock);
-      const candidates = Array.from(list.querySelectorAll<HTMLElement>('[data-time-value]'));
-      const target = candidates.find((candidate) => candidate.dataset.timeValue === clock) ??
-        candidates.find((candidate) => candidate.dataset.timeValue === selected);
+      const candidates = Array.from(
+        list.querySelectorAll<HTMLElement>('[data-time-value]'),
+      );
+      const target =
+        candidates.find((candidate) => candidate.dataset.timeValue === clock) ??
+        candidates.find(
+          (candidate) => candidate.dataset.timeValue === selected,
+        );
       if (!target) return;
-      list.scrollTop += target.getBoundingClientRect().top -
-        list.getBoundingClientRect().top - (list.clientHeight - target.offsetHeight) / 2;
+      list.scrollTop +=
+        target.getBoundingClientRect().top -
+        list.getBoundingClientRect().top -
+        (list.clientHeight - target.offsetHeight) / 2;
     });
     return () => cancelAnimationFrame(frame);
   }, [pickerOpen, zoneId]);
@@ -340,14 +355,13 @@ export function TimeControl({
       />
       <div className="temporal-create-time-control__field">
         <div className="temporal-create-inline-time-editor">
-          <div className="temporal-create-time-segment">
-            <button
-              type="button"
-              aria-label={`${label}: aumenta ora`}
-              onClick={() => commitSelection(shiftTime(lastValidRef.current, 60))}
-            >
-              ▲
-            </button>
+          <TimeSegment
+            label={label}
+            unit="ora"
+            onStep={(direction) =>
+              commitSelection(shiftTime(lastValidRef.current, direction * 60))
+            }
+          >
             <input
               type="text"
               inputMode="numeric"
@@ -368,7 +382,8 @@ export function TimeControl({
                   const hourInput = event.currentTarget;
                   if (!onCommit || document.activeElement === hourInput) {
                     queueMicrotask(() => {
-                      if (onCommit && document.activeElement !== hourInput) return;
+                      if (onCommit && document.activeElement !== hourInput)
+                        return;
                       minuteRef.current?.focus();
                       minuteRef.current?.select();
                     });
@@ -380,28 +395,15 @@ export function TimeControl({
               autoComplete="off"
               spellCheck="false"
             />
-            <button
-              type="button"
-              aria-label={`${label}: diminuisci ora`}
-              onClick={() => commitSelection(shiftTime(lastValidRef.current, -60))}
-            >
-              ▼
-            </button>
-          </div>
-          <span
-            className="temporal-create-inline-time-editor__separator"
-            aria-hidden="true"
+          </TimeSegment>
+          <TimeSeparator />
+          <TimeSegment
+            label={label}
+            unit="1 minuto"
+            onStep={(direction) =>
+              commitSelection(shiftTime(lastValidRef.current, direction))
+            }
           >
-            :
-          </span>
-          <div className="temporal-create-time-segment">
-            <button
-              type="button"
-              aria-label={`${label}: aumenta 1 minuto`}
-              onClick={() => commitSelection(shiftTime(lastValidRef.current, 1))}
-            >
-              ▲
-            </button>
             <input
               ref={minuteRef}
               type="text"
@@ -427,14 +429,7 @@ export function TimeControl({
               autoComplete="off"
               spellCheck="false"
             />
-            <button
-              type="button"
-              aria-label={`${label}: diminuisci 1 minuto`}
-              onClick={() => commitSelection(shiftTime(lastValidRef.current, -1))}
-            >
-              ▼
-            </button>
-          </div>
+          </TimeSegment>
         </div>
         <button
           className="temporal-create-clock-trigger"
@@ -456,7 +451,8 @@ export function TimeControl({
           <div ref={listRef} className="temporal-create-time-list">
             {(committedValue && !TIME_OPTIONS.includes(committedValue)
               ? [...TIME_OPTIONS, committedValue].sort()
-              : TIME_OPTIONS).map((option) => (
+              : TIME_OPTIONS
+            ).map((option) => (
               <button
                 key={option}
                 type="button"
@@ -503,8 +499,13 @@ export function TemporalCreateCoreFieldsU2({
   const typeRegistry = temporalCreateTypeRegistry();
   const [timeBandOpen, setTimeBandOpen] = useState(false);
   const timeBandRootRef = useRef<HTMLDivElement | null>(null);
-  const [invalidEnd, setInvalidEnd] = useState<Readonly<{ date: string; time: string }> | null>(null);
-  const [lastIntervalEdited, setLastIntervalEdited] = useState<string | null>(null);
+  const [invalidEnd, setInvalidEnd] = useState<Readonly<{
+    date: string;
+    time: string;
+  }> | null>(null);
+  const [lastIntervalEdited, setLastIntervalEdited] = useState<string | null>(
+    null,
+  );
   const recurrenceOwner: Exclude<TemporalCreateRecurrenceOwner, null> =
     fields.kind === 'event' ? 'event' : 'routine';
 
@@ -526,8 +527,7 @@ export function TemporalCreateCoreFieldsU2({
     // user's choice to collapse a customized end-zone back to the start zone.
     // Keep the original elapsed duration; the displayed end is recalculated
     // through the existing single-zone projection.
-    if (fields.endTimeZoneId &&
-        fields.endTimeZoneId !== fields.timeZoneId) {
+    if (fields.endTimeZoneId && fields.endTimeZoneId !== fields.timeZoneId) {
       setInvalidEnd(null);
       onPatch({ endTimeZoneId: null });
     }
@@ -556,16 +556,28 @@ export function TemporalCreateCoreFieldsU2({
    * Promote the next row to the canonical primary placement so serialized
    * ordering, date, start, end and duration all remain consistent. */
   const removePrimaryActivityInterval = () => {
-    const [promoted, ...remaining] = authoringDraft.activityStructure.activityIntervals;
-    if (!promoted || fields.kind !== 'activity' ||
-        fields.timeSemantics !== 'timed') return;
+    const [promoted, ...remaining] =
+      authoringDraft.activityStructure.activityIntervals;
+    if (
+      !promoted ||
+      fields.kind !== 'activity' ||
+      fields.timeSemantics !== 'timed'
+    )
+      return;
     const duration = temporalCreateDurationFromEndDateTime(
-      promoted.date, promoted.startTime, promoted.endDate, promoted.endTime,
-      fields.timeMode, fields.timeZoneId,
+      promoted.date,
+      promoted.startTime,
+      promoted.endDate,
+      promoted.endTime,
+      fields.timeMode,
+      fields.timeZoneId,
     );
     setLastIntervalEdited('primary');
-    setInvalidEnd(duration === null
-      ? { date: promoted.endDate, time: promoted.endTime } : null);
+    setInvalidEnd(
+      duration === null
+        ? { date: promoted.endDate, time: promoted.endTime }
+        : null,
+    );
     patchAuthoring({
       endDate: promoted.endDate,
       activityStructure: Object.freeze({
@@ -655,8 +667,12 @@ export function TemporalCreateCoreFieldsU2({
   const changeTimeSemantics = (semantics: TemporalCreateTimeSemantics) => {
     // Date spans cannot represent two IANA boundaries; let the user reset
     // the customized zone explicitly via the global timezone chooser.
-    if (semantics === 'all-day' && fields.endTimeZoneId &&
-        fields.endTimeZoneId !== fields.timeZoneId) return;
+    if (
+      semantics === 'all-day' &&
+      fields.endTimeZoneId &&
+      fields.endTimeZoneId !== fields.timeZoneId
+    )
+      return;
     setInvalidEnd(null);
     if (
       semantics === 'all-day' &&
@@ -688,31 +704,42 @@ export function TemporalCreateCoreFieldsU2({
     });
   };
 
-  const multiIntervals = authoringDraft.activityStructure.activityIntervals.length > 0;
-  const isCustomZone = fields.timeSemantics === 'timed' &&
-    fields.timeMode === 'zoned' && !!fields.endTimeZoneId &&
+  const multiIntervals =
+    authoringDraft.activityStructure.activityIntervals.length > 0;
+  const isCustomZone =
+    fields.timeSemantics === 'timed' &&
+    fields.timeMode === 'zoned' &&
+    !!fields.endTimeZoneId &&
     fields.endTimeZoneId !== fields.timeZoneId;
   const canPickBoundaryZones =
-    fields.timeSemantics === 'timed' && fields.timeMode === 'zoned' &&
-    fields.eventRecurrence.patternKind === 'none' && !multiIntervals;
+    fields.timeSemantics === 'timed' &&
+    fields.timeMode === 'zoned' &&
+    fields.eventRecurrence.patternKind === 'none' &&
+    !multiIntervals;
   const singleZoneEnd = temporalCreateEndDateTime(
-    fields.date, fields.startTime, fields.durationMinutes,
-    fields.timeMode, fields.timeZoneId,
+    fields.date,
+    fields.startTime,
+    fields.durationMinutes,
+    fields.timeMode,
+    fields.timeZoneId,
   );
   let calculatedEnd = singleZoneEnd;
   let zoneResolutionInvalid = false;
   if (isCustomZone) {
     try {
       const end = projectElapsedEndToZone(
-        `${fields.date}T${fields.startTime}`, fields.timeZoneId,
-        fields.durationMinutes, fields.endTimeZoneId!,
+        `${fields.date}T${fields.startTime}`,
+        fields.timeZoneId,
+        fields.durationMinutes,
+        fields.endTimeZoneId,
         fields.timeDisambiguation === 'later' ? 'later' : 'earlier',
       );
       calculatedEnd = {
         date: end.slice(0, 10),
         time: end.slice(11, 16),
-        dayOffset: Temporal.PlainDate.from(fields.date)
-          .until(Temporal.PlainDate.from(end.slice(0, 10))).days,
+        dayOffset: Temporal.PlainDate.from(fields.date).until(
+          Temporal.PlainDate.from(end.slice(0, 10)),
+        ).days,
       };
     } catch {
       zoneResolutionInvalid = true;
@@ -739,41 +766,56 @@ export function TemporalCreateCoreFieldsU2({
         end: `${row.endDate}T${row.endTime}`,
       })),
     ];
-    const valid = rows.filter((row) => {
-      if (row.id === 'primary' && isCustomZone) return true;
-      if (isValidCivilInterval(row.start, row.end)) return true;
-      invalidIntervalIds.add(row.id);
-      return false;
-    }).sort((a, b) => a.start.localeCompare(b.start));
+    const valid = rows
+      .filter((row) => {
+        if (row.id === 'primary' && isCustomZone) return true;
+        if (isValidCivilInterval(row.start, row.end)) return true;
+        invalidIntervalIds.add(row.id);
+        return false;
+      })
+      .sort((a, b) => a.start.localeCompare(b.start));
     for (let index = 1; index < valid.length; index++) {
       const previous = valid[index - 1]!;
       const current = valid[index]!;
       if (previous.end > current.start) {
         invalidIntervalIds.add(
-          lastIntervalEdited === previous.id || lastIntervalEdited === current.id
-            ? lastIntervalEdited : current.id,
+          lastIntervalEdited === previous.id ||
+            lastIntervalEdited === current.id
+            ? lastIntervalEdited
+            : current.id,
         );
       }
     }
   }
-  const clockInvalid = invalidEnd !== null ||
-    invalidIntervalIds.size > 0 || zoneResolutionInvalid ||
+  const clockInvalid =
+    invalidEnd !== null ||
+    invalidIntervalIds.size > 0 ||
+    zoneResolutionInvalid ||
     (isCustomZone && !canPickBoundaryZones);
-  useEffect(() => onClockInvalidChange?.(clockInvalid), [onClockInvalidChange, clockInvalid]);
+  useEffect(
+    () => onClockInvalidChange?.(clockInvalid),
+    [onClockInvalidChange, clockInvalid],
+  );
 
   const patchEnd = (endDate: string, endTime: string) => {
     setLastIntervalEdited('primary');
-    let duration: number | null = null;
+    let duration: number | null;
     try {
       duration = isCustomZone
         ? elapsedMinutesBetweenZonedBounds(
-            `${fields.date}T${fields.startTime}`, fields.timeZoneId,
-            `${endDate}T${endTime}`, fields.endTimeZoneId!,
+            `${fields.date}T${fields.startTime}`,
+            fields.timeZoneId,
+            `${endDate}T${endTime}`,
+            fields.endTimeZoneId,
             fields.timeDisambiguation === 'later' ? 'later' : 'earlier',
           )
         : temporalCreateDurationFromEndDateTime(
-            fields.date, fields.startTime, endDate, endTime,
-            fields.timeMode, fields.timeZoneId,
+            fields.date,
+            fields.startTime,
+            endDate,
+            endTime,
+            fields.timeMode,
+            fields.timeZoneId,
           );
     } catch {
       duration = null;
@@ -805,7 +847,9 @@ export function TemporalCreateCoreFieldsU2({
 
   const patchAllDayStartDate = (date: string) => {
     const endDate = moveAllDayRangePreservingDays(
-      fields.date, visibleAllDayEndDate, date,
+      fields.date,
+      visibleAllDayEndDate,
+      date,
     );
     if (fields.kind === 'event') {
       onPatch({ date, event: { ...fields.event, allDayEndDate: endDate } });
@@ -842,13 +886,15 @@ export function TemporalCreateCoreFieldsU2({
 
   const changeZones = (startZone: string | null, endZone: string | null) => {
     setInvalidEnd(null);
-    onPatch(startZone === null
-      ? { timeMode: 'floating', endTimeZoneId: null }
-      : {
-          timeMode: 'zoned',
-          timeZoneId: startZone,
-          endTimeZoneId: endZone && endZone !== startZone ? endZone : null,
-        });
+    onPatch(
+      startZone === null
+        ? { timeMode: 'floating', endTimeZoneId: null }
+        : {
+            timeMode: 'zoned',
+            timeZoneId: startZone,
+            endTimeZoneId: endZone && endZone !== startZone ? endZone : null,
+          },
+    );
   };
 
   const bandLabels: Readonly<Record<TimeBand['key'], string>> = italian
@@ -993,9 +1039,11 @@ export function TemporalCreateCoreFieldsU2({
                 }
                 onClick={() => changeTimeSemantics('all-day')}
                 disabled={isCustomZone}
-                title={isCustomZone
-                  ? 'Ripristina prima un fuso unico per Tutto il giorno'
-                  : undefined}
+                title={
+                  isCustomZone
+                    ? 'Ripristina prima un fuso unico per Tutto il giorno'
+                    : undefined
+                }
               >
                 Tutto il giorno
               </button>
@@ -1030,7 +1078,9 @@ export function TemporalCreateCoreFieldsU2({
             authoringDraft.activityStructure.activityIntervals.length > 0 ? (
               <span
                 className="temporal-create-primary-interval-label"
-                data-primary-invalid={invalidIntervalIds.has('primary') || undefined}
+                data-primary-invalid={
+                  invalidIntervalIds.has('primary') || undefined
+                }
               >
                 {italian ? 'Intervallo 1' : 'Interval 1'}
               </span>
@@ -1142,7 +1192,9 @@ export function TemporalCreateCoreFieldsU2({
               <button
                 type="button"
                 className="temporal-create-activity-interval__remove"
-                aria-label={italian ? 'Rimuovi intervallo 1' : 'Remove interval 1'}
+                aria-label={
+                  italian ? 'Rimuovi intervallo 1' : 'Remove interval 1'
+                }
                 title={italian ? 'Rimuovi intervallo 1' : 'Remove interval 1'}
                 onClick={removePrimaryActivityInterval}
               >
@@ -1163,7 +1215,9 @@ export function TemporalCreateCoreFieldsU2({
                     <div
                       className="temporal-create-activity-interval"
                       key={interval.id}
-                      data-create-invalid={invalidIntervalIds.has(interval.id) || undefined}
+                      data-create-invalid={
+                        invalidIntervalIds.has(interval.id) || undefined
+                      }
                     >
                       <span className="temporal-create-activity-interval__label">
                         {italian

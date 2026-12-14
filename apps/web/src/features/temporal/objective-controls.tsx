@@ -211,7 +211,7 @@ function ObjectiveInputRow({
   }, [dirty, validPayload, confirmed, busy, persist]);
 
   const saveOnBlur = (
-    event: FocusEvent<HTMLInputElement | HTMLSelectElement>,
+    event: FocusEvent<HTMLInputElement | HTMLSelectElement | HTMLDivElement>,
   ) => {
     const nextFocus = event.relatedTarget as HTMLElement | null;
     if (
@@ -421,7 +421,7 @@ function ObjectiveInputRow({
               data-invalid-shake={shake}
               aria-invalid={invalid || undefined}
               onBlur={saveOnBlur}
-              disabled={!!busy}
+              disabled={busy === 'confirming'}
             />
           ) : (
             <>

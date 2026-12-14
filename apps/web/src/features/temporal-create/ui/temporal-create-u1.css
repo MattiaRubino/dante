@@ -279,68 +279,6 @@
   padding: 2px 3px;
 }
 
-.temporal-create-time-segment {
-  display: grid;
-  min-width: 0;
-  grid-template-rows: 8px 20px 8px;
-  place-items: center;
-}
-
-.temporal-create-time-segment button {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  height: 8px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  color: var(--dante-semantic-color-home-text-muted, #7f8b9d);
-  background: transparent;
-  font-size: 5px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.temporal-create-time-segment button:hover {
-  color: var(--dante-semantic-color-home-chrome-active-text, #f0a06f);
-  background: var(
-    --dante-semantic-color-home-chrome-active-soft,
-    rgba(234, 92, 18, 0.095)
-  );
-}
-
-.temporal-create-time-segment input {
-  width: 100%;
-  min-width: 0;
-  min-height: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  outline: 0;
-  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
-  background: transparent;
-  box-shadow: none;
-  font-size: 16px;
-  font-weight: 680;
-  font-variant-numeric: tabular-nums;
-  line-height: 20px;
-  text-align: center;
-}
-
-.temporal-create-time-segment input:focus {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.temporal-create-inline-time-editor__separator {
-  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
-  font-size: 13px;
-  font-weight: 680;
-  text-align: center;
-}
-
 .temporal-create-clock-trigger {
   width: 28px;
   min-width: 28px;

@@ -1898,33 +1898,34 @@ export function EventInspectorActions({
                               <option value="false">No</option>
                             </select>
                           </label>
+                        ) : correctingObjective.unitCode === durationUnit ? (
+                          <div>
+                            Risultato corretto
+                            <ObjectiveDurationInput
+                              aria-label="Risultato corretto"
+                              value={correctedValue}
+                              onValue={(value) => {
+                                setCorrectedValue(value);
+                                correctionOperation.current = null;
+                              }}
+                            />
+                          </div>
                         ) : (
                           <label>
                             Risultato corretto
-                            {correctingObjective.unitCode === durationUnit ? (
-                              <ObjectiveDurationInput
-                                value={correctedValue}
-                                onValue={(value) => {
-                                  setCorrectedValue(value);
-                                  correctionOperation.current = null;
-                                }}
-                              />
-                            ) : (
-                              <input
-                                type={
-                                  correctingObjective.resultKind ===
-                                  'qualitative'
-                                    ? 'text'
-                                    : 'number'
-                                }
-                                step="any"
-                                value={correctedValue}
-                                onChange={(event) => {
-                                  setCorrectedValue(event.target.value);
-                                  correctionOperation.current = null;
-                                }}
-                              />
-                            )}
+                            <input
+                              type={
+                                correctingObjective.resultKind === 'qualitative'
+                                  ? 'text'
+                                  : 'number'
+                              }
+                              step="any"
+                              value={correctedValue}
+                              onChange={(event) => {
+                                setCorrectedValue(event.target.value);
+                                correctionOperation.current = null;
+                              }}
+                            />
                           </label>
                         )}
                         {correctingObjective.resultKind === 'qualitative' ? (

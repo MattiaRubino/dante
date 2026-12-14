@@ -368,15 +368,28 @@ it('keeps hours above 24 and stages integral seconds only on valid input', async
     confirmedAt: null,
   });
   render(<ObjectiveControls kind="event" subjectRef="e" validateOnConfirm />);
-  const input = await screen.findByRole('textbox', {
-    name: 'Durata per Studio',
+  const hours = await screen.findByRole('textbox', {
+    name: 'Durata per Studio: ore',
+  });
+  const minutes = screen.getByRole('textbox', {
+    name: 'Durata per Studio: minuti',
+  });
+  const seconds = screen.getByRole('textbox', {
+    name: 'Durata per Studio: secondi',
   });
   expect(screen.getByText('Obiettivo ≥ 25:00:00')).toBeTruthy();
-  fireEvent.change(input, { target: { value: '25:61:01' } });
-  fireEvent.blur(input);
+  fireEvent.change(hours, { target: { value: '24' } });
+  fireEvent.blur(hours, { relatedTarget: minutes });
+  fireEvent.change(minutes, { target: { value: '61' } });
+  fireEvent.blur(minutes);
   expect(source.stageObjectiveInput).not.toHaveBeenCalled();
-  fireEvent.change(input, { target: { value: '25:00:00' } });
-  fireEvent.blur(input);
+  fireEvent.change(minutes, { target: { value: '59' } });
+  fireEvent.change(seconds, { target: { value: '59' } });
+  fireEvent.keyDown(seconds, { key: 'ArrowUp' });
+  expect(hours).toHaveProperty('value', '25');
+  expect(minutes).toHaveProperty('value', '00');
+  expect(seconds).toHaveProperty('value', '00');
+  fireEvent.blur(seconds);
   await screen.findByText('Bozza salvata · non confermata');
   expect(source.stageObjectiveInput).toHaveBeenCalledWith(
     quantity.objectiveRef,

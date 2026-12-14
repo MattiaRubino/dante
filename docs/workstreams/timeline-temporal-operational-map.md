@@ -1,3 +1,22 @@
+## 2026-12-14 — Clock layout regression and Objective durations on `f218d61fe`
+
+Chromium reproduced generic form input styles overriding clock digits in
+Create (42px high, 11px horizontal padding and an inner border on a 20px
+track). Modal button typography could also override the Edit arrows. A shared
+segment now owns digits and arrows across [clock editors](../product/temporal/timezone-and-time-editing.md)
+and [Objective duration fields](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md).
+Scheduling keeps hour/minute semantics. Durations add seconds without wrapping
+at midnight, including Session thresholds, bounds and manual corrections.
+
+Local Chromium inspection of the Vite fixture build showed 20px digits with
+zero padding and border, 8px arrows, Quick, Advanced Activity and Event,
+additional interval, Session Target and Min/Max. The duration step from
+26:30:59 to 26:31:00 retained the hours. Edit and Inspector geometry checked
+with representative markup only. TypeScript, ESLint and Prettier passed.
+Vitest and Playwright suites and authenticated acceptance are **NOT_RUN**.
+
+---
+
 ## 2026-12-14 — Timeline Objectives, implementation candidate on `31bfcad5f`
 
 The [Objective decision](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)

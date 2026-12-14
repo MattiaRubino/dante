@@ -106,13 +106,8 @@
   min-width: 24px;
 }
 
-.temporal-create-tree-time-editor .temporal-create-time-segment input {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-size: 13px;
+.temporal-create-tree-time-editor .temporal-create-time-segment {
+  --time-digit-size: 13px;
 }
 
 .temporal-create-tree-time-editor .temporal-create-clock-trigger {

@@ -42,6 +42,14 @@ distinte.
 | Durata | Tempo dichiarato manualmente in ore, minuti e secondi. Ore anche oltre 24, minuti e secondi tra 0 e 59. Soglia o intervallo inclusivo. |
 | Sessione | Misura specifica di una Sessione della stessa Attività, secondo la sezione 4. |
 
+In Crea, Modifica, Inspector e Rettifica le durate usano il controllo a
+segmenti degli [orari](../../product/temporal/timezone-and-time-editing.md)
+con ore, minuti e secondi. Vale anche per Target, Min e Max delle misure
+temporali di Sessione. Le frecce aggiungono o sottraggono l'unità indicata,
+con riporto fra i segmenti e limite inferiore zero. Un campo interamente
+vuoto resta senza dato. La durata può superare 24 ore e si salva in secondi.
+Il selettore dell'ora del giorno rimane riservato agli orari di calendario.
+
 I primi cinque tipi sono indipendenti dalle Sessioni. Scrivere «km», «min»
 o «ore» come unità non crea associazioni. Nessuna riga espone più «Verifica
 dell’obiettivo», «Nessuna richiesta», «Chiedi al termine» o «Valutazione

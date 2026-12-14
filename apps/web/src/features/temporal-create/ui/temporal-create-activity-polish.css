@@ -53,7 +53,7 @@
 :is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
   .temporal-create-activity-interval__fields
   .temporal-create-inline-time-editor {
-  grid-template-columns: 42px 7px 42px !important;
+  grid-template-columns: minmax(0, 1fr) 7px minmax(0, 1fr);
   justify-content: center;
   padding-inline: 0;
 }

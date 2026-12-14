@@ -354,8 +354,14 @@ export function TemporalObjectiveEditorRow({
                     : field === 'targetMax'
                       ? 'Max'
                       : 'Target';
+                const Field = timeUnit(objective.unitCode) ? 'div' : 'label';
                 return (
-                  <label
+                  <Field
+                    className={
+                      Field === 'div'
+                        ? 'temporal-objective-duration-field'
+                        : undefined
+                    }
                     key={field}
                     data-field-invalid={invalid(field) || undefined}
                   >
@@ -366,7 +372,10 @@ export function TemporalObjectiveEditorRow({
                         value={objective[field]}
                         onValue={(value) => changeNumeric(field, value, false)}
                         disabled={disabled}
-                        aria-label={label + ' (hh:mm:ss)'}
+                        aria-label={label}
+                        aria-describedby={
+                          invalid(field) ? idFor(field) : undefined
+                        }
                         aria-invalid={invalid(field) || undefined}
                       />
                     ) : (
@@ -387,7 +396,7 @@ export function TemporalObjectiveEditorRow({
                         }
                       />
                     )}
-                  </label>
+                  </Field>
                 );
               })}
             </>
