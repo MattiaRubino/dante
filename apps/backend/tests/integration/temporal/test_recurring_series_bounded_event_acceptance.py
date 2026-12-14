@@ -27,6 +27,7 @@ from dante.modules.temporal.application import (
 )
 from dante.modules.temporal.contracts import TimelineWindowQuery
 from dante.modules.temporal.event_occurrence_policy import EventOccurrencePolicyApplication
+from dante.modules.temporal.life_area import create_life_area_in_session
 from dante.modules.temporal.occurrence import CalendarCoordinate
 from dante.modules.temporal.occurrence_api import (
     EventOccurrenceLocalEditCommand,
@@ -160,7 +161,7 @@ async def test_native_finite_event_preserves_local_first_last_and_accepts_follow
             "agenda_parts": ["Scaletta serie aggiornata"],
             "new_life_area": {"name": "E04 Area futura", "color_code": "#EA5C12"},
         }
-        patch = {"title": "E04 serie aggiornata"}
+        patch: dict[str, str | None] = {"title": "E04 serie aggiornata"}
         preview = await series.preview(
             self_person_ref=actor,
             selected_occurrence_ref=selected_ref,
@@ -178,7 +179,6 @@ async def test_native_finite_event_preserves_local_first_last_and_accepts_follow
         # concurrent Life Area CREATE in Chromium E04. Real DB transaction
         # rolls back, then the same intent must commit in the next transaction
         # with one area and one series revision, without preview bypass.
-        original_create = recurring_series_edit.create_life_area_in_session
         create_attempts = 0
 
         class SerializationAbortError(Exception):
@@ -193,7 +193,7 @@ async def test_native_finite_event_preserves_local_first_last_and_accepts_follow
                     {},
                     SerializationAbortError("simulated serialization failure"),
                 )
-            return await original_create(*args, **kwargs)
+            return await create_life_area_in_session(*args, **kwargs)
 
         monkeypatch.setattr(
             recurring_series_edit,

@@ -14,26 +14,27 @@ export function initialRecurrenceForScope(
   source: RecurringSeriesSource,
   scope: SeriesScope,
 ): Record<string, unknown> {
-  const remaining = scope === 'from_next'
-    ? source.remainingAfterSelected
-    : source.remainingIncludingSelected;
+  const remaining =
+    scope === 'from_next'
+      ? source.remainingAfterSelected
+      : source.remainingIncludingSelected;
   const finite = source.recurrence.range_kind === 'expected_count';
   if (
     finite &&
-    (
-      typeof remaining !== 'number' ||
+    (typeof remaining !== 'number' ||
       !Number.isSafeInteger(remaining) ||
-      remaining < 0
-    )
+      remaining < 0)
   ) {
     throw new Error('Limite della serie finita non disponibile.');
   }
   return {
     ...source.recurrence,
-    effective_from: scope === 'from_next'
-      ? Temporal.PlainDate.from(source.selectedDate)
-        .add({ days: 1 }).toString()
-      : source.selectedDate,
+    effective_from:
+      scope === 'from_next'
+        ? Temporal.PlainDate.from(source.selectedDate)
+            .add({ days: 1 })
+            .toString()
+        : source.selectedDate,
     ...(finite ? { expected_occurrence_count: remaining } : {}),
   };
 }

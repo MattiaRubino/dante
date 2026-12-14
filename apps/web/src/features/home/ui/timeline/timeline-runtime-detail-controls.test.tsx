@@ -159,7 +159,9 @@ describe('Timeline post-create runtime destinations', () => {
     const inspector = screen.getByRole('dialog');
     expect(inspector.style.left).toBe('192px');
     expect(inspector.style.top).toBe('154px');
-    expect(inspector.closest('.timeline-modal-backdrop--inspector')).toBeTruthy();
+    expect(
+      inspector.closest('.timeline-modal-backdrop--inspector'),
+    ).toBeTruthy();
     opener.remove();
   });
 
@@ -257,7 +259,9 @@ describe('Timeline post-create runtime destinations', () => {
         ?.textContent,
     ).toBe('Preparare la bozza.');
     expect(
-      inspector.querySelector('.timeline-event-modal__title-row')?.contains(context),
+      inspector
+        .querySelector('.timeline-event-modal__title-row')
+        ?.contains(context),
     ).toBe(false);
     expect(
       objectives.compareDocumentPosition(context) &
@@ -277,57 +281,60 @@ describe('Timeline post-create runtime destinations', () => {
     ).toHaveLength(0);
   });
 
-
   it('renders all Activity intervals ahead of Area and child Sessions', async () => {
     const fetchFn = vi.fn<typeof fetch>((input) => {
       const url = fetchRequestUrl(input);
       if (url.endsWith('/children')) {
-        return Promise.resolve(Response.json({
-          parent_activity_ref: ACTIVITY_REF,
-          session_capture_mode: 'record',
-          schedules: [
-            {
-              schedule_ref: 'envelope-technical',
-              role_code: 'envelope',
-              starts_local_at: '2026-11-20T09:00:00',
-              ends_local_at: '2026-11-20T15:15:00',
-            },
-            {
-              schedule_ref: 'interval-afternoon',
-              role_code: 'interval',
-              presentation_order: 2,
-              temporal_form: 'named_zone_local',
-              zone_id: 'Europe/Rome',
-              resolved_start_at: '2026-11-20T13:45:00Z',
-              resolved_end_at: '2026-11-20T14:15:00Z',
-            },
-            {
-              schedule_ref: 'interval-morning',
-              role_code: 'interval',
-              presentation_order: 1,
-              temporal_form: 'named_zone_local',
-              zone_id: 'Europe/Rome',
-              resolved_start_at: '2026-11-20T08:00:00Z',
-              resolved_end_at: '2026-11-20T09:30:00Z',
-            },
-            {
-              schedule_ref: 'planned-child',
-              role_code: 'planned',
-              display_name: 'Lettura',
-              presentation_order: 1,
-            },
-          ],
-        }));
+        return Promise.resolve(
+          Response.json({
+            parent_activity_ref: ACTIVITY_REF,
+            session_capture_mode: 'record',
+            schedules: [
+              {
+                schedule_ref: 'envelope-technical',
+                role_code: 'envelope',
+                starts_local_at: '2026-11-20T09:00:00',
+                ends_local_at: '2026-11-20T15:15:00',
+              },
+              {
+                schedule_ref: 'interval-afternoon',
+                role_code: 'interval',
+                presentation_order: 2,
+                temporal_form: 'named_zone_local',
+                zone_id: 'Europe/Rome',
+                resolved_start_at: '2026-11-20T13:45:00Z',
+                resolved_end_at: '2026-11-20T14:15:00Z',
+              },
+              {
+                schedule_ref: 'interval-morning',
+                role_code: 'interval',
+                presentation_order: 1,
+                temporal_form: 'named_zone_local',
+                zone_id: 'Europe/Rome',
+                resolved_start_at: '2026-11-20T08:00:00Z',
+                resolved_end_at: '2026-11-20T09:30:00Z',
+              },
+              {
+                schedule_ref: 'planned-child',
+                role_code: 'planned',
+                display_name: 'Lettura',
+                presentation_order: 1,
+              },
+            ],
+          }),
+        );
       }
       if (url.endsWith('/profile')) {
-        return Promise.resolve(Response.json({
-          activity_ref: ACTIVITY_REF,
-          title: 'Attività',
-          description: null,
-          location: null,
-          color_code: null,
-          revision: 1,
-        }));
+        return Promise.resolve(
+          Response.json({
+            activity_ref: ACTIVITY_REF,
+            title: 'Attività',
+            description: null,
+            location: null,
+            color_code: null,
+            revision: 1,
+          }),
+        );
       }
       return Promise.resolve(Response.json([]));
     });
@@ -360,7 +367,8 @@ describe('Timeline post-create runtime destinations', () => {
     const area = screen.getByRole('region', { name: 'Area' });
     const planned = await screen.findByText('Lettura');
     expect(
-      intervals.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING,
+      intervals.compareDocumentPosition(area) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       area.compareDocumentPosition(planned) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -420,9 +428,9 @@ describe('Timeline post-create runtime destinations', () => {
         },
       },
     };
-    expect(
-      inspectorAppearanceForEvent(event, unassigned).accentColorCode,
-    ).toBe('#4A33DD');
+    expect(inspectorAppearanceForEvent(event, unassigned).accentColorCode).toBe(
+      '#4A33DD',
+    );
     expect(
       inspectorAppearanceForEvent(
         { ...event, appearanceColorCode: '#223344' },
@@ -472,7 +480,9 @@ describe('Timeline post-create runtime destinations', () => {
         onClose={onClose}
       />,
     );
-    expect(dialog.style.getPropertyValue('--timeline-inspector-accent')).toBe('');
+    expect(dialog.style.getPropertyValue('--timeline-inspector-accent')).toBe(
+      '',
+    );
     expect(screen.queryByRole('region', { name: 'Area' })).toBeNull();
   });
 

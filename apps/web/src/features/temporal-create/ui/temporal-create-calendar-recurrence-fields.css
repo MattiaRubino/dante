@@ -353,7 +353,8 @@
   min-height: 44px;
 }
 
-.temporal-recurrence-panel .temporal-create-repeat__end-date
+.temporal-recurrence-panel
+  .temporal-create-repeat__end-date
   .temporal-create-date-picker__trigger,
 .temporal-recurrence-panel .temporal-create-repeat__count input {
   min-height: 44px;

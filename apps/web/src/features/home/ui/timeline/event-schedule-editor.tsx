@@ -22,7 +22,10 @@ export type EventScheduleDraft = Readonly<{
   endZoneId?: string | null;
   disambiguation: 'reject' | 'earlier' | 'later';
   original?: Readonly<{
-    start: string; end: string; zoneId: string; endZoneId?: string | null;
+    start: string;
+    end: string;
+    zoneId: string;
+    endZoneId?: string | null;
   }>;
 }>;
 
@@ -38,9 +41,11 @@ function savedEventDisambiguation(
         disambiguation,
       });
       const end = placement.endsLocalAt.toZonedDateTime(
-        placement.endZoneId ?? placement.zoneId, {
-        disambiguation,
-      });
+        placement.endZoneId ?? placement.zoneId,
+        {
+          disambiguation,
+        },
+      );
       if (
         start.toInstant().equals(placement.resolvedStartAt) &&
         end.toInstant().equals(placement.resolvedEndAt)
@@ -100,8 +105,10 @@ export function eventScheduleDraftFromPlacement(
     startTime: start.toPlainTime().toString({ smallestUnit: 'minute' }),
     endTime: end.toPlainTime().toString({ smallestUnit: 'minute' }),
     zoneId: placement.kind === 'named-zone-local' ? placement.zoneId : null,
-    endZoneId: placement.kind === 'named-zone-local'
-      ? placement.endZoneId ?? null : null,
+    endZoneId:
+      placement.kind === 'named-zone-local'
+        ? (placement.endZoneId ?? null)
+        : null,
     disambiguation,
     ...(placement.kind === 'named-zone-local'
       ? {
@@ -121,7 +128,9 @@ export function eventSchedulePlacementFromDraft(
 ): EventSchedulePlacementInput {
   if (draft.kind === 'all-day') {
     if (draft.endZoneId && draft.endZoneId !== draft.zoneId) {
-      throw new Error('Seleziona un fuso unico prima di passare a Tutto il giorno.');
+      throw new Error(
+        'Seleziona un fuso unico prima di passare a Tutto il giorno.',
+      );
     }
     const start = Temporal.PlainDate.from(draft.startDate);
     const end = Temporal.PlainDate.from(draft.endDate);
@@ -140,8 +149,8 @@ export function eventSchedulePlacementFromDraft(
     `${draft.startDate}T${draft.startTime}`,
   );
   const end = Temporal.PlainDateTime.from(`${draft.endDate}T${draft.endTime}`);
-  const customZone = !!draft.zoneId &&
-    !!draft.endZoneId && draft.endZoneId !== draft.zoneId;
+  const customZone =
+    !!draft.zoneId && !!draft.endZoneId && draft.endZoneId !== draft.zoneId;
   if (!customZone && Temporal.PlainDateTime.compare(end, start) <= 0) {
     throw new Error('La fine deve essere successiva all’inizio.');
   }
@@ -154,8 +163,12 @@ export function eventSchedulePlacementFromDraft(
   }
   for (const [local, originalValue, boundaryZone, originalZone] of [
     [start, draft.original?.start, draft.zoneId, draft.original?.zoneId],
-    [end, draft.original?.end, draft.endZoneId ?? draft.zoneId,
-      draft.original?.endZoneId ?? draft.original?.zoneId],
+    [
+      end,
+      draft.original?.end,
+      draft.endZoneId ?? draft.zoneId,
+      draft.original?.endZoneId ?? draft.original?.zoneId,
+    ],
   ] as const) {
     if (originalZone === boundaryZone && local.toString() === originalValue)
       continue;
@@ -177,8 +190,10 @@ export function eventSchedulePlacementFromDraft(
   if (customZone) {
     // The local end may be numerically before the local start.
     elapsedMinutesBetweenZonedBounds(
-      start.toString(), draft.zoneId,
-      end.toString(), draft.endZoneId!,
+      start.toString(),
+      draft.zoneId,
+      end.toString(),
+      draft.endZoneId,
       draft.disambiguation === 'reject' ? 'earlier' : draft.disambiguation,
     );
   }
@@ -187,7 +202,7 @@ export function eventSchedulePlacementFromDraft(
     starts_local_at: start.toString(),
     ends_local_at: end.toString(),
     zone_id: draft.zoneId,
-    ...(customZone ? { end_zone_id: draft.endZoneId! } : {}),
+    ...(customZone ? { end_zone_id: draft.endZoneId } : {}),
     disambiguation: draft.disambiguation,
   };
 }
@@ -217,14 +232,19 @@ export function EventScheduleEditor({
   const update = (change: Partial<EventScheduleDraft>) =>
     onChange({ ...draft, ...change });
   const endZone = draft.endZoneId ?? draft.zoneId;
-  const customZone = draft.kind === 'timed' && !!draft.zoneId &&
-    !!draft.endZoneId && draft.endZoneId !== draft.zoneId;
+  const customZone =
+    draft.kind === 'timed' &&
+    !!draft.zoneId &&
+    !!draft.endZoneId &&
+    draft.endZoneId !== draft.zoneId;
   const previousDuration = (): number => {
     if (draft.kind !== 'timed') return 0;
     if (draft.zoneId && endZone) {
       return elapsedMinutesBetweenZonedBounds(
-        `${draft.startDate}T${draft.startTime}`, draft.zoneId,
-        `${draft.endDate}T${draft.endTime}`, endZone,
+        `${draft.startDate}T${draft.startTime}`,
+        draft.zoneId,
+        `${draft.endDate}T${draft.endTime}`,
+        endZone,
         draft.disambiguation === 'reject' ? 'earlier' : draft.disambiguation,
       );
     }
@@ -248,7 +268,9 @@ export function EventScheduleEditor({
               startZone,
               duration,
               resolvedEndZone ?? startZone,
-              draft.disambiguation === 'reject' ? 'earlier' : draft.disambiguation,
+              draft.disambiguation === 'reject'
+                ? 'earlier'
+                : draft.disambiguation,
             )
           : Temporal.PlainDateTime.from(start)
               .add({ minutes: duration })
@@ -260,26 +282,36 @@ export function EventScheduleEditor({
     update({
       zoneId: startZone,
       endZoneId: resolvedEndZone,
-      ...(movedEnd ? {
-        endDate: movedEnd.slice(0, 10),
-        endTime: movedEnd.slice(11, 16),
-      } : {}),
+      ...(movedEnd
+        ? {
+            endDate: movedEnd.slice(0, 10),
+            endTime: movedEnd.slice(11, 16),
+          }
+        : {}),
     });
   };
   const moveStart = (nextDate: string, nextTime: string) => {
     if (draft.kind === 'all-day') {
       update({
         startDate: nextDate,
-        endDate: moveAllDayRangePreservingDays(draft.startDate, draft.endDate, nextDate),
+        endDate: moveAllDayRangePreservingDays(
+          draft.startDate,
+          draft.endDate,
+          nextDate,
+        ),
       });
       return;
     }
     try {
       const movedEnd = customZone
         ? projectElapsedEndToZone(
-            `${nextDate}T${nextTime}`, draft.zoneId!,
-            previousDuration(), draft.endZoneId!,
-            draft.disambiguation === 'reject' ? 'earlier' : draft.disambiguation,
+            `${nextDate}T${nextTime}`,
+            draft.zoneId,
+            previousDuration(),
+            draft.endZoneId,
+            draft.disambiguation === 'reject'
+              ? 'earlier'
+              : draft.disambiguation,
           )
         : moveCivilStartPreservingDuration(
             `${draft.startDate}T${draft.startTime}`,
@@ -287,7 +319,8 @@ export function EventScheduleEditor({
             `${nextDate}T${nextTime}`,
           );
       update({
-        startDate: nextDate, startTime: nextTime,
+        startDate: nextDate,
+        startTime: nextTime,
         endDate: movedEnd.slice(0, 10),
         endTime: movedEnd.slice(11, 16),
       });
@@ -318,9 +351,11 @@ export function EventScheduleEditor({
             type="button"
             className={draft.kind === 'all-day' ? 'is-active' : ''}
             disabled={disabled || customZone}
-            title={customZone
-              ? 'Seleziona un fuso unico prima di passare a Tutto il giorno'
-              : undefined}
+            title={
+              customZone
+                ? 'Seleziona un fuso unico prima di passare a Tutto il giorno'
+                : undefined
+            }
             onClick={() => update({ kind: 'all-day' })}
           >
             Tutto il giorno

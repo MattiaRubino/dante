@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TemporalTimeZoneControl, timeZoneGmtOffset } from './temporal-time-zone-control';
+import {
+  TemporalTimeZoneControl,
+  timeZoneGmtOffset,
+} from './temporal-time-zone-control';
 
 afterEach(() => {
   cleanup();
@@ -25,16 +34,29 @@ describe('shared temporal timezone configuration dialog', () => {
         onChange={onChange}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Fuso orario: Europe/Rome' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fuso orario: Europe/Rome' }),
+    );
     const panel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-    expect(within(panel).queryByRole('checkbox', {
-      name: 'Utilizza fusi orari diversi per inizio e fine',
-    })).toBeNull();
-    expect(within(panel).queryByText('Per questa programmazione è disponibile un solo fuso orario.')).toBeNull();
-    fireEvent.click(within(panel).getByRole('button', { name: /GMT\+01:00.*Europe\/Rome/ }));
-    fireEvent.change(within(panel).getByRole('searchbox', { name: 'Cerca fuso orario' }), {
-      target: { value: 'Europe/Paris' },
-    });
+    expect(
+      within(panel).queryByRole('checkbox', {
+        name: 'Utilizza fusi orari diversi per inizio e fine',
+      }),
+    ).toBeNull();
+    expect(
+      within(panel).queryByText(
+        'Per questa programmazione è disponibile un solo fuso orario.',
+      ),
+    ).toBeNull();
+    fireEvent.click(
+      within(panel).getByRole('button', { name: /GMT\+01:00.*Europe\/Rome/ }),
+    );
+    fireEvent.change(
+      within(panel).getByRole('searchbox', { name: 'Cerca fuso orario' }),
+      {
+        target: { value: 'Europe/Paris' },
+      },
+    );
     const paris = within(panel).getByRole('option', { name: /Europe\/Paris/ });
     fireEvent.pointerDown(paris);
     expect(panel.isConnected).toBe(true);
@@ -42,7 +64,9 @@ describe('shared temporal timezone configuration dialog', () => {
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(within(panel).getByRole('button', { name: 'Annulla' }));
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Fuso orario: Europe/Rome' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Fuso orario: Europe/Rome' }),
+    ).toBeTruthy();
   });
 
   it('commits both zones atomically, preserves selections when reopened, and collapses to one', () => {
@@ -57,21 +81,31 @@ describe('shared temporal timezone configuration dialog', () => {
         allowDistinctZones
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Fuso orario: Europe/Rome' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fuso orario: Europe/Rome' }),
+    );
     const panel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-    fireEvent.click(within(panel).getByRole('checkbox', {
-      name: 'Utilizza fusi orari diversi per inizio e fine',
-    }));
-    const endPicker = within(panel).getByText('Fuso orario di fine')
+    fireEvent.click(
+      within(panel).getByRole('checkbox', {
+        name: 'Utilizza fusi orari diversi per inizio e fine',
+      }),
+    );
+    const endPicker = within(panel)
+      .getByText('Fuso orario di fine')
       .closest('.temporal-zone-dialog__picker');
     if (!endPicker) throw new Error('Missing end-zone picker');
     fireEvent.click(within(endPicker as HTMLElement).getByRole('button'));
-    fireEvent.change(within(endPicker as HTMLElement).getByRole('searchbox', {
-      name: 'Cerca fuso orario',
-    }), { target: { value: 'Asia/Tokyo' } });
-    fireEvent.click(within(endPicker as HTMLElement).getByRole('option', {
-      name: /Asia\/Tokyo/,
-    }));
+    fireEvent.change(
+      within(endPicker as HTMLElement).getByRole('searchbox', {
+        name: 'Cerca fuso orario',
+      }),
+      { target: { value: 'Asia/Tokyo' } },
+    );
+    fireEvent.click(
+      within(endPicker as HTMLElement).getByRole('option', {
+        name: /Asia\/Tokyo/,
+      }),
+    );
     fireEvent.click(within(panel).getByRole('button', { name: 'OK' }));
     expect(onChange).not.toHaveBeenCalled();
     expect(onZonesChange).toHaveBeenCalledTimes(1);
@@ -87,8 +121,12 @@ describe('shared temporal timezone configuration dialog', () => {
         allowDistinctZones
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Fuso orario: Personalizzato' }));
-    const reopened = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fuso orario: Personalizzato' }),
+    );
+    const reopened = screen.getByRole('dialog', {
+      name: 'Imposta fuso orario',
+    });
     const checkbox = within(reopened).getByRole('checkbox', {
       name: 'Utilizza fusi orari diversi per inizio e fine',
     });
@@ -112,13 +150,19 @@ describe('shared temporal timezone configuration dialog', () => {
         onZonesChange={onZonesChange}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Fuso orario: Personalizzato' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fuso orario: Personalizzato' }),
+    );
     const panel = screen.getByRole('dialog', { name: 'Imposta fuso orario' });
-    expect(within(panel).queryByRole('checkbox', {
-      name: 'Utilizza fusi orari diversi per inizio e fine',
-    })).toBeNull();
+    expect(
+      within(panel).queryByRole('checkbox', {
+        name: 'Utilizza fusi orari diversi per inizio e fine',
+      }),
+    ).toBeNull();
     expect(within(panel).queryByText('Fuso orario di fine')).toBeNull();
-    expect(within(panel).getByRole('heading', { name: 'Fuso orario' })).toBeTruthy();
+    expect(
+      within(panel).getByRole('heading', { name: 'Fuso orario' }),
+    ).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'OK' }));
     expect(onZonesChange).toHaveBeenCalledTimes(1);
     expect(onZonesChange).toHaveBeenCalledWith('Europe/Rome', null);

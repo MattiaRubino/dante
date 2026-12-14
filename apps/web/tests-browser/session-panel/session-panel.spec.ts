@@ -194,20 +194,23 @@ for (const width of [1440, 390]) {
     await expect(cards.first()).toContainText('Ripasso');
     await expect(cards.first()).toContainText('Esercizi');
     await expect(
-      cards.first().getByRole('button', { name: 'Riprendi · Sessione attività' }),
+      cards
+        .first()
+        .getByRole('button', { name: 'Riprendi · Sessione attività' }),
     ).toBeEnabled();
     await expect(
       cards.first().getByRole('button', { name: 'Avvia · Ripasso' }),
     ).toBeDisabled();
     const list = panel.locator('.timeline-session-panel__groups');
-    const headerTop = await panel.locator('header').evaluate((header) =>
-      Math.round(header.getBoundingClientRect().top),
-    );
+    const headerTop = await panel
+      .locator('header')
+      .evaluate((header) => Math.round(header.getBoundingClientRect().top));
     const geometry = await list.evaluate((element) => ({
       scrollHeight: element.scrollHeight,
       clientHeight: element.clientHeight,
       scrollRight: element.getBoundingClientRect().right,
-      cardRight: element.querySelector('section')!.getBoundingClientRect().right,
+      cardRight: element.querySelector('section')!.getBoundingClientRect()
+        .right,
     }));
     expect(geometry.scrollHeight).toBeGreaterThan(geometry.clientHeight);
     expect(geometry.cardRight).toBeLessThan(geometry.scrollRight - 8);
@@ -219,9 +222,9 @@ for (const width of [1440, 390]) {
     ).toBeGreaterThan(0);
     await expect(cards.last()).toBeInViewport();
     expect(
-      await panel.locator('header').evaluate((header) =>
-        Math.round(header.getBoundingClientRect().top),
-      ),
+      await panel
+        .locator('header')
+        .evaluate((header) => Math.round(header.getBoundingClientRect().top)),
     ).toBe(headerTop);
   });
 }

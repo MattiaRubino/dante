@@ -122,7 +122,6 @@ def test_empty_projection_binds_authenticated_self_and_effective_zone() -> None:
     assert result.items == ()
 
 
-
 @pytest.mark.asyncio
 async def test_timeline_view_timezone_is_read_only_and_does_not_mutate_account_context() -> None:
     context = _context(effective_zone_id="Europe/Rome")
@@ -133,7 +132,10 @@ async def test_timeline_view_timezone_is_read_only_and_does_not_mutate_account_c
 
     class CaptureTimelineView:
         async def read_window(
-            self, *, query: TimelineWindowQuery, context: DanteContext,
+            self,
+            *,
+            query: TimelineWindowQuery,
+            context: DanteContext,
         ) -> TimelineWindowResult:
             assert context.effective_zone_id == "Asia/Tokyo"
             return empty_timeline_window_result(query=query, context=context)
@@ -171,6 +173,7 @@ async def test_timeline_view_timezone_rejects_offsets_and_invalid_iana_zone() ->
             )
         assert caught.value.status == 400
         assert caught.value.code == "temporal.timeline.invalid_view_zone"
+
 
 def test_local_wall_clock_transport_forbids_fabricated_offsets() -> None:
     floating_schema = TimelineScheduledActivityResponse.model_json_schema()

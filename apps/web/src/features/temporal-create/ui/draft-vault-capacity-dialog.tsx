@@ -1,9 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
-import {
-  DRAFT_VAULT_CAPACITY_MESSAGE,
-} from '../application/remote-draft-vault';
+import { DRAFT_VAULT_CAPACITY_MESSAGE } from '../application/remote-draft-vault';
 
 import './draft-vault-capacity-dialog.css';
 

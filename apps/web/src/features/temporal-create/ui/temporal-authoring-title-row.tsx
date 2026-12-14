@@ -36,7 +36,9 @@ export function TemporalAuthoringTitleRow({
         .join(' ')}
       data-authoring-title-kind={kind}
       data-title-invalid={invalid || undefined}
-      data-title-shake={invalid ? (shakeAttempt % 2 ? 'odd' : 'even') : undefined}
+      data-title-shake={
+        invalid ? (shakeAttempt % 2 ? 'odd' : 'even') : undefined
+      }
     >
       <span className="temporal-authoring-title-row__marker" aria-hidden="true">
         <TemporalKindMarker kind={kind} />

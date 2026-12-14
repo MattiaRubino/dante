@@ -21,7 +21,7 @@ import { i18n } from '../../../../bootstrap/i18n';
 import type { ActivityProfile } from '../../../temporal/remote-activity-inspector';
 import type {
   ActivityEditSettings,
-  ActivityReplanDraft,
+  createRemoteActivityEditSettings,
 } from '../../../temporal/remote-activity-edit-settings';
 import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
 import { createDeterministicTemporalIdFactory } from '../../../temporal/model';
@@ -67,7 +67,8 @@ vi.mock('./recurring-series-editor', () => ({
 
 const remote = vi.hoisted(() => ({
   load: vi.fn(),
-  applyReplan: vi.fn(),
+  applyReplan:
+    vi.fn<ReturnType<typeof createRemoteActivityEditSettings>['applyReplan']>(),
   sessionImpact: vi.fn(),
   get: vi.fn(),
   loadRecurring: vi.fn(),
@@ -297,10 +298,9 @@ beforeEach(() => {
     targetOccurrenceRefs: [],
     protectedOccurrences: [],
   });
-  remote.applyReplan.mockReset().mockImplementation((_ref, current, draft) => {
+  remote.applyReplan.mockReset().mockImplementation((_ref, original, next) => {
     invalidateTemporalTimelineRead();
-    const next = draft as ActivityReplanDraft;
-    const original = current as ActivityEditSettings;
+
     return Promise.resolve({
       ...original,
       schedules: original.schedules.map((row) => ({
@@ -352,9 +352,11 @@ describe('Activity Timeline coordinated replan', () => {
           newPlanned: [],
         },
       ]);
-      expect(remote.applyReplan.mock.calls[0]?.[4]).toBeUndefined();
+      expect(remote.applyReplan.mock.calls[0]).toHaveLength(4);
       expect(reviseSchedule).not.toHaveBeenCalled();
-      expect(card.getAttribute('aria-label')).toContain('10:00 – 11:00 (9 Set)');
+      expect(card.getAttribute('aria-label')).toContain(
+        '10:00 – 11:00 (9 Set)',
+      );
     } finally {
       acceptReplan();
     }
@@ -408,17 +410,21 @@ describe('Activity Timeline coordinated replan', () => {
   it('reopens the same Activity in Inspector after saving Edit without reloading the Timeline', async () => {
     remote.sessionImpact.mockResolvedValue({
       fingerprint,
-      attempts: [{
-        sessionRef: 'session-1',
-        plannedScheduleRef: null,
-        timingMaterialStateRef: 'state-1',
-        status: 'conclusa',
-      }],
+      attempts: [
+        {
+          sessionRef: 'session-1',
+          plannedScheduleRef: null,
+          timingMaterialStateRef: 'state-1',
+          status: 'conclusa',
+        },
+      ],
     });
     const { container } = renderTimeline();
     await moveCard(container);
     await screen.findByTestId('activity-edit-panel');
-    fireEvent.click(screen.getByRole('button', { name: 'Salva modifica di test' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salva modifica di test' }),
+    );
     await waitFor(() => {
       expect(screen.queryByTestId('activity-edit-panel')).toBeNull();
       expect(document.querySelector('.timeline-event-modal')).toBeNull();
@@ -435,9 +441,13 @@ describe('Activity Timeline coordinated replan', () => {
       within(card).getByRole('button', { name: /^Attività coordinata$/ }),
     );
     await screen.findByRole('heading', { name: 'Attività coordinata' });
-    expect(document.querySelector('.timeline-event-modal--inspector')).not.toBeNull();
+    expect(
+      document.querySelector('.timeline-event-modal--inspector'),
+    ).not.toBeNull();
     expect(screen.queryByTestId('activity-edit-panel')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chiudi Inspector' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Chiudi Inspector' }),
+    ).toBeTruthy();
   });
 
   it('asks for the recurring scope before opening Edit after a recorded drag', async () => {
@@ -690,14 +700,9 @@ describe('Activity Timeline coordinated replan', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
     await waitFor(() => expect(remote.applyReplan).toHaveBeenCalledTimes(2));
     expect(
-      (remote.applyReplan.mock.calls[1]?.[1] as ActivityEditSettings)
-        .schedules[0]?.placementStateRef,
+      remote.applyReplan.mock.calls[1]?.[1].schedules[0]?.placementStateRef,
     ).toBe(NEXT_STATE_REF);
-    expect(
-      (remote.applyReplan.mock.calls[1]?.[2] as ActivityReplanDraft).times[
-        SCHEDULE_REF
-      ],
-    ).toEqual({
+    expect(remote.applyReplan.mock.calls[1]?.[2].times[SCHEDULE_REF]).toEqual({
       start: '2026-09-09T10:00:00',
       end: '2026-09-09T11:00:00',
     });

@@ -77,9 +77,7 @@ async def test_unnamed_planned_rows_persist_ordinal_names_per_activity(
             assert [
                 row.display_name for row in current.schedules if row.role_code == "planned"
             ] == ["Sessione 1", "Personalizzata", "Sessione 3"]
-            assert [
-                row.display_name for row in current.children[0].schedules
-            ] == ["Sessione 1"]
+            assert [row.display_name for row in current.children[0].schedules] == ["Sessione 1"]
     finally:
         await runtime.dispose()
 

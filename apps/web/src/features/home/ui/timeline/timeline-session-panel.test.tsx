@@ -136,15 +136,22 @@ describe('Timeline Session panel integration', () => {
   });
 
   it('colors only the owning Activity card without changing Session controls', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(feed())));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(feed())),
+    );
     render(
-      <Harness activityColor={(ref) => (ref === activity ? '#33B679' : null)} />,
+      <Harness
+        activityColor={(ref) => (ref === activity ? '#33B679' : null)}
+      />,
     );
     const card = await screen.findByRole('region', { name: 'Studio' });
     expect(
       card.style.getPropertyValue('--timeline-session-activity-color'),
     ).toBe('#33B679');
-    expect(screen.getByRole('button', { name: 'Avvia · Ripasso' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Avvia · Ripasso' }),
+    ).toBeTruthy();
   });
 
   it('groups sessions, opens on arrival, preserves dismissal and restores keyboard focus', async () => {
@@ -223,12 +230,14 @@ describe('Timeline Session panel integration', () => {
     expect(screen.getByRole('region', { name: 'Studio' })).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     const activityCard = screen.getByRole('region', { name: 'Studio' });
-    expect(activityCard.classList.contains('timeline-session-panel__card')).toBe(
-      true,
-    );
+    expect(
+      activityCard.classList.contains('timeline-session-panel__card'),
+    ).toBe(true);
     expect(
       Array.from(
-        activityCard.querySelectorAll('li .timeline-session-panel__name > span'),
+        activityCard.querySelectorAll(
+          'li .timeline-session-panel__name > span',
+        ),
       ).map((name) => name.textContent),
     ).toEqual(['Sessione principale', 'Ripasso', 'Esercizi']);
     expect(

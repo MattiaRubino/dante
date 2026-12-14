@@ -142,7 +142,8 @@
   white-space: nowrap;
   margin: 0;
   padding: 12px 14px;
-  border-bottom: 1px solid var(--dante-semantic-color-home-border-subtle, #31424a);
+  border-bottom: 1px solid
+    var(--dante-semantic-color-home-border-subtle, #31424a);
   font-size: 15px;
   font-weight: 650;
 }

@@ -706,9 +706,7 @@ class TemporalAuthoringApplication:
                 if (
                     isinstance(interval, NamedZoneLocalIntervalPlacement)
                     and isinstance(placement, NamedZoneLocalIntervalPlacement)
-                    and (
-                        interval.zone_id != placement.zone_id or interval.end_zone_id is not None
-                    )
+                    and (interval.zone_id != placement.zone_id or interval.end_zone_id is not None)
                 ):
                     raise TemporalAuthoringInputError(
                         "Activity intervals must use the Activity time zone."

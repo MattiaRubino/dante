@@ -37,7 +37,8 @@ export function positionDateLaneInspector(
   const maxLeft = Math.max(EDGE, viewport.width - panel.width - EDGE);
   const maxTop = Math.max(EDGE, viewport.height - panel.height - EDGE);
   const x = clamp(
-    click?.clientX ?? anchor.left + Math.min(72, (anchor.right - anchor.left) / 2),
+    click?.clientX ??
+      anchor.left + Math.min(72, (anchor.right - anchor.left) / 2),
     EDGE,
     Math.max(EDGE, viewport.width - EDGE),
   );

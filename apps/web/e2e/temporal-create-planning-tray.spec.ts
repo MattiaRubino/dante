@@ -136,8 +136,12 @@ test('Draft Vault keeps search fixed while many full-size cards scroll and filte
   const search = vault.getByRole('searchbox', { name: 'Cerca Bozze' });
   const list = vault.locator('.timeline-planning-tray__body');
   const geometry = await vault.evaluate((panel) => {
-    const input = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
-    const body = panel.querySelector<HTMLElement>('.timeline-planning-tray__body')!;
+    const input = panel.querySelector<HTMLInputElement>(
+      'input[type="search"]',
+    )!;
+    const body = panel.querySelector<HTMLElement>(
+      '.timeline-planning-tray__body',
+    )!;
     return {
       width: panel.getBoundingClientRect().width,
       inputHeight: input.getBoundingClientRect().height,
@@ -154,38 +158,47 @@ test('Draft Vault keeps search fixed while many full-size cards scroll and filte
   expect(geometry.listScrollHeight).toBeGreaterThan(geometry.listClientHeight);
   expect(geometry.scrollbarGutter).toBe('stable');
 
-  const cardStyle = await vault.locator('article').first().evaluate((card) => {
-    const title = card.querySelector<HTMLElement>(
-      '.timeline-event-card__title',
-    )!;
-    const schedule = card.querySelector<HTMLElement>(
-      '.timeline-event-card__time',
-    )!;
-    const heading = card.querySelector<HTMLElement>('.timeline-event-card__heading')!;
-    const marker = title.querySelector<SVGElement>('.temporal-kind-marker')!;
-    const titleText = title.querySelector<HTMLElement>('.timeline-event-card__title-text')!;
-    const action = card.querySelector<HTMLButtonElement>(
-      '.timeline-planning-card__actions button',
-    )!;
-    const centerY = (element: Element) => {
-      const rect = element.getBoundingClientRect();
-      return rect.top + rect.height / 2;
-    };
-    return {
-      accent: getComputedStyle(card)
-        .getPropertyValue('--timeline-group-color')
-        .trim(),
-      titleSize: Number.parseFloat(getComputedStyle(title).fontSize),
-      scheduleSize: Number.parseFloat(getComputedStyle(schedule).fontSize),
-      markerSize: marker.getBoundingClientRect().width,
-      markerOffset: Math.abs(centerY(marker) - centerY(titleText)),
-      headingRule: getComputedStyle(heading).borderBottomWidth,
-      actionBelowTime: action.getBoundingClientRect().top > schedule.getBoundingClientRect().bottom,
-      actionSize: Number.parseFloat(getComputedStyle(action).fontSize),
-      actionWeight: Number.parseInt(getComputedStyle(action).fontWeight, 10),
-      actionColor: getComputedStyle(action).color,
-    };
-  });
+  const cardStyle = await vault
+    .locator('article')
+    .first()
+    .evaluate((card) => {
+      const title = card.querySelector<HTMLElement>(
+        '.timeline-event-card__title',
+      )!;
+      const schedule = card.querySelector<HTMLElement>(
+        '.timeline-event-card__time',
+      )!;
+      const heading = card.querySelector<HTMLElement>(
+        '.timeline-event-card__heading',
+      )!;
+      const marker = title.querySelector<SVGElement>('.temporal-kind-marker')!;
+      const titleText = title.querySelector<HTMLElement>(
+        '.timeline-event-card__title-text',
+      )!;
+      const action = card.querySelector<HTMLButtonElement>(
+        '.timeline-planning-card__actions button',
+      )!;
+      const centerY = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      };
+      return {
+        accent: getComputedStyle(card)
+          .getPropertyValue('--timeline-group-color')
+          .trim(),
+        titleSize: Number.parseFloat(getComputedStyle(title).fontSize),
+        scheduleSize: Number.parseFloat(getComputedStyle(schedule).fontSize),
+        markerSize: marker.getBoundingClientRect().width,
+        markerOffset: Math.abs(centerY(marker) - centerY(titleText)),
+        headingRule: getComputedStyle(heading).borderBottomWidth,
+        actionBelowTime:
+          action.getBoundingClientRect().top >
+          schedule.getBoundingClientRect().bottom,
+        actionSize: Number.parseFloat(getComputedStyle(action).fontSize),
+        actionWeight: Number.parseInt(getComputedStyle(action).fontWeight, 10),
+        actionColor: getComputedStyle(action).color,
+      };
+    });
   expect(cardStyle.accent).toBe('#ea5c12');
   expect(cardStyle.titleSize).toBeGreaterThanOrEqual(15);
   expect(cardStyle.scheduleSize).toBeGreaterThanOrEqual(12);

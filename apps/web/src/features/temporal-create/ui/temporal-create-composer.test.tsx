@@ -19,7 +19,10 @@ import {
   setTemporalCreateSurface,
   updateTemporalCreateFields,
 } from '../model/temporal-create-session';
-import { createTemporalCreateU2AuthoringDraft, patchTemporalCreateU2AuthoringDraft } from '../model/temporal-create-u2-authoring';
+import {
+  createTemporalCreateU2AuthoringDraft,
+  patchTemporalCreateU2AuthoringDraft,
+} from '../model/temporal-create-u2-authoring';
 import { TemporalCreateComposer } from './temporal-create-composer';
 
 beforeAll(async () => {
@@ -86,12 +89,21 @@ describe('TemporalCreateComposer', () => {
     const view = renderComposer();
     const title = screen.getByRole('textbox', { name: 'Titolo' });
     const row = title.closest('.temporal-authoring-title-row.is-quick');
-    expect(row?.querySelector('[data-temporal-kind-marker="activity"] path')).toBeTruthy();
-    expect(row?.firstElementChild?.classList.contains('temporal-authoring-title-row__marker')).toBe(true);
+    expect(
+      row?.querySelector('[data-temporal-kind-marker="activity"] path'),
+    ).toBeTruthy();
+    expect(
+      row?.firstElementChild?.classList.contains(
+        'temporal-authoring-title-row__marker',
+      ),
+    ).toBe(true);
     expect(row?.children[1]?.contains(title)).toBe(true);
     view.unmount();
 
-    const fields = createTemporalCreateFields({ kind: 'event', date: '2026-11-20' });
+    const fields = createTemporalCreateFields({
+      kind: 'event',
+      date: '2026-11-20',
+    });
     render(
       <TemporalCreateComposer
         session={createTemporalCreateSession(fields)}
@@ -110,21 +122,37 @@ describe('TemporalCreateComposer', () => {
         onSubmit={vi.fn()}
       />,
     );
-    expect(document.querySelector('.is-quick [data-temporal-kind-marker="event"] circle')).toBeTruthy();
+    expect(
+      document.querySelector(
+        '.is-quick [data-temporal-kind-marker="event"] circle',
+      ),
+    ).toBeTruthy();
   });
 
   it.each(['activity', 'event'] as const)(
     'marks only the missing %s Objective name without a repeated section message',
     (kind) => {
       const fields = createTemporalCreateFields({ kind, date: '2026-11-20' });
-      const session = setTemporalCreateSurface(createTemporalCreateSession(fields), 'full');
+      const session = setTemporalCreateSurface(
+        createTemporalCreateSession(fields),
+        'full',
+      );
       const u2Draft = patchTemporalCreateU2AuthoringDraft(
         createTemporalCreateU2AuthoringDraft(fields),
-        { objectives: Object.freeze([Object.freeze({
-          id: 'missing-name', label: '', resultKind: 'boolean' as const,
-          comparatorCode: null, targetValue: '', targetMin: '',
-          targetMax: '', unitCode: '',
-        })]) },
+        {
+          objectives: Object.freeze([
+            Object.freeze({
+              id: 'missing-name',
+              label: '',
+              resultKind: 'boolean' as const,
+              comparatorCode: null,
+              targetValue: '',
+              targetMin: '',
+              targetMax: '',
+              unitCode: '',
+            }),
+          ]),
+        },
       );
       render(
         <TemporalCreateComposer
@@ -146,8 +174,12 @@ describe('TemporalCreateComposer', () => {
         />,
       );
       const section = document.querySelector('[data-create-path="objectives"]');
-      expect(section?.querySelectorAll('[data-objective-invalid="true"]')).toHaveLength(1);
-      expect(section?.querySelectorAll('[data-field-invalid="true"]')).toHaveLength(1);
+      expect(
+        section?.querySelectorAll('[data-objective-invalid="true"]'),
+      ).toHaveLength(1);
+      expect(
+        section?.querySelectorAll('[data-field-invalid="true"]'),
+      ).toHaveLength(1);
       expect(within(section as HTMLElement).queryByRole('alert')).toBeNull();
     },
   );
@@ -189,7 +221,11 @@ describe('TemporalCreateComposer', () => {
     expect(titleRow?.getAttribute('data-authoring-title-kind')).toBe(
       'activity',
     );
-    expect(titleRow?.firstElementChild?.querySelector('[data-temporal-kind-marker="activity"] path')).toBeTruthy();
+    expect(
+      titleRow?.firstElementChild?.querySelector(
+        '[data-temporal-kind-marker="activity"] path',
+      ),
+    ).toBeTruthy();
     expect(titleRow?.children).toHaveLength(3);
     expect(
       titleRow?.children[1]?.classList.contains(
@@ -287,7 +323,8 @@ describe('TemporalCreateComposer', () => {
       // Same-zone recurring Activity/Event must remain submittable: the
       // dual-zone validity guard is restricted to genuinely custom end-zones.
       expect(
-        screen.getByRole('button', { name: 'Aggiungi' })
+        screen
+          .getByRole('button', { name: 'Aggiungi' })
           .hasAttribute('disabled'),
       ).toBe(false);
       expect(
@@ -425,7 +462,9 @@ describe('TemporalCreateComposer', () => {
       expect(row?.getAttribute('data-title-invalid')).toBe('true');
       expect(title.getAttribute('aria-invalid')).toBe('true');
       expect(title).toBe(document.activeElement);
-      expect(screen.getByRole('alert').textContent).toBe('Inserisci un titolo.');
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Inserisci un titolo.',
+      );
       const firstShake = row?.getAttribute('data-title-shake');
 
       fireEvent.click(add);
@@ -465,11 +504,17 @@ describe('TemporalCreateComposer', () => {
     const title = screen.getByRole('textbox', { name: 'Titolo' });
     const add = screen.getByRole('button', { name: 'Aggiungi' });
     expect(add.hasAttribute('disabled')).toBe(false);
-    expect(title.closest('.temporal-authoring-title-row')?.getAttribute('data-title-invalid'))
-      .toBeNull();
+    expect(
+      title
+        .closest('.temporal-authoring-title-row')
+        ?.getAttribute('data-title-invalid'),
+    ).toBeNull();
     fireEvent.click(add);
-    expect(title.closest('.temporal-authoring-title-row')?.getAttribute('data-title-invalid'))
-      .toBe('true');
+    expect(
+      title
+        .closest('.temporal-authoring-title-row')
+        ?.getAttribute('data-title-invalid'),
+    ).toBe('true');
     expect(title).toBe(document.activeElement);
     expect(screen.getByRole('alert').textContent).toBe('Inserisci un titolo.');
   });
@@ -552,7 +597,11 @@ describe('TemporalCreateComposer', () => {
               : 'unexpected',
       ),
     ).toEqual(['marker', 'name', 'actions']);
-    expect(eventTitleRow?.firstElementChild?.querySelector('[data-temporal-kind-marker="event"] circle')).toBeTruthy();
+    expect(
+      eventTitleRow?.firstElementChild?.querySelector(
+        '[data-temporal-kind-marker="event"] circle',
+      ),
+    ).toBeTruthy();
     const eventLock = screen.getByRole('button', {
       name: 'Blocca spostamenti',
     });

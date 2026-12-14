@@ -1247,7 +1247,9 @@ export function TemporalCreateEntry({
         : null}
       {discardModal}
       {vaultCapacityOpen ? (
-        <DraftVaultCapacityDialog onDismiss={() => setVaultCapacityOpen(false)} />
+        <DraftVaultCapacityDialog
+          onDismiss={() => setVaultCapacityOpen(false)}
+        />
       ) : null}
     </>
   );

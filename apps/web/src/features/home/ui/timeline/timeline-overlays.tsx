@@ -745,15 +745,18 @@ function OpenEventDetailDialog({
   );
   // A Vault move is a replacement Inspector view, not a new section above
   // the current Session, Agenda, Objective and Timeline details.
-  const [vaultReviewActive, setVaultReviewActive] = useState(false);
-  useEffect(() => {
-    setVaultReviewActive(false);
-  }, [
+  const reviewOwner = JSON.stringify([
     detail?.eventRef,
     detail?.occurrenceRef,
     sessionSubject?.ref,
     detail?.dateKey,
   ]);
+  const [vaultReviewOwner, setVaultReviewOwner] = useState<string | null>(null);
+  const vaultReviewActive = vaultReviewOwner === reviewOwner;
+  if (vaultReviewOwner !== null && !vaultReviewActive)
+    setVaultReviewOwner(null);
+  const setVaultReviewActive = (active: boolean) =>
+    setVaultReviewOwner(active ? reviewOwner : null);
   const [activityDetails, setActivityDetails] = useState<{
     ref: string;
     description: string | null;

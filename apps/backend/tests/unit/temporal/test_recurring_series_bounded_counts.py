@@ -9,9 +9,9 @@ import pytest
 
 from dante.modules.temporal.recurrence import CalendarRecurrence
 from dante.modules.temporal.recurring_series_edit import (
-    SeriesReconciliationError,
     _remaining_expected_calendar_counts,
 )
+from dante.modules.temporal.recurring_series_reconciliation import SeriesReconciliationError
 
 
 def _weekly() -> CalendarRecurrence:

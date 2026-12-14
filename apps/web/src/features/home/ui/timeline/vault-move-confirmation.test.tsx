@@ -1,12 +1,56 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DRAFT_VAULT_CAPACITY_MESSAGE } from '../../../temporal-create/application/remote-draft-vault';
 import { VaultMoveConfirmation } from './vault-move-confirmation';
 
 afterEach(cleanup);
 
 describe('Vault Move review inside the Inspector', () => {
+  it('dismisses the loss prompt at capacity and requires fresh consent after recovery', () => {
+    const props = {
+      subject: 'evento' as const,
+      itemTitle: 'Riunione',
+      recordedObjectives: 1,
+      busy: false,
+      onConfirm: vi.fn(),
+      onCancel: vi.fn(),
+      onCapacityDismiss: vi.fn(),
+    };
+    const { rerender } = render(<VaultMoveConfirmation {...props} />);
+    const requestMove = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Conferma spostamento in Bozze' }),
+      );
+    const loss = () =>
+      screen.queryByRole('alertdialog', {
+        name: 'Conferma perdita registrazioni',
+      });
+    requestMove();
+    expect(loss()).toBeTruthy();
+    rerender(
+      <VaultMoveConfirmation {...props} error={DRAFT_VAULT_CAPACITY_MESSAGE} />,
+    );
+    expect(loss()).toBeNull();
+    const full = screen.getByRole('alertdialog', {
+      name: 'Spazio Bozze esaurito',
+    });
+    fireEvent.click(within(full).getByRole('button'));
+    expect(props.onCapacityDismiss).toHaveBeenCalledOnce();
+    rerender(<VaultMoveConfirmation {...props} />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    requestMove();
+    expect(loss()).toBeTruthy();
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
   it('moves an unrecorded standalone Event directly, with no additional modal', () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
@@ -28,9 +72,11 @@ describe('Vault Move review inside the Inspector', () => {
     fireEvent.click(within(review).getByRole('button', { name: 'Annulla' }));
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onConfirm).not.toHaveBeenCalled();
-    fireEvent.click(within(review).getByRole('button', {
-      name: 'Conferma spostamento in Bozze',
-    }));
+    fireEvent.click(
+      within(review).getByRole('button', {
+        name: 'Conferma spostamento in Bozze',
+      }),
+    );
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -52,7 +98,9 @@ describe('Vault Move review inside the Inspector', () => {
     const review = screen.getByRole('region', {
       name: 'Sposta attività in Bozze',
     });
-    expect(review.textContent).toContain('3 Sessioni e 1 risultato di Obiettivi');
+    expect(review.textContent).toContain(
+      '3 Sessioni e 1 risultato di Obiettivi',
+    );
     const move = within(review).getByRole('button', {
       name: 'Conferma spostamento in Bozze',
     });
@@ -63,7 +111,9 @@ describe('Vault Move review inside the Inspector', () => {
       name: 'Conferma perdita registrazioni',
     });
     expect(within(second).getByText('Allenamento')).toBeTruthy();
-    expect(within(second).getByText(/3 Sessioni e 1 risultato di Obiettivi/)).toBeTruthy();
+    expect(
+      within(second).getByText(/3 Sessioni e 1 risultato di Obiettivi/),
+    ).toBeTruthy();
     fireEvent.click(within(second).getByRole('button', { name: 'Annulla' }));
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -71,9 +121,11 @@ describe('Vault Move review inside the Inspector', () => {
     const final = screen.getByRole('alertdialog', {
       name: 'Conferma perdita registrazioni',
     });
-    fireEvent.click(within(final).getByRole('button', {
-      name: 'Elimina registrazioni e sposta',
-    }));
+    fireEvent.click(
+      within(final).getByRole('button', {
+        name: 'Elimina registrazioni e sposta',
+      }),
+    );
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
@@ -89,12 +141,16 @@ describe('Vault Move review inside the Inspector', () => {
         onCancel={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Conferma spostamento in Bozze',
-    }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Conferma spostamento in Bozze',
+      }),
+    );
     expect(onConfirm).not.toHaveBeenCalled();
-    expect(screen.getByRole('alertdialog', {
-      name: 'Conferma perdita registrazioni',
-    }).textContent).toContain('2 risultati di Obiettivi');
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Conferma perdita registrazioni',
+      }).textContent,
+    ).toContain('2 risultati di Obiettivi');
   });
 });

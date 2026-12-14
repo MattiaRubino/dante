@@ -24,6 +24,7 @@ import type {
   TemporalAuthoredActivityResult,
   TemporalAuthoredEventResult,
 } from '../../temporal';
+import { TemporalReminderControl } from './temporal-create-quick-reminder';
 import { TEMPORAL_CREATE_RECENT_COLORS_KEY } from './temporal-create-recent-colors';
 import {
   TemporalCreateEntry,
@@ -168,18 +169,27 @@ describe('Temporal Create U2 entry', () => {
   it('hides the planned Session add control at capacity and restores it after removal', () => {
     renderEntry();
     fireEvent.click(screen.getByRole('button', { name: /Opzioni avanzate/ }));
-    for (let index = 0; index < 100; index += 1) {
-      const actions = screen.getByLabelText('Aggiungi Sessione pianificata');
-      fireEvent.click(
-        within(actions).getByRole('button', { name: 'Sessione' }),
+    const addSession = () =>
+      within(screen.getByLabelText('Aggiungi Sessione pianificata')).getByRole(
+        'button',
+        { name: 'Sessione' },
       );
+    // The control remains mounted until the hundredth click. Avoid walking
+    // the growing tree for each click but still exercise all 100 additions.
+    const add = addSession();
+    for (let index = 0; index < 100; index += 1) {
+      fireEvent.click(add);
     }
+    expect(screen.getAllByLabelText('Nome Sessione')).toHaveLength(100);
     expect(screen.queryByLabelText('Aggiungi Sessione pianificata')).toBeNull();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Rimuovi Sessione' })[0]!,
     );
-    expect(screen.getByLabelText('Aggiungi Sessione pianificata')).toBeTruthy();
-  });
+    expect(screen.getAllByLabelText('Nome Sessione')).toHaveLength(99);
+    fireEvent.click(addSession());
+    expect(screen.getAllByLabelText('Nome Sessione')).toHaveLength(100);
+    expect(screen.queryByLabelText('Aggiungi Sessione pianificata')).toBeNull();
+  }, 15_000);
 
   it('stages Event placement protection in Advanced Create and sends it with Add', async () => {
     const { eventRequests, activityRequests } = renderEntry();
@@ -837,6 +847,28 @@ describe('Temporal Create U2 entry', () => {
         window.localStorage.getItem(TEMPORAL_CREATE_RECENT_COLORS_KEY) ?? '[]',
       ),
     ).toEqual(['#4285F4']);
+  });
+
+  it('closes the reminder on losing a precise time and keeps it closed when restored', () => {
+    const onChange = vi.fn();
+    const reminder = (disabled: boolean) => (
+      <TemporalReminderControl
+        value={15}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    );
+    const { rerender } = render(reminder(false));
+    const toggle = () => screen.getByRole('combobox', { name: 'Ricorda' });
+    fireEvent.click(toggle());
+    expect(screen.getByRole('listbox', { name: 'Ricorda' })).toBeTruthy();
+    rerender(reminder(true));
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    rerender(reminder(false));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(toggle().textContent).toContain('15 min prima');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('configures B11 reminder only after accepted scheduled U2 authoring', async () => {

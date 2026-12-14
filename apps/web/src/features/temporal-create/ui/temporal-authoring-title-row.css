@@ -183,8 +183,7 @@
   grid-template-columns: 36px minmax(0, 1fr);
 }
 
-.temporal-create-composer
-  .temporal-authoring-title-row.is-quick:focus-within {
+.temporal-create-composer .temporal-authoring-title-row.is-quick:focus-within {
   border-color: var(--dante-semantic-color-home-chrome-active, #ea5c12);
 }
 
@@ -231,15 +230,31 @@
 }
 
 @keyframes temporal-title-shake-odd {
-  0%, 100% { transform: translateX(0); }
-  25%, 75% { transform: translateX(-2px); }
-  50% { transform: translateX(2px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25%,
+  75% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
 }
 
 @keyframes temporal-title-shake-even {
-  0%, 100% { transform: translateX(0); }
-  25%, 75% { transform: translateX(-2px); }
-  50% { transform: translateX(2px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25%,
+  75% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -252,7 +267,10 @@
    Advanced Create, ordinary Edit and recurring-series Edit. */
 .temporal-authoring-title-row.has-tools
   > .temporal-create-title-row__tools
-  > :is(.temporal-create-placement-lock, .temporal-create-structure-session-toggle) {
+  > :is(
+    .temporal-create-placement-lock,
+    .temporal-create-structure-session-toggle
+  ) {
   color: var(--dante-semantic-color-home-text-primary, #edf2f8);
   font-size: var(--dante-temporal-action-text-size, 15px) !important;
   font-weight: 650;

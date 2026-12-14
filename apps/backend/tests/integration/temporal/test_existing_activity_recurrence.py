@@ -923,6 +923,9 @@ async def test_existing_event_keeps_first_event_and_excludes_duplicate_occurrenc
             )
         ]
         assert len(replay_first) == 1
+        assert isinstance(
+            replay_first[0], (TimelineNamedZoneLocalEventItem, TimelineScheduledOccurrenceItem)
+        )
         assert replay_first[0].schedule_ref == schedule.schedule_ref
         replay_future = [
             item
@@ -1017,6 +1020,9 @@ async def test_existing_event_keeps_first_event_and_excludes_duplicate_occurrenc
             )
         ]
         assert len(second_first) == 1
+        assert isinstance(
+            second_first[0], (TimelineNamedZoneLocalEventItem, TimelineScheduledOccurrenceItem)
+        )
         assert second_first[0].schedule_ref == schedule.schedule_ref
         assert second_first[0].title == "Visita seconda versione"
         second_future = [

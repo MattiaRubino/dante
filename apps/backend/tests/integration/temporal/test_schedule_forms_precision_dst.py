@@ -841,6 +841,9 @@ async def test_one_off_dual_zone_activity_and_event_survive_postgresql_and_timel
             assert isinstance(items["Dual IANA Activity"], TimelineNamedZoneLocalActivityItem)
             assert isinstance(items["Dual IANA Event"], TimelineNamedZoneLocalEventItem)
             for item in items.values():
+                assert isinstance(
+                    item, (TimelineNamedZoneLocalActivityItem, TimelineNamedZoneLocalEventItem)
+                )
                 assert item.zone_id == "Europe/Rome"
                 assert item.end_zone_id == "America/New_York"
                 assert item.starts_local_at == _local(2026, 11, 18, 10, 0)

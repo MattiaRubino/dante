@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { fetchRequestBody } from '../../../../test-support/fetch-request';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { invalidateTemporalPlanningRead } from '../../../temporal/timeline-invalidation';
@@ -61,7 +62,7 @@ it.each([
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
     const request = fetcher.mock.calls[2] as [string, RequestInit];
     expect(request[0]).toContain('/routine/');
-    expect(JSON.parse(String(request[1].body))).toMatchObject({
+    expect(JSON.parse(fetchRequestBody(request[1].body))).toMatchObject({
       decision,
       expected_revision: 0,
       expected_material_state_ref: notice.material_state_ref,
@@ -78,9 +79,12 @@ it('refreshes the remaining occurrence count without closing the renewal popup',
   let remaining = 30;
   const fetcher = vi.fn().mockImplementation(() =>
     Promise.resolve(
-      new Response(JSON.stringify([{ ...notice, remaining_count: remaining }]), {
-        status: 200,
-      }),
+      new Response(
+        JSON.stringify([{ ...notice, remaining_count: remaining }]),
+        {
+          status: 200,
+        },
+      ),
     ),
   );
   vi.stubGlobal('fetch', fetcher);

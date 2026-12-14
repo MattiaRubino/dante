@@ -29,7 +29,7 @@ from dante.modules.temporal.draft_vault_api import (
 )
 from dante.modules.temporal.event import TemporalEventApplication
 from dante.platform.database.references import NativeRef
-from dante.platform.database.runtime import create_database_runtime
+from dante.platform.database.runtime import DatabaseRuntime, create_database_runtime
 from dante.platform.http.problem import ProblemError
 
 pytestmark = pytest.mark.postgres
@@ -220,10 +220,12 @@ async def test_standalone_event_moves_atomically_to_an_inert_draft(
     area = ensure_test_life_area(migrated_database, actor)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     context = _context(actor)
-    request = Request({
-        "type": "http",
-        "app": SimpleNamespace(state=SimpleNamespace(database_runtime=runtime)),
-    })
+    request = Request(
+        {
+            "type": "http",
+            "app": SimpleNamespace(state=SimpleNamespace(database_runtime=runtime)),
+        }
+    )
     draft_ref = uuid7()
     try:
         created = await TemporalEventApplication(runtime.session_factory).create_event(
@@ -267,9 +269,7 @@ async def test_standalone_event_moves_atomically_to_an_inert_draft(
         assert stale.value.status == 409
         assert await list_drafts(context, request, Response()) == []
 
-        moved = await move_self_item_to_draft(
-            event_ref, request_body, context, request, Response()
-        )
+        moved = await move_self_item_to_draft(event_ref, request_body, context, request, Response())
         assert moved.draft_ref == draft_ref
         assert moved.payload == snapshot
         assert [item.draft_ref for item in await list_drafts(context, request, Response())] == [
@@ -288,7 +288,8 @@ async def test_standalone_event_moves_atomically_to_an_inert_draft(
                 "WHERE event_ref=%s AND self_person_ref=%s",
                 (event_ref, actor),
             ).fetchone()
-        assert remaining is not None and remaining[0] == 0
+        assert remaining is not None
+        assert remaining[0] == 0
     finally:
         await runtime.dispose()
 
@@ -301,10 +302,12 @@ async def test_standalone_activity_moves_atomically_without_leaving_product_iden
     area = ensure_test_life_area(migrated_database, actor)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     context = _context(actor)
-    request = Request({
-        "type": "http",
-        "app": SimpleNamespace(state=SimpleNamespace(database_runtime=runtime)),
-    })
+    request = Request(
+        {
+            "type": "http",
+            "app": SimpleNamespace(state=SimpleNamespace(database_runtime=runtime)),
+        }
+    )
     draft_ref = uuid7()
     try:
         created = await TemporalActivityApplication(runtime.session_factory).create_activity(
@@ -348,7 +351,9 @@ async def test_standalone_activity_moves_atomically_without_leaving_product_iden
         with pytest.raises(ProblemError) as stale:
             await move_self_item_to_draft(
                 activity_ref,
-                request_body.model_copy(update={"expected_profile_revision": original["revision"] + 1}),
+                request_body.model_copy(
+                    update={"expected_profile_revision": original["revision"] + 1}
+                ),
                 context,
                 request,
                 Response(),
@@ -372,14 +377,14 @@ async def test_standalone_activity_moves_atomically_without_leaving_product_iden
                 "WHERE activity_ref=%s AND self_person_ref=%s",
                 (activity_ref, actor),
             ).fetchone()
-        assert existing is not None and existing[0] == 0
+        assert existing is not None
+        assert existing[0] == 0
     finally:
         await runtime.dispose()
 
 
-
 async def _save_capacity_draft(
-    runtime: Any,
+    runtime: DatabaseRuntime,
     actor: NativeRef,
     index: int,
     *,
@@ -428,10 +433,12 @@ async def test_vault_limit_100_update_allowed_delete_frees_slot_and_move_rolls_b
     area = ensure_test_life_area(migrated_database, actor)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     ctx = _context(actor)
-    request = Request({
-        "type": "http",
-        "app": SimpleNamespace(state=SimpleNamespace(database_runtime=runtime)),
-    })
+    request = Request(
+        {
+            "type": "http",
+            "app": SimpleNamespace(state=SimpleNamespace(database_runtime=runtime)),
+        }
+    )
     try:
         created = await TemporalEventApplication(runtime.session_factory).create_event(
             self_person_ref=actor,
@@ -482,9 +489,7 @@ async def test_vault_limit_100_update_allowed_delete_frees_slot_and_move_rolls_b
             expected_fingerprint=fingerprint,
         )
         with pytest.raises(ProblemError) as at_capacity:
-            await move_self_item_to_draft(
-                event_ref, move_request, ctx, request, Response()
-            )
+            await move_self_item_to_draft(event_ref, move_request, ctx, request, Response())
         assert at_capacity.value.status == 409
         assert at_capacity.value.code == "temporal.drafts.capacity"
         assert len(await list_drafts(ctx, request, Response())) == 100
@@ -500,7 +505,8 @@ async def test_vault_limit_100_update_allowed_delete_frees_slot_and_move_rolls_b
                 "SELECT count(*) FROM dante.event_expectation WHERE event_ref=%s",
                 (event_ref,),
             ).fetchone()
-        assert count is not None and count[0] == 1
+        assert count is not None
+        assert count[0] == 1
 
         await delete_draft(first["draft_ref"], 2, ctx, request, Response())
         assert len(await list_drafts(ctx, request, Response())) == 99

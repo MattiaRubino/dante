@@ -1,5 +1,12 @@
 import { Temporal } from '@dante/time';
-import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { formatDateWithCapitalizedMonth } from '../../../../platform/format-localized-date';
@@ -160,7 +167,9 @@ export function TimelineAllDayLane({
         : item.mainSession?.state === 'paused'
           ? 1
           : 2;
-    return [...filtered].sort((left, right) => priority(left) - priority(right));
+    return [...filtered].sort(
+      (left, right) => priority(left) - priority(right),
+    );
   }, [dateKey, filters, items, todayKey]);
   const groupMap = useMemo(
     () => new Map(groups.map((group) => [group.id, group])),
@@ -435,10 +444,10 @@ export function TimelineAllDayLane({
             hiddenCount > 0
               ? `${TIMELINE_ALL_DAY_OVERFLOW_ROW_HEIGHT_PX}px`
               : '0px',
-          '--timeline-all-day-visible-rows-height': `${Math.min(
-            visibleItems.length,
-            TIMELINE_ALL_DAY_VISIBLE_ROWS,
-          ) * TIMELINE_ALL_DAY_ITEM_ROW_HEIGHT_PX}px`,
+          '--timeline-all-day-visible-rows-height': `${
+            Math.min(visibleItems.length, TIMELINE_ALL_DAY_VISIBLE_ROWS) *
+            TIMELINE_ALL_DAY_ITEM_ROW_HEIGHT_PX
+          }px`,
           '--timeline-all-day-expanded-rows-height': overflowOpen
             ? `${expandedRowsHeight}px`
             : '0px',

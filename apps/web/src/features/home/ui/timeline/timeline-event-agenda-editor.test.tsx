@@ -37,15 +37,32 @@ function record(revision: number, agendaParts: readonly string[]) {
 
 describe('B03-D canonical Event Agenda editor', () => {
   it('hides the add control at capacity and restores it after removing a row', () => {
-    const parts = Array.from({ length: 100 }, (_, index) => `Voce ${index + 1}`);
+    const parts = Array.from(
+      { length: 100 },
+      (_, index) => `Voce ${index + 1}`,
+    );
     const onChange = vi.fn();
-    render(<TemporalCreateEventAgenda parts={parts} onChange={onChange} editStyle />);
-    expect(screen.queryByRole('button', { name: 'Aggiungi punto alla scaletta' })).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Rimuovi punto' })[0]!);
+    render(
+      <TemporalCreateEventAgenda parts={parts} onChange={onChange} editStyle />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Aggiungi punto alla scaletta' }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Rimuovi punto' })[0]!,
+    );
     expect(onChange).toHaveBeenCalledWith(expect.arrayContaining(['Voce 2']));
     cleanup();
-    render(<TemporalCreateEventAgenda parts={parts.slice(1)} onChange={onChange} editStyle />);
-    expect(screen.getByRole('button', { name: 'Aggiungi punto alla scaletta' })).toBeTruthy();
+    render(
+      <TemporalCreateEventAgenda
+        parts={parts.slice(1)}
+        onChange={onChange}
+        editStyle
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Aggiungi punto alla scaletta' }),
+    ).toBeTruthy();
   });
 
   it('presents numbered Scaletta rows without explanatory copy in the Inspector', async () => {
@@ -74,7 +91,8 @@ describe('B03-D canonical Event Agenda editor', () => {
   });
 
   it('keeps many long Event agenda points read-only, focusable and fully accessible', async () => {
-    const longPart = 'Presentazione molto lunga del progetto e delle sue decisioni '.repeat(3);
+    const longPart =
+      'Presentazione molto lunga del progetto e delle sue decisioni '.repeat(3);
     const parts = Array.from({ length: 8 }, (_, index) =>
       index === 0 ? longPart : `Punto ${index + 1}`,
     );

@@ -364,14 +364,20 @@
 
 /* Seven narrow columns retain their compact labels and the existing week
  * geometry; only Timeline and Day reserve extra room for loaded detail rows. */
-.home-m1 .home-timeline--production
-  .timeline-day-stream.is-week .timeline-event-card__title {
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-event-card__title {
   font-size: 13px;
 }
-.home-m1 .home-timeline--production
-  .timeline-day-stream.is-week .timeline-event-card__time,
-.home-m1 .home-timeline--production
-  .timeline-day-stream.is-week .timeline-event-card__meta {
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-event-card__time,
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-event-card__meta {
   font-size: 11px;
 }
 

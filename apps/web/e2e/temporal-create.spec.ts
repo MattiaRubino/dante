@@ -473,9 +473,7 @@ async function emptyTimedCanvasPoint(
         return (
           !!hit &&
           section.contains(hit) &&
-          !hit.closest(
-            '.timeline-event-card,button,input,select',
-          )
+          !hit.closest('.timeline-event-card,button,input,select')
         );
       };
       // Prefer the area to the right of scheduled content; test the whole

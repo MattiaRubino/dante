@@ -30,38 +30,50 @@ describe('Finite recurring-series editor boundaries', () => {
   it.each(['event', 'routine'] as const)(
     '%s keeps four remaining including the selected day',
     (owner) => {
-      expect(initialRecurrenceForScope({ ...base, owner }, 'this_and_following'))
-        .toMatchObject({
-          effective_from: '2026-11-29',
-          expected_occurrence_count: 4,
-        });
+      expect(
+        initialRecurrenceForScope({ ...base, owner }, 'this_and_following'),
+      ).toMatchObject({
+        effective_from: '2026-11-29',
+        expected_occurrence_count: 4,
+      });
     },
   );
 
   it.each(['event', 'routine'] as const)(
     '%s keeps three after the selected day for from-next',
     (owner) => {
-      expect(initialRecurrenceForScope({ ...base, owner }, 'from_next'))
-        .toMatchObject({
-          effective_from: '2026-11-30',
-          expected_occurrence_count: 3,
-        });
+      expect(
+        initialRecurrenceForScope({ ...base, owner }, 'from_next'),
+      ).toMatchObject({
+        effective_from: '2026-11-30',
+        expected_occurrence_count: 3,
+      });
     },
   );
 
   it('retains an explicit edited count rather than forcing the original count', () => {
     const draft = initialRecurrenceForScope(base, 'this_and_following');
-    expect({ ...draft, expected_occurrence_count: 7 })
-      .toMatchObject({ expected_occurrence_count: 7 });
+    expect({ ...draft, expected_occurrence_count: 7 }).toMatchObject({
+      expected_occurrence_count: 7,
+    });
   });
 
   it('allows an unchanged open recurrence without finite metadata', () => {
-    expect(initialRecurrenceForScope({
-      ...base,
-      recurrence: { ...base.recurrence, range_kind: 'open', expected_occurrence_count: null },
-      remainingIncludingSelected: null,
-      remainingAfterSelected: null,
-    }, 'from_next')).toMatchObject({
+    expect(
+      initialRecurrenceForScope(
+        {
+          ...base,
+          recurrence: {
+            ...base.recurrence,
+            range_kind: 'open',
+            expected_occurrence_count: null,
+          },
+          remainingIncludingSelected: null,
+          remainingAfterSelected: null,
+        },
+        'from_next',
+      ),
+    ).toMatchObject({
       effective_from: '2026-11-30',
       range_kind: 'open',
       expected_occurrence_count: null,
@@ -77,8 +89,14 @@ describe('Finite recurring-series editor boundaries', () => {
   });
 
   it('allows zero remaining after the final instance to be refused on Save', () => {
-    expect(initialRecurrenceForScope({
-      ...base, remainingAfterSelected: 0,
-    }, 'from_next')).toMatchObject({ expected_occurrence_count: 0 });
+    expect(
+      initialRecurrenceForScope(
+        {
+          ...base,
+          remainingAfterSelected: 0,
+        },
+        'from_next',
+      ),
+    ).toMatchObject({ expected_occurrence_count: 0 });
   });
 });

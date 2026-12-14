@@ -45,7 +45,8 @@ function remoteWithAcceptedCount(
   preservedRef: string | null = null,
   overrides: Record<string, unknown> = {},
 ) {
-  const fetchFn = vi.fn<typeof fetch>()
+  const fetchFn = vi
+    .fn<typeof fetch>()
     .mockResolvedValueOnce(
       Response.json({ authenticated: true, csrf_token: 'test-csrf' }),
     )
@@ -65,61 +66,74 @@ function remoteWithAcceptedCount(
 
 describe('Converted first Event series confirmation', () => {
   it('accepts the physical first Event preserved by the backend', async () => {
-    await expect(remoteWithAcceptedCount(1, FIRST).accept(intent, review))
-      .resolves.toBeUndefined();
+    await expect(
+      remoteWithAcceptedCount(1, FIRST).accept(intent, review),
+    ).resolves.toBeUndefined();
   });
 
   it('accepts the ordinary case when all targets are superseded', async () => {
-    await expect(remoteWithAcceptedCount(2).accept(intent, review))
-      .resolves.toBeUndefined();
+    await expect(
+      remoteWithAcceptedCount(2).accept(intent, review),
+    ).resolves.toBeUndefined();
   });
 
   it('accepts the idempotent replay with the same first identity', async () => {
-    await expect(remoteWithAcceptedCount(1, FIRST, {
-      replayed: true,
-    }).accept(intent, review)).resolves.toBeUndefined();
+    await expect(
+      remoteWithAcceptedCount(1, FIRST, {
+        replayed: true,
+      }).accept(intent, review),
+    ).resolves.toBeUndefined();
   });
 
   it('rejects an unrelated preserved Occurrence', async () => {
-    await expect(remoteWithAcceptedCount(1, NEW_STATE).accept(intent, review))
-      .rejects.toThrow('Conferma della serie non coerente.');
+    await expect(
+      remoteWithAcceptedCount(1, NEW_STATE).accept(intent, review),
+    ).rejects.toThrow('Conferma della serie non coerente.');
   });
 
   it('rejects falsely preserving the following Occurrence', async () => {
-    await expect(remoteWithAcceptedCount(1, NEXT).accept(intent, review))
-      .rejects.toThrow('Conferma della serie non coerente.');
+    await expect(
+      remoteWithAcceptedCount(1, NEXT).accept(intent, review),
+    ).rejects.toThrow('Conferma della serie non coerente.');
   });
 
   it('rejects preserved-first metadata for from-next', async () => {
-    await expect(remoteWithAcceptedCount(1, FIRST).accept(
-      { ...intent, scope: 'from_next' }, review,
-    )).rejects.toThrow('Conferma della serie non coerente.');
+    await expect(
+      remoteWithAcceptedCount(1, FIRST).accept(
+        { ...intent, scope: 'from_next' },
+        review,
+      ),
+    ).rejects.toThrow('Conferma della serie non coerente.');
   });
 
   it('rejects preserved-first metadata for Routine', async () => {
-    await expect(remoteWithAcceptedCount(1, FIRST).accept(
-      { ...intent, source: { ...intent.source, owner: 'routine' } }, review,
-    )).rejects.toThrow('Conferma della serie non coerente.');
+    await expect(
+      remoteWithAcceptedCount(1, FIRST).accept(
+        { ...intent, source: { ...intent.source, owner: 'routine' } },
+        review,
+      ),
+    ).rejects.toThrow('Conferma della serie non coerente.');
   });
 
   it('rejects a wrong supersession count despite valid identity', async () => {
-    await expect(remoteWithAcceptedCount(2, FIRST).accept(intent, review))
-      .rejects.toThrow('Conferma della serie non coerente.');
+    await expect(
+      remoteWithAcceptedCount(2, FIRST).accept(intent, review),
+    ).rejects.toThrow('Conferma della serie non coerente.');
   });
 
   it('rejects missing preservation metadata', async () => {
-    await expect(remoteWithAcceptedCount(1, FIRST, {
-      preserved_occurrence_ref: undefined,
-    }).accept(intent, review)).rejects.toThrow(
-      'Conferma della serie non coerente.',
-    );
+    await expect(
+      remoteWithAcceptedCount(1, FIRST, {
+        preserved_occurrence_ref: undefined,
+      }).accept(intent, review),
+    ).rejects.toThrow('Conferma della serie non coerente.');
   });
 
   it('rejects a protected-count mismatch', async () => {
-    await expect(remoteWithAcceptedCount(1, FIRST, {
-      protected_count: 1,
-    }).accept(intent, review)).rejects.toThrow(
-      'Conferma della serie non coerente.',
-    );
+    await expect(
+      remoteWithAcceptedCount(1, FIRST, {
+        protected_count: 1,
+      }).accept(intent, review),
+    ).rejects.toThrow('Conferma della serie non coerente.');
   });
 });

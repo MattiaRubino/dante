@@ -154,8 +154,11 @@ export function TemporalCreateComposer({
     advanced &&
     fields.kind === 'activity' &&
     failureTarget?.startsWith('plannedSession:') === true;
-  const invalidObjectives = failureTarget === 'objectives' &&
-    u2Draft.objectives.some((objective) => objectiveFieldIssue(objective) !== null);
+  const invalidObjectives =
+    failureTarget === 'objectives' &&
+    u2Draft.objectives.some(
+      (objective) => objectiveFieldIssue(objective) !== null,
+    );
   const italian = i18n.language.toLowerCase().startsWith('it');
 
   useLayoutEffect(() => {
@@ -198,7 +201,8 @@ export function TemporalCreateComposer({
       ...issues
         .map((issue) => issue.path[0])
         .filter((path): path is string => Boolean(path)),
-      ...(failureTarget && !handledPlannedSessionError &&
+      ...(failureTarget &&
+      !handledPlannedSessionError &&
       (failureTarget !== 'objectives' || invalidObjectives)
         ? [failureTarget]
         : []),
@@ -221,13 +225,20 @@ export function TemporalCreateComposer({
         else region.setAttribute('aria-invalid', previousAriaInvalid);
       }
     };
-  }, [issues, failureTarget, session.surface, handledPlannedSessionError, invalidObjectives]);
+  }, [
+    issues,
+    failureTarget,
+    session.surface,
+    handledPlannedSessionError,
+    invalidObjectives,
+  ]);
 
   useEffect(() => {
     if (!failureTarget) return;
     const frame = requestAnimationFrame(() => {
       const root = dialogRef.current;
-      root?.querySelector<HTMLElement>(`[data-create-path="${failureTarget}"]`)
+      root
+        ?.querySelector<HTMLElement>(`[data-create-path="${failureTarget}"]`)
         ?.scrollIntoView?.({ block: 'center' });
       if (root && failureTarget === 'objectives' && invalidObjectives)
         focusValidationPath(root, failureTarget);
@@ -769,7 +780,10 @@ export function TemporalCreateComposer({
               />
             </TemporalCreateU2DraftProvider>
 
-            {failureMessage && inlineFailureHost && !handledPlannedSessionError && failureTarget !== 'objectives'
+            {failureMessage &&
+            inlineFailureHost &&
+            !handledPlannedSessionError &&
+            failureTarget !== 'objectives'
               ? createPortal(
                   <span className="temporal-create-field-error" role="alert">
                     {failureMessage}
@@ -788,10 +802,18 @@ export function TemporalCreateComposer({
                 <span>{advanced ? copy.hideAdvanced : copy.advanced}</span>
                 <span aria-hidden="true">{advanced ? '⌃' : '⌄'}</span>
               </button>
-              <button type="button" disabled={pending || clockInvalid} onClick={onSaveDraft}>
+              <button
+                type="button"
+                disabled={pending || clockInvalid}
+                onClick={onSaveDraft}
+              >
                 Salva bozza
               </button>
-              <button className="is-primary" type="submit" disabled={pending || clockInvalid}>
+              <button
+                className="is-primary"
+                type="submit"
+                disabled={pending || clockInvalid}
+              >
                 {pending
                   ? t(($) => $.common.home.timeline.create.creating)
                   : t(($) => $.common.home.timeline.create.submit)}

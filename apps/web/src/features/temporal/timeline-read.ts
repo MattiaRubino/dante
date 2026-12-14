@@ -7,11 +7,13 @@ export type TemporalTimelineWindowRequest = Readonly<{
   viewZoneId?: string;
 }>;
 
-export type TemporalTimelineWindowCheckpointRequest =
-  Omit<TemporalTimelineWindowRequest, 'viewZoneId'> &
-    Readonly<{
-      operationId: string;
-    }>;
+export type TemporalTimelineWindowCheckpointRequest = Omit<
+  TemporalTimelineWindowRequest,
+  'viewZoneId'
+> &
+  Readonly<{
+    operationId: string;
+  }>;
 
 export type TemporalTimelineWindowCheckpointResult = Readonly<{
   startDate: string;

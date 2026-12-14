@@ -66,26 +66,33 @@ describe('Timeline pointer drag geometry stability', () => {
       onDragActiveChange: vi.fn(),
     };
     const { container, rerender } = render(
-      <TimelineDayStream {...props} days={original}
+      <TimelineDayStream
+        {...props}
+        days={original}
         primaryZoneId="Europe/Rome"
         secondaryZoneIds={['America/New_York']}
-        nowMinute={14 * 60 + 20} />,
+        nowMinute={14 * 60 + 20}
+      />,
     );
-    expect(container.querySelectorAll('.timeline-ruler-column--secondary')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--secondary'),
+    ).toHaveLength(1);
     // Every secondary must inherit the EXACT same nonlinear positions as the
     // primary ruler, rather than constructing its own equidistant hour axis.
     const assertAlignedRulers = (day: TimelineRenderedDay) => {
       const primary = container.querySelector<HTMLElement>(
         '.timeline-ruler-column--primary',
       );
-      const secondary = Array.from(container.querySelectorAll<HTMLElement>(
-        '.timeline-ruler-column--secondary',
-      ));
+      const secondary = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          '.timeline-ruler-column--secondary',
+        ),
+      );
       expect(primary).not.toBeNull();
       const clockTicks = (column: HTMLElement | null) =>
-        Array.from(column?.querySelectorAll<HTMLElement>(
-          '.timeline-ruler-label',
-        ) ?? []).map((label) => Number.parseFloat(label.style.top));
+        Array.from(
+          column?.querySelectorAll<HTMLElement>('.timeline-ruler-label') ?? [],
+        ).map((label) => Number.parseFloat(label.style.top));
       const mainTicks = clockTicks(primary);
       expect(mainTicks.length).toBeGreaterThanOrEqual(25);
       for (const column of secondary) {
@@ -93,13 +100,16 @@ describe('Timeline pointer drag geometry stability', () => {
       }
       // The vertical axis is the original per-day elastic mapper, including
       // the nonuniform extra height introduced by dense/active cards.
-      const ticks = Array.from(primary?.querySelectorAll<HTMLElement>(
-        '.timeline-ruler-label',
-      ) ?? []);
+      const ticks = Array.from(
+        primary?.querySelectorAll<HTMLElement>('.timeline-ruler-label') ?? [],
+      );
       const positionAt = (minute: number) => day.mapper.map(minute);
       const firstHour = ticks.find((label) => label.textContent === '10:00');
       if (firstHour) {
-        expect(Number.parseFloat(firstHour.style.top)).toBeCloseTo(positionAt(600), 5);
+        expect(Number.parseFloat(firstHour.style.top)).toBeCloseTo(
+          positionAt(600),
+          5,
+        );
       }
     };
     assertAlignedRulers(first);
@@ -156,9 +166,13 @@ describe('Timeline pointer drag geometry stability', () => {
         nowMinute={14 * 60 + 25}
       />,
     );
-    expect(container.querySelectorAll('.timeline-ruler-column--secondary')).toHaveLength(2);
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--secondary'),
+    ).toHaveLength(2);
     assertAlignedRulers(first);
-    expect(container.querySelectorAll('[data-timeline-event="7"]')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('[data-timeline-event="7"]'),
+    ).toHaveLength(1);
     expect(section()?.style.height).toBe(`${first.height}px`);
     expect(
       container.querySelector('.timeline-ruler-day')?.getAttribute('style'),
@@ -216,15 +230,19 @@ describe('Timeline rulers at a continuous day boundary', () => {
       onDragActiveChange: vi.fn(),
     };
     const { container, rerender } = render(<TimelineDayStream {...props} />);
-    const primaryDays = Array.from(container.querySelectorAll<HTMLElement>(
-      '.timeline-ruler-column--primary .timeline-ruler-day',
-    ));
+    const primaryDays = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        '.timeline-ruler-column--primary .timeline-ruler-day',
+      ),
+    );
     expect(primaryDays).toHaveLength(2);
     const labels = (day: HTMLElement | null | undefined) =>
-      Array.from(day?.querySelectorAll<HTMLElement>('.timeline-ruler-label') ?? []);
+      Array.from(
+        day?.querySelectorAll<HTMLElement>('.timeline-ruler-label') ?? [],
+      );
     const at = (day: HTMLElement | null | undefined, pixel: number) =>
-      labels(day).filter((label) =>
-        Math.abs(Number.parseFloat(label.style.top) - pixel) < 0.001,
+      labels(day).filter(
+        (label) => Math.abs(Number.parseFloat(label.style.top) - pixel) < 0.001,
       );
     expect(at(primaryDays[0], first.mapper.map(1440))).toHaveLength(0);
     const primaryMidnight = at(primaryDays[1], next.mapper.map(0));
@@ -236,24 +254,28 @@ describe('Timeline rulers at a continuous day boundary', () => {
       ['Europe/London', '23:00'],
       ['America/Los_Angeles', '15:00'],
     ] as const) {
-      const column = Array.from(container.querySelectorAll<HTMLElement>(
-        '.timeline-ruler-column--secondary',
-      )).find((element) => element.dataset.secondaryTimeZone === zone);
-      const rulerDays = Array.from(column?.querySelectorAll<HTMLElement>(
-        '.timeline-ruler-day',
-      ) ?? []);
+      const column = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          '.timeline-ruler-column--secondary',
+        ),
+      ).find((element) => element.dataset.secondaryTimeZone === zone);
+      const rulerDays = Array.from(
+        column?.querySelectorAll<HTMLElement>('.timeline-ruler-day') ?? [],
+      );
       expect(rulerDays).toHaveLength(2);
       expect(at(rulerDays[0], first.mapper.map(1440))).toHaveLength(0);
       for (const [index, primaryDay] of primaryDays.entries()) {
-        expect(labels(rulerDays[index]).map((label) => label.style.top))
-          .toEqual(labels(primaryDay).map((label) => label.style.top));
+        expect(
+          labels(rulerDays[index]).map((label) => label.style.top),
+        ).toEqual(labels(primaryDay).map((label) => label.style.top));
       }
       const nextMidnight = at(rulerDays[1], next.mapper.map(0));
       expect(nextMidnight).toHaveLength(1);
       expect(nextMidnight[0]?.textContent).toContain(expectedClock);
       expect(nextMidnight[0]?.className).toBe(primaryMidnight[0]?.className);
-      expect(nextMidnight[0]?.querySelector('.timeline-ruler-label__day-shift'))
-        .toBeNull();
+      expect(
+        nextMidnight[0]?.querySelector('.timeline-ruler-label__day-shift'),
+      ).toBeNull();
       for (const rulerDay of rulerDays) {
         for (const label of labels(rulerDay)) {
           const date = label.querySelector('.timeline-ruler-label__day-shift');
@@ -279,8 +301,9 @@ describe('Timeline rulers at a continuous day boundary', () => {
       expect(at(rulerDay, first.mapper.map(1440))).toHaveLength(0);
       expect(at(rulerDay, first.mapper.map(1380))).toHaveLength(1);
     }
-    expect(at(singleDayPrimary, first.mapper.map(1380))[0]?.textContent)
-      .toBe('23:00');
+    expect(at(singleDayPrimary, first.mapper.map(1380))[0]?.textContent).toBe(
+      '23:00',
+    );
 
     // The auxiliary Week view is not part of the Day presentation change.
     rerender(<TimelineDayStream {...props} view="week" days={[first]} />);

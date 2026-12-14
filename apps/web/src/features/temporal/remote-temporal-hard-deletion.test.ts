@@ -173,8 +173,8 @@ describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
     }
     // Model the actual Activity/Event inspector: capture every preview
     // fingerprint under the same lease used by the confirmation.
-    const { lease } = await holdTemporalOccurrenceInventoryReview(
-      () => Promise.resolve(PREVIEW),
+    const { lease } = await holdTemporalOccurrenceInventoryReview(() =>
+      Promise.resolve(PREVIEW),
     );
     try {
       const checkpoint = timeline.checkpointWindow(WINDOW);
@@ -193,5 +193,4 @@ describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
       lease.release();
     }
   });
-
 });

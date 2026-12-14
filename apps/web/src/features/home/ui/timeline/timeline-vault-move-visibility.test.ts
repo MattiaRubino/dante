@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TimelineCanonicalScheduleBasis } from './model/timeline-types';
-import { movedVaultSubjectKey, wasMovedToVault } from './timeline-vault-move-visibility';
+import {
+  movedVaultSubjectKey,
+  wasMovedToVault,
+} from './timeline-vault-move-visibility';
 
 describe('Vault move Timeline tombstones', () => {
   const activity = {

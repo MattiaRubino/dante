@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
@@ -13,10 +14,12 @@ from sqlalchemy.exc import OperationalError
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.activity_inspector_api import (
     ActivityHardDeleteCommand,
+    ActivityHardDeleteResponse,
     delete_self_activity_hard,
 )
 from dante.modules.temporal.reality_objective_api import (
     TemporalHardDeleteCommand,
+    TemporalHardDeleteResult,
     _hard_delete_serialization_edge,
     apply_temporal_hard_deletion,
 )
@@ -24,6 +27,8 @@ from dante.platform.http.problem import ProblemError
 
 
 class _SqlStateError(Exception):
+    diag: SimpleNamespace
+
     def __init__(self, code: str) -> None:
         super().__init__("redacted database diagnostic")
         self.sqlstate = code
@@ -133,6 +138,7 @@ async def test_hard_delete_retries_only_serialization_abort_with_same_cas(
         ),
     )
     fingerprint = "a" * 64
+    operation: Awaitable[ActivityHardDeleteResponse | TemporalHardDeleteResult]
     if endpoint == "activity":
         operation = delete_self_activity_hard(
             ref,

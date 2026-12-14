@@ -635,16 +635,30 @@ describe('U2 Quick Create submit mapping', () => {
   });
 
   it('rejects equal Objective interval bounds while retaining both entered values', () => {
-    const fields = createTemporalCreateFields({ kind: 'activity', date: '2026-10-20' });
+    const fields = createTemporalCreateFields({
+      kind: 'activity',
+      date: '2026-10-20',
+    });
     const draft = patchTemporalCreateU2AuthoringDraft(
       createTemporalCreateU2AuthoringDraft(fields),
-      { objectives: Object.freeze([Object.freeze({
-        id: 'range', label: 'Frequenza cardiaca', resultKind: 'range' as const,
-        comparatorCode: 'between' as const, targetValue: '',
-        targetMin: '70', targetMax: '70', unitCode: 'bpm',
-      })]) },
+      {
+        objectives: Object.freeze([
+          Object.freeze({
+            id: 'range',
+            label: 'Frequenza cardiaca',
+            resultKind: 'range' as const,
+            comparatorCode: 'between' as const,
+            targetValue: '',
+            targetMin: '70',
+            targetMax: '70',
+            unitCode: 'bpm',
+          }),
+        ]),
+      },
     );
-    expect(() => buildTemporalCreateObjectiveTemplates(draft)).toThrow('Max > Min.');
+    expect(() => buildTemporalCreateObjectiveTemplates(draft)).toThrow(
+      'Max > Min.',
+    );
     expect(draft.objectives[0]?.targetMin).toBe('70');
     expect(draft.objectives[0]?.targetMax).toBe('70');
   });
@@ -758,10 +772,12 @@ describe('dual-zone Create authoring boundaries', () => {
       if (result.request.placement?.kind !== 'named-zone-local-interval') {
         throw new Error('Expected named-zone placement');
       }
-      expect(result.request.placement.startsLocalAt.toString())
-        .toBe('2026-11-18T10:00:00');
-      expect(result.request.placement.endsLocalAt.toString())
-        .toBe('2026-11-18T08:00:00');
+      expect(result.request.placement.startsLocalAt.toString()).toBe(
+        '2026-11-18T10:00:00',
+      );
+      expect(result.request.placement.endsLocalAt.toString()).toBe(
+        '2026-11-18T08:00:00',
+      );
     },
   );
 
@@ -785,8 +801,12 @@ describe('dual-zone Create authoring boundaries', () => {
         calendarFrequency: 'daily',
       },
     });
-    expect(() => buildTemporalCreateU2Request(
-      fields, createTemporalCreateU2AuthoringDraft(fields), 'dual-recurring',
-    )).toThrow('doppio fuso');
+    expect(() =>
+      buildTemporalCreateU2Request(
+        fields,
+        createTemporalCreateU2AuthoringDraft(fields),
+        'dual-recurring',
+      ),
+    ).toThrow('doppio fuso');
   });
 });

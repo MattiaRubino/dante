@@ -180,7 +180,9 @@
 }
 
 .timeline-all-day-item:focus-visible,
-.timeline-all-day-item-row > :is(.timeline-activity-session-card-controls, .timeline-session-controls) button:focus-visible {
+.timeline-all-day-item-row
+  > :is(.timeline-activity-session-card-controls, .timeline-session-controls)
+  button:focus-visible {
   outline: 2px solid var(--timeline-group-color);
   outline-offset: -2px;
 }
@@ -200,10 +202,7 @@
 }
 
 .timeline-all-day-item-row
-  :is(
-    .timeline-activity-session-card-controls,
-    .timeline-session-controls
-  )
+  :is(.timeline-activity-session-card-controls, .timeline-session-controls)
   .timeline-session-controls__runtime-button {
   box-sizing: border-box;
   width: 27px;

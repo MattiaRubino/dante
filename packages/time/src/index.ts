@@ -135,10 +135,12 @@ export function moveAllDayRangePreservingDays(
 /** Strict local end ordering; an overnight end must name the next calendar date. */
 export function isValidCivilInterval(start: string, end: string): boolean {
   try {
-    return Temporal.PlainDateTime.compare(
-      Temporal.PlainDateTime.from(end),
-      Temporal.PlainDateTime.from(start),
-    ) > 0;
+    return (
+      Temporal.PlainDateTime.compare(
+        Temporal.PlainDateTime.from(end),
+        Temporal.PlainDateTime.from(start),
+      ) > 0
+    );
   } catch {
     return false;
   }
@@ -153,7 +155,9 @@ export function resolveCivilNamedInstant(
   const wall = Temporal.PlainDateTime.from(local);
   const zoned = wall.toZonedDateTime(zoneId, { disambiguation });
   if (!zoned.toPlainDateTime().equals(wall)) {
-    throw new RangeError('This local time does not exist in the selected timezone.');
+    throw new RangeError(
+      'This local time does not exist in the selected timezone.',
+    );
   }
   return zoned.toInstant();
 }

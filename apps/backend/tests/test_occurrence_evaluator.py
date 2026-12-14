@@ -12,6 +12,7 @@ from dante.modules.temporal.occurrence import (
     CyclicCoordinate,
     ElapsedCoordinate,
     OccurrenceCheckpointLimitError,
+    OccurrenceCoordinate,
     OccurrenceInputError,
     QuotaCoordinate,
     RecurrenceHistoryEntry,
@@ -21,6 +22,7 @@ from dante.modules.temporal.occurrence import (
 )
 from dante.modules.temporal.open_recurrence_allowance import pending_open_allowance_occurrences
 from dante.modules.temporal.recurrence import (
+    CalendarPattern,
     CalendarRecurrence,
     CyclicRecurrence,
     ElapsedRecurrence,
@@ -38,6 +40,11 @@ def _history(state_ref: UUID, recurrence: object, accepted: int) -> RecurrenceHi
         current_until_at=None,
         recurrence=recurrence,  # type: ignore[arg-type]
     )
+
+
+def _calendar_day(coordinate: OccurrenceCoordinate) -> date:
+    assert isinstance(coordinate, CalendarCoordinate)
+    return coordinate.generated_date
 
 
 def _daily(*, effective_from: date, wall_time: time | None = None) -> CalendarRecurrence:
@@ -74,7 +81,7 @@ def test_open_allowance_stops_after_730_and_resumes_after_one_renewal() -> None:
         allowed_count=730,
     )
     assert consumed == 730
-    assert [item.coordinate.generated_date for item in candidates] == [last_day]
+    assert [_calendar_day(item.coordinate) for item in candidates] == [last_day]
     extended, consumed_extended = evaluate_open_calendar_allowance(
         history,
         start_date=last_day,
@@ -84,7 +91,6 @@ def test_open_allowance_stops_after_730_and_resumes_after_one_renewal() -> None:
     )
     assert consumed_extended == 731
     assert len(extended) == 2
-
 
 
 def _pending_open_occurrences(
@@ -120,6 +126,7 @@ def test_weekly_open_renewal_uses_30_occurrences_not_30_calendar_days() -> None:
 
     def monday_at(rank: int) -> date:
         return first + timedelta(weeks=rank)
+
     assert _pending_open_occurrences(weekly, monday_at(698)) is None
     assert _pending_open_occurrences(weekly, monday_at(699)) == 30
     # An intervening Tuesday is not another recurrence: counter stays 30.
@@ -175,8 +182,8 @@ def test_open_renewal_notice_disappears_after_extension_until_next_30_slots() ->
     ],
 )
 def test_after_730_authorized_occurrences_never_generates_731st(
-    pattern_code: str,
-    pattern_fields: dict[str, object],
+    pattern_code: CalendarPattern,
+    pattern_fields: dict[str, tuple[int, ...]],
     expected_last: date,
 ) -> None:
     first = date(2026, 11, 1)
@@ -187,7 +194,8 @@ def test_after_730_authorized_occurrences_never_generates_731st(
         range_kind="expected_count",
         expected_occurrence_count=730,
         pattern_code=pattern_code,
-        **pattern_fields,
+        weekdays=pattern_fields.get("weekdays", ()),
+        month_days=pattern_fields.get("month_days", ()),
     )
     result = evaluate_recurrence_history(
         (_history(_OLD, recurrence, 1),),
@@ -195,7 +203,7 @@ def test_after_730_authorized_occurrences_never_generates_731st(
         end_date_exclusive=expected_last + timedelta(days=32),
         effective_zone_id="Europe/Rome",
     )
-    assert [item.coordinate.generated_date for item in result] == [expected_last]
+    assert [_calendar_day(item.coordinate) for item in result] == [expected_last]
 
 
 def test_open_allowance_survives_a_following_series_revision() -> None:
@@ -213,7 +221,7 @@ def test_open_allowance_survives_a_following_series_revision() -> None:
     )
     assert consumed == 730
     assert [
-        (item.governing_recurrence_state_ref, item.coordinate.generated_date) for item in candidates
+        (item.governing_recurrence_state_ref, _calendar_day(item.coordinate)) for item in candidates
     ] == [(_NEW, last_day)]
 
 

@@ -36,26 +36,33 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function entry(draftRequest?: {
-  id: number;
-  item: {
-    draftRef: string;
-    subjectKind: 'activity' | 'event';
-    title: string;
-    payload: {
-      version: 1;
-      fields: ReturnType<typeof createTemporalCreateFields>;
-      advanced: ReturnType<typeof createTemporalCreateU2AuthoringDraft>;
-      surface: 'quick' | 'expanded' | 'full';
+function entry(
+  draftRequest?: {
+    id: number;
+    item: {
+      draftRef: string;
+      subjectKind: 'activity' | 'event';
+      title: string;
+      payload: {
+        version: 1;
+        fields: ReturnType<typeof createTemporalCreateFields>;
+        advanced: ReturnType<typeof createTemporalCreateU2AuthoringDraft>;
+        surface: 'quick' | 'expanded' | 'full';
+      };
+      revision: number;
+      createdAt: string;
+      updatedAt: string;
     };
-    revision: number;
-    createdAt: string;
-    updatedAt: string;
-  };
-  duplicate: boolean;
-}, withHomeRuntime = false) {
-  const authorActivity = vi.fn().mockRejectedValue(new Error('Activity API boundary invoked'));
-  const authorEvent = vi.fn().mockRejectedValue(new Error('Event API boundary invoked'));
+    duplicate: boolean;
+  },
+  withHomeRuntime = false,
+) {
+  const authorActivity = vi
+    .fn()
+    .mockRejectedValue(new Error('Activity API boundary invoked'));
+  const authorEvent = vi
+    .fn()
+    .mockRejectedValue(new Error('Event API boundary invoked'));
   const view = render(
     <>
       <HomeCreateInteractionBridge />
@@ -64,7 +71,9 @@ function entry(draftRequest?: {
         defaultDate={Temporal.PlainDate.from('2026-10-09')}
         contexts={[]}
         draftRequest={draftRequest ?? null}
-        {...(withHomeRuntime ? { runtime: createB14TemporalCreateRuntime() } : {})}
+        {...(withHomeRuntime
+          ? { runtime: createB14TemporalCreateRuntime() }
+          : {})}
         authoringDataSource={{ authorActivity, authorEvent }}
         onPreview={() => undefined}
         onApplied={() => false}
@@ -174,7 +183,9 @@ describe('Create + Draft Vault', () => {
           ...base.activityStructure,
           // Events cannot own Activity Sessions; only Activity uses live capture.
           captureMode:
-            kind === 'activity' ? ('live' as const) : base.activityStructure.captureMode,
+            kind === 'activity'
+              ? ('live' as const)
+              : base.activityStructure.captureMode,
           plannedSlices:
             kind === 'activity'
               ? ['1', '2', '3'].map((title) => ({
@@ -189,17 +200,19 @@ describe('Create + Draft Vault', () => {
         },
         objectives:
           kind === 'activity'
-            ? [{
-                id: 'goal',
-                label: 'sad',
-                resultKind: 'boolean' as const,
-                comparatorCode: null,
-                targetValue: '',
-                targetMin: '',
-                targetMax: '',
-                unitCode: '',
-                verificationMode: 'none' as const,
-              }]
+            ? [
+                {
+                  id: 'goal',
+                  label: 'sad',
+                  resultKind: 'boolean' as const,
+                  comparatorCode: null,
+                  targetValue: '',
+                  targetMin: '',
+                  targetMax: '',
+                  unitCode: '',
+                  verificationMode: 'none' as const,
+                },
+              ]
             : [],
       };
       expect(advanced.activityStructure.captureMode).toBe(
@@ -208,19 +221,22 @@ describe('Create + Draft Vault', () => {
       expect(advanced.activityStructure.plannedSlices).toHaveLength(
         kind === 'activity' ? 3 : 0,
       );
-      const view = entry({
-        id: kind === 'activity' ? 34 : 35,
-        item: {
-          draftRef: `vault-jsonb-${kind}`,
-          subjectKind: kind,
-          title: fields.title,
-          revision: 2,
-          createdAt: '',
-          updatedAt: '',
-          payload: { version: 1, fields, advanced, surface: 'full' },
+      const view = entry(
+        {
+          id: kind === 'activity' ? 34 : 35,
+          item: {
+            draftRef: `vault-jsonb-${kind}`,
+            subjectKind: kind,
+            title: fields.title,
+            revision: 2,
+            createdAt: '',
+            updatedAt: '',
+            payload: { version: 1, fields, advanced, surface: 'full' },
+          },
+          duplicate: false,
         },
-        duplicate: false,
-      }, true);
+        true,
+      );
       await screen.findByDisplayValue(fields.title);
       fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
       await waitFor(() => {
@@ -230,11 +246,15 @@ describe('Create + Draft Vault', () => {
       });
       expect(screen.queryByText(/Impostazioni non compatibili/)).toBeNull();
       expect(
-        screen.queryByText('Non è stato possibile applicare la creazione. La bozza è ancora qui.'),
+        screen.queryByText(
+          'Non è stato possibile applicare la creazione. La bozza è ancora qui.',
+        ),
       ).toBeNull();
       expect(
         await screen.findByText(
-          kind === 'activity' ? 'Activity API boundary invoked' : 'Event API boundary invoked',
+          kind === 'activity'
+            ? 'Activity API boundary invoked'
+            : 'Event API boundary invoked',
         ),
       ).toBeTruthy();
       expect(mocks.remove).not.toHaveBeenCalled();
@@ -253,24 +273,27 @@ describe('Create + Draft Vault', () => {
       ...baseline,
       scheduling: { ...baseline.scheduling, movementPolicy: 'window' },
     });
-    const view = entry({
-      id: 36,
-      item: {
-        draftRef: 'vault-event-legacy',
-        subjectKind: 'event',
-        title: fields.title,
-        revision: 1,
-        createdAt: '',
-        updatedAt: '',
-        payload: {
-          version: 1,
-          fields,
-          advanced: createTemporalCreateU2AuthoringDraft(fields),
-          surface: 'full',
+    const view = entry(
+      {
+        id: 36,
+        item: {
+          draftRef: 'vault-event-legacy',
+          subjectKind: 'event',
+          title: fields.title,
+          revision: 1,
+          createdAt: '',
+          updatedAt: '',
+          payload: {
+            version: 1,
+            fields,
+            advanced: createTemporalCreateU2AuthoringDraft(fields),
+            surface: 'full',
+          },
         },
+        duplicate: false,
       },
-      duplicate: false,
-    }, true);
+      true,
+    );
     await screen.findByDisplayValue(fields.title);
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
     expect(

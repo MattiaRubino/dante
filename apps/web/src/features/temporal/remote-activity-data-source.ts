@@ -281,9 +281,11 @@ function parseAcceptedPlacement(
         startsLocalAt,
         endsLocalAt,
         zoneId: parseZoneId(payload.zone_id, 'zone_id'),
-        ...(payload.end_zone_id == null ? {} : {
-          endZoneId: parseZoneId(payload.end_zone_id, 'end_zone_id'),
-        }),
+        ...(payload.end_zone_id == null
+          ? {}
+          : {
+              endZoneId: parseZoneId(payload.end_zone_id, 'end_zone_id'),
+            }),
         resolvedStartAt,
         resolvedEndAt,
       });
@@ -375,7 +377,8 @@ function parseScheduledActivity(
     scheduledResponseKeys(payload.temporal_form),
     'Scheduled Activity response',
     [
-      'life_area_ref', 'life_area_assignment_revision',
+      'life_area_ref',
+      'life_area_assignment_revision',
       ...(payload.temporal_form === 'named_zone_local' ? ['end_zone_id'] : []),
     ],
   );

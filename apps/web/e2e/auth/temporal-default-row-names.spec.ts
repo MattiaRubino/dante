@@ -15,7 +15,9 @@ import {
 test.describe('Timeline — unnamed rows persist through real Create and Edit', () => {
   test.describe.configure({ mode: 'parallel' });
 
-  test('Event Scaletta keeps blank, named and blank rows across Create, Edit and reload', async ({ browser }, info) => {
+  test('Event Scaletta keeps blank, named and blank rows across Create, Edit and reload', async ({
+    browser,
+  }, info) => {
     test.setTimeout(120_000);
     const user = await signedInPage(browser, info, 6);
     const { page } = user;
@@ -31,26 +33,52 @@ test.describe('Timeline — unnamed rows persist through real Create and Edit', 
         clock: '14:10',
         agenda: 'Introduzione',
       });
-      await composer.getByRole('textbox', { name: 'Punto scaletta 1' }).fill('');
-      await composer.getByRole('button', { name: 'Aggiungi punto alla scaletta' }).click();
-      await composer.getByRole('textbox', { name: 'Punto scaletta 2' }).fill('Domande');
-      await composer.getByRole('button', { name: 'Aggiungi punto alla scaletta' }).click();
-      const item = await submitCreate(page, composer, { kind: 'event', title, recurring: false });
+      await composer
+        .getByRole('textbox', { name: 'Punto scaletta 1' })
+        .fill('');
+      await composer
+        .getByRole('button', { name: 'Aggiungi punto alla scaletta' })
+        .click();
+      await composer
+        .getByRole('textbox', { name: 'Punto scaletta 2' })
+        .fill('Domande');
+      await composer
+        .getByRole('button', { name: 'Aggiungi punto alla scaletta' })
+        .click();
+      const item = await submitCreate(page, composer, {
+        kind: 'event',
+        title,
+        recurring: false,
+      });
       const read = () =>
-        serverRead(page, `/api/v1/temporal/events/${item.sourceRef}`) as Promise<{
+        serverRead(
+          page,
+          `/api/v1/temporal/events/${item.sourceRef}`,
+        ) as Promise<{
           agenda_parts: string[];
         }>;
-      expect((await read()).agenda_parts).toEqual(['Scaletta 1', 'Domande', 'Scaletta 3']);
+      expect((await read()).agenda_parts).toEqual([
+        'Scaletta 1',
+        'Domande',
+        'Scaletta 3',
+      ]);
 
       await openHome(page, date);
       const inspector = await openInspector(page, item);
       await inspector.getByRole('button', { name: 'Modifica' }).click();
-      await inspector.getByRole('textbox', { name: 'Punto scaletta 2' }).fill('');
-      await inspector.getByRole('button', { name: 'Aggiungi punto alla scaletta' }).click();
+      await inspector
+        .getByRole('textbox', { name: 'Punto scaletta 2' })
+        .fill('');
+      await inspector
+        .getByRole('button', { name: 'Aggiungi punto alla scaletta' })
+        .click();
       const saved = page.waitForResponse(
         (response) =>
-          response.url().endsWith(`/api/v1/temporal/events/${item.sourceRef}/atomic-edit`) &&
-          response.request().method() === 'PUT',
+          response
+            .url()
+            .endsWith(
+              `/api/v1/temporal/events/${item.sourceRef}/atomic-edit`,
+            ) && response.request().method() === 'PUT',
       );
       await inspector.getByRole('button', { name: 'Salva modifiche' }).click();
       expect((await saved).status()).toBe(200);
@@ -72,7 +100,9 @@ test.describe('Timeline — unnamed rows persist through real Create and Edit', 
     }
   });
 
-  test('Activity unnamed planned Sessions keep their canonical names after Edit', async ({ browser }, info) => {
+  test('Activity unnamed planned Sessions keep their canonical names after Edit', async ({
+    browser,
+  }, info) => {
     test.setTimeout(120_000);
     const user = await signedInPage(browser, info, 7);
     const { page } = user;
@@ -91,8 +121,15 @@ test.describe('Timeline — unnamed rows persist through real Create and Edit', 
       await composer.getByRole('textbox', { name: 'Nome Sessione' }).fill('');
       const addSession = composer.getByLabel('Aggiungi Sessione pianificata');
       await addSession.getByRole('button', { name: 'Sessione' }).click();
-      await composer.getByRole('textbox', { name: 'Nome Sessione' }).nth(1).fill('Riepilogo');
-      const item = await submitCreate(page, composer, { kind: 'activity', title, recurring: false });
+      await composer
+        .getByRole('textbox', { name: 'Nome Sessione' })
+        .nth(1)
+        .fill('Riepilogo');
+      const item = await submitCreate(page, composer, {
+        kind: 'activity',
+        title,
+        recurring: false,
+      });
       const readNames = async () => {
         const snapshot = (await serverRead(
           page,
@@ -109,18 +146,31 @@ test.describe('Timeline — unnamed rows persist through real Create and Edit', 
       await openHome(page, date);
       const inspector = await openInspector(page, item);
       await inspector.getByRole('button', { name: 'Modifica' }).click();
-      await inspector.locator('.timeline-activity-editor__sessions')
-        .getByRole('button', { name: 'Sessione', exact: true }).click();
+      await inspector
+        .locator('.timeline-activity-editor__sessions')
+        .getByRole('button', { name: 'Sessione', exact: true })
+        .click();
       const saved = page.waitForResponse(
         (response) =>
-          response.url().endsWith(`/api/v1/temporal/activities/${item.sourceRef}/atomic-edit`) &&
-          response.request().method() === 'PUT',
+          response
+            .url()
+            .endsWith(
+              `/api/v1/temporal/activities/${item.sourceRef}/atomic-edit`,
+            ) && response.request().method() === 'PUT',
       );
       await inspector.getByRole('button', { name: 'Salva modifiche' }).click();
       expect((await saved).status()).toBe(200);
-      expect(await readNames()).toEqual(['Sessione 1', 'Riepilogo', 'Sessione 3']);
+      expect(await readNames()).toEqual([
+        'Sessione 1',
+        'Riepilogo',
+        'Sessione 3',
+      ]);
       await page.reload();
-      expect(await readNames()).toEqual(['Sessione 1', 'Riepilogo', 'Sessione 3']);
+      expect(await readNames()).toEqual([
+        'Sessione 1',
+        'Riepilogo',
+        'Sessione 3',
+      ]);
     } finally {
       await user.close();
     }

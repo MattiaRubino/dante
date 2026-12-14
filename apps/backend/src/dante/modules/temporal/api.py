@@ -1320,8 +1320,7 @@ async def get_timeline_window(
         if view_zone_id is not None:
             validate_iana_timezone(view_zone_id)
         view_context = (
-            context if view_zone_id is None
-            else replace(context, effective_zone_id=view_zone_id)
+            context if view_zone_id is None else replace(context, effective_zone_id=view_zone_id)
         )
     except InvalidTimeZoneError as exc:
         raise ProblemError(

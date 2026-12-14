@@ -20,7 +20,9 @@ export function wasMovedToVault(
 ): boolean {
   if (!basis) return false;
   if (basis.kind === 'scheduled-activity') {
-    return movedSubjects.has(movedVaultSubjectKey('activity', basis.activityRef));
+    return movedSubjects.has(
+      movedVaultSubjectKey('activity', basis.activityRef),
+    );
   }
   if (basis.kind === 'scheduled-event') {
     return movedSubjects.has(movedVaultSubjectKey('event', basis.eventRef));

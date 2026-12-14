@@ -14,11 +14,11 @@ from dante.modules.temporal.recurring_series_reconciliation import SeriesReconci
 def test_series_life_area_authoring_validation(
     owner: Literal["event", "routine"],
 ) -> None:
-    event = {
+    event: dict[str, object] = {
         "life_area_ref": None,
         "new_life_area": {"name": "Nuova", "color_code": "#4285F4"},
     }
-    routine = {
+    routine: dict[str, object] = {
         "activity_template": {"life_area_ref": None},
         "new_life_area": {"name": "Nuova", "color_code": "#4285F4"},
     }

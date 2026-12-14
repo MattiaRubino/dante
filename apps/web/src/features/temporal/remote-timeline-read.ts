@@ -584,9 +584,11 @@ function parseScheduledItem(payload: unknown): TemporalTimelineScheduledItem {
         startsLocalAt,
         endsLocalAt,
         zoneId: parseZoneId(payload.zone_id, 'zone_id'),
-        ...(payload.end_zone_id == null ? {} : {
-          endZoneId: parseZoneId(payload.end_zone_id, 'end_zone_id'),
-        }),
+        ...(payload.end_zone_id == null
+          ? {}
+          : {
+              endZoneId: parseZoneId(payload.end_zone_id, 'end_zone_id'),
+            }),
         resolvedStartAt,
         resolvedEndAt,
         displayStartsLocalAt: parseLocalDateTime(
@@ -899,9 +901,11 @@ function parseScheduledOccurrence(
         startsLocalAt,
         endsLocalAt,
         zoneId: parseZoneId(placement.zone_id, 'zone_id'),
-        ...(placement.end_zone_id == null ? {} : {
-          endZoneId: parseZoneId(placement.end_zone_id, 'end_zone_id'),
-        }),
+        ...(placement.end_zone_id == null
+          ? {}
+          : {
+              endZoneId: parseZoneId(placement.end_zone_id, 'end_zone_id'),
+            }),
         resolvedStartAt,
         resolvedEndAt,
         displayStartsLocalAt: parseLocalDateTime(

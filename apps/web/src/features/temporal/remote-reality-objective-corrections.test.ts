@@ -39,7 +39,13 @@ describe('M2 Objective corrections', () => {
     const edit = {
       add: [],
       revise: [],
-      retire: [{ objectiveRef: ref, operationId: 'retire:accepted', expectedRevision: 1 }],
+      retire: [
+        {
+          objectiveRef: ref,
+          operationId: 'retire:accepted',
+          expectedRevision: 1,
+        },
+      ],
     };
     try {
       await expect(source.applyActivityEdits(ref, edit)).rejects.toThrow(
@@ -104,13 +110,16 @@ describe('M2 Objective corrections', () => {
         if (uri.endsWith('/result') && init?.method === 'POST') {
           posts.push(JSON.parse(fetchRequestBody(init.body)) as unknown);
           return Promise.resolve(
-            response({
-              objective_ref: ref,
-              observation_ref: 'observation1',
-              evaluation_state_ref: 'state1',
-              assessment_code: 'satisfied',
-              replayed: false,
-            }, 201),
+            response(
+              {
+                objective_ref: ref,
+                observation_ref: 'observation1',
+                evaluation_state_ref: 'state1',
+                assessment_code: 'satisfied',
+                replayed: false,
+              },
+              201,
+            ),
           );
         }
         if (uri.endsWith('/correction') && init?.method === 'POST') {
@@ -271,8 +280,11 @@ describe('M2 Objective corrections', () => {
     const fetchFn = vi.fn(
       (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const uri =
-          typeof input === 'string' ? input :
-            input instanceof URL ? input.href : input.url;
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
         if (uri.endsWith('/auth/session')) {
           return Promise.resolve(
             response({ authenticated: true, csrf_token: 'csrf' }),
@@ -288,16 +300,17 @@ describe('M2 Objective corrections', () => {
           JSON.parse(fetchRequestBody(init.body)) as Record<string, unknown>,
         );
         return Promise.resolve(
-          accepted ?
-            response({ objective_ref: ref, removed_observations: 2 }) :
-            response({ detail: 'La valutazione corrente è cambiata.' }, 409),
+          accepted
+            ? response({ objective_ref: ref, removed_observations: 2 })
+            : response({ detail: 'La valutazione corrente è cambiata.' }, 409),
         );
       },
     );
     const source = createRemoteRealityObjectiveDataSource(fetchFn);
     try {
-      await expect(source.deleteRecordedResult(ref, 'stale-state'))
-        .rejects.toThrow('La valutazione corrente è cambiata.');
+      await expect(
+        source.deleteRecordedResult(ref, 'stale-state'),
+      ).rejects.toThrow('La valutazione corrente è cambiata.');
       expect(refresh).not.toHaveBeenCalled();
       accepted = true;
       expect(await source.deleteRecordedResult(ref, 'current-state')).toBe(2);
@@ -313,16 +326,25 @@ describe('M2 Objective corrections', () => {
 
   it('refuses a malformed success body instead of claiming a result was deleted', async () => {
     const fetchFn = vi.fn((input: RequestInfo | URL): Promise<Response> => {
-      const uri = typeof input === 'string' ? input :
-        input instanceof URL ? input.href : input.url;
+      const uri =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
       if (uri.endsWith('/auth/session')) {
-        return Promise.resolve(response({ authenticated: true, csrf_token: 'csrf' }));
+        return Promise.resolve(
+          response({ authenticated: true, csrf_token: 'csrf' }),
+        );
       }
-      return Promise.resolve(response({ objective_ref: 'wrong', removed_observations: 0 }));
+      return Promise.resolve(
+        response({ objective_ref: 'wrong', removed_observations: 0 }),
+      );
     });
     const source = createRemoteRealityObjectiveDataSource(fetchFn);
-    await expect(source.deleteRecordedResult(ref, 'current-state'))
-      .rejects.toThrow('Eliminazione registrazione non coerente.');
+    await expect(
+      source.deleteRecordedResult(ref, 'current-state'),
+    ).rejects.toThrow('Eliminazione registrazione non coerente.');
   });
 
   it('does not convert a correction conflict into a false success', async () => {

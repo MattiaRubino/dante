@@ -98,7 +98,8 @@
   cursor: pointer;
 }
 
-.temporal-create-quick-reminder__options > button:is([aria-selected='true'], [data-active='true']) {
+.temporal-create-quick-reminder__options
+  > button:is([aria-selected='true'], [data-active='true']) {
   background: var(--dante-temporal-menu-selected);
 }
 

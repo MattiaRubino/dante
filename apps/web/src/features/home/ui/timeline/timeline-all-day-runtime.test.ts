@@ -163,9 +163,7 @@ describe('Timeline all-day runtime geometry', () => {
     }
     const days = [day('2026-10-19', 0), day('2026-10-20', 1440)];
     const geometries = applyTimelineAllDayGeometry(days, projected, new Set());
-    expect(geometries[0]?.mapper.map(0)).toBe(
-      timelineAllDayLaneHeightPx(1),
-    );
+    expect(geometries[0]?.mapper.map(0)).toBe(timelineAllDayLaneHeightPx(1));
     expect(geometries[1]?.mapper.map(0)).toBe(0);
     expect(geometries[1]?.height).toBe(1440);
   });
@@ -288,9 +286,9 @@ describe('Timeline all-day runtime geometry', () => {
       expect(restored?.height).toBe(original.height);
       expect(restored?.mapper.height).toBe(original.mapper.height);
       expect(restored?.mapper.pxPerMinute).toBe(original.mapper.pxPerMinute);
-      expect(restored?.layouts.map(({ top, height }) => ({ top, height }))).toEqual(
-        original.layouts.map(({ top, height }) => ({ top, height })),
-      );
+      expect(
+        restored?.layouts.map(({ top, height }) => ({ top, height })),
+      ).toEqual(original.layouts.map(({ top, height }) => ({ top, height })));
       for (const minute of [0, 60, 120, 1440]) {
         expect(restored?.mapper.map(minute)).toBe(original.mapper.map(minute));
         expect(restored?.mapper.inv(original.mapper.map(minute))).toBe(minute);

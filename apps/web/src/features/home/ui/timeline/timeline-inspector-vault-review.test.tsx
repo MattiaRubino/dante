@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -84,18 +90,24 @@ describe('Inspector Vault mode', () => {
       />,
     );
     const inspector = screen.getByRole('dialog');
-    expect(inspector.className).not.toContain('timeline-event-modal--vault-review');
+    expect(inspector.className).not.toContain(
+      'timeline-event-modal--vault-review',
+    );
     expect(screen.getByTestId('session-details')).toBeTruthy();
     expect(screen.getByTestId('session-controls')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sposta in Bozze' }));
     expect(inspector.className).toContain('timeline-event-modal--vault-review');
-    const review = screen.getByRole('region', { name: 'Sposta attività in Bozze' });
+    const review = screen.getByRole('region', {
+      name: 'Sposta attività in Bozze',
+    });
     expect(review.parentElement).toBe(inspector);
     // Original details remain mounted so Cancel restores exactly the same
     // Inspector state; the Vault mode CSS removes them from layout and A11y.
     expect(screen.getByTestId('session-details')).toBeTruthy();
     fireEvent.click(within(review).getByRole('button', { name: 'Annulla' }));
-    expect(inspector.className).not.toContain('timeline-event-modal--vault-review');
+    expect(inspector.className).not.toContain(
+      'timeline-event-modal--vault-review',
+    );
     expect(screen.getByTestId('session-details')).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
   });

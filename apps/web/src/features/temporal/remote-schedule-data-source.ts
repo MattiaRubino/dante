@@ -330,9 +330,11 @@ function parseAcceptedPlacement(
         startsLocalAt,
         endsLocalAt,
         zoneId: zoneId(payload.zone_id, 'zone_id'),
-        ...(payload.end_zone_id == null ? {} : {
-          endZoneId: zoneId(payload.end_zone_id, 'end_zone_id'),
-        }),
+        ...(payload.end_zone_id == null
+          ? {}
+          : {
+              endZoneId: zoneId(payload.end_zone_id, 'end_zone_id'),
+            }),
         resolvedStartAt,
         resolvedEndAt,
       });
@@ -576,8 +578,10 @@ function parseRevision(
       'placement_material_state_ref',
       'temporal_form',
       ...responsePlacementKeys(payload.temporal_form),
-      ...(payload.temporal_form === 'named_zone_local' && 'end_zone_id' in payload
-        ? ['end_zone_id'] : []),
+      ...(payload.temporal_form === 'named_zone_local' &&
+      'end_zone_id' in payload
+        ? ['end_zone_id']
+        : []),
       'replayed',
     ],
     'Schedule revision response',
@@ -699,8 +703,10 @@ function parseUnscheduleUndo(
       'placement_material_state_ref',
       'temporal_form',
       ...responsePlacementKeys(payload.temporal_form),
-      ...(payload.temporal_form === 'named_zone_local' && 'end_zone_id' in payload
-        ? ['end_zone_id'] : []),
+      ...(payload.temporal_form === 'named_zone_local' &&
+      'end_zone_id' in payload
+        ? ['end_zone_id']
+        : []),
       'replayed',
     ],
     'Schedule Undo response',

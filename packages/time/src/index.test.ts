@@ -142,74 +142,115 @@ describe('@dante/time', () => {
 
 describe('approved Temporal clock editing contract', () => {
   it('preserves duration when moving the start in the same day', () => {
-    expect(moveCivilStartPreservingDuration(
-      '2026-11-18T09:00', '2026-11-18T12:00', '2026-11-18T10:00',
-    )).toBe('2026-11-18T13:00');
+    expect(
+      moveCivilStartPreservingDuration(
+        '2026-11-18T09:00',
+        '2026-11-18T12:00',
+        '2026-11-18T10:00',
+      ),
+    ).toBe('2026-11-18T13:00');
   });
 
   it('preserves duration across midnight without silently creating a 23-hour span', () => {
-    expect(moveCivilStartPreservingDuration(
-      '2026-11-18T21:30', '2026-11-18T23:00', '2026-11-18T23:30',
-    )).toBe('2026-11-19T01:00');
+    expect(
+      moveCivilStartPreservingDuration(
+        '2026-11-18T21:30',
+        '2026-11-18T23:00',
+        '2026-11-18T23:30',
+      ),
+    ).toBe('2026-11-19T01:00');
   });
 
   it('rejects inverted and equal local-clock intervals and allows an explicit overnight end', () => {
-    expect(isValidCivilInterval('2026-11-18T10:45', '2026-11-18T05:15')).toBe(false);
-    expect(isValidCivilInterval('2026-11-18T10:45', '2026-11-18T10:45')).toBe(false);
-    expect(isValidCivilInterval('2026-11-18T23:30', '2026-11-19T00:30')).toBe(true);
+    expect(isValidCivilInterval('2026-11-18T10:45', '2026-11-18T05:15')).toBe(
+      false,
+    );
+    expect(isValidCivilInterval('2026-11-18T10:45', '2026-11-18T10:45')).toBe(
+      false,
+    );
+    expect(isValidCivilInterval('2026-11-18T23:30', '2026-11-19T00:30')).toBe(
+      true,
+    );
   });
 
   it('moves inclusive all-day ranges in calendar days', () => {
-    expect(moveAllDayRangePreservingDays(
-      '2026-11-18', '2026-11-20', '2026-11-21',
-    )).toBe('2026-11-23');
+    expect(
+      moveAllDayRangePreservingDays('2026-11-18', '2026-11-20', '2026-11-21'),
+    ).toBe('2026-11-23');
   });
 });
 
 describe('optional distinct end timezone contract', () => {
   it('compares absolute instants instead of unrelated civil wall clocks', () => {
-    expect(elapsedMinutesBetweenZonedBounds(
-      '2026-11-18T10:00', 'Europe/Rome',
-      '2026-11-18T08:00', 'America/New_York',
-    )).toBe(240);
+    expect(
+      elapsedMinutesBetweenZonedBounds(
+        '2026-11-18T10:00',
+        'Europe/Rome',
+        '2026-11-18T08:00',
+        'America/New_York',
+      ),
+    ).toBe(240);
   });
 
   it('projects unchanged elapsed duration when the start changes', () => {
-    expect(projectElapsedEndToZone(
-      '2026-11-18T11:00', 'Europe/Rome', 240, 'America/New_York',
-    )).toBe('2026-11-18T09:00');
+    expect(
+      projectElapsedEndToZone(
+        '2026-11-18T11:00',
+        'Europe/Rome',
+        240,
+        'America/New_York',
+      ),
+    ).toBe('2026-11-18T09:00');
   });
 
   it.each([
     ['2026-10-09', '19:00'],
     ['2026-11-09', '20:00'],
-  ])('keeps Rome to Tokyo real elapsed duration across DST on %s', (date, endTime) => {
-    const start = `${date}T09:00`;
-    const originalEnd = `${date}T12:00`;
-    const minutes = elapsedMinutesBetweenZonedBounds(
-      start, 'Europe/Rome', originalEnd, 'Europe/Rome',
-    );
-    expect(minutes).toBe(180);
+  ])(
+    'keeps Rome to Tokyo real elapsed duration across DST on %s',
+    (date, endTime) => {
+      const start = `${date}T09:00`;
+      const originalEnd = `${date}T12:00`;
+      const minutes = elapsedMinutesBetweenZonedBounds(
+        start,
+        'Europe/Rome',
+        originalEnd,
+        'Europe/Rome',
+      );
+      expect(minutes).toBe(180);
 
-    const projected = projectElapsedEndToZone(
-      start, 'Europe/Rome', minutes, 'Asia/Tokyo',
-    );
-    expect(projected).toBe(`${date}T${endTime}`);
-    expect(elapsedMinutesBetweenZonedBounds(
-      start, 'Europe/Rome', projected, 'Asia/Tokyo',
-    )).toBe(180);
-  });
+      const projected = projectElapsedEndToZone(
+        start,
+        'Europe/Rome',
+        minutes,
+        'Asia/Tokyo',
+      );
+      expect(projected).toBe(`${date}T${endTime}`);
+      expect(
+        elapsedMinutesBetweenZonedBounds(
+          start,
+          'Europe/Rome',
+          projected,
+          'Asia/Tokyo',
+        ),
+      ).toBe(180);
+    },
+  );
 
   it('does not silently adjust a nonexistent spring DST time', () => {
-    expect(() => resolveCivilNamedInstant(
-      '2026-03-29T02:30', 'Europe/Rome',
-    )).toThrow();
+    expect(() =>
+      resolveCivilNamedInstant('2026-03-29T02:30', 'Europe/Rome'),
+    ).toThrow();
   });
 
   it('rejects an end whose instant precedes the start', () => {
-    expect(() => elapsedMinutesBetweenZonedBounds(
-      '2026-11-18T10:00', 'Europe/Rome',
-      '2026-11-18T03:00', 'America/New_York',
-    )).toThrow();
+    expect(() =>
+      elapsedMinutesBetweenZonedBounds(
+        '2026-11-18T10:00',
+        'Europe/Rome',
+        '2026-11-18T03:00',
+        'America/New_York',
+      ),
+    ).toThrow();
   });
 });

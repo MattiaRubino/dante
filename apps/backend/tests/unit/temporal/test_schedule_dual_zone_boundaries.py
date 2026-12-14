@@ -46,7 +46,9 @@ def test_single_zone_ordering_and_legacy_payload_remain_unchanged() -> None:
     )
     payload = _placement_payload(placement)
     assert "end_zone_id" not in payload
-    assert _placement_from_payload(payload).end_zone_id is None
+    restored = _placement_from_payload(payload)
+    assert isinstance(restored, NamedZoneLocalIntervalPlacement)
+    assert restored.end_zone_id is None
 
 
 @pytest.mark.parametrize(
@@ -88,18 +90,22 @@ def test_dual_zone_rejects_nonexistent_local_wall_time() -> None:
 
 
 def test_api_accepts_distinct_boundary_zone_without_requiring_it_for_legacy() -> None:
-    request = NamedZoneLocalIntervalPlacementRequest.model_validate({
-        "kind": "named_zone_local_interval",
-        "starts_local_at": "2026-11-18T10:00:00",
-        "ends_local_at": "2026-11-18T08:00:00",
-        "zone_id": "Europe/Rome",
-        "end_zone_id": "America/New_York",
-    })
+    request = NamedZoneLocalIntervalPlacementRequest.model_validate(
+        {
+            "kind": "named_zone_local_interval",
+            "starts_local_at": "2026-11-18T10:00:00",
+            "ends_local_at": "2026-11-18T08:00:00",
+            "zone_id": "Europe/Rome",
+            "end_zone_id": "America/New_York",
+        }
+    )
     assert request.end_zone_id == "America/New_York"
-    older = NamedZoneLocalIntervalPlacementRequest.model_validate({
-        "kind": "named_zone_local_interval",
-        "starts_local_at": "2026-11-18T10:00:00",
-        "ends_local_at": "2026-11-18T11:00:00",
-        "zone_id": "Europe/Rome",
-    })
+    older = NamedZoneLocalIntervalPlacementRequest.model_validate(
+        {
+            "kind": "named_zone_local_interval",
+            "starts_local_at": "2026-11-18T10:00:00",
+            "ends_local_at": "2026-11-18T11:00:00",
+            "zone_id": "Europe/Rome",
+        }
+    )
     assert older.end_zone_id is None

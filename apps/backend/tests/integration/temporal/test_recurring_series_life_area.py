@@ -133,17 +133,19 @@ async def test_weekly_event_color_edit_after_local_exception_keeps_future_cards(
                         "verification_mode": "none",
                     },
                     *(
-                        {
-                            "label": f"Obiettivo {index}",
-                            "result_kind": "boolean",
-                            "comparator_code": None,
-                            "target_value": None,
-                            "target_min": None,
-                            "target_max": None,
-                            "unit_code": None,
-                            "presentation_order": index,
-                            "verification_mode": "none",
-                        }
+                        dict[str, object](
+                            {
+                                "label": f"Obiettivo {index}",
+                                "result_kind": "boolean",
+                                "comparator_code": None,
+                                "target_value": None,
+                                "target_min": None,
+                                "target_max": None,
+                                "unit_code": None,
+                                "presentation_order": index,
+                                "verification_mode": "none",
+                            }
+                        )
                         for index in range(2, 5)
                     ),
                 ),

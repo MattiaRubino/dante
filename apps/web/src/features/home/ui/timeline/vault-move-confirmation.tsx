@@ -42,9 +42,8 @@ export function VaultMoveConfirmation({
     };
   }, []);
   const capacityFull = error === DRAFT_VAULT_CAPACITY_MESSAGE;
-  useEffect(() => {
-    if (capacityFull) setConfirmLoss(false);
-  }, [capacityFull]);
+  // Capacity supersedes the pending loss prompt before either dialog mounts.
+  if (capacityFull && confirmLoss) setConfirmLoss(false);
   const hasRecordedFacts = recordedSessions > 0 || recordedObjectives > 0;
   const lostFacts = [
     recordedSessions > 0
@@ -53,7 +52,9 @@ export function VaultMoveConfirmation({
     recordedObjectives > 0
       ? `${recordedObjectives} ${recordedObjectives === 1 ? 'risultato' : 'risultati'} di Obiettivi`
       : null,
-  ].filter(Boolean).join(' e ');
+  ]
+    .filter(Boolean)
+    .join(' e ');
 
   return (
     <section
@@ -62,7 +63,9 @@ export function VaultMoveConfirmation({
       aria-label={`Sposta ${subject} in Bozze`}
     >
       <h4>Spostare nelle Bozze?</h4>
-      <strong className="timeline-vault-move-confirmation__item">{itemTitle}</strong>
+      <strong className="timeline-vault-move-confirmation__item">
+        {itemTitle}
+      </strong>
       <p>La configurazione rimarrà nelle Bozze. L’originale verrà eliminato.</p>
       {hasRecordedFacts ? (
         <p className="timeline-vault-move-confirmation__warning" role="note">
@@ -75,7 +78,12 @@ export function VaultMoveConfirmation({
         </p>
       ) : null}
       <div className="timeline-vault-move-confirmation__actions">
-        <button ref={cancelRef} type="button" disabled={busy} onClick={onCancel}>
+        <button
+          ref={cancelRef}
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+        >
           Annulla
         </button>
         <button

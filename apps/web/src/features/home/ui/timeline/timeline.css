@@ -19,11 +19,10 @@
   --timeline-grid-height: 570px;
   /* One shared geometry for group header, ruler and operational canvas. */
   --dante-timeline-single-ruler-width: 84px;
-  --dante-timeline-ruler-width:
-    calc(
-      var(--dante-timeline-single-ruler-width) +
+  --dante-timeline-ruler-width: calc(
+    var(--dante-timeline-single-ruler-width) +
       var(--dante-timeline-extra-ruler-width, 0px)
-    );
+  );
 
   min-height: 694px;
   overflow: visible;
@@ -577,8 +576,12 @@
 }
 
 @media (max-width: 640px) {
-  .home-timeline--production { --dante-timeline-ruler-width: 84px; }
-  .timeline-ruler-column--secondary { display: none; }
+  .home-timeline--production {
+    --dante-timeline-ruler-width: 84px;
+  }
+  .timeline-ruler-column--secondary {
+    display: none;
+  }
 }
 
 .timeline-ruler-day {
@@ -1589,7 +1592,9 @@
 }
 
 .timeline-event-modal--vault-review
-  > :not(.timeline-event-modal__header):not(.timeline-vault-move-confirmation):not(.timeline-activity-inspector__actions) {
+  > :not(.timeline-event-modal__header):not(
+    .timeline-vault-move-confirmation
+  ):not(.timeline-activity-inspector__actions) {
   display: none !important;
 }
 
@@ -2937,7 +2942,9 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   font-size: 21px;
 }
 .timeline-event-modal--inspector .timeline-event-modal__time,
-.timeline-event-modal--inspector .timeline-event-modal__schedule-row .timeline-event-modal__time {
+.timeline-event-modal--inspector
+  .timeline-event-modal__schedule-row
+  .timeline-event-modal__time {
   font-size: 14px;
   line-height: 1.5;
 }
@@ -2996,9 +3003,13 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
 
 /* Distinct major section dividers versus subtle dividers between rows. */
 .timeline-event-modal--inspector
-  :is(.timeline-event-modal__life-area, .timeline-activity-planned-sessions, .timeline-objective-controls,
-      .timeline-event-modal__participation,
-      .timeline-event-modal__reality) {
+  :is(
+    .timeline-event-modal__life-area,
+    .timeline-activity-planned-sessions,
+    .timeline-objective-controls,
+    .timeline-event-modal__participation,
+    .timeline-event-modal__reality
+  ) {
   margin-top: 18px;
   padding-top: 15px;
   border-top: 1px solid var(--dante-semantic-color-home-border-subtle);
@@ -3118,7 +3129,9 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   min-width: 0;
   gap: 8px;
 }
-.timeline-event-modal--inspector .timeline-objective-controls__value > :is(input, select, button) {
+.timeline-event-modal--inspector
+  .timeline-objective-controls__value
+  > :is(input, select, button) {
   max-width: 100%;
   min-height: 36px;
   font-size: 14px;
@@ -3148,14 +3161,28 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   animation: dante-inspector-invalid-even 190ms ease-out;
 }
 @keyframes dante-inspector-invalid-odd {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-3px); }
-  65% { transform: translateX(3px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  65% {
+    transform: translateX(3px);
+  }
 }
 @keyframes dante-inspector-invalid-even {
-  0%, 100% { transform: translateX(0); }
-  35% { transform: translateX(3px); }
-  75% { transform: translateX(-3px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  35% {
+    transform: translateX(3px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .timeline-event-modal--inspector [data-invalid-shake] {
@@ -3172,14 +3199,16 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   background: transparent;
 }
 .timeline-event-modal--inspector
-  :is(.timeline-event-modal__life-area h4,
-      .timeline-activity-planned-sessions__label,
-      .timeline-objective-controls > strong,
-      .timeline-event-agenda__heading,
-      .timeline-event-modal__context h4,
-      .timeline-event-modal__location h4,
-      .timeline-event-modal__description h4,
-      .timeline-event-modal__participation h4) {
+  :is(
+    .timeline-event-modal__life-area h4,
+    .timeline-activity-planned-sessions__label,
+    .timeline-objective-controls > strong,
+    .timeline-event-agenda__heading,
+    .timeline-event-modal__context h4,
+    .timeline-event-modal__location h4,
+    .timeline-event-modal__description h4,
+    .timeline-event-modal__participation h4
+  ) {
   color: var(--dante-semantic-color-home-text-muted, #aebbc7);
   font-size: 12px;
   font-weight: 700;
@@ -3188,8 +3217,11 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   text-transform: uppercase;
 }
 .timeline-event-modal--inspector
-  :is(.timeline-event-modal__context, .timeline-event-modal__location,
-      .timeline-event-modal__description) {
+  :is(
+    .timeline-event-modal__context,
+    .timeline-event-modal__location,
+    .timeline-event-modal__description
+  ) {
   margin: 18px 0 0;
   padding: 15px 0 0;
   border-top: 1px solid var(--dante-semantic-color-home-border-subtle);
@@ -3212,7 +3244,9 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.timeline-event-modal--inspector .timeline-event-agenda.is-read-only .timeline-event-agenda__list {
+.timeline-event-modal--inspector
+  .timeline-event-agenda.is-read-only
+  .timeline-event-agenda__list {
   max-height: min(310px, 44dvh);
   gap: 0;
   padding: 0;
@@ -3224,7 +3258,8 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
 }
 .timeline-event-modal--inspector
   .timeline-event-agenda.is-read-only
-  .timeline-event-agenda__list li {
+  .timeline-event-agenda__list
+  li {
   min-height: 46px;
   border: 0;
   border-radius: 0;
@@ -3232,10 +3267,14 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
 }
 .timeline-event-modal--inspector
   .timeline-event-agenda.is-read-only
-  .timeline-event-agenda__list li + li {
+  .timeline-event-agenda__list
+  li
+  + li {
   border-top: 1px solid var(--dante-semantic-color-home-border-subtle);
 }
-.timeline-event-modal--inspector .timeline-event-agenda.is-read-only .timeline-event-agenda__value {
+.timeline-event-modal--inspector
+  .timeline-event-agenda.is-read-only
+  .timeline-event-agenda__value {
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -3244,7 +3283,10 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
 /* The outer Inspector remains scrollable for the other conditional sections. */
 @media (max-width: 600px) {
   .timeline-event-modal--inspector
-    :is(.timeline-activity-planned-sessions__list, .timeline-objective-controls__list) {
+    :is(
+      .timeline-activity-planned-sessions__list,
+      .timeline-objective-controls__list
+    ) {
     max-height: min(280px, 42dvh);
   }
   .timeline-event-modal--inspector
@@ -3265,7 +3307,6 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   outline-offset: -2px;
 }
 
-
 /* Inspector Activity: keep the main Session's single live component mounted
  * next to its title. Its runtime summary is the second grid row, BEFORE the
  * scheduled interval list. No duplicate Play/Stop or Session read. */
@@ -3275,12 +3316,16 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
   align-items: start;
   gap: 5px 12px;
 }
-.timeline-event-modal--inspector .timeline-event-modal__title-row .timeline-event-modal__title {
+.timeline-event-modal--inspector
+  .timeline-event-modal__title-row
+  .timeline-event-modal__title {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.timeline-event-modal--inspector .timeline-event-modal__title .temporal-kind-marker {
+.timeline-event-modal--inspector
+  .timeline-event-modal__title
+  .temporal-kind-marker {
   font-size: 17px;
 }
 .timeline-event-modal__title-text {
@@ -3341,29 +3386,25 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
     .timeline-objective-controls__item,
     .timeline-event-agenda.is-read-only .timeline-event-agenda__list li
   ) {
-  border-color: var(
-    --dante-temporal-editor-border,
-    rgba(159, 177, 184, 0.125)
-  );
+  border-color: var(--dante-temporal-editor-border, rgba(159, 177, 184, 0.125));
   background: var(--dante-temporal-editor-section-surface, #1b252a);
 }
 .timeline-event-modal--inspector
   :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
   box-sizing: border-box;
-  border-color: var(
-    --dante-temporal-editor-border,
-    rgba(159, 177, 184, 0.125)
-  );
+  border-color: var(--dante-temporal-editor-border, rgba(159, 177, 184, 0.125));
   color: var(--dante-semantic-color-home-text-primary, #edf2f8);
   background: var(--dante-temporal-editor-field-surface, #202b30);
   color-scheme: dark;
 }
 .timeline-event-modal--inspector
-  :is(input:not([type='checkbox']):not([type='radio']), select, textarea):focus-visible {
-  outline: 2px solid var(
-    --dante-semantic-color-home-chrome-active-border,
-    #ea5c12
-  );
+  :is(
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea
+  ):focus-visible {
+  outline: 2px solid
+    var(--dante-semantic-color-home-chrome-active-border, #ea5c12);
   outline-offset: 1px;
 }
 .timeline-event-modal--inspector select option {
@@ -3374,13 +3415,8 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
 .timeline-event-modal--inspector select option:checked {
   background: var(--dante-temporal-menu-selected, #2c3a40);
 }
-.timeline-event-modal--inspector
-  .timeline-objective-controls__value
-  > button {
-  border-color: var(
-    --dante-temporal-editor-border,
-    rgba(159, 177, 184, 0.125)
-  );
+.timeline-event-modal--inspector .timeline-objective-controls__value > button {
+  border-color: var(--dante-temporal-editor-border, rgba(159, 177, 184, 0.125));
   color: var(--dante-semantic-color-home-text-primary, #edf2f8);
   background: var(--dante-temporal-editor-field-surface, #202b30);
 }
@@ -3391,18 +3427,15 @@ body:has(> .timeline-recurring-edit-scope-dialog__backdrop)
     .timeline-session-controls__manual
   )
   button {
-  border-color: var(
-    --dante-temporal-editor-border,
-    rgba(159, 177, 184, 0.125)
-  );
+  border-color: var(--dante-temporal-editor-border, rgba(159, 177, 184, 0.125));
   background: var(--dante-temporal-editor-field-surface, #202b30);
 }
 .timeline-event-modal--inspector
-  :is(.timeline-session-controls__manual, .timeline-session-controls__manual button) {
-  border-color: var(
-    --dante-temporal-editor-border,
-    rgba(159, 177, 184, 0.125)
-  );
+  :is(
+    .timeline-session-controls__manual,
+    .timeline-session-controls__manual button
+  ) {
+  border-color: var(--dante-temporal-editor-border, rgba(159, 177, 184, 0.125));
   background: var(--dante-temporal-editor-field-surface, #202b30);
 }
 

@@ -1,3 +1,27 @@
+## 2026-12-14 — Normal gate repair on `bf7da4528`
+
+The owner's non-browser run on `3660008ad` passed 18 of 24 groups. All 819
+non-PostgreSQL and 479 PostgreSQL tests passed. Web Vitest passed 1,613 cases
+and timed out at five seconds in the Session cap and comparison ruler cases.
+The other failures were backend formatting, Ruff, mypy, Prettier and ESLint.
+
+The repair preserves applied migrations 187 and 189 byte for byte under
+MIG-02. Only those two files join the formatter exclusion list. Ruff lint
+still covers both. Typed fixtures now narrow calendar, placement and schedule
+variants before inspecting variant-specific fields. The Web changes scope
+Inspector and Vault state to the current subject and clear unavailable prompts.
+Two new cases exercise Vault capacity during consent and disabling an open
+reminder. The Session cap case clicks through 100, removes one and adds it
+back. The comparison case scopes lookups to the active selector. Only those
+two previously timed-out cases have a 15-second limit.
+
+Ruff checks and formatting, backend mypy, Web TypeScript, ESLint, Prettier,
+test filenames and registry integrity passed locally. The revised runtime
+suites are NOT_RUN. The owner will rerun the complete non-browser gate before
+starting the Objective browser journeys.
+
+---
+
 ## 2026-12-14 — Objective recording browser coverage on `3660008ad`
 
 The [Objective contract](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)

@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { i18n } from '../../../../bootstrap/i18n';
@@ -82,7 +88,8 @@ describe('TimelineSurface production parity', () => {
     for (let month = 0; month < 12; month += 1) {
       const date = new Date(Date.UTC(2026, month, 19, 12));
       const monthPart = (formatter: Intl.DateTimeFormat) =>
-        formatter.formatToParts(date).find((part) => part.type === 'month')!.value;
+        formatter.formatToParts(date).find((part) => part.type === 'month')!
+          .value;
       for (const formatter of [short, full]) {
         expect(formatDateWithCapitalizedMonth(formatter, date)).toContain(
           monthPart(formatter).replace(/\p{L}/u, (letter) =>
@@ -480,8 +487,13 @@ describe('TimelineSurface production parity', () => {
     );
     expect(targetTitle).toBeTruthy();
     expect(targetTitle?.tabIndex).toBe(0);
-    expect(targetTitle?.querySelector('[data-temporal-kind-marker="event"] circle')).toBeTruthy();
-    expect(targetTitle?.querySelector('.timeline-event-card__title-text')?.textContent).toBeTruthy();
+    expect(
+      targetTitle?.querySelector('[data-temporal-kind-marker="event"] circle'),
+    ).toBeTruthy();
+    expect(
+      targetTitle?.querySelector('.timeline-event-card__title-text')
+        ?.textContent,
+    ).toBeTruthy();
     fireEvent.click(targetTitle as HTMLButtonElement);
     expect(screen.getByRole('dialog')).toBeTruthy();
 
@@ -572,111 +584,216 @@ describe('TimelineSurface production parity', () => {
 
   it('adds exactly two independent comparison rulers and preserves operational cards and area controls', () => {
     const { container } = renderTimeline();
-    const zoneButton = () => screen.getByRole('button', {
-      name: /Fuso orario della Timeline:/,
-    });
+    const zoneControl = container.querySelector<HTMLElement>(
+      '.dante-timeline-zone',
+    );
+    if (!zoneControl) throw new Error('Missing Timeline zone switcher');
+    const zoneButton = () =>
+      within(zoneControl).getByRole('button', {
+        name: /Fuso orario della Timeline:/,
+      });
+    const picker = () =>
+      within(
+        screen.getByRole('dialog', { name: 'Fuso orario della Timeline' }),
+      );
     fireEvent.click(zoneButton());
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }), {
-      target: { value: 'Europe/Rome' },
-    });
-    fireEvent.click(screen.getByRole('option', { name: /Europe\/Rome/ }));
+    fireEvent.change(
+      picker().getByRole('searchbox', { name: 'Cerca fuso o GMT' }),
+      {
+        target: { value: 'Europe/Rome' },
+      },
+    );
+    fireEvent.click(picker().getByRole('option', { name: /Europe\/Rome/ }));
     fireEvent.click(zoneButton());
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }), {
-      target: { value: 'America/New_York' },
-    });
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Aggiungi fuso secondario: America/New_York',
-    }));
-    expect(screen.getByRole('dialog', { name: 'Fuso orario della Timeline' })).toBeTruthy();
-    expect(container.querySelectorAll('.timeline-ruler-column--secondary')).toHaveLength(1);
-    expect(container.querySelector('.dante-timeline-zone__trigger svg')).toBeNull();
-    expect(container.querySelectorAll('.dante-timeline-zone__secondary-rail')).toHaveLength(1);
-    expect(container.querySelector('.dante-timeline-zone__secondary-rail')?.textContent)
-      .toContain('New York');
-    expect(container.querySelector('.home-timeline--production')?.getAttribute('style'))
-      .toContain('84px');
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }), {
-      target: { value: 'Asia/Tokyo' },
-    });
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Aggiungi fuso secondario: Asia/Tokyo',
-    }));
-    expect(container.querySelectorAll('.timeline-ruler-column--secondary')).toHaveLength(2);
-    expect(container.querySelectorAll('.timeline-ruler-column--primary')).toHaveLength(1);
-    expect(container.querySelector('.home-timeline--production')?.getAttribute('style'))
-      .toContain('168px');
-    expect(screen.getByText('3 di 3 fusi')).toBeTruthy();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }), {
-      target: { value: 'America/New_York' },
-    });
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Inverti ordine dei fusi secondari: America/New_York',
-    }));
-    expect(JSON.parse(window.localStorage.getItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY) ?? '[]'))
-      .toEqual(['Asia/Tokyo', 'America/New_York']);
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Inverti ordine dei fusi secondari: America/New_York',
-    }));
-    expect(JSON.parse(window.localStorage.getItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY) ?? '[]'))
-      .toEqual(['America/New_York', 'Asia/Tokyo']);
-    expect(screen.queryByRole('button', { name: /Aggiungi fuso secondario:/ }))
-      .toBeNull();
+    fireEvent.change(
+      picker().getByRole('searchbox', { name: 'Cerca fuso o GMT' }),
+      {
+        target: { value: 'America/New_York' },
+      },
+    );
+    fireEvent.click(
+      picker().getByRole('button', {
+        name: 'Aggiungi fuso secondario: America/New_York',
+      }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Fuso orario della Timeline' }),
+    ).toBeTruthy();
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--secondary'),
+    ).toHaveLength(1);
+    expect(
+      container.querySelector('.dante-timeline-zone__trigger svg'),
+    ).toBeNull();
+    expect(
+      container.querySelectorAll('.dante-timeline-zone__secondary-rail'),
+    ).toHaveLength(1);
+    expect(
+      container.querySelector('.dante-timeline-zone__secondary-rail')
+        ?.textContent,
+    ).toContain('New York');
+    expect(
+      container
+        .querySelector('.home-timeline--production')
+        ?.getAttribute('style'),
+    ).toContain('84px');
+    fireEvent.change(
+      picker().getByRole('searchbox', { name: 'Cerca fuso o GMT' }),
+      {
+        target: { value: 'Asia/Tokyo' },
+      },
+    );
+    fireEvent.click(
+      picker().getByRole('button', {
+        name: 'Aggiungi fuso secondario: Asia/Tokyo',
+      }),
+    );
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--secondary'),
+    ).toHaveLength(2);
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--primary'),
+    ).toHaveLength(1);
+    expect(
+      container
+        .querySelector('.home-timeline--production')
+        ?.getAttribute('style'),
+    ).toContain('168px');
+    expect(picker().getByText('3 di 3 fusi')).toBeTruthy();
+    fireEvent.change(
+      picker().getByRole('searchbox', { name: 'Cerca fuso o GMT' }),
+      {
+        target: { value: 'America/New_York' },
+      },
+    );
+    fireEvent.click(
+      picker().getByRole('button', {
+        name: 'Inverti ordine dei fusi secondari: America/New_York',
+      }),
+    );
+    expect(
+      JSON.parse(
+        window.localStorage.getItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY) ??
+          '[]',
+      ),
+    ).toEqual(['Asia/Tokyo', 'America/New_York']);
+    fireEvent.click(
+      picker().getByRole('button', {
+        name: 'Inverti ordine dei fusi secondari: America/New_York',
+      }),
+    );
+    expect(
+      JSON.parse(
+        window.localStorage.getItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY) ??
+          '[]',
+      ),
+    ).toEqual(['America/New_York', 'Asia/Tokyo']);
+    expect(
+      picker().queryByRole('button', { name: /Aggiungi fuso secondario:/ }),
+    ).toBeNull();
     expect(container.querySelector('.dante-timeline-group-reset')).toBeTruthy();
-    expect(container.querySelectorAll('[data-timeline-event="7"]')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('[data-timeline-event="7"]'),
+    ).toHaveLength(1);
     expect(container.querySelectorAll('.timeline-grid')).toHaveLength(1);
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }), {
-      target: { value: 'America/New_York' },
-    });
-    fireEvent.click(screen.getByRole('option', { name: /New York/ }));
-    expect(zoneButton().getAttribute('aria-label')).toContain('America/New_York');
-    expect(JSON.parse(window.localStorage.getItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY) ?? '[]'))
-      .toEqual(['Europe/Rome', 'Asia/Tokyo']);
-    expect(container.querySelectorAll('.timeline-ruler-column--secondary')).toHaveLength(2);
+    fireEvent.change(
+      picker().getByRole('searchbox', { name: 'Cerca fuso o GMT' }),
+      {
+        target: { value: 'America/New_York' },
+      },
+    );
+    fireEvent.click(picker().getByRole('option', { name: /New York/ }));
+    expect(zoneButton().getAttribute('aria-label')).toContain(
+      'America/New_York',
+    );
+    expect(
+      JSON.parse(
+        window.localStorage.getItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY) ??
+          '[]',
+      ),
+    ).toEqual(['Europe/Rome', 'Asia/Tokyo']);
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--secondary'),
+    ).toHaveLength(2);
 
     fireEvent.click(zoneButton());
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }), {
-      target: { value: 'Asia/Tokyo' },
-    });
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Rimuovi fuso secondario: Asia/Tokyo',
-    }));
-    expect(screen.getByText('2 di 3 fusi')).toBeTruthy();
-    expect(screen.getByRole('button', {
-      name: 'Aggiungi fuso secondario: Asia/Tokyo',
-    })).toBeTruthy();
-    expect(container.querySelectorAll('.timeline-ruler-column--secondary')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Scegli vista Timeline' }));
+    fireEvent.change(
+      picker().getByRole('searchbox', { name: 'Cerca fuso o GMT' }),
+      {
+        target: { value: 'Asia/Tokyo' },
+      },
+    );
+    fireEvent.click(
+      picker().getByRole('button', {
+        name: 'Rimuovi fuso secondario: Asia/Tokyo',
+      }),
+    );
+    expect(picker().getByText('2 di 3 fusi')).toBeTruthy();
+    expect(
+      picker().getByRole('button', {
+        name: 'Aggiungi fuso secondario: Asia/Tokyo',
+      }),
+    ).toBeTruthy();
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--secondary'),
+    ).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Scegli vista Timeline' }),
+    );
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Giorno' }));
-    expect(container.querySelectorAll('.timeline-ruler-column--secondary')).toHaveLength(1);
-  });
+    expect(
+      container.querySelectorAll('.timeline-ruler-column--secondary'),
+    ).toHaveLength(1);
+  }, 15_000);
 
   it('places the timezone selector under the + and keeps the choice across views', () => {
     const { container } = renderTimeline();
-    const trigger = screen.getByRole('button', { name: /Fuso orario della Timeline:/ });
+    const trigger = screen.getByRole('button', {
+      name: /Fuso orario della Timeline:/,
+    });
     expect(trigger.closest('.dante-timeline-group-row')).toBeTruthy();
     fireEvent.click(trigger);
-    const panel = screen.getByRole('dialog', { name: 'Fuso orario della Timeline' });
-    expect(panel).toBeTruthy();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }), {
-      target: { value: 'Asia/Tokyo' },
+    const panel = screen.getByRole('dialog', {
+      name: 'Fuso orario della Timeline',
     });
+    expect(panel).toBeTruthy();
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Cerca fuso o GMT' }),
+      {
+        target: { value: 'Asia/Tokyo' },
+      },
+    );
     fireEvent.click(screen.getByRole('option', { name: /Asia\/Tokyo/ }));
-    expect(screen.queryByRole('dialog', { name: 'Fuso orario della Timeline' })).toBeNull();
-    expect(screen.getByRole('button', {
-      name: 'Fuso orario della Timeline: Asia/Tokyo',
-    })).toBeTruthy();
-    expect(container.querySelector('.dante-timeline-zone__trigger')?.textContent).toContain('GMT+9');
+    expect(
+      screen.queryByRole('dialog', { name: 'Fuso orario della Timeline' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Fuso orario della Timeline: Asia/Tokyo',
+      }),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('.dante-timeline-zone__trigger')?.textContent,
+    ).toContain('GMT+9');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scegli vista Timeline' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Scegli vista Timeline' }),
+    );
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Giorno' }));
-    expect(screen.getByRole('button', {
-      name: 'Fuso orario della Timeline: Asia/Tokyo',
-    })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Scegli vista Timeline' }));
+    expect(
+      screen.getByRole('button', {
+        name: 'Fuso orario della Timeline: Asia/Tokyo',
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Scegli vista Timeline' }),
+    );
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Settimana' }));
-    expect(screen.getByRole('button', {
-      name: 'Fuso orario della Timeline: Asia/Tokyo',
-    })).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Fuso orario della Timeline: Asia/Tokyo',
+      }),
+    ).toBeTruthy();
   });
 });

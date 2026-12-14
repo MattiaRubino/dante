@@ -8,7 +8,12 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from dante.modules.temporal.recurrence import RecurrenceInputError, RecurrenceView, _validate
+from dante.modules.temporal.recurrence import (
+    CalendarRecurrence,
+    RecurrenceInputError,
+    RecurrenceView,
+    _validate,
+)
 from dante.modules.temporal.recurrence_api import (
     CalendarOrdinalWeekday,
     CalendarRecurrenceRequest,
@@ -89,10 +94,10 @@ def test_dopo_expected_count_is_bounded_at_730_on_api_and_domain_layers() -> Non
         "clock_basis_code": "floating_local",
     }
     accepted = CalendarRecurrenceRequest.model_validate(payload)
-    _validate(_spec(accepted))
+    spec = _spec(accepted)
+    assert isinstance(spec, CalendarRecurrence)
+    _validate(spec)
     with pytest.raises(ValidationError):
-        CalendarRecurrenceRequest.model_validate(
-            {**payload, "expected_occurrence_count": 731}
-        )
+        CalendarRecurrenceRequest.model_validate({**payload, "expected_occurrence_count": 731})
     with pytest.raises(RecurrenceInputError, match="730"):
-        _validate(replace(_spec(accepted), expected_occurrence_count=731))
+        _validate(replace(spec, expected_occurrence_count=731))

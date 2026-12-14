@@ -1,4 +1,8 @@
-import { Temporal, detectDeviceTimeZone, validateNamedTimeZone } from '@dante/time';
+import {
+  Temporal,
+  detectDeviceTimeZone,
+  validateNamedTimeZone,
+} from '@dante/time';
 
 import type { TemporalTimelineWindow } from './timeline-read';
 
@@ -42,8 +46,10 @@ export function normalizeTimelineSecondaryZones(
     if (typeof candidate !== 'string') continue;
     try {
       const zone = validateNamedTimeZone(candidate);
-      if (!sameTimelineTimeZone(zone, primaryZone) &&
-          !valid.some((entry) => sameTimelineTimeZone(entry, zone))) {
+      if (
+        !sameTimelineTimeZone(zone, primaryZone) &&
+        !valid.some((entry) => sameTimelineTimeZone(entry, zone))
+      ) {
         valid.push(zone);
       }
     } catch {
@@ -54,14 +60,19 @@ export function normalizeTimelineSecondaryZones(
   return valid;
 }
 
-export function readTimelineSecondaryZones(primaryZone: string): readonly string[] {
+export function readTimelineSecondaryZones(
+  primaryZone: string,
+): readonly string[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY);
+    const raw = window.localStorage.getItem(
+      TIMELINE_SECONDARY_ZONES_STORAGE_KEY,
+    );
     if (!raw) return [];
     const decoded: unknown = JSON.parse(raw);
     return Array.isArray(decoded)
-      ? normalizeTimelineSecondaryZones(primaryZone, decoded) : [];
+      ? normalizeTimelineSecondaryZones(primaryZone, decoded)
+      : [];
   } catch {
     return [];
   }
@@ -70,17 +81,27 @@ export function readTimelineSecondaryZones(primaryZone: string): readonly string
 export function saveTimelineSecondaryZones(zones: readonly string[]): void {
   // Validate before the storage try/catch. Invalid zones must never be saved.
   const valid = zones.map(validateNamedTimeZone);
-  if (valid.length > MAX_TIMELINE_VISIBLE_ZONES - 1 ||
-      valid.some((zone, index) => valid.slice(0, index)
-        .some((previous) => sameTimelineTimeZone(previous, zone)))) {
-    throw new RangeError('Timeline supports up to two distinct secondary zones.');
+  if (
+    valid.length > MAX_TIMELINE_VISIBLE_ZONES - 1 ||
+    valid.some((zone, index) =>
+      valid
+        .slice(0, index)
+        .some((previous) => sameTimelineTimeZone(previous, zone)),
+    )
+  ) {
+    throw new RangeError(
+      'Timeline supports up to two distinct secondary zones.',
+    );
   }
   if (typeof window === 'undefined') return;
   try {
-    if (!valid.length) window.localStorage.removeItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY);
-    else window.localStorage.setItem(
-      TIMELINE_SECONDARY_ZONES_STORAGE_KEY, JSON.stringify(valid),
-    );
+    if (!valid.length)
+      window.localStorage.removeItem(TIMELINE_SECONDARY_ZONES_STORAGE_KEY);
+    else
+      window.localStorage.setItem(
+        TIMELINE_SECONDARY_ZONES_STORAGE_KEY,
+        JSON.stringify(valid),
+      );
   } catch {
     // In-memory selection works when browser storage is restricted.
   }
@@ -93,9 +114,12 @@ export function addTimelineSecondaryZone(
 ): readonly string[] {
   const candidate = validateNamedTimeZone(newZone);
   const normalized = normalizeTimelineSecondaryZones(primaryZone, current);
-  if (sameTimelineTimeZone(candidate, primaryZone) ||
-      normalized.some((entry) => sameTimelineTimeZone(entry, candidate)) ||
-      normalized.length >= MAX_TIMELINE_VISIBLE_ZONES - 1) return normalized;
+  if (
+    sameTimelineTimeZone(candidate, primaryZone) ||
+    normalized.some((entry) => sameTimelineTimeZone(entry, candidate)) ||
+    normalized.length >= MAX_TIMELINE_VISIBLE_ZONES - 1
+  )
+    return normalized;
   return [...normalized, candidate];
 }
 
@@ -107,7 +131,9 @@ export function swapTimelinePrimaryZone(
 ): readonly string[] {
   const next = validateNamedTimeZone(nextPrimary);
   const normalized = normalizeTimelineSecondaryZones(oldPrimary, current);
-  const existingIndex = normalized.findIndex((zone) => sameTimelineTimeZone(zone, next));
+  const existingIndex = normalized.findIndex((zone) =>
+    sameTimelineTimeZone(zone, next),
+  );
   if (existingIndex === -1) {
     return normalizeTimelineSecondaryZones(next, normalized);
   }
@@ -139,20 +165,25 @@ export function timelineSecondaryRulerTick(
   }
   const civilDay = Temporal.PlainDate.from(primaryDay);
   const hourMinute = minute % 1440;
-  const source = civilDay.add({ days: Math.floor(minute / 1440) })
+  const source = civilDay
+    .add({ days: Math.floor(minute / 1440) })
     .toPlainDateTime({
       hour: Math.floor(hourMinute / 60),
       minute: Math.floor(hourMinute % 60),
     });
-  const zoned = source.toZonedDateTime(primaryZone, { disambiguation: 'compatible' });
+  const zoned = source.toZonedDateTime(primaryZone, {
+    disambiguation: 'compatible',
+  });
   const missingPrimaryHour = !zoned.toPlainDateTime().equals(source);
   const target = zoned.withTimeZone(secondaryZone);
   const localDate = target.toPlainDate();
   return {
     date: localDate.toString(),
-    time: missingPrimaryHour ? '—' :
-      String(target.hour).padStart(2, '0') + ':' +
-      String(target.minute).padStart(2, '0'),
+    time: missingPrimaryHour
+      ? '—'
+      : String(target.hour).padStart(2, '0') +
+        ':' +
+        String(target.minute).padStart(2, '0'),
     dayDelta: localDate.since(civilDay).days,
     missingPrimaryHour,
   };
@@ -170,14 +201,16 @@ export function readTimelineViewZonePreference(): string | null {
 
 export function saveTimelineViewZonePreference(zoneId: string | null): void {
   // Invalid named zones are a contract error, not a browser storage failure.
-  const validatedZoneId = zoneId === null ? null : validateNamedTimeZone(zoneId);
+  const validatedZoneId =
+    zoneId === null ? null : validateNamedTimeZone(zoneId);
   if (typeof window === 'undefined') return;
   try {
     if (validatedZoneId === null) {
       window.localStorage.removeItem(TIMELINE_VIEW_ZONE_STORAGE_KEY);
     } else {
       window.localStorage.setItem(
-        TIMELINE_VIEW_ZONE_STORAGE_KEY, validatedZoneId,
+        TIMELINE_VIEW_ZONE_STORAGE_KEY,
+        validatedZoneId,
       );
     }
   } catch {
@@ -205,17 +238,21 @@ export function projectTimelineWindowInZone(
           return {
             ...item,
             displayStartsLocalAt: item.resolvedStartAt
-              .toZonedDateTimeISO(normalized).toPlainDateTime(),
+              .toZonedDateTimeISO(normalized)
+              .toPlainDateTime(),
             displayEndsLocalAt: item.resolvedEndAt
-              .toZonedDateTimeISO(normalized).toPlainDateTime(),
+              .toZonedDateTimeISO(normalized)
+              .toPlainDateTime(),
           };
         case 'absolute':
           return {
             ...item,
             displayStartsLocalAt: item.startsAt
-              .toZonedDateTimeISO(normalized).toPlainDateTime(),
+              .toZonedDateTimeISO(normalized)
+              .toPlainDateTime(),
             displayEndsLocalAt: item.endsAt
-              .toZonedDateTimeISO(normalized).toPlainDateTime(),
+              .toZonedDateTimeISO(normalized)
+              .toPlainDateTime(),
           };
         case 'floating-local':
         case 'date-span':

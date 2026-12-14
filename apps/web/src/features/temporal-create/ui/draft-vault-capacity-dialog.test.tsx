@@ -11,7 +11,10 @@ describe('Draft Vault capacity dialog', () => {
     const onDismiss = vi.fn();
     render(
       <>
-        <input aria-label="Titolo compilato" defaultValue="Non perdere questo" />
+        <input
+          aria-label="Titolo compilato"
+          defaultValue="Non perdere questo"
+        />
         <DraftVaultCapacityDialog onDismiss={onDismiss} />
       </>,
     );
@@ -22,10 +25,9 @@ describe('Draft Vault capacity dialog', () => {
     expect(
       dialog.closest('[data-temporal-create-portal="vault-capacity"]'),
     ).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Titolo compilato' })).toHaveProperty(
-      'value',
-      'Non perdere questo',
-    );
+    expect(
+      screen.getByRole('textbox', { name: 'Titolo compilato' }),
+    ).toHaveProperty('value', 'Non perdere questo');
     fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
     expect(onDismiss).toHaveBeenCalledOnce();
   });

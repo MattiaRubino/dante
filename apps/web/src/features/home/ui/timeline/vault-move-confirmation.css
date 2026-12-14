@@ -42,7 +42,9 @@
   margin-top: 8px;
 }
 
-.timeline-vault-move-confirmation .timeline-vault-move-confirmation__actions button {
+.timeline-vault-move-confirmation
+  .timeline-vault-move-confirmation__actions
+  button {
   min-height: 46px;
   padding: 10px 17px;
   border: 1px solid var(--dante-semantic-color-home-border-subtle, #52606b);
@@ -54,13 +56,17 @@
   cursor: pointer;
 }
 
-.timeline-vault-move-confirmation .timeline-vault-move-confirmation__actions button.timeline-vault-move-confirmation__confirm {
+.timeline-vault-move-confirmation
+  .timeline-vault-move-confirmation__actions
+  button.timeline-vault-move-confirmation__confirm {
   border-color: #ba633b;
   color: #ffe3d4;
   background: color-mix(in srgb, #c45b2e 27%, #26343b);
 }
 
-.timeline-vault-move-confirmation .timeline-vault-move-confirmation__actions button:disabled {
+.timeline-vault-move-confirmation
+  .timeline-vault-move-confirmation__actions
+  button:disabled {
   opacity: 0.55;
   cursor: wait;
 }
@@ -77,15 +83,19 @@
   overflow-wrap: anywhere;
 }
 
-.timeline-vault-move-confirmation .timeline-vault-move-confirmation__actions
+.timeline-vault-move-confirmation
+  .timeline-vault-move-confirmation__actions
   button.timeline-vault-move-confirmation__confirm.is-destructive {
   border-color: #b94c45;
   color: #ffe3df;
   background: color-mix(in srgb, #b62e2e 36%, #26343b);
 }
 
-.timeline-vault-move-confirmation .timeline-vault-move-confirmation__actions
-  button.timeline-vault-move-confirmation__confirm.is-destructive:hover:not(:disabled) {
+.timeline-vault-move-confirmation
+  .timeline-vault-move-confirmation__actions
+  button.timeline-vault-move-confirmation__confirm.is-destructive:hover:not(
+    :disabled
+  ) {
   background: color-mix(in srgb, #b62e2e 52%, #26343b);
 }
 

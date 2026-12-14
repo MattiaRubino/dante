@@ -177,7 +177,11 @@
 
 /* Same compact globe button in Quick, Advanced and every edit surface.
    Override earlier editor-specific flex/width rules, not their layouts. */
-:is(.temporal-create-composer, .timeline-event-modal--edit, .timeline-recurring-series-editor)
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
   .temporal-time-mode-toolbar
   > .temporal-create-timezone-control {
   flex: 0 0 auto;
@@ -186,7 +190,11 @@
   margin-left: auto;
 }
 
-:is(.temporal-create-composer, .timeline-event-modal--edit, .timeline-recurring-series-editor)
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
   .temporal-time-mode-toolbar
   > .temporal-create-timezone-control
   > .temporal-create-timezone-trigger {
@@ -205,7 +213,11 @@
   text-align: left;
 }
 
-:is(.temporal-create-composer, .timeline-event-modal--edit, .timeline-recurring-series-editor)
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
   .temporal-time-mode-toolbar
   .temporal-create-timezone-trigger
   > svg {
@@ -215,7 +227,11 @@
   color: currentColor;
 }
 
-:is(.temporal-create-composer, .timeline-event-modal--edit, .timeline-recurring-series-editor)
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
   .temporal-time-mode-toolbar
   .temporal-create-timezone-label {
   flex: 1 1 auto;
@@ -226,7 +242,11 @@
   font-size: 12px;
 }
 
-:is(.temporal-create-composer, .timeline-event-modal--edit, .timeline-recurring-series-editor)
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
   .temporal-time-mode-toolbar
   .temporal-create-timezone-chevron {
   flex: none;
@@ -235,7 +255,9 @@
 
 /* One recognizable, colored globe for Quick/Advanced Create and all Edit
    surfaces; preserve the shared trigger geometry and accessible button label. */
-.temporal-time-mode-toolbar .temporal-create-timezone-trigger > svg.temporal-create-timezone-globe {
+.temporal-time-mode-toolbar
+  .temporal-create-timezone-trigger
+  > svg.temporal-create-timezone-globe {
   flex: none;
   width: 18px;
   height: 18px;

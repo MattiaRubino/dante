@@ -430,7 +430,11 @@
 
 .temporal-create-tree-confirmation.is-enabled {
   border-color: color-mix(in srgb, #ea5c12 34%, rgba(255, 255, 255, 0.105));
-  background: color-mix(in srgb, #ea5c12 6%, var(--dante-temporal-editor-field-surface));
+  background: color-mix(
+    in srgb,
+    #ea5c12 6%,
+    var(--dante-temporal-editor-field-surface)
+  );
 }
 
 .temporal-create-tree-confirmation__toggle {

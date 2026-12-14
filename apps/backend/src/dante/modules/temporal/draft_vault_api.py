@@ -234,9 +234,7 @@ async def move_self_item_to_draft(
                 profile = (
                     (
                         await session.execute(
-                            text(
-                                "SELECT * FROM dante.get_self_activity_profile(:actor,:source)"
-                            ),
+                            text("SELECT * FROM dante.get_self_activity_profile(:actor,:source)"),
                             {"actor": actor, "source": source_ref},
                         )
                     )
@@ -258,7 +256,9 @@ async def move_self_item_to_draft(
                     {"actor": actor, "source": source_ref},
                 )
                 if children.first() is not None:
-                    raise _move_conflict("L'attività ha sotto-attività: lo spostamento non è disponibile.")
+                    raise _move_conflict(
+                        "L'attività ha sotto-attività: lo spostamento non è disponibile."
+                    )
                 current = await session.scalar(
                     text("SELECT dante.get_self_activity_session_impact_hash(:actor,:source)"),
                     {"actor": actor, "source": source_ref},
@@ -324,21 +324,17 @@ async def move_self_item_to_draft(
                 raise _move_conflict("Lo spostamento non è stato completato.")
             # Both SQL functions run within this ONE transaction. Exceptions
             # roll back the draft too, including Session/Observation deletions.
-            result = _response(draft_row)
-        return result
+            return _response(draft_row)
     except ProblemError:
         raise
     except DBAPIError as exc:
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-        if (
-            getattr(exc.orig, "sqlstate", None) in {"40001", "23505", "23514"}
-            or constraint in {
-                "activity_lifecycle_stale",
-                "activity_lifecycle_recurring_scope_required",
-                "temporal_hard_stale",
-                "temporal_hard_invalid_scope",
-            }
-        ):
+        if getattr(exc.orig, "sqlstate", None) in {"40001", "23505", "23514"} or constraint in {
+            "activity_lifecycle_stale",
+            "activity_lifecycle_recurring_scope_required",
+            "temporal_hard_stale",
+            "temporal_hard_invalid_scope",
+        }:
             raise _move_conflict("L'elemento o le registrazioni sono cambiati. Riprova.") from exc
         if constraint in {"activity_lifecycle_unavailable", "temporal_hard_unavailable"}:
             raise _move_conflict("L'elemento non è più disponibile.") from exc

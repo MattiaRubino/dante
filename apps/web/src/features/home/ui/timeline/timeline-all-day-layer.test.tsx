@@ -9,11 +9,7 @@ import type { TimelineAllDayItem, TimelineGroup } from './model/timeline-types';
 import { TimelineAllDayLane } from './timeline-all-day-layer';
 
 vi.mock('../../../temporal/activity-session-card-controls', () => ({
-  ActivitySessionCardControls: ({
-    activityRef,
-  }: {
-    activityRef: string;
-  }) => (
+  ActivitySessionCardControls: ({ activityRef }: { activityRef: string }) => (
     <div data-testid="main-controls" data-activity-ref={activityRef}>
       <button type="button" aria-label="Avvia">
         ▶
@@ -92,19 +88,29 @@ describe('Timeline date-lane one-line contract', () => {
 
     const lane = document.querySelector<HTMLElement>('.timeline-all-day-lane');
     expect(lane?.style.height).toBe('150px'); // 34 header + 2 × 42 + 32 for show-more
-    expect(lane?.querySelectorAll('.timeline-all-day-lane__items .timeline-all-day-item'))
-      .toHaveLength(2);
+    expect(
+      lane?.querySelectorAll(
+        '.timeline-all-day-lane__items .timeline-all-day-item',
+      ),
+    ).toHaveLength(2);
     const expand = screen.getByRole('button', { name: 'Mostra altri 1' });
     expect(expand.closest('.timeline-all-day-lane__more')).toBeTruthy();
     expect(expand.getAttribute('aria-expanded')).toBe('false');
     expect(lane?.textContent).not.toContain('Dettaglio non necessario');
-    expect(lane?.querySelector('.timeline-all-day-item__indicators')).toBeNull();
-    expect(lane?.querySelector('.timeline-all-day-item__session-state')).toBeNull();
+    expect(
+      lane?.querySelector('.timeline-all-day-item__indicators'),
+    ).toBeNull();
+    expect(
+      lane?.querySelector('.timeline-all-day-item__session-state'),
+    ).toBeNull();
 
     fireEvent.click(expand);
     expect(expand.getAttribute('aria-expanded')).toBe('true');
-    expect(lane?.querySelectorAll('.timeline-all-day-lane__overflow .timeline-all-day-item'))
-      .toHaveLength(1);
+    expect(
+      lane?.querySelectorAll(
+        '.timeline-all-day-lane__overflow .timeline-all-day-item',
+      ),
+    ).toHaveLength(1);
     expect(lane?.style.height).toBe('192px'); // 150 collapsed + 42 one extra row
     const inlineList = screen.getByRole('region', { name: 'Altre barre' });
     expect(inlineList.parentElement).toBe(lane);
@@ -142,11 +148,17 @@ describe('Timeline date-lane one-line contract', () => {
     const additional = screen.getByRole('region', { name: 'Altre barre' });
     expect(additional.parentElement).toBe(lane);
     expect(
-      lane?.querySelectorAll('.timeline-all-day-lane__overflow .timeline-all-day-item'),
+      lane?.querySelectorAll(
+        '.timeline-all-day-lane__overflow .timeline-all-day-item',
+      ),
     ).toHaveLength(19);
     expect(lane?.style.height).toBe('402px'); // 150 + six 42px rows
-    expect(screen.getByRole('button', { name: 'Nascondi altri elementi' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Nascondi altri elementi' }));
+    expect(
+      screen.getByRole('button', { name: 'Nascondi altri elementi' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Nascondi altri elementi' }),
+    );
     expect(screen.queryByRole('region', { name: 'Altre barre' })).toBeNull();
     expect(lane?.style.height).toBe('150px');
   });
@@ -175,7 +187,9 @@ describe('Timeline date-lane one-line contract', () => {
     view.rerender(<TimelineAllDayLane {...props} expanded />);
     expect(lane?.style.height).toBe('192px');
     expect(screen.getByRole('region', { name: 'Altre barre' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Nascondi altri elementi' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Nascondi altri elementi' }),
+    );
     expect(change).toHaveBeenLastCalledWith(false);
     view.rerender(<TimelineAllDayLane {...props} expanded={false} />);
     expect(lane?.style.height).toBe('150px');
@@ -184,14 +198,20 @@ describe('Timeline date-lane one-line contract', () => {
   it('keeps identity, title and period on one row; no Area/Objective metadata', () => {
     renderLane([base]);
     const bar = document.querySelector<HTMLElement>('.timeline-all-day-item');
-    expect(bar?.querySelector('.timeline-all-day-item__title')?.textContent)
-      .toBe('Riunione annuale');
-    expect(bar?.querySelector('.timeline-all-day-item__meta')?.textContent)
-      .toMatch(/22\s+nov/i);
+    expect(
+      bar?.querySelector('.timeline-all-day-item__title')?.textContent,
+    ).toBe('Riunione annuale');
+    expect(
+      bar?.querySelector('.timeline-all-day-item__meta')?.textContent,
+    ).toMatch(/22\s+nov/i);
     expect(bar?.textContent).not.toContain('Lavoro');
     expect(bar?.textContent).not.toContain('Dettaglio non necessario');
-    expect(bar?.querySelectorAll('.timeline-all-day-item__identity')).toHaveLength(1);
-    expect(bar?.querySelector('.timeline-all-day-item__continuation')).toBeNull();
+    expect(
+      bar?.querySelectorAll('.timeline-all-day-item__identity'),
+    ).toHaveLength(1);
+    expect(
+      bar?.querySelector('.timeline-all-day-item__continuation'),
+    ).toBeNull();
     // The canonical range metadata remains available without glyphs.
     expect(bar?.getAttribute('data-range-start')).toBe('true');
     expect(bar?.getAttribute('data-range-end')).toBe('true');
@@ -208,16 +228,21 @@ describe('Timeline date-lane one-line contract', () => {
     ]);
     const bar = document.querySelector<HTMLElement>('.timeline-all-day-item');
     expect(bar?.getAttribute('data-range-position')).toBe('middle');
-    expect(bar?.querySelector('.timeline-all-day-item__continuation')).toBeNull();
+    expect(
+      bar?.querySelector('.timeline-all-day-item__continuation'),
+    ).toBeNull();
     expect(bar?.textContent).not.toContain('‹');
     expect(bar?.textContent).not.toContain('›');
-    expect(bar?.querySelector('.timeline-all-day-item__meta')?.textContent)
-      .toMatch(/21\s+nov.*25\s+nov/i);
+    expect(
+      bar?.querySelector('.timeline-all-day-item__meta')?.textContent,
+    ).toMatch(/21\s+nov.*25\s+nov/i);
   });
 
   it('provides the exact pointer coordinate, with a keyboard fallback', () => {
     const onOpen = renderLane([base]);
-    const bar = document.querySelector<HTMLButtonElement>('.timeline-all-day-item');
+    const bar = document.querySelector<HTMLButtonElement>(
+      '.timeline-all-day-item',
+    );
     if (!bar) throw new Error('Date bar missing');
 
     fireEvent.click(bar, { detail: 1, clientX: 315, clientY: 156 });
@@ -257,8 +282,9 @@ describe('Timeline date-lane one-line contract', () => {
     expect(visible[0]?.textContent).toContain('Attiva');
     expect(visible[1]?.textContent).toContain('In pausa');
     fireEvent.click(screen.getByRole('button', { name: 'Mostra altri 1' }));
-    expect(document.querySelector('.timeline-all-day-lane__overflow')?.textContent)
-      .toContain('Riunione annuale');
+    expect(
+      document.querySelector('.timeline-all-day-lane__overflow')?.textContent,
+    ).toContain('Riunione annuale');
   });
 
   it('preserves exactly two main live controls without showing the timer', () => {
@@ -291,13 +317,17 @@ describe('Timeline date-lane one-line contract', () => {
     expect(controls.getAttribute('data-activity-ref')).toBe('activity-a');
     const row = controls.closest('.timeline-all-day-item-row');
     expect(row).toBeTruthy();
-    expect(row?.contains(document.querySelector('.timeline-all-day-item'))).toBe(true);
+    expect(
+      row?.contains(document.querySelector('.timeline-all-day-item')),
+    ).toBe(true);
     expect(row?.querySelectorAll('button')).toHaveLength(3); // detail + two main controls
     fireEvent.click(screen.getByRole('button', { name: 'Avvia' }));
     expect(openInspector).not.toHaveBeenCalled();
     expect(document.querySelector('.timeline-all-day-lane__more')).toBeNull();
     const lane = document.querySelector('.timeline-all-day-lane');
     expect(lane?.textContent).not.toContain('00:02');
-    expect(lane?.querySelector('.timeline-all-day-item__session-state')).toBeNull();
+    expect(
+      lane?.querySelector('.timeline-all-day-item__session-state'),
+    ).toBeNull();
   });
 });

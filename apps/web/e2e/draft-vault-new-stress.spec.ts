@@ -4,7 +4,6 @@
  * data loss and rollback are tested by draft-vault-real-lifecycle.spec.ts
  * and the PostgreSQL integration gate.
  */
-import { randomUUID } from 'node:crypto';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -38,38 +37,44 @@ function draftRow(index: number, title: string, kind: Kind): DraftRow {
   });
   const fields =
     kind === 'event'
-      ? { ...base, event: {
-          ...base.event,
-          agendaParts: [`Agenda ${index} / 1`, `Agenda ${index} / 2`],
-        } }
+      ? {
+          ...base,
+          event: {
+            ...base.event,
+            agendaParts: [`Agenda ${index} / 1`, `Agenda ${index} / 2`],
+          },
+        }
       : base;
   const advancedBase = createTemporalCreateU2AuthoringDraft(fields);
   const advanced = {
     ...advancedBase,
     itemColorCode: index % 2 ? '#8E24AA' : '#4285F4',
-    objectives: [{
-      id: `goal-${index}`,
-      label: `Obiettivo ${index}`,
-      resultKind: 'boolean',
-      comparatorCode: null,
-      targetValue: '',
-      targetMin: '',
-      targetMax: '',
-      unitCode: '',
-      verificationMode: 'none',
-    }],
+    objectives: [
+      {
+        id: `goal-${index}`,
+        label: `Obiettivo ${index}`,
+        resultKind: 'boolean',
+        comparatorCode: null,
+        targetValue: '',
+        targetMin: '',
+        targetMax: '',
+        unitCode: '',
+        verificationMode: 'none',
+      },
+    ],
     activityStructure: {
       ...advancedBase.activityStructure,
-      plannedSlices: kind === 'activity'
-        ? Array.from({ length: 3 }, (_, ordinal) => ({
-            id: `session-${index}-${ordinal}`,
-            title: `Sessione ${index} ${ordinal + 1}`,
-            timeEnabled: false,
-            date: '2026-11-23',
-            startTime: '11:30',
-            endTime: '11:30',
-          }))
-        : [],
+      plannedSlices:
+        kind === 'activity'
+          ? Array.from({ length: 3 }, (_, ordinal) => ({
+              id: `session-${index}-${ordinal}`,
+              title: `Sessione ${index} ${ordinal + 1}`,
+              timeEnabled: false,
+              date: '2026-11-23',
+              startTime: '11:30',
+              endTime: '11:30',
+            }))
+          : [],
     },
   };
   return {
@@ -194,7 +199,11 @@ test('DV-STRESS-08 100 mixed drafts: bounded vertical scroll, fixed search, unti
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const initial = Array.from({ length: 100 }, (_, i) =>
-    draftRow(i, i % 9 === 0 ? '' : `Stress ${i + 1}`, i % 2 ? 'event' : 'activity'),
+    draftRow(
+      i,
+      i % 9 === 0 ? '' : `Stress ${i + 1}`,
+      i % 2 ? 'event' : 'activity',
+    ),
   );
   const { records } = await installVaultApi(page, initial);
   await page.goto('/home');
@@ -222,32 +231,44 @@ test('DV-STRESS-08 100 mixed drafts: bounded vertical scroll, fixed search, unti
     });
   expect(headerLayout.closeTop).toBeLessThan(headerLayout.titleBottom);
   expect(headerLayout.closeLeft).toBeGreaterThan(headerLayout.titleRight);
-  expect(headerLayout.countTop).toBeGreaterThanOrEqual(headerLayout.titleBottom);
+  expect(headerLayout.countTop).toBeGreaterThanOrEqual(
+    headerLayout.titleBottom,
+  );
   expect(headerLayout.dividerWidth).toBe('1px');
   const list = panel.locator('.timeline-planning-tray__body');
   const search = panel.getByRole('searchbox', { name: 'Cerca Bozze' });
   const initialGeometry = await panel.evaluate((node) => {
     const input = node.querySelector<HTMLInputElement>('input[type="search"]')!;
-    const body = node.querySelector<HTMLElement>('.timeline-planning-tray__body')!;
+    const body = node.querySelector<HTMLElement>(
+      '.timeline-planning-tray__body',
+    )!;
     return {
       top: input.getBoundingClientRect().top,
       scrollHeight: body.scrollHeight,
       clientHeight: body.clientHeight,
     };
   });
-  expect(initialGeometry.scrollHeight).toBeGreaterThan(initialGeometry.clientHeight);
+  expect(initialGeometry.scrollHeight).toBeGreaterThan(
+    initialGeometry.clientHeight,
+  );
   const scroll = await list.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
     return element.scrollTop;
   });
   expect(scroll).toBeGreaterThan(0);
-  await expect.poll(() => search.evaluate((element) =>
-    Math.round(element.getBoundingClientRect().top),
-  )).toBe(Math.round(initialGeometry.top));
+  await expect
+    .poll(() =>
+      search.evaluate((element) =>
+        Math.round(element.getBoundingClientRect().top),
+      ),
+    )
+    .toBe(Math.round(initialGeometry.top));
   for (const phrase of ['senza titolo', 'SENZA NOME']) {
     await search.fill(phrase);
     await expect(panel.locator('article')).toHaveCount(12);
-    await expect(panel.locator('article').first()).toContainText('Senza titolo');
+    await expect(panel.locator('article').first()).toContainText(
+      'Senza titolo',
+    );
   }
   await search.fill('Stress 99');
   await expect(panel.locator('article')).toHaveCount(1);
@@ -284,10 +305,14 @@ test('DV-STRESS-09 full Vault: new and duplicated Saves fail safely, one deletio
   const title = 'Compilazione conservata quando archivio pieno';
   const composer = await create(page, title);
   await composer.getByRole('button', { name: 'Salva bozza' }).click();
-  const popup = page.getByRole('alertdialog', { name: 'Spazio Bozze esaurito' });
+  const popup = page.getByRole('alertdialog', {
+    name: 'Spazio Bozze esaurito',
+  });
   await expect(popup).toBeVisible();
   expect(records.size).toBe(100);
-  await expect(composer.getByRole('textbox', { name: 'Titolo' })).toHaveValue(title);
+  await expect(composer.getByRole('textbox', { name: 'Titolo' })).toHaveValue(
+    title,
+  );
   await popup.getByRole('button', { name: 'Chiudi' }).click();
   await expect(popup).toHaveCount(0);
   // Dismissing the quota portal must not be interpreted as clicking outside
@@ -295,9 +320,9 @@ test('DV-STRESS-09 full Vault: new and duplicated Saves fail safely, one deletio
   await expect(
     page.locator('[data-temporal-create="discard-modal"]'),
   ).toHaveCount(0);
-  await expect(
-    composer.getByRole('textbox', { name: 'Titolo' }),
-  ).toHaveValue(title);
+  await expect(composer.getByRole('textbox', { name: 'Titolo' })).toHaveValue(
+    title,
+  );
   const toFree = [...records.keys()][0]!;
   records.delete(toFree);
   await composer.getByRole('button', { name: 'Salva bozza' }).click();
@@ -308,20 +333,29 @@ test('DV-STRESS-09 full Vault: new and duplicated Saves fail safely, one deletio
 
   const panel = await refreshedVault(page);
   await expect(panel).toContainText('100/100');
-  await panel.locator('article').filter({ hasText: title })
-    .getByRole('button', { name: 'Duplica' }).click();
+  await panel
+    .locator('article')
+    .filter({ hasText: title })
+    .getByRole('button', { name: 'Duplica' })
+    .click();
   const duplicated = page.locator('[data-temporal-create="composer"]');
-  await expect(duplicated).toHaveAttribute('data-temporal-create-surface', 'advanced');
-  await duplicated.getByRole('textbox', { name: 'Titolo' })
+  await expect(duplicated).toHaveAttribute(
+    'data-temporal-create-surface',
+    'advanced',
+  );
+  await duplicated
+    .getByRole('textbox', { name: 'Titolo' })
     .fill('Seconda copia al limite');
   await duplicated.getByRole('button', { name: 'Salva bozza' }).click();
   await expect(popup).toBeVisible();
-  await expect(duplicated.getByRole('textbox', { name: 'Titolo' }))
-    .toHaveValue('Seconda copia al limite');
+  await expect(duplicated.getByRole('textbox', { name: 'Titolo' })).toHaveValue(
+    'Seconda copia al limite',
+  );
   expect(records.size).toBe(100);
   expect(records.get(created!.draft_ref)?.title).toBe(title);
-  expect(calls.filter((path) => path.startsWith('PUT ')).length)
-    .toBeGreaterThanOrEqual(3);
+  expect(
+    calls.filter((path) => path.startsWith('PUT ')).length,
+  ).toBeGreaterThanOrEqual(3);
 });
 
 test('DV-STRESS-10 advanced mixed archive: Resume CAS, session/agenda/objectives fidelity, Duplicate and Delete', async ({
@@ -334,39 +368,59 @@ test('DV-STRESS-10 advanced mixed archive: Resume CAS, session/agenda/objectives
   await page.goto('/home');
   let panel = await vault(page);
 
-  const activity = panel.locator('article').filter({ hasText: 'Configurazione 1' });
+  const activity = panel
+    .locator('article')
+    .filter({ hasText: 'Configurazione 1' });
   await activity.getByRole('button', { name: 'Riprendi' }).click();
   let composer = page.locator('[data-temporal-create="composer"]');
-  await expect(composer).toHaveAttribute('data-temporal-create-surface', 'advanced');
-  await expect(composer.locator('[data-create-planned-session]')).toHaveCount(3);
+  await expect(composer).toHaveAttribute(
+    'data-temporal-create-surface',
+    'advanced',
+  );
+  await expect(composer.locator('[data-create-planned-session]')).toHaveCount(
+    3,
+  );
   await expect(composer.locator('[data-create-objective]')).toHaveCount(1);
-  await expect(composer.getByRole('textbox', { name: 'Titolo' }))
-    .toHaveValue('Configurazione 1');
+  await expect(composer.getByRole('textbox', { name: 'Titolo' })).toHaveValue(
+    'Configurazione 1',
+  );
   await composer.getByRole('button', { name: 'Salva bozza' }).click();
   await expect(composer).toHaveCount(0);
   expect(records.get('draft-stress-0')?.revision).toBe(2);
   expect(records.size).toBe(8);
 
   panel = await refreshedVault(page);
-  const event = panel.locator('article').filter({ hasText: 'Configurazione 2' });
+  const event = panel
+    .locator('article')
+    .filter({ hasText: 'Configurazione 2' });
   await event.getByRole('button', { name: 'Duplica' }).click();
   composer = page.locator('[data-temporal-create="composer"]');
-  await expect(composer).toHaveAttribute('data-temporal-create-surface', 'advanced');
-  await expect(composer.locator('[data-temporal-create-agenda-part]')).toHaveCount(2);
+  await expect(composer).toHaveAttribute(
+    'data-temporal-create-surface',
+    'advanced',
+  );
+  await expect(
+    composer.locator('[data-temporal-create-agenda-part]'),
+  ).toHaveCount(2);
   await expect(composer.locator('[data-create-objective]')).toHaveCount(1);
-  await composer.getByRole('textbox', { name: 'Titolo' })
+  await composer
+    .getByRole('textbox', { name: 'Titolo' })
     .fill('Nuovo Event duplicato');
   await composer.getByRole('button', { name: 'Salva bozza' }).click();
   await expect(composer).toHaveCount(0);
   expect(records.size).toBe(9);
   expect(records.get('draft-stress-1')?.title).toBe('Configurazione 2');
-  const copy = [...records.values()].filter((row) => row.title === 'Nuovo Event duplicato');
+  const copy = [...records.values()].filter(
+    (row) => row.title === 'Nuovo Event duplicato',
+  );
   expect(copy).toHaveLength(1);
   expect(copy[0]!.draft_ref).not.toBe('draft-stress-1');
   expect(JSON.stringify(copy[0]!.payload)).toContain('Agenda 1 / 1');
 
   panel = await refreshedVault(page);
-  const row = panel.locator('article').filter({ hasText: 'Nuovo Event duplicato' });
+  const row = panel
+    .locator('article')
+    .filter({ hasText: 'Nuovo Event duplicato' });
   await row.getByRole('button', { name: 'Elimina' }).click();
   await expect(row).toContainText('Eliminare definitivamente questa bozza?');
   await row.getByRole('button', { name: 'Annulla' }).click();
@@ -375,8 +429,9 @@ test('DV-STRESS-10 advanced mixed archive: Resume CAS, session/agenda/objectives
   await row.getByRole('button', { name: 'Conferma eliminazione' }).click();
   await expect(panel.locator('article')).toHaveCount(8);
   expect(records.size).toBe(8);
-  await expect(panel.locator('article').filter({ hasText: 'Configurazione 2' }))
-    .toBeVisible();
+  await expect(
+    panel.locator('article').filter({ hasText: 'Configurazione 2' }),
+  ).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Play' })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Pausa' })).toHaveCount(0);
 });

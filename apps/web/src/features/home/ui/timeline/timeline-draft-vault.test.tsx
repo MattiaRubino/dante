@@ -78,7 +78,9 @@ describe('Timeline Draft Vault', () => {
     expect(trigger.getAttribute('data-timeline-tooltip')).toBe('Bozze');
     expect(await screen.findByText('Allenamento')).toBeTruthy();
     expect(panel.textContent).toContain('10:00–10:30 · 23 nov');
-    expect(panel.querySelector('[data-temporal-kind-marker="activity"]')).toBeTruthy();
+    expect(
+      panel.querySelector('[data-temporal-kind-marker="activity"]'),
+    ).toBeTruthy();
     expect(panel.querySelector('.timeline-event-card__heading')).toBeTruthy();
     expect(panel.querySelector('.timeline-event-card__time')).toBeTruthy();
     expect(panel.textContent).not.toContain('Non attiva');
@@ -138,11 +140,16 @@ describe('Timeline Draft Vault', () => {
     expect(panel.textContent).not.toContain('DANTE · Cassaforte');
     expect(panel.textContent).toContain('Tutto il giorno · 24 nov');
     expect(panel.textContent).toContain('23:30–01:30 · 23 nov–24 nov');
-    expect(panel.querySelector('[data-temporal-kind-marker="event"]')).toBeTruthy();
+    expect(
+      panel.querySelector('[data-temporal-kind-marker="event"]'),
+    ).toBeTruthy();
 
-    fireEvent.change(within(panel).getByRole('searchbox', { name: 'Cerca Bozze' }), {
-      target: { value: 'conf' },
-    });
+    fireEvent.change(
+      within(panel).getByRole('searchbox', { name: 'Cerca Bozze' }),
+      {
+        target: { value: 'conf' },
+      },
+    );
     expect(within(panel).getAllByRole('article')).toHaveLength(1);
     expect(within(panel).queryByText('Allenamento')).toBeNull();
     expect(within(panel).getByText('Conferenza')).toBeTruthy();
@@ -155,7 +162,8 @@ describe('Timeline Draft Vault', () => {
       return {
         ...draft,
         draftRef: `quota-draft-${index}`,
-        subjectKind: index % 2 === 0 ? ('activity' as const) : ('event' as const),
+        subjectKind:
+          index % 2 === 0 ? ('activity' as const) : ('event' as const),
         title,
         payload: {
           ...draft.payload,
@@ -176,20 +184,33 @@ describe('Timeline Draft Vault', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Apri Bozze' }));
     const panel = screen.getByRole('complementary', { name: 'Bozze' });
     expect(within(panel).getAllByRole('article')).toHaveLength(100);
-    expect(within(panel).getByLabelText('100 Bozze su 100 disponibili')).toBeTruthy();
-    const search = within(panel).getByRole('searchbox', { name: 'Cerca Bozze' });
+    expect(
+      within(panel).getByLabelText('100 Bozze su 100 disponibili'),
+    ).toBeTruthy();
+    const search = within(panel).getByRole('searchbox', {
+      name: 'Cerca Bozze',
+    });
     fireEvent.change(search, { target: { value: 'SENZA NOME' } });
     expect(within(panel).getAllByRole('article')).toHaveLength(20);
     fireEvent.change(search, { target: { value: 'senza titolo' } });
     expect(within(panel).getAllByRole('article')).toHaveLength(20);
     fireEvent.change(search, { target: { value: 'Bozza 100' } });
     expect(within(panel).getAllByRole('article')).toHaveLength(1);
-    fireEvent.click(within(panel).getByRole('button', { name: 'Chiudi Bozze' }));
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Chiudi Bozze' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Apri Bozze' }));
-    expect(within(screen.getByRole('complementary', { name: 'Bozze' }))
-      .getByRole('searchbox', { name: 'Cerca Bozze' })).toHaveProperty('value', '');
-    expect(within(screen.getByRole('complementary', { name: 'Bozze' }))
-      .getAllByRole('article')).toHaveLength(100);
+    expect(
+      within(screen.getByRole('complementary', { name: 'Bozze' })).getByRole(
+        'searchbox',
+        { name: 'Cerca Bozze' },
+      ),
+    ).toHaveProperty('value', '');
+    expect(
+      within(screen.getByRole('complementary', { name: 'Bozze' })).getAllByRole(
+        'article',
+      ),
+    ).toHaveLength(100);
   });
 
   it('requires confirmation before deleting the inert vault row', async () => {

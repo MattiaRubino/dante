@@ -2813,9 +2813,10 @@
       "suite": "backend-unit",
       "contract_id": "T05",
       "candidate_behavior": "Bounded recurring calendar cadence reconciliation",
-      "purpose": "Verify retained, superseded and new coordinates while preserving recorded and locally edited occurrences, and confirm blank planned Session names are normalized in recurring source and revision requests.",
-      "invariant": "A following-series plan never replaces a protected identity or accepts an incomplete or ambiguous materialized inventory; an unnamed planned Schedule receives a persisted ordinal label without changing explicit names.",
-      "status": "QUALIFIED"
+      "purpose": "Verify retained, superseded and new coordinates while preserving recorded and locally edited occurrences, and confirm blank planned Session names are normalized in recurring source and revision requests. Check nested Session names in the recurring template.",
+      "invariant": "A following-series plan never replaces a protected identity or accepts an incomplete or ambiguous materialized inventory; an unnamed planned Schedule receives a persisted ordinal label without changing explicit names. Normalization preserves the complete original template and names parent and child slices independently.",
+      "status": "QUALIFIED",
+      "audit_note": "2026-12-14 Normal gate repair. Revised cases NOT_RUN on this revision."
     },
     {
       "path": "apps/backend/tests/unit/temporal/test_unstarted_session_review.py",
@@ -3820,10 +3821,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "timeline schedule revision",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify the typed Activity replan call and its undo.",
+      "invariant": "The first move sends exactly the four replan arguments. Undo uses the saved placement state.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Normal gate repair. Revised cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/timeline-placement-actions.test.tsx",
@@ -3860,10 +3861,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "timeline surface",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Add two independent comparison rulers from the timezone selector.",
+      "invariant": "Operational cards and Life Area controls remain usable with both rulers present.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Normal gate repair. Revised cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/timeline-viewport-runtime.test.ts",
@@ -4140,10 +4141,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "temporal create entry authoring",
-      "purpose": "Load existing objectives without exposing the retired prompt.",
-      "invariant": "Manual result types remain independent of Sessions.",
+      "purpose": "Load existing objectives without exposing the retired prompt. Exercise the Session cap and disable an open reminder.",
+      "invariant": "Manual result types remain independent of Sessions. All 100 additions use the real control. Removal restores it at 99 and adding again hides it. Re-enabling a reminder does not reopen a stale popup.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Normal gate repair. Revised cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal-create/ui/temporal-create-entry-draft-safety.test.tsx",
@@ -5980,10 +5981,10 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "Vault move confirmation and registered-fact impact.",
-      "purpose": "Vault move confirmation and registered-fact impact.",
-      "invariant": "Verify the confirmation requires review when moving loses registrations.",
+      "purpose": "Vault move confirmation and registered-fact impact. Reach Vault capacity during a pending loss confirmation.",
+      "invariant": "Verify the confirmation requires review when moving loses registrations. After capacity becomes available the user must explicitly review loss again.",
       "status": "QUALIFIED",
-      "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending."
+      "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending. 2026-12-14 Normal gate repair. Revised cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal-create/application/remote-draft-vault-capacity.test.ts",

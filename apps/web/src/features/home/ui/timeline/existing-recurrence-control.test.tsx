@@ -41,7 +41,9 @@ describe('Dopo X creation control', () => {
         target: { value: 'daily' },
       });
       fireEvent.click(screen.getByRole('radio', { name: 'Dopo' }));
-      const count = screen.getByRole('spinbutton', { name: 'Numero di occorrenze' });
+      const count = screen.getByRole('spinbutton', {
+        name: 'Numero di occorrenze',
+      });
       fireEvent.change(count, { target: { value: '9999' } });
       expect((count as HTMLInputElement).value).toBe('730');
       expect(ref.current?.getRule()).toMatchObject({

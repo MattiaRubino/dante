@@ -86,6 +86,8 @@ exclude = [
     "migrations/versions/20260909_20_b02_schedule_establish.py",
     "migrations/versions/20260913_22_b02_schedule_revision.py",
     "migrations/versions/20260928_87_b13_a_plan_work_structure.py",
+    "migrations/versions/20261118_187_named_zone_end_timezone.py",
+    "migrations/versions/20261123_189_draft_vault_owner_capacity.py",
 ]
 
 [tool.ruff.lint]

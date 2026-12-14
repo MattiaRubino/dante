@@ -312,7 +312,9 @@ function TimelineEventAgendaEditorInstance({
                     </>
                   ) : null}
                   {readOnly ? (
-                    <span className="timeline-event-agenda__value" title={part}>{part}</span>
+                    <span className="timeline-event-agenda__value" title={part}>
+                      {part}
+                    </span>
                   ) : editing ? (
                     <input
                       value={editingValue}
@@ -354,10 +356,7 @@ function TimelineEventAgendaEditorInstance({
                         <>
                           <button
                             type="button"
-                            disabled={
-                              busy ||
-                              normalizedEditingValue === part
-                            }
+                            disabled={busy || normalizedEditingValue === part}
                             onClick={saveEditedPart}
                           >
                             {t(

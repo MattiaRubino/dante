@@ -60,9 +60,8 @@ export function TemporalReminderControl({
     : [value, ...TEMPORAL_CREATE_REMINDER_OPTIONS];
   const selectedIndex = options.indexOf(value);
 
-  useEffect(() => {
-    if (disabled) setOpen(false);
-  }, [disabled]);
+  // A disabled control must not reopen an old popup when timed input returns.
+  if (disabled && open) setOpen(false);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -185,7 +184,10 @@ export function TemporalReminderControl({
         <span>
           {disabled ? 'Ricorda · Non disponibile' : reminderLabel(value)}
         </span>
-        <span className="temporal-create-quick-reminder__chevron" aria-hidden="true">
+        <span
+          className="temporal-create-quick-reminder__chevron"
+          aria-hidden="true"
+        >
           ⌄
         </span>
       </button>

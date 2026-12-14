@@ -501,7 +501,7 @@ export function TimelineSurface({
   // Confirmed hard moves must not briefly resurrect from an older Timeline
   // window or lose their Life Area colour before being removed.
   const movedVaultSubjectsRef = useRef<Set<string>>(new Set());
-  const inspectorAppearance = useMemo(() => {
+  const projection = useMemo(() => {
     if (!detailState) return undefined;
     const liveEvent = findTimelineEvent(state, detailState.event.id)?.event;
     const allDayItem = liveEvent
@@ -522,48 +522,32 @@ export function TimelineSurface({
         })()
       : (liveEvent ?? detailState.event);
     const appearance = inspectorAppearanceForEvent(currentEvent, state.groups);
-    // An Activity profile save can precede the refreshed all-day projection.
+    return {
+      appearance,
+      color:
+        liveEvent?.appearanceColorCode ??
+        allDayItem?.appearanceColorCode ??
+        null,
+    };
+  }, [detailState, state]);
+  // Use the acknowledged color only while the matching projection is catching up.
+  // Once matched, discard it so another area change cannot restore a stale color.
+  let inspectorAppearance = projection?.appearance;
+  if (projection && detailState?.savedAppearanceColorCode !== undefined) {
     if (
-      appearance.groupLabel === 'Senza Area' &&
-      detailState.savedAppearanceColorCode !== undefined
+      projection.appearance.groupLabel === 'Senza Area' &&
+      projection.color !== detailState.savedAppearanceColorCode
     ) {
-      return {
-        ...appearance,
+      inspectorAppearance = {
+        ...projection.appearance,
         accentColorCode: detailState.savedAppearanceColorCode,
       };
-    }
-    return appearance;
-  }, [detailState, state.allDayItems, state.eventsByDate, state.groups]);
-  useEffect(() => {
-    if (!detailState || detailState.savedAppearanceColorCode === undefined) {
-      return;
-    }
-    const liveEvent = findTimelineEvent(state, detailState.event.id)?.event;
-    const allDayItem = state.allDayItems.find(
-      (item) => item.id === detailState.event.id,
-    );
-    const projectedColor =
-      liveEvent?.appearanceColorCode ?? allDayItem?.appearanceColorCode ?? null;
-    if (
-      inspectorAppearance?.groupLabel === 'Senza Area' &&
-      projectedColor !== detailState.savedAppearanceColorCode
-    ) {
-      return;
-    }
-    setDetailState((current) => {
-      if (
-        !current ||
-        current.event.id !== detailState.event.id ||
-        current.savedAppearanceColorCode !==
-          detailState.savedAppearanceColorCode
-      ) {
-        return current;
-      }
-      const { savedAppearanceColorCode: _matched, ...fresh } = current;
+    } else {
+      const { savedAppearanceColorCode: _matched, ...fresh } = detailState;
       void _matched;
-      return fresh;
-    });
-  }, [detailState, inspectorAppearance, state.allDayItems, state.eventsByDate]);
+      setDetailState(fresh);
+    }
+  }
   const [nowNeeded, setNowNeeded] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
@@ -588,10 +572,10 @@ export function TimelineSurface({
   } | null>(null);
   const suppressExpansionClickRef = useRef(false);
   const renderedDaysRef = useRef<readonly TimelineRenderedDay[]>([]);
-  const cardContentHeightsRef = useRef<ReadonlyMap<string, number>>(new Map());
   const [cardContentHeights, setCardContentHeights] = useState<
     ReadonlyMap<string, number>
-  >(cardContentHeightsRef.current);
+  >(() => new Map());
+  const cardContentHeightsRef = useRef(cardContentHeights);
   const dragActiveRef = useRef(false);
   const [dragSnapshot, setDragSnapshot] = useState<{
     days: readonly TimelineRenderedDay[];

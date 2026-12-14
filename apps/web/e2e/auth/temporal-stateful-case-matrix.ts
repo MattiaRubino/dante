@@ -17,15 +17,17 @@ type Base = Readonly<{
   area: AreaMode;
   goalKinds: readonly GoalKind[];
 }>;
-export type EventCase = Base & Readonly<{
-  kind: 'event';
-  agendaCount: number;
-}>;
-export type ActivityCase = Base & Readonly<{
-  kind: 'activity';
-  intervalCount: number;
-  plannedSessionCount: number;
-}>;
+export type EventCase = Base &
+  Readonly<{
+    kind: 'event';
+    agendaCount: number;
+  }>;
+export type ActivityCase = Base &
+  Readonly<{
+    kind: 'activity';
+    intervalCount: number;
+    plannedSessionCount: number;
+  }>;
 export type PersonaCase = EventCase | ActivityCase;
 export type RecurrenceCase = Readonly<{
   cadence: Exclude<Cadence, 'none'>;
@@ -35,7 +37,10 @@ export type RecurrenceCase = Readonly<{
 }>;
 
 const goalOrder: readonly GoalKind[] = [
-  'boolean', 'quantity', 'range', 'qualitative',
+  'boolean',
+  'quantity',
+  'range',
+  'qualitative',
 ];
 
 function goals(count: number, offset: number): readonly GoalKind[] {
@@ -96,31 +101,63 @@ const activityRows: readonly Readonly<
 ];
 
 export const EVENT_CASES: readonly EventCase[] = Object.freeze(
-  eventRows.map(([agendaCount, count, area, allDay, description,
-                  placementProtected], index) => Object.freeze({
-    id: 'E' + String(index + 1).padStart(2, '0'),
-    kind: 'event' as const,
-    allDay, description, placementProtected, area, agendaCount,
-    goalKinds: goals(count, index),
-  })),
+  eventRows.map(
+    (
+      [agendaCount, count, area, allDay, description, placementProtected],
+      index,
+    ) =>
+      Object.freeze({
+        id: 'E' + String(index + 1).padStart(2, '0'),
+        kind: 'event' as const,
+        allDay,
+        description,
+        placementProtected,
+        area,
+        agendaCount,
+        goalKinds: goals(count, index),
+      }),
+  ),
 );
 
 export const ACTIVITY_CASES: readonly ActivityCase[] = Object.freeze(
-  activityRows.map(([intervalCount, plannedSessionCount, count, area,
-                     allDay, description, placementProtected], index) => Object.freeze({
-    id: 'A' + String(index + 1).padStart(2, '0'),
-    kind: 'activity' as const,
-    allDay, description, placementProtected, area, intervalCount,
-    plannedSessionCount, goalKinds: goals(count, index + 1),
-  })),
+  activityRows.map(
+    (
+      [
+        intervalCount,
+        plannedSessionCount,
+        count,
+        area,
+        allDay,
+        description,
+        placementProtected,
+      ],
+      index,
+    ) =>
+      Object.freeze({
+        id: 'A' + String(index + 1).padStart(2, '0'),
+        kind: 'activity' as const,
+        allDay,
+        description,
+        placementProtected,
+        area,
+        intervalCount,
+        plannedSessionCount,
+        goalKinds: goals(count, index + 1),
+      }),
+  ),
 );
 
 export const PERSONA_CASES: readonly PersonaCase[] = Object.freeze([
-  ...EVENT_CASES, ...ACTIVITY_CASES,
+  ...EVENT_CASES,
+  ...ACTIVITY_CASES,
 ]);
 
 const frequencies: readonly RecurrenceCase['cadence'][] = [
-  'daily', 'weekly', 'monthly', 'custom', 'yearly',
+  'daily',
+  'weekly',
+  'monthly',
+  'custom',
+  'yearly',
 ];
 
 export function recurrenceFor(persona: PersonaCase): RecurrenceCase {
@@ -153,7 +190,8 @@ export function validatePersonaMatrix(): void {
         throw new Error(row.id + ': invalid agenda count');
       }
     } else if (
-      row.plannedSessionCount < 1 || row.plannedSessionCount > 10 ||
+      row.plannedSessionCount < 1 ||
+      row.plannedSessionCount > 10 ||
       (row.allDay && row.intervalCount !== 0) ||
       (!row.allDay && row.intervalCount < 1)
     ) {

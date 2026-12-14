@@ -292,8 +292,7 @@ def _placement_payload(placement: SchedulePlacement) -> dict[str, str]:
             "starts_local_at": placement.starts_local_at.isoformat(timespec="microseconds"),
             "ends_local_at": placement.ends_local_at.isoformat(timespec="microseconds"),
             "zone_id": placement.zone_id,
-            **({"end_zone_id": placement.end_zone_id}
-               if placement.end_zone_id is not None else {}),
+            **({"end_zone_id": placement.end_zone_id} if placement.end_zone_id is not None else {}),
             "resolved_start_at": resolved_start_at.isoformat(timespec="microseconds"),
             "resolved_end_at": resolved_end_at.isoformat(timespec="microseconds"),
         }

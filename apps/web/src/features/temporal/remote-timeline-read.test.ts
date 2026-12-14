@@ -580,18 +580,24 @@ describe('remote temporal Timeline data source', () => {
   it('preserves the two original IANA boundaries while honoring the viewing zone projection', async () => {
     const source = createRemoteTemporalTimelineDataSource(
       vi.fn<typeof globalThis.fetch>(() =>
-        Promise.resolve(jsonResponse(populated([{
-          ...BASE_ITEM,
-          temporal_form: 'named_zone_local',
-          starts_local_at: '2026-11-18T10:00:00',
-          ends_local_at: '2026-11-18T08:00:00',
-          zone_id: 'Europe/Rome',
-          end_zone_id: 'America/New_York',
-          resolved_start_at: '2026-11-18T09:00:00Z',
-          resolved_end_at: '2026-11-18T13:00:00Z',
-          display_starts_local_at: '2026-11-18T10:00:00',
-          display_ends_local_at: '2026-11-18T14:00:00',
-        }]))),
+        Promise.resolve(
+          jsonResponse(
+            populated([
+              {
+                ...BASE_ITEM,
+                temporal_form: 'named_zone_local',
+                starts_local_at: '2026-11-18T10:00:00',
+                ends_local_at: '2026-11-18T08:00:00',
+                zone_id: 'Europe/Rome',
+                end_zone_id: 'America/New_York',
+                resolved_start_at: '2026-11-18T09:00:00Z',
+                resolved_end_at: '2026-11-18T13:00:00Z',
+                display_starts_local_at: '2026-11-18T10:00:00',
+                display_ends_local_at: '2026-11-18T14:00:00',
+              },
+            ]),
+          ),
+        ),
       ),
       () => 'Europe/Rome',
     );
@@ -608,31 +614,40 @@ describe('remote temporal Timeline data source', () => {
     expect(item.resolvedEndAt.toString()).toBe('2026-11-18T13:00:00Z');
   });
 
-
-
   it('sends a viewing zone only to the Timeline GET, not to the account timezone header', async () => {
     const fetchFn = vi.fn<typeof globalThis.fetch>((input, init) => {
       expect(input).toBe(
         '/api/v1/temporal/timeline/window?start_date=2026-09-07&end_date_exclusive=2026-09-14&view_zone_id=Asia%2FTokyo',
       );
-      expect(new Headers(init?.headers).get('X-Dante-Time-Zone')).toBe('Europe/Rome');
-      return Promise.resolve(jsonResponse({
-        kind: 'empty',
-        start_date: WINDOW_REQUEST.startDate,
-        end_date_exclusive: WINDOW_REQUEST.endDateExclusive,
-        effective_zone_id: 'Asia/Tokyo',
-      }));
+      expect(new Headers(init?.headers).get('X-Dante-Time-Zone')).toBe(
+        'Europe/Rome',
+      );
+      return Promise.resolve(
+        jsonResponse({
+          kind: 'empty',
+          start_date: WINDOW_REQUEST.startDate,
+          end_date_exclusive: WINDOW_REQUEST.endDateExclusive,
+          effective_zone_id: 'Asia/Tokyo',
+        }),
+      );
     });
-    const source = createRemoteTemporalTimelineDataSource(fetchFn, () => 'Europe/Rome');
-    await expect(source.loadWindow({
-      ...WINDOW_REQUEST,
-      viewZoneId: 'Asia/Tokyo',
-    })).resolves.toMatchObject({ effectiveZoneId: 'Asia/Tokyo' });
+    const source = createRemoteTemporalTimelineDataSource(
+      fetchFn,
+      () => 'Europe/Rome',
+    );
+    await expect(
+      source.loadWindow({
+        ...WINDOW_REQUEST,
+        viewZoneId: 'Asia/Tokyo',
+      }),
+    ).resolves.toMatchObject({ effectiveZoneId: 'Asia/Tokyo' });
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    await expect(source.loadWindow({
-      ...WINDOW_REQUEST,
-      viewZoneId: '+09:00',
-    })).rejects.toBeTruthy();
+    await expect(
+      source.loadWindow({
+        ...WINDOW_REQUEST,
+        viewZoneId: '+09:00',
+      }),
+    ).rejects.toBeTruthy();
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });

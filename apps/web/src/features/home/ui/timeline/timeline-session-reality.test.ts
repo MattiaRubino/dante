@@ -903,13 +903,23 @@ describe('one-card Activity actual Session projection', () => {
     const clockAt = Date.parse('2026-10-10T09:30:00Z');
     const [rome] = applyTimelineSessionReality(
       [day(activity('same-activity', 11 * 60, 11 * 60 + 30))],
-      [visual], 'Europe/Rome', '2026-10-10T09:30:00Z',
-      clockAt, groups, zoom, expanded,
+      [visual],
+      'Europe/Rome',
+      '2026-10-10T09:30:00Z',
+      clockAt,
+      groups,
+      zoom,
+      expanded,
     );
     const [tokyo] = applyTimelineSessionReality(
       [day(activity('same-activity', 18 * 60, 18 * 60 + 30))],
-      [visual], 'Asia/Tokyo', '2026-10-10T09:30:00Z',
-      clockAt, groups, zoom, expanded,
+      [visual],
+      'Asia/Tokyo',
+      '2026-10-10T09:30:00Z',
+      clockAt,
+      groups,
+      zoom,
+      expanded,
     );
     const first = rome?.layouts[0]?.sessionReality;
     const second = tokyo?.layouts[0]?.sessionReality;

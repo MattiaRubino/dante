@@ -4,11 +4,24 @@ import { createPortal } from 'react-dom';
 import './temporal-time-zone-dialog.css';
 
 const FALLBACK_TIME_ZONES = Object.freeze([
-  'Europe/Rome', 'Europe/London', 'Europe/Paris', 'Europe/Berlin',
-  'Europe/Madrid', 'Europe/Athens', 'America/New_York', 'America/Chicago',
-  'America/Denver', 'America/Los_Angeles', 'America/Sao_Paulo',
-  'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo',
-  'Australia/Sydney', 'Pacific/Auckland', 'UTC',
+  'Europe/Rome',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Europe/Madrid',
+  'Europe/Athens',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Sao_Paulo',
+  'Asia/Dubai',
+  'Asia/Kolkata',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+  'Pacific/Auckland',
+  'UTC',
 ]);
 
 function supportedTimeZones(): readonly string[] {
@@ -19,8 +32,9 @@ function supportedTimeZones(): readonly string[] {
     const available = intl.supportedValuesOf?.('timeZone') ?? [];
     if (available.length) {
       return Object.freeze(
-        Array.from(new Set(['UTC', ...FALLBACK_TIME_ZONES, ...available]))
-          .sort((a, b) => a.localeCompare(b)),
+        Array.from(new Set(['UTC', ...FALLBACK_TIME_ZONES, ...available])).sort(
+          (a, b) => a.localeCompare(b),
+        ),
       );
     }
   } catch {
@@ -59,8 +73,12 @@ export function timeZoneGmtOffset(zoneId: string, day: string): string {
     }
     const match = /^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(raw);
     if (match) {
-      const formatted = 'GMT' + match[1] + String(match[2]).padStart(2, '0') +
-        ':' + (match[3] ?? '00');
+      const formatted =
+        'GMT' +
+        match[1] +
+        String(match[2]).padStart(2, '0') +
+        ':' +
+        (match[3] ?? '00');
       offsetCache.set(key, formatted);
       return formatted;
     }
@@ -80,13 +98,21 @@ function placeDialog(anchor: DOMRect): DialogPlacement {
   const gutter = 14;
   const width = Math.min(440, Math.max(0, window.innerWidth - gutter * 2));
   const left = Math.max(
-    gutter, Math.min(anchor.right - width, window.innerWidth - width - gutter),
+    gutter,
+    Math.min(anchor.right - width, window.innerWidth - width - gutter),
   );
   const available = window.innerHeight - gutter * 2;
   const desired = Math.min(490, available);
-  const top = anchor.bottom + 8 + desired <= window.innerHeight - gutter
-    ? anchor.bottom + 8
-    : Math.max(gutter, Math.min(anchor.top - desired - 8, window.innerHeight - desired - gutter));
+  const top =
+    anchor.bottom + 8 + desired <= window.innerHeight - gutter
+      ? anchor.bottom + 8
+      : Math.max(
+          gutter,
+          Math.min(
+            anchor.top - desired - 8,
+            window.innerHeight - desired - gutter,
+          ),
+        );
   return { top, left, width };
 }
 
@@ -99,12 +125,26 @@ function GlobeIcon() {
       aria-hidden="true"
       focusable="false"
     >
-      <circle className="temporal-create-timezone-globe__sphere" cx="12" cy="12" r="9" />
-      <path className="temporal-create-timezone-globe__grid"
-        d="M3 12h18M12 3c-2.7 2.5-4 5.5-4 9s1.3 6.5 4 9M12 3c2.7 2.5 4 5.5 4 9s-1.3 6.5-4 9" />
-      <path className="temporal-create-timezone-globe__grid"
-        d="M5.6 6.7c3.7 1.7 9.1 1.7 12.8 0M5.6 17.3c3.7-1.7 9.1-1.7 12.8 0" />
-      <circle className="temporal-create-timezone-globe__accent" cx="17.4" cy="7.2" r="1.7" />
+      <circle
+        className="temporal-create-timezone-globe__sphere"
+        cx="12"
+        cy="12"
+        r="9"
+      />
+      <path
+        className="temporal-create-timezone-globe__grid"
+        d="M3 12h18M12 3c-2.7 2.5-4 5.5-4 9s1.3 6.5 4 9M12 3c2.7 2.5 4 5.5 4 9s-1.3 6.5-4 9"
+      />
+      <path
+        className="temporal-create-timezone-globe__grid"
+        d="M5.6 6.7c3.7 1.7 9.1 1.7 12.8 0M5.6 17.3c3.7-1.7 9.1-1.7 12.8 0"
+      />
+      <circle
+        className="temporal-create-timezone-globe__accent"
+        cx="17.4"
+        cy="7.2"
+        r="1.7"
+      />
     </svg>
   );
 }
@@ -123,8 +163,16 @@ type ZonePickerProps = Readonly<{
 }>;
 
 function ZonePicker({
-  label, zone, date, onChange, italian, expanded, onExpand,
-  allowLocal = false, floating = false, onChooseLocal,
+  label,
+  zone,
+  date,
+  onChange,
+  italian,
+  expanded,
+  onExpand,
+  allowLocal = false,
+  floating = false,
+  onChooseLocal,
 }: ZonePickerProps) {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -132,17 +180,21 @@ function ZonePicker({
     (entry: string) => timeZoneGmtOffset(entry, date),
     [date],
   );
-  const showLocal = allowLocal &&
-    (!query.trim() || (italian ? 'ora locale' : 'local time')
-      .includes(query.trim().toLocaleLowerCase()));
+  const showLocal =
+    allowLocal &&
+    (!query.trim() ||
+      (italian ? 'ora locale' : 'local time').includes(
+        query.trim().toLocaleLowerCase(),
+      ));
   const zones = useMemo(() => {
     if (!expanded) return [];
     const search = query.trim().toLocaleLowerCase();
-    const filtered = TIME_ZONES.filter((entry) =>
-      !search ||
-      entry.toLocaleLowerCase().includes(search) ||
-      entry.replaceAll('_', ' ').toLocaleLowerCase().includes(search) ||
-      offset(entry).toLocaleLowerCase().includes(search),
+    const filtered = TIME_ZONES.filter(
+      (entry) =>
+        !search ||
+        entry.toLocaleLowerCase().includes(search) ||
+        entry.replaceAll('_', ' ').toLocaleLowerCase().includes(search) ||
+        offset(entry).toLocaleLowerCase().includes(search),
     );
     return filtered;
   }, [expanded, query, offset]);
@@ -173,11 +225,17 @@ function ZonePicker({
             type="search"
             className="temporal-create-timezone-search"
             aria-label={italian ? 'Cerca fuso orario' : 'Search time zone'}
-            placeholder={italian ? 'Cerca fuso orario o GMT' : 'Search time zone or GMT'}
+            placeholder={
+              italian ? 'Cerca fuso orario o GMT' : 'Search time zone or GMT'
+            }
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
-          <div className="temporal-create-timezone-list" role="listbox" aria-label={label}>
+          <div
+            className="temporal-create-timezone-list"
+            role="listbox"
+            aria-label={label}
+          >
             {showLocal ? (
               <button
                 type="button"
@@ -210,7 +268,9 @@ function ZonePicker({
                   onExpand();
                 }}
               >
-                <span className="temporal-zone-dialog__offset">{'(' + offset(entry) + ')'}</span>
+                <span className="temporal-zone-dialog__offset">
+                  {'(' + offset(entry) + ')'}
+                </span>
                 <span>{entry.replaceAll('_', ' ')}</span>
               </button>
             ))}
@@ -262,18 +322,24 @@ export function TemporalTimeZoneControl({
   const [draftEnd, setDraftEnd] = useState(localTimeZone());
   const [distinct, setDistinct] = useState(false);
   const [draftFloating, setDraftFloating] = useState(false);
-  const [expanded, setExpanded] = useState<'single' | 'start' | 'end' | null>(null);
+  const [expanded, setExpanded] = useState<'single' | 'start' | 'end' | null>(
+    null,
+  );
   const local = localTimeZone();
   const activeDate = date ?? new Date().toISOString().slice(0, 10);
   const isDistinct = !!endZoneId && !!zoneId && endZoneId !== zoneId;
-  const mainLabel = displayLabel ??
+  const mainLabel =
+    displayLabel ??
     (isDistinct ? (italian ? 'Personalizzato' : 'Custom') : (zoneId ?? local));
   const updatePosition = useCallback(() => {
     if (!rootRef.current) return;
     const next = placeDialog(rootRef.current.getBoundingClientRect());
     setPosition((old) =>
-      old?.top === next.top && old.left === next.left && old.width === next.width
-        ? old : next,
+      old?.top === next.top &&
+      old.left === next.left &&
+      old.width === next.width
+        ? old
+        : next,
     );
   }, []);
   const openDialog = () => {
@@ -291,8 +357,8 @@ export function TemporalTimeZoneControl({
     setOpen(true);
   };
   const apply = () => {
-    const start = !distinct && draftFloating && allowFloating
-      ? null : draftStart;
+    const start =
+      !distinct && draftFloating && allowFloating ? null : draftStart;
     const end = distinct && draftEnd !== draftStart ? draftEnd : null;
     if (onZonesChange) onZonesChange(start, end);
     else onChange(start);
@@ -306,7 +372,8 @@ export function TemporalTimeZoneControl({
         event.target instanceof Node &&
         !rootRef.current?.contains(event.target) &&
         !panelRef.current?.contains(event.target)
-      ) setOpen(false);
+      )
+        setOpen(false);
     };
     const reposition = () => updatePosition();
     document.addEventListener('pointerdown', dismiss, true);
@@ -362,7 +429,9 @@ export function TemporalTimeZoneControl({
             date={activeDate}
             italian={italian}
             expanded={expanded === 'start'}
-            onExpand={() => setExpanded((current) => current === 'start' ? null : 'start')}
+            onExpand={() =>
+              setExpanded((current) => (current === 'start' ? null : 'start'))
+            }
             onChange={(zone) => {
               setDraftStart(zone);
               setDraftFloating(false);
@@ -374,7 +443,9 @@ export function TemporalTimeZoneControl({
             date={activeDate}
             italian={italian}
             expanded={expanded === 'end'}
-            onExpand={() => setExpanded((current) => current === 'end' ? null : 'end')}
+            onExpand={() =>
+              setExpanded((current) => (current === 'end' ? null : 'end'))
+            }
             onChange={setDraftEnd}
           />
         </>
@@ -385,7 +456,9 @@ export function TemporalTimeZoneControl({
           date={activeDate}
           italian={italian}
           expanded={expanded === 'single'}
-          onExpand={() => setExpanded((current) => current === 'single' ? null : 'single')}
+          onExpand={() =>
+            setExpanded((current) => (current === 'single' ? null : 'single'))
+          }
           onChange={(zone) => {
             setDraftStart(zone);
             setDraftFloating(false);
@@ -410,11 +483,17 @@ export function TemporalTimeZoneControl({
   ) : null;
 
   return (
-    <div ref={rootRef} className="temporal-create-timezone-control" data-create-path="timeZoneId"
-      title={disabled ? disabledReason : undefined}>
+    <div
+      ref={rootRef}
+      className="temporal-create-timezone-control"
+      data-create-path="timeZoneId"
+      title={disabled ? disabledReason : undefined}
+    >
       <button
         type="button"
-        className={'temporal-create-timezone-trigger' + (open ? ' is-open' : '')}
+        className={
+          'temporal-create-timezone-trigger' + (open ? ' is-open' : '')
+        }
         disabled={disabled}
         aria-expanded={open}
         aria-label={(italian ? 'Fuso orario: ' : 'Time zone: ') + mainLabel}
@@ -427,7 +506,8 @@ export function TemporalTimeZoneControl({
         </span>
       </button>
       {panel && typeof document !== 'undefined'
-        ? createPortal(panel, document.body) : panel}
+        ? createPortal(panel, document.body)
+        : panel}
     </div>
   );
 }

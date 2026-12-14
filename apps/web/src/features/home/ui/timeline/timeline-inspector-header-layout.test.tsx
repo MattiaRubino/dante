@@ -96,10 +96,7 @@ vi.mock('./timeline-event-agenda-editor', () => ({
       <section className="timeline-event-agenda" aria-label="Scaletta" />
       {afterAgenda}
       {descriptionTarget
-        ? createPortal(
-            <section aria-label="Descrizione" />,
-            descriptionTarget,
-          )
+        ? createPortal(<section aria-label="Descrizione" />, descriptionTarget)
         : null}
     </>
   ),
@@ -138,25 +135,32 @@ describe('Activity/Event Inspector main Session header', () => {
       main.multipleIntervals = multipleIntervals;
       renderActivityInspector();
       const dialog = screen.getByRole('dialog');
-      expect(dialog.querySelector('.timeline-event-modal__title [data-temporal-kind-marker="activity"] path')).toBeTruthy();
-      const titleRow = dialog.querySelector(
-        '.timeline-event-modal__title-row',
-      );
+      expect(
+        dialog.querySelector(
+          '.timeline-event-modal__title [data-temporal-kind-marker="activity"] path',
+        ),
+      ).toBeTruthy();
+      const titleRow = dialog.querySelector('.timeline-event-modal__title-row');
       const scheduleRow = dialog.querySelector(
         '.timeline-event-modal__schedule-row',
       );
       const mainSession = screen.getByTestId('main-session');
       expect(titleRow?.contains(mainSession)).toBe(true);
       expect(scheduleRow?.contains(mainSession)).toBe(false);
-      expect(dialog.querySelectorAll('[data-testid="main-session"]')).toHaveLength(1);
+      expect(
+        dialog.querySelectorAll('[data-testid="main-session"]'),
+      ).toHaveLength(1);
       expect(titleRow?.querySelectorAll('button')).toHaveLength(2);
       expect(titleRow?.textContent).toContain('In corso 00:00:02');
       expect(
         (titleRow!.compareDocumentPosition(scheduleRow!) &
-          Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
       ).toBe(true);
       if (multipleIntervals) {
-        expect(scheduleRow?.querySelectorAll('.timeline-inspector-intervals li')).toHaveLength(2);
+        expect(
+          scheduleRow?.querySelectorAll('.timeline-inspector-intervals li'),
+        ).toHaveLength(2);
         expect(scheduleRow?.textContent).toContain('09:00–09:30');
         expect(scheduleRow?.textContent).toContain('15:00–15:30');
       } else {
@@ -165,7 +169,8 @@ describe('Activity/Event Inspector main Session header', () => {
       const area = screen.getByRole('region', { name: 'Area' });
       expect(
         (scheduleRow!.compareDocumentPosition(area) &
-          Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
       ).toBe(true);
     },
   );
@@ -182,7 +187,8 @@ describe('Activity/Event Inspector main Session header', () => {
     expect(summary?.textContent).toContain('Totale attivo 00:01:44');
     expect(
       (summary!.compareDocumentPosition(intervalList!) &
-        Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+        Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
     ).toBe(true);
   });
 
@@ -202,7 +208,13 @@ describe('Activity/Event Inspector main Session header', () => {
         onClose={() => undefined}
       />,
     );
-    expect(screen.getByRole('dialog').querySelector('.timeline-event-modal__title [data-temporal-kind-marker="event"] circle')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('dialog')
+        .querySelector(
+          '.timeline-event-modal__title [data-temporal-kind-marker="event"] circle',
+        ),
+    ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Riunione' })).toBeTruthy();
     expect(screen.queryByTestId('main-session')).toBeNull();
     expect(screen.getByRole('region', { name: 'Area' })).toBeTruthy();
@@ -215,7 +227,8 @@ describe('Activity/Event Inspector main Session header', () => {
     const description = screen.getByRole('region', { name: 'Descrizione' });
     const slot = description.parentElement;
     expect(
-      schedule.compareDocumentPosition(agenda) & Node.DOCUMENT_POSITION_FOLLOWING,
+      schedule.compareDocumentPosition(agenda) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       agenda.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING,

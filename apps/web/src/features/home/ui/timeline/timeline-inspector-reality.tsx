@@ -66,7 +66,11 @@ export function TimelineInspectorReality({
           />
         </div>
       ) : null}
-      <ObjectiveControls kind={kind} subjectRef={subjectRef} validateOnConfirm />
+      <ObjectiveControls
+        kind={kind}
+        subjectRef={subjectRef}
+        validateOnConfirm
+      />
     </>
   );
 }

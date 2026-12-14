@@ -74,11 +74,16 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
   // its UI step, validation errors and HTTP status without a 5-minute wait.
   for (const kind of ['activity', 'event'] as const) {
     test(
-      'V2-SERIES-SMOKE-' + kind.toUpperCase() +
+      'V2-SERIES-SMOKE-' +
+        kind.toUpperCase() +
         ' creates a daily series from UI and reloads next occurrence',
       async ({ browser }, testInfo) => {
         test.setTimeout(120_000);
-        const user = await signedInPage(browser, testInfo, kind === 'activity' ? 3 : 4);
+        const user = await signedInPage(
+          browser,
+          testInfo,
+          kind === 'activity' ? 3 : 4,
+        );
         const { page } = user;
         const apiResponses: Array<{
           method: string;
@@ -105,7 +110,8 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
           await test.step('load Timeline', () => openHome(page, day));
 
           phase = 'open Create';
-          const composer = await test.step('open Create', () => openCreate(page, kind));
+          const composer = await test.step('open Create', () =>
+            openCreate(page, kind));
 
           phase = 'configure dates, time, Life Area and daily recurrence';
           await test.step(phase, async () => {
@@ -121,7 +127,10 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
               name: 'Ripetizione',
               exact: true,
             });
-            await expect(repeat).toHaveAttribute('data-recurrence-expanded', 'true');
+            await expect(repeat).toHaveAttribute(
+              'data-recurrence-expanded',
+              'true',
+            );
             await expect(
               repeat.getByRole('combobox', { name: 'Ripeti', exact: true }),
             ).toHaveValue('daily');
@@ -155,31 +164,45 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
         } catch (error) {
           const composer = page.locator('[data-temporal-create="composer"]');
           await testInfo.attach('series-smoke-diagnostics.json', {
-            body: JSON.stringify({
-              kind,
-              phase,
-              currentUrl: page.url(),
-              composerOpen: await composer.isVisible().catch(() => false),
-              validationAlerts: await composer.getByRole('alert')
-                .allTextContents().catch(() => []),
-              otherAlerts: await page.getByRole('alert')
-                .allTextContents().catch(() => []),
-              invalidFields: await composer.locator('[aria-invalid="true"]')
-                .evaluateAll((elements) => elements.map((element) => ({
-                  role: element.getAttribute('role'),
-                  path: element.getAttribute('data-create-path'),
-                  label: element.getAttribute('aria-label'),
-                }))).catch(() => []),
-              pageErrors,
-              apiResponses: apiResponses.slice(-25),
-              error: error instanceof Error ? error.message : String(error),
-            }, null, 2),
+            body: JSON.stringify(
+              {
+                kind,
+                phase,
+                currentUrl: page.url(),
+                composerOpen: await composer.isVisible().catch(() => false),
+                validationAlerts: await composer
+                  .getByRole('alert')
+                  .allTextContents()
+                  .catch(() => []),
+                otherAlerts: await page
+                  .getByRole('alert')
+                  .allTextContents()
+                  .catch(() => []),
+                invalidFields: await composer
+                  .locator('[aria-invalid="true"]')
+                  .evaluateAll((elements) =>
+                    elements.map((element) => ({
+                      role: element.getAttribute('role'),
+                      path: element.getAttribute('data-create-path'),
+                      label: element.getAttribute('aria-label'),
+                    })),
+                  )
+                  .catch(() => []),
+                pageErrors,
+                apiResponses: apiResponses.slice(-25),
+                error: error instanceof Error ? error.message : String(error),
+              },
+              null,
+              2,
+            ),
             contentType: 'application/json',
           });
-          await page.screenshot({
-            path: testInfo.outputPath('series-smoke-failure.png'),
-            fullPage: true,
-          }).catch(() => undefined);
+          await page
+            .screenshot({
+              path: testInfo.outputPath('series-smoke-failure.png'),
+              fullPage: true,
+            })
+            .catch(() => undefined);
           throw error;
         } finally {
           await user.close();
@@ -352,9 +375,15 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
           // Reopen on the same live Timeline, before navigation can discard
           // a stale editor state and hide the regression.
           const reopened = await openInspector(page, edited);
-          await expect(reopened).toHaveClass(/\btimeline-event-modal--inspector\b/);
-          await expect(reopened.getByRole('button', { name: 'Salva modifiche' })).toHaveCount(0);
-          await reopened.getByRole('button', { name: 'Chiudi Inspector' }).click();
+          await expect(reopened).toHaveClass(
+            /\btimeline-event-modal--inspector\b/,
+          );
+          await expect(
+            reopened.getByRole('button', { name: 'Salva modifiche' }),
+          ).toHaveCount(0);
+          await reopened
+            .getByRole('button', { name: 'Chiudi Inspector' })
+            .click();
           await expect(reopened).toHaveCount(0);
 
           await openHome(page, day);
@@ -483,7 +512,9 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
             page.locator('[data-timeline-event="' + rich.scheduleRef + '"]'),
           ).toHaveCount(0);
           await expect(
-            page.locator('[data-timeline-event="' + richCopy.scheduleRef + '"]'),
+            page.locator(
+              '[data-timeline-event="' + richCopy.scheduleRef + '"]',
+            ),
           ).toHaveCount(1);
           expect((await readRich(richCopy)).life_area_ref).toBe(
             richBefore.life_area_ref,
@@ -877,9 +908,15 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
           // The converted one-off must behave like a natively authored
           // recurring source: local edit, then a selected-and-following edit.
           const selected = onDay(page, dateAfter(day, 1), title);
-          await selected.getByRole('button', { name: title, exact: true }).click();
-          let seriesInspector = page.locator('.timeline-event-modal[role="dialog"]');
-          await seriesInspector.getByRole('button', { name: 'Modifica' }).click();
+          await selected
+            .getByRole('button', { name: title, exact: true })
+            .click();
+          let seriesInspector = page.locator(
+            '.timeline-event-modal[role="dialog"]',
+          );
+          await seriesInspector
+            .getByRole('button', { name: 'Modifica' })
+            .click();
           await page
             .getByRole('dialog', { name: 'Modifica ricorrenza' })
             .getByRole('button', { name: 'Solo questa istanza' })
@@ -897,15 +934,25 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
             0,
           );
           await openHome(page, dateAfter(day, 1));
-          await expect(onDay(page, dateAfter(day, 1), localTitle)).toHaveCount(1);
+          await expect(onDay(page, dateAfter(day, 1), localTitle)).toHaveCount(
+            1,
+          );
           await openHome(page, dateAfter(day, 2));
-          await expect(onDay(page, dateAfter(day, 2), localTitle)).toHaveCount(0);
+          await expect(onDay(page, dateAfter(day, 2), localTitle)).toHaveCount(
+            0,
+          );
           await expect(onDay(page, dateAfter(day, 2), title)).toHaveCount(1);
 
           const following = onDay(page, dateAfter(day, 2), title);
-          await following.getByRole('button', { name: title, exact: true }).click();
-          seriesInspector = page.locator('.timeline-event-modal[role="dialog"]');
-          await seriesInspector.getByRole('button', { name: 'Modifica' }).click();
+          await following
+            .getByRole('button', { name: title, exact: true })
+            .click();
+          seriesInspector = page.locator(
+            '.timeline-event-modal[role="dialog"]',
+          );
+          await seriesInspector
+            .getByRole('button', { name: 'Modifica' })
+            .click();
           await page
             .getByRole('dialog', { name: 'Modifica ricorrenza' })
             .getByRole('button', { name: 'Questa e le successive' })
@@ -926,17 +973,27 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
               response.url().endsWith('/series-edit') &&
               response.request().method() === 'POST',
           );
-          await review.getByRole('button', { name: 'Conferma salvataggio' }).click();
+          await review
+            .getByRole('button', { name: 'Conferma salvataggio' })
+            .click();
           expect((await acceptedRevision).status()).toBe(200);
           await expect(review).toHaveCount(0);
 
           await openHome(page, dateAfter(day, 2));
-          await expect(onDay(page, dateAfter(day, 2), futureTitle)).toHaveCount(1);
+          await expect(onDay(page, dateAfter(day, 2), futureTitle)).toHaveCount(
+            1,
+          );
           await openHome(page, dateAfter(day, 3));
-          await expect(onDay(page, dateAfter(day, 3), futureTitle)).toHaveCount(1);
+          await expect(onDay(page, dateAfter(day, 3), futureTitle)).toHaveCount(
+            1,
+          );
           await openHome(page, dateAfter(day, 1));
-          await expect(onDay(page, dateAfter(day, 1), localTitle)).toHaveCount(1);
-          await expect(onDay(page, dateAfter(day, 1), futureTitle)).toHaveCount(0);
+          await expect(onDay(page, dateAfter(day, 1), localTitle)).toHaveCount(
+            1,
+          );
+          await expect(onDay(page, dateAfter(day, 1), futureTitle)).toHaveCount(
+            0,
+          );
           await openHome(page, day);
           await expect(onDay(page, day, title)).toHaveAttribute(
             'data-timeline-event',
@@ -1021,7 +1078,9 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
       // Real recurring editor: create a new Life Area and choose its color.
       // Previously the color swatch was read-only and creation was absent.
       const futureArea = uniqueTitle('area serie attività');
-      await inspector.getByRole('textbox', { name: 'Area assegnata' }).fill(futureArea);
+      await inspector
+        .getByRole('textbox', { name: 'Area assegnata' })
+        .fill(futureArea);
       await inspector
         .getByRole('button', { name: 'Colore della nuova area' })
         .click();
@@ -1061,35 +1120,46 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
       await openHome(page, dateAfter(day, 1));
       const firstUpdated = onDay(page, dateAfter(day, 1), seriesTitle);
       await expect(firstUpdated).toHaveCount(1);
-      await expect(firstUpdated.locator('.timeline-event-card__meta')).toContainText(
-        futureArea,
-      );
+      await expect(
+        firstUpdated.locator('.timeline-event-card__meta'),
+      ).toContainText(futureArea);
       await expect
         .poll(() =>
           firstUpdated.evaluate((node) =>
-            (node as HTMLElement).style.getPropertyValue('--timeline-group-color'),
+            (node as HTMLElement).style.getPropertyValue(
+              '--timeline-group-color',
+            ),
           ),
         )
         .toBe('#4285F4');
-      const catalogResponse = await page.request.get('/api/v1/temporal/life-areas', {
-        headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
-      });
+      const catalogResponse = await page.request.get(
+        '/api/v1/temporal/life-areas',
+        {
+          headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
+        },
+      );
       expect(catalogResponse.status()).toBe(200);
       const catalog = (await catalogResponse.json()) as readonly Record<
         string,
         unknown
       >[];
-      expect(catalog.filter((area) => area.name === futureArea)).toHaveLength(1);
+      expect(catalog.filter((area) => area.name === futureArea)).toHaveLength(
+        1,
+      );
       expect(catalog.find((area) => area.name === futureArea)?.color_code).toBe(
         '#4285F4',
       );
       await openHome(page, dateAfter(day, 2));
       await expect(
-        onDay(page, dateAfter(day, 2), seriesTitle).locator('.timeline-event-card__meta'),
+        onDay(page, dateAfter(day, 2), seriesTitle).locator(
+          '.timeline-event-card__meta',
+        ),
       ).toContainText(futureArea);
       await openHome(page, day);
       await expect(onDay(page, day, changedTitle)).toHaveCount(1);
-      await expect(onDay(page, day, changedTitle)).not.toContainText(futureArea);
+      await expect(onDay(page, day, changedTitle)).not.toContainText(
+        futureArea,
+      );
       await expect(onDay(page, day, seriesTitle)).toHaveCount(0);
       await openHome(page, dateAfter(day, 1));
 
@@ -1108,15 +1178,22 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
       await inspector.getByRole('button', { name: 'Colore dell’area' }).click();
       const colorPicker = page.getByRole('dialog', { name: 'Scegli colore' });
       await expect(colorPicker).toBeVisible();
-      await colorPicker.getByRole('button', { name: 'Giallo', exact: true }).click();
+      await colorPicker
+        .getByRole('button', { name: 'Giallo', exact: true })
+        .click();
       await expect(
         inspector.getByText(/Modificare il colore dell’area aggiorna/),
       ).toBeVisible();
       await inspector.getByRole('button', { name: 'Annulla' }).click();
-      await expect(inspector.getByRole('button', { name: 'Elimina' })).toBeVisible();
-      const afterCancel = await page.request.get('/api/v1/temporal/life-areas', {
-        headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
-      });
+      await expect(
+        inspector.getByRole('button', { name: 'Elimina' }),
+      ).toBeVisible();
+      const afterCancel = await page.request.get(
+        '/api/v1/temporal/life-areas',
+        {
+          headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
+        },
+      );
       expect(afterCancel.status()).toBe(200);
       const unchangedAreas = (await afterCancel.json()) as readonly Record<
         string,
@@ -1317,7 +1394,9 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
         .getByRole('textbox', { name: 'Titolo' })
         .fill(seriesTitle);
       const futureArea = uniqueTitle('area serie eventi');
-      await inspector.getByRole('textbox', { name: 'Area assegnata' }).fill(futureArea);
+      await inspector
+        .getByRole('textbox', { name: 'Area assegnata' })
+        .fill(futureArea);
       await inspector
         .getByRole('button', { name: 'Colore della nuova area' })
         .click();
@@ -1363,25 +1442,34 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
       await expect
         .poll(() =>
           current.evaluate((node) =>
-            (node as HTMLElement).style.getPropertyValue('--timeline-group-color'),
+            (node as HTMLElement).style.getPropertyValue(
+              '--timeline-group-color',
+            ),
           ),
         )
         .toBe('#33B679');
-      const catalogResponse = await page.request.get('/api/v1/temporal/life-areas', {
-        headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
-      });
+      const catalogResponse = await page.request.get(
+        '/api/v1/temporal/life-areas',
+        {
+          headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
+        },
+      );
       expect(catalogResponse.status()).toBe(200);
       const catalog = (await catalogResponse.json()) as readonly Record<
         string,
         unknown
       >[];
-      expect(catalog.filter((area) => area.name === futureArea)).toHaveLength(1);
+      expect(catalog.filter((area) => area.name === futureArea)).toHaveLength(
+        1,
+      );
       expect(catalog.find((area) => area.name === futureArea)?.color_code).toBe(
         '#33B679',
       );
       await openHome(page, dateAfter(day, 2));
       await expect(
-        onDay(page, dateAfter(day, 2), seriesTitle).locator('.timeline-event-card__meta'),
+        onDay(page, dateAfter(day, 2), seriesTitle).locator(
+          '.timeline-event-card__meta',
+        ),
       ).toContainText(futureArea);
       await openHome(page, day);
       await expect(onDay(page, day, localTitle)).toHaveCount(1);

@@ -8,13 +8,13 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from dante.modules.temporal.authoring import named_planned_session_template
 from dante.modules.temporal.occurrence import CalendarCoordinate, OccurrenceView
 from dante.modules.temporal.occurrence_api import (
     RecurringSeriesEditCommand,
     _series_source_recurrence,
     _series_spec,
 )
-from dante.modules.temporal.authoring import named_planned_session_template
 from dante.modules.temporal.occurrence_edit_inventory import OccurrenceEditInventory
 from dante.modules.temporal.occurrence_edit_scope import (
     EditScopeInputError,
@@ -50,12 +50,15 @@ def test_recurring_template_keeps_names_and_fills_blank_ordinal_labels() -> None
         "planned_slices": [{"name": "  "}, {"name": "Lettura"}, {"name": ""}],
         "children": [{"planned_slices": [{"name": ""}]}],
     }
+    original = deepcopy(template)
     named = named_planned_session_template(template)
-    assert [row["name"] for row in named["planned_slices"]] == [
-        "Sessione 1", "Lettura", "Sessione 3",
+    assert named["planned_slices"] == [
+        {"name": "Sessione 1"},
+        {"name": "Lettura"},
+        {"name": "Sessione 3"},
     ]
-    assert named["children"][0]["planned_slices"][0]["name"] == "Sessione 1"
-    assert template["planned_slices"][0]["name"] == "  "
+    assert named["children"] == [{"planned_slices": [{"name": "Sessione 1"}]}]
+    assert template == original
 
 
 def test_recurring_all_day_create_rejects_timed_structure_before_persistence() -> None:
@@ -118,9 +121,9 @@ def test_recurring_all_day_create_rejects_timed_structure_before_persistence() -
             },
         }
     )
-    assert revised.structure_snapshot["activity_template"]["planned_slices"] == [
-        {"name": "Sessione 1", "time_enabled": False}
-    ]
+    revised_template = revised.structure_snapshot["activity_template"]
+    assert isinstance(revised_template, dict)
+    assert revised_template["planned_slices"] == [{"name": "Sessione 1", "time_enabled": False}]
     event_revision = RecurringSeriesEditCommand.model_validate(
         {
             "operation_id": "event:agenda:revision",
@@ -132,7 +135,9 @@ def test_recurring_all_day_create_rejects_timed_structure_before_persistence() -
         }
     )
     assert event_revision.structure_snapshot["agenda_parts"] == [
-        "Scaletta 1", "Domande", "Scaletta 3",
+        "Scaletta 1",
+        "Domande",
+        "Scaletta 3",
     ]
 
     for change in (

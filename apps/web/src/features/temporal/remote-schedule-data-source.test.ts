@@ -404,37 +404,45 @@ describe('remote Schedule data source', () => {
         disambiguation: 'earlier',
       },
     };
-    const fetchFn = vi.fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(jsonResponse({
-        authenticated: true, csrf_token: 'csrf-token',
-      }))
-      .mockResolvedValueOnce(jsonResponse({
-        schedule_ref: SCHEDULE_REF,
-        previous_placement_material_state_ref: CURRENT_STATE_REF,
-        placement_material_state_ref: NEXT_STATE_REF,
-        temporal_form: 'named_zone_local',
-        starts_local_at: '2026-11-18T10:00:00',
-        ends_local_at: '2026-11-18T08:00:00',
-        zone_id: 'Europe/Rome',
-        end_zone_id: 'America/New_York',
-        resolved_start_at: '2026-11-18T09:00:00Z',
-        resolved_end_at: '2026-11-18T13:00:00Z',
-        replayed: false,
-      }));
-    const result = await createRemoteTemporalScheduleDataSource(fetchFn)
-      .reviseSchedule(request);
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          authenticated: true,
+          csrf_token: 'csrf-token',
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          schedule_ref: SCHEDULE_REF,
+          previous_placement_material_state_ref: CURRENT_STATE_REF,
+          placement_material_state_ref: NEXT_STATE_REF,
+          temporal_form: 'named_zone_local',
+          starts_local_at: '2026-11-18T10:00:00',
+          ends_local_at: '2026-11-18T08:00:00',
+          zone_id: 'Europe/Rome',
+          end_zone_id: 'America/New_York',
+          resolved_start_at: '2026-11-18T09:00:00Z',
+          resolved_end_at: '2026-11-18T13:00:00Z',
+          replayed: false,
+        }),
+      );
+    const result =
+      await createRemoteTemporalScheduleDataSource(fetchFn).reviseSchedule(
+        request,
+      );
     expect(result.placement).toMatchObject({
       kind: 'named-zone-local-interval',
       zoneId: 'Europe/Rome',
       endZoneId: 'America/New_York',
     });
-    expect(requestJsonBody(fetchFn.mock.calls[1]?.[1]).placement).toMatchObject({
-      zone_id: 'Europe/Rome',
-      end_zone_id: 'America/New_York',
-      starts_local_at: '2026-11-18T10:00:00',
-      ends_local_at: '2026-11-18T08:00:00',
-    });
+    expect(requestJsonBody(fetchFn.mock.calls[1]?.[1]).placement).toMatchObject(
+      {
+        zone_id: 'Europe/Rome',
+        end_zone_id: 'America/New_York',
+        starts_local_at: '2026-11-18T10:00:00',
+        ends_local_at: '2026-11-18T08:00:00',
+      },
+    );
   });
-
-
 });

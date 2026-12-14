@@ -228,15 +228,19 @@ function acceptedPlacement(
       });
     }
     case 'named_zone_local_interval': {
-      exactKeys(payload, [
-        'kind',
-        'starts_local_at',
-        'ends_local_at',
-        'zone_id',
-        'disambiguation',
-        'resolved_start_at',
-        'resolved_end_at',
-      ], ['end_zone_id']);
+      exactKeys(
+        payload,
+        [
+          'kind',
+          'starts_local_at',
+          'ends_local_at',
+          'zone_id',
+          'disambiguation',
+          'resolved_start_at',
+          'resolved_end_at',
+        ],
+        ['end_zone_id'],
+      );
       const startsLocalAt = localDateTime(
         payload.starts_local_at,
         'starts_local_at',
@@ -283,10 +287,15 @@ function acceptedPlacement(
           'Authoring end_zone_id must be text.',
         );
       }
-      const endZoneId = payload.end_zone_id == null
-        ? null : validateNamedTimeZone(payload.end_zone_id);
+      const endZoneId =
+        payload.end_zone_id == null
+          ? null
+          : validateNamedTimeZone(payload.end_zone_id);
       if (endZoneId === zoneId) {
-        throw new TemporalAuthoringRemoteError('protocol', 'Redundant end timezone override.');
+        throw new TemporalAuthoringRemoteError(
+          'protocol',
+          'Redundant end timezone override.',
+        );
       }
       return Object.freeze({
         kind: 'named-zone-local-interval' as const,
