@@ -1,3 +1,31 @@
+## 2026-12-14 — Objective unit and component coverage on `1cec3faa2`
+
+[Objective recording rules](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
+and [Home rail](../frontend/home/timeline-context-rail.md) govern these cases.
+Timeline invalidation now refreshes pending Objectives as well as History and
+Session review. Before this change the Inspector could invalidate the Timeline
+while the pending Objective list kept its old rows until focus or polling.
+
+- Backend unit tests exercise source availability in recurring definitions,
+  reserved units and whole seconds, revisions and conflicts in mixed batches.
+  The command tests make no claim about committed database writes.
+- Web tests cover the opening instant at the Rome DST jump, failed confirmation
+  retries with explicit answers, correction and deletion conflicts, all six
+  Session measures and fractional pauses. Create/Edit verifies source identity
+  and reserved units. Event Edit covers discard alongside atomic Save.
+  The rail checks pagination, grouping and search through invalidations.
+- The Inspector assertion on obsolete review text now checks the assessment
+  itself. The Event correction case describes the request it observes.
+  Historical policy round-trip tests remain relevant to compatibility. No
+  browser cases were changed or retired.
+
+Scratch checks on the candidate: Web TypeScript, targeted Prettier and ESLint,
+Ruff check and formatting of the new Python file, filenames and registry
+integrity passed. Owner execution pending for pytest and Vitest (**NOT_RUN**).
+No PostgreSQL, browser or global gate result is claimed.
+
+---
+
 ## 2026-12-14 — Inspector Objective rows on `e1b062e2f`
 
 [Inspector presentation](../product/temporal/inspector-presentation.md) covers

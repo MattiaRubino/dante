@@ -11,6 +11,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ContextRail } from './context-rail';
+import { createContextRailWorkSource } from './context-rail-work-data-source';
 import { PAST_WORK_OPEN } from './past-work';
 import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
 import { REVIEW_QUEUE_INVALIDATED } from './review-events';
@@ -652,20 +653,20 @@ describe('Home resolution rail', () => {
   });
 });
 
+const objectiveItem = {
+  schedule_ref: '019a45a2-7180-7000-8000-000000000033',
+  view_date: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
+  objective_ref: '019a45a2-7180-7000-8000-000000000031',
+  subject_kind: 'activity',
+  subject_ref: '019a45a2-7180-7000-8000-000000000032',
+  subject_title: 'Studio inglese',
+  label: 'Vocaboli',
+  result_kind: 'quantity',
+  presentation_order: 1,
+  draft_revision: 1,
+  draft_updated_at: '2026-10-10T17:00:00Z',
+};
 it('switches three views and only opens one selected Objective owner', async () => {
-  const objectiveItem = {
-    schedule_ref: '019a45a2-7180-7000-8000-000000000033',
-    view_date: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
-    objective_ref: '019a45a2-7180-7000-8000-000000000031',
-    subject_kind: 'activity',
-    subject_ref: '019a45a2-7180-7000-8000-000000000032',
-    subject_title: 'Studio inglese',
-    label: 'Vocaboli',
-    result_kind: 'quantity',
-    presentation_order: 1,
-    draft_revision: 1,
-    draft_updated_at: '2026-10-10T17:00:00Z',
-  };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
@@ -676,9 +677,7 @@ it('switches three views and only opens one selected Objective owner', async () 
             ? input.href
             : input.url;
       if (uri.includes('/home/chronology-candidates')) {
-        const date = new Date(Date.now() - 2 * 86_400_000)
-          .toISOString()
-          .slice(0, 10);
+        const date = objectiveItem.view_date;
         return Promise.resolve(
           Response.json({
             items: [
@@ -695,9 +694,7 @@ it('switches three views and only opens one selected Objective owner', async () 
       }
       if (uri.includes('/timeline/window')) {
         const params = new URL(uri, 'http://localhost').searchParams;
-        const date = new Date(Date.now() - 2 * 86_400_000)
-          .toISOString()
-          .slice(0, 10);
+        const date = objectiveItem.view_date;
         return Promise.resolve(
           Response.json({
             kind: 'window',
@@ -959,4 +956,88 @@ it('searches past placed cards across cursor pages and refreshes the fixed list'
   expect(
     screen.getByRole('searchbox', { name: 'Cerca nella Cronologia' }),
   ).toBeTruthy();
+});
+
+it('refreshes only the outstanding Objective rows after Inspector writes, including a deletion that brings the card back', async () => {
+  const sibling = {
+    ...objectiveItem,
+    objective_ref: '019a45a2-7180-7000-8000-000000000035',
+    label: 'Pronuncia',
+    presentation_order: 2,
+    draft_revision: null,
+    draft_updated_at: null,
+  };
+  const event = {
+    ...sibling,
+    subject_kind: 'event',
+    subject_title: 'Lezione',
+    subject_ref: '019a45a2-7180-7000-8000-000000000036',
+    objective_ref: '019a45a2-7180-7000-8000-000000000037',
+    schedule_ref: '019a45a2-7180-7000-8000-000000000038',
+    label: 'Conversazione',
+  };
+  let work = [objectiveItem, sibling, event];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const uri = input instanceof Request ? input.url : String(input);
+      return Promise.resolve(
+        Response.json(
+          uri.includes('/objective-work') ? work : { items: [], count: 0 },
+        ),
+      );
+    }),
+  );
+  render(<ContextRail />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Obiettivi' }));
+  const owner = { name: 'Apri obiettivi di Studio inglese' };
+  const card = await screen.findByRole('button', owner);
+  expect(within(card).getByText('Vocaboli')).toBeTruthy();
+  expect(within(card).getByText('Pronuncia')).toBeTruthy();
+  const search = screen.getByRole('searchbox', {
+    name: 'Cerca negli Obiettivi',
+  });
+  fireEvent.change(search, { target: { value: ' INGLESE ' } });
+  expect(screen.queryByText('Conversazione')).toBeNull();
+
+  work = [sibling, event];
+  act(() => invalidateTemporalTimelineRead());
+  await waitFor(() => expect(screen.queryByText('Vocaboli')).toBeNull());
+  expect(
+    within(screen.getByRole('button', owner)).getByText('Pronuncia'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Bozza salvata')).toBeNull();
+  work = [event];
+  act(() => invalidateTemporalTimelineRead());
+  await screen.findByText('Nessun Obiettivo da compilare.');
+  expect(screen.queryByRole('button', owner)).toBeNull();
+  work = [sibling, event];
+  act(() => invalidateTemporalTimelineRead());
+  await screen.findByText('Pronuncia');
+  expect(search).toHaveProperty('value', ' INGLESE ');
+  fireEvent.change(search, { target: { value: '' } });
+  expect(
+    screen.getByRole('button', { name: 'Apri obiettivi di Lezione' }),
+  ).toBeTruthy();
+});
+
+it('reads beyond forty pending Objectives and deduplicates a repeated page boundary', async () => {
+  const rows = Array.from({ length: 41 }, (_, i) => ({
+    ...objectiveItem,
+    objective_ref: 'objective-' + i,
+    label: 'Esercizio ' + i,
+    presentation_order: i,
+  }));
+  const fetchPage = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(rows.slice(0, 40)))
+    .mockResolvedValueOnce(Response.json(rows.slice(39)));
+  const work = await createContextRailWorkSource(fetchPage).listObjectives();
+  expect(fetchPage).toHaveBeenCalledTimes(2);
+  expect(fetchPage.mock.calls[1]?.[0]).toEqual(
+    expect.stringContaining('offset=40'),
+  );
+  expect(work.map((item) => item.objective_ref)).toEqual(
+    rows.map((item) => item.objective_ref),
+  );
 });

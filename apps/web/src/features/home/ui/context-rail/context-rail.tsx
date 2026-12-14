@@ -264,9 +264,9 @@ export function ContextRail() {
     () =>
       subscribeTemporalTimelineInvalidation(() => {
         setPastRevision((value) => value + 1);
-        refresh();
+        ownerRecorded();
       }),
-    [refresh],
+    [ownerRecorded],
   );
 
   useEffect(() => {

@@ -2779,6 +2779,16 @@
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
     {
+      "path": "apps/backend/tests/unit/temporal/test_objective_measurements.py",
+      "suite": "backend-unit",
+      "contract_id": "T09",
+      "candidate_behavior": "Objective measurement definitions, recurring sources and recording batches",
+      "purpose": "Validate manual and Session units, recurring source eligibility, numeric boundaries and distinct targets in mixed Objective Save commands before persistence.",
+      "invariant": "Reserved measurements require valid integral thresholds. A Session source must exist in its Activity template. Conflicting recording actions, absent revisions, duplicate replay keys and over-capacity edits are rejected.",
+      "status": "QUALIFIED",
+      "audit_note": "2026-12-14 Pure validation only. Database writes and history require PostgreSQL evidence. Execution NOT_RUN."
+    },
+    {
       "path": "apps/backend/tests/unit/temporal/test_activity_quick_authoring_api.py",
       "suite": "backend-unit",
       "contract_id": "T01",
@@ -3442,10 +3452,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "context rail chronology and work views",
-      "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection. Include a 100-named-part Activity resolved partially under a Session-name search. Search pending manual outcomes and open their Inspector.",
-      "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade. Only Session items affect the review count. Objective work opens the same Schedule as History.",
+      "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection. Include a 100-named-part Activity resolved partially under a Session-name search. Search pending manual outcomes and open their Inspector. Read a second page of pending Objectives and refresh after Inspector mutations.",
+      "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade. Only Session items affect the review count. Objective work opens the same Schedule as History. A repeated boundary item appears once. The search survives confirmation and deletion, and only the owner with no remaining work leaves the list.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Objective unit regression expansion NOT_RUN."
     },
     {
       "path": "apps/web/src/features/home/ui/home-create-interaction-bridge.test.tsx",
@@ -3512,10 +3522,10 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "event inspector actions",
-      "purpose": "Event Edit recorded Objective regression and independent draft isolation Copy objective definitions without legacy prompts. Check pending corrections and deletions in Event Edit.",
-      "invariant": "Unchanged Event Edit has no mutation. Copies have no independent recorded observations or automatic review. Only the atomic Save can change the stored value. A false result remains distinct from deletion.",
+      "purpose": "Event Edit recorded Objective regression and independent draft isolation Copy objective definitions without legacy prompts. Check pending corrections and deletions in Event Edit. Exercise both discard and Save after confirming an Event result deletion.",
+      "invariant": "Unchanged Event Edit has no mutation. Copies have no independent recorded observations or automatic review. Only the atomic Save can change the stored value. A false result remains distinct from deletion. Discard sends neither an immediate deletion nor an atomic edit. Correction submits the expected evaluation revision on Save.",
       "status": "UNREVIEWED",
-      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
+      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Objective unit regression expansion NOT_RUN."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/event-schedule-editor.test.ts",
@@ -4170,10 +4180,10 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "Shared Objective row editing",
-      "purpose": "Verify identical Create/Edit Objective controls, owner callback routing and pending-state disabling. Exercise Duration and the six Session measures in Create and Edit. Exercise Session time targets with invalid seconds in Create and Edit.",
-      "invariant": "An Objective edit keeps its owner-specific callback while pending mutations disable every interactive control. The selected source persists independently of its name. Time targets step in seconds in Create and Edit. Manual results expose no Session picker. Rejected seconds leave the target unchanged and send no update.",
+      "purpose": "Verify identical Create/Edit Objective controls, owner callback routing and pending-state disabling. Exercise Duration and the six Session measures in Create and Edit. Exercise Session time targets with invalid seconds in Create and Edit. Exercise duplicate, renamed and absent Session sources and reserved units in Create and Edit.",
+      "invariant": "An Objective edit keeps its owner-specific callback while pending mutations disable every interactive control. The selected source persists independently of its name. Time targets step in seconds in Create and Edit. Manual results expose no Session picker. Rejected seconds leave the target unchanged and send no update. An unresolved source needs explicit reassignment. Numeric units cannot inject Session links and duration thresholds cannot be fractional or unsafe.",
       "status": "QUALIFIED",
-      "audit_note": "Covers the shared Objective editor component used by Create and Activity Edit. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
+      "audit_note": "Covers the shared Objective editor component used by Create and Activity Edit. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-14 Objective unit regression expansion NOT_RUN."
     },
     {
       "path": "apps/web/src/features/temporal/activity-planned-sessions-card-detail.test.tsx",
@@ -4270,10 +4280,10 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "objective controls",
-      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds. Check grouped Inspector cards, quiet autosave and explicit Inspector deletion. Check correction and cancellation in the same card.",
-      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit. A staged input stays unconfirmed. Inspector deletion refreshes the same card after acceptance. Compact actions retain descriptive accessible names and stay with the value or input.",
+      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds. Check grouped Inspector cards, quiet autosave and explicit Inspector deletion. Check correction and cancellation in the same card. Exercise the exact DST opening instant, explicit answers, confirmation retries and all six Session projections.",
+      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit. A staged input stays unconfirmed. Inspector deletion refreshes the same card after acceptance. Compact actions retain descriptive accessible names and stay with the value or input. False, zero and indeterminate survive a rejected confirmation. Rejected corrections and deletions preserve the accepted value. Live data stays provisional until Stop.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Inspector Objective layout update NOT_RUN."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Inspector Objective layout update NOT_RUN. 2026-12-14 Objective unit regression expansion NOT_RUN."
     },
     {
       "path": "apps/web/src/features/temporal/outcome-controls.test.tsx",

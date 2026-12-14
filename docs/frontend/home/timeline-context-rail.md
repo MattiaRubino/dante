@@ -35,6 +35,10 @@ Per definizioni, orari di accesso, conferma e criteri collegati consultare
 il [contratto unico degli Obiettivi](../../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md).
 L'apertura risolve la Schedule sulla Timeline e controlla anche l'identità
 del soggetto. Se la collocazione è cambiata, aggiornare i dati della tab.
+Dopo un aggiornamento della Timeline, rileggere anche gli obiettivi mancanti
+senza azzerare la ricerca. Alla conferma resta la card con i soli obiettivi
+ancora da compilare. Se si elimina un risultato, la card del soggetto
+trascorso torna visibile quando corrisponde al filtro.
 
 Il vecchio endpoint `home/finished-work` descrive fatti di Session/Reality; non è la fonte della nuova Cronologia. Da registrare riusa l’[editor raggruppato delle registrazioni](timeline-session-recording-editor.md) dell’Inspector. Gli altri controlli di Reality, Objective e riconciliazione rimangono affidati ai rispettivi owner; il tab Obiettivi conserva il proprio flusso.
 
@@ -86,4 +90,3 @@ Il click sulla card Cronologia invia l'item canonico e il pulsante di origine al
 - I test Web mirati di `context-rail.test.tsx` verificano ricerca oltre la prima pagina, refresh, spostamento nel futuro e apertura dell'Inspector; il typecheck Web/API e i test OpenAPI sono passati nel workspace sul candidato precedente. Browser reale, prestazioni con molto storico e gate completo non sono ancora dichiarati PASS su `0466c02`.
 
 **Implementazione:** `apps/web/src/features/home/ui/timeline/timeline-quick-capture.tsx`, `timeline-draft-vault.tsx`, `timeline-session-panel.tsx`; `apps/web/src/features/home/ui/context-rail/context-rail.tsx`, `past-work.ts`; `apps/backend/src/dante/modules/temporal/resolution_queue_api.py`. I contratti di dominio pertinenti sono [Schedule](../../domain/concepts/schedule.md), [Sessioni operative](../../domain/decisions/activity-session-operational-lifecycle-v2.md) e [Draft Vault](../../domain/concepts/draft-vault.md).
-

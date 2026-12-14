@@ -370,3 +370,102 @@ it.each(['create', 'edit'] as const)(
     expect(screen.queryByRole('spinbutton')).toBeNull();
   },
 );
+
+it.each(['create', 'edit'] as const)(
+  'keeps duplicate Session names distinct and requires reassignment for a missing source in %s',
+  (variant) => {
+    const update = vi.fn();
+    const props = {
+      index: 0,
+      total: 1,
+      variant,
+      italian: true,
+      update,
+      changeKind: vi.fn(),
+      move: vi.fn(),
+      remove: vi.fn(),
+      objective: {
+        ...objective,
+        unitCode: sessionUnit('pauses', 4),
+        comparatorCode: 'lte' as const,
+        targetValue: '0',
+      },
+    };
+    const first = { slot: 1, name: 'Corsa' };
+    const second = { slot: 4, name: 'Corsa' };
+    const view = render(
+      <TemporalObjectiveEditorRow {...props} sessions={[second, first]} />,
+    );
+    const source = screen.getByLabelText('Sessione associata');
+    expect(source).toHaveProperty('value', '4');
+    expect(screen.getByRole('spinbutton', { name: 'Target' })).toHaveProperty(
+      'value',
+      '0',
+    );
+    expect(screen.queryByRole('group', { name: 'Target' })).toBeNull();
+    view.rerender(
+      <TemporalObjectiveEditorRow
+        {...props}
+        sessions={[first, { ...second, name: 'Salita' }]}
+      />,
+    );
+    expect(source).toHaveProperty('value', '4');
+    expect(
+      within(source).getByRole('option', { name: '4 · Salita' }),
+    ).toHaveProperty('selected', true);
+    view.rerender(<TemporalObjectiveEditorRow {...props} sessions={[first]} />);
+    expect(source.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      within(source).getByRole('option', { name: 'Scegli una Sessione' }),
+    ).toHaveProperty('selected', true);
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.change(source, { target: { value: '1' } });
+    expect(update).toHaveBeenCalledWith(objective.id, {
+      unitCode: sessionUnit('pauses', 1),
+    });
+  },
+);
+
+it.each(['create', 'edit'] as const)(
+  'rejects a typed reserved unit and clears old numeric thresholds on a duration switch in %s',
+  (variant) => {
+    const { update } = show(variant);
+    const input = screen.getByRole('textbox', {
+      name: variant === 'edit' ? 'Unità di misura' : 'Unità obiettivo',
+    });
+    fireEvent.change(input, {
+      target: { value: ' @dante/v1/session/active/0' },
+    });
+    expect(update).toHaveBeenLastCalledWith(objective.id, { unitCode: 'km' });
+    fireEvent.change(
+      screen.getByRole('combobox', {
+        name:
+          variant === 'edit' ? 'Tipo obiettivo' : 'Tipo risultato obiettivo 1',
+      }),
+      { target: { value: 'duration' } },
+    );
+    expect(update).toHaveBeenLastCalledWith(objective.id, {
+      unitCode: '@dante/v1/seconds',
+      resultKind: 'quantity',
+      comparatorCode: 'gte',
+      targetValue: '',
+      targetMin: '',
+      targetMax: '',
+    });
+  },
+);
+
+it.each([
+  ['@dante/v1/session/active/101', '1', 'unitCode'],
+  ['@dante/v1/session/km/0', '1', 'unitCode'],
+  ['@dante/v1/session/pauses/1', '0.5', 'targetValue'],
+  ['@dante/v1/seconds', '-1', 'targetValue'],
+  ['@dante/v1/seconds', '9007199254740992', 'targetValue'],
+])(
+  'rejects invalid measured definition %s with target %s at the responsible field',
+  (unitCode, targetValue, field) => {
+    expect(
+      objectiveFieldIssues({ ...objective, unitCode, targetValue }),
+    ).toEqual([expect.objectContaining({ field })]);
+  },
+);

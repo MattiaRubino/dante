@@ -1607,7 +1607,7 @@ describe('Event Inspector actions', () => {
     expect(onDuplicate).not.toHaveBeenCalled();
   });
 
-  it('corrects an Event Objective result with CAS and keeps the prior history', async () => {
+  it('stages an Event correction with the expected evaluation revision and sends it only on Save', async () => {
     const oldResult = {
       objectiveRef: '0199a999-9999-7999-8999-999999999999',
       label: 'Partecipazione',
@@ -1677,95 +1677,115 @@ describe('Event Inspector actions', () => {
     });
   });
 
-  it('shows a registered Event Objective as read-only and deletes only its result', async () => {
-    const stored = {
-      objectiveRef: '0199a999-9999-7999-8999-999999999999',
-      label: 'Presenza',
-      resultKind: 'boolean',
-      comparatorCode: null,
-      targetValue: null,
-      targetMin: null,
-      targetMax: null,
-      unitCode: null,
-      presentationOrder: 0,
-      verificationMode: 'none',
-      observedBoolean: true,
-      observedNumeric: null,
-      qualitativeCode: null,
-      assessmentCode: 'satisfied',
-      observationRef: 'old-accepted-observation',
-      evaluationStateRef: 'old-evaluation-state',
-    };
-    listObjectives.mockResolvedValueOnce([stored]);
-    reviseAtomic.mockResolvedValue({});
-    loadProfile.mockResolvedValue({
-      eventRef,
-      title: 'Conferenza',
-      description: null,
-      location: null,
-      colorCode: null,
-      profileRevision: 1,
-      agendaRevision: 0,
-      agendaParts: [],
-    });
-    render(
-      <EventInspectorActions
-        eventRef={eventRef}
-        placement={placement}
-        onDuplicate={vi.fn()}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^Modifica$/ }));
-    const recorded = await screen.findByRole('group', {
-      name: 'Obiettivo registrato Presenza',
-    });
-    expect(within(recorded).getByText('Risultato: Sì')).toBeTruthy();
-    expect(
-      screen.queryByRole('textbox', { name: 'Nome obiettivo' }),
-    ).toBeNull();
-    fireEvent.click(
-      within(recorded).getByRole('button', {
-        name: 'Elimina registrazione',
-      }),
-    );
-    const dialog = await screen.findByRole('alertdialog', {
-      name: 'Eliminare la registrazione?',
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
-    expect(deleteRecordedResult).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(recorded).getByRole('button', {
-        name: 'Elimina registrazione',
-      }),
-    );
-    fireEvent.click(
-      within(
-        screen.getByRole('alertdialog', {
-          name: 'Eliminare la registrazione?',
+  it.each(['save', 'discard'] as const)(
+    'protects the registered Event Objective and stages only its result deletion before %s',
+    async (action) => {
+      const stored = {
+        objectiveRef: '0199a999-9999-7999-8999-999999999999',
+        label: 'Presenza',
+        resultKind: 'boolean',
+        comparatorCode: null,
+        targetValue: null,
+        targetMin: null,
+        targetMax: null,
+        unitCode: null,
+        presentationOrder: 0,
+        verificationMode: 'none',
+        observedBoolean: true,
+        observedNumeric: null,
+        qualitativeCode: null,
+        assessmentCode: 'satisfied',
+        observationRef: 'old-accepted-observation',
+        evaluationStateRef: 'old-evaluation-state',
+      };
+      listObjectives.mockResolvedValueOnce([stored]);
+      reviseAtomic.mockResolvedValue({});
+      loadProfile.mockResolvedValue({
+        eventRef,
+        title: 'Conferenza',
+        description: null,
+        location: null,
+        colorCode: null,
+        profileRevision: 1,
+        agendaRevision: 0,
+        agendaParts: [],
+      });
+      render(
+        <EventInspectorActions
+          eventRef={eventRef}
+          placement={placement}
+          onDuplicate={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^Modifica$/ }));
+      const recorded = await screen.findByRole('group', {
+        name: 'Obiettivo registrato Presenza',
+      });
+      expect(within(recorded).getByText('Risultato: Sì')).toBeTruthy();
+      expect(
+        screen.queryByRole('textbox', { name: 'Nome obiettivo' }),
+      ).toBeNull();
+      fireEvent.click(
+        within(recorded).getByRole('button', {
+          name: 'Elimina registrazione',
         }),
-      ).getByRole('button', { name: 'Sì, elimina' }),
-    );
-    expect(screen.getByText('Eliminazione da salvare')).toBeTruthy();
-    expect(deleteRecordedResult).not.toHaveBeenCalled();
-    expect(reviseAtomic).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
-    await waitFor(() => expect(reviseAtomic).toHaveBeenCalledOnce());
-    expect(reviseAtomic.mock.calls[0]?.[2]).toMatchObject({
-      objectives: {
-        add: [],
-        revise: [],
-        retire: [],
-        recordings: [
-          {
-            type: 'delete',
-            objectiveRef: stored.objectiveRef,
-            expectedEvaluationStateRef: stored.evaluationStateRef,
-          },
-        ],
-      },
-    });
-    expect(deleteRecordedResult).not.toHaveBeenCalled();
-  });
+      );
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Eliminare la registrazione?',
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      expect(deleteRecordedResult).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(recorded).getByRole('button', {
+          name: 'Elimina registrazione',
+        }),
+      );
+      fireEvent.click(
+        within(
+          screen.getByRole('alertdialog', {
+            name: 'Eliminare la registrazione?',
+          }),
+        ).getByRole('button', { name: 'Sì, elimina' }),
+      );
+      expect(screen.getByText('Eliminazione da salvare')).toBeTruthy();
+      expect(deleteRecordedResult).not.toHaveBeenCalled();
+      expect(reviseAtomic).not.toHaveBeenCalled();
+      if (action === 'discard') {
+        fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+        const discard = await screen.findByRole('alertdialog', {
+          name: 'Modifiche non salvate',
+        });
+        fireEvent.click(
+          within(discard).getByRole('button', { name: 'Scarta modifiche' }),
+        );
+        await waitFor(() =>
+          expect(
+            screen.queryByRole('textbox', { name: 'Titolo Event' }),
+          ).toBeNull(),
+        );
+        expect(reviseAtomic).not.toHaveBeenCalled();
+        expect(deleteRecordedResult).not.toHaveBeenCalled();
+        return;
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Salva modifiche' }));
+      await waitFor(() => expect(reviseAtomic).toHaveBeenCalledOnce());
+      expect(reviseAtomic.mock.calls[0]?.[2]).toMatchObject({
+        objectives: {
+          add: [],
+          revise: [],
+          retire: [],
+          recordings: [
+            {
+              type: 'delete',
+              objectiveRef: stored.objectiveRef,
+              expectedEvaluationStateRef: stored.evaluationStateRef,
+            },
+          ],
+        },
+      });
+      expect(deleteRecordedResult).not.toHaveBeenCalled();
+    },
+  );
 
   it('saves Event metadata, Scaletta and Life Area in one aggregate request', async () => {
     const current = {

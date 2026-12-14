@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -28,6 +29,7 @@ const source = vi.hoisted(() => ({
   stageObjectiveInput: vi.fn(),
   confirmObjectiveInput: vi.fn(),
   deleteRecordedResult: vi.fn(),
+  correctResult: vi.fn(),
 }));
 
 vi.mock('./remote-reality-objective-data-source', () => ({
@@ -220,7 +222,9 @@ it('keeps a long name readable without overlapping the numeric target and omits 
     2,
   );
   expect(screen.getByText('Obiettivo ≥ 10 km')).toBeTruthy();
-  expect(screen.queryByText('Da verificare')).toBeNull();
+  expect(
+    list.querySelector('.timeline-objective-controls__summary em'),
+  ).toBeNull();
   expect(screen.queryByText('Sì / No')).toBeNull();
 });
 
@@ -473,4 +477,270 @@ it('keeps hours above 24 and stages integral seconds only on valid input', async
     expect.any(String),
   );
   expect(source.confirmObjectiveInput).not.toHaveBeenCalled();
+});
+
+it.each(['activity', 'event'] as const)(
+  'opens a mounted %s exactly at the planned instant without Play or automatic confirmation',
+  async (kind) => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-03-29T01:59:59.000+01:00'));
+      source.listObjectives.mockResolvedValue([
+        { ...quantity, inputOpensAt: '2026-03-29T03:00:00+02:00' },
+      ]);
+      source.listObjectiveInputDrafts.mockResolvedValue([]);
+      render(
+        <ObjectiveControls kind={kind} subjectRef="clock" validateOnConfirm />,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(
+        screen.getByText('Compilabile dall’inizio programmato.'),
+      ).toBeTruthy();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(999);
+      });
+      expect(screen.queryByRole('spinbutton')).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.getByRole('spinbutton')).toHaveProperty('value', '');
+      expect(
+        screen.getByRole('button', { name: /Conferma obiettivo/ }),
+      ).toBeTruthy();
+      expect(source.stageObjectiveInput).not.toHaveBeenCalled();
+      expect(source.confirmObjectiveInput).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it.each([
+  {
+    resultKind: 'boolean',
+    value: 'false',
+    payload: { observed_boolean: false },
+  },
+  { resultKind: 'quantity', value: '0', payload: { observed_numeric: 0 } },
+  { resultKind: 'range', value: '0', payload: { observed_numeric: 0 } },
+  {
+    resultKind: 'qualitative',
+    value: 'indeterminate',
+    payload: {
+      qualitative_code: 'indeterminate',
+      assessment_code: 'indeterminate',
+    },
+  },
+] as const)(
+  'keeps an explicit $resultKind answer through a failed confirmation and retries the same draft revision',
+  async ({ resultKind, value, payload }) => {
+    const numeric = resultKind === 'range' || resultKind === 'quantity';
+    const goal = {
+      ...quantity,
+      resultKind,
+      comparatorCode:
+        resultKind === 'range' ? 'between' : numeric ? 'gte' : null,
+      targetValue: resultKind === 'quantity' ? 10 : null,
+      targetMin: resultKind === 'range' ? 0 : null,
+      targetMax: resultKind === 'range' ? 5 : null,
+      unitCode: numeric ? 'km' : null,
+    };
+    source.listObjectives.mockResolvedValue([goal]);
+    source.listObjectiveInputDrafts.mockResolvedValue([]);
+    source.stageObjectiveInput.mockResolvedValue({
+      objectiveRef: quantity.objectiveRef,
+      revision: 7,
+      payload,
+      confirmedAt: null,
+    });
+    source.confirmObjectiveInput
+      .mockRejectedValueOnce(new Error('Riprovare'))
+      .mockResolvedValueOnce(undefined);
+    const recorded = vi.fn();
+    render(
+      <ObjectiveControls
+        kind="event"
+        subjectRef="event"
+        onRecorded={recorded}
+        validateOnConfirm
+      />,
+    );
+    const input = await screen.findByRole(numeric ? 'spinbutton' : 'combobox');
+    const confirm = screen.getByRole('button', { name: /Conferma obiettivo/ });
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input, { relatedTarget: confirm });
+    expect(source.stageObjectiveInput).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    await screen.findByText('Riprovare');
+    expect(input).toHaveProperty('value', value);
+    expect(recorded).not.toHaveBeenCalled();
+    expect(source.stageObjectiveInput).toHaveBeenCalledWith(
+      quantity.objectiveRef,
+      payload,
+      null,
+      expect.any(String),
+    );
+    fireEvent.click(confirm);
+    await waitFor(() => expect(recorded).toHaveBeenCalledOnce());
+    expect(source.stageObjectiveInput).toHaveBeenCalledOnce();
+    expect(source.confirmObjectiveInput).toHaveBeenCalledTimes(2);
+    for (const n of [1, 2]) {
+      expect(source.confirmObjectiveInput).toHaveBeenNthCalledWith(
+        n,
+        quantity.objectiveRef,
+        7,
+        expect.any(String),
+      );
+    }
+  },
+);
+
+it('keeps a conflicting correction local, cancels it and preserves the accepted result on failed deletion', async () => {
+  source.listObjectives.mockResolvedValue([
+    {
+      ...quantity,
+      observationRef: 'accepted',
+      evaluationStateRef: 'revision-8',
+      observedNumeric: 8,
+      assessmentCode: 'not_satisfied',
+    },
+  ]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  source.correctResult.mockRejectedValueOnce(new Error('Revisione superata'));
+  source.deleteRecordedResult.mockRejectedValueOnce(new Error('Conflict'));
+  const recorded = vi.fn();
+  render(
+    <ObjectiveControls
+      kind="activity"
+      subjectRef="activity"
+      validateOnConfirm
+      onRecorded={recorded}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Correggi risultato' }),
+  );
+  const field = screen.getByRole('spinbutton');
+  expect(field).toHaveProperty('value', '8');
+  fireEvent.change(field, { target: { value: '0' } });
+  fireEvent.blur(field);
+  fireEvent.click(screen.getByRole('button', { name: /Salva correzione/ }));
+  await screen.findByText('Revisione superata');
+  expect(source.correctResult).toHaveBeenCalledWith(
+    quantity.objectiveRef,
+    expect.objectContaining({
+      observedNumeric: 0,
+      expectedEvaluationStateRef: 'revision-8',
+    }),
+  );
+  expect(field).toHaveProperty('value', '0');
+  fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+  expect(screen.getByText('Valore confermato · 8 km')).toBeTruthy();
+  const remove = screen.getByRole('button', { name: 'Elimina registrazione' });
+  fireEvent.click(remove);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(source.deleteRecordedResult).not.toHaveBeenCalled();
+  fireEvent.click(remove);
+  fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina' }));
+  await screen.findByText('Eliminazione non riuscita. Aggiorna la scheda.');
+  expect(source.deleteRecordedResult).toHaveBeenCalledOnce();
+  expect(screen.getByText('Valore confermato · 8 km')).toBeTruthy();
+  expect(source.stageObjectiveInput).not.toHaveBeenCalled();
+  expect(source.confirmObjectiveInput).not.toHaveBeenCalled();
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['active', '00:35:00', 2100],
+  ['elapsed', '00:40:00', 2400],
+  ['paused', '00:05:00', 300],
+  ['continuous', '00:25:00', 1500],
+  ['pauses', '1', 1],
+  ['performed', '', 1],
+] as const)(
+  'keeps %s provisional until Stop and distinguishes absence from deletion for the main Session',
+  (metric, display, target) => {
+    const main = { ...attempt, planned_schedule_ref: null };
+    const objective = {
+      ...quantity,
+      unitCode: sessionUnit(metric, 0),
+      comparatorCode:
+        metric === 'performed' ? ('eq' as const) : ('lte' as const),
+      targetValue: target,
+    };
+    const row = (status: 'live' | 'stopped' | 'absent' | 'missing') => (
+      <SessionObjective
+        objective={objective}
+        source={{ metric, slot: 0 }}
+        target={String(target)}
+        state={{
+          now: Date.parse(attempt.ended_at),
+          facts: {
+            owner: 'a',
+            structure: {
+              independentChildren: false,
+              intervals: [],
+              notPerformed: status === 'absent' ? [null] : [],
+              rows: [{ name: 'Corsa', scheduleRef: 'second', order: 2 }],
+            },
+            attempts: [
+              { ...attempt, pause_ranges: [] },
+              ...(status === 'live'
+                ? [{ ...main, ended_at: null }]
+                : status === 'stopped'
+                  ? [main]
+                  : []),
+            ],
+          },
+        }}
+      />
+    );
+    const view = render(row('live'));
+    const prefix = display ? display + ' · ' : '';
+    expect(screen.getByText(prefix + 'In corso')).toBeTruthy();
+    view.rerender(row('stopped'));
+    expect(screen.getByText(prefix + 'Raggiunto')).toBeTruthy();
+    view.rerender(row('missing'));
+    expect(screen.getByText('Non registrata')).toBeTruthy();
+    view.rerender(row('absent'));
+    expect(screen.getByText('Non svolta · Non raggiunto')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+  },
+);
+
+it('accumulates fractional intervals before rounding and rejects overlapping pauses', () => {
+  const stamp = (ms: number) =>
+    new Date(Date.UTC(2026, 0, 1) + ms).toISOString();
+  const timing = {
+    ...attempt,
+    started_at: stamp(0),
+    ended_at: stamp(3000),
+    pause_ranges: [
+      { started_at: stamp(600), ended_at: stamp(1200) },
+      { started_at: stamp(1800), ended_at: stamp(2400) },
+    ],
+  };
+  expect(sessionValues(timing, 0)).toEqual({
+    active: 1,
+    elapsed: 3,
+    paused: 1,
+    continuous: 0,
+    performed: 1,
+    pauses: 2,
+  });
+  expect(
+    sessionValues(
+      {
+        ...timing,
+        pause_ranges: [
+          timing.pause_ranges[0]!,
+          { started_at: stamp(1199), ended_at: stamp(1800) },
+        ],
+      },
+      0,
+    ),
+  ).toBeNull();
 });
