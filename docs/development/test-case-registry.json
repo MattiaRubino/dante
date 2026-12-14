@@ -3162,10 +3162,10 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "Timeline card presentation and interactions",
-      "purpose": "Verify card title readability, text truncation, adjacent indicator geometry and existing interaction constraints in a fixture browser. Inspect thirty Objective cards with long labels and actions.",
-      "invariant": "Timeline and Day card titles remain at least 15px, their kind marker centers on the title, and heading/time rows and controls retain their placement. The list has its own vertical scroll. Borders remain separate and controls stay clear of the scrollbar.",
+      "purpose": "Verify card title readability, text truncation, adjacent indicator geometry and existing interaction constraints in a fixture browser. Inspect thirty Objective cards with long labels and actions. Check each card header and narrow layouts.",
+      "invariant": "Timeline and Day card titles remain at least 15px, their kind marker centers on the title, and heading/time rows and controls retain their placement. The list has its own vertical scroll. Borders remain separate and controls stay clear of the scrollbar. A divider separates the header from the details. Actions sit to the right and wrap below long values on narrow cards.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner WSL focused title scale browser case PASS at 3117f6e; marker alignment/top padding assertions updated 2026-11-23, NOT_RUN. Other legacy cases need review. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
+      "audit_note": "Owner WSL focused title scale browser case PASS at 3117f6e; marker alignment/top padding assertions updated 2026-11-23, NOT_RUN. Other legacy cases need review. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Inspector Objective layout update NOT_RUN."
     },
     {
       "path": "apps/web/e2e/timeline-interactions.spec.ts",
@@ -4270,10 +4270,10 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "objective controls",
-      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds. Check grouped Inspector cards, quiet autosave and explicit Inspector deletion.",
-      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit. A staged input stays unconfirmed. Inspector deletion refreshes the same card after acceptance.",
+      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds. Check grouped Inspector cards, quiet autosave and explicit Inspector deletion. Check correction and cancellation in the same card.",
+      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit. A staged input stays unconfirmed. Inspector deletion refreshes the same card after acceptance. Compact actions retain descriptive accessible names and stay with the value or input.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Inspector Objective layout update NOT_RUN."
     },
     {
       "path": "apps/web/src/features/temporal/outcome-controls.test.tsx",

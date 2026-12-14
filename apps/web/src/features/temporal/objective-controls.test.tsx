@@ -144,9 +144,29 @@ it('keeps direct Inspector deletion explicit and refreshes the same card after a
       validateOnConfirm
     />,
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Elimina registrazione' }),
-  );
+  const correct = await screen.findByRole('button', {
+    name: 'Correggi risultato',
+  });
+  expect(correct.textContent).toBe('Correggi');
+  const body = correct.closest('.timeline-objective-controls__body');
+  expect(
+    body?.querySelector('.timeline-objective-controls__observation')
+      ?.textContent,
+  ).toContain('8 km');
+  fireEvent.click(correct);
+  const input = screen.getByRole('spinbutton', {
+    name: 'Valore reale per Quanti chilometri?',
+  });
+  expect(input.closest('.timeline-objective-controls__body')).toBe(body);
+  expect(
+    screen
+      .getByRole('button', { name: /Salva correzione/ })
+      .closest('.timeline-objective-controls__body'),
+  ).toBe(body);
+  fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+  const remove = screen.getByRole('button', { name: 'Elimina registrazione' });
+  expect(remove.textContent).toBe('Elimina');
+  fireEvent.click(remove);
   expect(source.deleteRecordedResult).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina' }));
   await screen.findByRole('spinbutton', {

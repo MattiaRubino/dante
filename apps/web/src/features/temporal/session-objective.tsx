@@ -148,13 +148,13 @@ export function SessionObjective({
           {objective.label}
         </span>
         <em>{status}</em>
-        <div className="timeline-objective-controls__details">
-          <small>
-            {[name, measures[metric][0], metric !== 'performed' ? target : null]
-              .filter(Boolean)
-              .join(' · ')}
-          </small>
-        </div>
+      </div>
+      <div className="timeline-objective-controls__details">
+        <small>
+          {[name, measures[metric][0], metric !== 'performed' ? target : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
       </div>
     </div>
   );

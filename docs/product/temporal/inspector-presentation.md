@@ -54,10 +54,15 @@ Applicare il [contratto degli Obiettivi](../../domain/decisions/confirmed-object
 sia entrando dalla Timeline sia aprendo una card della tab Obiettivi.
 La larghezza dell'Inspector rimane invariata. Il titolo della sezione resta fuori
 dall'elenco scorrevole, con spazio riservato alla barra e margine fra barra e
-controlli. Titolo dell'obiettivo e stato condividono la prima riga. Criterio e
-valore confermato si affiancano quando possibile. Usare il semigrassetto con
-titolo da 16 px e dettagli e comandi da 14 px. I pulsanti vanno a capo se
-necessario. I segmenti della durata mantengono lo stile del controllo condiviso.
+controlli. Ogni card ha un bordo proprio e una linea sottile sotto la prima
+riga, che contiene il nome a sinistra e lo stato a destra. Sotto la linea,
+disporre il criterio e il valore confermato o il campo di inserimento a
+sinistra. Allineare a destra «Conferma», «Correggi» ed «Elimina» oppure,
+durante la correzione, «Salva» e «Annulla». Se manca spazio, spostare i
+comandi insieme sulla riga successiva, allineati a destra. Consentire ai
+valori e alle unità lunghe di andare a capo. Usare il semigrassetto con
+titolo da 16 px e dettagli e comandi da 14 px.
+I segmenti della durata mantengono lo stile del controllo condiviso.
 La bozza salvata rimane compilata senza una didascalia permanente. Mantenere
 sempre visibili gli errori e distinguere il risultato confermato.
 Mostrare la soglia per Quantità, Intervallo e Durata. Per Sessione mostrare

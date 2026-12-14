@@ -157,9 +157,15 @@ test('Inspector uses equal main and internal buttons without overflowing a long 
     <div class="timeline-objective-controls"><strong>Obiettivi</strong><div class="timeline-objective-controls__list"><div class="timeline-objective-controls__item">
       <div class="timeline-objective-controls__summary">
         <span class="timeline-objective-controls__name">${'Obiettivo lunghissimo '.repeat(15)}</span>
-        <div class="timeline-objective-controls__details"><small>Obiettivo ≥ 12 mele</small></div>
+        <em>Raggiunto</em>
       </div>
-      <div class="timeline-objective-controls__value"><button>Correggi risultato</button><button>Elimina registrazione</button></div>
+      <div class="timeline-objective-controls__body">
+        <div class="timeline-objective-controls__details">
+          <small>Obiettivo ≥ 12 mele</small>
+          <small class="timeline-objective-controls__observation">Valore confermato · 14 mele</small>
+        </div>
+        <div class="timeline-objective-controls__value"><button>Correggi</button><button>Elimina</button></div>
+      </div>
     </div></div></div>`;
     const list = root.querySelector<HTMLElement>(
       '.timeline-objective-controls__list',
@@ -175,8 +181,14 @@ test('Inspector uses equal main and internal buttons without overflowing a long 
     )!;
     const name = nameElement.getBoundingClientRect();
     const target = root
-      .querySelector('.timeline-objective-controls__summary small')!
+      .querySelector('.timeline-objective-controls__details small')!
       .getBoundingClientRect();
+    const header = item.querySelector('.timeline-objective-controls__summary')!;
+    const details = item
+      .querySelector('.timeline-objective-controls__details')!
+      .getBoundingClientRect();
+    const actions = item.querySelector('.timeline-objective-controls__value')!;
+    const row = actions.getBoundingClientRect();
     const result = {
       borders: [list, item, item.nextElementSibling!].every(
         (node) => parseFloat(getComputedStyle(node).borderTopWidth) > 0,
@@ -194,11 +206,28 @@ test('Inspector uses equal main and internal buttons without overflowing a long 
       nameTruncates:
         nameElement.scrollWidth > nameElement.clientWidth &&
         getComputedStyle(nameElement).textOverflow === 'ellipsis',
+      innerDivider:
+        parseFloat(getComputedStyle(header).borderBottomWidth) > 0 &&
+        header.getBoundingClientRect().bottom <= target.top,
+      actionsBeside:
+        row.left > details.right &&
+        row.top < details.bottom &&
+        row.bottom > details.top,
       targetBelowName: target.top > name.bottom,
       targetFits: target.right <= root.getBoundingClientRect().right + 1,
     };
+    root.style.width = '340px';
+    const observation = item.querySelector(
+      '.timeline-objective-controls__observation',
+    )!;
+    observation.textContent = 'Valore confermato · 14 ' + 'm'.repeat(60);
+    const compact = actions.getBoundingClientRect();
+    const narrowFits =
+      list.scrollWidth === list.clientWidth &&
+      compact.top >= observation.getBoundingClientRect().bottom &&
+      compact.right <= list.getBoundingClientRect().left + list.clientWidth - 4;
     root.remove();
-    return result;
+    return { ...result, narrowFits };
   });
   expect(geometry).toEqual({
     borders: true,
@@ -210,6 +239,9 @@ test('Inspector uses equal main and internal buttons without overflowing a long 
     ],
     nameFits: true,
     nameTruncates: true,
+    innerDivider: true,
+    actionsBeside: true,
+    narrowFits: true,
     targetBelowName: true,
     targetFits: true,
   });

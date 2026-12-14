@@ -282,203 +282,209 @@ function ObjectiveInputRow({
         {objective.assessmentCode !== null ? (
           <em>{assessmentLabel(objective.assessmentCode)}</em>
         ) : null}
-        {(confirmed ||
-          objective.resultKind === 'quantity' ||
-          objective.resultKind === 'range') && (
-          <div className="timeline-objective-controls__details">
-            {objective.resultKind === 'quantity' ||
-            objective.resultKind === 'range' ? (
-              <small title={targetLabel(objective)}>
-                Obiettivo {targetLabel(objective)}
-              </small>
-            ) : null}
-            {confirmed && (
-              <small className="timeline-objective-controls__observation">
-                Valore confermato ·{' '}
-                {objective.observedNumeric !== null
-                  ? objective.unitCode === durationUnit
-                    ? formatSeconds(objective.observedNumeric)
-                    : `${objective.observedNumeric}${objective.unitCode ? ` ${objective.unitCode}` : ''}`
-                  : objective.observedBoolean !== null
-                    ? objective.observedBoolean
-                      ? 'Sì'
-                      : 'No'
-                    : objective.qualitativeCode
-                      ? assessmentLabel(objective.assessmentCode)
-                      : 'Registrato'}
-              </small>
-            )}
-          </div>
-        )}
       </div>
-      {confirmed ? (
-        <>
-          {objective.evaluationStateRef && !future && (
+      <div className="timeline-objective-controls__body">
+        <div className="timeline-objective-controls__details">
+          {objective.resultKind === 'quantity' ||
+          objective.resultKind === 'range' ? (
+            <small title={targetLabel(objective)}>
+              Obiettivo {targetLabel(objective)}
+            </small>
+          ) : null}
+          {confirmed ? (
+            <small className="timeline-objective-controls__observation">
+              Valore confermato ·{' '}
+              {objective.observedNumeric !== null
+                ? objective.unitCode === durationUnit
+                  ? formatSeconds(objective.observedNumeric)
+                  : `${objective.observedNumeric}${objective.unitCode ? ` ${objective.unitCode}` : ''}`
+                : objective.observedBoolean !== null
+                  ? objective.observedBoolean
+                    ? 'Sì'
+                    : 'No'
+                  : objective.qualitativeCode
+                    ? assessmentLabel(objective.assessmentCode)
+                    : 'Registrato'}
+            </small>
+          ) : future ? (
+            <small>Compilabile dall’inizio programmato.</small>
+          ) : (
             <div className="timeline-objective-controls__value">
-              <button
-                type="button"
-                disabled={!!busy}
-                onClick={() => {
-                  setEntry(
-                    objective.resultKind === 'boolean'
-                      ? String(objective.observedBoolean)
-                      : objective.resultKind === 'qualitative'
-                        ? (objective.assessmentCode ?? '')
-                        : String(objective.observedNumeric ?? ''),
-                  );
-                  setInvalidAttempts(0);
-                  setError(null);
-                  setCorrecting(true);
-                }}
-              >
-                Correggi risultato
-              </button>
-              <button
-                type="button"
-                disabled={!!busy}
-                onClick={() => setDeleting(true)}
-              >
-                Elimina registrazione
-              </button>
-              {deleting && (
-                <ObjectiveRecordingDeleteDialog
-                  objectiveLabel={objective.label}
-                  busy={!!busy}
-                  onCancel={() => setDeleting(false)}
-                  onConfirm={() => {
-                    if (lock.current || !objective.evaluationStateRef) return;
-                    lock.current = true;
-                    setBusy('confirming');
-                    void source
-                      .deleteRecordedResult(
-                        objective.objectiveRef,
-                        objective.evaluationStateRef,
-                      )
-                      .then(() => {
-                        setDraft(undefined);
-                        setEntry('');
-                        onConfirmed();
-                      })
-                      .catch(() =>
-                        setError(
-                          'Eliminazione non riuscita. Aggiorna la scheda.',
-                        ),
-                      )
-                      .finally(() => {
-                        lock.current = false;
-                        setDeleting(false);
-                        setBusy(null);
-                      });
+              {objective.resultKind === 'boolean' ? (
+                <select
+                  aria-label={`Valore per ${objective.label}`}
+                  value={entry}
+                  disabled={busy !== null}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={invalid ? inputErrorId : undefined}
+                  data-invalid-shake={shake}
+                  onBlur={saveOnBlur}
+                  onChange={(event) => {
+                    setInvalidAttempts(0);
+                    setEntry(event.target.value);
                   }}
+                >
+                  <option value="">Scegli…</option>
+                  <option value="true">Sì</option>
+                  <option value="false">No</option>
+                </select>
+              ) : objective.resultKind === 'qualitative' ? (
+                <select
+                  aria-label={`Valutazione per ${objective.label}`}
+                  value={entry}
+                  disabled={busy !== null}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={invalid ? inputErrorId : undefined}
+                  data-invalid-shake={shake}
+                  onBlur={saveOnBlur}
+                  onChange={(event) => {
+                    setInvalidAttempts(0);
+                    setEntry(event.target.value);
+                  }}
+                >
+                  <option value="">Valuta…</option>
+                  <option value="satisfied">Raggiunto</option>
+                  <option value="partial">Parziale</option>
+                  <option value="not_satisfied">Non raggiunto</option>
+                  <option value="indeterminate">Non valutabile</option>
+                </select>
+              ) : objective.unitCode === durationUnit ? (
+                <ObjectiveDurationInput
+                  value={entry}
+                  onValue={(value) => {
+                    setInvalidAttempts(0);
+                    setEntry(value);
+                  }}
+                  aria-label={'Durata per ' + objective.label}
+                  aria-describedby={invalid ? inputErrorId : undefined}
+                  data-invalid-shake={shake}
+                  aria-invalid={invalid || undefined}
+                  onBlur={saveOnBlur}
+                  disabled={busy === 'confirming'}
                 />
+              ) : (
+                <>
+                  <input
+                    type="number"
+                    step="any"
+                    value={entry}
+                    disabled={busy !== null}
+                    onBlur={saveOnBlur}
+                    aria-label={`Valore reale per ${objective.label}`}
+                    aria-invalid={invalid || undefined}
+                    aria-describedby={invalid ? inputErrorId : undefined}
+                    data-invalid-shake={shake}
+                    onChange={(event) => {
+                      setInvalidAttempts(0);
+                      setEntry(event.target.value);
+                    }}
+                  />
+                  {objective.unitCode ? (
+                    <span>{objective.unitCode}</span>
+                  ) : null}
+                </>
               )}
             </div>
           )}
-        </>
-      ) : future ? (
-        <small>Compilabile dall’inizio programmato.</small>
-      ) : (
-        <div className="timeline-objective-controls__value">
-          {objective.resultKind === 'boolean' ? (
-            <select
-              aria-label={`Valore per ${objective.label}`}
-              value={entry}
-              disabled={busy !== null}
-              aria-invalid={invalid || undefined}
-              aria-describedby={invalid ? inputErrorId : undefined}
-              data-invalid-shake={shake}
-              onBlur={saveOnBlur}
-              onChange={(event) => {
-                setInvalidAttempts(0);
-                setEntry(event.target.value);
-              }}
-            >
-              <option value="">Scegli…</option>
-              <option value="true">Sì</option>
-              <option value="false">No</option>
-            </select>
-          ) : objective.resultKind === 'qualitative' ? (
-            <select
-              aria-label={`Valutazione per ${objective.label}`}
-              value={entry}
-              disabled={busy !== null}
-              aria-invalid={invalid || undefined}
-              aria-describedby={invalid ? inputErrorId : undefined}
-              data-invalid-shake={shake}
-              onBlur={saveOnBlur}
-              onChange={(event) => {
-                setInvalidAttempts(0);
-                setEntry(event.target.value);
-              }}
-            >
-              <option value="">Valuta…</option>
-              <option value="satisfied">Raggiunto</option>
-              <option value="partial">Parziale</option>
-              <option value="not_satisfied">Non raggiunto</option>
-              <option value="indeterminate">Non valutabile</option>
-            </select>
-          ) : objective.unitCode === durationUnit ? (
-            <ObjectiveDurationInput
-              value={entry}
-              onValue={(value) => {
-                setInvalidAttempts(0);
-                setEntry(value);
-              }}
-              aria-label={'Durata per ' + objective.label}
-              aria-describedby={invalid ? inputErrorId : undefined}
-              data-invalid-shake={shake}
-              aria-invalid={invalid || undefined}
-              onBlur={saveOnBlur}
-              disabled={busy === 'confirming'}
-            />
-          ) : (
-            <>
-              <input
-                type="number"
-                step="any"
-                value={entry}
-                disabled={busy !== null}
-                onBlur={saveOnBlur}
-                aria-label={`Valore reale per ${objective.label}`}
-                aria-invalid={invalid || undefined}
-                aria-describedby={invalid ? inputErrorId : undefined}
-                data-invalid-shake={shake}
-                onChange={(event) => {
-                  setInvalidAttempts(0);
-                  setEntry(event.target.value);
-                }}
-              />
-              {objective.unitCode ? <span>{objective.unitCode}</span> : null}
-            </>
-          )}
-          <button
-            type="button"
-            data-confirm-objective={objective.objectiveRef}
-            title="Conferma definitivamente questo valore"
-            aria-label={
-              (correcting ? 'Salva correzione ' : 'Conferma obiettivo ') +
-              objective.label
-            }
-            disabled={busy !== null || (!validateOnConfirm && !validPayload)}
-            onClick={() => void confirm()}
-          >
-            {correcting ? 'Salva correzione' : '✓ Conferma'}
-          </button>
-          {correcting && (
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => {
-                setCorrecting(false);
-                setInvalidAttempts(0);
-                setError(null);
-              }}
-            >
-              Annulla
-            </button>
-          )}
         </div>
-      )}
+        {confirmed
+          ? objective.evaluationStateRef &&
+            !future && (
+              <div className="timeline-objective-controls__value">
+                <button
+                  type="button"
+                  aria-label="Correggi risultato"
+                  disabled={!!busy}
+                  onClick={() => {
+                    setEntry(
+                      objective.resultKind === 'boolean'
+                        ? String(objective.observedBoolean)
+                        : objective.resultKind === 'qualitative'
+                          ? (objective.assessmentCode ?? '')
+                          : String(objective.observedNumeric ?? ''),
+                    );
+                    setInvalidAttempts(0);
+                    setError(null);
+                    setCorrecting(true);
+                  }}
+                >
+                  Correggi
+                </button>
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  aria-label="Elimina registrazione"
+                  onClick={() => setDeleting(true)}
+                >
+                  Elimina
+                </button>
+                {deleting && (
+                  <ObjectiveRecordingDeleteDialog
+                    objectiveLabel={objective.label}
+                    busy={!!busy}
+                    onCancel={() => setDeleting(false)}
+                    onConfirm={() => {
+                      if (lock.current || !objective.evaluationStateRef) return;
+                      lock.current = true;
+                      setBusy('confirming');
+                      void source
+                        .deleteRecordedResult(
+                          objective.objectiveRef,
+                          objective.evaluationStateRef,
+                        )
+                        .then(() => {
+                          setDraft(undefined);
+                          setEntry('');
+                          onConfirmed();
+                        })
+                        .catch(() =>
+                          setError(
+                            'Eliminazione non riuscita. Aggiorna la scheda.',
+                          ),
+                        )
+                        .finally(() => {
+                          lock.current = false;
+                          setDeleting(false);
+                          setBusy(null);
+                        });
+                    }}
+                  />
+                )}
+              </div>
+            )
+          : !future && (
+              <div className="timeline-objective-controls__value">
+                <button
+                  type="button"
+                  data-confirm-objective={objective.objectiveRef}
+                  title="Conferma definitivamente questo valore"
+                  aria-label={
+                    (correcting ? 'Salva correzione ' : 'Conferma obiettivo ') +
+                    objective.label
+                  }
+                  disabled={
+                    busy !== null || (!validateOnConfirm && !validPayload)
+                  }
+                  onClick={() => void confirm()}
+                >
+                  {correcting ? 'Salva' : '✓ Conferma'}
+                </button>
+                {correcting && (
+                  <button
+                    type="button"
+                    disabled={!!busy}
+                    onClick={() => {
+                      setCorrecting(false);
+                      setInvalidAttempts(0);
+                      setError(null);
+                    }}
+                  >
+                    Annulla
+                  </button>
+                )}
+              </div>
+            )}
+      </div>
       {invalid ? (
         <small
           id={inputErrorId}

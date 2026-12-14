@@ -1,3 +1,18 @@
+## 2026-12-14 — Inspector Objective rows on `e1b062e2f`
+
+[Inspector presentation](../product/temporal/inspector-presentation.md) covers
+the divider inside each Objective card, left-aligned values and fields, and
+compact actions on the right. The controls wrap below the details on narrow
+cards. Session measures remain read-only. Recording rules are unchanged.
+
+Web typecheck, targeted ESLint, Vite test build, test filenames and registry
+integrity passed. A standalone Chromium preview of the component with sample
+results at 340, 480 and 590 px showed vertical scrolling without horizontal
+overflow. Correction and cancellation were inspected at 480 px. Updated
+Vitest and Playwright cases are **NOT_RUN**.
+
+---
+
 ## 2026-12-14 — Objective recordings in Edit and Inspector on `cf5258af2`
 
 [Objective recording rules](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
