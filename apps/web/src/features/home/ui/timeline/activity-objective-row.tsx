@@ -1,3 +1,8 @@
+import {
+  timeUnit,
+  formatSeconds,
+  type SessionOption,
+} from '../../../temporal/objective-measure';
 import type {
   ObjectiveComparator,
   ObjectiveKind,
@@ -5,7 +10,10 @@ import type {
   ObjectiveView,
 } from '../../../temporal/remote-reality-objective-data-source';
 import { TemporalObjectiveEditorRow } from '../../../temporal-create/ui/temporal-objective-editor-row';
-import { objectiveFieldIssues, type ObjectiveFieldIssue } from '../../../temporal-create/model/temporal-objective-validation';
+import {
+  objectiveFieldIssues,
+  type ObjectiveFieldIssue,
+} from '../../../temporal-create/model/temporal-objective-validation';
 
 export type ActivityObjectiveDraft = Readonly<{
   id: string;
@@ -115,26 +123,42 @@ export function objectiveDraftError(
   draft: ActivityObjectiveDraft,
 ): string | null {
   const issue = editableObjectiveFieldIssues(draft)[0];
-  return issue ? issue.message ?? 'Completa il campo evidenziato.' : null;
+  return issue ? (issue.message ?? 'Completa il campo evidenziato.') : null;
 }
 
 /** Accepted legacy definitions remain readable and do not block unrelated edits. */
-export function editableObjectiveFieldIssues(draft: ActivityObjectiveDraft): readonly ObjectiveFieldIssue[] {
-  return draft.original && !objectiveChanged(draft) ? [] : objectiveFieldIssues(draft);
+export function editableObjectiveFieldIssues(
+  draft: ActivityObjectiveDraft,
+): readonly ObjectiveFieldIssue[] {
+  return draft.original && !objectiveChanged(draft)
+    ? []
+    : objectiveFieldIssues(draft);
 }
 
 export function recordedObjectiveSummary(objective: ObjectiveView): Readonly<{
   criterion: string;
   result: string;
 }> {
-  const unit = objective.unitCode ? ' ' + objective.unitCode : '';
+  const unit = timeUnit(objective.unitCode)
+    ? ''
+    : objective.unitCode
+      ? ' ' + objective.unitCode
+      : '';
   const number = (value: number | null) =>
-    value === null ? '—' : new Intl.NumberFormat('it-IT').format(value);
+    value === null
+      ? '—'
+      : timeUnit(objective.unitCode)
+        ? formatSeconds(value)
+        : new Intl.NumberFormat('it-IT').format(value);
   if (objective.resultKind === 'boolean') {
     return {
       criterion: 'Risultato atteso: Sì / No',
-      result: objective.observedBoolean === null
-        ? '—' : objective.observedBoolean ? 'Sì' : 'No',
+      result:
+        objective.observedBoolean === null
+          ? '—'
+          : objective.observedBoolean
+            ? 'Sì'
+            : 'No',
     };
   }
   if (objective.resultKind === 'qualitative') {
@@ -145,8 +169,12 @@ export function recordedObjectiveSummary(objective: ObjectiveView): Readonly<{
   }
   if (objective.resultKind === 'range') {
     return {
-      criterion: 'Intervallo: ' + number(objective.targetMin) +
-        ' – ' + number(objective.targetMax) + unit,
+      criterion:
+        'Intervallo: ' +
+        number(objective.targetMin) +
+        ' – ' +
+        number(objective.targetMax) +
+        unit,
       result: number(objective.observedNumeric) + unit,
     };
   }
@@ -157,13 +185,14 @@ export function recordedObjectiveSummary(objective: ObjectiveView): Readonly<{
     between: 'tra',
   }[objective.comparatorCode ?? 'eq'];
   return {
-    criterion: 'Obiettivo: ' + comparator + ' ' +
-      number(objective.targetValue) + unit,
+    criterion:
+      'Obiettivo: ' + comparator + ' ' + number(objective.targetValue) + unit,
     result: number(objective.observedNumeric) + unit,
   };
 }
 
 export function ActivityObjectiveRow({
+  sessions = [],
   row,
   index,
   total,
@@ -177,6 +206,7 @@ export function ActivityObjectiveRow({
   issue,
   issues,
 }: Readonly<{
+  sessions?: readonly SessionOption[];
   row: ActivityObjectiveDraft;
   index: number;
   total: number;
@@ -232,6 +262,7 @@ export function ActivityObjectiveRow({
 
   return (
     <TemporalObjectiveEditorRow
+      sessions={sessions}
       objective={row}
       index={index}
       total={total}

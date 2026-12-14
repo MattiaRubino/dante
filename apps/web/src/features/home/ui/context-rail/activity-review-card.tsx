@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Temporal } from '@dante/time';
 
 import { createWebFetch } from '../../../../platform/api/web-fetch';
@@ -68,7 +61,6 @@ export function ActivityReviewCard({
   timeZone,
   onOpen,
   onResolved,
-  children,
 }: Readonly<{
   items: readonly ResolutionItem[];
   hidden?: boolean;
@@ -77,7 +69,6 @@ export function ActivityReviewCard({
   timeZone: string;
   onOpen: (ref: string, title: string, opener: HTMLElement) => void;
   onResolved: () => void;
-  children?: ReactNode;
 }>) {
   const first = items[0]!;
   const hintId = useId();
@@ -174,7 +165,7 @@ export function ActivityReviewCard({
   return (
     <article
       className="home-past-card home-past-card--activity home-review-card"
-      aria-label={`Da verificare: ${first.title}`}
+      aria-label={`Da registrare: ${first.title}`}
       hidden={hidden}
       tabIndex={0}
       style={{ '--home-past-accent': accent ?? '#7F8B9D' } as CSSProperties}
@@ -214,7 +205,7 @@ export function ActivityReviewCard({
         <span className="home-past-card__time">
           {labels.length
             ? labels.join(' · ')
-            : 'Da verificare dal ' +
+            : 'Da registrare dal ' +
               new Intl.DateTimeFormat('it-IT', {
                 timeZone,
                 day: 'numeric',
@@ -237,7 +228,7 @@ export function ActivityReviewCard({
           ) : null}
           <ul
             className={hasMain ? 'has-main' : undefined}
-            aria-label={`Sessioni da verificare: ${first.title}`}
+            aria-label={`Sessioni da registrare: ${first.title}`}
             tabIndex={0}
           >
             {pending.map((item) => {
@@ -305,7 +296,6 @@ export function ActivityReviewCard({
           </ul>
         </div>
       ) : null}
-      {children}
       {error ? (
         <p className="home-review-card__error" role="alert">
           {error}

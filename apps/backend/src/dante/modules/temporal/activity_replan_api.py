@@ -34,6 +34,7 @@ from dante.modules.temporal.reality_objective_api import (
     ActivityObjectiveBatchCommand,
     ObjectiveResponse,
     apply_activity_objective_edits_in_session,
+    validate_session_sources,
 )
 from dante.modules.temporal.schedule import (
     DateSpanPlacement,
@@ -1224,9 +1225,11 @@ async def apply_activity_replan(
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
             await session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
-            return await apply_activity_replan_in_session(
+            snapshot = await apply_activity_replan_in_session(
                 session, actor=actor, activity_ref=activity_ref, body=body
             )
+            await validate_session_sources(session, actor, activity_ref)
+            return snapshot
     except DBAPIError as exc:
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
         if getattr(exc.orig, "sqlstate", None) in {"40001", "23505"} or (
@@ -1345,6 +1348,9 @@ async def _commit_activity_atomic_edit_once(
                 context.effective_zone_id,
                 body.operation_id or "",
             )
+        # A single edit can enable the main Session and link an Objective to it.
+        if body.replan is not None or body.core is not None or body.objectives is not None:
+            await validate_session_sources(session, actor, activity_ref)
         response = ActivityAtomicEditResponse(
             snapshot=await _read(session, actor, activity_ref),
             objectives=objectives,

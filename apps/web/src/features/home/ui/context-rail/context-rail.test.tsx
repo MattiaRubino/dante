@@ -29,66 +29,6 @@ vi.mock(
   }),
 );
 
-vi.mock('../../../temporal/objective-controls', () => ({
-  ObjectiveControls: ({
-    kind,
-    subjectRef,
-    onRecorded,
-  }: {
-    kind: string;
-    subjectRef: string;
-    onRecorded: () => void;
-  }) => (
-    <div data-testid="objective-owner">
-      <span>{`${kind}:${subjectRef}`}</span>
-      <button type="button" onClick={onRecorded}>
-        Obiettivo valutato
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock('../../../temporal/reconciliation-controls', () => ({
-  ReconciliationControls: ({ onRecorded }: { onRecorded: () => void }) => (
-    <button type="button" onClick={onRecorded}>
-      Decisione B10 registrata
-    </button>
-  ),
-}));
-
-vi.mock('../../../temporal/session-subject-controls', () => ({
-  SessionSubjectControls: ({ onRecorded }: { onRecorded: () => void }) => (
-    <button type="button" onClick={onRecorded}>
-      Registra Sessione passata
-    </button>
-  ),
-}));
-
-vi.mock('../../../temporal/actual-realization-controls', () => ({
-  ActualRealizationControls: ({
-    kind,
-    subjectRef,
-    onRecorded,
-    sessionBasis,
-  }: {
-    kind: string;
-    subjectRef: string;
-    onRecorded: () => void;
-    sessionBasis?: {
-      sessionRef: string;
-      sessionTimingMaterialStateRef: string;
-    };
-  }) => (
-    <div data-testid="actual-realization-owner">
-      <span>{`${kind}:${subjectRef}`}</span>
-      <span>{sessionBasis?.sessionRef ?? 'no-session'}</span>
-      <button type="button" onClick={onRecorded}>
-        Realtà B10 registrata
-      </button>
-    </div>
-  ),
-}));
-
 afterEach(() => {
   cleanup();
   selectedReviewZone.value = null;
@@ -263,12 +203,12 @@ describe('Home resolution rail', () => {
     groupedReviewFixture();
     render(<ContextRail />);
     const card = await screen.findByRole('article', {
-      name: 'Da verificare: Studio',
+      name: 'Da registrare: Studio',
     });
     expect(
       await within(card).findByText('09:00–10:00 · 2026-10-04'),
     ).toBeTruthy();
-    expect(within(card).queryByText(/Da verificare dal/)).toBeNull();
+    expect(within(card).queryByText(/Da registrare dal/)).toBeNull();
   });
 
   it('uses the Timeline viewing zone and resolved DST instants for the card and shared editor', async () => {
@@ -332,15 +272,15 @@ describe('Home resolution rail', () => {
     );
     render(<ContextRail />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Aggiorna Da verificare' }),
+      screen.getByRole('button', { name: 'Aggiorna Da registrare' }),
     );
-    await screen.findByText('Niente da verificare per ora.');
+    await screen.findByText('Niente da registrare per ora.');
     await act(async () => {
       complete?.(Response.json({ items: [openItem], count: 1 }));
       await first;
     });
     expect(screen.queryByRole('article')).toBeNull();
-    expect(screen.getByLabelText('0 elementi da verificare').textContent).toBe(
+    expect(screen.getByLabelText('0 elementi da registrare').textContent).toBe(
       '0',
     );
   });
@@ -349,25 +289,25 @@ describe('Home resolution rail', () => {
     groupedReviewFixture();
     render(<ContextRail />);
     const card = await screen.findByRole('article', {
-      name: 'Da verificare: Studio',
+      name: 'Da registrare: Studio',
     });
     expect(screen.getAllByRole('article')).toHaveLength(1);
     expect(within(card).getAllByRole('listitem')).toHaveLength(2);
     expect(
       await within(card).findByText('09:00–10:00 · 2026-10-04'),
     ).toBeTruthy();
-    expect(screen.getByLabelText('1 elementi da verificare').textContent).toBe(
+    expect(screen.getByLabelText('1 elementi da registrare').textContent).toBe(
       '1',
     );
     const search = screen.getByRole('searchbox', {
-      name: 'Cerca in Da verificare',
+      name: 'Cerca in Da registrare',
     });
     fireEvent.change(search, { target: { value: 'RIPASSO' } });
     expect(
-      screen.getByRole('article', { name: 'Da verificare: Studio' }),
+      screen.getByRole('article', { name: 'Da registrare: Studio' }),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Aggiorna Da verificare' }),
+      screen.getByRole('button', { name: 'Aggiorna Da registrare' }),
     );
     expect(search).toHaveProperty('value', 'RIPASSO');
     fireEvent.change(search, { target: { value: 'inesistente' } });
@@ -382,7 +322,7 @@ describe('Home resolution rail', () => {
       if (entry === 'row') model.recorded = [null];
       render(<ContextRail />);
       const card = await screen.findByRole('article', {
-        name: 'Da verificare: Studio',
+        name: 'Da registrare: Studio',
       });
       if (entry === 'row')
         fireEvent.click(
@@ -418,7 +358,7 @@ describe('Home resolution rail', () => {
       name: 'Non svolta: Ripasso',
     });
     fireEvent.change(
-      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+      screen.getByRole('searchbox', { name: 'Cerca in Da registrare' }),
       { target: { value: 'RIPASSO' } },
     );
     fireEvent.click(button);
@@ -449,11 +389,11 @@ describe('Home resolution rail', () => {
     model.recorded = [null, model.planned];
     render(<ContextRail />);
     fireEvent.change(
-      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+      screen.getByRole('searchbox', { name: 'Cerca in Da registrare' }),
       { target: { value: 'RIPASSO' } },
     );
     const card = await screen.findByRole('article', {
-      name: 'Da verificare: Studio',
+      name: 'Da registrare: Studio',
     });
     expect(within(card).getAllByRole('listitem')).toHaveLength(2);
     expect(within(card).queryByText('Ripasso')).toBeNull();
@@ -469,7 +409,7 @@ describe('Home resolution rail', () => {
     model.reverseQueue = true;
     render(<ContextRail />);
     const card = await screen.findByRole('article', {
-      name: 'Da verificare: Studio',
+      name: 'Da registrare: Studio',
     });
     expect(within(card).getAllByRole('listitem')[0]?.textContent).toContain(
       'Sessione attività',
@@ -490,7 +430,7 @@ describe('Home resolution rail', () => {
     ).toBeTruthy();
     model.recorded = [null];
     fireEvent.click(
-      screen.getByRole('button', { name: 'Aggiorna Da verificare' }),
+      screen.getByRole('button', { name: 'Aggiorna Da registrare' }),
     );
     await waitFor(() => expect(child.hasAttribute('disabled')).toBe(false));
     expect(within(card).getAllByRole('listitem')).toHaveLength(3);
@@ -504,7 +444,7 @@ describe('Home resolution rail', () => {
       name: 'Non svolta: Sessione 100',
     });
     fireEvent.change(
-      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+      screen.getByRole('searchbox', { name: 'Cerca in Da registrare' }),
       { target: { value: 'SESSIONE 100' } },
     );
     fireEvent.click(chosen);
@@ -513,7 +453,7 @@ describe('Home resolution rail', () => {
         screen.queryByRole('button', { name: 'Non svolta: Sessione 100' }),
       ).toBeNull(),
     );
-    const card = screen.getByRole('article', { name: 'Da verificare: Studio' });
+    const card = screen.getByRole('article', { name: 'Da registrare: Studio' });
     expect(within(card).getAllByRole('listitem')).toHaveLength(99);
     expect(model.writes).toHaveLength(1);
     expect(model.writes[0]?.not_performed).toEqual([
@@ -521,13 +461,13 @@ describe('Home resolution rail', () => {
     ]);
     expect(model.marks).toEqual([model.children[99]!.schedule_ref]);
     expect(
-      screen.getByRole('searchbox', { name: 'Cerca in Da verificare' }),
+      screen.getByRole('searchbox', { name: 'Cerca in Da registrare' }),
     ).toHaveProperty('value', 'SESSIONE 100');
     expect(
       within(card).getByRole('button', { name: 'Registra: Ripasso' }),
     ).toHaveProperty('disabled', false);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Aggiorna Da verificare' }),
+      screen.getByRole('button', { name: 'Aggiorna Da registrare' }),
     );
     await waitFor(() =>
       expect(within(card).getAllByRole('listitem')).toHaveLength(99),
@@ -627,7 +567,7 @@ describe('Home resolution rail', () => {
     expect(screen.queryByText('DA DANTE A TE')).toBeNull();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Cronologia',
-      'Da verificare',
+      'Da registrare',
       'Obiettivi',
     ]);
     const panel = container.querySelector<HTMLElement>(
@@ -650,7 +590,7 @@ describe('Home resolution rail', () => {
     );
     await waitFor(() =>
       expect(
-        within(panel).getByText('Niente da verificare per ora.'),
+        within(panel).getByText('Niente da registrare per ora.'),
       ).toBeTruthy(),
     );
 
@@ -663,227 +603,59 @@ describe('Home resolution rail', () => {
     fireEvent(window, new Event(REVIEW_QUEUE_INVALIDATED));
     await waitFor(() =>
       expect(
-        within(panel).getByText('Niente da verificare per ora.'),
+        within(panel).getByText('Niente da registrare per ora.'),
       ).toBeTruthy(),
     );
   });
 
-  it('derives reconciliation cards from the canonical queue and refreshes after the owner action', async () => {
-    let open = true;
-    const fetchFn = vi.fn((input: RequestInfo | URL) => {
-      if (
-        !(
-          typeof input === 'string'
-            ? input
-            : input instanceof URL
-              ? input.href
-              : input.url
-        ).includes('/resolution-queue')
-      )
-        return Promise.resolve(Response.json([]));
-      return Promise.resolve(
-        Response.json(
-          open ? { items: [openItem], count: 1 } : { items: [], count: 0 },
-        ),
-      );
-    });
-    vi.stubGlobal('fetch', fetchFn);
-
-    const { container } = render(<ContextRail />);
-    const panel = container.querySelector<HTMLElement>(
-      '[data-home-context="resolution"]',
-    );
-    expect(panel).not.toBeNull();
-    if (!panel) throw new Error('Resolution panel absent.');
-    await waitFor(() =>
-      expect(within(panel).getByText('Preparare le slide')).toBeTruthy(),
-    );
-    expect(
-      within(panel).getByLabelText('1 elementi da verificare').textContent,
-    ).toBe('1');
-    expect(within(panel).getByText('Decisione')).toBeTruthy();
-    expect(within(panel).queryByText('Revisione concept')).toBeNull();
-
-    fireEvent.click(
-      within(panel).getByRole('button', {
-        name: 'Apri decisione: Preparare le slide',
-      }),
-    );
-    open = false;
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Decisione B10 registrata' }),
-    );
-    await waitFor(() =>
-      expect(within(panel).queryByText('Preparare le slide')).toBeNull(),
-    );
-    expect(
-      within(panel).getByLabelText('0 elementi da verificare').textContent,
-    ).toBe('0');
-  });
-
-  it('routes a real Session review to the Actual owner and removes it after reality is recorded', async () => {
-    let open = true;
-    const fetchFn = vi.fn((input: RequestInfo | URL) => {
-      if (
-        !(
-          typeof input === 'string'
-            ? input
-            : input instanceof URL
-              ? input.href
-              : input.url
-        ).includes('/resolution-queue')
-      )
-        return Promise.resolve(Response.json([]));
-      return Promise.resolve(
-        Response.json(
-          open
-            ? { items: [realizationReviewItem], count: 1 }
-            : { items: [], count: 0 },
-        ),
-      );
-    });
-    vi.stubGlobal('fetch', fetchFn);
-
-    const { container } = render(<ContextRail />);
-    const panel = container.querySelector<HTMLElement>(
-      '[data-home-context="resolution"]',
-    );
-    expect(panel).not.toBeNull();
-    if (!panel) throw new Error('Resolution panel absent.');
-
-    await waitFor(() =>
-      expect(within(panel).getByText('Allenamento forza')).toBeTruthy(),
-    );
-    expect(within(panel).getByText('Realtà')).toBeTruthy();
-    expect(
-      within(panel).getByText('Sessione conclusa · registra cosa è successo.'),
-    ).toBeTruthy();
-
-    expect(
-      screen.getByTestId('actual-realization-owner').textContent,
-    ).toContain(`activity:${realizationReviewItem.subject_ref}`);
-    expect(
-      screen.getByTestId('actual-realization-owner').textContent,
-    ).toContain(realizationReviewItem.session_ref);
-    expect(
-      screen.queryByRole('button', { name: 'Decisione B10 registrata' }),
-    ).toBeNull();
-
-    open = false;
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Realtà B10 registrata' }),
-    );
-    await waitFor(() =>
-      expect(within(panel).queryByText('Allenamento forza')).toBeNull(),
-    );
-    expect(
-      within(panel).getByLabelText('0 elementi da verificare').textContent,
-    ).toBe('0');
-  });
-  it('offers manual Session or a Reality decision for a past interval without Play', async () => {
-    const past = {
+  it.each([
+    openItem,
+    realizationReviewItem,
+    {
       ...realizationReviewItem,
       purpose_code: 'activity.policy.past_unstarted',
       session_ref: null,
       session_timing_material_state_ref: null,
-    };
-    let open = true;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) =>
-        Promise.resolve(
-          Response.json(
-            (typeof input === 'string'
-              ? input
-              : input instanceof URL
-                ? input.href
-                : input.url
-            ).includes('/resolution-queue')
-              ? open
-                ? { items: [past], count: 1 }
-                : { items: [], count: 0 }
-              : [],
-          ),
-        ),
-      ),
-    );
-    render(<ContextRail />);
-    expect(await screen.findByText('Allenamento forza')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Orario passato senza Sessione · verifica se è avvenuta.',
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Registra Sessione passata' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByTestId('actual-realization-owner').textContent,
-    ).toContain('no-session');
-    open = false;
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Realtà B10 registrata' }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByText('Allenamento forza')).toBeNull(),
-    );
-  });
-  it('opens pending Event Objectives through their canonical owner and refreshes after assessment', async () => {
-    const objectiveReviewItem = {
-      reason_code: 'objective_review',
+    },
+    {
+      ...realizationReviewItem,
       subject_kind: 'event',
-      subject_ref: '019a45a2-7180-7000-8000-000000000021',
-      title: 'Gara',
-      summary: 'One or more Objectives are ready for assessment.',
-      effective_at: '2026-10-04T12:00:00Z',
-      reconciliation_ref: null,
-      outcome_ref: null,
-      purpose_code: 'objective.review',
+      purpose_code: 'event.policy.review',
       session_ref: null,
       session_timing_material_state_ref: null,
-      actions: ['open_objectives'],
-    };
-    let open = true;
+    },
+  ])('excludes $purpose_code from Session cards and counts', async (item) => {
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) =>
-        Promise.resolve(
+      vi.fn((input: RequestInfo | URL) => {
+        const uri =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        return Promise.resolve(
           Response.json(
-            (typeof input === 'string'
-              ? input
-              : input instanceof URL
-                ? input.href
-                : input.url
-            ).includes('/resolution-queue')
-              ? open
-                ? { items: [objectiveReviewItem], count: 1 }
-                : { items: [], count: 0 }
+            uri.includes('/resolution-queue')
+              ? { items: [item], count: 1 }
               : [],
           ),
-        ),
-      ),
+        );
+      }),
     );
-
-    const { container } = render(<ContextRail />);
-    const panel = container.querySelector<HTMLElement>(
-      '[data-home-context="resolution"]',
+    render(<ContextRail />);
+    await screen.findByText('Niente da registrare per ora.');
+    expect(screen.getByLabelText('0 elementi da registrare').textContent).toBe(
+      '0',
     );
-    if (!panel) throw new Error('Resolution panel absent.');
-    await waitFor(() => expect(within(panel).getByText('Gara')).toBeTruthy());
-    fireEvent.click(
-      within(panel).getByRole('button', { name: 'Valuta obiettivi: Gara' }),
-    );
-    expect(screen.getByTestId('objective-owner').textContent).toContain(
-      `event:${objectiveReviewItem.subject_ref}`,
-    );
-    open = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Obiettivo valutato' }));
-    await waitFor(() => expect(within(panel).queryByText('Gara')).toBeNull());
+    expect(screen.queryByText(item.title)).toBeNull();
   });
 });
 
 it('switches three views and only opens one selected Objective owner', async () => {
   const objectiveItem = {
+    schedule_ref: '019a45a2-7180-7000-8000-000000000033',
+    view_date: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
     objective_ref: '019a45a2-7180-7000-8000-000000000031',
     subject_kind: 'activity',
     subject_ref: '019a45a2-7180-7000-8000-000000000032',
@@ -978,10 +750,25 @@ it('switches three views and only opens one selected Objective owner', async () 
   fireEvent.click(screen.getByRole('tab', { name: 'Obiettivi' }));
   await screen.findByText('Vocaboli');
   expect(screen.getByText('Bozza salvata')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Compila obiettivi' }));
-  expect(screen.getByTestId('objective-owner').textContent).toContain(
-    `activity:${objectiveItem.subject_ref}`,
+  const search = screen.getByRole('searchbox', {
+    name: 'Cerca negli Obiettivi',
+  });
+  fireEvent.change(search, { target: { value: 'xyz' } });
+  expect(screen.queryByText('Vocaboli')).toBeNull();
+  fireEvent.change(search, { target: { value: 'vocAB' } });
+  window.addEventListener(PAST_WORK_OPEN, opened, { once: true });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Apri obiettivi di Studio inglese' }),
   );
+  await waitFor(() => expect(opened).toHaveBeenCalledTimes(2));
+  expect(
+    (
+      opened.mock.calls[1]?.[0] as CustomEvent<{
+        item: { scheduleRef: string };
+      }>
+    ).detail.item.scheduleRef,
+  ).toBe(objectiveItem.schedule_ref);
+  expect(screen.queryByText('Conferma')).toBeNull();
 });
 
 it('removes a past card when its accepted placement moves into the future', async () => {

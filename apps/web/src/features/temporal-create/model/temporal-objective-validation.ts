@@ -1,3 +1,4 @@
+import { sessionMeasure, durationUnit } from '../../temporal/objective-measure';
 import type { TemporalCreateObjectiveDraft } from './temporal-create-u2-authoring';
 
 export type ObjectiveInvalidField =
@@ -37,15 +38,20 @@ export function objectiveFieldIssues(
   if (['quantity', 'range'].includes(objective.resultKind) && unit.length > 40)
     issues.push({ field: 'unitCode', message: 'Unità troppo lunga.' });
 
+  const measured = !!sessionMeasure(unit) || unit === durationUnit;
+  if (unit.startsWith('@dante/') && !measured)
+    issues.push({ field: 'unitCode', message: 'Unità riservata.' });
   const numberIssue = (
     value: string,
     field: 'targetValue' | 'targetMin' | 'targetMax',
   ): ObjectiveFieldIssue | null =>
     !value.trim()
       ? { field, message: null }
-      : !Number.isFinite(Number(value))
-        ? { field, message: 'Solo numeri.' }
-        : null;
+      : measured && (!Number.isSafeInteger(Number(value)) || Number(value) < 0)
+        ? { field, message: 'Usa un intero non negativo.' }
+        : !Number.isFinite(Number(value))
+          ? { field, message: 'Solo numeri.' }
+          : null;
 
   if (objective.resultKind === 'quantity') {
     const issue = numberIssue(objective.targetValue, 'targetValue');
@@ -59,8 +65,11 @@ export function objectiveFieldIssues(
     if (minimumIssue) issues.push(minimumIssue);
     const maximumIssue = numberIssue(objective.targetMax, 'targetMax');
     if (maximumIssue) issues.push(maximumIssue);
-    if (!minimumIssue && !maximumIssue &&
-      Number(objective.targetMax) <= Number(objective.targetMin))
+    if (
+      !minimumIssue &&
+      !maximumIssue &&
+      Number(objective.targetMax) <= Number(objective.targetMin)
+    )
       issues.push({ field: 'targetMax', message: 'Max > Min.' });
   }
   return issues;

@@ -1,3 +1,4 @@
+import { remapSource } from '../../temporal/objective-measure';
 import { Temporal } from '@dante/time';
 
 import type { ActivityProfile } from '../../temporal/remote-activity-inspector';
@@ -75,8 +76,7 @@ export function buildActivityDuplicateSeed(
   }
   if (
     (envelope?.temporalForm === 'date_span' && intervals.length > 0) ||
-    (primary?.temporalForm === 'date_span' &&
-      (!primary.start || !primary.end))
+    (primary?.temporalForm === 'date_span' && (!primary.start || !primary.end))
   ) {
     throw new Error('L’intervallo a giorni non è duplicabile in questa forma.');
   }
@@ -139,8 +139,11 @@ export function buildActivityDuplicateSeed(
     targetValue: objective.targetValue?.toString() ?? '',
     targetMin: objective.targetMin?.toString() ?? '',
     targetMax: objective.targetMax?.toString() ?? '',
-    unitCode: objective.unitCode ?? '',
-    verificationMode: objective.verificationMode ?? 'none',
+    unitCode: remapSource(
+      objective.unitCode ?? '',
+      (slot) => planned.findIndex((s) => s.order === slot) + 1,
+    ),
+    verificationMode: 'none' as const,
   }));
   return {
     fields,

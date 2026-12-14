@@ -35,7 +35,7 @@ visiva non modifica mai Schedule o tempi fattuali.
 - Backend: `session_panel_api.py`, runtime e capability PostgreSQL della gerarchia.
 - Prove: `test_session_panel.py`, integrazione `test_session_panel.py` /
   `test_session_hierarchy.py`, test del controller e della UI vicini ai proprietari.
-- [Da verificare e Cronologia](timeline-context-rail.md) sono superfici separate;
+- [Da registrare e Cronologia](timeline-context-rail.md) sono superfici separate;
   [registrazioni retroattive](timeline-session-recording-editor.md) riusano la
   stessa verità, senza simulare Play/Pause/Stop.
 

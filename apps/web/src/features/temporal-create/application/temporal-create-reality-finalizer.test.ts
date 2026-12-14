@@ -111,7 +111,7 @@ describe('Temporal Create policy finalizer', () => {
     expect(movementCalls[0]?.operationId).toBe(movementCalls[1]?.operationId);
   });
 
-  it('persists independent Objective verification modes without changing completion mode', async () => {
+  it('drops legacy Objective prompts without changing completion mode', async () => {
     const base = createTemporalCreateU2AuthoringDraft(
       createTemporalCreateFields({ kind: 'activity' }),
     );
@@ -179,7 +179,7 @@ describe('Temporal Create policy finalizer', () => {
     );
     await finalize();
     expect(calls.map(({ label, mode }) => ({ label, mode }))).toEqual([
-      { label: 'Correre', mode: 'review_on_end' },
+      { label: 'Correre', mode: 'none' },
       { label: 'Stretching', mode: 'none' },
     ]);
     const ids = calls.map(({ operationId }) => operationId);
@@ -187,7 +187,7 @@ describe('Temporal Create policy finalizer', () => {
     expect(calls.slice(2).map(({ operationId }) => operationId)).toEqual(ids);
   });
 
-  it('persists a single Event Objective review mode without changing Event completion', async () => {
+  it('drops legacy Event Objective review mode without changing Event completion', async () => {
     const base = createTemporalCreateU2AuthoringDraft(
       createTemporalCreateFields({ kind: 'event' }),
     );
@@ -227,7 +227,7 @@ describe('Temporal Create policy finalizer', () => {
       draft,
       source as never,
     )();
-    expect(received).toEqual([{ kind: 'event', mode: 'review_on_end' }]);
+    expect(received).toEqual([{ kind: 'event', mode: 'none' }]);
   });
 
   it('refuses placement protection when authoring produced no Activity Schedule', () => {

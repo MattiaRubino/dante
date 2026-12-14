@@ -78,7 +78,8 @@ describe('Activity planned Sessions card detail', () => {
       );
       expect(rows).toHaveLength(2);
       expect(
-        container.querySelector('.timeline-activity-planned-sessions__list')
+        container
+          .querySelector('.timeline-activity-planned-sessions__list')
           ?.getAttribute('tabindex'),
       ).toBeNull();
       for (const row of rows) {
@@ -224,7 +225,7 @@ describe('Activity planned Sessions card detail', () => {
         new CustomEvent('dante:session-changed', { detail: ACTIVITY }),
       );
     });
-    expect(await screen.findAllByText('Da verificare')).toHaveLength(2);
+    expect(await screen.findAllByText('Da registrare')).toHaveLength(2);
     expect(container.querySelectorAll('[aria-label="Avvia"]')).toHaveLength(0);
   });
 

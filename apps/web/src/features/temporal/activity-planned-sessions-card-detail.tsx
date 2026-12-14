@@ -324,7 +324,7 @@ function PlannedSessionCardContent({
               ) : (
                 <span className="timeline-activity-planned-sessions__state">
                   {mainStopped
-                    ? 'Da verificare'
+                    ? 'Da registrare'
                     : mainPaused
                       ? 'Principale in pausa'
                       : 'Avvia prima la principale'}

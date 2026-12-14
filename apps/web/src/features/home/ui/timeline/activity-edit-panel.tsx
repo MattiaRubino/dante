@@ -1,3 +1,10 @@
+import { ObjectiveDurationInput } from '../../../temporal/objective-duration-input';
+import { durationUnit } from '../../../temporal/objective-measure';
+import {
+  sourceOptions,
+  sourceError,
+  sessionMeasure,
+} from '../../../temporal/objective-measure';
 import type { SessionRecordingDeletions } from '../../../temporal/session-recording-deletions';
 import {
   useCallback,
@@ -81,7 +88,7 @@ import {
   type ExistingRecurrenceControlHandle,
 } from './existing-recurrence-control';
 import { SessionAttemptDeleteDialog } from './session-attempt-delete-dialog';
-import { ObjectiveRecordingDeleteDialog } from './objective-recording-delete-dialog';
+import { ObjectiveRecordingDeleteDialog } from '../../../temporal/objective-recording-delete-dialog';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import {
   createRemoteRecurringProfileEdit,
@@ -117,7 +124,7 @@ function planValidation(
       errors[ref] = 'Completa l’orario.';
     } else if (distinctZones && ref === rootZone?.scheduleRef) {
       try {
-        elapsedMinutesBetweenZonedBounds(start, startZone!, end, endZone!);
+        elapsedMinutesBetweenZonedBounds(start, startZone, end, endZone);
         spans.push({ ref, start, end });
       } catch {
         errors[ref] = 'La fine deve seguire l’inizio.';
@@ -1259,6 +1266,37 @@ export function ActivityEditPanel({
       .finally(() => setObjectiveDeletePending(false));
   };
 
+  const existingSources = (settings?.schedules ?? [])
+    .filter(
+      (s) =>
+        s.role === 'planned' &&
+        !deletedPlanned.includes(s.scheduleRef) &&
+        s.order != null,
+    )
+    .map((s) => ({
+      slot: s.order!,
+      name: plannedNames[s.scheduleRef] ?? s.name ?? '',
+    }));
+  const lastSlot = Math.max(0, ...existingSources.map((s) => s.slot));
+  const slots = Array.from(
+    { length: 100 },
+    (_, i) => ((i + lastSlot) % 100) + 1,
+  ).filter((slot) => !existingSources.some((o) => o.slot === slot));
+  const sources = sourceOptions(
+    captureMode !== null && captureMode !== 'disabled',
+    [
+      ...existingSources,
+      ...newPlanned.map((s, i) => ({ slot: slots[i]!, name: s.name })),
+    ],
+  );
+  const linked = (slot: number | null | undefined) =>
+    slot != null &&
+    objectiveRows.some(
+      (o) =>
+        !removedObjectives.includes(o.id) &&
+        sessionMeasure(o.unitCode)?.slot === slot,
+    );
+  const newLinked = newPlanned.some((_, i) => linked(slots[i]));
   const prepareObjectiveRows = async (): Promise<ActivityObjectiveBatch> => {
     const retained = objectiveRows.filter(
       (row) => !removedObjectives.includes(row.id),
@@ -1371,9 +1409,9 @@ export function ActivityEditPanel({
                     currentRow.start,
                     effectiveZoneId,
                     currentRow.end,
-                    effectiveEndZoneId!,
+                    effectiveEndZoneId,
                   ),
-                  effectiveEndZoneId!,
+                  effectiveEndZoneId,
                 )
               : moveCivilStartPreservingDuration(
                   currentRow.start,
@@ -1499,6 +1537,16 @@ export function ActivityEditPanel({
           return;
         if (!titleFeedback.validate()) {
           titleRef.current?.focus();
+          return;
+        }
+        if (
+          objectiveRows.some(
+            (o) =>
+              !removedObjectives.includes(o.id) &&
+              sourceError(o.unitCode, sources),
+          )
+        ) {
+          setError('Riassegna prima gli obiettivi collegati alla Sessione.');
           return;
         }
         if (planDirty && Object.keys(planErrors).length) return;
@@ -2009,7 +2057,14 @@ export function ActivityEditPanel({
               <label className="temporal-create-structure-session-toggle timeline-activity-editor__capture">
                 <input
                   type="checkbox"
-                  disabled={captureLocked || pending || planPending}
+                  disabled={
+                    captureLocked || pending || planPending || linked(0)
+                  }
+                  title={
+                    linked(0)
+                      ? 'Riassegna prima gli obiettivi collegati.'
+                      : undefined
+                  }
                   checked={
                     (captureMode ?? settings.capture.mode) !== 'disabled'
                   }
@@ -2107,7 +2162,14 @@ export function ActivityEditPanel({
                                 type="button"
                                 className="is-remove"
                                 aria-label="Rimuovi Sessione"
+                                title={
+                                  linked(row.order) || newLinked
+                                    ? 'Riassegna prima gli obiettivi collegati.'
+                                    : undefined
+                                }
                                 disabled={
+                                  linked(row.order) ||
+                                  newLinked ||
                                   !canReplan ||
                                   sessionAttempts === null ||
                                   pending ||
@@ -2176,7 +2238,12 @@ export function ActivityEditPanel({
                           type="button"
                           className="is-remove"
                           aria-label="Rimuovi Sessione"
-                          disabled={planPending}
+                          title={
+                            newLinked
+                              ? 'Riassegna prima gli obiettivi collegati.'
+                              : undefined
+                          }
+                          disabled={planPending || newLinked}
                           onClick={() => {
                             setNewPlanned((current) =>
                               current.filter(
@@ -2818,6 +2885,7 @@ export function ActivityEditPanel({
                     .filter((row) => !removedObjectives.includes(row.id))
                     .map((row, index, visible) => (
                       <ActivityObjectiveRow
+                        sessions={sources}
                         key={row.id}
                         row={row}
                         index={index}
@@ -2922,19 +2990,29 @@ export function ActivityEditPanel({
                     ) : (
                       <label>
                         Risultato corretto
-                        <input
-                          type={
-                            correctingObjective.resultKind === 'qualitative'
-                              ? 'text'
-                              : 'number'
-                          }
-                          step="any"
-                          value={correctedValue}
-                          onChange={(event) => {
-                            setCorrectedValue(event.target.value);
-                            correctionOperation.current = null;
-                          }}
-                        />
+                        {correctingObjective.unitCode === durationUnit ? (
+                          <ObjectiveDurationInput
+                            value={correctedValue}
+                            onValue={(value) => {
+                              setCorrectedValue(value);
+                              correctionOperation.current = null;
+                            }}
+                          />
+                        ) : (
+                          <input
+                            type={
+                              correctingObjective.resultKind === 'qualitative'
+                                ? 'text'
+                                : 'number'
+                            }
+                            step="any"
+                            value={correctedValue}
+                            onChange={(event) => {
+                              setCorrectedValue(event.target.value);
+                              correctionOperation.current = null;
+                            }}
+                          />
+                        )}
                       </label>
                     )}
                     {correctingObjective.resultKind === 'qualitative' ? (

@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ObjectiveRecordingDeleteDialog } from './objective-recording-delete-dialog';
+import { ObjectiveRecordingDeleteDialog } from '../../../temporal/objective-recording-delete-dialog';
 
 afterEach(cleanup);
 
@@ -28,8 +34,9 @@ describe('Irreversible Objective recording confirmation', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.parentElement?.parentElement).toBe(document.body);
     expect(within(dialog).getByText(/Mele: il risultato/)).toBeTruthy();
-    expect(within(dialog).getByText(/l’obiettivo rimarrà disponibile/i))
-      .toBeTruthy();
+    expect(
+      within(dialog).getByText(/l’obiettivo rimarrà disponibile/i),
+    ).toBeTruthy();
     const cancel = within(dialog).getByRole('button', { name: 'Annulla' });
     const confirm = within(dialog).getByRole('button', { name: 'Sì, elimina' });
     expect(document.activeElement).toBe(cancel);
@@ -79,9 +86,12 @@ describe('Irreversible Objective recording confirmation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Eliminazione…' }));
     expect(onCancel).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Annulla' }))
-      .toHaveProperty('disabled', true);
-    expect(screen.getByRole('button', { name: 'Eliminazione…' }))
-      .toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Annulla' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Eliminazione…' }),
+    ).toHaveProperty('disabled', true);
   });
 });

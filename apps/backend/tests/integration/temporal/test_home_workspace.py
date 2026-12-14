@@ -1,6 +1,7 @@
 """B14: truthful Home finished-work and pending Objective lists, actor isolated."""
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -24,7 +25,10 @@ from dante.modules.temporal.outcome_review_policy_api import (
 )
 from dante.modules.temporal.reality_objective_api import (
     ObjectiveCreateCommand,
+    ObjectiveResultCommand,
     create_activity_objective,
+    list_activity_objectives,
+    record_objective_result,
 )
 from dante.modules.temporal.resolution_queue_api import (
     list_home_chronology_candidates,
@@ -78,26 +82,36 @@ async def test_chronology_cursor_reads_only_past_accepted_self_placements(
         )
         assert outsider.schedule is not None
         first = await list_home_chronology_candidates(
-            request, _fake_context(actor, "UTC"), Response(), limit=1,
+            request,
+            _fake_context(actor, "UTC"),
+            Response(),
+            limit=1,
         )
         assert [item.schedule_ref for item in first.items] == [refs[1]]
         assert first.next_end_local_at is not None
         assert first.next_schedule_ref == refs[1]
         second = await list_home_chronology_candidates(
-            request, _fake_context(actor, "UTC"), Response(),
+            request,
+            _fake_context(actor, "UTC"),
+            Response(),
             before_end_local_at=first.next_end_local_at,
-            before_schedule_ref=first.next_schedule_ref, limit=1,
+            before_schedule_ref=first.next_schedule_ref,
+            limit=1,
         )
         assert [item.schedule_ref for item in second.items] == [refs[0]]
         assert second.next_schedule_ref is None
         with pytest.raises(ProblemError):
             await list_home_chronology_candidates(
-                request, _fake_context(actor, "UTC"), Response(),
+                request,
+                _fake_context(actor, "UTC"),
+                Response(),
                 before_schedule_ref=refs[0],
             )
         with pytest.raises(ProblemError):
             await list_home_chronology_candidates(
-                request, _fake_context(actor, "UTC"), Response(),
+                request,
+                _fake_context(actor, "UTC"),
+                Response(),
                 view_zone_id="not/a-zone",
             )
     finally:
@@ -177,10 +191,8 @@ async def test_home_history_has_real_session_stop_but_no_inferred_activity_compl
             Response(),
         )
         pending = await list_home_objective_work(request, context, Response())
-        assert len(pending) == 1
-        assert pending[0].objective_ref == objective.objective_ref
-        assert pending[0].subject_title == "Studio inglese"
-        assert pending[0].draft_revision is None
+        assert pending == []
+        assert objective.observation_ref is None
         assert await list_home_objective_work(request, _fake_context(stranger), Response()) == []
     finally:
         await runtime.dispose()
@@ -223,7 +235,13 @@ async def test_past_unstarted_activity_requires_explicit_reality_review_and_show
             Response(),
         )
         before = await list_resolution_queue(request, context)
-        assert [item.reason_code for item in before.items] == ["objective_review"]
+        assert before.count == 0
+        pending = await list_home_objective_work(request, context, Response())
+        assert len(pending) == 1
+        assert pending[0].subject_ref == activity
+        assert pending[0].subject_title == "Allenamento pianificato"
+        assert pending[0].draft_revision is None
+        assert await list_home_objective_work(request, context, Response(), offset=1) == []
         await set_outcome_review_policy(
             activity,
             OutcomeReviewPolicyCommand(
@@ -235,7 +253,7 @@ async def test_past_unstarted_activity_requires_explicit_reality_review_and_show
             Response(),
         )
         after = await list_resolution_queue(request, context)
-        assert after.count == 2
+        assert after.count == 1
         review = next(item for item in after.items if item.reason_code == "realization_review")
         assert review.subject_ref == activity
         assert review.purpose_code == "activity.policy.past_unstarted"
@@ -263,8 +281,38 @@ async def test_past_unstarted_activity_requires_explicit_reality_review_and_show
             request,
             Response(),
         )
+        linked = await create_activity_objective(
+            automatic,
+            ObjectiveCreateCommand(
+                operation_id="home:linked",
+                label="Tempo",
+                result_kind="quantity",
+                presentation_order=1,
+                unit_code="@dante/v1/session/active/0",
+                target_value=Decimal(1800),
+                comparator_code="gte",
+            ),
+            context,
+            request,
+            Response(),
+        )
+        assert [
+            o.subject_ref for o in await list_home_objective_work(request, context, Response())
+        ] == [activity]
+        with pytest.raises(ProblemError) as rejected:
+            await record_objective_result(
+                linked.objective_ref,
+                ObjectiveResultCommand(operation_id="home:fake", observed_numeric=Decimal(1800)),
+                context,
+                request,
+                Response(),
+            )
+        assert rejected.value.status == 422
+        assert (await list_activity_objectives(automatic, context, request))[
+            0
+        ].observation_ref is None
         auto_queue = await list_resolution_queue(request, context)
-        assert auto_queue.count == 4
+        assert auto_queue.count == 3
         assert any(
             item.subject_ref == automatic
             and item.reason_code == "session_unstarted"

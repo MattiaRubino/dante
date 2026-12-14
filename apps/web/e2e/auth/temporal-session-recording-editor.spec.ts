@@ -1175,7 +1175,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
   const { page } = user;
   try {
     const date = scenarioDate(-1);
-    const title = uniqueTitle('Da verificare raggruppato');
+    const title = uniqueTitle('Da registrare raggruppato');
     await openHome(page, date);
     const composer = await openCreate(page, 'activity');
     await configureCreate(composer, {
@@ -1203,13 +1203,13 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
       title,
       recurring: false,
     });
-    await page.getByRole('tab', { name: 'Da verificare', exact: true }).click();
+    await page.getByRole('tab', { name: 'Da registrare', exact: true }).click();
     const search = page.getByRole('searchbox', {
-      name: 'Cerca in Da verificare',
+      name: 'Cerca in Da registrare',
     });
     await search.fill(title);
     const card = page.getByRole('article', {
-      name: `Da verificare: ${title}`,
+      name: `Da registrare: ${title}`,
       exact: true,
     });
     await expect(card).toHaveCount(1);
@@ -1309,7 +1309,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
     expect(queue.items.some((row) => row.subject_ref === item.sourceRef)).toBe(
       false,
     );
-    await page.getByRole('button', { name: 'Aggiorna Da verificare' }).click();
+    await page.getByRole('button', { name: 'Aggiorna Da registrare' }).click();
     await expect(search).toHaveValue('Lettura');
     await expect(card).toHaveCount(0);
     const before = await readRecordings(page, item.sourceRef);
@@ -1979,11 +1979,11 @@ test('One hundred real configured parts retain 98 pending siblings, Activity col
     await expectScrollable(inner);
     await expect(card).toHaveCSS('--home-past-accent', '#3B82F6');
     const search = page.getByRole('searchbox', {
-      name: 'Cerca in Da verificare',
+      name: 'Cerca in Da registrare',
     });
     await search.fill('');
     await expect(
-      page.getByRole('article', { name: /^Da verificare:/ }),
+      page.getByRole('article', { name: /^Da registrare:/ }),
     ).toHaveCount(13);
     await expectScrollable(outer);
     const outerTop = await outer.evaluate((node) => node.scrollTop);
@@ -1994,7 +1994,7 @@ test('One hundred real configured parts retain 98 pending siblings, Activity col
     await search.fill('Parte 100');
     await expect(card).toBeVisible();
     await expect(
-      page.getByRole('article', { name: /^Da verificare:/ }),
+      page.getByRole('article', { name: /^Da registrare:/ }),
     ).toHaveCount(1);
     await markQuick(page, card, item.sourceRef, 'Parte 100');
     const absent = parts.find(
@@ -2533,11 +2533,11 @@ test('Cancelling Activity hard deletion preserves the graph and confirming remov
     const card = await reviewCard(page, survivor.title);
     await expect(card.getByRole('listitem')).toHaveCount(1);
     await page
-      .getByRole('searchbox', { name: 'Cerca in Da verificare' })
+      .getByRole('searchbox', { name: 'Cerca in Da registrare' })
       .fill(item.title);
     await expect(
       page.getByRole('article', {
-        name: `Da verificare: ${item.title}`,
+        name: `Da registrare: ${item.title}`,
         exact: true,
       }),
     ).toHaveCount(0);

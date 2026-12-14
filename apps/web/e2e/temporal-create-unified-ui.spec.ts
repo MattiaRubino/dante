@@ -58,23 +58,29 @@ test('Quick and Advanced titles center the same Activity and Event symbols', asy
   }
 });
 
-test('Quick and Advanced all-day dates use the same bordered control', async ({ page }) => {
+test('Quick and Advanced all-day dates use the same bordered control', async ({
+  page,
+}) => {
   await page.goto('/home');
   await page.getByRole('button', { name: 'Aggiungi alla timeline' }).click();
   const dialog = page.locator('[data-temporal-create="composer"]');
   await dialog.getByRole('radio', { name: 'Tutto il giorno' }).click();
 
   async function checkDates() {
-    const dates = dialog.locator('.temporal-create-u2-all-day .temporal-create-date-picker__trigger');
+    const dates = dialog.locator(
+      '.temporal-create-u2-all-day .temporal-create-date-picker__trigger',
+    );
     await expect(dates).toHaveCount(2);
     for (const date of await dates.all()) {
       await expect(date).toHaveCSS('border-top-width', '1px');
       await expect(date).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     }
-    const boxes = await dates.evaluateAll((buttons) => buttons.map((button) => {
-      const box = button.getBoundingClientRect();
-      return { height: box.height, width: box.width };
-    }));
+    const boxes = await dates.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        return { height: box.height, width: box.width };
+      }),
+    );
     expect(boxes[0]?.width).toBeGreaterThan(100);
     expect(boxes[0]?.height).toBeGreaterThanOrEqual(44);
     expect(boxes[1]?.height).toBe(boxes[0]?.height);
@@ -236,7 +242,12 @@ test('Advanced Activity and Event share one actual title rail without displaced 
           ?.getAttribute('data-temporal-kind-marker'),
         centered: (() => {
           const shape = marker.querySelector('svg')?.getBoundingClientRect();
-          return !!shape && Math.abs(shape.left + shape.width / 2 - (icon.left + icon.width / 2)) < 1;
+          return (
+            !!shape &&
+            Math.abs(
+              shape.left + shape.width / 2 - (icon.left + icon.width / 2),
+            ) < 1
+          );
         })(),
         height: outer.height,
         radius: getComputedStyle(element).borderRadius,
@@ -367,7 +378,9 @@ test('Quick keeps its compact clock field while Advanced uses the Edit interval 
   const authoringScale = await dialog.evaluate((element) => {
     const css = getComputedStyle(element);
     return {
-      section: css.getPropertyValue('--dante-temporal-section-title-size').trim(),
+      section: css
+        .getPropertyValue('--dante-temporal-section-title-size')
+        .trim(),
       action: css.getPropertyValue('--dante-temporal-action-text-size').trim(),
       form: css.getPropertyValue('--dante-temporal-form-text-size').trim(),
     };
@@ -395,42 +408,56 @@ test('Quick keeps its compact clock field while Advanced uses the Edit interval 
     );
   });
   expect(footerFits).toBe(true);
-  const quickLayout = async () => dialog.locator('.temporal-create-u2-when').evaluate((element) => {
-    const frame = element.getBoundingClientRect();
-    const labels = Array.from(element.querySelectorAll<HTMLElement>(
-      ':scope > .temporal-create-quick-timing-label',
-    ));
-    const dates = Array.from(element.querySelectorAll<HTMLElement>(
-      ':scope > .temporal-create-u2-date-field .temporal-create-date-picker__trigger, :scope > .temporal-create-date-picker .temporal-create-date-picker__trigger',
-    ));
-    const clocks = Array.from(element.querySelectorAll<HTMLElement>(
-      ':scope > .temporal-create-time-control .temporal-create-time-control__field',
-    ));
-    return {
-      labels: labels.map((label) => label.textContent?.trim()),
-      bandActions: element.querySelectorAll(':scope > .temporal-create-time-band-control').length,
-      pairs: dates.map((button, index) => {
-        const clock = clocks[index];
-        const label = labels[index];
-        if (!clock || !label) throw new Error('Quick timing pair is missing.');
-        const date = button.getBoundingClientRect();
-        const time = clock.getBoundingClientRect();
-        return {
-          date: button.textContent?.trim() ?? '',
-          accessible: button.getAttribute('aria-label') ?? '',
-          noInnerCaption: button.querySelector('.temporal-create-date-picker__caption') === null,
-          aligned: Math.abs(date.top - time.top) <= 1,
-          sameWidth: Math.abs(date.width - time.width) <= 1,
-          sameHeight: Math.abs(date.height - time.height) <= 1,
-          timeBeforeDate: time.right <= date.left,
-          labelAbove: label.getBoundingClientRect().bottom <= time.top,
-          fits: time.left >= frame.left - 1 && date.right <= frame.right + 1
-            && button.scrollWidth <= button.clientWidth + 1
-            && clock.scrollWidth <= clock.clientWidth + 1,
-        };
-      }),
-    };
-  });
+  const quickLayout = async () =>
+    dialog.locator('.temporal-create-u2-when').evaluate((element) => {
+      const frame = element.getBoundingClientRect();
+      const labels = Array.from(
+        element.querySelectorAll<HTMLElement>(
+          ':scope > .temporal-create-quick-timing-label',
+        ),
+      );
+      const dates = Array.from(
+        element.querySelectorAll<HTMLElement>(
+          ':scope > .temporal-create-u2-date-field .temporal-create-date-picker__trigger, :scope > .temporal-create-date-picker .temporal-create-date-picker__trigger',
+        ),
+      );
+      const clocks = Array.from(
+        element.querySelectorAll<HTMLElement>(
+          ':scope > .temporal-create-time-control .temporal-create-time-control__field',
+        ),
+      );
+      return {
+        labels: labels.map((label) => label.textContent?.trim()),
+        bandActions: element.querySelectorAll(
+          ':scope > .temporal-create-time-band-control',
+        ).length,
+        pairs: dates.map((button, index) => {
+          const clock = clocks[index];
+          const label = labels[index];
+          if (!clock || !label)
+            throw new Error('Quick timing pair is missing.');
+          const date = button.getBoundingClientRect();
+          const time = clock.getBoundingClientRect();
+          return {
+            date: button.textContent?.trim() ?? '',
+            accessible: button.getAttribute('aria-label') ?? '',
+            noInnerCaption:
+              button.querySelector('.temporal-create-date-picker__caption') ===
+              null,
+            aligned: Math.abs(date.top - time.top) <= 1,
+            sameWidth: Math.abs(date.width - time.width) <= 1,
+            sameHeight: Math.abs(date.height - time.height) <= 1,
+            timeBeforeDate: time.right <= date.left,
+            labelAbove: label.getBoundingClientRect().bottom <= time.top,
+            fits:
+              time.left >= frame.left - 1 &&
+              date.right <= frame.right + 1 &&
+              button.scrollWidth <= button.clientWidth + 1 &&
+              clock.scrollWidth <= clock.clientWidth + 1,
+          };
+        }),
+      };
+    });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const layout = await quickLayout();
@@ -467,8 +494,9 @@ test('Quick keeps its compact clock field while Advanced uses the Edit interval 
     'advanced',
   );
   const advancedWhen = dialog.locator('.temporal-create-u2-when');
-  await expect(advancedWhen.locator(':scope > .temporal-create-time-band-control'))
-    .toHaveCount(1);
+  await expect(
+    advancedWhen.locator(':scope > .temporal-create-time-band-control'),
+  ).toHaveCount(1);
   await expect(
     dialog.getByRole('region', { name: 'Configurazione obiettivi' }),
   ).toBeVisible();
@@ -493,7 +521,9 @@ test('Quick keeps its compact clock field while Advanced uses the Edit interval 
   }
 
   // A full objective form exists only in Advanced, and uses the shared row.
-  await dialog.getByRole('button', { name: '+ Obiettivo', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: '+ Obiettivo', exact: true })
+    .click();
   await expect(dialog.locator('.temporal-create-objective__row')).toHaveCount(
     1,
   );
@@ -502,23 +532,30 @@ test('Quick keeps its compact clock field while Advanced uses the Edit interval 
   ).toBeVisible();
   await expect(
     dialog.getByRole('combobox', { name: 'Verifica obiettivo 1' }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   // The same browser test already owns the Advanced form; check the
   // newly standardized remove-first behavior without another fixture run.
   await dialog.getByRole('button', { name: 'Aggiungi intervallo' }).click();
-  await expect(dialog.getByRole('button', {
-    name: 'Rimuovi intervallo 1',
-  })).toBeVisible();
-  await expect(dialog.getByRole('button', {
-    name: 'Rimuovi intervallo 2',
-  })).toBeVisible();
+  await expect(
+    dialog.getByRole('button', {
+      name: 'Rimuovi intervallo 1',
+    }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', {
+      name: 'Rimuovi intervallo 2',
+    }),
+  ).toBeVisible();
   await dialog.getByRole('button', { name: 'Rimuovi intervallo 1' }).click();
-  await expect(dialog.getByRole('button', {
-    name: /^Rimuovi intervallo/,
-  })).toHaveCount(0);
-  await expect(dialog.getByText('Intervallo 1', { exact: true }))
-    .toHaveCount(0);
+  await expect(
+    dialog.getByRole('button', {
+      name: /^Rimuovi intervallo/,
+    }),
+  ).toHaveCount(0);
+  await expect(dialog.getByText('Intervallo 1', { exact: true })).toHaveCount(
+    0,
+  );
 
   // Once back to a single interval, dual-boundary timezone editing is
   // eligible. Cancel must discard the unsaved zone configuration.
@@ -529,11 +566,14 @@ test('Quick keeps its compact clock field while Advanced uses the Edit interval 
   await expect(
     zoneDialog.locator('.temporal-zone-dialog__choice').first(),
   ).toHaveCSS('background-color', 'rgb(23, 36, 56)');
-  await zoneDialog.getByRole('checkbox', {
-    name: 'Utilizza fusi orari diversi per inizio e fine',
-  }).check();
-  await expect(zoneDialog.getByText('Fuso orario di fine', { exact: true }))
-    .toBeVisible();
+  await zoneDialog
+    .getByRole('checkbox', {
+      name: 'Utilizza fusi orari diversi per inizio e fine',
+    })
+    .check();
+  await expect(
+    zoneDialog.getByText('Fuso orario di fine', { exact: true }),
+  ).toBeVisible();
   await zoneDialog.getByRole('button', { name: 'Annulla' }).click();
   await expect(zoneTrigger).not.toHaveAttribute('aria-label', /Personalizzato/);
 });
@@ -1027,9 +1067,8 @@ test('Activity and Event repeat selectors stay inside one shared panel in Create
             selectedOptionBackground: getComputedStyle(
               select.selectedOptions[0]!,
             ).backgroundColor,
-            unselectedOptionBackground: getComputedStyle(
-              select.options[1]!,
-            ).backgroundColor,
+            unselectedOptionBackground: getComputedStyle(select.options[1]!)
+              .backgroundColor,
             settingFont: getComputedStyle(
               detail.querySelector<HTMLElement>(
                 '.temporal-create-repeat__row-label',
@@ -1114,12 +1153,10 @@ test('Activity and Event repeat selectors stay inside one shared panel in Create
       return {
         selectorFont: getComputedStyle(select).fontSize,
         selectorBackground: getComputedStyle(select).backgroundColor,
-        selectedOptionBackground: getComputedStyle(
-          select.selectedOptions[0]!,
-        ).backgroundColor,
-        unselectedOptionBackground: getComputedStyle(
-          select.options[1]!,
-        ).backgroundColor,
+        selectedOptionBackground: getComputedStyle(select.selectedOptions[0]!)
+          .backgroundColor,
+        unselectedOptionBackground: getComputedStyle(select.options[1]!)
+          .backgroundColor,
         settingFont: getComputedStyle(label).fontSize,
         inputFont: getComputedStyle(input).fontSize,
       };
@@ -1172,11 +1209,16 @@ test('Quick Create and Inspector share the muted navy palette without recoloring
       return {
         surface: getComputedStyle(modal).backgroundColor,
         accent: getComputedStyle(modal).borderColor,
-        header: getComputedStyle(modal.querySelector('.timeline-event-modal__header')!).backgroundColor,
-        section: getComputedStyle(modal.querySelector('.timeline-objective-controls__item')!).backgroundColor,
+        header: getComputedStyle(
+          modal.querySelector('.timeline-event-modal__header')!,
+        ).backgroundColor,
+        section: getComputedStyle(
+          modal.querySelector('.timeline-objective-controls__item')!,
+        ).backgroundColor,
         input: getComputedStyle(modal.querySelector('input')!).backgroundColor,
-        selectedMenu: getComputedStyle(modal.querySelector('select option:checked')!)
-          .backgroundColor,
+        selectedMenu: getComputedStyle(
+          modal.querySelector('select option:checked')!,
+        ).backgroundColor,
         unselectedMenu: getComputedStyle(
           modal.querySelector('select option:not(:checked)')!,
         ).backgroundColor,
@@ -1238,16 +1280,24 @@ test('Advanced Activity and Event headings, Objectives and native menus share on
     await expect(location).toHaveCSS('background-color', 'rgb(23, 36, 56)');
     await expect(reminderFrame).toHaveCSS('min-height', '44px');
     await expect(reminderFrame).toHaveCSS('margin-top', '0px');
-    await expect(reminderFrame).toHaveCSS('background-color', 'rgb(23, 36, 56)');
+    await expect(reminderFrame).toHaveCSS(
+      'background-color',
+      'rgb(23, 36, 56)',
+    );
     await expect(description).toHaveCSS('padding-top', '10px');
     await expect(description).toHaveCSS('margin-top', '0px');
     await expect(description).toHaveCSS('background-color', 'rgb(17, 28, 45)');
     await expect(descriptionInput).toHaveCSS('min-height', '112px');
     await expect(descriptionInput).toHaveCSS('margin-top', '0px');
     await expect(descriptionInput).toHaveCSS('font-size', '16px');
-    await expect(descriptionInput).toHaveCSS('background-color', 'rgb(23, 36, 56)');
+    await expect(descriptionInput).toHaveCSS(
+      'background-color',
+      'rgb(23, 36, 56)',
+    );
 
-    await dialog.getByRole('button', { name: '+ Obiettivo', exact: true }).click();
+    await dialog
+      .getByRole('button', { name: '+ Obiettivo', exact: true })
+      .click();
     const objective = dialog.locator('.temporal-create-objective').last();
     await expect(
       objective.locator('.temporal-create-objective__title'),
@@ -1259,15 +1309,13 @@ test('Advanced Activity and Event headings, Objectives and native menus share on
     await expect(
       objective.locator('.temporal-create-objective__definition label').first(),
     ).toHaveCSS('font-size', '14px');
-    await expect(
-      objective.locator('.temporal-create-objective__verification select'),
-    ).toHaveCSS('font-size', '16px');
+    await expect(result.locator('option[value="duration"]')).toHaveCount(1);
     await expect(
       objective.locator('.temporal-create-objective__definition'),
     ).toHaveCSS('background-color', 'rgb(17, 28, 45)');
     await expect(
       objective.locator('.temporal-create-objective__verification'),
-    ).toHaveCSS('background-color', 'rgb(17, 28, 45)');
+    ).toHaveCount(0);
     const reminder = dialog.getByRole('combobox', { name: 'Ricorda' });
     await expect(reminder).toHaveCSS('font-size', '16px');
     await expect(result.locator('option:not(:checked)').first()).toHaveCSS(
@@ -1282,25 +1330,28 @@ test('Advanced Activity and Event headings, Objectives and native menus share on
     const reminderMenu = page.getByRole('listbox', { name: 'Ricorda' });
     await expect(
       reminderMenu.getByRole('option', { name: 'Ricorda · Nessuno' }),
-    ).toHaveCSS(
-      'background-color',
-      'rgb(44, 59, 83)',
-    );
+    ).toHaveCSS('background-color', 'rgb(44, 59, 83)');
     await expect(
       reminderMenu.getByRole('option', { name: 'Ricorda · 5 min prima' }),
-    ).toHaveCSS(
-      'background-color',
-      'rgb(17, 27, 45)',
-    );
+    ).toHaveCSS('background-color', 'rgb(17, 27, 45)');
     await reminder.press('Escape');
     await expect(reminderMenu).toHaveCount(0);
     await expect(dialog).toBeVisible();
     await reminder.click();
-    await reminderMenu.getByRole('option', {
-      name: 'Ricorda · 15 min prima',
-    }).click();
+    await reminderMenu
+      .getByRole('option', {
+        name: 'Ricorda · 15 min prima',
+      })
+      .click();
     await expect(reminder).toContainText('15 min prima');
 
+    await result.selectOption('duration');
+    const duration = objective.getByRole('textbox', {
+      name: 'Target (hh:mm:ss)',
+    });
+    await duration.fill('26:30:00');
+    await duration.blur();
+    await expect(duration).toHaveValue('26:30:00');
     await result.selectOption('quantity');
     await expect(
       objective.getByRole('spinbutton', {
@@ -1357,10 +1408,14 @@ test('Advanced Activity and Event headings, Objectives and native menus share on
           modal.querySelector<HTMLElement>('.temporal-editor-area-section')!,
         ).backgroundColor,
         objectiveSurface: getComputedStyle(
-          modal.querySelector<HTMLElement>('.temporal-create-reality-objectives')!,
+          modal.querySelector<HTMLElement>(
+            '.temporal-create-reality-objectives',
+          )!,
         ).backgroundColor,
         descriptionSurface: getComputedStyle(
-          modal.querySelector<HTMLElement>('.temporal-create-description-section')!,
+          modal.querySelector<HTMLElement>(
+            '.temporal-create-description-section',
+          )!,
         ).backgroundColor,
         location: style('.temporal-create-u2-location'),
         descriptionInput: style(
@@ -1373,7 +1428,9 @@ test('Advanced Activity and Event headings, Objectives and native menus share on
           modal.querySelector<HTMLElement>('.temporal-create-quick-reminder')!,
         ).minHeight,
         descriptionPadding: getComputedStyle(
-          modal.querySelector<HTMLElement>('.temporal-create-description-section')!,
+          modal.querySelector<HTMLElement>(
+            '.temporal-create-description-section',
+          )!,
         ).paddingTop,
       };
     } finally {

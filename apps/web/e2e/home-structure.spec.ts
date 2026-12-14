@@ -106,7 +106,7 @@ for (const width of PRESSURE_WIDTHS) {
       await expect(
         rail.getByText('DA DANTE A TE', { exact: true }),
       ).toHaveCount(0);
-      for (const label of ['Cronologia', 'Da verificare', 'Obiettivi']) {
+      for (const label of ['Cronologia', 'Da registrare', 'Obiettivi']) {
         const tab = rail.getByRole('tab', { name: label, exact: true });
         await expect(tab).toHaveCSS('font-size', '14px');
         await expect(tab).toHaveCSS('font-weight', '600');
@@ -334,7 +334,7 @@ for (const width of [1856, 1121]) {
     );
     expect(railBefore.height).toBeLessThanOrEqual(timeline.height + 2);
     const inner = rail.getByRole('list', {
-      name: 'Sessioni da verificare: Attività 1',
+      name: 'Sessioni da registrare: Attività 1',
       exact: true,
     });
     await expect(inner.getByRole('listitem')).toHaveCount(101);

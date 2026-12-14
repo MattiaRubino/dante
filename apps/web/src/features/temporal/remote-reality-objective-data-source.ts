@@ -25,6 +25,7 @@ export type ObjectiveInputDraftView = Readonly<{
 }>;
 
 export type ObjectiveView = Readonly<{
+  inputOpensAt?: string | null;
   objectiveRef: string;
   verificationMode?: ObjectiveVerificationMode | undefined;
   verificationRevision?: number | undefined;
@@ -195,6 +196,8 @@ function parseObjectiveInputDraft(value: unknown): ObjectiveInputDraftView {
 export function parseObjectiveView(value: unknown): ObjectiveView {
   const row = record(value);
   return Object.freeze({
+    inputOpensAt:
+      typeof row.input_opens_at === 'string' ? row.input_opens_at : null,
     objectiveRef: String(row.objective_ref),
     verificationMode:
       row.verification_mode === 'review_on_end' ? 'review_on_end' : 'none',

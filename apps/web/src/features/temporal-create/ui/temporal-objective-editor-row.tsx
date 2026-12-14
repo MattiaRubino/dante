@@ -1,3 +1,14 @@
+import { ObjectiveDurationInput } from '../../temporal/objective-duration-input';
+import {
+  durationUnit,
+  sessionMeasure,
+  sessionUnit,
+  measures,
+  sourceError,
+  timeUnit,
+  type Metric,
+  type SessionOption,
+} from '../../temporal/objective-measure';
 import { useId, useState, type ReactNode } from 'react';
 
 import type {
@@ -5,12 +16,16 @@ import type {
   TemporalCreateObjectiveDraft,
   TemporalCreateObjectiveKind,
 } from '../model/temporal-create-u2-authoring';
-import type { ObjectiveFieldIssue, ObjectiveInvalidField } from '../model/temporal-objective-validation';
+import type {
+  ObjectiveFieldIssue,
+  ObjectiveInvalidField,
+} from '../model/temporal-objective-validation';
 
 import './temporal-create-objectives.css';
 
 /** Shared visual row; the Create/Edit owner keeps its own persistence rules. */
 export function TemporalObjectiveEditorRow({
+  sessions = [],
   objective,
   index,
   total,
@@ -26,6 +41,7 @@ export function TemporalObjectiveEditorRow({
   issue,
   issues,
 }: Readonly<{
+  sessions?: readonly SessionOption[];
   objective: TemporalCreateObjectiveDraft;
   index: number;
   total: number;
@@ -41,9 +57,28 @@ export function TemporalObjectiveEditorRow({
   issue?: ObjectiveFieldIssue | null | undefined;
   issues?: readonly ObjectiveFieldIssue[] | undefined;
 }>) {
+  const source = sessionMeasure(objective.unitCode);
+  const kind = source
+    ? 'session'
+    : objective.unitCode === durationUnit
+      ? 'duration'
+      : objective.resultKind;
+  const measurement = !!source || kind === 'duration';
+  const setMeasurement = (unitCode: string) => {
+    const performed = sessionMeasure(unitCode)?.metric === 'performed';
+    update(objective.id, {
+      unitCode,
+      resultKind: 'quantity',
+      comparatorCode: performed ? 'eq' : 'gte',
+      targetValue: performed ? '1' : '',
+      targetMin: '',
+      targetMax: '',
+    });
+  };
   const errorId = useId();
-  const [badNumericInput, setBadNumericInput] =
-    useState<ReadonlySet<ObjectiveInvalidField>>(new Set());
+  const [badNumericInput, setBadNumericInput] = useState<
+    ReadonlySet<ObjectiveInvalidField>
+  >(new Set());
   const activeIssues = issues ?? (issue ? [issue] : []);
   const fieldIssue = (field: ObjectiveInvalidField) => {
     const current = activeIssues.find((candidate) => candidate.field === field);
@@ -181,12 +216,12 @@ export function TemporalObjectiveEditorRow({
       <div className="temporal-create-objective__details">
         <div
           className="temporal-create-objective__definition"
-          data-result-kind={objective.resultKind}
+          data-result-kind={kind}
         >
           <label>
             <span>{italian ? 'Risultato' : 'Result'}</span>
             <select
-              value={objective.resultKind}
+              value={kind}
               disabled={disabled}
               aria-label={
                 italian
@@ -197,6 +232,12 @@ export function TemporalObjectiveEditorRow({
               }
               onChange={(event) => {
                 setBadNumericInput(new Set());
+                const value = event.currentTarget.value;
+                if (value === 'duration') return setMeasurement(durationUnit);
+                if (value === 'session' && sessions[0])
+                  return setMeasurement(
+                    sessionUnit('active', sessions[0].slot),
+                  );
                 changeKind(
                   objective.id,
                   event.currentTarget.value as TemporalCreateObjectiveKind,
@@ -213,17 +254,159 @@ export function TemporalObjectiveEditorRow({
                 {italian ? 'Valutazione' : 'Assessment'}
               </option>
               <option value="range">{italian ? 'Intervallo' : 'Range'}</option>
+              <option value="duration">
+                {italian ? 'Durata' : 'Duration'}
+              </option>
+              {(source || sessions.length > 0) && (
+                <option value="session">
+                  {italian ? 'Sessione' : 'Session'}
+                </option>
+              )}
             </select>
           </label>
-
-          {objective.resultKind === 'quantity' ? (
+          {source && (
             <>
-              <label data-field-invalid={invalid('comparatorCode') || undefined}>
+              <label>
+                <span>{italian ? 'Sessione associata' : 'Linked session'}</span>
+                <select
+                  disabled={disabled}
+                  value={source.slot}
+                  aria-invalid={!!sourceError(objective.unitCode, sessions)}
+                  onChange={(e) =>
+                    update(objective.id, {
+                      unitCode: sessionUnit(
+                        source.metric,
+                        Number(e.target.value),
+                      ),
+                    })
+                  }
+                >
+                  {sourceError(objective.unitCode, sessions) && (
+                    <option disabled value={source.slot}>
+                      Scegli una Sessione
+                    </option>
+                  )}
+                  {sessions.map((o) => (
+                    <option key={o.slot} value={o.slot}>
+                      {o.slot > 0 ? o.slot + ' · ' : ''}
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{italian ? 'Misura' : 'Measure'}</span>
+                <select
+                  disabled={disabled}
+                  value={source.metric}
+                  onChange={(e) =>
+                    setMeasurement(
+                      sessionUnit(e.target.value as Metric, source.slot),
+                    )
+                  }
+                >
+                  {Object.entries(measures).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label[italian ? 0 : 1]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          {measurement && source?.metric !== 'performed' && (
+            <>
+              <label>
+                <span>{italian ? 'Regola' : 'Rule'}</span>
+                <select
+                  disabled={disabled}
+                  value={objective.comparatorCode ?? 'gte'}
+                  onChange={(e) => {
+                    const rule = e.target
+                      .value as TemporalCreateObjectiveComparator;
+                    update(objective.id, {
+                      comparatorCode: rule,
+                      resultKind: rule === 'between' ? 'range' : 'quantity',
+                      ...(rule === 'between' || objective.resultKind === 'range'
+                        ? { targetValue: '', targetMin: '', targetMax: '' }
+                        : {}),
+                    });
+                  }}
+                >
+                  <option value="gte">≥</option>
+                  <option value="lte">≤</option>
+                  <option value="eq">=</option>
+                  <option value="between">
+                    {italian ? 'Intervallo' : 'Range'}
+                  </option>
+                </select>
+              </label>
+              {(
+                (objective.resultKind === 'range'
+                  ? ['targetMin', 'targetMax']
+                  : ['targetValue']) as (
+                  'targetValue' | 'targetMin' | 'targetMax'
+                )[]
+              ).map((field) => {
+                const label =
+                  field === 'targetMin'
+                    ? 'Min'
+                    : field === 'targetMax'
+                      ? 'Max'
+                      : 'Target';
+                return (
+                  <label
+                    key={field}
+                    data-field-invalid={invalid(field) || undefined}
+                  >
+                    {fieldHeading(field, label)}
+                    {timeUnit(objective.unitCode) ? (
+                      <ObjectiveDurationInput
+                        key={objective.unitCode}
+                        value={objective[field]}
+                        onValue={(value) => changeNumeric(field, value, false)}
+                        disabled={disabled}
+                        aria-label={label + ' (hh:mm:ss)'}
+                        aria-invalid={invalid(field) || undefined}
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={objective[field]}
+                        disabled={disabled}
+                        aria-label={label}
+                        aria-invalid={invalid(field) || undefined}
+                        onChange={(e) =>
+                          changeNumeric(
+                            field,
+                            e.target.value,
+                            e.target.validity.badInput,
+                          )
+                        }
+                      />
+                    )}
+                  </label>
+                );
+              })}
+            </>
+          )}
+
+          {kind === 'quantity' ? (
+            <>
+              <label
+                data-field-invalid={invalid('comparatorCode') || undefined}
+              >
                 {fieldHeading('comparatorCode', italian ? 'Regola' : 'Rule')}
                 <select
                   value={objective.comparatorCode ?? 'gte'}
                   aria-invalid={invalid('comparatorCode') || undefined}
-                  aria-describedby={invalid('comparatorCode') ? idFor('comparatorCode') : undefined}
+                  aria-describedby={
+                    invalid('comparatorCode')
+                      ? idFor('comparatorCode')
+                      : undefined
+                  }
                   disabled={disabled}
                   aria-label={
                     italian ? 'Confronto obiettivo' : 'Objective comparator'
@@ -247,7 +430,9 @@ export function TemporalObjectiveEditorRow({
                   step="any"
                   value={objective.targetValue}
                   aria-invalid={invalid('targetValue') || undefined}
-                  aria-describedby={invalid('targetValue') ? idFor('targetValue') : undefined}
+                  aria-describedby={
+                    invalid('targetValue') ? idFor('targetValue') : undefined
+                  }
                   disabled={disabled}
                   aria-label={
                     italian
@@ -277,7 +462,9 @@ export function TemporalObjectiveEditorRow({
                   maxLength={40}
                   value={objective.unitCode}
                   aria-invalid={invalid('unitCode') || undefined}
-                  aria-describedby={invalid('unitCode') ? idFor('unitCode') : undefined}
+                  aria-describedby={
+                    invalid('unitCode') ? idFor('unitCode') : undefined
+                  }
                   disabled={disabled}
                   aria-label={
                     italian
@@ -289,7 +476,11 @@ export function TemporalObjectiveEditorRow({
                   placeholder="km, kg, €, mele…"
                   onChange={(event) =>
                     update(objective.id, {
-                      unitCode: event.currentTarget.value,
+                      unitCode: event.currentTarget.value
+                        .trim()
+                        .startsWith('@dante/')
+                        ? objective.unitCode
+                        : event.currentTarget.value,
                     })
                   }
                 />
@@ -297,7 +488,7 @@ export function TemporalObjectiveEditorRow({
             </>
           ) : null}
 
-          {objective.resultKind === 'range' ? (
+          {kind === 'range' ? (
             <>
               <label data-field-invalid={invalid('targetMin') || undefined}>
                 {fieldHeading('targetMin', 'Min')}
@@ -306,7 +497,9 @@ export function TemporalObjectiveEditorRow({
                   step="any"
                   value={objective.targetMin}
                   aria-invalid={invalid('targetMin') || undefined}
-                  aria-describedby={invalid('targetMin') ? idFor('targetMin') : undefined}
+                  aria-describedby={
+                    invalid('targetMin') ? idFor('targetMin') : undefined
+                  }
                   disabled={disabled}
                   aria-label={
                     italian ? 'Minimo obiettivo' : 'Objective minimum'
@@ -332,7 +525,9 @@ export function TemporalObjectiveEditorRow({
                   step="any"
                   value={objective.targetMax}
                   aria-invalid={invalid('targetMax') || undefined}
-                  aria-describedby={invalid('targetMax') ? idFor('targetMax') : undefined}
+                  aria-describedby={
+                    invalid('targetMax') ? idFor('targetMax') : undefined
+                  }
                   disabled={disabled}
                   aria-label={
                     italian ? 'Massimo obiettivo' : 'Objective maximum'
@@ -358,7 +553,9 @@ export function TemporalObjectiveEditorRow({
                   maxLength={40}
                   value={objective.unitCode}
                   aria-invalid={invalid('unitCode') || undefined}
-                  aria-describedby={invalid('unitCode') ? idFor('unitCode') : undefined}
+                  aria-describedby={
+                    invalid('unitCode') ? idFor('unitCode') : undefined
+                  }
                   disabled={disabled}
                   aria-label={
                     italian
@@ -370,7 +567,11 @@ export function TemporalObjectiveEditorRow({
                   placeholder="kg, bpm, €…"
                   onChange={(event) =>
                     update(objective.id, {
-                      unitCode: event.currentTarget.value,
+                      unitCode: event.currentTarget.value
+                        .trim()
+                        .startsWith('@dante/')
+                        ? objective.unitCode
+                        : event.currentTarget.value,
                     })
                   }
                 />
@@ -378,38 +579,6 @@ export function TemporalObjectiveEditorRow({
             </>
           ) : null}
         </div>
-        <label className="temporal-create-objective__verification">
-          <span>
-            {italian ? 'Verifica dell’obiettivo' : 'Objective verification'}
-          </span>
-          <select
-            value={objective.verificationMode ?? 'none'}
-            disabled={disabled}
-            aria-label={
-              italian
-                ? `Verifica obiettivo ${index + 1}`
-                : `Verify objective ${index + 1}`
-            }
-            onChange={(event) =>
-              update(objective.id, {
-                verificationMode: event.currentTarget.value as
-                  'none' | 'review_on_end',
-              })
-            }
-          >
-            <option value="none">
-              {italian ? 'Nessuna richiesta' : 'No prompt'}
-            </option>
-            <option value="review_on_end">
-              {italian ? 'Chiedi al termine' : 'Ask at end'}
-            </option>
-            <option value="auto_if_evidence" disabled>
-              {italian
-                ? 'Valutazione automatica · non disponibile'
-                : 'Automatic · unavailable'}
-            </option>
-          </select>
-        </label>
       </div>
       {extras ? (
         <div className="temporal-create-objective__extras">{extras}</div>

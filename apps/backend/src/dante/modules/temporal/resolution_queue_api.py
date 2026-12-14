@@ -20,16 +20,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context
 from dante.modules.temporal.decomposition_api import ActivityScheduleResponse
+from dante.modules.temporal.objective_windows import PLACED
 from dante.modules.temporal.session_panel_api import _bounds
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
 router = APIRouter(prefix="/api/v1/temporal", tags=["temporal"])
 Context = Annotated[DanteContext, Depends(require_dante_context)]
-ResolutionReason = Literal[
-    "reconciliation_open", "realization_review", "objective_review", "session_unstarted"
-]
-ResolutionAction = Literal["open_reconciliation", "record_realization", "open_objectives"]
+ResolutionReason = Literal["reconciliation_open", "realization_review", "session_unstarted"]
+ResolutionAction = Literal["open_reconciliation", "record_realization"]
 
 
 class ResolutionQueueItem(BaseModel):
@@ -75,12 +74,6 @@ def _item(row: RowMapping) -> ResolutionQueueItem:
                 else "The requested Reality review is ready."
             ),
             actions=["record_realization"],
-        )
-    if reason == "objective_review":
-        return ResolutionQueueItem(
-            **values,
-            summary="One or more Objectives are ready for assessment.",
-            actions=["open_objectives"],
         )
     raise ValueError("Unsupported resolution queue reason.")
 
@@ -206,18 +199,11 @@ async def list_resolution_queue(request: Request, context: Context) -> Resolutio
                         text(
                             "SELECT queue.* FROM dante.list_self_resolution_queue("
                             ":self_person_ref,:effective_zone_id) AS queue "
-                            "WHERE queue.subject_kind <> 'activity' OR NOT EXISTS ("
+                            "WHERE queue.reason_code <> 'objective_review' AND (queue.subject_kind <> 'activity' OR NOT EXISTS ("
                             "SELECT 1 FROM dante.activity_intention AS activity "
                             "WHERE activity.activity_ref=queue.subject_ref "
                             "AND activity.self_person_ref=:self_person_ref "
-                            "AND activity.retired_at IS NOT NULL) "
-                            "AND (queue.reason_code <> 'objective_review' OR EXISTS ("
-                            "SELECT 1 FROM dante.list_self_temporal_objectives("
-                            ":self_person_ref,queue.subject_kind,queue.subject_ref) objective "
-                            "CROSS JOIN LATERAL dante.get_self_objective_verification("
-                            ":self_person_ref,objective.objective_ref) mode "
-                            "WHERE mode.mode_code='review_on_end' "
-                            "AND objective.observation_ref IS NULL))"
+                            "AND activity.retired_at IS NOT NULL))"
                         ),
                         {
                             "self_person_ref": context.self_person_ref,
@@ -292,6 +278,8 @@ class ObjectiveWorkItem(BaseModel):
     subject_kind: Literal["activity", "event", "occurrence"]
     subject_ref: UUID
     subject_title: str
+    schedule_ref: UUID
+    view_date: date
     label: str
     result_kind: Literal["boolean", "quantity", "qualitative", "range"]
     presentation_order: int
@@ -315,84 +303,36 @@ class ChronologyCandidatePage(BaseModel):
     next_schedule_ref: UUID | None
 
 
-_CHRONOLOGY_CANDIDATES = text("""
-    WITH self_subject AS (
-        SELECT 'activity'::text AS kind, a.activity_ref AS ref
-          FROM dante.activity_intention AS a
-         WHERE a.self_person_ref=:actor AND a.retired_at IS NULL
-           AND NOT dante.is_self_recurring_occurrence_superseded(
-               :actor,dante.get_self_materialized_activity_occurrence(:actor,a.activity_ref)
-           )
-        UNION ALL
-        SELECT 'event', e.event_ref
-          FROM dante.event_expectation AS e
-         WHERE e.self_person_ref=:actor
-        UNION ALL
-        SELECT DISTINCT 'occurrence', o.occurrence_ref
-          FROM dante.schedule AS candidate
-          JOIN dante.schedule_current_placement AS candidate_current
-            ON candidate_current.scoped_owner_ref=candidate.schedule_ref
-         CROSS JOIN LATERAL dante.get_self_occurrence(
-             :actor,candidate.subject_native_ref
-         ) AS o
-     LEFT JOIN dante.list_self_routines(:actor) AS r
-            ON r.routine_ref=o.source_native_ref
-     LEFT JOIN dante.event_expectation AS e
-            ON e.event_ref=o.source_native_ref AND e.self_person_ref=:actor
-         WHERE (r.routine_ref IS NOT NULL OR e.event_ref IS NOT NULL)
-           AND NOT o.skipped
-           AND NOT dante.is_self_recurring_occurrence_superseded(:actor,o.occurrence_ref)
-    ), placed AS (
-        SELECT s.schedule_ref, owner.kind,
-               CASE p.temporal_form_code
-                   WHEN 'date_span' THEN upper(d.date_span)::timestamp
-                   WHEN 'floating_local' THEN f.ends_local_at
-                   WHEN 'named_zone_local' THEN timezone(
-                       CAST(:zone AS text), n.resolved_end_at
-                   )
-                   WHEN 'absolute' THEN timezone(
-                       CAST(:zone AS text), z.ends_at
-                   )
-                   WHEN 'coarse_local_period' THEN c.local_date::timestamp + interval '1 day'
-               END AS end_key
-          FROM self_subject AS owner
-          JOIN dante.schedule AS s ON s.subject_native_ref=owner.ref
-          JOIN dante.schedule_current_placement AS current
-            ON current.scoped_owner_ref=s.schedule_ref
-          JOIN dante.schedule_placement_state AS p
-            ON p.material_state_ref=current.material_state_ref
-           AND p.schedule_ref=s.schedule_ref
-     LEFT JOIN dante.schedule_placement_date_state AS d
-            ON d.material_state_ref=p.material_state_ref
-     LEFT JOIN dante.schedule_placement_floating_local_state AS f
-            ON f.material_state_ref=p.material_state_ref AND f.extent_code='interval'
-     LEFT JOIN dante.schedule_placement_named_zone_state AS n
-            ON n.material_state_ref=p.material_state_ref AND n.extent_code='interval'
-     LEFT JOIN dante.schedule_placement_absolute_state AS z
-            ON z.material_state_ref=p.material_state_ref AND z.extent_code='interval'
-     LEFT JOIN dante.schedule_placement_coarse_local_period_state AS c
-            ON c.material_state_ref=p.material_state_ref
-     LEFT JOIN LATERAL dante.get_self_activity_schedule_roles(
-         :actor, ARRAY[owner.ref]
-     ) AS role ON owner.kind='activity' AND role.schedule_ref=s.schedule_ref
-         WHERE (owner.kind <> 'activity' OR (
-             role.role_code IS DISTINCT FROM 'planned'
-             AND (role.role_code IS DISTINCT FROM 'envelope' OR NOT EXISTS (
-                 SELECT 1 FROM dante.get_self_activity_schedule_roles(
-                     :actor, ARRAY[owner.ref]
-                 ) AS occupied WHERE occupied.role_code='interval'
-             ))
-         ))
-           AND (owner.kind <> 'occurrence' OR s.schedule_ref=(
-               SELECT candidate.schedule_ref
-                 FROM dante.schedule AS candidate
-                 JOIN dante.schedule_current_placement AS candidate_current
-                   ON candidate_current.scoped_owner_ref=candidate.schedule_ref
-                WHERE candidate.subject_native_ref=owner.ref
-                ORDER BY candidate.schedule_ref
-                LIMIT 1
-           ))
+_OBJECTIVE_WORK = text(
+    PLACED  # noqa: S608 - fixed placement query, all inputs are bound
+    + """
+    , latest AS (
+        SELECT DISTINCT ON (kind,ref) *
+          FROM placed
+         WHERE end_key IS NOT NULL
+         ORDER BY kind,ref,coalesce(instant_end,timezone(CAST(:zone AS text), end_key)) DESC,
+                  schedule_ref DESC
     )
+    SELECT obj.objective_ref,l.kind AS subject_kind,l.ref AS subject_ref,
+           l.title AS subject_title,l.schedule_ref,
+           (l.end_key - interval '1 microsecond')::date AS view_date,
+           obj.label,obj.result_kind,obj.presentation_order,
+           draft.revision AS draft_revision,draft.updated_at AS draft_updated_at
+      FROM latest l
+     CROSS JOIN LATERAL dante.list_self_temporal_objectives(:actor,l.kind,l.ref) obj
+      LEFT JOIN dante.list_self_objective_input_drafts(:actor) draft
+        ON draft.objective_ref=obj.objective_ref
+     WHERE coalesce(l.instant_end,timezone(CAST(:zone AS text),l.end_key)) <= :now
+       AND obj.observation_ref IS NULL
+       AND coalesce(obj.unit_code,'') NOT LIKE '@dante/v1/session/%'
+     ORDER BY l.end_key DESC,l.ref,obj.presentation_order,obj.objective_ref
+     LIMIT :limit OFFSET :offset
+"""
+)
+
+_CHRONOLOGY_CANDIDATES = text(
+    PLACED  # noqa: S608 - fixed placement query, all inputs are bound
+    + """
     SELECT schedule_ref, end_key AS end_local_at,
            (end_key - interval '1 microsecond')::date AS view_date
       FROM placed
@@ -401,7 +341,8 @@ _CHRONOLOGY_CANDIDATES = text("""
             (end_key,schedule_ref) < (CAST(:before_end AS timestamp),CAST(:before_ref AS uuid)))
      ORDER BY end_key DESC,schedule_ref DESC
      LIMIT :batch
-""")
+"""
+)
 
 
 @router.get(
@@ -534,9 +475,10 @@ async def list_home_objective_work(
     context: Context,
     response: Response,
     limit: int = 40,
+    offset: int = 0,
 ) -> list[ObjectiveWorkItem]:
     response.headers["Cache-Control"] = "no-store"
-    if not 1 <= limit <= 100:
+    if not 1 <= limit <= 100 or offset < 0:
         raise ProblemError(
             status=422,
             code="temporal.home.invalid_limit",
@@ -549,8 +491,14 @@ async def list_home_objective_work(
             rows = (
                 (
                     await session.execute(
-                        text("SELECT * FROM dante.list_self_home_objective_work(:actor,:limit)"),
-                        {"actor": context.self_person_ref, "limit": limit},
+                        _OBJECTIVE_WORK,
+                        {
+                            "actor": context.self_person_ref,
+                            "zone": context.effective_zone_id,
+                            "now": datetime.now(UTC),
+                            "limit": limit,
+                            "offset": offset,
+                        },
                     )
                 )
                 .mappings()

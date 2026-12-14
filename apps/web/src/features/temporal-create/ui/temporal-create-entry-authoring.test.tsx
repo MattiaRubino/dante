@@ -61,23 +61,24 @@ function activityResult(
       lifeAreaColorCode: null,
       lifeAreaRevision: null,
     }),
-    schedule: scheduled || dateSpan
-      ? Object.freeze({
-          scheduleRef: SCHEDULE_REF,
-          placementMaterialStateRef: '0199a111-1111-7111-8111-111111111121',
-          placement: dateSpan
-            ? Object.freeze({
-                kind: 'date-span' as const,
-                startDate: Temporal.PlainDate.from('2026-09-30'),
-                endDateExclusive: Temporal.PlainDate.from('2026-10-01'),
-              })
-            : Object.freeze({
-                kind: 'absolute-interval' as const,
-                startsAt: Temporal.Instant.from('2026-09-30T19:00:00Z'),
-                endsAt: Temporal.Instant.from('2026-09-30T19:30:00Z'),
-              }),
-        })
-      : null,
+    schedule:
+      scheduled || dateSpan
+        ? Object.freeze({
+            scheduleRef: SCHEDULE_REF,
+            placementMaterialStateRef: '0199a111-1111-7111-8111-111111111121',
+            placement: dateSpan
+              ? Object.freeze({
+                  kind: 'date-span' as const,
+                  startDate: Temporal.PlainDate.from('2026-09-30'),
+                  endDateExclusive: Temporal.PlainDate.from('2026-10-01'),
+                })
+              : Object.freeze({
+                  kind: 'absolute-interval' as const,
+                  startsAt: Temporal.Instant.from('2026-09-30T19:00:00Z'),
+                  endsAt: Temporal.Instant.from('2026-09-30T19:30:00Z'),
+                }),
+          })
+        : null,
     sessionCaptureMode: 'record',
     childGuardMode: 'none',
     plannedSlices: Object.freeze([]),
@@ -114,21 +115,28 @@ function renderEntry(
 ) {
   const activityRequests: TemporalAuthorActivityRequest[] = [];
   const eventRequests: TemporalAuthorEventRequest[] = [];
-  const onAuthoredDateSpan = vi.fn<(
-    kind: 'activity' | 'event',
-    authored: TemporalAuthoredActivityResult | TemporalAuthoredEventResult,
-  ) => void>();
+  const onAuthoredDateSpan =
+    vi.fn<
+      (
+        kind: 'activity' | 'event',
+        authored: TemporalAuthoredActivityResult | TemporalAuthoredEventResult,
+      ) => void
+    >();
   const source: TemporalAuthoringDataSource = {
     authorActivity: vi.fn<TemporalAuthoringDataSource['authorActivity']>(
       (request: TemporalAuthorActivityRequest) => {
         activityRequests.push(request);
-        return Promise.resolve(activityResult(request.title, scheduledResult, dateSpanReceipt));
+        return Promise.resolve(
+          activityResult(request.title, scheduledResult, dateSpanReceipt),
+        );
       },
     ),
     authorEvent: vi.fn<TemporalAuthoringDataSource['authorEvent']>(
       (request: TemporalAuthorEventRequest) => {
         eventRequests.push(request);
-        return Promise.resolve(eventResult(request.title, scheduledResult, dateSpanReceipt));
+        return Promise.resolve(
+          eventResult(request.title, scheduledResult, dateSpanReceipt),
+        );
       },
     ),
   };
@@ -162,10 +170,14 @@ describe('Temporal Create U2 entry', () => {
     fireEvent.click(screen.getByRole('button', { name: /Opzioni avanzate/ }));
     for (let index = 0; index < 100; index += 1) {
       const actions = screen.getByLabelText('Aggiungi Sessione pianificata');
-      fireEvent.click(within(actions).getByRole('button', { name: 'Sessione' }));
+      fireEvent.click(
+        within(actions).getByRole('button', { name: 'Sessione' }),
+      );
     }
     expect(screen.queryByLabelText('Aggiungi Sessione pianificata')).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Rimuovi Sessione' })[0]!);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Rimuovi Sessione' })[0]!,
+    );
     expect(screen.getByLabelText('Aggiungi Sessione pianificata')).toBeTruthy();
   });
 
@@ -239,8 +251,8 @@ describe('Temporal Create U2 entry', () => {
     expect(screen.getByDisplayValue('Copia lavoro')).toBeTruthy();
     expect(screen.getByDisplayValue('Finire')).toBeTruthy();
     expect(
-      screen.getByRole('combobox', { name: 'Verifica obiettivo 1' }),
-    ).toHaveProperty('value', 'review_on_end');
+      screen.queryByRole('combobox', { name: 'Verifica obiettivo 1' }),
+    ).toBeNull();
     expect(activityRequests).toHaveLength(0);
     expect(eventRequests).toHaveLength(0);
   });
@@ -336,7 +348,10 @@ describe('Temporal Create U2 entry', () => {
       },
     };
     const { activityRequests, eventRequests } = renderEntry(
-      [], true, '2026-11-23', invocation,
+      [],
+      true,
+      '2026-11-23',
+      invocation,
     );
     await screen.findByDisplayValue('Riunione');
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
@@ -346,7 +361,11 @@ describe('Temporal Create U2 entry', () => {
       placement: { kind: 'named-zone-local-interval' },
     });
     expect(activityRequests).toHaveLength(0);
-    expect(screen.queryByText('Non è stato possibile applicare la creazione. La bozza è ancora qui.')).toBeNull();
+    expect(
+      screen.queryByText(
+        'Non è stato possibile applicare la creazione. La bozza è ancora qui.',
+      ),
+    ).toBeNull();
   });
 
   it('resets abandoned Activity Sessions, intervals and settings when switching to Event and back', async () => {
@@ -364,50 +383,89 @@ describe('Temporal Create U2 entry', () => {
     fireEvent.change(startHour, { target: { value: '14' } });
     fireEvent.blur(startHour);
     expect(screen.getByRole('textbox', { name: 'Inizio: ore' })).toHaveProperty(
-      'value', '14',
+      'value',
+      '14',
     );
 
     const addSession = screen.getByLabelText('Aggiungi Sessione pianificata');
-    fireEvent.click(within(addSession).getByRole('button', { name: 'Sessione' }));
-    expect(document.querySelectorAll('[data-create-planned-session]')).toHaveLength(1);
+    fireEvent.click(
+      within(addSession).getByRole('button', { name: 'Sessione' }),
+    );
+    expect(
+      document.querySelectorAll('[data-create-planned-session]'),
+    ).toHaveLength(1);
     // Keep the Session blank: this used to block Event Create with
     // "Le Sessioni pianificate richiedono un'attività".
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi intervallo' }));
-    expect(document.querySelectorAll('.temporal-create-activity-interval')).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Aggiungi intervallo' }),
+    );
+    expect(
+      document.querySelectorAll('.temporal-create-activity-interval'),
+    ).toHaveLength(1);
     fireEvent.change(screen.getByLabelText('Area (opzionale)'), {
       target: { value: 'Area da scartare' },
     });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Descrizione avanzata' }), {
-      target: { value: 'Descrizione da scartare' },
-    });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Descrizione avanzata' }),
+      {
+        target: { value: 'Descrizione da scartare' },
+      },
+    );
 
     const event = screen.getByRole('radio', { name: 'Evento' });
     expect(event.hasAttribute('disabled')).toBe(false);
     fireEvent.click(event);
     expect(
-      screen.getByRole('radio', { name: 'Evento' }).getAttribute('aria-checked'),
+      screen
+        .getByRole('radio', { name: 'Evento' })
+        .getAttribute('aria-checked'),
     ).toBe('true');
-    expect(document.querySelectorAll('[data-create-planned-session]')).toHaveLength(0);
-    expect(document.querySelectorAll('.temporal-create-activity-interval')).toHaveLength(0);
-    expect(screen.getByPlaceholderText('Titolo')).toHaveProperty('value', 'Titolo comune');
-    expect(screen.getByRole('textbox', { name: 'Inizio: ore' })).toHaveProperty(
-      'value', '09',
+    expect(
+      document.querySelectorAll('[data-create-planned-session]'),
+    ).toHaveLength(0);
+    expect(
+      document.querySelectorAll('.temporal-create-activity-interval'),
+    ).toHaveLength(0);
+    expect(screen.getByPlaceholderText('Titolo')).toHaveProperty(
+      'value',
+      'Titolo comune',
     );
-    expect(screen.getByLabelText('Area (opzionale)')).toHaveProperty('value', '');
-    expect(screen.getByRole('textbox', { name: 'Descrizione avanzata' })).toHaveProperty('value', '');
-    expect(screen.getByRole('combobox', { name: 'Ripeti' })).toHaveProperty('value', 'none');
+    expect(screen.getByRole('textbox', { name: 'Inizio: ore' })).toHaveProperty(
+      'value',
+      '09',
+    );
+    expect(screen.getByLabelText('Area (opzionale)')).toHaveProperty(
+      'value',
+      '',
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Descrizione avanzata' }),
+    ).toHaveProperty('value', '');
+    expect(screen.getByRole('combobox', { name: 'Ripeti' })).toHaveProperty(
+      'value',
+      'none',
+    );
 
     fireEvent.click(screen.getByRole('radio', { name: 'Attività' }));
-    expect(document.querySelectorAll('[data-create-planned-session]')).toHaveLength(0);
-    expect(document.querySelectorAll('.temporal-create-activity-interval')).toHaveLength(0);
-    expect(screen.getByPlaceholderText('Titolo')).toHaveProperty('value', 'Titolo comune');
+    expect(
+      document.querySelectorAll('[data-create-planned-session]'),
+    ).toHaveLength(0);
+    expect(
+      document.querySelectorAll('.temporal-create-activity-interval'),
+    ).toHaveLength(0);
+    expect(screen.getByPlaceholderText('Titolo')).toHaveProperty(
+      'value',
+      'Titolo comune',
+    );
 
     fireEvent.click(screen.getByRole('radio', { name: 'Evento' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
     await waitFor(() => expect(eventRequests).toHaveLength(1));
     expect(eventRequests[0]?.title).toBe('Titolo comune');
     expect(activityRequests).toHaveLength(0);
-    expect(screen.queryByText('Le Sessioni pianificate richiedono un’attività.')).toBeNull();
+    expect(
+      screen.queryByText('Le Sessioni pianificate richiedono un’attività.'),
+    ).toBeNull();
   });
 
   it('resets Event agenda, all-day, recurrence and objectives when switching to Activity', async () => {
@@ -421,10 +479,15 @@ describe('Temporal Create U2 entry', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Opzioni avanzate/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'Evento' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi punto alla scaletta' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Punto scaletta 1' }), {
-      target: { value: 'Da scartare' },
-    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Aggiungi punto alla scaletta' }),
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Punto scaletta 1' }),
+      {
+        target: { value: 'Da scartare' },
+      },
+    );
     fireEvent.click(screen.getByRole('button', { name: '+ Obiettivo' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Obiettivo 1' }), {
       target: { value: 'Obiettivo da scartare' },
@@ -433,17 +496,34 @@ describe('Temporal Create U2 entry', () => {
       target: { value: 'daily' },
     });
     expect(screen.getByRole('combobox', { name: 'Ripeti' })).toHaveProperty(
-      'value', 'daily',
+      'value',
+      'daily',
     );
     fireEvent.click(screen.getByRole('radio', { name: 'Tutto il giorno' }));
-    expect(screen.getByRole('radio', { name: 'Tutto il giorno' }).getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen
+        .getByRole('radio', { name: 'Tutto il giorno' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
 
     fireEvent.click(screen.getByRole('radio', { name: 'Attività' }));
-    expect(screen.getByPlaceholderText('Titolo')).toHaveProperty('value', 'Identità mantenuta');
-    expect(screen.getByRole('radio', { name: 'Orario' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByPlaceholderText('Titolo')).toHaveProperty(
+      'value',
+      'Identità mantenuta',
+    );
+    expect(
+      screen
+        .getByRole('radio', { name: 'Orario' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
     expect(screen.queryByRole('textbox', { name: 'Obiettivo 1' })).toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Ripeti' })).toHaveProperty('value', 'none');
-    expect(document.querySelectorAll('[data-temporal-create-agenda-part]')).toHaveLength(0);
+    expect(screen.getByRole('combobox', { name: 'Ripeti' })).toHaveProperty(
+      'value',
+      'none',
+    );
+    expect(
+      document.querySelectorAll('[data-temporal-create-agenda-part]'),
+    ).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
     await waitFor(() => expect(activityRequests).toHaveLength(1));
@@ -913,8 +993,16 @@ describe('Temporal Create U2 entry', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Tutto il giorno' }));
     expect(screen.getByRole('button', { name: /Data inizio:/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Data fine:/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Data inizio:/ }).closest('.temporal-create-date-picker--all-day')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Data fine:/ }).closest('.temporal-create-date-picker--all-day')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: /Data inizio:/ })
+        .closest('.temporal-create-date-picker--all-day'),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: /Data fine:/ })
+        .closest('.temporal-create-date-picker--all-day'),
+    ).toBeTruthy();
 
     fireEvent.change(screen.getByPlaceholderText('Titolo'), {
       target: { value: 'Giornata fotografica' },
@@ -932,20 +1020,34 @@ describe('Temporal Create U2 entry', () => {
     expect(screen.queryByText(/Schedule non è confermato/i)).toBeNull();
   });
 
-  it.each(['activity', 'event'] as const)('materializes an accepted %s date span immediately from U2', async (kind) => {
-    const { onAuthoredDateSpan } = renderEntry([], false, '2026-09-30', undefined, true);
-    if (kind === 'event') fireEvent.click(screen.getByRole('radio', { name: 'Evento' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Tutto il giorno' }));
-    fireEvent.change(screen.getByPlaceholderText('Titolo'), {
-      target: { value: kind === 'event' ? 'Fiera' : 'Giornata fotografica' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
+  it.each(['activity', 'event'] as const)(
+    'materializes an accepted %s date span immediately from U2',
+    async (kind) => {
+      const { onAuthoredDateSpan } = renderEntry(
+        [],
+        false,
+        '2026-09-30',
+        undefined,
+        true,
+      );
+      if (kind === 'event')
+        fireEvent.click(screen.getByRole('radio', { name: 'Evento' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Tutto il giorno' }));
+      fireEvent.change(screen.getByPlaceholderText('Titolo'), {
+        target: { value: kind === 'event' ? 'Fiera' : 'Giornata fotografica' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
 
-    await waitFor(() => expect(onAuthoredDateSpan).toHaveBeenCalledTimes(1));
-    expect(onAuthoredDateSpan.mock.calls[0]?.[0]).toBe(kind);
-    expect(onAuthoredDateSpan.mock.calls[0]?.[1].schedule?.scheduleRef).toBe(SCHEDULE_REF);
-    expect(onAuthoredDateSpan.mock.calls[0]?.[1].schedule?.placement.kind).toBe('date-span');
-  });
+      await waitFor(() => expect(onAuthoredDateSpan).toHaveBeenCalledTimes(1));
+      expect(onAuthoredDateSpan.mock.calls[0]?.[0]).toBe(kind);
+      expect(onAuthoredDateSpan.mock.calls[0]?.[1].schedule?.scheduleRef).toBe(
+        SCHEDULE_REF,
+      );
+      expect(
+        onAuthoredDateSpan.mock.calls[0]?.[1].schedule?.placement.kind,
+      ).toBe('date-span');
+    },
+  );
 
   it('keeps an Event without accepted Schedule inactive until Add', () => {
     const { eventRequests } = renderEntry();

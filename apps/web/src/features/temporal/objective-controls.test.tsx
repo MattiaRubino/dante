@@ -9,6 +9,16 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { ObjectiveView } from './remote-reality-objective-data-source';
+import {
+  formatSeconds,
+  parseDuration,
+  meetsCriterion,
+  sessionUnit,
+  sessionValues,
+  durationUnit,
+  remapSource,
+} from './objective-measure';
+import { SessionObjective } from './session-objective';
 import { ObjectiveControls } from './objective-controls';
 import { invalidateTemporalTimelineRead } from './timeline-invalidation';
 
@@ -167,7 +177,13 @@ it('refreshes mounted Event objectives after an atomic editor save', async () =>
 it('shows Inspector Objective validation only after Confirm without writing invalid data', async () => {
   source.listObjectives.mockResolvedValue([quantity]);
   source.listObjectiveInputDrafts.mockResolvedValue([]);
-  render(<ObjectiveControls kind="activity" subjectRef="activity-1" validateOnConfirm />);
+  render(
+    <ObjectiveControls
+      kind="activity"
+      subjectRef="activity-1"
+      validateOnConfirm
+    />,
+  );
   const field = await screen.findByRole('spinbutton', {
     name: 'Valore reale per Quanti chilometri?',
   });
@@ -200,7 +216,9 @@ it('requires a Confirm attempt for missing Event boolean results', async () => {
     },
   ]);
   source.listObjectiveInputDrafts.mockResolvedValue([]);
-  render(<ObjectiveControls kind="event" subjectRef="event-1" validateOnConfirm />);
+  render(
+    <ObjectiveControls kind="event" subjectRef="event-1" validateOnConfirm />,
+  );
   const select = await screen.findByRole('combobox', {
     name: 'Valore per Partecipazione',
   });
@@ -219,7 +237,7 @@ it('requires a Confirm attempt for missing Event boolean results', async () => {
   expect(source.confirmObjectiveInput).not.toHaveBeenCalled();
 });
 
-it('preserves the Home rail disabled Confirm for a missing Objective value', async () => {
+it('disables Confirm outside the Inspector for a missing Objective value', async () => {
   source.listObjectives.mockResolvedValue([quantity]);
   source.listObjectiveInputDrafts.mockResolvedValue([]);
   render(<ObjectiveControls kind="activity" subjectRef="activity-1" />);
@@ -230,4 +248,141 @@ it('preserves the Home rail disabled Confirm for a missing Objective value', asy
   fireEvent.click(button);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(source.stageObjectiveInput).not.toHaveBeenCalled();
+});
+
+const attempt = {
+  planned_schedule_ref: 'second',
+  started_at: '2026-10-25T02:50:00+02:00',
+  ended_at: '2026-10-25T02:30:00+01:00',
+  pause_ranges: [
+    {
+      started_at: '2026-10-25T02:00:00+01:00',
+      ended_at: '2026-10-25T02:05:00+01:00',
+    },
+  ],
+};
+it('evaluates a stopped recording across the repeated Rome hour, keeping all six measures distinct', () => {
+  expect(sessionValues(attempt, 0)).toEqual({
+    active: 2100,
+    elapsed: 2400,
+    pauses: 1,
+    paused: 300,
+    continuous: 1500,
+    performed: 1,
+  });
+  const running = {
+    ...attempt,
+    ended_at: null,
+    pause_ranges: [
+      { started_at: attempt.pause_ranges[0]!.started_at, ended_at: null },
+    ],
+  };
+  expect(sessionValues(running, Date.parse(attempt.ended_at))).toEqual({
+    active: 600,
+    elapsed: 2400,
+    paused: 1800,
+    pauses: 1,
+    continuous: 600,
+    performed: 0,
+  });
+  expect(meetsCriterion('between', 600, null, 600, 700)).toBe(true);
+  expect(meetsCriterion('between', 700, null, 600, 700)).toBe(true);
+  expect(meetsCriterion('lte', 701, 700, null, null)).toBe(false);
+  expect(meetsCriterion('eq', 0, 0, null, null)).toBe(true);
+  expect(remapSource(sessionUnit('active', 7), () => 1)).toBe(
+    sessionUnit('active', 1),
+  );
+  expect(() => remapSource(sessionUnit('active', 7), () => 0)).toThrow();
+});
+it('tracks only the selected schedule across correction, deletion and Non svolta without an artificial zero', () => {
+  const objective = {
+    ...quantity,
+    unitCode: sessionUnit('pauses', 2),
+    targetValue: 1,
+    comparatorCode: 'lte' as const,
+  };
+  const renderRow = (
+    attempts: (typeof attempt)[],
+    notPerformed: string[] = [],
+  ) => (
+    <SessionObjective
+      objective={objective}
+      source={{ metric: 'pauses', slot: 2 }}
+      target="≤ 1"
+      state={{
+        now: 0,
+        facts: {
+          owner: 'a',
+          attempts,
+          structure: {
+            independentChildren: true,
+            intervals: [],
+            notPerformed,
+            rows: [
+              { name: 'Corsa', scheduleRef: 'first', order: 1 },
+              { name: 'Corsa', scheduleRef: 'second', order: 2 },
+            ],
+          },
+        },
+      }}
+    />
+  );
+  const sibling = { ...attempt, planned_schedule_ref: 'first' };
+  const view = render(renderRow([sibling, attempt]));
+  expect(screen.getByText('1 · Raggiunto')).toBeTruthy();
+  view.rerender(renderRow([sibling, { ...attempt, pause_ranges: [] }]));
+  expect(screen.getByText('0 · Raggiunto')).toBeTruthy();
+  view.rerender(renderRow([sibling]));
+  expect(screen.getByText('Non registrata')).toBeTruthy();
+  view.rerender(renderRow([sibling], ['second']));
+  expect(screen.getByText('Non svolta · Non raggiunto')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+it('locks future manual input, independent of Play', async () => {
+  source.listObjectives.mockResolvedValue([
+    { ...quantity, inputOpensAt: new Date(Date.now() + 3600000).toISOString() },
+  ]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  render(<ObjectiveControls kind="activity" subjectRef="a" />);
+  await screen.findByText('Compilabile dall’inizio programmato.');
+  expect(screen.queryByRole('spinbutton')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+it('keeps hours above 24 and stages integral seconds only on valid input', async () => {
+  expect(parseDuration('25:60:00')).toBeNull();
+  expect(parseDuration('12:10:60')).toBeNull();
+  expect(formatSeconds(90000)).toBe('25:00:00');
+  source.listObjectives.mockResolvedValue([
+    {
+      ...quantity,
+      label: 'Studio',
+      targetValue: 90000,
+      unitCode: durationUnit,
+    },
+  ]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  source.stageObjectiveInput.mockResolvedValue({
+    objectiveRef: quantity.objectiveRef,
+    revision: 1,
+    payload: { observed_numeric: 90000 },
+    confirmedAt: null,
+  });
+  render(<ObjectiveControls kind="event" subjectRef="e" validateOnConfirm />);
+  const input = await screen.findByRole('textbox', {
+    name: 'Durata per Studio',
+  });
+  expect(screen.getByText('Obiettivo ≥ 25:00:00')).toBeTruthy();
+  fireEvent.change(input, { target: { value: '25:61:01' } });
+  fireEvent.blur(input);
+  expect(source.stageObjectiveInput).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: '25:00:00' } });
+  fireEvent.blur(input);
+  await screen.findByText('Bozza salvata · non confermata');
+  expect(source.stageObjectiveInput).toHaveBeenCalledWith(
+    quantity.objectiveRef,
+    { observed_numeric: 90000 },
+    null,
+    expect.any(String),
+  );
+  expect(source.confirmObjectiveInput).not.toHaveBeenCalled();
 });

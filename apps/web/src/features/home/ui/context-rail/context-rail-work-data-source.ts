@@ -11,6 +11,8 @@ export type FinishedWorkItem = Readonly<{
 }>;
 
 export type PendingObjectiveWork = Readonly<{
+  schedule_ref: string;
+  view_date: string;
   objective_ref: string;
   subject_kind: 'activity' | 'event' | 'occurrence';
   subject_ref: string;
@@ -72,6 +74,8 @@ function objective(value: unknown): PendingObjectiveWork {
     throw new Error('Elemento Obiettivo del riepilogo non valido.');
   }
   return {
+    schedule_ref: text(v.schedule_ref),
+    view_date: text(v.view_date),
     objective_ref: text(v.objective_ref),
     subject_kind: v.subject_kind as PendingObjectiveWork['subject_kind'],
     subject_ref: text(v.subject_ref),
@@ -104,7 +108,20 @@ export function createContextRailWorkSource(
   return Object.freeze({
     listFinished: (signal?: AbortSignal) =>
       get('/api/v1/temporal/home/finished-work?limit=40', finished, signal),
-    listObjectives: (signal?: AbortSignal) =>
-      get('/api/v1/temporal/home/objective-work?limit=40', objective, signal),
+    async listObjectives(signal?: AbortSignal) {
+      const items = new Map<string, PendingObjectiveWork>();
+      for (let offset = 0; ; offset += 40) {
+        const page = await get(
+          '/api/v1/temporal/home/objective-work?limit=40' +
+            (offset ? '&offset=' + offset : ''),
+          objective,
+          signal,
+        );
+        const count = items.size;
+        for (const item of page) items.set(item.objective_ref, item);
+        if (page.length < 40 || items.size === count)
+          return [...items.values()];
+      }
+    },
   });
 }

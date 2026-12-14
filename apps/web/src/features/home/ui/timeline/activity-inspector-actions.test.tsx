@@ -1350,7 +1350,7 @@ describe('Objective correction in Activity Editor', () => {
     expect(addObjective).not.toHaveBeenCalled();
   });
 
-  it('saves Objective verification for selected and following Activity instances', async () => {
+  it('saves the Objective title without re-enabling verification for selected and following Activity instances', async () => {
     const context = {
       occurrenceRef: '0199a222-2222-7222-8222-222222222222',
       sourceRef: '0199a444-4444-7444-8444-444444444444',
@@ -1383,7 +1383,7 @@ describe('Objective correction in Activity Editor', () => {
     });
     getSeriesState.mockResolvedValueOnce(seriesState);
     applyActivityEdits.mockResolvedValueOnce([
-      { ...objective, verificationMode: 'review_on_end' },
+      { ...objective, label: 'Lettura' },
     ]);
     render(
       <ActivityEditPanel
@@ -1395,8 +1395,8 @@ describe('Objective correction in Activity Editor', () => {
       />,
     );
     fireEvent.change(
-      await screen.findByRole('combobox', { name: 'Verifica obiettivo 1' }),
-      { target: { value: 'review_on_end' } },
+      await screen.findByRole('textbox', { name: 'Nome obiettivo' }),
+      { target: { value: 'Lettura' } },
     );
     await waitFor(() =>
       expect(loadRecurringPreview).toHaveBeenCalledWith(
@@ -1413,7 +1413,7 @@ describe('Objective correction in Activity Editor', () => {
             containing({
               objectiveRef: objective.objectiveRef,
               change: containing({
-                verificationMode: 'review_on_end',
+                label: 'Lettura',
                 scopeCode: 'this_and_following',
                 seriesState,
               }),
@@ -1677,22 +1677,27 @@ describe('Activity Inspector', () => {
     get.mockResolvedValue(profile);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input);
+      vi.fn((input: RequestInfo | URL) => {
+        const path = input instanceof Request ? input.url : input.toString();
         if (path.endsWith('/children'))
-          return Response.json({
-            parent_activity_ref: ref,
-            session_capture_mode: 'disabled',
-            schedules: [
-              {
-                schedule_ref: '0199a222-2222-7222-8222-222222222222',
-                role_code: 'planned',
-                display_name: 'Sessione 1',
-              },
-            ],
-          });
-        if (path.endsWith('/sessions')) return Response.json([]);
-        return Response.json({ detail: 'Unavailable' }, { status: 503 });
+          return Promise.resolve(
+            Response.json({
+              parent_activity_ref: ref,
+              session_capture_mode: 'disabled',
+              schedules: [
+                {
+                  schedule_ref: '0199a222-2222-7222-8222-222222222222',
+                  role_code: 'planned',
+                  display_name: 'Sessione 1',
+                },
+              ],
+            }),
+          );
+        if (path.endsWith('/sessions'))
+          return Promise.resolve(Response.json([]));
+        return Promise.resolve(
+          Response.json({ detail: 'Unavailable' }, { status: 503 }),
+        );
       }),
     );
     render(
@@ -3680,7 +3685,7 @@ describe('Activity Inspector', () => {
       { title: 'Lettura', timeEnabled: false },
     ]);
     expect(seed.advanced.objectives).toMatchObject([
-      { label: 'Terminare', verificationMode: 'review_on_end' },
+      { label: 'Terminare', verificationMode: 'none' },
     ]);
     expect(seed.advanced.objectives?.[0]).not.toHaveProperty('observationRef');
     expect(seed.advanced.objectives?.[0]).not.toHaveProperty('assessmentCode');

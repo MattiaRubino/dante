@@ -130,7 +130,7 @@ describe('canonical Event duplicate seed', () => {
       {
         label: 'Intervento',
         resultKind: 'boolean',
-        verificationMode: 'review_on_end',
+        verificationMode: 'none',
       },
     ]);
     expect(seed.advanced.objectives?.[0]).not.toHaveProperty('observationRef');

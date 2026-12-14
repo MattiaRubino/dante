@@ -9543,6 +9543,18 @@
             ],
             "title": "Evaluation State Ref"
           },
+          "input_opens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Opens At"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -9962,6 +9974,11 @@
             "title": "Result Kind",
             "type": "string"
           },
+          "schedule_ref": {
+            "format": "uuid",
+            "title": "Schedule Ref",
+            "type": "string"
+          },
           "subject_kind": {
             "enum": ["activity", "event", "occurrence"],
             "title": "Subject Kind",
@@ -9975,6 +9992,11 @@
           "subject_title": {
             "title": "Subject Title",
             "type": "string"
+          },
+          "view_date": {
+            "format": "date",
+            "title": "View Date",
+            "type": "string"
           }
         },
         "required": [
@@ -9982,6 +10004,8 @@
           "subject_kind",
           "subject_ref",
           "subject_title",
+          "schedule_ref",
+          "view_date",
           "label",
           "result_kind",
           "presentation_order",
@@ -14501,11 +14525,7 @@
         "properties": {
           "actions": {
             "items": {
-              "enum": [
-                "open_reconciliation",
-                "record_realization",
-                "open_objectives"
-              ],
+              "enum": ["open_reconciliation", "record_realization"],
               "type": "string"
             },
             "title": "Actions",
@@ -14548,7 +14568,6 @@
             "enum": [
               "reconciliation_open",
               "realization_review",
-              "objective_review",
               "session_unstarted"
             ],
             "title": "Reason Code",
@@ -35218,6 +35237,16 @@
             "schema": {
               "default": 40,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
               "type": "integer"
             }
           }

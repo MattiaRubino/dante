@@ -1,3 +1,5 @@
+import { ObjectiveDurationInput } from '../../../temporal/objective-duration-input';
+import { durationUnit } from '../../../temporal/objective-measure';
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { detectDeviceTimeZone } from '@dante/time';
@@ -78,7 +80,7 @@ import { ExistingRecurrenceControl } from './existing-recurrence-control';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import { TemporalDeleteDialog } from './temporal-delete-dialog';
 import { VaultMoveConfirmation } from './vault-move-confirmation';
-import { ObjectiveRecordingDeleteDialog } from './objective-recording-delete-dialog';
+import { ObjectiveRecordingDeleteDialog } from '../../../temporal/objective-recording-delete-dialog';
 import {
   EventScheduleEditor,
   eventScheduleDraftFromPlacement,
@@ -228,7 +230,8 @@ export function EventInspectorActions({
   const [realityMode, setRealityMode] = useState<RealityMode>('manual');
   const [removedObjectives, setRemovedObjectives] = useState<string[]>([]);
   const [objectiveError, setObjectiveError] = useState('');
-  const [objectiveValidationVisible, setObjectiveValidationVisible] = useState(false);
+  const [objectiveValidationVisible, setObjectiveValidationVisible] =
+    useState(false);
   const [areaChoice, setAreaChoice] = useState<EventLifeAreaChoice | null>(
     null,
   );
@@ -764,14 +767,18 @@ export function EventInspectorActions({
       return;
     }
     const invalidObjective = objectiveRows.find(
-      (row) => !removedObjectives.includes(row.id) && editableObjectiveFieldIssues(row).length > 0,
+      (row) =>
+        !removedObjectives.includes(row.id) &&
+        editableObjectiveFieldIssues(row).length > 0,
     );
     if (invalidObjective) {
       setObjectiveValidationVisible(true);
       requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>(
-          `[data-objective-id="${invalidObjective.id}"] [aria-invalid="true"]`,
-        )?.focus();
+        document
+          .querySelector<HTMLElement>(
+            `[data-objective-id="${invalidObjective.id}"] [aria-invalid="true"]`,
+          )
+          ?.focus();
       });
       return;
     }
@@ -1594,7 +1601,9 @@ export function EventInspectorActions({
                 <EventScheduleEditor
                   draft={scheduleDraft}
                   disabled={busy}
-                  allowBoundaryZones={!recurringContext && occurrenceRef === null}
+                  allowBoundaryZones={
+                    !recurringContext && occurrenceRef === null
+                  }
                   error={scheduleError}
                   onChange={(next) => {
                     setScheduleDraft(next);
@@ -1619,9 +1628,12 @@ export function EventInspectorActions({
                 ) : scheduleDraft.kind === 'timed' &&
                   scheduleDraft.endZoneId &&
                   scheduleDraft.endZoneId !== scheduleDraft.zoneId ? (
-                  <div className="timeline-activity-editor__repeat"
-                    role="group" aria-label="Ripeti"
-                    title="Seleziona un fuso unico prima di aggiungere una ripetizione">
+                  <div
+                    className="timeline-activity-editor__repeat"
+                    role="group"
+                    aria-label="Ripeti"
+                    title="Seleziona un fuso unico prima di aggiungere una ripetizione"
+                  >
                     Ripeti · Fuso personalizzato
                   </div>
                 ) : scheduleRef && placementMaterialStateRef ? (
@@ -1775,7 +1787,11 @@ export function EventInspectorActions({
                           index={index}
                           total={visible.length}
                           disabled={busy || objectiveDeletePending}
-                        issues={objectiveValidationVisible ? editableObjectiveFieldIssues(row) : undefined}
+                          issues={
+                            objectiveValidationVisible
+                              ? editableObjectiveFieldIssues(row)
+                              : undefined
+                          }
                           onCorrectRecorded={() => {
                             if (row.original)
                               beginResultCorrection(row.original);
@@ -1885,19 +1901,30 @@ export function EventInspectorActions({
                         ) : (
                           <label>
                             Risultato corretto
-                            <input
-                              type={
-                                correctingObjective.resultKind === 'qualitative'
-                                  ? 'text'
-                                  : 'number'
-                              }
-                              step="any"
-                              value={correctedValue}
-                              onChange={(event) => {
-                                setCorrectedValue(event.target.value);
-                                correctionOperation.current = null;
-                              }}
-                            />
+                            {correctingObjective.unitCode === durationUnit ? (
+                              <ObjectiveDurationInput
+                                value={correctedValue}
+                                onValue={(value) => {
+                                  setCorrectedValue(value);
+                                  correctionOperation.current = null;
+                                }}
+                              />
+                            ) : (
+                              <input
+                                type={
+                                  correctingObjective.resultKind ===
+                                  'qualitative'
+                                    ? 'text'
+                                    : 'number'
+                                }
+                                step="any"
+                                value={correctedValue}
+                                onChange={(event) => {
+                                  setCorrectedValue(event.target.value);
+                                  correctionOperation.current = null;
+                                }}
+                              />
+                            )}
                           </label>
                         )}
                         {correctingObjective.resultKind === 'qualitative' ? (
@@ -2018,7 +2045,8 @@ export function EventInspectorActions({
               className="is-primary"
               disabled={
                 busy ||
-                (scheduleDraft !== null && !isValidEventScheduleDraft(scheduleDraft))
+                (scheduleDraft !== null &&
+                  !isValidEventScheduleDraft(scheduleDraft))
               }
               onClick={() => void saveProfile()}
             >
@@ -2055,14 +2083,20 @@ export function EventInspectorActions({
             setBusy(true);
             setError('');
             void draftVault
-              .move(vaultMove.snapshot, eventRef, vaultMove.fingerprint, null, () => {
-                setVaultMove(null);
-                onVaultReviewChange?.(false);
-                if (onVaultMoved) onVaultMoved('event', eventRef);
-                else if (onDeleted) onDeleted();
-                else window.location.reload();
-                notifyDraftVaultUpdated();
-              })
+              .move(
+                vaultMove.snapshot,
+                eventRef,
+                vaultMove.fingerprint,
+                null,
+                () => {
+                  setVaultMove(null);
+                  onVaultReviewChange?.(false);
+                  if (onVaultMoved) onVaultMoved('event', eventRef);
+                  else if (onDeleted) onDeleted();
+                  else window.location.reload();
+                  notifyDraftVaultUpdated();
+                },
+              )
               .catch((reason: unknown) => {
                 setError(
                   reason instanceof Error
@@ -2126,7 +2160,9 @@ export function EventInspectorActions({
           onCancel={() => setDeletingObjective(null)}
         />
       ) : null}
-      {error && !deletePreviews && !vaultMove ? <p role="alert">{error}</p> : null}
+      {error && !deletePreviews && !vaultMove ? (
+        <p role="alert">{error}</p>
+      ) : null}
     </div>
   );
 }

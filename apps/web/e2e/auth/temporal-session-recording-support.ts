@@ -109,13 +109,13 @@ export async function expectQueue(
     .toEqual(ordered(refs));
 }
 export async function reviewCard(page: Page, title: string) {
-  await page.getByRole('tab', { name: 'Da verificare', exact: true }).click();
+  await page.getByRole('tab', { name: 'Da registrare', exact: true }).click();
   await page
-    .getByRole('searchbox', { name: 'Cerca in Da verificare' })
+    .getByRole('searchbox', { name: 'Cerca in Da registrare' })
     .fill(title);
-  await page.getByRole('button', { name: 'Aggiorna Da verificare' }).click();
+  await page.getByRole('button', { name: 'Aggiorna Da registrare' }).click();
   return page.getByRole('article', {
-    name: `Da verificare: ${title}`,
+    name: `Da registrare: ${title}`,
     exact: true,
   });
 }

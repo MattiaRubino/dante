@@ -1,4 +1,10 @@
 import {
+  remapSource,
+  plannedSources,
+  sessionMeasure,
+  sourceError,
+} from '../../../temporal/objective-measure';
+import {
   useCallback,
   useEffect,
   useId,
@@ -23,7 +29,11 @@ import { initialRecurrenceForScope } from './recurring-series-bounds';
 import { TemporalCreatePlacementLockButton } from '../../../temporal-create/ui/temporal-create-placement-lock-button';
 import { TemporalAuthoringTitleRow } from '../../../temporal-create/ui/temporal-authoring-title-row';
 import { useTemporalRequiredTitle } from '../../../temporal-create/ui/temporal-required-title';
-import { TIME_BANDS, TimeControl, type TimeBand } from '../../../temporal-create/ui/temporal-create-core-u2';
+import {
+  TIME_BANDS,
+  TimeControl,
+  type TimeBand,
+} from '../../../temporal-create/ui/temporal-create-core-u2';
 import { TemporalColorControl } from '../../../temporal-create/ui/temporal-color-control';
 import { TemporalCreateDatePicker } from '../../../temporal-create/ui/temporal-create-date-picker';
 import {
@@ -36,7 +46,10 @@ import { TemporalEventParticipantsFields } from '../../../temporal-create/ui/tem
 import { TemporalTimeZoneControl } from '../../../temporal-create/ui/temporal-time-zone-control';
 import { TemporalObjectiveEditorRow } from '../../../temporal-create/ui/temporal-objective-editor-row';
 import { capTemporalRecurrenceCount } from '../../../temporal-create/model/temporal-create-session';
-import { objectiveFieldIssue, objectiveFieldIssues } from '../../../temporal-create/model/temporal-objective-validation';
+import {
+  objectiveFieldIssue,
+  objectiveFieldIssues,
+} from '../../../temporal-create/model/temporal-objective-validation';
 import type {
   TemporalCreateObjectiveDraft,
   TemporalCreateObjectiveKind,
@@ -130,7 +143,10 @@ function SeriesTimeBandPicker({
   useEffect(() => {
     if (!open) return;
     const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target))
+      if (
+        event.target instanceof Node &&
+        !rootRef.current?.contains(event.target)
+      )
         setOpen(false);
     };
     document.addEventListener('pointerdown', dismiss, true);
@@ -157,7 +173,11 @@ function SeriesTimeBandPicker({
         <small aria-hidden="true">⌄</small>
       </button>
       {open ? (
-        <div className="temporal-create-time-band-panel" role="dialog" aria-label="Fasce orarie">
+        <div
+          className="temporal-create-time-band-panel"
+          role="dialog"
+          aria-label="Fasce orarie"
+        >
           {TIME_BANDS.map((band) => (
             <button
               key={band.key}
@@ -168,7 +188,9 @@ function SeriesTimeBandPicker({
               }}
             >
               <strong>{labels[band.key]}</strong>
-              <small>{band.start}–{band.end}</small>
+              <small>
+                {band.start}–{band.end}
+              </small>
             </button>
           ))}
         </div>
@@ -241,9 +263,11 @@ export function SeriesIntervalFields({
           {kind === 'interval' ? 'Intervallo' : 'Orario Sessione'} {index + 1}
         </span>
       ) : null}
-      <div className={`temporal-create-activity-interval__fields timeline-activity-editor__interval-fields temporal-schedule-time-grid${
+      <div
+        className={`temporal-create-activity-interval__fields timeline-activity-editor__interval-fields temporal-schedule-time-grid${
           onRemove ? ' has-remove-track' : ''
-        }`}>
+        }`}
+      >
         <TemporalCreateDatePicker
           label="Data inizio"
           locale="it"
@@ -321,7 +345,8 @@ export function RecurringSeriesEditor({
   const [request] = useState(() => createWebFetch(globalThis.fetch));
   const [source, setSource] = useState<RecurringSeriesSource | null>(null);
   const [structure, setStructure] = useState<Entry>({});
-  const [objectiveValidationVisible, setObjectiveValidationVisible] = useState(false);
+  const [objectiveValidationVisible, setObjectiveValidationVisible] =
+    useState(false);
   const [recurrence, setRecurrence] = useState<Entry>({});
   const [title, setTitle] = useState('');
   const titleFeedback = useTemporalRequiredTitle(title);
@@ -352,7 +377,9 @@ export function RecurringSeriesEditor({
     Parameters<typeof remote.preview>[0] | null
   >(null);
   const [busy, setBusy] = useState(false);
-  const [lastEditedInterval, setLastEditedInterval] = useState<number | null>(null);
+  const [lastEditedInterval, setLastEditedInterval] = useState<number | null>(
+    null,
+  );
   const [error, setError] = useState('');
   const operation = useRef(crypto.randomUUID());
   const reviewDialogRef = useRef<HTMLDivElement>(null);
@@ -562,6 +589,7 @@ export function RecurringSeriesEditor({
     patch: Partial<TemporalCreateObjectiveDraft>,
   ) => {
     const changes: Entry = {};
+    if (patch.resultKind) changes.result_kind = patch.resultKind;
     if (patch.label !== undefined) changes.label = patch.label;
     if (patch.comparatorCode !== undefined)
       changes.comparator_code = patch.comparatorCode;
@@ -576,8 +604,6 @@ export function RecurringSeriesEditor({
         patch.targetMax === '' ? null : Number(patch.targetMax);
     if (patch.unitCode !== undefined)
       changes.unit_code = patch.unitCode.trim() || null;
-    if (patch.verificationMode !== undefined)
-      changes.verification_mode = patch.verificationMode;
     changeObjective(index, changes);
   };
   const moveObjective = (index: number, direction: -1 | 1) => {
@@ -627,23 +653,41 @@ export function RecurringSeriesEditor({
     });
   };
   const invalidSeriesIntervals = new Set<number>();
-  const orderedSeriesIntervals = intervals.map((row, index) => {
-    const start = asNumber(row.start_offset_minutes);
-    const duration = asNumber(row.duration_minutes);
-    if (duration <= 0) invalidSeriesIntervals.add(index);
-    return { index, start, end: start + duration, duration };
-  }).sort((a, b) => a.start - b.start);
+  const orderedSeriesIntervals = intervals
+    .map((row, index) => {
+      const start = asNumber(row.start_offset_minutes);
+      const duration = asNumber(row.duration_minutes);
+      if (duration <= 0) invalidSeriesIntervals.add(index);
+      return { index, start, end: start + duration, duration };
+    })
+    .sort((a, b) => a.start - b.start);
   for (let index = 1; index < orderedSeriesIntervals.length; index++) {
     const previous = orderedSeriesIntervals[index - 1]!;
     const current = orderedSeriesIntervals[index]!;
-    if (previous.duration > 0 && current.duration > 0 && previous.end > current.start) {
+    if (
+      previous.duration > 0 &&
+      current.duration > 0 &&
+      previous.end > current.start
+    ) {
       invalidSeriesIntervals.add(
-        lastEditedInterval === previous.index || lastEditedInterval === current.index
-          ? lastEditedInterval : current.index,
+        lastEditedInterval === previous.index ||
+          lastEditedInterval === current.index
+          ? lastEditedInterval
+          : current.index,
       );
     }
   }
   const sessions = asRows(template.planned_slices);
+  const sources =
+    owner === 'routine'
+      ? plannedSources(
+          template.session_capture_mode !== 'disabled',
+          sessions.map((s) => ({ title: asText(s.name) })),
+        )
+      : [];
+  const linked = (slot: number) =>
+    objectives.some((o) => sessionMeasure(asText(o.unit_code))?.slot === slot);
+
   const agenda = Array.isArray(structure.agenda_parts)
     ? structure.agenda_parts.map(asText)
     : [];
@@ -747,15 +791,24 @@ export function RecurringSeriesEditor({
     if (!source || busy) return;
     setError('');
     setAreaError('');
+    const missing = objectives.find((o) =>
+      sourceError(asText(o.unit_code), sources),
+    );
+    if (missing) {
+      setError('Riassegna prima gli obiettivi collegati.');
+      return;
+    }
     const invalidObjective = objectives.findIndex((row, index) =>
       objectiveFieldIssue(objectiveDraft(row, index)),
     );
     if (invalidObjective !== -1) {
       setObjectiveValidationVisible(true);
       requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>(
-          `[data-objective-id="${invalidObjective}"] [aria-invalid="true"]`,
-        )?.focus();
+        document
+          .querySelector<HTMLElement>(
+            `[data-objective-id="${invalidObjective}"] [aria-invalid="true"]`,
+          )
+          ?.focus();
       });
       return;
     }
@@ -939,6 +992,12 @@ export function RecurringSeriesEditor({
                     <input
                       type="checkbox"
                       checked={template.session_capture_mode !== 'disabled'}
+                      disabled={linked(0)}
+                      title={
+                        linked(0)
+                          ? 'Riassegna prima gli obiettivi collegati.'
+                          : undefined
+                      }
                       onChange={(e) =>
                         updateTemplate({
                           session_capture_mode: e.target.checked
@@ -1038,11 +1097,32 @@ export function RecurringSeriesEditor({
                               type="button"
                               className="is-remove"
                               aria-label={`Rimuovi Sessione ${index + 1}`}
+                              disabled={linked(index + 1)}
+                              title={
+                                linked(index + 1)
+                                  ? 'Riassegna prima gli obiettivi collegati.'
+                                  : undefined
+                              }
                               onClick={() =>
-                                editRows(
-                                  'planned_slices',
-                                  sessions.filter((_, i) => i !== index),
-                                )
+                                updateTemplate({
+                                  planned_slices: sessions.filter(
+                                    (_, i) => i !== index,
+                                  ),
+                                  objectives: objectives.map((o) =>
+                                    o.unit_code
+                                      ? {
+                                          ...o,
+                                          unit_code: remapSource(
+                                            asText(o.unit_code),
+                                            (slot) =>
+                                              slot > index + 1
+                                                ? slot - 1
+                                                : slot,
+                                          ),
+                                        }
+                                      : o,
+                                  ),
+                                })
                               }
                             >
                               ×
@@ -1838,9 +1918,10 @@ export function RecurringSeriesEditor({
                                   ...recurrence,
                                   range_kind: 'expected_count',
                                   effective_until: null,
-                                  expected_occurrence_count: capTemporalRecurrenceCount(
-                                    Number(e.target.value),
-                                  ),
+                                  expected_occurrence_count:
+                                    capTemporalRecurrenceCount(
+                                      Number(e.target.value),
+                                    ),
                                 })
                               }
                             />
@@ -1958,12 +2039,17 @@ export function RecurringSeriesEditor({
                   {objectives.map((row, index) => (
                     <TemporalObjectiveEditorRow
                       key={index}
+                      sessions={sources}
                       objective={objectiveDraft(row, index)}
                       index={index}
                       total={objectives.length}
                       variant="edit"
                       italian
-                      issues={objectiveValidationVisible ? objectiveFieldIssues(objectiveDraft(row, index)) : undefined}
+                      issues={
+                        objectiveValidationVisible
+                          ? objectiveFieldIssues(objectiveDraft(row, index))
+                          : undefined
+                      }
                       update={(_id, patch) =>
                         updateObjectiveDraft(index, patch)
                       }
@@ -2088,14 +2174,17 @@ export function RecurringSeriesEditor({
           ref={previewButtonRef}
           className="is-primary"
           disabled={
-            busy || !source ||
+            busy ||
+            !source ||
             invalidSeriesIntervals.size > 0 ||
-            (owner === 'routine' && [
-              root,
-              ...intervals,
-              ...sessions.filter((row) => row.time_enabled !== false),
-            ].some((row) => asNumber(row.duration_minutes) <= 0)) ||
-            (owner === 'event' && structure.placement_kind === 'timed' &&
+            (owner === 'routine' &&
+              [
+                root,
+                ...intervals,
+                ...sessions.filter((row) => row.time_enabled !== false),
+              ].some((row) => asNumber(row.duration_minutes) <= 0)) ||
+            (owner === 'event' &&
+              structure.placement_kind === 'timed' &&
               asNumber(structure.duration_minutes) <= 0)
           }
           onClick={() => void prepare()}

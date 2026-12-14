@@ -117,16 +117,21 @@
 /* Keep the section and only the faulty field visible; the Objective list
  * itself is not a second error panel. */
 .temporal-create-reality-objectives:has([data-objective-invalid='true']),
-.temporal-create-reality-objectives:has(.timeline-activity-editor__objectives[data-edit-invalid='true']) {
+.temporal-create-reality-objectives:has(
+  .timeline-activity-editor__objectives[data-edit-invalid='true']
+) {
   border-color: var(--dante-timeline-tone-urgent, #ff5b64);
 }
 
-.temporal-create-composer [data-create-path='objectives'][data-create-invalid='true'] {
+.temporal-create-composer
+  [data-create-path='objectives'][data-create-invalid='true'] {
   outline: none !important;
 }
 
 .temporal-create-objective__row[data-field-invalid='true'],
-.temporal-create-objective__definition label[data-field-invalid='true'] :is(input, select) {
+.temporal-create-objective__definition
+  label[data-field-invalid='true']
+  :is(input, select) {
   border-color: var(--dante-timeline-tone-urgent, #ff5b64) !important;
 }
 
@@ -170,7 +175,8 @@
   font-size: var(--dante-temporal-form-text-size);
 }
 
-.temporal-create-objective__definition.temporal-create-objective__definition :is(select, input) {
+.temporal-create-objective__definition.temporal-create-objective__definition
+  :is(select, input) {
   min-height: var(--dante-temporal-control-height);
   border: 1px solid var(--dante-temporal-editor-border);
   border-radius: 8px;
@@ -198,7 +204,7 @@
 
 .temporal-create-objective__details {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(210px, 0.33fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
 }
@@ -329,46 +335,16 @@
   font-size: 12px;
 }
 
-.temporal-create-objective__verification {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: 5px;
-  padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 9px;
-  background: var(--dante-temporal-editor-section-surface);
-}
-
-.temporal-create-objective__verification > span {
-  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.temporal-create-objective__verification.temporal-create-objective__verification select {
-  box-sizing: border-box;
-  min-height: var(--dante-temporal-control-height);
-  width: 100%;
-  min-width: 0;
-  padding: 0 8px;
-  border: 1px solid var(--dante-temporal-editor-border);
-  border-radius: 8px;
-  color: var(--dante-semantic-color-home-text-primary, #f2f4f2);
-  background: var(--dante-temporal-editor-field-surface);
-  font: inherit;
-  font-size: var(--dante-temporal-form-text-size);
-}
-
-@container (max-width: 810px) {
-  .temporal-create-objective__details {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @container (max-width: 540px) {
   .temporal-create-objective__definition[data-result-kind='quantity'],
   .temporal-create-objective__definition[data-result-kind='range'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.temporal-create-objective__definition:is(
+  [data-result-kind='session'],
+  [data-result-kind='duration']
+) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
 }

@@ -24,9 +24,11 @@ export const ObjectiveWorkItem = /*#__PURE__*/ zod.object({
     'qualitative',
     'range',
   ]),
+  schedule_ref: /*#__PURE__*/ zod.uuid(),
   subject_kind: /*#__PURE__*/ zod.enum(['activity', 'event', 'occurrence']),
   subject_ref: /*#__PURE__*/ zod.uuid(),
   subject_title: /*#__PURE__*/ zod.string(),
+  view_date: /*#__PURE__*/ zod.iso.date(),
 });
 
 export type ObjectiveWorkItem = zod.input<typeof ObjectiveWorkItem>;

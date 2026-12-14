@@ -22,6 +22,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context, require_mutating_dante_context
+from dante.modules.temporal.objective_measurements import (
+    DURATION_UNIT,
+    SESSION_MEASURE,
+    validate_measurement,
+)
+from dante.modules.temporal.objective_windows import PLACED
 from dante.platform.http.problem import ProblemError
 
 router = APIRouter(prefix="/api/v1/temporal", tags=["temporal"])
@@ -141,6 +147,83 @@ class RealityPolicyResponse(BaseModel):
     replayed: bool = False
 
 
+_OPENS_AT = text(PLACED + "SELECT min(opens_at) FROM placed WHERE kind=:kind AND ref=:subject")  # noqa: S608 - fixed SQL fragments
+
+
+def _invalid_measure(detail: str) -> ProblemError:
+    return ProblemError(
+        status=422,
+        code="temporal.objective.measure",
+        category="validation",
+        title="Misura non valida",
+        detail=detail,
+    )
+
+
+async def validate_session_sources(session: AsyncSession, actor: UUID, activity: UUID) -> None:
+    slots = await session.scalars(
+        text("""
+    SELECT unit_code FROM dante.list_self_temporal_objectives(:actor,'activity',:activity)
+    WHERE unit_code LIKE '@dante/v1/session/%'
+    """),
+        {"actor": actor, "activity": activity},
+    )
+    linked = {int(m[2]) for code in slots if (m := SESSION_MEASURE.fullmatch(code))}
+    if not linked:
+        return
+    allowed = set(
+        await session.scalars(
+            text("""
+        SELECT presentation_order FROM dante.get_self_activity_schedule_roles(
+            :actor, CAST(ARRAY[:activity] AS uuid[])) WHERE role_code='planned'
+        UNION ALL SELECT 0 FROM dante.get_self_activity_execution_policy(:actor,:activity)
+            WHERE mode_code IN ('live','record_and_live')
+        """),
+            {"actor": actor, "activity": activity},
+        )
+    )
+    if linked - allowed:
+        raise _invalid_measure("Riassegna prima gli obiettivi collegati alla Sessione.")
+
+
+_FUTURE_INPUT = text(
+    PLACED  # noqa: S608 - fixed placement query
+    + """
+    SELECT EXISTS(
+        SELECT 1 FROM (
+            SELECT kind,ref FROM placed GROUP BY kind,ref HAVING min(opens_at)>CURRENT_TIMESTAMP
+        ) future
+        CROSS JOIN LATERAL dante.list_self_temporal_objectives(:actor,future.kind,future.ref) item
+        WHERE item.objective_ref=:objective
+    )
+    """
+)
+
+
+async def _check_manual_input(
+    session: AsyncSession, context: DanteContext, objective: UUID, value: Decimal | None
+) -> None:
+    unit = await session.scalar(
+        text(
+            "SELECT unit_code FROM dante.get_self_temporal_objective_definition(:actor,:objective)"
+        ),
+        {"actor": context.self_person_ref, "objective": objective},
+    )
+    if unit and SESSION_MEASURE.fullmatch(unit):
+        raise _invalid_measure("Correggi la registrazione della Sessione associata.")
+    if unit == DURATION_UNIT and (value is None or value < 0 or value != value.to_integral_value()):
+        raise _invalid_measure("Inserisci una durata in secondi interi non negativi.")
+    if await session.scalar(
+        _FUTURE_INPUT,
+        {
+            "actor": context.self_person_ref,
+            "zone": context.effective_zone_id,
+            "objective": objective,
+        },
+    ):
+        raise _invalid_measure("Puoi registrare il risultato dall'inizio programmato.")
+
+
 class _ObjectiveDefinitionFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -166,6 +249,14 @@ class _ObjectiveDefinitionFields(BaseModel):
             self.unit_code != self.unit_code.strip() or not self.unit_code
         ):
             raise ValueError("unit_code must be trimmed non-empty text")
+        validate_measurement(
+            self.unit_code,
+            self.result_kind,
+            self.comparator_code,
+            self.target_value,
+            self.target_min,
+            self.target_max,
+        )
         if self.result_kind in {"boolean", "qualitative"}:
             if any(
                 value is not None
@@ -206,6 +297,7 @@ class ObjectiveCreateCommand(_ObjectiveDefinitionFields):
 
 
 class ObjectiveResponse(BaseModel):
+    input_opens_at: datetime | None = None
     model_config = ConfigDict(extra="forbid")
 
     verification_mode: ObjectiveVerificationMode = "none"
@@ -621,6 +713,9 @@ async def _create_objective(
     request: Request,
     response: Response,
 ) -> ObjectiveResponse:
+    linked = SESSION_MEASURE.fullmatch(payload.unit_code or "")
+    if linked and kind != "activity":
+        raise _invalid_measure("Solo le Attività possono avere obiettivi di Sessione.")
     objective_ref = uuid7()
     intent = {
         "version": 1,
@@ -690,6 +785,8 @@ async def _create_objective(
                 "verification_mode": state["mode_code"],
                 "verification_revision": state["verification_revision"],
             }
+            if linked:
+                await validate_session_sources(session, context.self_person_ref, subject_ref)
     except DBAPIError as exc:
         raise _problem(exc, noun="objective") from exc
     except SQLAlchemyError as exc:
@@ -738,6 +835,19 @@ async def _list_objectives(
                 .mappings()
                 .all()
             )
+            opens_at = (
+                await session.scalar(
+                    _OPENS_AT,
+                    {
+                        "actor": context.self_person_ref,
+                        "zone": context.effective_zone_id,
+                        "kind": kind,
+                        "subject": subject_ref,
+                    },
+                )
+                if rows
+                else None
+            )
     except SQLAlchemyError as exc:
         raise ProblemError(
             status=503,
@@ -747,7 +857,7 @@ async def _list_objectives(
             detail="Objectives could not be read safely.",
             retryable=True,
         ) from exc
-    return [ObjectiveResponse(**dict(row)) for row in rows]
+    return [ObjectiveResponse(**dict(row), input_opens_at=opens_at) for row in rows]
 
 
 @router.post(
@@ -1107,6 +1217,10 @@ async def _apply_objective_edits_in_session(
         .mappings()
         .all()
     )
+    if subject_kind != "activity" and any(
+        SESSION_MEASURE.fullmatch(row["unit_code"] or "") for row in rows
+    ):
+        raise _invalid_measure("Solo le Attività possono avere obiettivi di Sessione.")
     return [ObjectiveResponse(**dict(row)) for row in rows]
 
 
@@ -1138,6 +1252,7 @@ async def apply_activity_objective_edits(
                 payload=payload,
                 effective_zone_id=context.effective_zone_id,
             )
+            await validate_session_sources(session, actor, subject_ref)
     except DBAPIError as exc:
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
         if constraint == "temporal_objective_retirement_recorded":
@@ -1461,6 +1576,7 @@ async def correct_objective_result(
     }
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
+            await _check_manual_input(session, context, objective_ref, payload.observed_numeric)
             row = (
                 (
                     await session.execute(
@@ -1524,6 +1640,7 @@ async def record_objective_result(
             request.app.state.database_runtime.session_factory() as session,
             session.begin(),
         ):
+            await _check_manual_input(session, context, objective_ref, payload.observed_numeric)
             row = (
                 (
                     await session.execute(
@@ -1697,6 +1814,9 @@ async def save_objective_input_draft(
     response.headers["Cache-Control"] = "no-store"
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
+            await _check_manual_input(
+                session, context, objective_ref, payload.input.observed_numeric
+            )
             row = (
                 (
                     await session.execute(
@@ -1774,6 +1894,7 @@ async def confirm_objective_input_draft(
                     detail="Prima inserisci un valore.",
                 )
             values = ObjectiveInputDraftPayload.model_validate(draft["payload"])
+            await _check_manual_input(session, context, objective_ref, values.observed_numeric)
             fingerprint = _fingerprint(
                 {
                     "version": 1,

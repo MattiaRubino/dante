@@ -7,11 +7,11 @@ import './temporal-create-reality-objectives-section.css';
 
 type Props = Readonly<{ fields: TemporalCreateFields; invalid?: boolean }>;
 
-/**
- * Each Objective owns its verification policy. The legacy occurrence Reality
- * policy stays in draft persistence; this view never silently resets it.
- */
-export function TemporalCreateRealityObjectivesSection({ fields, invalid = false }: Props) {
+/** The separate occurrence policy survives edits to the Objective list. */
+export function TemporalCreateRealityObjectivesSection({
+  fields,
+  invalid = false,
+}: Props) {
   const { i18n } = useTranslation('common');
   const italian = i18n.language.toLowerCase().startsWith('it');
 
@@ -32,7 +32,10 @@ export function TemporalCreateRealityObjectivesSection({ fields, invalid = false
             {italian ? 'Obiettivi' : 'Objectives'}
           </strong>
         </div>
-        <TemporalCreateObjectives invalid={invalid} />
+        <TemporalCreateObjectives
+          activity={fields.kind === 'activity'}
+          invalid={invalid}
+        />
       </div>
     </section>
   );

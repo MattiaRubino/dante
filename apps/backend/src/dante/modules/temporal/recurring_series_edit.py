@@ -28,6 +28,7 @@ from dante.modules.temporal.life_area import (
     change_life_area_color_in_session,
     create_life_area_in_session,
 )
+from dante.modules.temporal.objective_measurements import validate_template_measures
 from dante.modules.temporal.occurrence import (
     CalendarCoordinate,
     OccurrenceApplication,
@@ -313,7 +314,11 @@ def _validate_structure(
             and len(value) <= limit
         )
 
-    def objectives(value: object) -> None:
+    def objectives(value: object, activity: dict[str, object] | None = None) -> None:
+        try:
+            validate_template_measures(value, activity)
+        except ValueError as exc:
+            raise SeriesReconciliationError(str(exc)) from exc
         if not isinstance(value, list) or len(value) > 100:
             raise SeriesReconciliationError("Recurring Objectives are invalid.")
         for item in value:
@@ -355,7 +360,7 @@ def _validate_structure(
             raise SeriesReconciliationError(
                 "Recurring Activity requires a named-zone calendar and a complete template."
             )
-        objectives(template.get("objectives"))
+        objectives(template.get("objectives"), template)
         if all_day:
             days = template.get("duration_days")
             if (

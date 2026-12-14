@@ -142,12 +142,10 @@ def test_inbox_reviews_shared_reality_and_objectives_without_inventing_actual(
 
         queued = client.get(queue_path, headers=_base_headers())
         assert queued.status_code == 200
-        assert queued.json()["count"] == 5
+        assert queued.json()["count"] == 3
         assert {(item["subject_ref"], item["reason_code"]) for item in queued.json()["items"]} == {
             (activity_ref, "realization_review"),
-            (activity_ref, "objective_review"),
             (event_ref, "realization_review"),
-            (event_ref, "objective_review"),
             (all_day_ref, "realization_review"),
         }
 
@@ -176,7 +174,7 @@ def test_inbox_reviews_shared_reality_and_objectives_without_inventing_actual(
         )
         assert assessment.status_code == 201
         remaining = client.get(queue_path, headers=_base_headers()).json()
-        assert remaining["count"] == 3
+        assert remaining["count"] == 2
         assert {item["subject_ref"] for item in remaining["items"]} == {
             event_ref,
             all_day_ref,

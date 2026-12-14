@@ -2,10 +2,10 @@
 
 **Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (13 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
 
-Il contratto completo delle Sessioni e della loro parte di Da verificare è nel
+Il contratto completo delle Sessioni e della loro parte di Da registrare è nel
 [riferimento ufficiale consolidato](../../domain/decisions/activity-session-operational-lifecycle-v2.md#review-queue).
 Le prove per SHA sono nel ledger. In particolare: c13c35e0e, 35 PostgreSQL e
-7/7 E2E autenticati PASS; dc6e3683a, 2/2 prove di pressione Da verificare/Cronologia
+7/7 E2E autenticati PASS; dc6e3683a, 2/2 prove di pressione Da registrare/Cronologia
 PASS a 1856 e 1121 px, con un worker. Non è un nuovo gate completo o un nuovo
 23/23 strutturale sullo stesso sorgente.
 
@@ -23,21 +23,24 @@ L'icona di Cattura rapida apre e richiude il pannello; `Escape`, la X o un click
 
 ## Pannello destro
 
-«Attività e risultati» occupa la colonna destra disponibile e contiene tre viste selezionabili, anche con frecce sinistra/destra da tastiera. La vista iniziale è **Da verificare**. Ogni vista legge dati dell'utente autenticato; le tre liste hanno significati distinti.
+«Attività e risultati» occupa la colonna destra disponibile e contiene tre viste selezionabili, anche con frecce sinistra/destra da tastiera. La vista iniziale è **Da registrare**. Ogni vista legge dati dell'utente autenticato; le tre liste hanno significati distinti.
 
 | Vista | Cosa presenta oggi | Fonte e azione |
 | --- | --- | --- |
 | **Cronologia** | Card di Activity, Event e Occurrence materializzate con una collocazione accettata il cui termine è passato. È una vista del piano corrente nel passato, non un attestato di esecuzione o completamento. | Candidati da `GET /api/v1/temporal/home/chronology-candidates`; card dalla lettura canonica `GET /api/v1/temporal/timeline/window`. Click sulla card apre lo stesso Inspector della Timeline. |
-| **Da verificare** | Una card per Attività con titolo, orari e Sessioni non registrate; conserva eventuali verifiche di Reality, Objective e riconciliazione dello stesso owner. | `GET /api/v1/temporal/resolution-queue`; Registra e click sulla card aprono l’editor condiviso. Non svolta registra subito l’esito esplicito, con rilettura. |
-| **Obiettivi** | Obiettivi privi di risultato confermato, raggruppati per Activity/Event/Occurrence; segnala anche un input provvisorio salvato. | `GET /api/v1/temporal/home/objective-work?limit=40`; espande gli stessi `ObjectiveControls` usati nell'Inspector. La bozza di input non equivale al risultato confermato. |
+| **Da registrare** | Solo Sessioni con motivo `session_unstarted`, raggruppate per Attività. | `GET /api/v1/temporal/resolution-queue`. Registra e click sulla card aprono l'editor condiviso. Non svolta salva subito e aggiorna la coda. |
+| **Obiettivi** | Risultati manuali mancanti dopo l'ultimo intervallo. Una card per soggetto con indicazione delle bozze. | `GET /api/v1/temporal/home/objective-work` a pagine di 40. Cercare per titolo o nome dell'obiettivo. La card apre lo stesso Inspector della Cronologia. |
 
-Il vecchio endpoint `home/finished-work` descrive fatti di Session/Reality; non è la fonte della nuova Cronologia. Da verificare riusa l’[editor raggruppato delle registrazioni](timeline-session-recording-editor.md) dell’Inspector. Gli altri controlli di Reality, Objective e riconciliazione rimangono affidati ai rispettivi owner; il tab Obiettivi conserva il proprio flusso.
+Per definizioni, orari di accesso, conferma e criteri collegati consultare
+il [contratto unico degli Obiettivi](../../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md).
+L'apertura risolve la Schedule sulla Timeline e controlla anche l'identità
+del soggetto. Se la collocazione è cambiata, aggiornare i dati della tab.
+
+Il vecchio endpoint `home/finished-work` descrive fatti di Session/Reality; non è la fonte della nuova Cronologia. Da registrare riusa l’[editor raggruppato delle registrazioni](timeline-session-recording-editor.md) dell’Inspector. Gli altri controlli di Reality, Objective e riconciliazione rimangono affidati ai rispettivi owner; il tab Obiettivi conserva il proprio flusso.
 
 La testata mostra «Attività e risultati» e il contatore, senza «DA DANTE A TE».
-I tre tab Cronologia / Da verificare / Obiettivi usano testo a 14 px e peso 600,
-coerente con gli altri pulsanti. Sono una rifinitura di presentazione: selezione,
-contatori, navigazione con le frecce e comportamento delle tre viste restano
-invariati. Le prove browser strutturali esistenti verificano font e assenza di
+I tre tab Cronologia / Da registrare / Obiettivi usano testo a 14 px e peso 600,
+coerente con gli altri pulsanti. Le prove browser strutturali esistenti verificano font e assenza di
 troncamento alle larghezze desktop già incluse nella suite; su `c14c19f51` l'owner ha eseguito gli 11 casi di composizione strutturale
 con Chromium e un worker: 11/11 PASS in 8,7 s. Si tratta di prove grafiche con
 fixture, distinte dalla suite autenticata su PostgreSQL. Il backend sulla porta
@@ -45,7 +48,7 @@ fixture, distinte dalla suite autenticata su PostgreSQL. Il backend sulla porta
 non è evidenza di successo delle API coinvolte. I controlli di composizione,
 font, ingombro e assenza del kicker sono comunque passati.
 
-### Da verificare: proprietari e contratto condiviso
+### Da registrare: proprietari e contratto condiviso
 
 `context-rail.tsx` carica la coda, raggruppa per subject Activity e mantiene
 l’editor montato indipendentemente dalla card di origine. `activity-review-card.tsx`

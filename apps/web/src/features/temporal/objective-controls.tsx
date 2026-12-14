@@ -1,3 +1,12 @@
+import { ObjectiveDurationInput } from './objective-duration-input';
+import {
+  timeUnit,
+  sessionMeasure,
+  formatSeconds,
+  durationUnit,
+} from './objective-measure';
+import { SessionObjective, useSessionFacts } from './session-objective';
+import { ObjectiveRecordingDeleteDialog } from './objective-recording-delete-dialog';
 import {
   type FocusEvent,
   useCallback,
@@ -16,7 +25,10 @@ import {
   type ObjectiveView,
   type RealitySubjectKind,
 } from './remote-reality-objective-data-source';
-import { subscribeTemporalTimelineInvalidation } from './timeline-invalidation';
+import {
+  subscribeTemporalTimelineInvalidation,
+  invalidateTemporalTimelineRead,
+} from './timeline-invalidation';
 
 import './objective-controls.css';
 
@@ -35,12 +47,24 @@ function assessmentLabel(value: ObjectiveAssessment | null): string {
     case 'unknown':
       return 'Sconosciuto';
     default:
-      return 'Da verificare';
+      return 'Non registrato';
   }
 }
 
 function targetLabel(objective: ObjectiveView): string {
-  const unit = objective.unitCode ? ` ${objective.unitCode}` : '';
+  const measure = sessionMeasure(objective.unitCode);
+  const label = (n: number | null) =>
+    n === null
+      ? ''
+      : timeUnit(objective.unitCode)
+        ? formatSeconds(n)
+        : String(n);
+  const unit =
+    measure || timeUnit(objective.unitCode)
+      ? ''
+      : objective.unitCode
+        ? ` ${objective.unitCode}`
+        : '';
   if (objective.resultKind === 'quantity') {
     const comparator =
       objective.comparatorCode === 'gte'
@@ -48,10 +72,10 @@ function targetLabel(objective: ObjectiveView): string {
         : objective.comparatorCode === 'lte'
           ? '≤'
           : '=';
-    return `${comparator} ${objective.targetValue ?? ''}${unit}`;
+    return `${comparator} ${label(objective.targetValue)}${unit}`;
   }
   if (objective.resultKind === 'range') {
-    return `${objective.targetMin ?? ''}–${objective.targetMax ?? ''}${unit}`;
+    return `${label(objective.targetMin)}–${label(objective.targetMax)}${unit}`;
   }
   return objective.resultKind === 'boolean' ? 'Sì / No' : 'Valutazione';
 }
@@ -113,6 +137,19 @@ function ObjectiveInputRow({
   onConfirmed: () => void;
   validateOnConfirm: boolean;
 }>) {
+  const [correcting, setCorrecting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const starts = Date.parse(objective.inputOpensAt ?? '');
+  const [now, setNow] = useState(Date.now);
+  const future = starts > now;
+  useEffect(() => {
+    if (!future) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.min(2147483647, Math.max(1, starts - Date.now())),
+    );
+    return () => clearTimeout(timer);
+  }, [future, starts, now]);
   const [draft, setDraft] = useState(initialDraft);
   const [entry, setEntry] = useState(() => fromDraft(objective, initialDraft));
   const [busy, setBusy] = useState<'saving' | 'confirming' | null>(null);
@@ -120,8 +157,9 @@ function ObjectiveInputRow({
   const [invalidAttempts, setInvalidAttempts] = useState(0);
   const inputErrorId = useId();
   const lock = useRef(false);
-  const confirmed =
+  const recorded =
     objective.observationRef !== null || draft?.confirmedAt != null;
+  const confirmed = recorded && !correcting;
   const validPayload = useMemo(
     () => payloadFrom(objective, entry),
     [objective, entry],
@@ -132,9 +170,11 @@ function ObjectiveInputRow({
   const invalidMessage =
     objective.resultKind === 'boolean' || objective.resultKind === 'qualitative'
       ? 'Seleziona un risultato.'
-      : 'Inserisci un valore numerico valido.';
+      : objective.unitCode === durationUnit
+        ? 'Inserisci la durata in ore, minuti e secondi (hh:mm:ss).'
+        : 'Inserisci un valore numerico valido.';
   const savedEntry = fromDraft(objective, draft);
-  const dirty = !!validPayload && entry !== savedEntry;
+  const dirty = !recorded && !future && !!validPayload && entry !== savedEntry;
 
   const persist = useCallback(
     async (payload: ObjectiveInputPayload) => {
@@ -185,13 +225,28 @@ function ObjectiveInputRow({
   };
 
   const confirm = async () => {
-    if (lock.current || confirmed || busy !== null) return;
+    if (lock.current || future || confirmed || busy !== null) return;
     if (!validPayload) {
       if (validateOnConfirm) setInvalidAttempts((attempt) => attempt + 1);
       return;
     }
     setError(null);
     try {
+      if (correcting && objective.evaluationStateRef) {
+        lock.current = true;
+        setBusy('confirming');
+        await source.correctResult(objective.objectiveRef, {
+          operationId: newOperation(),
+          expectedEvaluationStateRef: objective.evaluationStateRef,
+          observedBoolean: validPayload.observed_boolean ?? null,
+          observedNumeric: validPayload.observed_numeric ?? null,
+          assessmentCode: validPayload.assessment_code ?? null,
+          qualitativeCode: validPayload.qualitative_code ?? null,
+        });
+        setCorrecting(false);
+        onConfirmed();
+        return;
+      }
       const saved = dirty || !draft ? await persist(validPayload) : draft;
       lock.current = true;
       setBusy('confirming');
@@ -235,18 +290,85 @@ function ObjectiveInputRow({
         ) : null}
       </div>
       {confirmed ? (
-        <small className="timeline-objective-controls__observation">
-          Valore confermato ·{' '}
-          {objective.observedNumeric !== null
-            ? `${objective.observedNumeric}${objective.unitCode ? ` ${objective.unitCode}` : ''}`
-            : objective.observedBoolean !== null
-              ? objective.observedBoolean
-                ? 'Sì'
-                : 'No'
-              : objective.qualitativeCode
-                ? assessmentLabel(objective.assessmentCode)
-                : 'Registrato'}
-        </small>
+        <>
+          <small className="timeline-objective-controls__observation">
+            Valore confermato ·{' '}
+            {objective.observedNumeric !== null
+              ? objective.unitCode === durationUnit
+                ? formatSeconds(objective.observedNumeric)
+                : `${objective.observedNumeric}${objective.unitCode ? ` ${objective.unitCode}` : ''}`
+              : objective.observedBoolean !== null
+                ? objective.observedBoolean
+                  ? 'Sì'
+                  : 'No'
+                : objective.qualitativeCode
+                  ? assessmentLabel(objective.assessmentCode)
+                  : 'Registrato'}
+          </small>
+          {objective.evaluationStateRef && !future && (
+            <div className="timeline-objective-controls__value">
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => {
+                  setEntry(
+                    objective.resultKind === 'boolean'
+                      ? String(objective.observedBoolean)
+                      : objective.resultKind === 'qualitative'
+                        ? (objective.assessmentCode ?? '')
+                        : String(objective.observedNumeric ?? ''),
+                  );
+                  setInvalidAttempts(0);
+                  setError(null);
+                  setCorrecting(true);
+                }}
+              >
+                Correggi risultato
+              </button>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => setDeleting(true)}
+              >
+                Elimina registrazione
+              </button>
+              {deleting && (
+                <ObjectiveRecordingDeleteDialog
+                  objectiveLabel={objective.label}
+                  busy={!!busy}
+                  onCancel={() => setDeleting(false)}
+                  onConfirm={() => {
+                    if (lock.current || !objective.evaluationStateRef) return;
+                    lock.current = true;
+                    setBusy('confirming');
+                    void source
+                      .deleteRecordedResult(
+                        objective.objectiveRef,
+                        objective.evaluationStateRef,
+                      )
+                      .then(() => {
+                        setDraft(undefined);
+                        setEntry('');
+                        onConfirmed();
+                      })
+                      .catch(() =>
+                        setError(
+                          'Eliminazione non riuscita. Aggiorna la scheda.',
+                        ),
+                      )
+                      .finally(() => {
+                        lock.current = false;
+                        setDeleting(false);
+                        setBusy(null);
+                      });
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </>
+      ) : future ? (
+        <small>Compilabile dall’inizio programmato.</small>
       ) : (
         <div className="timeline-objective-controls__value">
           {objective.resultKind === 'boolean' ? (
@@ -287,6 +409,20 @@ function ObjectiveInputRow({
               <option value="not_satisfied">Non raggiunto</option>
               <option value="indeterminate">Non valutabile</option>
             </select>
+          ) : objective.unitCode === durationUnit ? (
+            <ObjectiveDurationInput
+              value={entry}
+              onValue={(value) => {
+                setInvalidAttempts(0);
+                setEntry(value);
+              }}
+              aria-label={'Durata per ' + objective.label}
+              aria-describedby={invalid ? inputErrorId : undefined}
+              data-invalid-shake={shake}
+              aria-invalid={invalid || undefined}
+              onBlur={saveOnBlur}
+              disabled={!!busy}
+            />
           ) : (
             <>
               <input
@@ -311,12 +447,28 @@ function ObjectiveInputRow({
             type="button"
             data-confirm-objective={objective.objectiveRef}
             title="Conferma definitivamente questo valore"
-            aria-label={`Conferma obiettivo ${objective.label}`}
+            aria-label={
+              (correcting ? 'Salva correzione ' : 'Conferma obiettivo ') +
+              objective.label
+            }
             disabled={busy !== null || (!validateOnConfirm && !validPayload)}
             onClick={() => void confirm()}
           >
-            ✓ Conferma
+            {correcting ? 'Salva correzione' : '✓ Conferma'}
           </button>
+          {correcting && (
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => {
+                setCorrecting(false);
+                setInvalidAttempts(0);
+                setError(null);
+              }}
+            >
+              Annulla
+            </button>
+          )}
         </div>
       )}
       {invalid ? (
@@ -328,7 +480,7 @@ function ObjectiveInputRow({
           {invalidMessage}
         </small>
       ) : null}
-      {!confirmed && draft && (
+      {!recorded && !future && draft && (
         <small aria-live="polite">
           {busy === 'saving'
             ? 'Salvataggio bozza…'
@@ -363,6 +515,11 @@ export function ObjectiveControls({
   const [drafts, setDrafts] = useState<readonly ObjectiveInputDraftView[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
+  const sessionState = useSessionFacts(
+    kind === 'activity' && objectives.some((o) => sessionMeasure(o.unitCode))
+      ? subjectRef
+      : null,
+  );
   const reload = useCallback(async () => {
     const [items, staged] = await Promise.all([
       source.listObjectives(kind, subjectRef),
@@ -403,11 +560,8 @@ export function ObjectiveControls({
   }, [kind, source, subjectRef]);
 
   const confirmed = () => {
-    void reload()
-      .then(() => onRecorded?.())
-      .catch(() => {
-        setMessage('Risultato confermato, ma aggiornamento non disponibile.');
-      });
+    invalidateTemporalTimelineRead();
+    onRecorded?.();
   };
 
   if (objectives.length === 0 && message === null) return null;
@@ -420,18 +574,35 @@ export function ObjectiveControls({
       tabIndex={validateOnConfirm && objectives.length > 4 ? 0 : undefined}
     >
       <strong>Obiettivi</strong>
-      {objectives.map((objective) => (
-        <ObjectiveInputRow
-          key={objective.objectiveRef}
-          objective={objective}
-          initialDraft={drafts.find(
-            (d) => d.objectiveRef === objective.objectiveRef,
-          )}
-          source={source}
-          onConfirmed={confirmed}
-          validateOnConfirm={validateOnConfirm}
-        />
-      ))}
+      {objectives.map((objective) => {
+        const sourceMeasure = sessionMeasure(objective.unitCode);
+        if (sourceMeasure)
+          return (
+            <SessionObjective
+              key={objective.objectiveRef}
+              objective={objective}
+              source={sourceMeasure}
+              state={sessionState}
+              target={targetLabel(objective)}
+            />
+          );
+        return (
+          <ObjectiveInputRow
+            key={
+              objective.objectiveRef +
+              '-' +
+              (objective.evaluationStateRef ?? 'new')
+            }
+            objective={objective}
+            initialDraft={drafts.find(
+              (d) => d.objectiveRef === objective.objectiveRef,
+            )}
+            source={source}
+            onConfirmed={confirmed}
+            validateOnConfirm={validateOnConfirm}
+          />
+        );
+      })}
       {message ? <span role="alert">{message}</span> : null}
     </section>
   );

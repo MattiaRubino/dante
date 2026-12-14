@@ -65,7 +65,7 @@ export function buildEventDuplicateSeed(
       targetMin: objective.targetMin?.toString() ?? '',
       targetMax: objective.targetMax?.toString() ?? '',
       unitCode: objective.unitCode ?? '',
-      verificationMode: objective.verificationMode ?? 'none',
+      verificationMode: 'none' as const,
     })),
   };
   const shared = {

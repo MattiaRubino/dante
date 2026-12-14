@@ -1264,10 +1264,10 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home workspace and chronology cursor",
-      "purpose": "Exercise canonical Home work reads and paginated, self-owned past Schedule candidates in PostgreSQL.",
-      "invariant": "Chronology excludes future placements and other actors, advances without duplicate cursors, and rejects incomplete cursors.",
+      "purpose": "Exercise canonical Home work reads and paginated, self-owned past Schedule candidates in PostgreSQL. Distinguish pending results from unstarted Sessions.",
+      "invariant": "Chronology excludes future placements and other actors, advances without duplicate cursors, and rejects incomplete cursors. Only past manual items are actionable. A Session measure cannot accept a manual observation.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_life_area_and_planned_session_edit.py",
@@ -1603,10 +1603,10 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T09",
       "candidate_behavior": "resolution reality objectives py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Keep legacy verification settings separate from Reality.",
+      "invariant": "Objective reminders never add rows to the Session queue.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_responsibility_authoring.py",
@@ -3082,10 +3082,10 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home structure",
-      "purpose": "Exercise Home regional geometry across desktop and narrow widths, readable work tabs, canonical card borders and nested review/History scrolling under many-card and hundred-child pressure.",
-      "invariant": "The rail never grows with its contents; outer lists and three-row Session lists scroll independently, reserve scrollbar space and preserve reachable controls and canonical border colors.",
+      "purpose": "Exercise Home regional geometry across desktop and narrow widths, readable work tabs, canonical card borders and nested review/History scrolling under many-card and hundred-child pressure. Check the Da registrare label and Session surface.",
+      "invariant": "The rail never grows with its contents; outer lists and three-row Session lists scroll independently, reserve scrollbar space and preserve reachable controls and canonical border colors. The dedicated Session queue remains independent of Objective work.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner dc6e3683a: the two nested-scroll pressure cases PASS in 5.0s at 1856px and 1121px after viewport setup correction, with all original visibility/geometry/color assertions and page-scroll isolation. The other 21 structural cases passed earlier on b23f50b01; no single-SHA unfiltered 23/23 claim. File remains UNREVIEWED."
+      "audit_note": "Owner dc6e3683a: the two nested-scroll pressure cases PASS in 5.0s at 1856px and 1121px after viewport setup correction, with all original visibility/geometry/color assertions and page-scroll isolation. The other 21 structural cases passed earlier on b23f50b01; no single-SHA unfiltered 23/23 claim. File remains UNREVIEWED. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/e2e/temporal-create-appearance.spec.ts",
@@ -3142,10 +3142,10 @@
       "suite": "browser-fixture",
       "contract_id": "T01",
       "candidate_behavior": "Create and Activity Edit shared authoring geometry",
-      "purpose": "Verify shared timing controls and title-header geometry in a real browser fixture, Advanced Create interval-1 removal and timezone draft Cancel.",
-      "invariant": "An empty-title validation error cannot stretch the Advanced title row or displace its header actions. Advanced Create exposes removal of interval 1 only when a second interval exists, and cancelling dual timezone intent never changes the accepted form.",
+      "purpose": "Verify shared timing controls and title-header geometry in a real browser fixture, Advanced Create interval-1 removal and timezone draft Cancel. Exercise the Duration control in Advanced Create.",
+      "invariant": "An empty-title validation error cannot stretch the Advanced title row or displace its header actions. Advanced Create exposes removal of interval 1 only when a second interval exists, and cancelling dual timezone intent never changes the accepted form. Hours over 24 survive blur. No per-objective prompt remains.",
       "status": "QUALIFIED",
-      "audit_note": "Covers the browser geometry boundary for the unified Create/Edit authoring surface."
+      "audit_note": "Covers the browser geometry boundary for the unified Create/Edit authoring surface. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/e2e/timeline-controls.spec.ts",
@@ -3442,10 +3442,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "context rail chronology and work views",
-      "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection. Include a 100-named-part Activity resolved partially under a Session-name search.",
-      "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade.",
+      "purpose": "Verify grouped Activity review, canonical timing, complete Session-name search, main-first hierarchy, gated secondary actions, partial resolution retention, shared editor entry, confirmed quick absence, retries and stale-response rejection. Include a 100-named-part Activity resolved partially under a Session-name search. Search pending manual outcomes and open their Inspector.",
+      "invariant": "An unresolved main gates only its secondary quick actions; explicit secondary outcomes retain siblings and Session-name search still finds the Activity after the searched target is resolved. Main absence retains canonical cascade. Only Session items affect the review count. Objective work opens the same Schedule as History.",
       "status": "UNREVIEWED",
-      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun."
+      "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/home-create-interaction-bridge.test.tsx",
@@ -3472,10 +3472,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home page",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Check the Da registrare label and Session surface.",
+      "invariant": "The dedicated Session queue remains independent of Objective work.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/home-world-focus-entry.test.tsx",
@@ -3502,20 +3502,20 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "activity inspector actions",
-      "purpose": "Verify Activity Edit registration guards and staged deletion submission through the owning atomic Save, including explicit non-performance and all established Inspector actions.",
-      "invariant": "Real and Non svolta deletion confirmation changes only the draft; the atomic edit request owns persistence and generic capture unlock follows the intended retained records.",
+      "purpose": "Verify Activity Edit registration guards and staged deletion submission through the owning atomic Save, including explicit non-performance and all established Inspector actions. Copy objective definitions without legacy prompts.",
+      "invariant": "Real and Non svolta deletion confirmation changes only the draft; the atomic edit request owns persistence and generic capture unlock follows the intended retained records. Copies have no independent recorded observations or automatic review.",
       "status": "UNREVIEWED",
-      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending."
+      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/event-inspector-actions.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "event inspector actions",
-      "purpose": "Event Edit recorded Objective regression and independent draft isolation",
-      "invariant": "Prove unchanged Event Edit has no mutation, registered Objective deletion requires confirmation, and newly drafted Objective edits are not discarded during canonical result refresh.",
+      "purpose": "Event Edit recorded Objective regression and independent draft isolation Copy objective definitions without legacy prompts.",
+      "invariant": "Prove unchanged Event Edit has no mutation, registered Objective deletion requires confirmation, and newly drafted Objective edits are not discarded during canonical result refresh. Copies have no independent recorded observations or automatic review.",
       "status": "UNREVIEWED",
-      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending."
+      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/event-schedule-editor.test.ts",
@@ -3870,20 +3870,20 @@
       "suite": "web-unit-component",
       "contract_id": "T05",
       "candidate_behavior": "Activity duplication preserves all-day time span and independent untimed named Sessions",
-      "purpose": "Guard E2E V2-P1-A06; duplicate the final canonical all-day Activity with ordered planned Sessions, objectives and placement lock.",
-      "invariant": "date_span remains all-day, end-exclusive is converted to inclusive correctly, unplaced sessions remain time-disabled, no observed Objective results or record refs are copied.",
+      "purpose": "Guard E2E V2-P1-A06; duplicate the final canonical all-day Activity with ordered planned Sessions, objectives and placement lock. Copy objective definitions without legacy prompts.",
+      "invariant": "date_span remains all-day, end-exclusive is converted to inclusive correctly, unplaced sessions remain time-disabled, no observed Objective results or record refs are copied. Copies have no independent recorded observations or automatic review.",
       "status": "QUALIFIED",
-      "audit_note": "New regression covers date_span with named planned Sessions; pending WSL Vitest and E2E verification."
+      "audit_note": "New regression covers date_span with named planned Sessions; pending WSL Vitest and E2E verification. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal-create/application/event-duplicate-seed.test.ts",
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "event duplicate seed",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Copy objective definitions without legacy prompts.",
+      "invariant": "Copies have no independent recorded observations or automatic review.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal-create/application/remote-draft-vault.test.ts",
@@ -4010,10 +4010,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "temporal create reality finalizer",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Reopen legacy drafts with retired prompts.",
+      "invariant": "Fresh definitions use manual entry without changing the owner policy.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal-create/application/temporal-create-recurrence-runtime.test.ts",
@@ -4130,10 +4130,10 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "temporal create entry authoring",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Load existing objectives without exposing the retired prompt.",
+      "invariant": "Manual result types remain independent of Sessions.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal-create/ui/temporal-create-entry-draft-safety.test.tsx",
@@ -4170,20 +4170,20 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "Shared Objective row editing",
-      "purpose": "Verify identical Create/Edit Objective controls, owner callback routing and pending-state disabling.",
-      "invariant": "An Objective edit keeps its owner-specific callback while pending mutations disable every interactive control.",
+      "purpose": "Verify identical Create/Edit Objective controls, owner callback routing and pending-state disabling. Exercise Duration and the six Session measures in Create and Edit.",
+      "invariant": "An Objective edit keeps its owner-specific callback while pending mutations disable every interactive control. The selected source persists independently of its name. Manual results expose no Session picker.",
       "status": "QUALIFIED",
-      "audit_note": "Covers the shared Objective editor component used by Create and Activity Edit."
+      "audit_note": "Covers the shared Objective editor component used by Create and Activity Edit. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal/activity-planned-sessions-card-detail.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "activity planned sessions card detail",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Check the Da registrare label and Session surface.",
+      "invariant": "The dedicated Session queue remains independent of Objective work.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal/activity-session-card-controls.test.tsx",
@@ -4270,10 +4270,10 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "objective controls",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour.",
+      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/temporal/outcome-controls.test.tsx",
@@ -5710,20 +5710,20 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T09",
       "candidate_behavior": "recorded Objective and factual Session lifecycle through real UI",
-      "purpose": "Exercise RT-01 registered Event Objective read-only Edit, correction/deletion confirmation, CAS readback and reload, plus RT-02 Activity live Session Pause/Stop, Schedule timezone/replan protection, view-only Timeline zone switching during execution, and post-Stop recorded-main lock.",
-      "invariant": "A recorded Objective cannot be modified as a normal definition, must survive cancel, and can be permanently removed only via explicit confirmation; live and completed main Session truth lock Schedule timezone/replan but permit view-only Timeline timezone changes without interruption, identity loss or rewriting started_at, and persist through reload.",
+      "purpose": "Exercise RT-01 registered Event Objective read-only Edit, correction/deletion confirmation, CAS readback and reload, plus RT-02 Activity live Session Pause/Stop, Schedule timezone/replan protection, view-only Timeline zone switching during execution, and post-Stop recorded-main lock. Confirm a past Event result through the Inspector opened from Objectives.",
+      "invariant": "A recorded Objective cannot be modified as a normal definition, must survive cancel, and can be permanently removed only via explicit confirmation; live and completed main Session truth lock Schedule timezone/replan but permit view-only Timeline timezone changes without interruption, identity loss or rewriting started_at, and persist through reload. Edit protects the confirmed result until an explicit correction or deletion.",
       "status": "QUALIFIED",
-      "audit_note": "Scenario assertions and API/readback reviewed 2026-11-09; new deletion flow and session scenario require fresh local browser evidence; no PASS claimed."
+      "audit_note": "Scenario assertions and API/readback reviewed 2026-11-09; new deletion flow and session scenario require fresh local browser evidence; no PASS claimed. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/objective-recording-delete-dialog.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "irreversible accepted Objective result deletion confirmation dialog",
-      "purpose": "Verify portal isolation, accessible destructive confirmation, cancel/Escape, Tab focus trap/restore and disabled controls while the accepted deletion is in flight.",
-      "invariant": "No destructive callback occurs from cancel/Escape or while busy; explicit confirmation is distinct from deleting the Objective itself; keyboard focus stays within the modal and returns to its origin.",
+      "purpose": "Verify portal isolation, accessible destructive confirmation, cancel/Escape, Tab focus trap/restore and disabled controls while the accepted deletion is in flight. Share the result deletion confirmation across Inspector and Edit.",
+      "invariant": "No destructive callback occurs from cancel/Escape or while busy; explicit confirmation is distinct from deleting the Objective itself; keyboard focus stays within the modal and returns to its origin. Cancel preserves the recorded result.",
       "status": "QUALIFIED",
-      "audit_note": "New focused jsdom positive/refusal/busy/keyboard cases reviewed 2026-11-09; Vitest execution evidence pending; not yet marked PASS."
+      "audit_note": "New focused jsdom positive/refusal/busy/keyboard cases reviewed 2026-11-09; Vitest execution evidence pending; not yet marked PASS. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_recurring_series_life_area.py",
@@ -5910,20 +5910,20 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Twenty real-stack Session recording, live lifecycle, Review, Edit and cleanup journeys; existing seven expanded plus thirteen new cases.",
-      "purpose": "Exercise live and retroactive main/named/mixed Session journeys through Inspector, Activity Edit and Review; repeated correction/deletion/non-performance/reopening, DST, recurrence isolation, replan, 100 parts, real lost-response retry, two-tab CAS and hard deletion with canonical persistence readback.",
-      "invariant": "Explicit Save alone persists editor changes; cancelled/stale work cannot rewrite facts. Only the resolved target leaves Session review, dependency locks hold, operation identity survives retry, and Activity/series deletion cleans its graph without changing unrelated subjects or shared Areas.",
+      "purpose": "Exercise live and retroactive main/named/mixed Session journeys through Inspector, Activity Edit and Review; repeated correction/deletion/non-performance/reopening, DST, recurrence isolation, replan, 100 parts, real lost-response retry, two-tab CAS and hard deletion with canonical persistence readback. Check the Da registrare label and Session surface.",
+      "invariant": "Explicit Save alone persists editor changes; cancelled/stale work cannot rewrite facts. Only the resolved target leaves Session review, dependency locks hold, operation identity survives retry, and Activity/series deletion cleans its graph without changing unrelated subjects or shared Areas. The dedicated Session queue remains independent of Objective work.",
       "status": "QUALIFIED",
-      "audit_note": "Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence. Expansion 2026-12-13: retain all original assertions, extend seven journeys and add thirteen (20 per browser). Adjacent runtime/geometry/compatibility owners remain active; no skips or deprecations. Static discovery/type/lint only; updated 20-case execution NOT_RUN, reserved for the owner. Prior 7/7 proof does not qualify expanded execution. Matrix: docs/frontend/home/timeline-session-recording-editor.md. Owner 9d5641698, Markdown incollato(20261213-173418).md: Web typecheck PASS, 8/20 Chromium PASS and 12 FAIL in 6.8m; no acceptance. Correct candidate-relative heading filters, date-lane Inspector entry, and distinguish unchanged canonical Schedule from retired rendered card. Keep 20 cases and all downstream obligations. Corrected runtime NOT_RUN; next owner launch uses existing real-stack diagnostic runner with explicit Chromium and filename grep (temp archive). Owner diagnostic archive E2E_DIAGNOSTICS.tar(20261213-175342).gz: 20 discovered/recorded, 16 PASS, 3 failures plus 1 error, 0 skipped, 377.65s; follows 9e6142214 but archive does not pin SHA. Correct missing timezone context in negative reads, focus/blur order for DST choice and real final-outcome readback defect for main absence recreating staged child absences. Twenty scenarios retained. Corrected runtime NOT_RUN. Owner archive E2E_DIAGNOSTICS.tar(20261214-081918).gz: 20/20 Chromium PASS on disposable PostgreSQL 18.6 in 456.45s overall, zero skips or Playwright retries. Inventory, JUnit and progress agree. Names and lines match 7ee5c3f57, archive does not pin Git SHA. Scope limited to this spec."
+      "audit_note": "Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence. Expansion 2026-12-13: retain all original assertions, extend seven journeys and add thirteen (20 per browser). Adjacent runtime/geometry/compatibility owners remain active; no skips or deprecations. Static discovery/type/lint only; updated 20-case execution NOT_RUN, reserved for the owner. Prior 7/7 proof does not qualify expanded execution. Matrix: docs/frontend/home/timeline-session-recording-editor.md. Owner 9d5641698, Markdown incollato(20261213-173418).md: Web typecheck PASS, 8/20 Chromium PASS and 12 FAIL in 6.8m; no acceptance. Correct candidate-relative heading filters, date-lane Inspector entry, and distinguish unchanged canonical Schedule from retired rendered card. Keep 20 cases and all downstream obligations. Corrected runtime NOT_RUN; next owner launch uses existing real-stack diagnostic runner with explicit Chromium and filename grep (temp archive). Owner diagnostic archive E2E_DIAGNOSTICS.tar(20261213-175342).gz: 20 discovered/recorded, 16 PASS, 3 failures plus 1 error, 0 skipped, 377.65s; follows 9e6142214 but archive does not pin SHA. Correct missing timezone context in negative reads, focus/blur order for DST choice and real final-outcome readback defect for main absence recreating staged child absences. Twenty scenarios retained. Corrected runtime NOT_RUN. Owner archive E2E_DIAGNOSTICS.tar(20261214-081918).gz: 20/20 Chromium PASS on disposable PostgreSQL 18.6 in 456.45s overall, zero skips or Playwright retries. Inventory, JUnit and progress agree. Names and lines match 7ee5c3f57, archive does not pin Git SHA. Scope limited to this spec. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/e2e/auth/draft-vault-real-lifecycle.spec.ts",
       "suite": "web-browser-real-stack",
       "contract_id": "T02",
       "candidate_behavior": "Actual owner-backed Draft Vault create, duplicate, move and delete paths.",
-      "purpose": "Actual owner-backed Draft Vault create, duplicate, move and delete paths.",
-      "invariant": "Verify state transitions are read back from the authenticated database rather than a fixture.",
+      "purpose": "Actual owner-backed Draft Vault create, duplicate, move and delete paths. Enter the result in the shared Inspector before moving an Event.",
+      "invariant": "Verify state transitions are read back from the authenticated database rather than a fixture. A draft receives definitions only.",
       "status": "QUALIFIED",
-      "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending."
+      "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
     {
       "path": "apps/web/e2e/draft-vault-new-stress.spec.ts",

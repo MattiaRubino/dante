@@ -1,3 +1,4 @@
+import { sessionMeasure, remapSource } from '../../temporal/objective-measure';
 import { useTranslation } from 'react-i18next';
 import { Temporal } from '@dante/time';
 
@@ -7,7 +8,6 @@ import { useTemporalCreateU2Draft } from './temporal-create-u2-draft-context';
 import { TemporalCreatePlacementLockButton } from './temporal-create-placement-lock-button';
 
 import './temporal-create-advanced-activity-structure.css';
-import './temporal-create-outcome-dropdown.css';
 import './temporal-create-product-freeze.css';
 import './temporal-create-session-time-polish.css';
 
@@ -94,6 +94,14 @@ export function TemporalCreateAdvancedActivityHeaderActions() {
         <input
           type="checkbox"
           checked={enabled}
+          disabled={draft.objectives.some(
+            (o) => sessionMeasure(o.unitCode)?.slot === 0,
+          )}
+          title={
+            draft.objectives.some((o) => sessionMeasure(o.unitCode)?.slot === 0)
+              ? 'Riassegna prima gli obiettivi collegati.'
+              : undefined
+          }
           onChange={(event) =>
             patchStructure({
               captureMode: event.currentTarget.checked ? 'live' : 'disabled',
@@ -143,8 +151,19 @@ export function TemporalCreateAdvancedActivityStructure({
     });
 
   const removeSlice = (id: string) => {
-    patchStructure({
-      plannedSlices: structure.plannedSlices.filter((slice) => slice.id !== id),
+    const slices = structure.plannedSlices.filter((slice) => slice.id !== id);
+    patch({
+      activityStructure: { ...structure, plannedSlices: slices },
+      objectives: draft.objectives.map((o) => ({
+        ...o,
+        unitCode: remapSource(
+          o.unitCode,
+          (slot) =>
+            slices.findIndex(
+              (slice) => slice.id === structure.plannedSlices[slot - 1]?.id,
+            ) + 1,
+        ),
+      })),
     });
   };
 
@@ -168,7 +187,7 @@ export function TemporalCreateAdvancedActivityStructure({
           <div className="temporal-create-activity-tree__group-label temporal-editor-section-heading">
             {italian ? 'Sessioni attività' : 'Activity sessions'}
           </div>
-          {structure.plannedSlices.map((slice) => {
+          {structure.plannedSlices.map((slice, index) => {
             const invalid = validationTarget === `plannedSession:${slice.id}`;
             return (
               <div
@@ -213,6 +232,16 @@ export function TemporalCreateAdvancedActivityStructure({
                     <button
                       type="button"
                       className="is-remove"
+                      disabled={draft.objectives.some(
+                        (o) => sessionMeasure(o.unitCode)?.slot === index + 1,
+                      )}
+                      title={
+                        draft.objectives.some(
+                          (o) => sessionMeasure(o.unitCode)?.slot === index + 1,
+                        )
+                          ? 'Riassegna prima gli obiettivi collegati.'
+                          : undefined
+                      }
                       onClick={() => removeSlice(slice.id)}
                       aria-label={
                         italian ? 'Rimuovi Sessione' : 'Remove Session'

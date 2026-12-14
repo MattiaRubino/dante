@@ -67,6 +67,12 @@ export const ActivityEditSnapshot = /*#__PURE__*/ zod.object({
           /*#__PURE__*/ zod.null(),
         ]),
       ),
+      input_opens_at: /*#__PURE__*/ zod.optional(
+        /*#__PURE__*/ zod.union([
+          /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+          /*#__PURE__*/ zod.null(),
+        ]),
+      ),
       label: /*#__PURE__*/ zod.string(),
       objective_ref: /*#__PURE__*/ zod.uuid(),
       observation_ref: /*#__PURE__*/ zod.optional(

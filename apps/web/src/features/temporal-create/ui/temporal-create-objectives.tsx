@@ -1,3 +1,4 @@
+import { plannedSources } from '../../temporal/objective-measure';
 import { useTranslation } from 'react-i18next';
 
 import type {
@@ -24,7 +25,10 @@ function newObjective(): TemporalCreateObjectiveDraft {
   });
 }
 
-export function TemporalCreateObjectives({ invalid = false }: Readonly<{ invalid?: boolean }>) {
+export function TemporalCreateObjectives({
+  invalid = false,
+  activity = false,
+}: Readonly<{ invalid?: boolean; activity?: boolean }>) {
   const { i18n } = useTranslation('common');
   const italian = i18n.language.toLowerCase().startsWith('it');
   const { draft, patch } = useTemporalCreateU2Draft();
@@ -79,6 +83,14 @@ export function TemporalCreateObjectives({ invalid = false }: Readonly<{ invalid
         <div className="temporal-create-objectives__list">
           {draft.objectives.map((objective, index) => (
             <TemporalObjectiveEditorRow
+              sessions={
+                activity
+                  ? plannedSources(
+                      draft.activityStructure.captureMode !== 'disabled',
+                      draft.activityStructure.plannedSlices,
+                    )
+                  : []
+              }
               key={objective.id}
               objective={objective}
               index={index}

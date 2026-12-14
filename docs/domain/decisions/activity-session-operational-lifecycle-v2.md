@@ -6,7 +6,7 @@
 
 This is the single current product contract for Activity Sessions: live capture,
 retrospective recording, explicit non-performance, correction/deletion, planning
-locks and the Session part of Da verificare. Read the rules below directly;
+locks and the Session part of Da registrare. Read the rules below directly;
 chronological amendments are not required to reconstruct the current behavior.
 The broader Session concept remains in [Session](../concepts/session.md).
 Frontend/API ownership is indexed in the existing
@@ -55,11 +55,11 @@ Session controls remain visible: Play/Resume is disabled until the generic
 Session resumes, but Stop remains available for an already-started internal
 Session. Its factual active duration stays frozen through the pause; resuming
 the generic Session does not resume it automatically. A never-started internal
-Session requiring review after main Stop shows `Da verificare` without a
+Session requiring review after main Stop shows `Da registrare` without a
 synthetic Session history row.
 
 Objectives with quantity or range targets label the configured threshold as
-`Obiettivo …`; an unset assessment is not rendered as `Da verificare` beside
+`Obiettivo …`; an unset assessment is not rendered as a Session warning beside
 every Objective. Boolean/qualitative Objectives show their name and the
 appropriate input, without a redundant target/status badge. Long names
 truncate within their own column and retain the complete text in a tooltip.
@@ -130,7 +130,7 @@ Inspector exposes «Registrazioni delle Sessioni» when the Activity has main
 capture, a configured named part, or existing real attempts. This availability
 uses structural/attempt reads, not a successful editor-only fetch. Opening the
 editor loads its own factual data; a failure stays visible there with retry.
-The same editor opens from Da verificare. It manages the whole selected Activity;
+The same editor opens from Da registrare. It manages the whole selected Activity;
 opening it from one row does not silently prefill or persist that target.
 
 The Activity title, modal header and footer remain fixed. Only the recording
@@ -247,7 +247,7 @@ The Session panel uses the Activity interval, not an internal Session time:
 - an Activity without an exact interval does not receive an invented minute-level availability;
 - starting from the Inspector makes the started row actionable immediately, even outside the current Activity interval;
 - Stop removes that completed attempt from the panel; it never offers Play for that same attempt;
-- unstarted review is suspended while the real main Session is open; after main Stop, only named Sessions without any real attempt appear in **Da verificare**, including if Stop precedes the planned end;
+- unstarted review is suspended while the real main Session is open; after main Stop, only named Sessions without any real attempt appear in **Da registrare**, including if Stop precedes the planned end;
 - explicitly starting the main Activity Session makes all its configured internal Session rows visible immediately, even hours before the five-minute preview or beyond the planned end. This never starts any internal Session automatically or changes the accepted Activity interval;
 - pausing the main keeps its unstarted internal rows visible but not startable; resuming the main makes them startable again without auto-resuming any child;
 - stopping an internal Session removes its completed attempt from the panel for the current main attempt, including outside the normal preview; a genuinely admissible new main attempt can make configured internal rows eligible again; a completed main is not restarted by a later planned interval;
@@ -354,7 +354,7 @@ scope:
 Both deletion paths are one atomic operation. A partial series deletion or a
 deleted occurrence that later rematerializes is invalid.
 
-Moving an Activity removes its unstarted rows from the Session Panel when the current interval no longer makes them available. With no historical main Play, they appear in **Da verificare** when the current accepted plan has ended; moving the plan into the future clears only that time-derived review. A **real stopped main Session** independently requires review of never-started internal Sessions even before the planned end, and a later plan movement cannot erase that accepted Stop fact. Retained open/paused rows remain in the panel and completed rows remain historical.
+Moving an Activity removes its unstarted rows from the Session Panel when the current interval no longer makes them available. With no historical main Play, they appear in **Da registrare** when the current accepted plan has ended; moving the plan into the future clears only that time-derived review. A **real stopped main Session** independently requires review of never-started internal Sessions even before the planned end, and a later plan movement cannot erase that accepted Stop fact. Retained open/paused rows remain in the panel and completed rows remain historical.
 
 
 ## Event parity — deletion, recurrence scope and scheduling
@@ -412,18 +412,18 @@ apply the destructive operations to real data until those checks pass.
 
 ## Review queue
 
-Da verificare is a read projection of the current plan and real facts, not a
+Da registrare is a read projection of the current plan and real facts, not a
 second owner of Session truth. Technical reason `session_unstarted` means
 **Non registrata**, never an automatically inferred Non svolta.
 
-| Current situation | Session admission to Da verificare |
+| Current situation | Session admission to Da registrare |
 | --- | --- |
 | No real main Stop; at least one current Activity interval has not ended | No time-derived Session review yet. Use all intervals, or the envelope when explicit intervals are absent. |
 | Every current interval has ended; no real main attempt | Unrecorded enabled main and unrecorded configured named parts. |
 | Main real attempt open, including paused | Suspend unstarted Session notices while the main is open. |
 | Main explicitly stopped at an instant already reached | Unrecorded named parts immediately, even before planned end or without a plan. The main is recorded and never becomes unstarted. |
 | Main capture disabled | Only unrecorded named parts after current-plan expiry; no invented generic main. |
-| Target has any real attempt | Exclude it from unrecorded-target notices; other Reality/Objective reviews may still apply. |
+| Target has any real attempt | Exclude it from unrecorded-target notices; other work belongs to its own surface. |
 | Target has saved explicit Non svolta | Exclude it; main absence covers its named cascade. |
 | Absence/deletion reopening saved | Re-evaluate the ordinary admission rules; reopening alone need not make a future Activity visible. |
 
@@ -469,7 +469,7 @@ cancelled/ignored. A resolved target must not make its other pending siblings
 vanish merely because it was the searched name. Cards leave only when no checks
 remain, or the Activity no longer matches the filter/current queue.
 
-Header, tabs and search stay fixed. Da verificare and Cronologia each have an
+Header, tabs and search stay fixed. Da registrare and Cronologia each have an
 outer vertical card scroller bounded by the Timeline column; content cannot
 extend Home height indefinitely. Each review card also has an independent
 keyboard-reachable Session-list scroller, approximately three standard rows
@@ -477,7 +477,7 @@ visible (long names can increase row height). Both reserve scrollbar space so
 bars do not cover text/buttons. This viewport limit never truncates the number
 of configured or pending Sessions. Cronologia has paged past-plan cards and
 opens Inspector; it does not assert execution and does not inherit Session-name
-search, which is specific to Da verificare.
+search, which is specific to Da registrare.
 
 Focus/visibility, refresh, periodic reconciliation and Session/Timeline
 invalidations reload canonical reads without clock-driven writes. The headings

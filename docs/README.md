@@ -62,6 +62,8 @@ The **mandatory** [DANTE Test Engineering Standard](development/testing-standard
 
 ## Active Timeline / Temporal-Operational vertical
 
+**Objective reference:** [Obiettivi di Attività ed Eventi](domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
+
 **Session reference:** [Activity and Session lifecycle](domain/decisions/activity-session-operational-lifecycle-v2.md)
 is the consolidated current Session contract. The
 [editor reference](frontend/home/timeline-session-recording-editor.md) indexes

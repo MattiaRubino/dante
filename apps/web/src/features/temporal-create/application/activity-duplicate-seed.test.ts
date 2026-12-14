@@ -124,7 +124,7 @@ describe('Activity duplicate draft', () => {
           id: 'new-objective',
           label: 'Finire',
           targetValue: '3',
-          verificationMode: 'review_on_end',
+          verificationMode: 'none',
         },
       ]);
       expect(copied.advanced.objectives?.[0]).not.toHaveProperty(
@@ -146,7 +146,8 @@ describe('Activity duplicate draft', () => {
 
   it('duplicates an all-day Activity with untimed named Sessions without changing its day range', () => {
     vi.stubGlobal('crypto', {
-      randomUUID: vi.fn()
+      randomUUID: vi
+        .fn()
         .mockReturnValueOnce('copied-session-a')
         .mockReturnValueOnce('copied-session-b')
         .mockReturnValueOnce('copied-objective'),
@@ -212,7 +213,9 @@ describe('Activity duplicate draft', () => {
         'Finire',
       ]);
       expect(seed.advanced.objectives?.[0]).not.toHaveProperty('objectiveRef');
-      expect(seed.advanced.objectives?.[0]).not.toHaveProperty('observationRef');
+      expect(seed.advanced.objectives?.[0]).not.toHaveProperty(
+        'observationRef',
+      );
     } finally {
       vi.unstubAllGlobals();
     }

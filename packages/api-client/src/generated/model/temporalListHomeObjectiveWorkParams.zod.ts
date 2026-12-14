@@ -7,10 +7,15 @@
 import * as zod from 'zod/mini';
 
 export const temporalListHomeObjectiveWorkParamsLimitDefault = 40;
+export const temporalListHomeObjectiveWorkParamsOffsetDefault = 0;
 export const TemporalListHomeObjectiveWorkParams = /*#__PURE__*/ zod.object({
   limit: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod.int(),
     temporalListHomeObjectiveWorkParamsLimitDefault,
+  ),
+  offset: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod.int(),
+    temporalListHomeObjectiveWorkParamsOffsetDefault,
   ),
 });
 

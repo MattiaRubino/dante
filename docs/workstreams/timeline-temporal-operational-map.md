@@ -1,3 +1,31 @@
+## 2026-12-14 — Timeline Objectives, implementation candidate on `31bfcad5f`
+
+The [Objective decision](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
+owns authoring, evidence, protections, copies, recurrence and acceptance cases.
+The previous verification handoff points there. Superseded per-Objective prompts,
+automatic confirmation controls and their unused styles were removed. Historical
+policy metadata remains readable. No schema migration or permission change.
+
+- Create and Edit share manual criteria including Duration. The Inspector accepts
+  manual results from the first scheduled start and supports correction and
+  deletion. The API checks the opening boundary and rejects manual Session data.
+- Activity Session criteria read one main or planned source in the current
+  occurrence. Active time, elapsed time, pause count, paused time, longest active
+  stretch and performance follow the recording. Explicit Non svolta fails every
+  criterion. Atomic edits validate source availability after all changes, including
+  enabling the main Session and linking a criterion in the same save.
+- Da registrare lists Session work only. Obiettivi lists pending manual results
+  after the last interval and opens the corresponding Inspector. The generated
+  contract and test inventory follow the updated read model.
+
+Static checks passed for the touched code (Ruff, mypy, TypeScript, ESLint,
+Prettier), exported OpenAPI comparison and test integrity (546 filenames,
+548 registered and discovered). Playwright listed 29 Chromium cases across
+the three affected auth specs. Runtime pytest, Vitest and Playwright are
+**NOT_RUN** for this candidate. The earlier Session evidence below predates it.
+
+---
+
 ## 2026-12-14 — Session recording and Review, Chromium 20/20 PASS
 
 Owner archive `E2E_DIAGNOSTICS.tar(20261214-081918).gz` (run 2026-12-13 UTC,

@@ -221,6 +221,16 @@ async def _existing_activity(
         (item for item in snapshot.schedules if item.role_code == "planned"),
         key=lambda item: (item.presentation_order or 0, item.schedule_ref),
     )
+
+    def template_unit(unit: str | None) -> str | None:
+        if unit is None or not unit.startswith("@dante/v1/session/") or unit.endswith("/0"):
+            return unit
+        prefix, _, slot = unit.rpartition("/")
+        for position, source in enumerate(planned, 1):
+            if str(source.presentation_order) == slot:
+                return f"{prefix}/{position}"
+        raise RecurringConversionUnsupportedError("A linked Session is unavailable.")
+
     if all_day and intervals:
         raise RecurringConversionUnsupportedError("All-day Activity intervals are unsupported.")
     if any(item.temporal_form not in {None, "named_zone_local"} for item in planned):
@@ -256,7 +266,7 @@ async def _existing_activity(
                 "target_max": float(objective.target_max)
                 if objective.target_max is not None
                 else None,
-                "unit_code": objective.unit_code,
+                "unit_code": template_unit(objective.unit_code),
                 "presentation_order": objective.presentation_order,
             }
             for objective in snapshot.objectives

@@ -40,7 +40,7 @@ export type ObjectiveTruth = Readonly<{
   target: number | null;
   minimum: number | null;
   maximum: number | null;
-  verification: 'none' | 'review_on_end';
+  verification: 'none';
 }>;
 export type PersonaTruth = Readonly<{
   title: string;
@@ -210,8 +210,7 @@ function truthFor(
           target: kind === 'quantity' ? 10 + i : null,
           minimum: kind === 'range' ? i + 1 : null,
           maximum: kind === 'range' ? i + 8 : null,
-          verification:
-            i % 2 === 0 ? ('review_on_end' as const) : ('none' as const),
+          verification: 'none' as const,
         }),
       ),
     ),
@@ -273,9 +272,9 @@ async function setObjective(
       .fill(String(objective.maximum));
     await row.getByRole('textbox', { name: 'Unità obiettivo' }).fill('punti');
   }
-  await row
-    .getByRole('combobox', { name: 'Verifica obiettivo ' + nth })
-    .selectOption(objective.verification);
+  await expect(
+    row.getByRole('combobox', { name: 'Verifica obiettivo ' + nth }),
+  ).toHaveCount(0);
 }
 
 export async function authorPersona(

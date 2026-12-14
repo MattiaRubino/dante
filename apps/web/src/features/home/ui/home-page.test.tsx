@@ -177,7 +177,7 @@ describe('HomePage M1 visual materialization', () => {
     expect(
       container.querySelector('.home-context-rail .home-capture-panel'),
     ).toBeNull();
-    expect(screen.getByText('Da verificare')).toBeTruthy();
+    expect(screen.getByText('Da registrare')).toBeTruthy();
   });
 
   it('renders the preferred profile name only when an identity is supplied', () => {

@@ -36,6 +36,7 @@ from dante.modules.temporal.event_occurrence_policy import (
     EventOccurrencePolicyNotFoundError,
     EventOccurrencePolicyPersistenceError,
 )
+from dante.modules.temporal.objective_measurements import validate_template_measures
 from dante.modules.temporal.recurrence import (
     CalendarRecurrence,
     RecurrenceInputError,
@@ -94,8 +95,10 @@ def _require_strict_objective_ranges(objectives: object) -> None:
         minimum = objective.get("target_min")
         maximum = objective.get("target_max")
         if (
-            type(minimum) not in {float, int}
-            or type(maximum) not in {float, int}
+            not isinstance(minimum, (int, float))
+            or isinstance(minimum, bool)
+            or not isinstance(maximum, (int, float))
+            or isinstance(maximum, bool)
             or minimum >= maximum
         ):
             raise ValueError("Recurring Objective range requires Max greater than Min.")
@@ -118,6 +121,7 @@ class CreateRecurringRoutineRequest(BaseModel):
             self.activity_template = named_planned_session_template(self.activity_template)
         template = self.activity_template or {}
         _require_strict_objective_ranges(template.get("objectives"))
+        validate_template_measures(template.get("objectives"), template)
         recurrence = self.recurrence
         if template.get("placement_kind") == "all_day":
             days = template.get("duration_days")
@@ -175,6 +179,7 @@ class CreateRecurringEventRequest(BaseModel):
     @model_validator(mode="after")
     def valid_objective_ranges(self) -> CreateRecurringEventRequest:
         _require_strict_objective_ranges(self.objectives)
+        validate_template_measures(self.objectives)
         return self
 
 

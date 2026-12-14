@@ -48,13 +48,19 @@ Proteggere combinazioni Activity con/ senza Sessione principale; mai avviata, li
 - La disponibilità delle interne cambia quando la principale inizia/pausa/riprende/si chiude, secondo policy esistente. Il timer principale continua ad aggiornarsi; nessuno stile può interrompere il suo React mounting/ciclo di vita.
 - Il runtime con / senza Sessioni registrate non modifica il piano. Non duplicare la riga della Sessione principale né creare nuovi tentativi.
 
-## 6. Obiettivi Inspector: visualizzazione e validazione
+## 6. Obiettivi nell'Inspector
 
-- Ogni riga presenta **nome ben leggibile**, un sottotesto **solo** se esiste un target quantitativo o intervallo (`≥ X`, `≤ X`, `= X`, `min–max`, eventuale unità) e i controlli esistenti di risultato + **Conferma**. Nessuna nota «Risultato Sì/No» o «Valuta» sotto al titolo: le selezioni sono già autoesplicative.
-- Font e target realmente leggibili; campi e pulsante della stessa altezza, affiancati quando possibile e a capo se lo spazio lo richiede. I risultati già confermati restano una vista read-only fedele, senza nuovo tipo di correzione/cancellazione.
-- **Errore rosso solo dopo clic su Conferma** con valore mancante o malformato nell'Inspector: bordo rosso localizzato sul campo, messaggio breve, una micro-vibrazione ripetibile ad ogni tentativo, rispettando `prefers-reduced-motion`. Nessun errore al mount, digitazione o semplice blur. Correggendo l'input, l'errore scompare. Zero è un valore numerico valido quando consentito; una misura validamente inferiore al target **non** è un errore di input.
-- Consentire il *tentativo* tramite Conferma quando il campo è vuoto **solo nell'Inspector**; senza payload valido **nessuna** bozza, Observation, Result o HTTP di mutazione. Quando busy, mantenere il blocco attuale. Il Context Rail Home mantiene il comportamento precedente di Conferma disabilitata per valore invalido.
-- La bozza rimane persistente, versionata e **non confermata**; la conferma esplicita effettua l'operazione canonica e la rilettura. Non inventare valori, successo, Actual, Outcome o completamento dal trascorrere del tempo.
+Applicare il [contratto degli Obiettivi](../../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md)
+sia entrando dalla Timeline sia aprendo una card della tab Obiettivi.
+Il nome resta leggibile. Affiancare valore e pulsanti finché c'è spazio.
+Mostrare la soglia per Quantità, Intervallo e Durata. Per Sessione mostrare
+sorgente, misura, eventuale soglia e stato. Per i risultati già confermati
+mostrare il dato e le azioni esplicite di correzione e cancellazione.
+
+Solo il tentativo di conferma con input mancante o errato attiva il bordo
+rosso, un messaggio breve e il movimento ripetibile, rispettando la preferenza
+per movimenti ridotti. Un risultato sotto soglia può essere un input valido.
+Non inviare campi incompleti o malformati. Bloccare nuovi invii durante il salvataggio.
 
 ## 7. Event: stessa presentazione, contenuti propri
 

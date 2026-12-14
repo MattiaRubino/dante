@@ -8,11 +8,7 @@ import * as zod from 'zod/mini';
 
 export const ResolutionQueueItem = /*#__PURE__*/ zod.object({
   actions: /*#__PURE__*/ zod.array(
-    /*#__PURE__*/ zod.enum([
-      'open_reconciliation',
-      'record_realization',
-      'open_objectives',
-    ]),
+    /*#__PURE__*/ zod.enum(['open_reconciliation', 'record_realization']),
   ),
   effective_at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   outcome_ref: /*#__PURE__*/ zod.union([
@@ -29,7 +25,6 @@ export const ResolutionQueueItem = /*#__PURE__*/ zod.object({
   reason_code: /*#__PURE__*/ zod.enum([
     'reconciliation_open',
     'realization_review',
-    'objective_review',
     'session_unstarted',
   ]),
   reconciliation_ref: /*#__PURE__*/ zod.union([

@@ -1,3 +1,4 @@
+import { sourceError, plannedSources } from '../../temporal/objective-measure';
 import { Temporal, projectElapsedEndToZone } from '@dante/time';
 
 import type {
@@ -36,9 +37,20 @@ export function buildTemporalCreateObjectiveTemplates(
 ): readonly RecurringObjectiveTemplate[] {
   return Object.freeze(
     draft.objectives.map((objective, index) => {
+      const structure = draft.activityStructure;
+      const problem = sourceError(
+        objective.unitCode,
+        plannedSources(
+          structure.captureMode !== 'disabled',
+          structure.plannedSlices,
+        ),
+      );
+      if (problem) throw new Error(problem);
       const issue = objectiveFieldIssue(objective);
       if (issue) {
-        throw new Error(`Obiettivo ${index + 1}: ${issue.message ?? 'Completa il campo evidenziato.'}`);
+        throw new Error(
+          `Obiettivo ${index + 1}: ${issue.message ?? 'Completa il campo evidenziato.'}`,
+        );
       }
       const label = objective.label.trim();
       if (!label) {
@@ -59,10 +71,7 @@ export function buildTemporalCreateObjectiveTemplates(
           target_max: null,
           unit_code: null,
           presentation_order: index,
-          verification_mode:
-            objective.verificationMode === 'review_on_end'
-              ? 'review_on_end'
-              : 'none',
+          verification_mode: 'none' as const,
         });
       }
 
@@ -76,10 +85,7 @@ export function buildTemporalCreateObjectiveTemplates(
           target_max: null,
           unit_code: null,
           presentation_order: index,
-          verification_mode:
-            objective.verificationMode === 'review_on_end'
-              ? 'review_on_end'
-              : 'none',
+          verification_mode: 'none' as const,
         });
       }
 
@@ -110,10 +116,7 @@ export function buildTemporalCreateObjectiveTemplates(
           target_max: null,
           unit_code: unit,
           presentation_order: index,
-          verification_mode:
-            objective.verificationMode === 'review_on_end'
-              ? 'review_on_end'
-              : 'none',
+          verification_mode: 'none' as const,
         });
       }
 
@@ -141,10 +144,7 @@ export function buildTemporalCreateObjectiveTemplates(
         target_max: maximum,
         unit_code: unit,
         presentation_order: index,
-        verification_mode:
-          objective.verificationMode === 'review_on_end'
-            ? 'review_on_end'
-            : 'none',
+        verification_mode: 'none' as const,
       });
     }),
   );
@@ -184,7 +184,9 @@ function sameJson(left: unknown, right: unknown): boolean {
   }
   const first = left as Record<string, unknown>;
   const second = right as Record<string, unknown>;
-  const firstKeys = Object.keys(first).filter((key) => first[key] !== undefined);
+  const firstKeys = Object.keys(first).filter(
+    (key) => first[key] !== undefined,
+  );
   const secondKeys = Object.keys(second).filter(
     (key) => second[key] !== undefined,
   );
@@ -335,7 +337,8 @@ export function temporalCreateU2QuickUnsupportedReason(
       },
       defaults.execution,
     ) ||
-    (fields.execution.sessionMode === 'splittable' && fields.kind !== 'activity')
+    (fields.execution.sessionMode === 'splittable' &&
+      fields.kind !== 'activity')
   )
     return 'Sono presenti regole di esecuzione Sessioni della versione precedente.';
   if (
@@ -789,17 +792,27 @@ function placementInput(
     });
   }
 
-  if (fields.timeSemantics === 'timed' &&
-      fields.timeMode === 'zoned' && fields.endTimeZoneId &&
-      fields.endTimeZoneId !== fields.timeZoneId) {
-    if (fields.eventRecurrence.patternKind !== 'none' ||
-        (fields.kind === 'activity' &&
-         draft.activityStructure.activityIntervals.length > 0)) {
-      throw new Error('Il doppio fuso richiede un elemento singolo e un solo intervallo.');
+  if (
+    fields.timeSemantics === 'timed' &&
+    fields.timeMode === 'zoned' &&
+    fields.endTimeZoneId &&
+    fields.endTimeZoneId !== fields.timeZoneId
+  ) {
+    if (
+      fields.eventRecurrence.patternKind !== 'none' ||
+      (fields.kind === 'activity' &&
+        draft.activityStructure.activityIntervals.length > 0)
+    ) {
+      throw new Error(
+        'Il doppio fuso richiede un elemento singolo e un solo intervallo.',
+      );
     }
     const start = `${fields.date}T${fields.startTime}`;
     const end = projectElapsedEndToZone(
-      start, fields.timeZoneId, fields.durationMinutes, fields.endTimeZoneId,
+      start,
+      fields.timeZoneId,
+      fields.durationMinutes,
+      fields.endTimeZoneId,
       temporalCreateEffectiveDisambiguation(fields),
     );
     return Object.freeze({
@@ -1057,7 +1070,9 @@ export function buildTemporalCreateU2Request(
       request: Object.freeze({
         ...base,
         placementProtected: draft.eventPlacementProtected === true,
-        agendaParts: Object.freeze(namedEventAgendaParts(fields.event.agendaParts)),
+        agendaParts: Object.freeze(
+          namedEventAgendaParts(fields.event.agendaParts),
+        ),
       }),
     });
   }

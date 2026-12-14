@@ -50,6 +50,7 @@
 .timeline-objective-controls__actions,
 .timeline-objective-controls__value {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }

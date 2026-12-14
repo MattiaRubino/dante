@@ -50,8 +50,10 @@ export function ObjectiveRecordingDeleteDialog({
       if (event.shiftKey && document.activeElement === cancelRef.current) {
         event.preventDefault();
         confirmRef.current?.focus();
-      } else if (!event.shiftKey &&
-                 document.activeElement === confirmRef.current) {
+      } else if (
+        !event.shiftKey &&
+        document.activeElement === confirmRef.current
+      ) {
         event.preventDefault();
         cancelRef.current?.focus();
       }

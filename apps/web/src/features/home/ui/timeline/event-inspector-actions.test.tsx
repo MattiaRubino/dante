@@ -78,7 +78,9 @@ const loadVaultOrganization = vi.fn().mockResolvedValue({ areas: [] });
 vi.mock(
   '../../../temporal-create/application/remote-draft-vault',
   async (importOriginal) => ({
-    ...(await importOriginal<typeof import('../../../temporal-create/application/remote-draft-vault')>()),
+    ...(await importOriginal<
+      typeof import('../../../temporal-create/application/remote-draft-vault')
+    >()),
     createRemoteDraftVault: () => ({ move: moveDraft }),
     notifyDraftVaultUpdated: vi.fn(),
   }),
@@ -326,7 +328,11 @@ describe('Event Inspector actions', () => {
     expect(unifiedTitle?.getAttribute('data-authoring-title-kind')).toBe(
       'event',
     );
-    expect(unifiedTitle?.firstElementChild?.querySelector('[data-temporal-kind-marker="event"] circle')).toBeTruthy();
+    expect(
+      unifiedTitle?.firstElementChild?.querySelector(
+        '[data-temporal-kind-marker="event"] circle',
+      ),
+    ).toBeTruthy();
     expect(unifiedTitle?.children).toHaveLength(3);
     expect(
       unifiedTitle?.querySelector('.temporal-create-title-input'),
@@ -569,7 +575,9 @@ describe('Event Inspector actions', () => {
     ).toBe('true');
     expect(saveRecurringEvent).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Duplica' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Sposta in Bozze' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Sposta in Bozze' }),
+    ).toBeNull();
     expect(screen.queryByText('Ambito: solo questa istanza.')).toBeNull();
     const localAgenda = screen.getByRole('region', { name: 'Scaletta evento' });
     expect(
@@ -911,7 +919,11 @@ describe('Event Inspector actions', () => {
     const seriesTitle = screen.getByRole('textbox', { name: 'Titolo' });
     const seriesTitleRow = seriesTitle.closest('.temporal-event-title-row');
     expect(seriesTitleRow).not.toBeNull();
-    expect(seriesTitleRow?.firstElementChild?.querySelector('[data-temporal-kind-marker="event"] circle')).toBeTruthy();
+    expect(
+      seriesTitleRow?.firstElementChild?.querySelector(
+        '[data-temporal-kind-marker="event"] circle',
+      ),
+    ).toBeTruthy();
     expect(seriesTitleRow?.children).toHaveLength(3);
     const seriesLock = screen.getByRole('button', {
       name: 'Blocca spostamenti',
@@ -949,7 +961,9 @@ describe('Event Inspector actions', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Duplica' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Sposta in Bozze' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Sposta in Bozze' }),
+    ).toBeNull();
     expect(
       screen.getAllByRole('button', { name: /^Data inizio:/ }),
     ).toHaveLength(1);
@@ -1062,9 +1076,13 @@ describe('Event Inspector actions', () => {
     const dialog = await screen.findByRole('region', {
       name: 'Sposta evento in Bozze',
     });
-    expect(dialog.textContent).toContain('Eliminazione definitiva di 1 risultato');
+    expect(dialog.textContent).toContain(
+      'Eliminazione definitiva di 1 risultato',
+    );
     expect(onReviewChange).toHaveBeenCalledWith(true);
-    expect(screen.queryByRole('alertdialog', { name: 'Sposta evento in Bozze' })).toBeNull();
+    expect(
+      screen.queryByRole('alertdialog', { name: 'Sposta evento in Bozze' }),
+    ).toBeNull();
     expect(moveDraft).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
     expect(onReviewChange).toHaveBeenLastCalledWith(false);
@@ -1079,7 +1097,11 @@ describe('Event Inspector actions', () => {
       name: 'Conferma perdita registrazioni',
     });
     expect(loss.textContent).toContain('1 risultato di Obiettivi');
-    fireEvent.click(within(loss).getByRole('button', { name: 'Elimina registrazioni e sposta' }));
+    fireEvent.click(
+      within(loss).getByRole('button', {
+        name: 'Elimina registrazioni e sposta',
+      }),
+    );
     await waitFor(() => expect(moveDraft).toHaveBeenCalledOnce());
     const [snapshot, ref, fingerprint, revision] = moveDraft.mock.calls[0]!;
     expect(ref).toBe(eventRef);
@@ -1144,11 +1166,15 @@ describe('Event Inspector actions', () => {
     expect(onVaultMoved).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
     expect(confirmHardDeletion).not.toHaveBeenCalled();
-    expect(screen.getByRole('region', { name: 'Sposta evento in Bozze' })).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: 'Sposta evento in Bozze' }),
+    ).toBeTruthy();
 
     fireEvent.click(within(review).getByRole('button', { name: 'Annulla' }));
     expect(onReviewChange).toHaveBeenLastCalledWith(false);
-    expect(screen.queryByRole('region', { name: 'Sposta evento in Bozze' })).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Sposta evento in Bozze' }),
+    ).toBeNull();
     expect(onDeleted).not.toHaveBeenCalled();
   });
 
@@ -1516,7 +1542,11 @@ describe('Event Inspector actions', () => {
     const save = screen.getByRole('button', { name: 'Salva modifiche' });
     expect(save.hasAttribute('disabled')).toBe(false);
     fireEvent.click(save);
-    expect(title.closest('.temporal-authoring-title-row')?.getAttribute('data-title-invalid')).toBe('true');
+    expect(
+      title
+        .closest('.temporal-authoring-title-row')
+        ?.getAttribute('data-title-invalid'),
+    ).toBe('true');
     expect(title).toBe(document.activeElement);
     expect(screen.getByText('Inserisci un titolo.')).toBeTruthy();
     expect(reviseProfile).not.toHaveBeenCalled();
@@ -2087,8 +2117,12 @@ describe('Event Inspector actions', () => {
     const timezoneDialog = screen.getByRole('dialog', {
       name: 'Imposta fuso orario',
     });
-    fireEvent.click(within(timezoneDialog).getByRole('button', { name: /GMT/ }));
-    fireEvent.click(within(timezoneDialog).getByRole('option', { name: /Ora locale/ }));
+    fireEvent.click(
+      within(timezoneDialog).getByRole('button', { name: /GMT/ }),
+    );
+    fireEvent.click(
+      within(timezoneDialog).getByRole('option', { name: /Ora locale/ }),
+    );
     fireEvent.click(within(timezoneDialog).getByRole('button', { name: 'OK' }));
     const time = within(schedule).getByRole('textbox', { name: 'Fine: ore' });
     fireEvent.change(time, { target: { value: '11' } });
@@ -2654,7 +2688,9 @@ describe('Event Inspector actions', () => {
       'Apri un’istanza',
     );
     expect(isRecurring).toHaveBeenCalledWith(eventRef);
-    expect(screen.queryByRole('button', { name: 'Sposta in Bozze' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Sposta in Bozze' }),
+    ).toBeNull();
     expect(onDuplicate).not.toHaveBeenCalled();
   });
 
@@ -2711,7 +2747,9 @@ describe('Event Inspector actions', () => {
         onDuplicate={onDuplicate}
       />,
     );
-    expect(screen.queryByRole('button', { name: 'Sposta in Bozze' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Sposta in Bozze' }),
+    ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Duplica' }));
     await waitFor(() => expect(onDuplicate).toHaveBeenCalledOnce());
     expect(loadOccurrenceEvent).toHaveBeenCalledWith(occurrenceRef);
@@ -2737,7 +2775,7 @@ describe('Event Inspector actions', () => {
         objectives: [
           {
             label: 'Partecipazione',
-            verificationMode: 'review_on_end',
+            verificationMode: 'none',
           },
         ],
       },
@@ -3119,7 +3157,11 @@ describe('Event Inspector actions', () => {
     fireEvent.change(title, { target: { value: '' } });
     expect(seriesSave.hasAttribute('disabled')).toBe(false);
     fireEvent.click(seriesSave);
-    expect(title.closest('.temporal-authoring-title-row')?.getAttribute('data-title-invalid')).toBe('true');
+    expect(
+      title
+        .closest('.temporal-authoring-title-row')
+        ?.getAttribute('data-title-invalid'),
+    ).toBe('true');
     expect(screen.getByText('Inserisci un titolo.')).toBeTruthy();
     expect(reviewSeries).not.toHaveBeenCalled();
     expect(acceptSeries).not.toHaveBeenCalled();
@@ -3299,7 +3341,11 @@ describe('Event Inspector actions', () => {
     expect(routineTitleRow?.getAttribute('data-authoring-title-kind')).toBe(
       'activity',
     );
-    expect(routineTitleRow?.firstElementChild?.querySelector('[data-temporal-kind-marker="activity"] path')).toBeTruthy();
+    expect(
+      routineTitleRow?.firstElementChild?.querySelector(
+        '[data-temporal-kind-marker="activity"] path',
+      ),
+    ).toBeTruthy();
     expect(routineTitleRow?.children).toHaveLength(3);
     const obsoleteReality = form.querySelector(
       '.temporal-create-reality-objectives__block.is-reality',

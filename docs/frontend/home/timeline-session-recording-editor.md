@@ -8,7 +8,7 @@ Le regole complete sono consolidate nel
 [contratto operativo Activity e Session](../../domain/decisions/activity-session-operational-lifecycle-v2.md):
 identità, disponibilità live, registrazione retroattiva, intervalli e pause,
 gerarchia e ripresa, Non registrata/Non svolta, correzioni, eliminazioni,
-Annulla/Salva, limiti, fusi e DST, protezioni del piano, ricorrenze e Da verificare.
+Annulla/Salva, limiti, fusi e DST, protezioni del piano, ricorrenze e Da registrare.
 Questo riferimento indica proprietari tecnici e API; non introduce una seconda
 versione del comportamento né richiede di ricostruirlo da vecchi emendamenti.
 
@@ -17,9 +17,9 @@ versione del comportamento né richiede di ricostruirlo da vecchi emendamenti.
 | Superficie | Proprietario |
 | --- | --- |
 | Inspector Activity → Registrazioni delle Sessioni | `ActivitySessionRecordingEditor`. |
-| Da verificare → Registra, titolo, card o tastiera | Il medesimo editor, intera Activity e fuso della Timeline. |
+| Da registrare → Registra, titolo, card o tastiera | Il medesimo editor, intera Activity e fuso della Timeline. |
 | Modifica Activity → Elimina registrazione | `ActivityEditPanel`, bozza della sua transazione atomic-edit. |
-| Da verificare → Non svolta rapido | `ActivityReviewCard` e `recordSessionNotPerformed`; comando esplicito immediato con rilettura. |
+| Da registrare → Non svolta rapido | `ActivityReviewCard` e `recordSessionNotPerformed`; comando esplicito immediato con rilettura. |
 | Sessioni live | `TimelineSessionPanel`, `useSessionPanel` e capability runtime esistenti. |
 
 Il trigger dell’Inspector usa struttura e tentativi anche se una lettura non è
@@ -40,7 +40,7 @@ l’autenticazione, CSRF e i rifiuti canonici esistenti.
 | Save registrazioni | `POST /activities/{ref}/sessions/editor/batch`: comandi timing, `not_performed`, `reopen_not_performed`, `outcome_operation_id`, eventuali `deletions`. |
 | Save Modifica Activity | `PUT /activities/{ref}/atomic-edit`: modifiche Activity e `session_deletions`, con `operation_id` stabile. |
 | Conferma azione rapida | `GET /activities/{ref}/sessions/not-performed` prima del refresh della coda. |
-| Da verificare | `GET /resolution-queue`; proiezione senza scritture. |
+| Da registrare | `GET /resolution-queue`; proiezione senza scritture. |
 
 ScheduleRef identifica la configurazione; SessionRef il tentativo; MaterialStateRef
 la revisione temporale. Il client converte orari locali in istanti prima del batch
@@ -97,7 +97,7 @@ Una successiva espansione dei test richiede nuove esecuzioni sul proprio sorgent
 ## Matrice E2E dei percorsi di registrazione e verifica
 
 Un unico proprietario eseguibile: `apps/web/e2e/auth/temporal-session-recording-editor.spec.ts`.
-I **sei percorsi originali dell’editor e quello di Da verificare sono ampliati**;
+I **sei percorsi originali dell’editor e quello di Da registrare sono ampliati**;
 si aggiungono tredici percorsi indipendenti, per **20 totali per browser**. Le
 asserzioni precedenti restano attive. Il supporto condiviso è nel modulo
 `temporal-session-recording-support.ts`, senza test o prodotto alternativi. I filtri
@@ -121,7 +121,7 @@ reali, non sostituzioni di risposte o dati condivisi del database personale.
 | 4 — ampliato | Bozza figlia temporaneamente invalida: input e attacco al padre conservati, popup data nel viewport, Save corretto e due registrazioni persistite. |
 | 5 — ampliato | Aggiungi intervallo vicino a ora: fine inizialmente vuota, warning corretto, controlli originali e popup scorrevole, pausa salvata e assenza di verifiche residue. |
 | 6 — ampliato | Non svolta della principale con cascata: scarto senza effetti, riapertura, registrazione, secondaria diretta, sostituzione con Non svolta e rimozione differita di entrambe le forme; coda e reload finali. |
-| 7 — ampliato | Una card Da verificare per Activity; gerarchia e prerequisito principale; click card/riga; ricerca Sessione; risoluzioni parziali; riaprire una sola assenza e registrarla conserva fatti e assenza degli altri. |
+| 7 — ampliato | Una card Da registrare per Activity; gerarchia e prerequisito principale; click card/riga; ricerca Sessione; risoluzioni parziali; riaprire una sola assenza e registrarla conserva fatti e assenza degli altri. |
 | 8 — nuovo | Principale live nel piano corrente a più intervalli: timer reale cresce, Pausa lo ferma, Resume/Stop conserva identità; correzione retroattiva non disponibile mentre aperta; blocchi in Modifica e cambio del solo fuso di vista; Stop nasconde gli intervalli successivi nel DOM, mentre `/timeline/window` e `/children` mantengono i Schedule. |
 | 9 — nuovo | Play di secondaria indipendente su piano passato usa l’ora reale; altra secondaria resta da verificare; preparare una cancellazione live e scartarla conserva il timer; Modifica bloccata durante il live; Stop, ingresso da tastiera sulla card, Non svolta rapida, eliminazione salvata e nuova registrazione. |
 | 10 — nuovo | Principale e secondarie live su piano passato: prerequisito, Pause a cascata, Resume solo della principale, ripresa esplicita di una figlia, Stop a cascata, contenimento effettivo, sola figlia mai avviata in coda, rimozione principale ancora bloccata. |

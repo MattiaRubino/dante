@@ -1,43 +1,216 @@
-# Confirmed Objective edit, hard removal and recurring protection — v1
+# Obiettivi di Attività ed Eventi
 
-**Decision:** approved by product owner, 2026-11-09. **Scope:** Activity and Event; ordinary Edit, recurring `only_this`, recurring structural / selected-and-following Edit. **Status:** normative contract; executable implementation and verification must be recorded separately. This decision supersedes the legacy inline "historic result remains / removal forbidden" editor notice, not the distinctions between Objective definition, Observation and Evaluation.
+**Contratto funzionale del 14 dicembre 2026** · Timeline · candidato di prodotto.
+Questo documento riunisce le regole di creazione, registrazione, correzione,
+protezione e ricorrenza. Sostituisce le precedenti opzioni di verifica per
+singolo obiettivo. Lo [stato delle implementazioni e delle prove](../../workstreams/timeline-temporal-operational-map.md)
+si legge separatamente. Una regola descritta qui può essere ancora da implementare.
 
-## 1. Objective UI states
+## 1. Che cosa rappresenta un obiettivo
 
-- **No accepted result:** existing editor remains unchanged (name, kind, target / range / unit, per-goal verification, add, reorder, ordinary removal).
-- **Accepted result present:** render an **in-place read-only row** in the same ordered Objective list. Show Objective label, authored criterion/target and the **accepted** value according to boolean / quantity / range / qualitative kind. No active name/target/kind/unit/verification fields, reorder arrows or ordinary Objective removal. Avoid a duplicate recorded-results list beneath the editor and the old explanatory paragraph.
-- Provide one explicit **Elimina registrazione** action on the recorded row. This is NOT "delete Objective", "correction", or a silent form save.
-- The behavior is identical for ordinary Activity/Event Edit and single-occurrence Edit; use one shared presentation/contract, not per-editor forks.
-- Preserve the separate **Correggi risultato** capability for a genuine correction without erasing the result. Do not disguise a correction as deletion.
+Un obiettivo temporale descrive un risultato atteso per una specifica Attività,
+per un Evento o per una loro singola occorrenza. Si può usare anche senza Mondo.
+Il [Goal](../concepts/goal.md) di un Mondo può riguardare un periodo più ampio.
+Per esempio, raggiungere il livello B2, studiare cinque ore alla settimana e
+completare venti esercizi oggi sono domande diverse. Il calendario conserva il
+dato del giorno e la sua provenienza. Un futuro aggregato deve distinguere
+giorni senza dati, risultati insufficienti e risultati raggiunti.
 
-## 2. Irreversible accepted-result removal
+Distinguere sempre la definizione, un eventuale valore provvisorio,
+l'osservazione confermata e la [valutazione](../concepts/criterion-evaluation.md)
+rispetto al criterio valido. Il trascorrere del tempo, un Play, uno Stop o
+la fine di un Evento da soli non dimostrano che l'utente abbia letto, corso
+o superato un esame. Nessuna scadenza trasforma il silenzio in zero o in un
+fallimento. Eventuali suggerimenti dei Mondi sul percorso restano separati.
 
-- Before deleting, show a real confirmation dialog with **Annulla** and an explicit destructive confirmation. Cancelling changes nothing.
-- On confirmation, atomically and permanently remove **every Observation and associated Evaluation/history/replay/input-confirmation fact that belongs to this Objective's recorded result**, including earlier corrected results. No remaining application-accessible result history, "cancelled" record, stale result cache or ghost in Work/Inspector. This is physical deletion, not a soft-delete marker.
-- Preserve the Objective definition and its identity, ordering, criterion, verification and other independently recorded Objective/Session facts. Immediately reload canonical Objective read model and show the original editable row.
-- A stale expected-result revision, concurrent correction/confirmation, missing ownership or changed objective must fail without partial deletion. Guard all routes with authenticated self-scope, explicit intent and CAS. Never run a browser-only delete of local state or reach privileged tables directly from web.
-- Once a result has been **permanently deleted**, its old confirmation cannot silently reappear via idempotent replay or recurrence rematerialization. A new confirmation is a new result.
-- Avoid introducing a durable **new** result-removal audit trail in user application data. Independently imposed external infrastructure logs are outside this contract.
+## 2. Crea e Modifica
 
-## 3. Recurrence protection semantics
+La lista ordinata è condivisa da Crea avanzato e Modifica, incluse singole
+istanze e serie. Ogni riga ha un titolo, un tipo di risultato e i soli campi
+pertinenti. Sono ammessi più obiettivi sullo stesso soggetto. Il cambio di
+tipo elimina i dati incompatibili dalla bozza. Aggiunta, rimozione, riordino
+e cambi di criterio passano dal salvataggio del modulo. Annulla scarta le
+variazioni. Rimuovere una definizione e cancellarne il risultato sono azioni
+distinte.
 
-An occurrence is **protected** from any series-wide mutation if it has any real Session **running, paused or finished/recorded**, an accepted Objective result, locally edited instance metadata/schedule/structure/Objective, or another existing protected exception. No distinction between running and paused is allowed in this guard.
+| Risultato | Criterio e dato |
+| --- | --- |
+| Sì / No | Una risposta esplicita. No è una risposta valida. |
+| Quantità | Valore numerico confrontato con ≥, ≤ o =. Unità testuale facoltativa. Sono ammessi zero, negativi e decimali. |
+| Intervallo | Minimo e massimo inclusi, con massimo strettamente maggiore del minimo. |
+| Valutazione | Raggiunto, Parziale, Non raggiunto o Non valutabile. |
+| Durata | Tempo dichiarato manualmente in ore, minuti e secondi. Ore anche oltre 24, minuti e secondi tra 0 e 59. Soglia o intervallo inclusivo. |
+| Sessione | Misura specifica di una Sessione della stessa Attività, secondo la sezione 4. |
 
-- If the **selected** occurrence is clean, offer **Questa e le successive** (inclusive) and exclude all protected future occurrences. Preview must show excluded identities/reasons.
-- If the **selected** occurrence is protected, **Questa e le successive** must not be offered or accepted. Offer **Dalla successiva** (exclusive); preserve selected and every later protected occurrence.
-- **Solo questa** allows individually editing a recorded instance only within the existing legal lifecycle guards; accepted Objective rows stay read-only until explicitly removed, and live Session restrictions continue to apply. No accidental series propagation.
-- Removing an accepted result only clears that protection reason. The instance remains protected if it still has any Session, local edit or other fact. Never blindly unprotect a whole occurrence.
-- Apply the same protections to ordinary and structural series edits for Activity and Event, preview AND SQL acceptance; stale previews are rejected. No client-only filter or last-writer-wins.
-- An Activity with multiple intervals is **one Activity with several valid Schedule/card identities**; it must not be reported as a duplicated Activity.
+I primi cinque tipi sono indipendenti dalle Sessioni. Scrivere «km», «min»
+o «ore» come unità non crea associazioni. Nessuna riga espone più «Verifica
+dell’obiettivo», «Nessuna richiesta», «Chiedi al termine» o «Valutazione
+automatica». Le politiche storiche di verifica non devono generare richieste
+nella vista Sessioni. La politica di svolgimento dell'Attività o dell'Evento
+è un fatto distinto. Conservare i dati preesistenti nelle letture e nei
+salvataggi estranei, compresi quelli delle serie.
 
-## 4. Acceptance / quality gates
+## 3. Risultati manuali nell'Inspector
 
-- Unit/UI: four result kinds rendered accurately; read-only recorded row; no duplicate footer; deletion confirm/cancel/error/refresh; ordinary/recurring Activity and Event. Unknown/stale result stays blocked, not silently editable.
-- API/PostgreSQL: confirmed result and one or more corrections, permanent deletion of owned result graph, intact Objective definition, independent Objective/Session isolation, concurrent confirmation/correction conflict, replay cannot resurrect, no user-visible result after reload, no privilege bypass.
-- Series tests: running, paused, finished Session; accepted Objective; locally edited exception; mixed clean/protected first/middle/future; selected scope inclusive or from-next exclusive; source and first physical Schedule identity preserved after one-off→recurring conversion.
-- Stateful P1/P2/P3 v2 E2E: independent expected state, exact canonical API and durable Timeline readback after each mutation; test first/middle/last edited occurrences (including **the physical first after conversion**) and scan for duplicate native/Occurrence/Schedule identities, while allowing multiple distinct interval cards for one Activity.
-- Every bug fix must bring a focused red-to-green regression, then targeted tests, then the 27-group full gate on the same SHA; report candidate vs actually executed results separately. Do not skip/weaken tests or alter DANTE's unrelated behavior to satisfy a driver assumption.
+L'Inspector raccoglie i risultati. Un obiettivo generale è compilabile
+dall'inizio pianificato anche se la Sessione non è mai partita. Prima
+dell'inizio è leggibile. Una Sessione successivamente sospesa, cancellata
+o dichiarata Non svolta non altera il valore manuale. Per un'Attività
+su più intervalli il primo inizio apre la compilazione. Per tutto il giorno
+usare il confine civile nel fuso effettivo. Non anticipare il giorno usando UTC.
 
-## 5. Migration and implementation requirements
+Un input valido può esistere in bozza. Solo Conferma accetta il risultato.
+Un campo vuoto non vale zero. Per un obiettivo di almeno 30 pagine, 0 e 15
+sono risultati confermati non raggiunti, 30 è raggiunto. Un dato mancante
+resta Non registrato. «Non valutabile» è una scelta qualitativa esplicita.
+In Modifica il risultato registrato è leggibile e la definizione è protetta.
+Correggi modifica il risultato con controllo di revisione e conserva la storia.
+Elimina registrazione richiede conferma esplicita e conserva la definizione.
 
-Use forward-only Alembic migration(s) for privileged PostgreSQL deletion capability, dedicated authenticated API, typed web client methods and shared UI. Remove obsolete editable-recorded behavior and explanatory copy throughout the actual edit surfaces. Keep database ACL and dictionary/generated-contract workflows intact; never rewrite an applied migration.
+## 4. Obiettivi di tipo Sessione
+
+Solo un'Attività con Sessioni configurate può proporre questo tipo. La riga
+chiede la misura, la regola, l'eventuale soglia e la Sessione principale o una
+singola Sessione nominata. Si possono usare più criteri sulla stessa Sessione.
+L'identità appartiene alla configurazione della Sessione nell'istanza. Una
+rinomina, un nome duplicato o un cambio d'ordine non devono spostare il
+collegamento. La rimozione della sorgente richiede di risolvere i riferimenti.
+Un Evento e gli obiettivi manuali non hanno selettore di Sessione.
+
+La fonte è la [registrazione della Sessione](activity-session-operational-lifecycle-v2.md),
+incluse registrazioni retroattive e correzioni salvate. Le ore pianificate non
+sono una misura. Dalle 15 alle 15:40 con cinque minuti di pausa si ottengono
+35 minuti attivi e 40 complessivi. I chilometri percorsi rimangono sconosciuti.
+Non sommare due volte durate di principale e secondarie sovrapposte.
+
+| Misura | Calcolo sulla sola Sessione selezionata |
+| --- | --- |
+| Tempo attivo | Somma delle finestre attive, pause escluse. |
+| Durata complessiva | Dall'inizio alla fine, comprese le pause. |
+| Numero di pause | Numero delle pause reali, compresa quella aperta durante il live. |
+| Durata delle pause | Somma delle pause. Quella aperta continua a crescere. |
+| Continuità | Massima singola finestra attiva senza pause. |
+| Svolgimento | Raggiunto a conclusione della Sessione registrata. Nessuna soglia. |
+
+**Non svolta** è un esito esplicito e produce **Non raggiunto** per tutti e
+sei i criteri, anche con una soglia massima. Non assegnare zero secondi o
+zero pause. Lo stesso vale per una secondaria esplicitamente inclusa nella
+cascata. Una secondaria rimasta senza registrazione continua invece ad
+attendere. Un obiettivo Sì/No manuale non cambia mai per effetto del Play.
+
+Prima del Play il dato manca. Durante il Play il progresso è provvisorio.
+La pausa ferma il tempo attivo. Lo Stop o il salvataggio retroattivo rendono
+valutabile la misura. Una rettifica della sorgente aggiorna la valutazione.
+La cancellazione della registrazione riporta il criterio in attesa. Annullare
+una modifica della Sessione lascia invariato il dato accettato. Non creare
+un secondo risultato manuale modificabile, né bloccare l'eliminazione della
+registrazione con una dipendenza circolare. Le soglie massime ed esatte
+possono cambiare esito prima dello Stop.
+
+## 5. Pannello laterale
+
+«Da registrare» raccoglie soltanto le Sessioni da registrare. La ricerca,
+il raggruppamento, l'ordine principale/secondarie e i blocchi restano quelli
+del contratto Sessioni. Le mancate compilazioni degli obiettivi rimangono
+separate. La tab Obiettivi raccoglie i risultati manuali mancanti delle
+Attività e degli Eventi trascorsi. Attendere la fine dell'ultimo intervallo
+pianificato. Cercare per titolo o nome dell'obiettivo e aprire l'Inspector
+dell'istanza corretta. Conservare la card finché restano obiettivi da compilare.
+I criteri Sessione si consultano nell'Inspector e non richiedono un input.
+Concludere una Sessione non registra gli obiettivi manuali e
+confermare un obiettivo non risolve una Sessione. Per le superfici della Home
+vedere il [riferimento tecnico](../../frontend/home/timeline-context-rail.md).
+
+## 6. Protezione e cancellazione dei risultati manuali
+
+Una definizione senza risultato può essere modificata, spostata o rimossa.
+Con risultato confermato mostrare titolo, regola e valore accettato nella
+riga originale. Bloccare cambio del titolo, tipo, soglia, unità, ordine e
+rimozione ordinaria. Una lettura incompleta non autorizza lo sblocco.
+La cancellazione esplicita deve superare tutti i controlli seguenti.
+
+- Il popup identifica l'obiettivo e offre Annulla e la conferma distruttiva.
+  Annulla lascia tutto invariato. La conferma dell'eliminazione di un risultato
+  manuale ha effetto immediato. Il comando riguarda quel risultato, anche se
+  si apre il popup da Modifica. Le registrazioni di Sessione seguono invece
+  il proprio flusso con Salva modifiche.
+- L'eliminazione fisica comprende osservazioni, valutazioni, correzioni,
+  cronologia, conferme degli input e dati di ripetizione del comando relativi
+  a quel risultato. Non rimane un risultato marcato come cancellato. Non
+  introdurre un nuovo archivio di cancellazioni nei dati dell'utente. I log
+  infrastrutturali esterni seguono il loro ciclo di vita.
+- Conservare identità, ordine e criterio della definizione. Conservare tutti
+  gli altri obiettivi e le Sessioni. Rileggere la fonte dopo il successo.
+  Nell'Inspector torna il campo vuoto, in Modifica torna la definizione
+  modificabile. Per un elemento trascorso la card riappare in Obiettivi.
+- Una revisione superata, un risultato cambiato, una conferma concorrente o
+  un proprietario diverso bloccano l'intera operazione. L'API autenticata
+  verifica utente, intenzione e revisione attesa. Una replica della conferma
+  precedente o la rimaterializzazione della serie non possono ripristinare un
+  risultato cancellato. La nuova registrazione ha una nuova identità.
+
+## 7. Serie, istanze e copie
+
+Una Sessione in corso, in pausa o conclusa protegge l'istanza. Anche un
+risultato accettato, un'eccezione esistente o una modifica locale a metadati,
+orari, struttura o obiettivi proteggono l'istanza. Cancellare un risultato
+rimuove solo il relativo motivo di protezione.
+
+| Ambito | Regola |
+| --- | --- |
+| Solo questa | Modificare la sola istanza rispettando i blocchi di Sessioni e risultati. |
+| Questa e le successive | Disponibile scegliendo un'istanza libera. Includerla e mostrare in anteprima le successive escluse con le rispettive motivazioni. |
+| Dalla successiva | Con istanza selezionata protetta, escluderla e preservare anche le successive protette. |
+
+Per Attività ed Eventi applicare gli stessi controlli nell'anteprima e
+nell'accettazione SQL, sia per modifiche ordinarie che strutturali.
+Rifiutare anteprime superate. Più intervalli della stessa Attività possono
+avere più card e Schedule, ma rappresentano un solo soggetto.
+
+La duplicazione copia definizioni e soglie. La nuova Attività ha sorgenti
+proprie. Rimappare anche dopo una rimozione che abbia lasciato un salto
+nella numerazione. Non trasferire risultati, tempi, pause, assenze o bozze
+di input. La conversione in serie conserva il soggetto iniziale e la sua
+prima Schedule fisica. Ogni occorrenza successiva valuta le proprie Sessioni.
+
+## 8. Rappresentazione tecnica
+
+Il contratto numerico esistente conserva soglia o intervallo nelle revisioni
+e nei modelli. Il codice unità riservato `@dante/v1/seconds` identifica Durata.
+Per Sessione il codice è `@dante/v1/session/<misura>/<posizione>`. La misura
+è una fra `active`, `elapsed`, `pauses`, `paused`, `continuous` e `performed`.
+La posizione 0 indica la principale. Le posizioni da 1 a 100 corrispondono
+al ruolo pianificato della stessa Attività. Risolverlo nella Schedule
+corrente prima di leggere la registrazione. Evitare abbinamenti per nome
+o indice nell'elenco filtrato. Bloccare una sorgente mancante. I codici
+riservati non sono unità da digitare o mostrare.
+
+I tempi usano secondi interi non negativi. Sommare gli intervalli effettivi
+prima di troncare le frazioni. Confrontare istanti assoluti anche al cambio
+dell'ora. Per Svolgimento il criterio interno è l'uguaglianza a 1.
+La proiezione della Sessione resta consultabile senza creare osservazioni
+manuali. Le migrazioni applicate, i permessi e la storia delle definizioni
+rimangono intatti. Eventuali nuovi privilegi di cancellazione richiedono
+migrazioni in avanti, aggiornamento del dizionario e dei contratti generati.
+
+## 9. Verifica di accettazione
+
+1. Provare Crea, Modifica e Inspector su Attività, Eventi e istanze. Controllare
+   valori assenti, zero, estremi inclusi, durata oltre 24 ore, apertura
+   all'inizio, soggetto futuro e bozza non confermata.
+2. Seguire Play, Pausa, Riprendi, Stop e registrazione retroattiva. Confrontare
+   le sei misure prima e dopo correzione, annullamento e cancellazione.
+   Ripetere per una secondaria con nome duplicato e per Non svolta.
+3. Verificare che un risultato confermato sia protetto in Modifica. Provare
+   più correzioni, annullamento del popup, conflitto, eliminazione definitiva,
+   ricarica e nuovo inserimento. Nessun doppio footer o sblocco su lettura
+   incompleta. Verificare isolamento fra proprietari, privilegi e ripetizione
+   dei comandi contro PostgreSQL.
+4. Nei percorsi E2E P1/P2/P3 v2 usare attese indipendenti e confrontare
+   API e Timeline persistita dopo ciascuna azione. Coprire prima istanza
+   fisica, intermedia e ultima, mescolando casi liberi e protetti.
+   Escludere duplicati di soggetti, occorrenze e Schedule distinguendo gli
+   intervalli legittimi. Verificare entrambe le code dopo ogni mutazione.
+5. Per ogni regressione riprodurre il difetto, verificarne la correzione e
+   procedere dai controlli mirati al gate completo dei 27 gruppi sullo
+   stesso commit. Registrare separatamente implementazione e prove eseguite.

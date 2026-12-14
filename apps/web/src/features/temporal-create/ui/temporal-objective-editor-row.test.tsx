@@ -9,7 +9,11 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TemporalCreateObjectiveDraft } from '../model/temporal-create-u2-authoring';
-import { objectiveFieldIssue, objectiveFieldIssues } from '../model/temporal-objective-validation';
+import {
+  objectiveFieldIssue,
+  objectiveFieldIssues,
+} from '../model/temporal-objective-validation';
+import { sessionUnit } from '../../temporal/objective-measure';
 import { TemporalObjectiveEditorRow } from './temporal-objective-editor-row';
 
 const objective: TemporalCreateObjectiveDraft = {
@@ -71,7 +75,9 @@ describe('shared Objective row presentation', () => {
       );
       expect(name?.getAttribute('aria-invalid')).toBe('true');
       expect(name?.closest('[data-field-invalid]')).not.toBeNull();
-      expect(view.container.querySelectorAll('[data-field-invalid="true"]')).toHaveLength(1);
+      expect(
+        view.container.querySelectorAll('[data-field-invalid="true"]'),
+      ).toHaveLength(1);
       expect(view.container.querySelector('[role="alert"]')).toBeNull();
     },
   );
@@ -106,9 +112,17 @@ describe('shared Objective row presentation', () => {
       expect(max.getAttribute('aria-invalid')).toBe('true');
       expect((max as HTMLInputElement).value).toBe('2.5');
       expect(screen.getByRole('alert').textContent).toBe('Max > Min.');
-      expect(max.closest('label')?.querySelector('.temporal-create-objective__field-heading [role="alert"]')).toBe(screen.getByRole('alert'));
+      expect(
+        max
+          .closest('label')
+          ?.querySelector(
+            '.temporal-create-objective__field-heading [role="alert"]',
+          ),
+      ).toBe(screen.getByRole('alert'));
       expect(max.closest('label')?.lastElementChild).toBe(max);
-      expect(view.container.querySelectorAll('[data-field-invalid="true"]')).toHaveLength(1);
+      expect(
+        view.container.querySelectorAll('[data-field-invalid="true"]'),
+      ).toHaveLength(1);
     },
   );
 
@@ -127,21 +141,25 @@ describe('shared Objective row presentation', () => {
         remove={vi.fn()}
       />,
     );
-    expect(view.container.querySelectorAll('[data-field-invalid="true"]')).toHaveLength(2);
+    expect(
+      view.container.querySelectorAll('[data-field-invalid="true"]'),
+    ).toHaveLength(2);
     expect(view.container.querySelectorAll('[role="alert"]')).toHaveLength(0);
   });
 
   it('explains an invalid numeric target at that field only', () => {
-    expect(objectiveFieldIssues({ ...objective, targetValue: 'parole' })).toEqual([
-      { field: 'targetValue', message: 'Solo numeri.' },
-    ]);
-    expect(objectiveFieldIssues({
-      ...objective,
-      resultKind: 'range',
-      comparatorCode: 'between',
-      targetMin: '5',
-      targetMax: '4',
-    })).toEqual([{ field: 'targetMax', message: 'Max > Min.' }]);
+    expect(
+      objectiveFieldIssues({ ...objective, targetValue: 'parole' }),
+    ).toEqual([{ field: 'targetValue', message: 'Solo numeri.' }]);
+    expect(
+      objectiveFieldIssues({
+        ...objective,
+        resultKind: 'range',
+        comparatorCode: 'between',
+        targetMin: '5',
+        targetMax: '4',
+      }),
+    ).toEqual([{ field: 'targetMax', message: 'Max > Min.' }]);
   });
 
   it.each(['create', 'edit'] as const)(
@@ -221,22 +239,16 @@ describe('shared Objective row presentation', () => {
   });
 
   it.each(['create', 'edit'] as const)(
-    'exposes one Objective-specific verification selector in %s',
+    'keeps manual criteria independent of retired verification prompts in %s',
     (variant) => {
-      const control = show(variant);
-      const chooser = screen.getByRole('combobox', {
-        name: 'Verifica obiettivo 1',
-      });
-      expect(chooser).toHaveProperty('value', 'none');
+      show(variant);
       expect(
-        within(chooser).getByRole('option', {
-          name: 'Valutazione automatica · non disponibile',
-        }),
-      ).toHaveProperty('disabled', true);
-      fireEvent.change(chooser, { target: { value: 'review_on_end' } });
-      expect(control.update).toHaveBeenCalledWith('local-objective', {
-        verificationMode: 'review_on_end',
-      });
+        screen.queryByRole('combobox', { name: 'Verifica obiettivo 1' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('combobox', { name: 'Confronto obiettivo' }),
+      ).toHaveProperty('value', 'gte');
+      expect(screen.queryByRole('option', { name: 'Sessione' })).toBeNull();
     },
   );
 
@@ -269,3 +281,81 @@ describe('shared Objective row presentation', () => {
     ).toHaveProperty('disabled', true);
   });
 });
+
+it.each(['create', 'edit'] as const)(
+  'configures only Session metrics on a selected source in %s',
+  (variant) => {
+    const update = vi.fn();
+    const props = {
+      index: 0,
+      total: 1,
+      italian: true,
+      variant,
+      update,
+      changeKind: vi.fn(),
+      move: vi.fn(),
+      remove: vi.fn(),
+      sessions: [
+        { slot: 0, name: 'Sessione attività' },
+        { slot: 4, name: 'Corsa' },
+      ],
+    };
+    const view = render(
+      <TemporalObjectiveEditorRow {...props} objective={objective} />,
+    );
+    expect(screen.queryByLabelText('Sessione associata')).toBeNull();
+    fireEvent.change(
+      screen.getByRole('combobox', {
+        name:
+          variant === 'create'
+            ? 'Tipo risultato obiettivo 1'
+            : 'Tipo obiettivo',
+      }),
+      { target: { value: 'session' } },
+    );
+    expect(update).toHaveBeenCalledWith(
+      objective.id,
+      expect.objectContaining({
+        unitCode: sessionUnit('active', 0),
+        targetValue: '',
+      }),
+    );
+    view.rerender(
+      <TemporalObjectiveEditorRow
+        {...props}
+        objective={{ ...objective, unitCode: sessionUnit('active', 4) }}
+      />,
+    );
+    expect(screen.getByLabelText('Sessione associata')).toHaveProperty(
+      'value',
+      '4',
+    );
+    expect(
+      within(screen.getByLabelText('Misura')).getAllByRole('option'),
+    ).toHaveLength(6);
+    fireEvent.change(screen.getByLabelText('Misura'), {
+      target: { value: 'performed' },
+    });
+    expect(update).toHaveBeenLastCalledWith(
+      objective.id,
+      expect.objectContaining({
+        unitCode: sessionUnit('performed', 4),
+        comparatorCode: 'eq',
+        targetValue: '1',
+      }),
+    );
+    view.rerender(
+      <TemporalObjectiveEditorRow
+        {...props}
+        objective={{
+          ...objective,
+          unitCode: sessionUnit('performed', 4),
+          targetValue: '1',
+          comparatorCode: 'eq',
+        }}
+      />,
+    );
+    expect(screen.queryByLabelText('Regola')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+  },
+);
