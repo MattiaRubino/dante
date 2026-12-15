@@ -4201,10 +4201,10 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "activity session card controls",
-      "purpose": "Verify Activity card Session capability and non-performance after an external change.",
-      "invariant": "A delayed empty response cannot expose live controls after a newer non-performance result.",
+      "purpose": "Verify Activity card Session capability, mounted-consumer cache lifetime, ordered policy refresh and non-performance after an external change.",
+      "invariant": "A delayed empty response cannot expose live controls after a newer non-performance result. An obsolete capability failure cannot evict its replacement; the last consumer releases the cache, and a pending accepted policy change cannot expose the old permission.",
       "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "2026-12-15 B15.1: three new component regressions NOT_RUN. Isolated TypeScript cache experiment is separate evidence; do not promote this suite without execution."
     },
     {
       "path": "apps/web/src/features/temporal/activity-structure-readback.test.tsx",

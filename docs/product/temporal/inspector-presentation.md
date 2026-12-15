@@ -97,6 +97,18 @@ Una lettura precedente alla registrazione «Non svolta» non può ripristinare
 i comandi live. Il [pannello Sessioni](../../frontend/home/timeline-session-panel.md)
 gestisce separatamente le proprie riletture aggregate.
 
+La lettura della capability della Sessione principale è condivisa solo fra
+consumatori montati della stessa Activity (card e Inspector). L'ultimo unmount
+elimina il dato dalla cache; una richiesta precedente fallita non elimina la
+Promise sostitutiva dopo un'invalidazione. Una modifica accettata della
+capture policy invalida la lettura prima dell'evento mirato: durante la
+rilettura non si espongono i vecchi comandi live. Una risposta o un errore
+superati non modificano la capability del soggetto corrente. Questo è
+isolamento dello stato di presentazione, non un'autorizzazione: ogni
+comando resta governato dal server. Il cambio di credenziali in un documento
+ancora montato richiede la verifica separata del confine Auth; la cache non
+costituisce una sessione autenticata.
+
 ### Verifiche
 
 **Owner tecnici:** `apps/web/src/features/home/ui/timeline/timeline-overlays.tsx`, `timeline.css`, `timeline-inspector-reality.tsx`, `timeline-event-agenda-editor.tsx`, `apps/web/src/features/temporal/activity-planned-sessions-card-detail.tsx` e `objective-controls.tsx`.

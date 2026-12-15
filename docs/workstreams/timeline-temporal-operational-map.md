@@ -1,3 +1,68 @@
+## 2026-12-15 — B15.1 Activity capability cache lifecycle
+
+Base `0007e24a3423ff5be48c7a443fd3410df76b2e7d`. The engineering research
+v0.7 is now retained under
+[architecture/engineering-research](../architecture/engineering-research/README.md)
+as non-authoritative evidence. It does not change B15 ordering or accepted
+product rules.
+
+### Findings and bounded correction
+
+- `activity-session-capability-cache.ts`: the old catch deleted a key
+  unconditionally. If an accepted policy change invalidated a pending read
+  and a replacement read was installed, the old rejection removed the new
+  Promise. A subsequent consumer made another request. The successful cache
+  entry also previously survived the last mounted consumer.
+- `ActivitySessionCardControls`: the targeted capability-change event now
+  invalidates the displayed permission immediately and starts an ordered
+  read. Generation checks reject superseded successes and failures; source
+  and Activity identity bind the displayed capability. The cache's mounted
+  consumer count preserves sharing until the last release, then removes the
+  entry. A current failure permits a retry; an old failure cannot evict a
+  newer entry. Calls outside a mounted lifetime do not populate the cache.
+- Both accepted single-Activity capture-policy write paths in
+  `remote-activity-edit-settings.ts` already invalidate the matching ref
+  before dispatching the event; keep them. The backend remains the
+  authority for every live command. No capture-mode semantics, visual
+  layout, endpoint, transaction, schema, checkpoint or notification
+  fan-out optimization is changed. Mounted cross-tab account switching
+  remains a separate Auth-boundary investigation; this is not proof of
+  owner-wide cache isolation.
+- The all-day details hook `timeline-date-lane-details.ts` contains the
+  same obsolete-promise deletion pattern, but its original consumer
+  `timeline-all-day-layer.tsx` removed the import and call in
+  `879e2eedbb7964008e8c1213d748f92282c93034`, together with the regression
+  requiring no Area/Objective metadata on the bar. The current checked
+  Timeline paths do not call it. Do not repair or delete it on that
+  partial inventory alone: run branch-wide `git grep` for the module
+  and exported hook, check the later presentation authority, then remove
+  if unreferenced. No return to the old metadata behavior is proposed.
+
+### Focused evidence
+
+The exact old cache blob `e6099807f214a837ff8a86d4cd3c1a9179c9e95e` and
+the corrected cache blob `f5e9c23f341321609e0b30892d06ba0c8c11e4c8` were
+compiled in an isolated scratch directory using TypeScript 5.8.3 and
+Node 22.16.0 with a stub only for the remote capability reader. The old
+version FAILS the superseded-rejection check (three remote calls instead
+of two); the new version passes four assertions covering replacement
+retention, overlapping consumers/last release/idempotent release,
+current-failure retry and no persistent unretained read. This is not a
+workspace typecheck, React integration proof or DANTE latency benchmark.
+Three new regressions in the existing Activity Session card test file:
+mounted sharing/remount, superseded rejection and fail-closed pending
+policy refresh. Vitest, workspace typecheck/lint/format, registry scripts
+and real browser are NOT_RUN on this candidate. The earlier 1,164-test
+result belongs to the preceding implementation.
+
+### Continue
+
+Complete the branch-wide all-day hook reference check and Auth boundary
+assessment; follow recording Save and recurring series edit through API,
+transaction, retry and readback. Review the shared time/recurrence
+controls and reference drift. Keep request-volume/cache architecture,
+batching, SQL and performance comparison for B15.3. B15.1 remains open.
+
 ## 2026-12-15 — B15.1 invalidation and out-of-order response audit
 
 Base `39f8ab206`. The branch-local audit traced refresh paths after accepted

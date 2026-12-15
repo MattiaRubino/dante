@@ -9,11 +9,18 @@ No repeat is needed to start the audit.
 
 Continue the [B15.1 audit](timeline-temporal-operational-roadmap.md#b151--audit-cleanup-and-documentation).
 The index, first replan trace, invalidation inventory and regressions for
-out-of-order responses are in the ledger. Next check the lifetime of the
-all-day details and Activity capability caches across unmount, owner change,
-failure and invalidation. Follow a recording Save and a series edit through
-API, transaction, retry and readback. Review the shared time and recurrence
+out-of-order responses are in the ledger. The Activity capability cache
+now shares reads only across mounted consumers, rejects stale evictions,
+and refreshes the displayed permission with generation guards. The cache
+has isolated red/green evidence; three new component regressions and
+workspace checks are NOT_RUN on this candidate. The original all-day
+details consumer was removed in `879e2eed`; verify branch-wide references
+before retiring that hook. Check Auth change with a mounted document
+separately. Follow a recording Save and a series edit through API,
+transaction, retry and readback. Review the shared time and recurrence
 controls, unused paths and reference drift before closing B15.1.
+The [engineering research](../architecture/engineering-research/README.md)
+is available as non-authoritative evidence for B15.3/B15.4.
 Preserve checkpoint ordering and post-reload assertions. Keep request
 batching, cache redesign and performance comparisons for B15.3.
 

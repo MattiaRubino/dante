@@ -12,6 +12,7 @@ import { SessionSubjectControls } from './session-subject-controls';
 import {
   cachedActivitySessionCapability,
   defaultActivitySessionSource,
+  retainActivitySessionCardCapability,
 } from './activity-session-capability-cache';
 
 export function ActivitySessionCardControls({
@@ -82,53 +83,64 @@ export function ActivitySessionCardControls({
   }, [activityRef, onNotPerformedChange]);
   const [capability, setCapability] = useState<{
     activityRef: string;
+    source: TemporalSessionCapabilityDataSource;
     mode: SessionCaptureMode;
   } | null>(null);
-  const [policyRevision, setPolicyRevision] = useState(0);
-  const mode = capability?.activityRef === activityRef ? capability.mode : null;
+  const mode =
+    capability?.activityRef === activityRef && capability.source === source
+      ? capability.mode
+      : null;
 
   useEffect(() => {
+    let generation = 0;
+    const release =
+      source === defaultActivitySessionSource
+        ? retainActivitySessionCardCapability(activityRef)
+        : undefined;
+    const read = () => {
+      const current = ++generation;
+      const pending =
+        source === defaultActivitySessionSource
+          ? cachedActivitySessionCapability(activityRef)
+          : (source.activityMode?.(activityRef) ??
+            source
+              .activityEnabled(activityRef)
+              .then((enabled) => (enabled ? 'live' : 'disabled')));
+      void pending.then(
+        (value) => {
+          if (current === generation)
+            setCapability({ activityRef, source, mode: value });
+        },
+        () => {
+          if (current === generation) {
+            // Fail closed: an unread capability must never expose a runtime command.
+            setCapability({ activityRef, source, mode: 'disabled' });
+          }
+        },
+      );
+    };
     const changed = (event: Event) => {
       if (event instanceof CustomEvent && event.detail === activityRef) {
-        setPolicyRevision((revision) => revision + 1);
+        // The accepted edit invalidates the cache before dispatching this event.
+        // Do not retain the old permission while reading the new policy.
+        setCapability(null);
+        read();
       }
     };
     window.addEventListener(
       'dante:activity-session-capability-changed',
       changed,
     );
-    return () =>
+    read();
+    return () => {
+      ++generation;
       window.removeEventListener(
         'dante:activity-session-capability-changed',
         changed,
       );
-  }, [activityRef]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const read =
-      source === defaultActivitySessionSource
-        ? cachedActivitySessionCapability(activityRef)
-        : (source.activityMode?.(activityRef) ??
-          source
-            .activityEnabled(activityRef)
-            .then((enabled) => (enabled ? 'live' : 'disabled')));
-    void read
-      .then((value) => {
-        if (!cancelled) {
-          setCapability({ activityRef, mode: value });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          // Fail closed: an unread capability must never expose a runtime command.
-          setCapability({ activityRef, mode: 'disabled' });
-        }
-      });
-    return () => {
-      cancelled = true;
+      release?.();
     };
-  }, [activityRef, source, policyRevision]);
+  }, [activityRef, source]);
 
   const live = mode === 'live' || mode === 'record_and_live';
 

@@ -1,8 +1,26 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { TemporalSessionCapabilityDataSource } from './remote-session-capability-data-source';
+import type {
+  SessionCaptureMode,
+  TemporalSessionCapabilityDataSource,
+} from './remote-session-capability-data-source';
+import { invalidateActivitySessionCardCapability } from './activity-session-capability-cache';
 import { ActivitySessionCardControls } from './activity-session-card-controls';
+
+const { readCapability } = vi.hoisted(() => ({
+  readCapability: vi.fn<(activityRef: string) => Promise<SessionCaptureMode>>(),
+}));
+
+vi.mock('./remote-session-capability-data-source', () => ({
+  createRemoteTemporalSessionCapabilityDataSource: () => ({
+    activityMode: readCapability,
+    activityEnabled: async (activityRef: string) => {
+      const mode = await readCapability(activityRef);
+      return mode === 'live' || mode === 'record_and_live';
+    },
+  }),
+}));
 
 vi.mock('./session-subject-controls', () => ({
   SessionSubjectControls: (props: Record<string, unknown>) => (
@@ -21,10 +39,111 @@ const ACTIVITY_REF = '0199a111-1111-7111-8111-111111111111';
 
 afterEach(() => {
   cleanup();
+  invalidateActivitySessionCardCapability();
+  readCapability.mockReset();
   vi.unstubAllGlobals();
 });
 
 describe('Activity Session controls on Timeline cards', () => {
+  it('shares a capability across mounted consumers but rereads after the last unmount', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    readCapability.mockResolvedValueOnce('live').mockResolvedValue('disabled');
+    const card = (
+      <ActivitySessionCardControls
+        activityRef={ACTIVITY_REF}
+        label="Attività"
+        showPlanned={false}
+      />
+    );
+    const first = render(card);
+    const second = render(card);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('session-runtime')).toHaveLength(2),
+    );
+    expect(readCapability).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    const third = render(card);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('session-runtime')).toHaveLength(2),
+    );
+    expect(readCapability).toHaveBeenCalledTimes(1);
+
+    second.unmount();
+    third.unmount();
+    render(card);
+    await waitFor(() => expect(readCapability).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('session-runtime')).toBeNull();
+  });
+
+  it('does not evict the replacement capability when a superseded read rejects', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    let rejectOld!: (error: Error) => void;
+    const old = new Promise<SessionCaptureMode>((_, reject) => {
+      rejectOld = reject;
+    });
+    readCapability.mockReturnValueOnce(old).mockResolvedValue('live');
+    const card = (
+      <ActivitySessionCardControls
+        activityRef={ACTIVITY_REF}
+        label="Attività"
+        showPlanned={false}
+      />
+    );
+    render(card);
+    await waitFor(() => expect(readCapability).toHaveBeenCalledTimes(1));
+    act(() => {
+      invalidateActivitySessionCardCapability(ACTIVITY_REF);
+      window.dispatchEvent(
+        new CustomEvent('dante:activity-session-capability-changed', {
+          detail: ACTIVITY_REF,
+        }),
+      );
+    });
+    await screen.findByTestId('session-runtime');
+    await act(async () => {
+      rejectOld(new Error('superseded'));
+      await old.catch(() => {});
+    });
+    render(card);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('session-runtime')).toHaveLength(2),
+    );
+    expect(readCapability).toHaveBeenCalledTimes(2);
+  });
+
+  it('hides the old live permission while an accepted capture-policy change is being read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    let finish!: (mode: SessionCaptureMode) => void;
+    const next = new Promise<SessionCaptureMode>((resolve) => {
+      finish = resolve;
+    });
+    readCapability.mockResolvedValueOnce('live').mockReturnValueOnce(next);
+    render(
+      <ActivitySessionCardControls
+        activityRef={ACTIVITY_REF}
+        label="Attività"
+        showPlanned={false}
+      />,
+    );
+    await screen.findByTestId('session-runtime');
+    act(() => {
+      invalidateActivitySessionCardCapability(ACTIVITY_REF);
+      window.dispatchEvent(
+        new CustomEvent('dante:activity-session-capability-changed', {
+          detail: ACTIVITY_REF,
+        }),
+      );
+    });
+    expect(screen.queryByTestId('session-runtime')).toBeNull();
+    await act(async () => {
+      finish('disabled');
+      await next;
+    });
+    expect(screen.queryByTestId('session-runtime')).toBeNull();
+    expect(readCapability).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps Non svolta when an earlier empty response arrives after the change', async () => {
     let finish!: (response: Response) => void;
     const fetcher = vi
