@@ -20,8 +20,9 @@ as findings emerge. Keep decisions in this roadmap and evidence in the
 
 ## Deferred work
 
-**Current/evolving backlog — B15.2 recovery pass 1, 2026-12-15.**
-Source snapshot: `40c818c3625a3edc97b8090aff01a23d364ae611`. This is the single durable roadmap owner
+**Current/evolving backlog — B15.2 recovery passes 1–2, 2026-12-15.**
+Source snapshots: `40c818c3625a3edc97b8090aff01a23d364ae611` and
+`c1637908255ded0c7ce76a113de88bb9503c6f73` (documentation-only successor). This is the single durable roadmap owner
 for deferred work, not a branch handoff and not an implementation approval.
 Keep this section when the Timeline branch is integrated. Preserve the
 detailed design in its owning Product/Domain/Architecture documents;
@@ -66,6 +67,9 @@ are not automatically backlog requirements.
 | D18 | Quick capture, attachments and voice | PARTIAL — capture |
 | D19 | Global Search, command and governed AI authoring | PARTIAL — Search/AI |
 | D20 | Global typography preference, Objective Unit wrapping and remaining visual decisions | OWNER DECISION — product/design system |
+| D21 | Today and full-page temporal workspace | PARTIAL / RESERVED — Today/temporal frontend |
+| D22 | Global Create and task entry | PARTIAL / RESERVED — AppShell/capability owners |
+| D23 | Meeting lifecycle and optional timed Agenda evolution | DEFERRED / OWNER DECISION — Event/Work |
 
 ### D01 — Standalone Timer and Alarm (Sveglia)
 
@@ -73,8 +77,11 @@ The earlier roadmap explicitly reserved Timer and Alarm while deferring
 their dedicated workflows. Current product Create registry
 [`temporal-create-type-registry.ts`](../apps/web/src/features/temporal-create/ui/temporal-create-type-registry.ts)
 lists only Activity and Event; it does not register Timer or Alarm as
-usable native authoring kinds. This review does not assert that every
-shell renders the same disabled placeholders. Existing Activity Session
+usable native authoring kinds. The actual shared Create UI
+[`temporal-create-core-u2.tsx:851–879`](../apps/web/src/features/temporal-create/ui/temporal-create-core-u2.tsx#L851-L879)
+contains disabled Timer and Sveglia buttons, each labelled Prossimamente.
+This does not establish a backend Timer/Alarm implementation or a global
+shell entry. Leave those controls truthful and disabled. Existing Activity Session
 timers and Schedule-relative Reminder are different concepts and must
 remain functional under their own rules.
 
@@ -125,8 +132,10 @@ Preserve the explicitly excluded extensions: push/email/OS/provider
 delivery; outbox/worker, delivery retry/dedup and receipts; recurrence
 without an accepted Schedule; all-day/floating precision; configurable
 global inheritance. No per-named-Session Reminder is authorized.
-The product-level hierarchy, quiet hours, max repetition and priority
-thresholds are retained in
+The [B14-U3 owner scope](https://github.com/MattiaRubino/dante/blob/c1637908255ded0c7ce76a113de88bb9503c6f73/docs/workstreams/timeline-temporal-operational-b14-u3-handoff-2026-10-01.md)
+also explicitly deferred push/email/desktop notification execution until
+the rest of the product surface was settled. The product-level hierarchy,
+quiet hours, max repetition and priority thresholds are retained in
 [Confirmation and Reminders](product/v1-confirmation-and-reminders.md).
 Review precise eligibility with the current Session/series contracts
 before defining a notification workstream. Delivery identity and effect
@@ -210,6 +219,29 @@ language, generic Rule/Policy/Trigger/Workflow engine, AI-driven truth and
 automatic canonical mutation were excluded. These exclusions are reserved
 design territory, not approval of a universal automation engine.
 
+The 2026-10-05 [Activity Repeat decision](https://github.com/MattiaRubino/dante/blob/c1637908255ded0c7ce76a113de88bb9503c6f73/docs/workstreams/timeline-temporal-operational-activity-repeat-create-2026-10-05.md#what-is-deliberately-not-exposed-here)
+explicitly preserves a separate advanced Routine/DANTE authoring flow,
+not extra choices in ordinary scheduled-Activity Ripeti:
+
+| Retained family | Intended distinction |
+| --- | --- |
+| Quota per period | E.g. three training sessions per week; expectation is not three accepted placements. |
+| Elapsed interval | E.g. every 12 elapsed hours; distinct from civil-clock recurrence across DST. |
+| Cyclic positional | Shift cycles/repeated positional sequences. |
+| Completion-relative | E.g. 30 days from the previous qualifying Actual. |
+| Anchor-stream-relative | E.g. after each qualifying photography Session. |
+| Multiple wall times per civil day | E.g. 08:00 and 20:00 on one Routine policy; not unrelated Activity identities. |
+
+The engine/model has advanced family representation; ordinary
+[calendar recurrence fields](../apps/web/src/features/temporal-create/ui/temporal-create-calendar-recurrence-fields.tsx)
+return null outside calendar-wall-clock, and current
+[series editor](../apps/web/src/features/home/ui/timeline/recurring-series-editor.tsx)
+reads the first wall time and edits a single time. This is a verified
+UI boundary, not a proof that every advanced API is absent. Preserve the
+actual existing advanced kernel and design rather than reimplementing
+it as six independent calendar types. Dedicated Routine authoring was
+explicitly deferred; no scope is approved here.
+
 Resume only for explicit additional product scenarios, with recurrence
 anchor identity, evidence/provenance, invalidation, idempotency, bounded
 execution and owner authority specified. Keep current calendar recurrence,
@@ -232,6 +264,17 @@ Activity is one evaluable interval, and distinguishes unsupported
 placements/unknown basis. The [Activity interval contract](domain/decisions/activity-intervals-and-sessions-v2.md)
 keeps interval occupancy, technical envelope, planned definitions and
 real Session distinct.
+
+The historical [B04-E applicability decision](https://github.com/MattiaRubino/dante/blob/c1637908255ded0c7ce76a113de88bb9503c6f73/docs/workstreams/timeline-temporal-operational-b04-e-closure-2026-09-19.md)
+retains TC-009 minimum contiguous Session duration, TC-010 spacing/recovery
+anchored to prior Occurrence/Session/Actual, and TC-011 relative before/after.
+TC-009/010 required later canonical fact anchors; TC-011 explicitly deferred
+runtime persistence until a bounded reference/relation contract existed for
+the target union and temporal fact. B08/B11/B13 subsequently materialized
+related kernel and assessment capabilities; the old applicability matrix is
+not a current blanket absence assertion. Reconcile exact supported rule/facet
+combinations before reopening them. Never invent a generic related_id/type,
+last_at or opaque relationship root to shortcut anchor authority.
 
 Retain product intent for broader day/week/date-range/program replanning,
 bounded flexibility, compatible split/shorten/merge, fallback and smallest
@@ -297,6 +340,12 @@ records M4/R3 closed, M5 complete contrasting Worlds not started, M6/M7
 blocked by sequence; backend World implementation, real provider/LLM
 execution and canonical World persistence are not authorized by that
 checkpoint. Do not infer completion of Worlds from the current Home rail.
+The current [Worlds route](../apps/web/src/routes/_app.worlds.tsx)
+renders an Outlet only when the World Focus child route matches;
+otherwise it renders AppPlaceholderPage. Thus the top-level Worlds
+management surface must not be represented as operational simply because
+World Focus foundations and Home entry exist. Keep Mondi/Segnali
+management APIs with their owning workstreams.
 
 The product Goal/Program references retain approval, scheduled activation,
 pause/suspension (rather than destructive deletion of future work),
@@ -404,7 +453,11 @@ program/goal progress, workload and adaptive insights need their own
 definitions and authority, time/zone semantics, corrections and
 non-interference tests. Preserve Observation/Evaluation/Outcome
 provenance and unknown/partial distinctions. Technical B15 measurements
-are not personal analytics. Resume with approved metrics and product
+are not personal analytics. In the current
+[SignalStage](../apps/web/src/features/home/ui/central-stage/signal-stage.tsx#L43-L84)
+Focus/Sleep/Spend values and details come from translation keys and
+illustrative visuals; this is not a real personal analytics read model.
+Preserve the distinction when connecting data and management APIs. Resume with approved metrics and product
 use cases; no arbitrary schema or premature data warehouse.
 Sources: [Goal/Program lifecycle](product/v1-goal-and-program-lifecycle.md),
 [Objective contract](domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md),
@@ -427,7 +480,12 @@ failure/retry and provenance. Do not activate those controls on the
 basis of B15.2. Sources: [Adaptive Intelligence](product/v1-adaptive-intelligence-and-future-social.md),
 [Global Search and Command](product/v1-global-search-and-command.md),
 [Temporal Create Q0](frontend/home/temporal-create-q0-contract.md)
-as historical design context.
+as historical design context. The
+[Home structural contract](frontend/home/home-structural-contract.md)
+reserves a future compact representation of Capture/Resolution where
+that rail is hidden. Reuse the same capability; do not make a duplicate
+Timeline rail or declare the product desktop-only because the compact
+composition hides it.
 
 ### D19 — Global Search, command and governed AI temporal authoring
 
@@ -465,6 +523,84 @@ Sources: [November 6–17 handoff](https://github.com/MattiaRubino/dante/blob/40
 [authoring typography ledger](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-map.md),
 [active Inspector presentation](product/temporal/inspector-presentation.md).
 
+### D21 — Today and full-page temporal workspace
+
+**Verified current boundary:** [Today route](../apps/web/src/routes/_app.today.tsx)
+renders AppPlaceholderPage. The active Home Timeline is operational
+within its accepted scope; the Today destination is not the same
+implemented product. Preserve [Today product design](product/v1-today-experience.md):
+daily overview, exact existing details/actions, unresolved state, links to
+Goals/Programs/modules, conflicts and pressure, context-aware proposed
+replanning, day/week/month/year horizons and relevant progress. Contextual
+weather/travel/preparation/recovery are directions to review, not live
+provider or solver capability claims.
+
+The [Temporal Experience Architecture](frontend/home/temporal-experience-architecture.md)
+explicitly separates the Home operational lens from the future full-page
+planning/management lens. It envisages agenda/continuous/month views,
+load/conflict inspection, flexible work, multi-selection, grouping,
+candidate review, timezone controls and history/reconciliation. Long
+horizons need changing information altitude; a year is not 365 miniature
+rich day streams. The two surfaces share temporal identities, intents,
+data sources, recurrence scopes, mutation/proposal lifecycle, conflict and
+Detail ownership; purpose-built renderers may differ. Do not construct
+two canonical temporal engines or a MegaTimeline with dozens of variant
+flags. Final route naming and layout are not decided by that reference.
+
+Resume after the owner determines Today/full-page scope, verifies the
+current shared application contract, and approves layout and capability
+selection. Reuse actual Timeline operations and qualification; do not
+copy fixture or mock data as canonical. No implementation authorized.
+
+### D22 — AppShell Global Create and task entry
+
+Current [Create capability registry](../apps/web/src/app-shell/model/create-capabilities.ts)
+lists event, task and capture as deferred with their respective owners.
+[CreateMenuContent](../apps/web/src/app-shell/ui/create-menu.tsx) renders
+the entries aria-disabled and prevents action; the global topbar mounts
+this menu. This is a verified global-shell boundary, not a claim that
+native Event Create is unavailable in Home. The Timeline has its own
+real Activity/Event authoring capability. Preserve the intended future
+global entry and distinguish a Task owner from Activity/Event/Session;
+no standalone Task authoring semantics are selected here.
+
+The [Home structural contract](frontend/home/home-structural-contract.md)
+explicitly reserved Global Create persistence/entities and backend
+semantics. The [Q0 Create contract](frontend/home/temporal-create-q0-contract.md)
+retains future global Create, keyboard command, deterministic parser,
+voice and governed AI entry points converging on the same typed
+application contract. The global shell must not create parallel
+Activity/Event persistence, duplicate a capture pipeline or silently
+map Task to a different Domain object. Resume when the owner defines
+the global launch/selection/context contract and each capability owner
+is operational. Reuse validated existing Create, preserve draft and
+permission boundaries, and verify navigation/focus/error behavior from
+multiple destinations. D18 and D19 own the capture and AI semantics.
+
+### D23 — Event Agenda evolution and broader meeting lifecycle
+
+Existing Event Agenda/Scaletta remains ordered internal content without
+independent ScheduleRef, EventRef, time slot or Timeline card. B03-E
+explicitly retains a possible future semantic question for internal
+timed segments (e.g. 09:00 Apertura and 10:15 Talk A) if required by a
+later vertical. That is a conditional design alternative, not a
+previously approved implementation or a missing current Agenda field.
+Do not add independent Agenda-part Schedule or Event Session by
+analogy to Activity intervals.
+
+Retain the [Work and Meeting lifecycle product design](product/v1-work-context-and-meeting-lifecycle.md):
+meeting purpose, preparation, links/documents/resources, availability
+and focus protection, during-meeting agenda progress, decisions and
+commitments, follow-up tasks linked to the meeting, recurring series
+context and continuity brief. Recording/transcription and conferencing
+require separate consent/provider/privacy scope (D13/D16/D18).
+The bounded Timeline Event, Agenda, Expected Participation and
+Objective capabilities do not imply this whole Work vertical.
+Resume only with explicit Work/Event owner scope, including the
+semantics of any timed segment, before/during/after linked work,
+historical identity and visibility. Source:
+[B03-E closure and explicit exclusions](https://github.com/MattiaRubino/dante/blob/c1637908255ded0c7ce76a113de88bb9503c6f73/docs/workstreams/timeline-temporal-operational-b03-e-closure-2026-09-18.md).
+
 ### Reconciliation of historical open items (not a second deferred list)
 
 The following checkpoints must not be mechanically copied into future
@@ -478,17 +614,18 @@ acceptance:
 | Event Move unavailable; only Copia in Bozze | Later contract explicitly supports standalone Activity/Event atomic Move. Keep existing tests and B15.5 proof, do not request duplicate feature. |
 | Da verificare rows read-only / internal-only manual resolution deferred | Superseded by current Da registrare and shared recording editor, explicit Non svolta and current lifecycle. Keep B15.5 proof. |
 | Unica/Suddivisa disabled and multi-placement unimplemented | Replaced by current multi-interval authoring; technical envelope not occupancy. Remaining multi-interval solver limitation is D08, not reintroduction of Suddivisa. |
-| Metadata-only following-series edit, Life Area/planned-name source parity open | Structural preview/accept now exists in current `recurring_series_edit.py`, including template/interval/capture/Area/agenda/reminder validation. Historical October metadata-only restriction is not a current global description. Do not infer complete per-field transport/participation parity or real-stack PASS from that file; verify remaining applicable field-level gaps and accepted constraints before closure. |
+| Metadata-only following-series edit, Life Area/planned-name source parity open | Structural preview/accept now exists in current `recurring_series_edit.py`, including template/interval/capture/Area/agenda/reminder validation. Historical October metadata-only restriction is not a current global description. Current Event series editor also exposes expected_participants and the backend validates the structure and referent availability; old following-series participation OPEN note is not a current UI/API absence. Actual projected membership/protected exceptions and complete per-field real-stack proof still require the appropriate B15 owners. |
 | October historical archive/retraction/past-authoring proposal | Retain as historical design alternatives only. Current Session/Objective/series/delete contracts control; confirmed hard deletion (including active attempts where accepted) cannot be replaced by an archive-only policy without explicit new owner decision. |
-| Independent Schedule for Event Agenda part | Earlier B03 expressly did not authorize it; no positive requirement recovered. Preserve non-goal, not a newly invented feature. |
+| Independent Schedule for Event Agenda part | B03-E preserves a possible future timed-segment design if required, expressly not authorized at that checkpoint. Retain the conditional design in D23, not a current deficiency or mandatory feature. |
 | Full Chromium inventory and post-repair local gates deferred | Qualification work B15.5, not optional product backlog. Use actual collection and same-candidate proof, not old historical counts. |
 | Shared virtual clock for deep multi-month/DST proof and multi-persona program | Test engineering follow-up, not a product feature. Reconcile with current journey matrix and real-stack suite in B15.5; don't assert absence from old handoff. |
 | B15.1 A01–A30 and 102 research candidate IDs | Separate audit/evidence owners for B15.3–B15.5; do not dilute supported-behavior repairs into optional feature work. |
 
 ### B15.2 recovery status and next pass
 
-This first pass reconciles the original seven macro areas against the
-current source snapshot and selected historical records across B02–B14,
+The first two passes reconcile the original seven macro areas into 23
+resumable topics against current source and selected historical records
+across B02–B14,
 current product/domain/frontend/architecture owners, source files for
 Create, Capture, Session Panel, Plan, Draft and series edits. It is not
 a line-by-line census of all 1,017 Markdown documents, all commit
@@ -497,10 +634,12 @@ conversation-recovered, not a new accepted source contract. No runtime
 tests, schema changes or product decisions were made.
 
 Before closing B15.2:
-- Finish targeted historical/disabled-control scan and per-field
-  Activity/Event/series/participation/recurrence/Reminder ownership
-  reconciliation; revisit unresolved late UI discussions using current
-  owners and evidence, not stale snapshots.
+- The source review now includes actual Timer/Sveglia buttons, AppShell
+  Global Create, Today/Worlds routes, Capture, SignalStage, advanced
+  Routine authoring exclusions and following-series participation inputs.
+  Finish the remaining targeted historical and per-field ownership scan,
+  especially materialization/readback and accepted UI parity, using
+  current owners rather than stale snapshots.
 - Check every remaining future requirement or unique rationale found in
   temporary workstream records is represented in the durable roadmap
   or linked owning reference. Classify superseded/rejected items and

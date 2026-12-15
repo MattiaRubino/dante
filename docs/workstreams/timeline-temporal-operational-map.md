@@ -1,3 +1,26 @@
+## 2026-12-15 — B15.2 recovery pass 2: concrete deferred UI and advanced Routine design
+
+Reviewed source at `c1637908255ded0c7ce76a113de88bb9503c6f73` (documentation-only successor to
+`40c818c3`). Added D21 Today/full-page temporal workspace, D22
+AppShell Global Create/Task entry, D23 Work/Meeting lifecycle and
+conditional future timed Agenda design to [the permanent list](../ROADMAP.md#deferred-work).
+Verified actual disabled Timer/Sveglia Prossimamente tiles,
+Global Create event/task/capture deferred registry, Today placeholder,
+Worlds root placeholder outside World Focus child, SignalStage
+illustrative translation-based metrics, Capture controls and compact
+Home rail design. Recovered October quota/period, elapsed, cyclic,
+completion-relative, anchor-stream and multiple wall-time advanced
+Routine authoring decisions; ordinary calendar Create/series remains
+bounded. Retained B04-E TC-009/010/011 anchor/reference design without
+asserting old runtime gaps remain universally absent. Rechecked
+current series editor expected_participants and backend validation:
+the historical following-series participation gap cannot be listed
+as wholly unimplemented; end-to-end projection/protected membership
+proof remains separate. Updated permanent source links and current
+dispositions; 23 topics, no new product approval. B15.2 remains in
+progress pending final historic and per-field reconciliation. No
+application/test/migration changes or new execution evidence.
+
 ## 2026-12-15 — B15.2 permanent deferred-work recovery, pass 1
 
 Source `40c818c3625a3edc97b8090aff01a23d364ae611`. Recovered the original seven roadmap

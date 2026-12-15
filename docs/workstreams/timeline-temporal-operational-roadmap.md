@@ -119,7 +119,7 @@ rationale and unresolved product decisions. Keep the durable single
 backlog in `docs/ROADMAP.md`, with source links and resume conditions;
 separate already delivered work and current proof/repair obligations.
 No new feature, broad fix, optimization or security implementation is
-started here. The first recovery pass records D01–D20; further coverage
+started here. The first two recovery passes record D01–D23; further coverage
 and owner-field reconciliation are open. B15.3–B15.6 retain the approved
 sequence and scope.
 

@@ -18,9 +18,12 @@ Current: **B15.2 recover, verify, document and preserve deferred work**, using
 [the single deferred list](../ROADMAP.md#deferred-work),
 [the B15 plan](timeline-temporal-operational-roadmap.md#b152--reconcile-deferred-work)
 and [the audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
-The first pass expanded the original seven macro areas into D01–D20
-in the durable general roadmap, with concrete retained design, existing
-foundations, limits, source links and resume criteria. Continue the
+The first two passes expanded the seven macro areas into D01–D23
+in the durable general roadmap, with retained design, existing
+foundations, limits, source links and resume criteria. Pass 2 verified
+actual disabled Timer/Sveglia, Capture, Global Create and Today/Worlds
+boundaries, advanced Routine families and following-series participant
+input. The remaining coverage/field-level reconciliation is explicit. Continue the
 remaining historical/disabled-control scan and per-field reconciliation
 listed there. Keep supported-behavior corrections separate for subsequent
 B15 phases; B15.2 is not the implementation wave. Do not reopen already
