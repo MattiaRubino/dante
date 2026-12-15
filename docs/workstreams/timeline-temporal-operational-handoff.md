@@ -1,4 +1,4 @@
-## Resume here — B15.2 next; B15.1 closed, 2026-12-15
+## Resume here — B15.2 recovery in progress; B15.1 closed, 2026-12-15
 
 Read actual tip of `feature/timeline-temporal-operational`, AGENTS and
 current plan before any write. B15.0 closed with sampling limits;
@@ -14,13 +14,17 @@ Web typecheck, architecture (1,387 modules / 4,138 dependencies) and
 with reference proof; all underlying tests and 27 gate groups retained.
 These are different source anchors, not one full release gate.
 
-Next: **B15.2 reconcile deferred work and triage required fixes**, using
+Current: **B15.2 recover, verify, document and preserve deferred work**, using
 [the single deferred list](../ROADMAP.md#deferred-work),
 [the B15 plan](timeline-temporal-operational-roadmap.md#b152--reconcile-deferred-work)
 and [the audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
-Review existing disabled controls and prior accepted decisions; identify
-required supported-behavior corrections, owner decisions and future
-features separately. Keep mounted Auth owner change, unknown-commit
+The first pass expanded the original seven macro areas into D01–D20
+in the durable general roadmap, with concrete retained design, existing
+foundations, limits, source links and resume criteria. Continue the
+remaining historical/disabled-control scan and per-field reconciliation
+listed there. Keep supported-behavior corrections separate for subsequent
+B15 phases; B15.2 is not the implementation wave. Do not reopen already
+implemented capabilities from historical OPEN notes. Keep mounted Auth owner change, unknown-commit
 series acceptance, shared UI coordination, and gate case-identity proof
 explicit. Do not implement broad fixes or reopen features merely because
 they are listed in research. B15.3 matched performance measurement and

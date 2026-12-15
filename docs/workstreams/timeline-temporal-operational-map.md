@@ -1,3 +1,26 @@
+## 2026-12-15 — B15.2 permanent deferred-work recovery, pass 1
+
+Source `40c818c3625a3edc97b8090aff01a23d364ae611`. Recovered the original seven roadmap
+areas and expanded them to 20 durable topics (D01–D20) in
+[the single deferred list](../ROADMAP.md#deferred-work). Read selected
+historic B02–B14 scopes/closures, current product/domain/frontend and
+architecture contracts, and relevant source. Retained concrete details
+and resume criteria for Timer/Alarm, configurable Session lead,
+Reminder delivery and confirmation review, Sub-Activity authoring,
+unplaced planning, advanced recurrence/automation, multi-interval
+solver, Plan/Session split-merge lineage, Draft fidelity, Worlds/Goals,
+grouped views, providers, offline, mobile, collaboration, analytics,
+Capture, Search/AI and design discussions. Current source confirms
+five-minute lead, Activity/Event-only Create registry, excluded
+Sub-Activity Create and non-operational Quick Capture. Historical
+read-only queue, Event copy-only and disabled Suddivisa statements
+are superseded by later contracts; metadata-only series restriction is
+not a current blanket description. Per-field parity and remaining
+historic source scan are open. Do not treat proof gaps or prior
+rejected alternatives as new product features. No product behavior,
+test, migration, source or main change. B15.2 remains in progress.
+The durable roadmap, not a temporary handoff, owns the recovered work.
+
 ## 2026-12-15 — B15.1 bounded audit closure
 
 Owner WSL verified the cleanup candidate `2cb793fb630a2a3b89eb49bf074f8a8ba3d3a70b`:

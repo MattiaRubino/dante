@@ -4,7 +4,7 @@
 
 **Decision of 2026-12-15.** The owner approved B15.0–B15.6 on
 `feature/timeline-temporal-operational`. New Timeline features are paused.
-**B15.0 closed with documented sampling limits. B15.1 bounded audit and cleanup closed; B15.2 is next.**
+**B15.0 closed with documented sampling limits. B15.1 bounded audit and cleanup closed; B15.2 recovery in progress.**
 The [baseline and audit findings](workstreams/timeline-temporal-operational-map.md)
 record the two owner baseline runs and the read/write path review. The [B15 audit register](workstreams/timeline-temporal-operational-b15-audit-register.md) tracks confirmed findings, remaining investigations and their target phases; the engineering research is supporting evidence, not approval of every technique.
 Final qualification and integration remain pending. [Project status](PROJECT-STATUS.md)
@@ -20,19 +20,499 @@ as findings emerge. Keep decisions in this roadmap and evidence in the
 
 ## Deferred work
 
-B15.2 will reconcile this list against implementation and earlier decisions, using the [B15.1 final disposition](workstreams/timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases). No feature is automatically approved for implementation by this list.
-For each item retain the reason, dependencies and condition for resuming it.
-Track confirmed defects in supported flows separately for B15 triage.
+**Current/evolving backlog — B15.2 recovery pass 1, 2026-12-15.**
+Source snapshot: `40c818c3625a3edc97b8090aff01a23d364ae611`. This is the single durable roadmap owner
+for deferred work, not a branch handoff and not an implementation approval.
+Keep this section when the Timeline branch is integrated. Preserve the
+detailed design in its owning Product/Domain/Architecture documents;
+historical links below are pinned so the eventual handoff compaction
+cannot destroy the recovery path. B15.2 remains in progress.
 
-| Item | Why deferred and when to revisit |
+The seven original macro areas are expanded into independently resumable
+topics. Distinguish:
+- **DEFERRED**: future capability intentionally outside the current vertical.
+- **PARTIAL / RESERVED**: bounded foundations or presentation exist, but
+  the broader capability is not authorized or proven.
+- **OWNER DECISION**: retained discussion or alternative, not a selected
+  product requirement. Do not silently decide it.
+- **BOUNDARY / FOLLOW-UP**: deliberate current limitation to preserve;
+  revisit only if a later scope requires it.
+
+An old OPEN note does not prove a feature is still absent. A supported
+behavior defect, missing qualification or security risk belongs to the
+[B15 audit disposition](workstreams/timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases),
+not to optional future functionality. New ideas from engineering research
+are not automatically backlog requirements.
+
+| ID | Topic | Disposition / next owner |
+| --- | --- | --- |
+| D01 | Standalone Timer and Alarm (Sveglia) | DEFERRED — dedicated time tools |
+| D02 | Configurable imminent-Session lead and notification behavior | DEFERRED / OWNER DECISION — Session attention policy |
+| D03 | Reminder delivery, precision and inheritance | PARTIAL — notification/reminder vertical |
+| D04 | Confirmation policy and grouped review cadence | PARTIAL / OWNER DECISION — Outcome/Confirmation |
+| D05 | True Sub-Activity authoring and decomposition | PARTIAL — Activity/work structure |
+| D06 | Canonical unplaced/postponed work and flexible placement | BOUNDARY / FOLLOW-UP — Planning |
+| D07 | Advanced recurrence and conditional automation | PARTIAL — Recurrence/Condition |
+| D08 | Multi-interval conflict diagnosis and broader replanning | PARTIAL — Plan/Solver |
+| D09 | Planned execution structure and split/merge lineage | PARTIAL — Plan/Session |
+| D10 | Draft/Duplicate fidelity and legacy forms | BOUNDARY / FOLLOW-UP — Draft Vault |
+| D11 | Worlds, goals, programs and calendar links | DEFERRED — World/Goal workstreams |
+| D12 | Grouped calendar views and saved focus presets | PARTIAL / OWNER DECISION — calendar organization |
+| D13 | External calendar providers | DEFERRED — integration hub |
+| D14 | Advanced offline and multi-device synchronization | DEFERRED — synchronization |
+| D15 | Native/mobile product | PARTIAL — mobile |
+| D16 | Cross-account collaboration and shared editing | DEFERRED — collaboration/authorization |
+| D17 | Analytics, statistics and signals | DEFERRED — intelligence/read models |
+| D18 | Quick capture, attachments and voice | PARTIAL — capture |
+| D19 | Global Search, command and governed AI authoring | PARTIAL — Search/AI |
+| D20 | Global typography preference, Objective Unit wrapping and remaining visual decisions | OWNER DECISION — product/design system |
+
+### D01 — Standalone Timer and Alarm (Sveglia)
+
+The earlier roadmap explicitly reserved Timer and Alarm while deferring
+their dedicated workflows. Current product Create registry
+[`temporal-create-type-registry.ts`](../apps/web/src/features/temporal-create/ui/temporal-create-type-registry.ts)
+lists only Activity and Event; it does not register Timer or Alarm as
+usable native authoring kinds. This review does not assert that every
+shell renders the same disabled placeholders. Existing Activity Session
+timers and Schedule-relative Reminder are different concepts and must
+remain functional under their own rules.
+
+Resume only after the owner defines the standalone tools' identity,
+lifecycle, duration or wall-clock meaning, persistence, dismissal,
+repeat/notification behavior, and foreground/background/device rules.
+These are questions to settle, not preapproved specifications. Do not
+create fake Activities/Sessions or pretend a disabled entry executes.
+Source: [pre-B15.2 deferred list](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/ROADMAP.md#deferred-work)
+and [current Session contract](domain/decisions/activity-session-operational-lifecycle-v2.md).
+
+### D02 — Imminent Session attention and configurable lead
+
+Existing Session Panel has an approved five-minute availability preview:
+`PREVIEW_LEAD = timedelta(minutes=5)` in
+[`session_panel_api.py`](../apps/backend/src/dante/modules/temporal/session_panel_api.py).
+The current [Session contract](domain/decisions/activity-session-operational-lifecycle-v2.md#reminder)
+explicitly says configurable lead is future policy, not a Reminder
+attached to a named Session. Main Play makes configured named rows
+available immediately even outside the preview; Pause/Resume/Stop rules,
+independent internal-only Sessions, real attempt history, and accepted
+intervals must stay distinct. Do not revive the obsolete timed internal
+Session model.
+
+Retain the October owner discussion about an imminent-Session popup,
+groups by Activity, Play/Pausa/Stop and eventual configurable five-minute
+lead. Automatic opening, placement, notification/dismissal behavior and
+what happens after expiry were discussed, not established here as new
+accepted UI. Recheck the latest product preference when reopening.
+Current Panel grouping and manual recording already exist; do not
+reimplement them as future features. The October discussion is recovered
+from conversation context, not an independently verified Git decision.
+Resume with a scoped attention-policy decision, then test early starts,
+plan moves, expiry, pause and recorded/non-performed states without
+implicit execution or Schedule mutation.
+
+### D03 — Reminder delivery, precision and inheritance
+
+B11 delivered bounded personal Schedule-relative Reminder configuration:
+stable owner/Schedule identity, versioned enable/disable, lead minutes,
+current accepted Schedule basis and derived pending/due/unavailable state.
+Create/Edit `Ricorda` retains its existing applicability. Configuration
+does not prove a delivered notification. B11's recorded automated and
+owner-reported real-app closure stays historical evidence, not proof on
+the final B15 candidate.
+
+Preserve the explicitly excluded extensions: push/email/OS/provider
+delivery; outbox/worker, delivery retry/dedup and receipts; recurrence
+without an accepted Schedule; all-day/floating precision; configurable
+global inheritance. No per-named-Session Reminder is authorized.
+The product-level hierarchy, quiet hours, max repetition and priority
+thresholds are retained in
+[Confirmation and Reminders](product/v1-confirmation-and-reminders.md).
+Review precise eligibility with the current Session/series contracts
+before defining a notification workstream. Delivery identity and effect
+reconciliation must be explicit, not inferred from due time.
+Sources: [B11-C scope](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b11-c-scope-2026-09-27.md)
+and [B11 closure](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b11-closure-2026-09-28.md).
+
+### D04 — Confirmation policy and review cadence
+
+Product reference retains global → category/module → Routine/program →
+individual-item configuration, immediate/later/daily/weekly or cycle
+review, review only if future planning is affected, silent unconfirmed
+state, explicitly selected automatic outcomes and provisional inference
+from trusted data. Proposed defaults and examples are not universally
+approved auto-completion rules. Existing B10, manual Objective results
+and Session review are bounded canonical capabilities, not this generic
+attention/confirmation system. The current [Context Rail](frontend/home/timeline-context-rail.md)
+already provides Cronologia, Da registrare and Obiettivi with direct
+recording/editor actions; the old read-only Da verificare limitation is
+superseded. Do not reintroduce it.
+
+Resume after product policy and precedence review. Group unresolved
+items without creating fake facts or duplicate reminders; preserve the
+source, actor, explicit confirmation and correction history. Passing time
+does not create Session/Actual/Outcome or Non svolta. Preserve
+[the current operational Session lifecycle](domain/decisions/activity-session-operational-lifecycle-v2.md)
+and [Objective authority](domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md).
+Source: [Confirmation and Reminders](product/v1-confirmation-and-reminders.md).
+
+### D05 — True Sub-Activity authoring
+
+The bounded Domain design treats a Sub-Activity as a real Activity in a
+typed direct-parent relation, one direct parent and one level of
+decomposition. Plan Step is not Activity; a named execution Session is
+not Sub-Activity. Child planning must respect parent containment.
+Parent/child reality and completion policies are explicitly typed;
+no accidental inheritance or automatic creation of facts.
+
+The canonical kernel exists, but
+[`temporal-create-advanced-activity-structure.tsx`](../apps/web/src/features/temporal-create/ui/temporal-create-advanced-activity-structure.tsx)
+explicitly excludes Sub-Activity authoring in Create during product
+consolidation. The current named Session and multi-interval models are
+not a substitute. Retain the existing safeguards against lossy duplicate
+or Move of child-Activity graphs. Resume after an explicit authoring,
+edit, inheritance, rendering, historical and deletion review; arbitrary
+recursive work trees require a separate semantic decision.
+Source: [bounded Sub-Activity/Session design](domain/decisions/activity-subactivity-session-bounded-v1.md),
+with newer [Session lifecycle](domain/decisions/activity-session-operational-lifecycle-v2.md)
+controlling actual runtime behavior.
+
+### D06 — Canonical unplaced/postponed work and flexible placement
+
+The October owner decision replaced new `Da collocare` authoring with
+inert Bozze. Existing canonical unplaced/postponed Activity/Event records
+are not drafts and must never be silently converted/deleted. The
+[`timeline-planning-tray.tsx`](../apps/web/src/features/home/ui/timeline/timeline-planning-tray.tsx)
+and backend Planning Tray remain separate capabilities; the October ledger
+records the `Elementi già creati` handoff. Verify actual active access and
+owner-local legacy data before changing that workflow. A migration or
+conversion is not authorized by this backlog.
+
+B04-F delivered a bounded open/window/deadline authoring path and left
+preferred-window fail-closed at that checkpoint. The current draft model
+still names preferred-window; this is not evidence that the broader
+authoring/solver path is active. Preserve the product distinction among
+hard window, deadline, preferred window and Movement Policy. Reopen
+flexible planning only with accepted UI/Domain scope and canonical
+readback; do not treat an unavailable preferred-window as implemented
+or a stale historical control as a current requirement.
+Sources: [Draft Vault limitations](domain/concepts/draft-vault.md#9-explicit-limitations-and-follow-ups),
+[Scheduling Flexibility](product/v1-scheduling-flexibility.md),
+[B04-F closure](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b04-f-closure-2026-09-20.md).
+
+### D07 — Recurrence and conditional automation beyond the bounded families
+
+Completion-relative and anchor-stream-relative recurrence were deferred
+by B06, then activated by B11-A; do not list them as wholly unimplemented.
+B11-B activated a bounded `actual_realization` Condition with pinned
+evidence. Generic trigger/state/threshold automation, arbitrary expression
+language, generic Rule/Policy/Trigger/Workflow engine, AI-driven truth and
+automatic canonical mutation were excluded. These exclusions are reserved
+design territory, not approval of a universal automation engine.
+
+Resume only for explicit additional product scenarios, with recurrence
+anchor identity, evidence/provenance, invalidation, idempotency, bounded
+execution and owner authority specified. Keep current calendar recurrence,
+730 allowance, DST, protected exceptions and factual history as governed by
+current contracts. Do not alter them for an automation proposal.
+Sources: [B11-A scope](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b11-a-scope-2026-09-26.md),
+[B11-B scope](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b11-b-scope-2026-09-27.md),
+[B11 closure](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b11-closure-2026-09-28.md).
+
+### D08 — Multi-interval planning, broader solver and replanning
+
+B12's qualified closure delivered diagnosis, bounded alternatives and
+one explicitly reviewed move through B04 admission. It did not establish
+global capacity/availability, automatic multi-item moves or AI scheduling
+authority. Its historical automated/real-app proof has stated limitations.
+The current [Plan conflict implementation](../apps/backend/src/dante/modules/temporal/plan_conflict.py)
+bounds diagnosis to 20 Steps and 40 active Dependencies, reports
+`multiple_current_placements` rather than pretending a multi-interval
+Activity is one evaluable interval, and distinguishes unsupported
+placements/unknown basis. The [Activity interval contract](domain/decisions/activity-intervals-and-sessions-v2.md)
+keeps interval occupancy, technical envelope, planned definitions and
+real Session distinct.
+
+Retain product intent for broader day/week/date-range/program replanning,
+bounded flexibility, compatible split/shorten/merge, fallback and smallest
+useful scope. Do not treat proposals as accepted Schedule or relax hard
+constraints. Resume after multi-interval/all-day/availability and
+dependency representation is reviewed, with explicit proposal, expected
+state, human acceptance and exact affected-source proof. The research
+solver fast path is an optional engineering candidate, not a reason to
+expand product scope. Sources: [B12 closure](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b12-closure-2026-09-30.md),
+[Scheduling Flexibility](product/v1-scheduling-flexibility.md),
+[solver boundary](architecture/search-observability-calendar-solver-boundaries.md).
+
+### D09 — Work structure, execution constraints and historical split/merge
+
+B13 delivered Plan/Step, linked Activity, qualified Dependency, execution
+policy and read-only planned-slice assessment; the historical B13 closure
+must not be mistaken for automatic scheduling. The scope explicitly
+excluded Session split/merge correction and historical lineage,
+automatic merge of planned slices/accepted Schedules, additional
+Dependency qualifiers/derived global blocked state, and unbounded
+cross-Plan inheritance. A hard planning constraint is not authority to
+delete or block truthful actual recording. Plan Step ordering is not a
+Dependency and neither constitutes a Sub-Activity.
+
+Resume with a specific Plan/Program or Session-correction need, accepted
+identity/lineage semantics and evidence-preserving rules. Keep rejected
+generic work graph/root abstractions as non-goals, not implementation tasks.
+Sources: [B13-C scope](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b13-c-scope-2026-09-29.md),
+[B13 closure](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-b13-d-closure-2026-09-29.md),
+[Plan](domain/concepts/plan.md).
+
+### D10 — Draft and Duplicate fidelity / legacy time forms
+
+Current Bozze is inert, owner scoped, capped at 100 total, with explicit
+CAS and atomic standalone Activity/Event Move; no future Session, accepted
+identity, reminder delivery or recorded facts in a draft. The later
+[Draft Vault contract](domain/concepts/draft-vault.md) supersedes October
+Event copy-only limitation. Current Event Inspector imports the Move
+confirmation, and the visibility helper explicitly handles standalone
+Activity and Event; therefore Event Move is not an unimplemented feature
+to add to this backlog. Final evidence remains B15.5.
+
+The current [Activity duplicate converter](../apps/web/src/features/temporal-create/application/activity-duplicate-seed.ts)
+explicitly sets `timeEnabled: false` for named planned definitions; the
+current Session authority treats those definitions as untimed. This is
+not a request to restore legacy timed Sessions. Legacy absolute/mixed-zone
+and other unrepresentable forms may fail closed. Preserve explicit
+limitations and the original source; reopen only for a real, accepted
+compatibility requirement with a faithful representation. Do not silently
+drop data, copy factual history, move a series or convert native Planning
+Tray records. Capacity increase is not approved; if later authorized,
+measure pagination/virtualization need first.
+Sources: [Draft Vault §9](domain/concepts/draft-vault.md#9-explicit-limitations-and-follow-ups)
+and [Duplicate](domain/concepts/temporal-duplicate.md).
+
+### D11 — Worlds, goals, programs and calendar connection
+
+Preserve the distinction between a World as the user/DANTE contextual
+coordinate system and canonical Domain truth. Timeline Objective
+definitions and observations are already separate from broad Goal,
+Program and World lifecycle. The [World Focus current checkpoint](frontend/home/world-focus-current-checkpoint.md)
+records M4/R3 closed, M5 complete contrasting Worlds not started, M6/M7
+blocked by sequence; backend World implementation, real provider/LLM
+execution and canonical World persistence are not authorized by that
+checkpoint. Do not infer completion of Worlds from the current Home rail.
+
+The product Goal/Program references retain approval, scheduled activation,
+pause/suspension (rather than destructive deletion of future work),
+revisions, closure, future-item disposition, history and adaptation.
+Resume after Timeline integration at the owning workstream's actual
+checkpoint and owner-approved sequence, with the mapping between
+intentions, goals/programs, generated work and calendar objectives
+explicitly reviewed. Preserve measured/observed facts and independent
+Session/Actual semantics.
+Sources: [Goal and Program creation](product/v1-goal-and-program-creation.md),
+[Goal and Program lifecycle](product/v1-goal-and-program-lifecycle.md),
+[World Focus contract and checkpoint](frontend/home/world-focus-current-checkpoint.md).
+
+### D12 — Grouped views, focus combinations and saved presets
+
+The product design distinguishes a primary Life Area/context, additional
+tags and links, sharing and provider calendar identity. Retain unified
+chronological view, grouping by area, temporary combinations, visibility
+and ordering preferences, and the later saved-focus-preset idea.
+Presentation alternatives (sections, lanes, columns or compact summaries)
+are not a fixed selected layout. Grouping must not hide material conflicts,
+invent placements or fragment the global scheduling basis. Shared-item
+filtering depends on D16. Current Life Area/Tag/filter functionality is
+not declared missing; review its actual coverage before adding anything.
+Source: [Calendar Contexts and Grouped Views](product/v1-calendar-contexts-and-grouped-views.md).
+Resume when a concrete calendar-view or World Focus requirement and
+desktop/mobile design are approved.
+
+### D13 — External calendar providers
+
+The explicit 2026-09-23 scope decision moved Google Calendar, Outlook,
+provider import/export/sync and conflict resolution out of the Timeline
+vertical. Preserve the Integration Hub modes: import, synchronized/mirrored
+state, live federated read, retrieval/projection and governed action.
+Provider identity/revision/ACK != native identity/current state/commit.
+Keep mapped provenance, owner consent and access, recurrence exceptions,
+date-only and civil time semantics, cursor/ETag/reset reconciliation,
+deletion/cancellation/inaccessible distinction. OAuth/token/webhook and
+delivery are separate operational/security concerns. Do not claim a live
+provider or select infrastructure here.
+
+Resume in the provider workstream with explicit scopes, mapping, conflict
+policy, revocation and partial/unknown outcome proof. Sources:
+[Integration Hub](architecture/integration-hub-boundaries.md),
+[Calendar/Solver boundary](architecture/search-observability-calendar-solver-boundaries.md),
+[post-B06 scope decision](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md#9-removed-from-this-vertical).
+
+### D14 — Advanced offline and multi-device synchronization
+
+No offline-first database or advanced multi-device reconciliation was
+activated by the bounded Timeline workstream. Existing retry/idempotency,
+CAS and authenticated native persistence remain the foundation, not
+evidence of offline correctness. Future scope must specify authority,
+snapshot/delta consistency, conflict handling, stale edits, tombstones,
+replay and device/account/revocation lifecycle. Do not treat local replicas
+or cache as a second canonical truth. Research v0.7 contains candidate
+sync architectures, ordering counterexamples and recovery tests; those
+are supporting evidence, not adopted infrastructure.
+Resume only with approved offline/read/write capability and explicit
+convergence and access tests. Sources: [post-B06 scope decision](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md),
+[engineering research](architecture/engineering-research/README.md).
+
+### D15 — Native/mobile
+
+Mobile has repository foundations; the former native/mobile vertical
+remains outside the current Timeline qualification. Neither responsive Web
+nor component tests establish a native product. Retain existing
+shared architecture and cross-platform design; review the mobile owning
+checkpoint, navigation, platform lifecycle, device access, accessibility,
+local time/DST and notifications before defining a native Timeline.
+No stack replacement, new library or mobile scope authorized by this
+record. Research v0.7 contains mobile-specific performance ideas and
+device qualification limitations.
+Source: [post-B06 scope decision](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md).
+Resume as its own product/platform workstream.
+
+### D16 — Collaboration, participants, shared facts and private views
+
+Existing Person/referent and Expected Participation (required/optional)
+are not invitations, invitation acceptance, attendance, account linkage
+or shared-calendar access. Future coordination may link referents to
+accounts, invite, coordinate availability, share governed facts,
+coordinate responsibilities, private groups and eventually opt-in
+discovery. Chat/shared editing and cross-account collaboration remain
+out of this vertical. Individual calendars, notes and reminders may
+remain personal even when canonical event facts are shared; do not
+expose another person's Timeline, private Life Areas, health, detailed
+availability or unrelated planning to calculate coordination.
+
+Resume after explicit authorization, consent, membership, visibility,
+revocation and conflict/ownership contract. Product social ideas are V2
+directions, not approved implementation scope. Sources:
+[Adaptive intelligence and future social](product/v1-adaptive-intelligence-and-future-social.md#future-social-and-coordination-direction--v2),
+[Calendar contexts](product/v1-calendar-contexts-and-grouped-views.md),
+[post-B06 scope decision](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md).
+
+### D17 — Analytics, statistics, signals and progress
+
+General analytics, statistics and signals were explicitly removed from
+the active Timeline vertical except narrowly derived operational values.
+Current Session factual duration, manual Objective results, six derived
+Session measures and Timeline observability must not be relabelled as
+unimplemented analytics. General read models, historical aggregations,
+program/goal progress, workload and adaptive insights need their own
+definitions and authority, time/zone semantics, corrections and
+non-interference tests. Preserve Observation/Evaluation/Outcome
+provenance and unknown/partial distinctions. Technical B15 measurements
+are not personal analytics. Resume with approved metrics and product
+use cases; no arbitrary schema or premature data warehouse.
+Sources: [Goal/Program lifecycle](product/v1-goal-and-program-lifecycle.md),
+[Objective contract](domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md),
+[post-B06 scope decision](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md).
+
+### D18 — Quick Capture, attachments, voice and full register
+
+The current [Quick Capture component](../apps/web/src/features/home/ui/timeline/timeline-quick-capture.tsx)
+has a read-only textarea, disabled attach/voice/send and full-register
+actions, and two illustrative history rows. This is a concrete
+non-operational presentation boundary, not persisted personal history
+or a real capture endpoint. Retain its intended role: low-friction
+capture of an idea/input, followed by governed classification and
+authoring as applicable. Preserve Product's text/voice/image/email
+capture directions without approving a provider, attachment handling
+scheme or automatic canonical mutation. A real capture workstream
+must specify raw input versus accepted Activity/Event, storage,
+permissions, privacy, retention, attachments, transcription,
+failure/retry and provenance. Do not activate those controls on the
+basis of B15.2. Sources: [Adaptive Intelligence](product/v1-adaptive-intelligence-and-future-social.md),
+[Global Search and Command](product/v1-global-search-and-command.md),
+[Temporal Create Q0](frontend/home/temporal-create-q0-contract.md)
+as historical design context.
+
+### D19 — Global Search, command and governed AI temporal authoring
+
+Existing Search/AI foundations are separate from implementing all
+product search/command directions in Timeline. Retain cross-domain
+keyword/structured search, navigation to canonical objects, governed
+commands, preview/validation/provenance/Undo, future semantic search,
+decision/history/analytics queries, attachments and connected-source
+search, richer multi-object simulations and saved-search suggestions.
+Natural language, voice or AI drafts must converge on the same
+authoritative application boundary as manual Create; no provider/model
+output is a write entitlement. Maintain owner/visibility/consent,
+retrieval scope and data minimization. Reopen through the existing
+Search/AI workstreams and their current implementation baseline, not a
+new parallel architecture or a blanket approval of research techniques.
+Sources: [Global Search and Command](product/v1-global-search-and-command.md),
+[Search/Calendar/Solver boundaries](architecture/search-observability-calendar-solver-boundaries.md),
+[AI/Search boundary amendment](architecture/dante-ai-search-intelligence-boundary-amendment-2026-09.md).
+
+### D20 — Typography preference and remaining design discussions
+
+November owner discussions explicitly deferred global text size and
+Objective Unit wrapping until the clock/editor corrections were visually
+accepted. The 2026-11-17 ledger records shared authoring CSS properties
+so a later preference can change the scale without per-component edits;
+later parity work changed the default appearance. Do not treat the
+older font sizes as current. Keep the Objective Unit wrapping and any
+remaining component color/marker harmonization as a product/design
+review, not unilaterally selected dimensions or palette changes. Existing
+approved layout and actual browser checks remain B15 obligations;
+genuine regressions go to the B15 audit, not this optional preference.
+Resume once the owner defines scope and accepts a concrete responsive,
+localized and accessible visual design.
+Sources: [November 6–17 handoff](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-handoff.md),
+[authoring typography ledger](https://github.com/MattiaRubino/dante/blob/40c818c3625a3edc97b8090aff01a23d364ae611/docs/workstreams/timeline-temporal-operational-map.md),
+[active Inspector presentation](product/temporal/inspector-presentation.md).
+
+### Reconciliation of historical open items (not a second deferred list)
+
+The following checkpoints must not be mechanically copied into future
+work. This table records the first B15.2 reconciliation, not new release
+acceptance:
+
+| Historical statement | Current disposition / owner |
 | --- | --- |
-| Standalone Timer and Alarm (Sveglia) | Create reserves both entries. Keep them disabled until their dedicated workflows are defined. Existing Session timing and reminders retain their own rules. |
-| Additional reminder capabilities | Check which requests remain open in B15.2. Separate future extensions from defects in existing reminder behavior. |
-| Worlds and calendar objectives | Revisit how intentions map to calendar work when the Worlds workflow is defined. Preserve current recording and measurement rules. |
-| External calendar providers | Plan Google Calendar, Outlook and synchronization in the provider workstream. |
-| Advanced offline and multi-device synchronization | Revisit with conflict handling and synchronization policy. |
-| Native/mobile, cross-account collaboration, chat and shared editing | Revisit with the relevant platform and sharing workstreams. |
-| Analytics, statistics and signals | Plan separately from the technical measurements needed to qualify B15. |
+| B06 completion-/anchor-relative recurrence deferred | Activated in bounded B11-A; B11 proof remains historical. Broader automation only D07. |
+| B07 final UI and former B13/B14 provider/analytics sequence | B07/B14 UI work delivered in subsequent milestones; original provider/analytics placeholders remain outside this vertical, D13–D17. Use current plan, not old NEXT labels. |
+| Event Move unavailable; only Copia in Bozze | Later contract explicitly supports standalone Activity/Event atomic Move. Keep existing tests and B15.5 proof, do not request duplicate feature. |
+| Da verificare rows read-only / internal-only manual resolution deferred | Superseded by current Da registrare and shared recording editor, explicit Non svolta and current lifecycle. Keep B15.5 proof. |
+| Unica/Suddivisa disabled and multi-placement unimplemented | Replaced by current multi-interval authoring; technical envelope not occupancy. Remaining multi-interval solver limitation is D08, not reintroduction of Suddivisa. |
+| Metadata-only following-series edit, Life Area/planned-name source parity open | Structural preview/accept now exists in current `recurring_series_edit.py`, including template/interval/capture/Area/agenda/reminder validation. Historical October metadata-only restriction is not a current global description. Do not infer complete per-field transport/participation parity or real-stack PASS from that file; verify remaining applicable field-level gaps and accepted constraints before closure. |
+| October historical archive/retraction/past-authoring proposal | Retain as historical design alternatives only. Current Session/Objective/series/delete contracts control; confirmed hard deletion (including active attempts where accepted) cannot be replaced by an archive-only policy without explicit new owner decision. |
+| Independent Schedule for Event Agenda part | Earlier B03 expressly did not authorize it; no positive requirement recovered. Preserve non-goal, not a newly invented feature. |
+| Full Chromium inventory and post-repair local gates deferred | Qualification work B15.5, not optional product backlog. Use actual collection and same-candidate proof, not old historical counts. |
+| Shared virtual clock for deep multi-month/DST proof and multi-persona program | Test engineering follow-up, not a product feature. Reconcile with current journey matrix and real-stack suite in B15.5; don't assert absence from old handoff. |
+| B15.1 A01–A30 and 102 research candidate IDs | Separate audit/evidence owners for B15.3–B15.5; do not dilute supported-behavior repairs into optional feature work. |
+
+### B15.2 recovery status and next pass
+
+This first pass reconciles the original seven macro areas against the
+current source snapshot and selected historical records across B02–B14,
+current product/domain/frontend/architecture owners, source files for
+Create, Capture, Session Panel, Plan, Draft and series edits. It is not
+a line-by-line census of all 1,017 Markdown documents, all commit
+messages or all historic conversations. The October popup discussion is
+conversation-recovered, not a new accepted source contract. No runtime
+tests, schema changes or product decisions were made.
+
+Before closing B15.2:
+- Finish targeted historical/disabled-control scan and per-field
+  Activity/Event/series/participation/recurrence/Reminder ownership
+  reconciliation; revisit unresolved late UI discussions using current
+  owners and evidence, not stale snapshots.
+- Check every remaining future requirement or unique rationale found in
+  temporary workstream records is represented in the durable roadmap
+  or linked owning reference. Classify superseded/rejected items and
+  carry proof obligations to the existing B15 audit.
+- Preserve exact source/decision, existing implementation, dependencies,
+  unresolved questions, resume condition and non-goals for any added item.
+  Do not silently retire any unique material before the documentation
+  lifecycle gate. Update current durable owner docs only for verified
+  stale statements; no broad compaction/deletion in this pass.
+- Keep B15.3 technical repairs/performance, B15.4 security/reliability
+  and B15.5 qualification in their existing phases. B15.2 is not a
+  performance implementation wave or reopening of frozen product scope.
 
 ## Earlier Timeline planning context
 
