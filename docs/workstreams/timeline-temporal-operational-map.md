@@ -1,3 +1,114 @@
+## 2026-12-15 — B15.1 initial audit
+
+The documentation index still directed readers to B08 and revision 57.
+It now links to the active handoff, roadmap, database reference and
+Dictionary. The branch migration head is `20261213_196`. The roadmap's
+earlier snapshots remain dated historical evidence.
+
+Traced the keyboard Activity move from `TimelineSurface` through
+`remote-activity-edit-settings.ts`. After a successful replan the client
+parses the returned snapshot, invalidates Timeline and planning reads,
+and signals Review from the surface. The runtime starts a window read
+alongside the visible-day checkpoint. Once that checkpoint settles, the
+early response can no longer publish. The runtime reads again, reconciles
+the whole window and reads the resulting state. The API's `get_timeline_window`
+uses the owner and view context and calls `application.read_window`, which
+reads scheduled rows and expected occurrences in a database transaction.
+Preserve this distinction and the no-store contract. An identical URL
+across a checkpoint can represent a different state.
+
+`TimelineSurface` and `ContextRail` each subscribe to Timeline invalidation
+through `useTimelineOrganization`. Each holds its own snapshot and sends
+six reads. Cleanup suppresses late state writes but does not cancel those
+requests. Follow consumers and failure paths before consolidating anything.
+Next trace the overlapping invalidations and Session reads through mounted
+cards, Inspector and panels. No runtime, schema or test changes in this review.
+
+## 2026-12-15 — B15.0 closed with sampling limits
+
+Reference `TIMELINE_BASELINE(1).json`, schema 2, SHA-256
+`ca0a9901fb8d3312d3a62c58c7295c6e8668097e3973a3673a07e8f5428e2c4d`.
+Started 13:59:11 UTC. Clean `bd3515e9ff50e20d9e73feb0f40324f745f7f047`
+before and after. Same WSL, production build mode, browser, viewports,
+timezone, PostgreSQL image and worker count as the first run below.
+All six Playwright journeys passed (exit 0). Stack ready in 14.79 s,
+total 288.12 s. The product was unchanged. Do not interpret setup or
+journey duration differences as an optimization.
+
+Recomputed the coverage, UI distributions, visits and HTTP summaries from
+raw samples and checked PostgreSQL totals against per-query deltas for
+every case. Use the [measurement procedure](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
+for future comparisons. Times below are milliseconds from navigation or
+input to the observed DOM change. The second animation frame estimates
+rendering. The pooled sample favors the two series journeys.
+
+| Observation | Completed DOM samples | Median DOM | p95 DOM | Median second frame |
+| --- | ---: | ---: | ---: | ---: |
+| Home, all visits | 82 / 85 | 1,678 | 2,491 | 1,690 |
+| Home, first visit per case | 5 / 6 | 1,613 | 1,720 | 1,634 |
+| Home, subsequent visits | 77 / 79 | 1,696 | 2,529 | 1,712 |
+| Day header selection | 4 / 4 | 27 | 27 | 46 |
+| Inspector from Timeline | 17 / 17 | 26 | 40 | 34 |
+| Inspector from Objective rail | 3 / 3 | 685 | 715 | 701 |
+| Edit | 10 / 10 | 231 | 928 | 262 |
+| Objective confirmation | 6 / 6 | 136 | 161 | 163 |
+| Objective correction | 1 / 1 | 66 | 66 | 69 |
+| Keyboard Activity move | 1 / 1 | 1,533 | 1,533 | 1,541 |
+
+Start, pause and resume each took 71.5–75.1 ms to DOM and 82–97 ms to second
+frame. Single observations and small-sample p95s are descriptive.
+First contentful paint was 156 ms median across 83 visits. The 48 observed
+long tasks peaked at 91 ms. Final JS heap ranged from 14.4 to 72.5 MiB.
+Host CPU saturation and peak memory remain unmeasured.
+
+### Coverage exceptions
+
+The collector reports `move missing first Home measurement` and maps that
+gap to exit 2. The setup document received a successful window read, created
+the Activity and reloaded at 1,335 ms while the next read was unfinished.
+Both later visits and the actual move have DOM and frame samples. E01
+documents 24 and 29 were replaced within 95 and 65 ms without Temporal
+requests or first paint. All 17 Create closures reached the DOM, but 11
+in the 100-Session scenario lack the second frame before the next navigation.
+Do not count missing samples as zero, replace a first visit with a later one
+or use the six remaining frames as a representative Create distribution.
+The primary interactions and repeated reads are sufficient to rank the
+investigation. Release qualification remains separate.
+
+### Priorities for B15.3
+
+1. **Window refresh and feedback.** In 78 of 82 measured Home visits, two
+   GETs targeted the same window before readiness. The priority checkpoint
+   finished before the first GET. Median time from the first response to
+   readiness was 739 ms in that subset. For the move, the PUT started at
+   +94 ms and completed at +191 ms (96 ms HTTP). Window responses followed
+   at +906 and +1,524 ms. The card changed at +1,533 ms. Investigate the
+   1,342 ms after the write while retaining canonical recurrence and Undo.
+   The rail also waited for a window GET (652–693 ms in three openings).
+2. **Read volume.** Of 8,894 attempts, 2,889 were Activity Session GETs
+   and 2,468 organization GETs (60.2% together). All 83 navigations with
+   organization traffic requested each of six identical targets twice
+   within 25 ms of the burst starting. A01 alone issued 2,435 Session
+   reads for 147 distinct URLs. Across cases, 512 Session GETs began
+   before the preceding timed GET for the same URL in the same document
+   had finished. Check intervening writes and consumer lifetimes.
+3. **SQL concentration.** The same three statement IDs as the first run
+   accounted for 81.0% of 443.12 cumulative execution seconds across
+   134,255 calls. Scheduled window reads took 228.56 s over 295 calls,
+   unstarted Session queue work 67.89 s over 150 and Session inputs
+   62.64 s over 135. Inspect query plans, overlap and locks. These families
+   include independent reads and do not assign SQL time to individual clicks.
+4. **Whole-series deletion.** Activity series DELETE took 12.60 s versus
+   12.63 s previously. Single Activity deletion took 150 ms. Event series
+   deletion took 286 ms and a single Event 69 ms. Keep Activity and Event
+   workloads distinct when profiling database work.
+
+Of the attempts, 6,904 timed 2xx responses and 24 HTTP 404 responses
+(22 reminders, two reality policies) had timings. 1,966 lacked end timings,
+including 50 explicit failures. Known body sizes total 12,435,982 bytes.
+Window GETs had median 1,076 ms and p95 2,028 ms (195 timed successes
+out of 287 attempts), versus 1,129 and 2,086 ms in the first run.
+
 ## 2026-12-15 — B15.0 first owner baseline reviewed, UI remeasurement pending
 
 Source `TIMELINE_BASELINE.json` schema 1, SHA-256

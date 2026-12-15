@@ -2,7 +2,7 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. B15.0 in progress — first owner report reviewed, UI remeasurement pending.**
+**Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 in progress.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -17,6 +17,12 @@ Compare first use with repeat visits. Measure input to visible response and
 time to server confirmation separately. Include request counts and sizes,
 latency distributions, rendering work, memory, CPU and database activity.
 Keep the same scenarios and environment available for B15.3 comparisons.
+
+The [baseline record](timeline-temporal-operational-map.md) covers both
+owner runs. Use `bd3515e9f` for UI comparisons and retain `d49f057df` as
+supporting HTTP and database evidence. Both revisions run the same product.
+Keep the missing initial move visit and interrupted visits out of the
+latency distributions. The measured move itself completed before reload.
 
 #### Reproduce the Timeline measurements
 
@@ -39,7 +45,7 @@ Share that JSON. The console log and browser failure artifacts stay local.
 
 Read revision, local changes fingerprint, environment, exit code and
 `gaps` first. A successful Playwright exit can still leave measurement gaps.
-Use schema 2 to complete the initial run. Compare `coverage` for expected
+Use schema 2 for comparisons. Compare `coverage` for expected
 inputs or Home visits, completed DOM observations and second frames.
 The first Home sample belongs to the first instrumented document in
 a fresh authenticated context. A later successful visit cannot replace a
@@ -58,6 +64,12 @@ openings (`inspector-rail`), six confirmations (`objective`) and one
 correction (`objective-correction`) in OBJ-12.
 Check input markers against completed samples, since navigation can cut
 observations short. A missing sample has no measured duration.
+
+The runner maps the gap on `bd3515e9f` to diagnostic exit 2 because
+the initial move setup reloaded before readiness. For B15.3, isolate
+setup navigations from first-use probes and hold the first page until
+the readiness observation is complete on both comparison builds. Preserve
+the reload and persistence checks. Keep incomplete coverage visible.
 
 Inspect browser Temporal requests by navigation, method and normalized
 route. Within a journey, `resource` is an opaque ordinal for a method and

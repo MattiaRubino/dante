@@ -1,18 +1,21 @@
-## Resume here — B15.0 in progress, 2026-12-15
+## Resume here — B15.1 audit in progress, 2026-12-15
 
-Check the tip of `feature/timeline-temporal-operational` and the latest owner
-report first. The [live ledger](timeline-temporal-operational-map.md) records
-the first WSL run on `d49f057df`. All six Playwright cases passed. The old
-collector measured no Home readiness and missed most Objective feedback and
-the move before reload. Retain its HTTP and PostgreSQL evidence.
+Check the tip of `feature/timeline-temporal-operational`. Both owner WSL
+reports have been reviewed. B15.0 closed with the sampling limits in the
+[live ledger](timeline-temporal-operational-map.md). The reference for the
+six journeys is `bd3515e9f`, including 82 complete Home observations and the
+move before reload. The missing initial move setup visit stays unmeasured.
+No repeat is needed to start the audit.
 
-Next, review the owner's **schema 2** `TIMELINE_BASELINE.json` from the
-[same six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
-If already available, use it before asking for another run. Check clean source,
-case coverage, first and repeated Home DOM and frame timings, move feedback,
-OBJ-12, repeat resource counts and SQL families. Explain interrupted visits
-separately. Compare like workloads, record the remaining uncertainties and
-rank findings in the ledger before B15.1. Keep performance changes for B15.3.
+Continue the [B15.1 audit](timeline-temporal-operational-roadmap.md#b151--audit-cleanup-and-documentation).
+The index now points to the current workstream and database authorities.
+The first trace covers Activity replan, window refresh and organization
+reads. Next inventory the readers and writers of Timeline, planning and
+Review invalidations, including mounted cards, Inspector and right panels.
+Check cancellation, stale responses, owner isolation, retries and regression
+coverage before proposing changes. Reconcile the owning references and
+record concrete findings and dispositions. Preserve the checkpoint ordering
+and post-reload assertions. Keep performance changes for B15.3.
 
 Preserve accepted Timeline rules and the [feature freeze](../ROADMAP.md).
 The owner runs real-stack checks locally. Keep full release qualification

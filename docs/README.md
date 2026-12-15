@@ -1,12 +1,11 @@
 # DANTE Documentation Index
 
 - **Status:** CURRENT NAVIGATION / AUTHORITY INDEX
-- **Last reconciled:** 2026-09-23
+- **Timeline navigation reviewed:** 2026-12-15
 - **Protected-main baseline at temporal selection:** PostgreSQL 18.6 / Alembic `20260906_18` / topology `89|5|18|77|173|91|272|0|0|0`
 - **Active candidate workstream:** `feature/timeline-temporal-operational`
-- **Candidate temporal DB authority:** PostgreSQL 18.6 / Alembic `20260923_57`
-- **Candidate temporal topology:** `145|5|88|92|285|223|408|0|0|0`
-- **Current temporal frontier:** B06 ✅ CLOSED / PROVEN → B08 Session Runtime NEXT; B07 deliberately deferred until after B12
+- **Candidate temporal DB authority:** [Database reference](database/README.md) and [Dictionary current_materialization](database/dictionary/scope.json)
+- **Current Timeline work:** [Consolidation and closure](ROADMAP.md#current-sequence--timeline-consolidation-and-closure) and [active handoff](workstreams/timeline-temporal-operational-handoff.md)
 
 ## Authority order
 
@@ -36,10 +35,6 @@ Pre-vertical foundation                        CLOSED / INTEGRATED
 
 Protected-main Alembic baseline                20260906_18
 Active Timeline candidate                      feature/timeline-temporal-operational
-Candidate Alembic                              20260923_57
-Candidate B00–B06                              CLOSED / PROVEN
-Candidate B08                                  NEXT / NOT STARTED
-Candidate B07                                  DEFERRED until after B12
 ```
 
 Remote-provider integration, native/offline, account collaboration and broad analytics remain future work outside the current Timeline vertical.
@@ -74,7 +69,7 @@ Current authority:
 1. `workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md` — accepted vertical boundary and sequencing;
 2. `workstreams/timeline-temporal-operational-roadmap.md` — current execution roadmap;
 3. `workstreams/timeline-temporal-operational-map.md` — live semantic/proof ledger;
-4. `workstreams/timeline-temporal-operational-handoff.md` — current B08 handoff;
+4. [Timeline handoff](workstreams/timeline-temporal-operational-handoff.md) — resume from the current checkpoint.
 5. `database/timeline-temporal-operational.md` — candidate DB overlay;
 6. `database/README.md` + `database/dictionary/` — current persistence authority;
 7. B04/B05/B06 execution/closure records — durable evidence.
