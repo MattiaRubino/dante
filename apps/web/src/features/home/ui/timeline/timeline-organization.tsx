@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import {
   createRemoteTemporalOrganizationDataSource,
-  type OrganizationKind,
+  TemporalOrganizationError,
   type OrganizationSnapshot,
+  type LifeArea,
 } from '../../../temporal/remote-organization';
 import { subscribeTemporalTimelineInvalidation } from '../../../temporal/timeline-invalidation';
 import type { TemporalTimelineItem } from '../../../temporal/timeline-read';
@@ -127,7 +137,7 @@ export function canonicalItemPresentationColor(
   return group.itemColorCodes?.[key] ?? null;
 }
 
-export function useTimelineOrganization(enabled: boolean) {
+function useOrganizationState(enabled: boolean) {
   const [snapshot, setSnapshot] = useState<OrganizationSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -135,7 +145,12 @@ export function useTimelineOrganization(enabled: boolean) {
     () => createRemoteTemporalOrganizationDataSource(),
     [],
   );
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const current = useRef<AbortController | null>(null);
+  const refresh = useCallback(() => {
+    // Invalidate immediately, including the gap before React runs effect cleanup.
+    current.current?.abort();
+    setRevision((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -144,15 +159,23 @@ export function useTimelineOrganization(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    let cancelled = false;
-    void source.load().then(
+    const controller = new AbortController();
+    current.current = controller;
+    const { signal } = controller;
+    void source.load(signal).then(
       (result) => {
-        if (cancelled) return;
+        if (signal.aborted) return;
         setSnapshot(result);
         setError(null);
       },
       (reason: unknown) => {
-        if (cancelled) return;
+        if (signal.aborted) return;
+        if (
+          reason instanceof TemporalOrganizationError &&
+          (reason.status === 401 || reason.status === 403)
+        ) {
+          setSnapshot(null);
+        }
         setError(
           reason instanceof Error
             ? reason.message
@@ -161,34 +184,66 @@ export function useTimelineOrganization(enabled: boolean) {
       },
     );
     return () => {
-      cancelled = true;
+      controller.abort();
+      current.current = null;
     };
   }, [enabled, revision, source]);
 
-  return { snapshot, error, source, refresh } as const;
+  // Project only an acknowledged color onto the exact Area edited here.
+  // Never synthesize revisions. The canonical reload still replaces this view.
+  const showSavedColor = useCallback(
+    (
+      previous: Pick<LifeArea, 'ref' | 'revision' | 'colorCode'>,
+      colorCode: string,
+    ) => {
+      setSnapshot((value) => {
+        if (!value) return value;
+        const area = value.areas.find((item) => item.ref === previous.ref);
+        if (
+          !area ||
+          area.revision !== previous.revision ||
+          area.colorCode !== previous.colorCode
+        )
+          return value;
+        return {
+          ...value,
+          areas: value.areas.map((item) =>
+            item === area ? { ...item, colorCode } : item,
+          ),
+        };
+      });
+    },
+    [],
+  );
+
+  return useMemo(
+    () => ({ snapshot, error, source, refresh, showSavedColor }) as const,
+    [snapshot, error, source, refresh, showSavedColor],
+  );
 }
 
-type Item = Readonly<{ kind: OrganizationKind; itemRef: string }>;
-type Source = ReturnType<typeof createRemoteTemporalOrganizationDataSource>;
+const OrganizationContext = createContext<ReturnType<
+  typeof useOrganizationState
+> | null>(null);
 
-/**
- * U3 retires the old inline Life Area/Tag editor from Timeline. Quick Create
- * owns day-to-day Life Area authoring; richer organization management can
- * return later as a dedicated surface without duplicating controls here.
- *
- * The export is retained temporarily so TimelineSurface does not need a broad
- * structural rewrite in the same visual step.
- */
-export function TimelineOrganizationPanel(
-  _props: Readonly<{
-    snapshot: OrganizationSnapshot | null;
-    error: string | null;
-    source: Source;
-    onRefresh: () => void;
-    selectedItem: Item | null;
-  }>,
-) {
-  // Kept only for typed calling-site compatibility during canonical UI migration.
-  void _props;
-  return null;
+export function TimelineOrganizationProvider({
+  children,
+}: Readonly<{ children: ReactNode }>) {
+  const organization = useOrganizationState(true);
+  return (
+    <OrganizationContext.Provider value={organization}>
+      {children}
+    </OrganizationContext.Provider>
+  );
+}
+
+export function useTimelineOrganization(enabled: boolean) {
+  const shared = useContext(OrganizationContext);
+  // A standalone surface retains its own lifetime. Prototype Timeline stays disabled.
+  const standalone = useOrganizationState(enabled && shared === null);
+  return enabled && shared !== null ? shared : standalone;
+}
+
+export function useSavedAreaColor() {
+  return useContext(OrganizationContext)?.showSavedColor;
 }

@@ -4,9 +4,11 @@
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
-**Next work is B15.3.1.** The owner approved exactly three performance
-work packages inside B15.3. Planning is recorded. Implementation and
-comparative measurements are still open. [Project status](PROJECT-STATUS.md)
+**B15.3.1 is in progress.** The three agreed packages remain in order.
+The first Web change protects Session actions and shares organization
+data within one Home. [Controlled results](workstreams/timeline-temporal-operational-map.md#b1531-first-web-results)
+cover request counts and state transitions. Browser latency and database
+effects still need a matched measurement. [Project status](PROJECT-STATUS.md)
 continues to describe protected `main`.
 
 The objective is to shorten the wait between an action and useful, correct

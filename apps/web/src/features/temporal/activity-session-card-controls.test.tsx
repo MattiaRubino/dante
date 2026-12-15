@@ -46,7 +46,10 @@ afterEach(() => {
 
 describe('Activity Session controls on Timeline cards', () => {
   it('shares a capability across mounted consumers but rereads after the last unmount', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json([]))),
+    );
     readCapability.mockResolvedValueOnce('live').mockResolvedValue('disabled');
     const card = (
       <ActivitySessionCardControls
@@ -76,8 +79,59 @@ describe('Activity Session controls on Timeline cards', () => {
     expect(screen.queryByTestId('session-runtime')).toBeNull();
   });
 
+  it('ignores a late failure for B while two consumers share the replacement policy for A', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json([]))),
+    );
+    let rejectB!: (reason: Error) => void;
+    let finishA!: (mode: SessionCaptureMode) => void;
+    readCapability
+      .mockResolvedValueOnce('live')
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          rejectB = reject;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishA = resolve;
+        }),
+      );
+    const card = (ref: string) => (
+      <ActivitySessionCardControls
+        activityRef={ref}
+        label={ref}
+        showPlanned={false}
+      />
+    );
+    const first = render(card(ACTIVITY_REF));
+    await screen.findByTestId('session-runtime');
+    first.rerender(card('other'));
+    first.rerender(card(ACTIVITY_REF));
+    const second = render(card(ACTIVITY_REF));
+    expect(readCapability).toHaveBeenCalledTimes(3);
+    expect(screen.queryByTestId('session-runtime')).toBeNull();
+    await act(async () => {
+      finishA('live');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      rejectB(new Error('superseded'));
+      await Promise.resolve();
+    });
+    expect(screen.getAllByTestId('session-runtime')).toHaveLength(2);
+    second.unmount();
+    expect(screen.getByTestId('session-runtime').dataset.subject).toBe(
+      ACTIVITY_REF,
+    );
+  });
+
   it('does not evict the replacement capability when a superseded read rejects', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json([]))),
+    );
     let rejectOld!: (error: Error) => void;
     const old = new Promise<SessionCaptureMode>((_, reject) => {
       rejectOld = reject;
@@ -113,7 +167,10 @@ describe('Activity Session controls on Timeline cards', () => {
   });
 
   it('hides the old live permission while an accepted capture-policy change is being read', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json([]))),
+    );
     let finish!: (mode: SessionCaptureMode) => void;
     const next = new Promise<SessionCaptureMode>((resolve) => {
       finish = resolve;

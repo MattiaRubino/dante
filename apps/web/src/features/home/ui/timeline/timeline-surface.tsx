@@ -112,7 +112,6 @@ import {
   canonicalItemLifeAreaGroup,
   canonicalItemPresentationColor,
   LEGACY_UNASSIGNED_GROUP,
-  TimelineOrganizationPanel,
   useTimelineOrganization,
 } from './timeline-organization';
 import type { TimelineInspectorClickPoint } from './timeline-inspector-position';
@@ -1959,27 +1958,6 @@ export function TimelineSurface({
         {sessionPresentation.panel}
       </div>
       {quickCapture.panel}
-
-      {!prototypeMode && (
-        <TimelineOrganizationPanel
-          snapshot={organization.snapshot}
-          error={organization.error}
-          source={organization.source}
-          onRefresh={organization.refresh}
-          selectedItem={(() => {
-            const focused =
-              state.focusedEventId === null
-                ? detailState?.event
-                : findTimelineEvent(state, state.focusedEventId)?.event;
-            const basis = focused?.canonicalBasis;
-            return basis?.kind === 'scheduled-event'
-              ? ({ kind: 'event', itemRef: basis.eventRef } as const)
-              : basis?.kind === 'scheduled-activity'
-                ? ({ kind: 'activity', itemRef: basis.activityRef } as const)
-                : null;
-          })()}
-        />
-      )}
 
       <TimelineDayStream
         days={visibleRenderedDays}

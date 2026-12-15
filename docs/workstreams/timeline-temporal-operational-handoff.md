@@ -1,13 +1,13 @@
-## Resume here — B15.3.1 is next, 2026-12-15
+## Resume here — B15.3.1 in progress, 2026-12-15
 
-**The three-package plan is agreed. No B15.3 runtime change or measured
-improvement is claimed.** Start with the open Session regression below.
-Do not start a new baseline project, restore the retired runners or reopen
-the deferred feature list.
+**Continue B15.3.1.** Review the [first Web results](timeline-temporal-operational-map.md#b1531-first-web-results).
+A06 and A01 have component evidence. The matched WSL measurements, browser
+checks and cross-layer work remain open. Keep the three-package plan and
+the deferred feature list intact.
 
 1. Check `MattiaRubino/dante` on GitHub, branch
    `feature/timeline-temporal-operational`. Compare its actual tip with
-   the local branch, status and diff. This planning update used `ce7993ea5`
+   the local branch, status and diff. This first implementation used `9873a0951`
    as its parent. A newer tip takes precedence. Preserve local changes
    and inspect any intervening commits from other chats.
 2. Read `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
@@ -19,29 +19,37 @@ the deferred feature list.
    and the owning code and tests before editing. For database work also
    read the [database reference](../database/README.md) and relevant
    Dictionary entries. The owner runs real-stack checks on WSL.
-3. **First task, A06.** Recreate the temporary A → B → A probe in
-   [activity-session-card-controls.test.tsx](../../apps/web/src/features/temporal/activity-session-card-controls.test.tsx).
-   Reuse one mounted control, resolve A as live, hold B and the second A
-   read, then resolve the second A as disabled. Check that Avvia stays
-   unavailable during the pending read. Cover the card and Inspector,
-   late results, successful recovery and shared readers. The earlier probe
-   failed at component level. It is absent from the committed suite.
-   Inspect [the control](../../apps/web/src/features/temporal/activity-session-card-controls.tsx)
-   and [cache](../../apps/web/src/features/temporal/activity-session-capability-cache.ts).
-   Retain the previous lifetime and rejection fixes. Prove the regression
-   before and after repair and check browser reachability separately.
-4. **Next measurement, A01.** Follow the two organization consumers in
-   [B15.3.1](timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication).
-   Establish a matched control before implementing reuse. Separate the
-   initial duplicate six-resource burst from legitimate refreshes after
-   checkpoints, mutations and Area reorder. Discuss the measured options
-   with the owner before choosing shared state. Include A15 isolation
-   before extending cache lifetime. Start SQL and pool observation early.
+3. **Collect the A01 comparison on WSL.** Run the existing baseline below
+   on a clean, identified candidate. Compare the six organization paths per
+   navigation before the first window response and after each checkpoint.
+   Count aborted attempts separately if the trace permits. Report gaps,
+   first useful Timeline, repeat visits, SQL and pool observations. The
+   12 → 6 initial count is from controlled Web tests. The matching latency
+   change is unknown. Do not promise that every navigation makes six calls.
+4. **Verify visible behavior.** With an Activity already in an Area, change
+   its color in Edit, cancel once and save once. Check the card and History
+   without a manual refresh and again after reload. Try a conflicting save,
+   removal, a new Area, reorder and a new recurring assignment. Preserve
+   local Event overrides. Attempt A → B → A before the second policy returns
+   on a card and in the Inspector. Record if navigation remounts instead.
+   Still-mounted account changes remain A15. Avoid any wider data lifetime.
+5. **Next engineering path, A02.** Work in parallel with owner measurement
+   on [the runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)
+   and its tests. Capture request range, zone, attempt, checkpoint result
+   and visible window at each step. Compare an empty checkpoint with one
+   that materializes a recurring instance. The 78 matching URLs alone do
+   not justify dropping a canonical read. Preserve the inventory fence,
+   renewal at 730, and late-response ordering. Follow with A03/A04 Session
+   fan-out and invalidation. Use A16/A23 to separate browser and SQL waits.
 
 Focused Web checks from the repository root for the first two paths:
 
 ```bash
 pnpm --filter @dante/web exec vitest run \
+  src/features/temporal/session-subject-controls-card.test.tsx \
+  src/features/temporal/remote-organization.test.ts \
+  src/features/home/ui/home-page.test.tsx \
+  src/features/home/ui/timeline/activity-inspector-actions.test.tsx \
   src/features/temporal/activity-session-card-controls.test.tsx \
   src/features/home/ui/timeline/timeline-organization.test.tsx \
   src/features/home/ui/context-rail/context-rail.test.tsx \

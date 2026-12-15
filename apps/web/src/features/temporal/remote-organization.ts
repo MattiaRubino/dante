@@ -259,15 +259,16 @@ export function createRemoteTemporalOrganizationDataSource(
   }
 
   return Object.freeze({
-    async load(): Promise<OrganizationSnapshot> {
+    async load(signal?: AbortSignal): Promise<OrganizationSnapshot> {
+      const init = signal ? { signal } : undefined;
       const [areas, assignments, unassignedItems, tags, edges, routines] =
         await Promise.all([
-          request('/api/v1/temporal/life-areas'),
-          request('/api/v1/temporal/life-area-assignments'),
-          request('/api/v1/temporal/life-area-assignments/unassigned'),
-          request('/api/v1/temporal/tags'),
-          request('/api/v1/temporal/tags/assignments'),
-          request('/api/v1/temporal/routines'),
+          request('/api/v1/temporal/life-areas', init),
+          request('/api/v1/temporal/life-area-assignments', init),
+          request('/api/v1/temporal/life-area-assignments/unassigned', init),
+          request('/api/v1/temporal/tags', init),
+          request('/api/v1/temporal/tags/assignments', init),
+          request('/api/v1/temporal/routines', init),
         ]);
       const routineRows = list(routines, routineOrganization);
       return Object.freeze({

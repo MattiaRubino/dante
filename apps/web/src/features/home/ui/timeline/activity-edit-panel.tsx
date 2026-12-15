@@ -1,3 +1,4 @@
+import { useSavedAreaColor } from './timeline-organization';
 import { useObjectiveRecordingEdit } from './use-objective-recording-edit';
 import {
   sourceOptions,
@@ -333,6 +334,7 @@ export function ActivityEditPanel({
   onCancel: () => void;
   closeRequestRef: RefObject<(() => void) | null>;
 }>) {
+  const showSavedColor = useSavedAreaColor();
   const [settingsSource] = useState(createRemoteActivityEditSettings);
   const [sessionSource] = useState(createRemoteTemporalSessionDataSource);
   const [sessionImpactSource] = useState(createRemoteActivityInspector);
@@ -1700,6 +1702,23 @@ export function ActivityEditPanel({
               },
               atomicOperation,
             );
+            if (
+              areaDirty &&
+              !assignmentChanged &&
+              colorChanged &&
+              color &&
+              selectedOption?.revision !== undefined &&
+              saved.settings.lifeAreaRef === selectedOption.ref
+            ) {
+              showSavedColor?.(
+                {
+                  ref: selectedOption.ref,
+                  revision: selectedOption.revision,
+                  colorCode: selectedOption.colorCode ?? null,
+                },
+                color.toUpperCase(),
+              );
+            }
             setSettings(saved.settings);
             setObjectiveRows(
               saved.settings.objectives.map(existingObjectiveDraft),

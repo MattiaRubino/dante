@@ -13,6 +13,10 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ActivityInspectorActions } from './activity-inspector-actions';
+import {
+  TimelineOrganizationProvider,
+  useTimelineOrganization,
+} from './timeline-organization';
 import { ActivityEditPanel } from './activity-edit-panel';
 import { withTemporalOccurrenceInventoryFence } from '../../../temporal/temporal-occurrence-inventory-fence';
 import { SessionAttemptDeleteDialog } from './session-attempt-delete-dialog';
@@ -4311,7 +4315,7 @@ describe('Activity Inspector', () => {
 
   it('changes the persisted Life Area color without rewriting its assignment', async () => {
     const area = {
-      ref: 'area-1',
+      ref: '0199a8c0-6e71-7bc0-8ad0-a2f403f5617d',
       name: 'Lavoro',
       revision: 1,
       iconCode: null,
@@ -4319,10 +4323,10 @@ describe('Activity Inspector', () => {
     };
     loadSettings.mockResolvedValueOnce({
       ...currentSettings,
-      lifeAreaRef: 'area-1',
+      lifeAreaRef: area.ref,
     });
     loadLifeAreaChoice.mockResolvedValueOnce({
-      currentRef: 'area-1',
+      currentRef: area.ref,
       currentRevision: 1,
       options: [area],
     });
@@ -4332,18 +4336,56 @@ describe('Activity Inspector', () => {
       colorCode: '#33B679',
     });
     const onSaved = vi.fn();
+    // The edit mock acknowledges the command without reloading the catalog.
+    // Both mounted readers should see that color only after acceptance.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((url) =>
+        Promise.resolve(
+          Response.json(
+            url === '/api/v1/temporal/life-areas'
+              ? [
+                  {
+                    life_area_ref: area.ref,
+                    name: area.name,
+                    revision: area.revision,
+                    sort_order: 0,
+                    archived: false,
+                    hidden: false,
+                    icon_code: null,
+                    color_code: area.colorCode,
+                  },
+                ]
+              : [],
+          ),
+        ),
+      ),
+    );
+    function AreaColor() {
+      const { snapshot } = useTimelineOrganization(true);
+      return (
+        <output>
+          {snapshot && (snapshot.areas[0]?.colorCode ?? 'No area color')}
+        </output>
+      );
+    }
     render(
-      <ActivityEditPanel
-        profile={profile}
-        closeRequestRef={createRef()}
-        onSaved={onSaved}
-        onCancel={() => undefined}
-      />,
+      <TimelineOrganizationProvider>
+        <AreaColor />
+        <AreaColor />
+        <ActivityEditPanel
+          profile={profile}
+          closeRequestRef={createRef()}
+          onSaved={onSaved}
+          onCancel={() => undefined}
+        />
+      </TimelineOrganizationProvider>,
     );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Colore dell’area' }),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Verde menta' }));
+    expect(await screen.findAllByText('No area color')).toHaveLength(2);
     await submitEditor();
     await waitFor(() =>
       expect(setLifeAreaAppearance).toHaveBeenCalledWith(
@@ -4352,6 +4394,7 @@ describe('Activity Inspector', () => {
         expect.any(String),
       ),
     );
+    expect(await screen.findAllByText('#33B679')).toHaveLength(2);
     expect(assignLifeArea).not.toHaveBeenCalled();
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(profile));
   });

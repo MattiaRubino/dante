@@ -1,6 +1,6 @@
 # Home Timeline — controlli e pannello «Attività e risultati»
 
-**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (13 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
+**Stato:** riferimento corrente del candidato `feature/timeline-temporal-operational` (15 dicembre 2026). L'accettazione visiva nell'app reale e il gate completo restano separati dalle verifiche mirate.
 
 Il contratto completo delle Sessioni e della loro parte di Da registrare è nel
 [riferimento ufficiale consolidato](../../domain/decisions/activity-session-operational-lifecycle-v2.md#review-queue).
@@ -10,6 +10,29 @@ PASS a 1856 e 1121 px, con un worker. Non è un nuovo gate completo o un nuovo
 23/23 strutturale sullo stesso sorgente.
 
 Questo documento descrive le superfici attualmente implementate. Le regole di Schedule, Session, Actual, Outcome e Objective restano nei rispettivi documenti di dominio; un pannello Home non crea una nuova verità su ciò che è accaduto.
+
+## Aree e colori condivisi
+
+La Timeline e «Attività e risultati» leggono lo stesso catalogo finché
+la Home rimane aperta. Quando si aggiorna l’ordine delle Aree o una
+ricorrenza produce nuove assegnazioni, le due viste ricevono gli stessi
+dati. Non serve ricaricare la pagina. Le eccezioni locali delle singole
+occorrenze continuano ad avere precedenza.
+
+Se in «Modifica attività» si cambia il colore dell’Area già assegnata,
+la scelta resta locale fino al salvataggio. Dopo la conferma del server,
+le due viste possono mostrare il colore senza aspettare la rilettura
+completa. Devono coincidere l’Area restituita, la revisione di partenza e
+il colore precedente. Un salvataggio rifiutato o annullato lascia intatto
+il catalogo. La lettura successiva conferma o sostituisce il colore.
+La creazione di un’Area e il cambio di assegnazione richiedono la
+rilettura delle associazioni.
+
+Una nuova richiesta interrompe la precedente. Una risposta tardiva non
+può sostituire i dati più recenti. In caso di errore temporaneo resta
+visibile l’ultimo catalogo disponibile. Se il caricamento restituisce
+401 o 403, il catalogo condiviso viene svuotato. Chiudendo la Home si
+interrompono le richieste e il catalogo viene rilasciato.
 
 ## Testata della Timeline
 

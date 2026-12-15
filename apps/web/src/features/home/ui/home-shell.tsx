@@ -14,6 +14,7 @@ import { CentralStage } from './central-stage/central-stage';
 import { ContextRail } from './context-rail/context-rail';
 import { DayContextStrip } from './orientation/day-context-strip';
 import { Orientation } from './orientation/orientation';
+import { TimelineOrganizationProvider } from './timeline/timeline-organization';
 import { TimelineSurface } from './timeline/timeline-surface';
 
 type TimelineExpansionMetrics = Readonly<{
@@ -328,15 +329,17 @@ export function HomeShell({
           data-home-layout="today"
           data-expanded={isTimelineExpanded ? 'true' : 'false'}
         >
-          <TimelineSurface
-            expanded={isTimelineExpanded}
-            onExpandedChange={setIsTimelineExpanded}
-            onExpansionProgress={applyTimelineExpansionProgress}
-            viewedDateIso={localViewedDateIso}
-            onViewedDateChange={mirrorTimelineViewedDate}
-            onDateNavigation={navigateViewedDate}
-          />
-          <ContextRail />
+          <TimelineOrganizationProvider>
+            <TimelineSurface
+              expanded={isTimelineExpanded}
+              onExpandedChange={setIsTimelineExpanded}
+              onExpansionProgress={applyTimelineExpansionProgress}
+              viewedDateIso={localViewedDateIso}
+              onViewedDateChange={mirrorTimelineViewedDate}
+              onDateNavigation={navigateViewedDate}
+            />
+            <ContextRail />
+          </TimelineOrganizationProvider>
         </section>
       </main>
     </div>

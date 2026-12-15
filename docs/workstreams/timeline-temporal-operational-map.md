@@ -1,3 +1,90 @@
+## B15.3.1 first Web results
+
+2026-12-15 · implementation parent `9873a0951be29d865c6249898bcf7c62aad6fa68`
+on `feature/timeline-temporal-operational`. First intervention in the
+[agreed sequence](timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication).
+The owner wants changes visible without manually refreshing the page.
+
+### Session action on rapid return (A06)
+
+The same mounted control could accept the old permission for A after A →
+B → A because the Activity reference and source matched again. The new
+tests first failed in all three cases on the original control (15 other
+cases passed). Matching the current read identity now keeps Avvia absent
+while the replacement is pending. A late live result from B cannot enable
+A. A disabled replacement stays disabled until a fresh live policy arrives.
+Two readers can share the new A while the obsolete B rejects. All 18 cases
+then passed across the two suites. Last-reader release and policy-change
+invalidation still apply. No server policy or authorization rule changed.
+
+### Home reads and saved color (A01)
+
+The [Home shell](../../apps/web/src/features/home/ui/home-shell.tsx) supplies
+one mounted catalog to Timeline and Context Rail. Sharing only simultaneous
+requests would still allow a later Timeline refresh to leave History stale.
+The existing application QueryClient outlives Home. Using it here would
+require defining a broader owner identity, eviction and refetch policy.
+A Home provider keeps the existing mount lifetime, one invalidation listener
+and explicit refresh points. No global organization cache, new dependency,
+API or schema change. Standalone surfaces retain local loading. Removed the
+null inline editor, its unused selection work and its unreferenced CSS.
+
+Ran a controlled two-reader React probe with the Web fetch adapter,
+six JSON array responses and the same three sequential triggers.
+Each row counts requests started during that step, after the previous
+step settled. No retries, real network, browser paint or PostgreSQL.
+
+| Trigger | Independent readers | Shared Home | Consumers with a new result |
+| --- | ---: | ---: | --- |
+| Initial mount | 12 | 6 | Both before and after |
+| One Timeline invalidation | 12 | 6 | Both before and after |
+| Explicit refresh from Timeline | 6 | 6 | Timeline alone before, both after |
+| Total attempts | 30 | 18 | Three shared catalog publications after the change |
+
+The permanent [Home test](../../apps/web/src/features/home/ui/home-page.test.tsx)
+mounts both actual consumers with production paths enabled in jsdom and
+holds the first window request. Its initial Areas assertion failed with
+two requests at the parent and passes with one. The
+[organization suite](../../apps/web/src/features/home/ui/timeline/timeline-organization.test.tsx)
+checks the exact six paths per step, shared object identity, late success
+and failure even when transport ignores abort, retry, access denial,
+disabled readers, removal and independent Home lifetimes. Unmount and
+invalidation abort the old generation. Keep the last accepted catalog
+during a transient failure. A 401/403 rejection clears the provider.
+A checkpoint can change recurring assignments. Reorder and post-window
+refreshes therefore remain explicit.
+
+After an accepted Activity edit on the existing Area, the previous identity,
+revision and color must match before publishing the chosen color. No local
+revision or reassignment is invented. The next complete read replaces it.
+A refused command cannot publish. New Areas and reassignment wait for
+canonical data. The [Inspector test](../../apps/web/src/features/home/ui/timeline/activity-inspector-actions.test.tsx)
+holds back readback and verifies two readers before and after Save.
+An intermediate run had one failure because the mock editor started with
+a null color while the mock catalog supplied a different one. Both now
+use the same source fixture. A separate case verifies rejection of
+mismatched and outdated colors and subsequent reconciliation.
+
+### Verification and remaining evidence
+
+In an isolated source copy with the changed inputs checked against the
+parent tree, Node 24 and Vitest 4.1.11, ran the Web workspace equivalent of
+`vitest run src/features/{home,temporal,temporal-create}/ --maxWorkers=4`.
+Final result 148/148 files and 1,180/1,180 tests passed in 102.36 s.
+jsdom reports canvas getContext unavailable. No visual result is inferred.
+Web typecheck, ESLint and Prettier on the 11 changed TS/TSX files, dependency
+cruiser (2,004 modules, 5,365 dependencies), 548 test filenames and 550/550
+registry discovery passed. Registry status remains unchanged.
+
+The browser and database comparison is pending on the owner's WSL stack.
+Use the [existing baseline](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
+and [handoff](timeline-temporal-operational-handoff.md) to compare the
+initial burst, post-checkpoint traffic, Home times and server work.
+Check actual subject reuse, reassignment, reorder, overrides and color
+persistence. Two mounted Homes do not prove isolation during a live
+account switch (A15). Continue A02 tracing without suppressing a read
+based on URL equality alone. B15.3.1 remains open.
+
 ## 2026-12-15 — B15.3 three-package performance plan agreed
 
 Planning base `ce7993ea5c6966c09574b8fa1c54f9f02e904ec1`.

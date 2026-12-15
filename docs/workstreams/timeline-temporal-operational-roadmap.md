@@ -3,7 +3,7 @@
 ## B15 execution plan
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 and
-B15.2 closed in bounded scope. Next is [B15.3.1](#b1531--architecture-data-and-communication).**
+B15.2 closed in bounded scope. [B15.3.1](#b1531--architecture-data-and-communication) is in progress.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -146,7 +146,8 @@ feature freeze and B15.3–B15.6 sequence remain unchanged.
 Preparation belongs to the first package and the final comparison to the third.
 The [general roadmap](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure)
 owns the sequence and the [deferred list](../ROADMAP.md#deferred-work).
-The first implementation step is still open.
+See the [first controlled comparison](timeline-temporal-operational-map.md#b1531-first-web-results)
+and [next steps](timeline-temporal-operational-handoff.md) before choosing another intervention.
 
 Use the current regression suites alongside the baseline. The [observer](../../apps/web/e2e/auth/temporal-baseline.ts)
 instruments journeys in [schedule placement](../../apps/web/e2e/auth/schedule-placement-forms.spec.ts),
@@ -250,41 +251,34 @@ here. Follow A01–A07, A15, A16 and A23. Evaluate the shared state,
 projection and measurement proposals in research families F01, F02 and
 F07 against the existing implementation.
 
-**First protect Session controls.** At `ce7993ea5` a component probe
-showed a remaining A06 case. In
-[the existing tests](../../apps/web/src/features/temporal/activity-session-card-controls.test.tsx),
-render Activity A with live mode, change the same mounted consumer to B,
-then return to A while the new reads are pending. Hold the response,
-check that the old `Avvia` control cannot be used, then return disabled.
-Also cover a fresh live answer, late successes and failures, unmount and a
-shared consumer. Verify card and Inspector. Reproduce in a browser if the
-actual routing permits this reuse. Retain the fixes for obsolete rejection
-and last-consumer release. Separate this component defect from the mounted
-account change in A15 and from server authorization. Resolve the stale
-permission before broadening reuse of this state.
+**Session actions, A06.** The [card control](../../apps/web/src/features/temporal/activity-session-card-controls.tsx)
+now matches the accepted mode to the current read. Reusing the component
+for A → B → A waits for the replacement answer. Keep the
+[shared-reader regression](../../apps/web/src/features/temporal/activity-session-card-controls.test.tsx)
+and the [card and Inspector checks](../../apps/web/src/features/temporal/session-subject-controls-card.test.tsx).
+Preserve last-consumer release, invalidation on policy change, recovery
+and rejection ordering. Verify whether actual navigation reuses a control
+in this order. A15 still covers a change of signed-in owner without unmount.
 
-**First performance experiment.** Trace
-[TimelineSurface](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx),
-[ContextRail](../../apps/web/src/features/home/ui/context-rail/context-rail.tsx),
-[useTimelineOrganization](../../apps/web/src/features/home/ui/timeline/timeline-organization.tsx)
-and the [remote source](../../apps/web/src/features/temporal/remote-organization.ts).
-Both consumers independently load Areas, assignments, unassigned items,
-Tags, Tag assignments and Routines. On all 83 measured navigations with
-that traffic, six distinct targets started twice within 25 ms. Count
-requests and successful publications per generation. Compare a shared
-in-flight read with a shared snapshot scoped to the current authenticated
-lifetime. Evaluate the existing query infrastructure before adding another
-state owner. For an identical initial generation test whether two consumers
-can share six requests. Refresh after materialization or a write may be
-necessary even when the URL is unchanged.
+**Organization data, A01.** The [Home shell](../../apps/web/src/features/home/ui/home-shell.tsx)
+now owns a single [organization provider](../../apps/web/src/features/home/ui/timeline/timeline-organization.tsx)
+for [Timeline](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx)
+and [Context Rail](../../apps/web/src/features/home/ui/context-rail/context-rail.tsx).
+One provider starts six [resource reads](../../apps/web/src/features/temporal/remote-organization.ts)
+per generation. Keep the post-checkpoint refresh. A materialized instance
+can acquire a new assignment while the endpoint names stay unchanged.
+A successful edit of the currently assigned Area can update its displayed
+color before the next resource read completes. Check the [presentation
+contract](../frontend/home/timeline-context-rail.md#aree-e-colori-condivisi).
 
-Verify both views after Area changes, reorder, unassigned colors, new
-recurring assignments and overrides. Cover one consumer leaving while the
-other still needs the result, failure followed by retry, invalidation while
-pending, switching subjects and changing account. Review the compatibility
-component `TimelineOrganizationPanel`, which returns null while its caller
-still computes selection. Check consumers and tests before removal. Preserve
-the active organization source, reorder and refresh behavior.
+The component comparison reproduced the six duplicate starts seen on
+83 baseline visits. Repeat the six real-stack journeys. Separate the initial
+burst from invalidations, checkpoint refreshes and independent editors.
+Measure canceled requests as attempts and count server work independently.
+Check reorder success and refusal, colors after removing an assignment,
+occurrence overrides and materialized Routine assignments in both views.
+Verify first use, warm use, failure, recovery and a fresh authenticated
+lifetime. Hold any cross-Home reuse until A15 is demonstrated.
 
 **Extend by evidence.** Map each reader and writer before narrowing an
 invalidation. For A02 trace [Timeline runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)

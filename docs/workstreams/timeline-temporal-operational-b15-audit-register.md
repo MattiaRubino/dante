@@ -1,7 +1,7 @@
 # Timeline / Temporal — B15 audit register
 
 **Status:** ACTIVE branch-local working register, 2026-12-15. **B15.1 and B15.2 closed in bounded scope.
-Next is [B15.3.1](timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication).**
+[B15.3.1](timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication) is in progress.**
 **Reviewed source:** `9ce7407439c3af5643098e503fd5ff72d919dbd1` on
 `feature/timeline-temporal-operational`. This register indexes findings,
 not new product decisions, architecture approvals or release qualification.
@@ -69,18 +69,15 @@ live catalog, build, lint/format, sustained load or cross-account security.
 
 ## 3. Read/write/consistency findings
 
-### A01 — Duplicate organization snapshot (CONFIRMED; B15.3)
+### A01 — Duplicate organization snapshot (WEB CHANGE, REAL-STACK COMPARISON OPEN)
 
-`apps/web/src/features/home/ui/timeline/timeline-organization.tsx` and
-`apps/web/src/features/temporal/remote-organization.ts`: TimelineSurface
-and ContextRail maintain independent snapshots and subscribe to the same
-invalidations. The loader fetches six organization resources together.
-B15.0 independently confirms duplication. Trace the initial load, source
-change, materialized routine assignments and mutation invalidation separately.
-Candidate: owner-scoped single flight/shared snapshot and, if measured,
-bounded summary API. Require one canonical identity, retained errors and
-all assignment changes visible in both consumers; do not remove a refresh
-merely because URLs match. Compare HTTP counts and end-to-end readiness.
+The original Timeline and Context Rail readers each fetched the same
+six-resource catalog, as observed in the B15.0 navigations. One mounted
+Home now owns the read, cancellation and refresh. The
+[component comparison](timeline-temporal-operational-map.md#b1531-first-web-results)
+counts 6 initial requests instead of 12. Checkpoint, invalidation and
+reorder still refresh both views. Measure actual navigation, timing,
+database work and colors after assignment changes. No cross-Home reuse.
 
 ### A02 — Timeline read/checkpoint choreography (CONFIRMED; B15.3)
 
@@ -141,11 +138,10 @@ new component regressions are in the ledger; the owner run is green.
 Do not reintroduce a permanent ref-only cache. Account change in a still
 mounted document is not resolved by per-component lifetime; see A15.
 
-**Follow-up at `ce7993ea5`.** The [component probe](timeline-temporal-operational-map.md#open-a06-regression-before-expanded-reuse)
-exposed a distinct stale permission when a mounted control returned to
-the first Activity before its replacement policy resolved. Cover A → B → A
-in the existing component suite before expanding reuse. Browser reachability
-remains to be established. The prior eviction and lifetime fixes stand.
+**B15.3.1 follow-up.** The [original probe](timeline-temporal-operational-map.md#open-a06-regression-before-expanded-reuse)
+at `ce7993ea5` became permanent coverage for shared consumers, card and
+Inspector. Matching the read identity removes the stale action on A → B → A
+in component tests. Actual browser reachability and A15 remain open.
 
 ### A07 — Recording Save retry identity (CONFIRMED, RETAIN; B15.4 follow-up)
 
@@ -723,12 +719,12 @@ current plan for interventions and verification.
 
 | ID | Disposition | Owning next work / evidence |
 | --- | --- | --- |
-| A01 | DEFER IMPLEMENTATION | B15.3 shared organization snapshot, matched measurements. |
+| A01 | WEB CHANGE / MEASUREMENT OPEN | One Home reader. Confirm navigation, colors, checkpoint and timing on the real stack. |
 | A02 | DEFER IMPLEMENTATION | B15.3 checkpoint-aware window reads. |
 | A03 | DEFER IMPLEMENTATION | B15.3 per-subject read and payload investigation. |
 | A04 | DEFER IMPLEMENTATION | B15.3 scoped invalidation, ordering and fan-out. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
-| A06 | RETAIN VERIFIED FIX / OPEN REGRESSION | Keep the 9ce740743 lifetime checks. Address rapid subject reuse in B15.3.1 and mounted Auth changes in B15.4. |
+| A06 | COMPONENT FIX / BROWSER CHECK OPEN | Retain lifetime and rapid subject-switch coverage. Check browser reuse. A15 covers mounted Auth changes. |
 | A07 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.4 ambiguous outcomes; B15.5 real proof. |
 | A08 | OPEN RISK | B15.2 triage; B15.4 reproduce unknown-commit series recovery. |
 | A09 | RETAIN DISTINCT CONTRACTS | B15.2 review genuine shared-control defects, B15.5 cross-editor time proof. |
@@ -756,7 +752,7 @@ current plan for interventions and verification.
 
 The owner completed the [B15.2 reconciliation](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations).
 Follow the [three-package plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance).
-Start with A06 and A01. Match each selected intervention to the contract,
+Continue the A01 and A06 comparisons and trace A02. Match each selected intervention to the contract,
 the affected journey and its controls. Preserve the reference workload,
 refusal and replay tests. Recheck dated research findings before changing
 code. Keep new features frozen.

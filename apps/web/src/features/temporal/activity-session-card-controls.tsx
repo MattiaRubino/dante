@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import './activity-session-card-controls.css';
 import { createWebFetch } from '../../platform/api/web-fetch';
@@ -81,17 +81,19 @@ export function ActivitySessionCardControls({
       window.removeEventListener('dante:session-changed', changed);
     };
   }, [activityRef, onNotPerformedChange]);
+  // Returning to A after visiting B starts a new read, even with the same source.
+  const policyRequest = useMemo(
+    () => ({ activityRef, source }),
+    [activityRef, source],
+  );
   const [capability, setCapability] = useState<{
-    activityRef: string;
-    source: TemporalSessionCapabilityDataSource;
+    request: typeof policyRequest;
     mode: SessionCaptureMode;
   } | null>(null);
-  const mode =
-    capability?.activityRef === activityRef && capability.source === source
-      ? capability.mode
-      : null;
+  const mode = capability?.request === policyRequest ? capability.mode : null;
 
   useEffect(() => {
+    const { activityRef, source } = policyRequest;
     let generation = 0;
     const release =
       source === defaultActivitySessionSource
@@ -109,12 +111,12 @@ export function ActivitySessionCardControls({
       void pending.then(
         (value) => {
           if (current === generation)
-            setCapability({ activityRef, source, mode: value });
+            setCapability({ request: policyRequest, mode: value });
         },
         () => {
           if (current === generation) {
             // Fail closed: an unread capability must never expose a runtime command.
-            setCapability({ activityRef, source, mode: 'disabled' });
+            setCapability({ request: policyRequest, mode: 'disabled' });
           }
         },
       );
@@ -140,7 +142,7 @@ export function ActivitySessionCardControls({
       );
       release?.();
     };
-  }, [activityRef, source]);
+  }, [policyRequest]);
 
   const live = mode === 'live' || mode === 'record_and_live';
 

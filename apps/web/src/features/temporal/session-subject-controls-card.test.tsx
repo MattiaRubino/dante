@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -20,15 +21,86 @@ vi.mock('./remote-session-data-source', () => ({
   createRemoteTemporalSessionDataSource: () => source,
 }));
 
+import { ActivitySessionCardControls } from './activity-session-card-controls';
 import { SessionSubjectControls } from './session-subject-controls';
 
 beforeEach(() => {
   Object.values(source).forEach((mock) => mock.mockReset());
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('compact Session runtime on created cards', () => {
+  it.each(['card', 'inspector'] as const)(
+    'withholds Avvia in the %s on a rapid A → B → A switch until the new policy allows it',
+    async (variant) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(Response.json([]))),
+      );
+      source.list.mockResolvedValue([]);
+      let finishB!: (enabled: boolean) => void;
+      let finishA!: (enabled: boolean) => void;
+      const activityEnabled = vi
+        .fn<(ref: string) => Promise<boolean>>()
+        .mockResolvedValueOnce(true)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishB = resolve;
+          }),
+        )
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishA = resolve;
+          }),
+        )
+        .mockResolvedValueOnce(true);
+      const policy = { activityEnabled };
+      const controls = (ref: string) => (
+        <ActivitySessionCardControls
+          activityRef={ref}
+          label={ref}
+          source={policy}
+          variant={variant}
+          showPlanned={false}
+        />
+      );
+      const play = () => screen.queryByRole('button', { name: 'Avvia' });
+      const view = render(controls('A'));
+      await screen.findByRole('button', { name: 'Avvia' });
+      view.rerender(controls('B'));
+      expect(play()).toBeNull();
+      view.rerender(controls('A'));
+      expect(activityEnabled.mock.calls).toEqual([['A'], ['B'], ['A']]);
+      expect(play()).toBeNull();
+      await act(async () => {
+        finishB(true);
+        await Promise.resolve();
+      });
+      expect(play()).toBeNull();
+      await act(async () => {
+        finishA(false);
+        await Promise.resolve();
+      });
+      expect(play()).toBeNull();
+      expect(source.list).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent('dante:activity-session-capability-changed', {
+            detail: 'A',
+          }),
+        );
+      });
+      await screen.findByRole('button', { name: 'Avvia' });
+      expect(source.list).toHaveBeenCalledTimes(2);
+      expect(source.start).not.toHaveBeenCalled();
+    },
+  );
+
   it('does not hide Play on another Activity interval when a different one ended', async () => {
     source.list.mockResolvedValue([
       {
