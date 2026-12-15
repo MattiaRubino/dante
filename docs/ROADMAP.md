@@ -5,10 +5,12 @@
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
 **B15.3.1 is in progress.** The three agreed packages remain in order.
-The first Web change protects Session actions and shares organization
-data within one Home. [Controlled results](workstreams/timeline-temporal-operational-map.md#b1531-first-web-results)
-cover request counts and state transitions. Browser latency and database
-effects still need a matched measurement. [Project status](PROJECT-STATUS.md)
+The Web changes protect Session actions, share organization data within a
+Home and remove one intermediate Timeline read when the priority check
+finds no recurrence sources. See the [Home results](workstreams/timeline-temporal-operational-map.md#b1531-first-web-results)
+and [window results](workstreams/timeline-temporal-operational-map.md#b1531-window-reads).
+Real browser latency and database effects still need a matched measurement.
+[Project status](PROJECT-STATUS.md)
 continues to describe protected `main`.
 
 The objective is to shorten the wait between an action and useful, correct

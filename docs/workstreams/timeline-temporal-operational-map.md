@@ -1,3 +1,105 @@
+## B15.3.1 window reads
+
+2026-12-15 · implementation parent `f0d135dd9b544bb43959000507211586904eaf7e`
+on `feature/timeline-temporal-operational`. A02 follows the
+[Home comparison](#b1531-first-web-results). B15.3.1 remains in progress.
+
+### Why the first window can be discarded
+
+In the schema 2 WSL report at `bd3515e9f`, 81 of 85 visits had a timed
+HTTP 200 for both the first Timeline window and first occurrence checkpoint.
+The checkpoint finished first on 78 visits and the GET finished first on
+three. Four visits lacked a comparable pair. This grouping uses HTTP
+completion times. The [82 DOM observations](#priorities-for-b153) have
+a different denominator. No response payloads were recorded. The report
+cannot establish how many of the 78 are eligible for this optimization.
+
+The [runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)
+previously discarded every early response arriving after priority completion.
+The [window handler](../../apps/backend/src/dante/modules/temporal/api.py)
+returns a no-store projection from [accepted schedules and occurrences](../../apps/backend/src/dante/modules/temporal/application.py).
+The [checkpoint service](../../apps/backend/src/dante/modules/temporal/occurrence.py)
+enumerates current recurring sources before entering its per-source loop.
+Only a source-free priority result establishes that this loop did no work.
+A source with zero matching dates, or replay of an existing operation,
+still takes the normal priority read path. No URL cache or cross-attempt
+reuse was introduced.
+
+### Controlled before and after
+
+An isolated jsdom probe exercised the runtime and Web transport with
+controlled HTTP replies on the parent and candidate. For 4 September 2026
+in Europe/Rome, keep the first GET pending, return the priority checkpoint
+for [3 Sep, 8 Sep), then supply GET replies in request order. The full
+checkpoint covers [28 Aug, 10 Oct). Each GET carried a distinguishable
+scheduled Activity title. The stub deliberately returned even canceled
+responses so the publication guard was exercised.
+
+| Controlled outcome | GET starts before → after | First GET released | Last displayed state |
+| --- | --- | --- | --- |
+| Both checkpoints have no sources | 3 → 2 | Previously still loading. Now shows the accepted first answer while final readback is pending. | Full read on both |
+| One source, one occurrence | 3 → 3 | Previously ignored. Now its signal is aborted and a delivered late answer is ignored. | Priority then full on both |
+
+Both paths completed two authenticated checkpoints with distinct operation
+IDs. The source-free path can start the full checkpoint before the first
+GET completes. The first GET is never a prerequisite for the final one.
+A series appearing between checkpoints retires a pending preview. The final
+GET is always required on successful completion. A failed authoritative
+read shows an error. Replacing or unmounting a view prevents a late
+checkpoint from launching another GET. The existing inventory fence, open
+series allowance and view-only zone behavior remain unchanged.
+
+### Evidence and next decision
+
+The first added ordering cases produced 13 failures and 17 passes on the
+old runtime, including follow-up requests after unmount. The final
+[runtime suite](../../apps/web/src/features/temporal/timeline-runtime-boundary.test.tsx)
+passed 33/33, including 17 new cases. These cover both completion orders,
+an active source without occurrences, materialization, replay, changing
+sources, invalidation, retry paths, failure, unmount and a stored Tokyo
+view over the Rome device zone through the Web adapter.
+
+Local candidate checks in a source copy verified against the parent,
+Node 24.24.0 and Vitest 4.1.11:
+
+- Web workspace `vitest run src/features/{home,temporal,temporal-create}/ --maxWorkers=4`
+  PASS 148/148 files and 1,197/1,197 cases in 82.16 s. jsdom reports
+  getContext unavailable. No visual acceptance is claimed.
+- TypeScript Web no-emit, ESLint and Prettier on the two TSX files,
+  dependency cruiser (2,004 modules and 5,367 dependencies), filenames
+  (548) and registry (550/550) PASS.
+- Production Vite build and Web bundle check PASS. The Home chunk is
+  about 928 kB before compression and Vite still warns about large chunks.
+- Real Chromium, PostgreSQL, six-case comparison and complete gate NOT_RUN.
+  Use the [existing owner procedure](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
+  Compare first useful content, final placement and SQL separately.
+  Canceling a request does not prove that the server stopped work.
+  If measured correctness or readiness regresses, restore the priority
+  GET for that path and retain the independent cancellation guards.
+
+### Session read investigation for A03/A04
+
+Recounting the original schema 2 samples by scenario, document and resource
+ordinal reproduces 512 overlaps among 2,889 Activity Session GET attempts.
+Sort by start within each group. A pair overlaps when the immediately
+preceding GET has a duration and ends after the next starts. Include a
+second request even when its end is missing.
+
+| Journey | Attempts | Overlaps | Checkpoint POST started between the two starts |
+| --- | ---: | ---: | ---: |
+| Move | 8 | 0 | 0 |
+| OBJ-08 | 33 | 18 | 1 |
+| OBJ-12 | 26 | 3 | 0 |
+| sessions-100 | 387 | 33 | 15 |
+| P2-A01 | 2,435 | 458 | 279 |
+| P2-E01 | 0 | 0 | 0 |
+
+All 295 overlaps with an intervening recorded Temporal non-GET included
+only checkpoint POSTs in that interval. The remaining 217 pairs do not
+prove safe reuse. Earlier writes could still complete during either GET.
+Start with date-lane and card lifetimes in P2-A01 and sessions-100.
+Recount on the new candidate before estimating any further savings.
+
 ## B15.3.1 first Web results
 
 2026-12-15 · implementation parent `9873a0951be29d865c6249898bcf7c62aad6fa68`

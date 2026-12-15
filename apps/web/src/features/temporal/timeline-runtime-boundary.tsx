@@ -36,6 +36,7 @@ import {
 } from './timeline-invalidation';
 import {
   projectTimelineWindowInZone,
+  sameTimelineTimeZone,
   readTimelineViewZonePreference,
   saveTimelineViewZonePreference,
 } from './timeline-view-zone';
@@ -43,6 +44,7 @@ import type {
   TemporalTimelineDataSource,
   TemporalTimelineWindow,
   TemporalTimelineWindowRequest,
+  TemporalTimelineWindowCheckpointResult,
 } from './timeline-read';
 
 const INITIAL_WINDOW_PAST_DAYS = 7;
@@ -135,6 +137,21 @@ function resolveAnchorDate(viewedDateIso: string | undefined): PlainDate {
 
   const zoneId = detectDeviceTimeZone();
   return Temporal.Now.zonedDateTimeISO(zoneId).toPlainDate();
+}
+
+// A zero occurrence count alone can still involve a current source or replay.
+// Only an exact source-free checkpoint skipped the per-source write loop.
+function hasNoRecurrenceSources(
+  checkpoint: TemporalTimelineWindowCheckpointResult,
+  range: TemporalTimelineWindowRequest,
+): boolean {
+  return (
+    checkpoint.startDate === range.startDate &&
+    checkpoint.endDateExclusive === range.endDateExclusive &&
+    checkpoint.sourceCount === 0 &&
+    checkpoint.occurrenceCount === 0 &&
+    checkpoint.replayedSourceCount === 0
+  );
 }
 
 function resolveRuntimeState(
@@ -340,72 +357,95 @@ export function TemporalTimelineRuntimeBoundary({
     }
 
     const controller = new AbortController();
-    let active = true;
-
-    // Read accepted Schedule truth immediately. Then checkpoint the visible
-    // Timeline days before completing the full window, with a canonical read
-    // after each stage. No browser-generated occurrence enters Timeline.
-    let checkpointSettled = false;
-    if (
-      attempt.source.checkpointWindow !== undefined &&
-      attempt.priorityOperationId !== null
-    ) {
-      void attempt.source.loadWindow(attempt.request, controller.signal).then(
-        (window) => {
-          if (active && !checkpointSettled) {
-            setSettledState({ attempt, status: 'ready', window });
-          }
-        },
-        () => {
-          // The checkpoint's governed read below remains authoritative. An
-          // early read failure must not hide a successfully materialized view.
-        },
-      );
-    }
+    const { signal } = controller;
+    const {
+      source,
+      request,
+      priorityRequest,
+      priorityOperationId,
+      fullOperationId,
+    } = attempt;
+    const preview = new AbortController();
+    const publish = (window: TemporalTimelineWindow) => {
+      if (!signal.aborted)
+        setSettledState({ attempt, status: 'ready', window });
+    };
 
     void (async () => {
       if (
-        attempt.source.checkpointWindow !== undefined &&
-        attempt.priorityOperationId !== null &&
-        attempt.fullOperationId !== null
+        source.checkpointWindow &&
+        priorityOperationId !== null &&
+        fullOperationId !== null
       ) {
-        await attempt.source.checkpointWindow(
-          {
-            ...attempt.priorityRequest,
-            operationId: attempt.priorityOperationId,
+        // Only this attempt may use the early GET. It must never hold up a
+        // checkpoint or the final authoritative read if the network stalls.
+        let previewFailed = false;
+        let previewZone: string | undefined;
+        let expectedZone = request.viewZoneId;
+        void source.loadWindow(request, preview.signal).then(
+          (window) => {
+            if (preview.signal.aborted) return;
+            previewZone = window.effectiveZoneId;
+            if (
+              expectedZone &&
+              !sameTimelineTimeZone(previewZone, expectedZone)
+            ) {
+              previewFailed = true;
+              return;
+            }
+            publish(window);
           },
-          controller.signal,
+          () => {
+            previewFailed = true;
+          },
         );
-        checkpointSettled = true;
-        const priorityWindow = await attempt.source.loadWindow(
-          attempt.request,
-          controller.signal,
-        );
-        if (!active) return;
-        setSettledState({ attempt, status: 'ready', window: priorityWindow });
 
-        await attempt.source.checkpointWindow(
-          { ...attempt.request, operationId: attempt.fullOperationId },
-          controller.signal,
+        const priority = await source.checkpointWindow(
+          { ...priorityRequest, operationId: priorityOperationId },
+          signal,
         );
+        if (signal.aborted) return;
+        expectedZone = request.viewZoneId ?? priority.effectiveZoneId;
+        if (
+          previewFailed ||
+          !hasNoRecurrenceSources(priority, priorityRequest) ||
+          (previewZone && !sameTimelineTimeZone(previewZone, expectedZone))
+        ) {
+          preview.abort();
+          const priorityWindow = await source.loadWindow(request, signal);
+          if (signal.aborted) return;
+          publish(priorityWindow);
+        }
+
+        // Even with no priority sources, a writer can introduce a series
+        // before the full checkpoint. The viewing zone belongs to GET only.
+        const full = await source.checkpointWindow(
+          {
+            startDate: request.startDate,
+            endDateExclusive: request.endDateExclusive,
+            operationId: fullOperationId,
+          },
+          signal,
+        );
+        if (signal.aborted) return;
+        if (
+          !hasNoRecurrenceSources(full, request) ||
+          !sameTimelineTimeZone(priority.effectiveZoneId, full.effectiveZoneId)
+        ) {
+          preview.abort();
+        }
       }
-      checkpointSettled = true;
-      const window = await attempt.source.loadWindow(
-        attempt.request,
-        controller.signal,
-      );
-      if (active) setSettledState({ attempt, status: 'ready', window });
+      const window = await source.loadWindow(request, signal);
+      preview.abort();
+      publish(window);
     })().catch(() => {
-      checkpointSettled = true;
-      if (!active || controller.signal.aborted) {
-        return;
-      }
-      setSettledState({ attempt, status: 'error' });
+      preview.abort();
+      if (!signal.aborted) setSettledState({ attempt, status: 'error' });
     });
 
     return () => {
-      active = false;
       controller.abort();
+      preview.abort();
     };
   }, [attempt]);
 

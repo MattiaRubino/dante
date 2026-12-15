@@ -146,8 +146,8 @@ feature freeze and B15.3–B15.6 sequence remain unchanged.
 Preparation belongs to the first package and the final comparison to the third.
 The [general roadmap](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure)
 owns the sequence and the [deferred list](../ROADMAP.md#deferred-work).
-See the [first controlled comparison](timeline-temporal-operational-map.md#b1531-first-web-results)
-and [next steps](timeline-temporal-operational-handoff.md) before choosing another intervention.
+See the [Home comparison](timeline-temporal-operational-map.md#b1531-first-web-results),
+[window comparison](timeline-temporal-operational-map.md#b1531-window-reads) and [next steps](timeline-temporal-operational-handoff.md) before choosing another intervention.
 
 Use the current regression suites alongside the baseline. The [observer](../../apps/web/e2e/auth/temporal-baseline.ts)
 instruments journeys in [schedule placement](../../apps/web/e2e/auth/schedule-placement-forms.spec.ts),
@@ -280,15 +280,35 @@ occurrence overrides and materialized Routine assignments in both views.
 Verify first use, warm use, failure, recovery and a fresh authenticated
 lifetime. Hold any cross-Home reuse until A15 is demonstrated.
 
-**Extend by evidence.** Map each reader and writer before narrowing an
-invalidation. For A02 trace [Timeline runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)
-through its early accepted read, priority checkpoint and read, full
-checkpoint and final read. In 78 of 82 measured visits two GETs hit the
-same window before readiness. Record what changed between them. Preserve
-the occurrence fence, materialization, final canonical answer and 730
-allowance. Speculative prefetch must stay read-only.
+**Window reads, A02.** The [runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)
+starts an early read for 43 dates alongside a five-date priority checkpoint.
+Each attempt owns its read signals. For a successful matching checkpoint,
+the [backend](../../apps/backend/src/dante/modules/temporal/occurrence.py)
+runs a per-source operation for every current recurring source. A source
+can exist without an occurrence in these five days. Preserve the priority
+read in that case, on replay and after a known failure of the early read.
 
-For A03/A04 split card summary needs from Inspector, editor and live panel
+When all three counts are zero for that exact priority range, start the
+full checkpoint without another intermediate GET. The first read may
+supply provisional content even if the priority response arrived first.
+Do not block on that read. A full checkpoint finding a source or a change
+of effective zone retires a pending preview. After a successful full
+checkpoint always reload the complete window, even if both checkpoints
+were empty. An authoritative failure stays visible and a delayed preview
+cannot override it. The [ordering tests](../../apps/web/src/features/temporal/timeline-runtime-boundary.test.tsx)
+cover cancellation, refresh, timezone and the two distinct operation IDs.
+Keep the inventory fence, read-only view changes and renewal at 730.
+
+Compare [controlled observations](timeline-temporal-operational-map.md#b1531-window-reads)
+with the existing six WSL journeys. Separate source-free accounts from
+those containing an active Routine or recurring Event, even on an empty
+day. Confirm the first useful card, final placements, reload, move and
+Undo. Distinguish requests started, cancellation and server execution.
+The original HTTP trace contains no checkpoint payloads. Treat ambiguous
+traffic as unclassified. Keep the measurement contract above.
+
+**Continue with Session reads.** Map each reader and writer before
+narrowing an invalidation. For A03/A04 split card summary needs from Inspector, editor and live panel
 needs. Classify the 2,889 Session GET attempts, including 512 overlaps
 with the immediately preceding timed read of the same URL in one document.
 Check the cause and any intervening write before batching. Define keys by

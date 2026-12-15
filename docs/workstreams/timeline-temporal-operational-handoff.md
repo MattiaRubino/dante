@@ -1,13 +1,14 @@
 ## Resume here — B15.3.1 in progress, 2026-12-15
 
-**Continue B15.3.1.** Review the [first Web results](timeline-temporal-operational-map.md#b1531-first-web-results).
-A06 and A01 have component evidence. The matched WSL measurements, browser
+**Continue B15.3.1.** Review the [window comparison](timeline-temporal-operational-map.md#b1531-window-reads)
+and [first Web results](timeline-temporal-operational-map.md#b1531-first-web-results).
+A02, A06 and A01 have component evidence. The matched WSL measurements, browser
 checks and cross-layer work remain open. Keep the three-package plan and
 the deferred feature list intact.
 
 1. Check `MattiaRubino/dante` on GitHub, branch
    `feature/timeline-temporal-operational`. Compare its actual tip with
-   the local branch, status and diff. This first implementation used `9873a0951`
+   the local branch, status and diff. This window change used `f0d135dd9`
    as its parent. A newer tip takes precedence. Preserve local changes
    and inspect any intervening commits from other chats.
 2. Read `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
@@ -19,7 +20,7 @@ the deferred feature list intact.
    and the owning code and tests before editing. For database work also
    read the [database reference](../database/README.md) and relevant
    Dictionary entries. The owner runs real-stack checks on WSL.
-3. **Collect the A01 comparison on WSL.** Run the existing baseline below
+3. **Collect the A01 and A02 comparisons on WSL.** Run the existing baseline below
    on a clean, identified candidate. Compare the six organization paths per
    navigation before the first window response and after each checkpoint.
    Count aborted attempts separately if the trace permits. Report gaps,
@@ -33,16 +34,28 @@ the deferred feature list intact.
    local Event overrides. Attempt A → B → A before the second policy returns
    on a card and in the Inspector. Record if navigation remounts instead.
    Still-mounted account changes remain A15. Avoid any wider data lifetime.
-5. **Next engineering path, A02.** Work in parallel with owner measurement
-   on [the runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)
-   and its tests. Capture request range, zone, attempt, checkpoint result
-   and visible window at each step. Compare an empty checkpoint with one
-   that materializes a recurring instance. The 78 matching URLs alone do
-   not justify dropping a canonical read. Preserve the inventory fence,
-   renewal at 730, and late-response ordering. Follow with A03/A04 Session
-   fan-out and invalidation. Use A16/A23 to separate browser and SQL waits.
+5. **Compare A02 by account and stage.** Keep the same observer and runner.
+   On an account without recurrence sources, expect two window GETs per
+   uninterrupted successful attempt if the early read is usable. With a
+   source, even on an empty date, expect three starts. The first can abort.
+   Count separate rail, test and editor reads separately. Check the first
+   card and the final state after reload. Both paths still issue five-day
+   and 43-day checkpoints. Never infer a source count from an empty UI,
+   response size or URL. Use the same candidate environment for comparison.
+6. **Next engineering path, A03/A04.** Start with P2-A01 and sessions-100.
+   Compare the [Timeline date lanes](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx),
+   [planned card detail](../../apps/web/src/features/temporal/activity-planned-sessions-card-detail.tsx)
+   and [live controls](../../apps/web/src/features/temporal/session-subject-controls.tsx).
+   Reproduce overlapping reads in one mounted Home. Distinguish stable
+   Activity sets from projections rebuilt after a checkpoint. Record
+   subject, generation and intervening writes before attempting reuse.
+   Preserve placement, live state, Session changes, deferred deletion,
+   retry, Inspector and Da registrare readback. Test removal of one reader,
+   rapid switching, a delayed failure and the last reader leaving.
+   Keep the lifetime local. Use A15/A16/A23 for account, SQL and timing
+   evidence. Do not start a global cache or a new API without review.
 
-Focused Web checks from the repository root for the first two paths:
+Focused Web checks from the repository root for A01/A02/A06:
 
 ```bash
 pnpm --filter @dante/web exec vitest run \
@@ -53,6 +66,10 @@ pnpm --filter @dante/web exec vitest run \
   src/features/temporal/activity-session-card-controls.test.tsx \
   src/features/home/ui/timeline/timeline-organization.test.tsx \
   src/features/home/ui/context-rail/context-rail.test.tsx \
+  src/features/temporal/remote-timeline-read.test.ts \
+  src/features/temporal/temporal-occurrence-inventory-fence.test.ts \
+  src/features/temporal/timeline-view-zone.test.ts \
+  src/features/home/ui/timeline/timeline-recurrence-renewals.test.tsx \
   src/features/temporal/timeline-runtime-boundary.test.tsx
 pnpm --filter @dante/web typecheck
 python3 tooling/check-test-file-names.py

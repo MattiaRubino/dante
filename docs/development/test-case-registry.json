@@ -4681,8 +4681,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "timeline runtime boundary",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise Timeline loading, Schedule changes and readback through priority and full recurrence checkpoints, including a stored view zone and rapid replacement.",
+      "invariant": "Only a matching priority checkpoint with no sources, occurrences or replays can omit the intermediate GET. An early answer cannot replace a newer result. Both checkpoints keep their operation identities, the final read stays authoritative and a superseded attempt cannot start follow-up work. Switching only the viewing zone remains read-only.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },

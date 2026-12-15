@@ -81,17 +81,16 @@ database work and colors after assignment changes. No cross-Home reuse.
 
 ### A02 — Timeline read/checkpoint choreography (CONFIRMED; B15.3)
 
-`apps/web/src/features/temporal/timeline-runtime-boundary.tsx` and
-`remote-timeline-read.ts`: bounded window with priority and full checkpoint
-phases, intermediate canonical GETs and generation/abort protection. The
-nominal range is 43 dates, with a five-day priority window. A checkpoint
-can materially change the answer to an identical URL. The original source
-review and B15.0 identify repeated window reads; retain the priority/full
-ordering and final canonical readback. Candidate: revision/coverage-aware
-refresh, incremental window or compact visible summary after profiling.
-Measure initial paint, first useful window, final materialization and
-canonical consistency separately. Never replace expected occurrences with
-local fabricated Schedule rows or bypass the 730 allowance.
+The [original observation](timeline-temporal-operational-map.md#priorities-for-b153)
+showed two identical window GETs before readiness on 78 of 82 visits.
+The [A02 comparison](timeline-temporal-operational-map.md#b1531-window-reads)
+reproduced the ordering with controlled responses. The Web runtime now
+omits the intermediate GET only for a matching priority checkpoint with
+zero sources, occurrences and replays and no known preview failure or
+zone mismatch. No answer is reused across attempts. Keep both checkpoint
+operations, per-tab ordering, the 730 allowance and the final full read.
+Measure browser readiness and actual SQL separately. Cancellation of a
+pending request cannot establish that its database work was avoided.
 
 ### A03 — Per-subject reads and heavyweight card data (CONFIRMED; B15.3)
 
@@ -720,7 +719,7 @@ current plan for interventions and verification.
 | ID | Disposition | Owning next work / evidence |
 | --- | --- | --- |
 | A01 | WEB CHANGE / MEASUREMENT OPEN | One Home reader. Confirm navigation, colors, checkpoint and timing on the real stack. |
-| A02 | DEFER IMPLEMENTATION | B15.3 checkpoint-aware window reads. |
+| A02 | WEB CHANGE / MEASUREMENT OPEN | Verify source-free and recurring windows, useful content, final placements and SQL on WSL. |
 | A03 | DEFER IMPLEMENTATION | B15.3 per-subject read and payload investigation. |
 | A04 | DEFER IMPLEMENTATION | B15.3 scoped invalidation, ordering and fan-out. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
@@ -752,7 +751,7 @@ current plan for interventions and verification.
 
 The owner completed the [B15.2 reconciliation](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations).
 Follow the [three-package plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance).
-Continue the A01 and A06 comparisons and trace A02. Match each selected intervention to the contract,
+Continue A01/A02/A06 measurements and trace A03/A04. Match each selected intervention to the contract,
 the affected journey and its controls. Preserve the reference workload,
 refusal and replay tests. Recheck dated research findings before changing
 code. Keep new features frozen.
