@@ -1,3 +1,60 @@
+## B15.3.1 Inspector and live controls
+
+2026-12-15 · implementation parent `422e69e19` on
+`feature/timeline-temporal-operational`. This builds on the
+[projection change](#b1531-session-projection-ownership).
+
+### Ownership and readback
+
+The [planned detail](../../apps/web/src/features/temporal/activity-planned-sessions-card-detail.tsx)
+needs the main attempt to decide whether a secondary can run. Its
+`GET activities/{ref}/sessions` already includes the attempts for all the
+rows. Previously each child called that endpoint again and subscribed
+separately. The [mounted list](../../apps/web/src/features/temporal/use-subject-session-list.ts)
+now groups one validated response by planned Schedule reference, keeping
+the main bucket separate and preserving attempt order. Each row still
+owns its buttons, timing state references, clock, command and feedback.
+Structure and explicit non-performance remain on the children read.
+The count-only indicator skips the Session list.
+
+[Standalone controls](../../apps/web/src/features/temporal/session-subject-controls.tsx)
+retain their own reader keyed by subject kind, ref and planned row. Each
+card filters its own visible attempt refs, including a locally started
+attempt. An Occurrence never borrows an Activity list. A different Activity,
+hidden detail, switch to indicator or unmount retires the old owner. A
+superseded response is discarded by generation even on rejection. No
+additional cache survives the component. A pending initial list or failed
+read cannot enable live Play. The existing independent manual form still
+opens during initial loading.
+
+The accepted command dispatches the same Session change notification.
+The initiating control waits for the read started by the synchronous
+listener. A failed readback after Pause, Resume, Stop or manual recording
+can retry the GET once. A refused write reloads the current timing state
+and preserves the error. No command is retried automatically. The live
+panel keeps its deadline, independent invalidations and queued refresh.
+The recording editor retains its canonical attempt and outcome readback.
+A staged deletion still waits for Save.
+
+### Measured component comparisons
+
+Added regressions first, then ran them on the previous reader with mocked
+transport. Both failed on the expected request counts.
+
+| Scope | Previous | Current |
+| --- | ---: | ---: |
+| [100 independent named rows](../../apps/web/src/features/temporal/activity-planned-sessions-card-detail.test.tsx) on open, list GETs only | 101 | 1 |
+| [Initiating control](../../apps/web/src/features/temporal/session-subject-controls-card.test.tsx), initial list plus Pause | 3 | 2 |
+
+A matching change now adds one read for 100 rows. A different Activity
+adds zero. Tests also cover hidden detail, failure and recovery, refused
+Stop followed by a fresh timing token, and a failed GET after an accepted
+Pause. An initial live guard also blocked the independent manual workflow.
+The existing manual test caught it. The corrected focused run passed 64
+cases in five files, including Activity switches, independent intervals,
+parent Pause and child Stop. These are isolated reader counts. The six
+WSL journeys at `e9a269a20` predate both Session changes.
+
 ## B15.3.1 Session projection ownership
 
 2026-12-15 · implementation parent `e9a269a20` on

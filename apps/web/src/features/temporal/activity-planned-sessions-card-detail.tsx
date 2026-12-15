@@ -2,10 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { createWebFetch } from '../../platform/api/web-fetch';
 import { subscribeTemporalPlanningInvalidation } from './timeline-invalidation';
-import {
-  createRemoteTemporalSessionDataSource,
-  type TemporalSessionView,
-} from './remote-session-data-source';
+import { useSubjectSessionList } from './use-subject-session-list';
 import { SessionSubjectControls } from './session-subject-controls';
 import './activity-planned-sessions-card-detail.css';
 
@@ -150,7 +147,12 @@ export function ActivityPlannedSessionsCardDetail(
   // Hidden panels unmount instead of retaining a stale prior fetch or
   // resetting state synchronously inside an effect.
   if (!props.visible) return null;
-  return <PlannedSessionCardContent key={props.activityRef} {...props} />;
+  return (
+    <PlannedSessionCardContent
+      key={JSON.stringify([props.activityRef, props.variant ?? 'detail'])}
+      {...props}
+    />
+  );
 }
 
 function PlannedSessionCardContent({
@@ -164,9 +166,12 @@ function PlannedSessionCardContent({
   const [structure, setStructure] = useState<PlannedSessionStructure | null>(
     null,
   );
-  const [sessions, setSessions] = useState<
-    readonly TemporalSessionView[] | null
-  >(null);
+  const sessionList = useSubjectSessionList(
+    'activity',
+    activityRef,
+    variant !== 'indicator',
+  );
+  const { bySchedule } = sessionList;
   const [revision, setRevision] = useState(0);
   const [sessionRevision, setSessionRevision] = useState(0);
 
@@ -179,23 +184,6 @@ function PlannedSessionCardContent({
     window.addEventListener('dante:session-changed', onChange);
     return () => window.removeEventListener('dante:session-changed', onChange);
   }, [activityRef]);
-
-  useEffect(() => {
-    if (variant === 'indicator') return;
-    let cancelled = false;
-    const source = createRemoteTemporalSessionDataSource();
-    void source
-      .list('activity', activityRef)
-      .then((next) => {
-        if (!cancelled) setSessions(next);
-      })
-      .catch(() => {
-        if (!cancelled) setSessions(null); // fail closed; no invalid Play
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activityRef, sessionRevision, variant]);
 
   useEffect(
     () =>
@@ -254,9 +242,7 @@ function PlannedSessionCardContent({
     );
   }
 
-  const mainSessions = (sessions ?? []).filter(
-    (session) => session.plannedScheduleRef == null,
-  );
+  const mainSessions = bySchedule.get(null) ?? [];
   const mainRunning = mainSessions.some(
     (session) => session.open && !session.paused,
   );
@@ -300,13 +286,12 @@ function PlannedSessionCardContent({
               ) : independentChildren ||
                 mainRunning ||
                 mainPaused ||
-                (sessions ?? []).some(
-                  (session) => session.plannedScheduleRef === row.scheduleRef,
-                ) ? (
+                bySchedule.has(row.scheduleRef) ? (
                 <SessionSubjectControls
                   kind="activity"
                   subjectRef={activityRef}
                   plannedScheduleRef={row.scheduleRef}
+                  sessionList={sessionList}
                   label={row.name}
                   variant="detail"
                   compactRuntime

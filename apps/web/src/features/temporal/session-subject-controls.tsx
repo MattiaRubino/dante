@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import './session-subject-controls.css';
 
+import type { SessionSubjectKind } from './remote-session-data-source';
 import {
-  createRemoteTemporalSessionDataSource,
-  type SessionSubjectKind,
-  type TemporalSessionView,
-} from './remote-session-data-source';
+  useSubjectSessionList,
+  type SubjectSessionList,
+} from './use-subject-session-list';
 
 function operationId(): string {
   return crypto.randomUUID();
@@ -80,6 +80,7 @@ function RuntimeButton({
 type SessionSubjectProps = Readonly<{
   kind: SessionSubjectKind;
   subjectRef: string;
+  sessionList?: SubjectSessionList;
   label: string;
   variant?: 'detail' | 'card';
   interactive?: boolean;
@@ -99,20 +100,38 @@ type SessionSubjectProps = Readonly<{
 
 export function SessionSubjectControls(props: SessionSubjectProps) {
   // A reused Inspector must not carry a previous subject's execution or form.
-  return (
-    <SubjectSessionRuntime
-      key={`${props.kind}:${props.subjectRef}:${props.plannedScheduleRef ?? ''}`}
-      {...props}
-    />
+  const key = JSON.stringify([
+    props.kind,
+    props.subjectRef,
+    props.plannedScheduleRef,
+  ]);
+  const list = props.sessionList;
+  return list &&
+    list.kind === props.kind &&
+    list.subjectRef === props.subjectRef ? (
+    <SubjectSessionRuntime key={key} {...props} sessionList={list} />
+  ) : (
+    <StandaloneSessionControls key={key} {...props} />
   );
 }
 
+function StandaloneSessionControls(props: SessionSubjectProps) {
+  const list = useSubjectSessionList(
+    props.kind,
+    props.subjectRef,
+    true,
+    props.visibleSessionRefs?.join('|'),
+  );
+  return <SubjectSessionRuntime {...props} sessionList={list} />;
+}
+
 function SubjectSessionRuntime({
+  sessionList,
   kind,
   subjectRef,
   label,
   variant = 'detail',
-  interactive = true,
+  interactive: enabled = true,
   allowLive = true,
   allowManual = false,
   plannedScheduleRef = null,
@@ -125,9 +144,9 @@ function SubjectSessionRuntime({
   playEnabled = true,
   locale = 'it-IT',
   timeZone,
-}: SessionSubjectProps) {
-  const [sessions, setSessions] = useState<readonly TemporalSessionView[]>([]);
-  const [source] = useState(createRemoteTemporalSessionDataSource);
+}: SessionSubjectProps & { sessionList: SubjectSessionList }) {
+  const { source, rows, failed, receivedAt } = sessionList;
+  const interactive = enabled && !failed && (rows !== null || !allowLive);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
@@ -135,54 +154,21 @@ function SubjectSessionRuntime({
   const [manualEnd, setManualEnd] = useState('');
   const [localSessionRef, setLocalSessionRef] = useState<string | null>(null);
   const [clockMs, setClockMs] = useState(() => Date.now());
-  const visibleSessionKey = visibleSessionRefs?.join('|');
-
-  const forThisCard = useCallback(
-    (item: TemporalSessionView) =>
-      (item.plannedScheduleRef ?? null) === plannedScheduleRef &&
-      (visibleSessionKey === undefined ||
-        visibleSessionKey.split('|').includes(item.sessionRef) ||
-        item.sessionRef === localSessionRef),
-    [plannedScheduleRef, visibleSessionKey, localSessionRef],
-  );
-
-  const reload = useRef<() => Promise<void>>(() => Promise.resolve());
-  useEffect(() => {
-    let generation = 0;
-    const read = () => {
-      const current = ++generation;
-      return source.list(kind, subjectRef).then(
-        (listed) => {
-          if (current !== generation) return;
-          setSessions(listed.filter(forThisCard));
-          setClockMs(Date.now());
-        },
-        (error: unknown) => {
-          if (current === generation) throw error;
-        },
-      );
-    };
-    reload.current = read;
-    const refresh = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail === subjectRef) {
-        void read().catch(() => undefined);
-      }
-    };
-    window.addEventListener('dante:session-changed', refresh);
-    void read().catch(() => setMessage('Sessione non disponibile.'));
-    return () => {
-      ++generation;
-      reload.current = () => Promise.resolve();
-      window.removeEventListener('dante:session-changed', refresh);
-    };
-  }, [kind, subjectRef, source, forThisCard]);
+  const attempts = sessionList.bySchedule.get(plannedScheduleRef) ?? [];
+  const sessions =
+    visibleSessionRefs === undefined
+      ? attempts
+      : attempts.filter(
+          (item) =>
+            visibleSessionRefs.includes(item.sessionRef) ||
+            item.sessionRef === localSessionRef,
+        );
 
   const changed = () => {
-    window.dispatchEvent(
-      new CustomEvent('dante:session-changed', { detail: subjectRef }),
-    );
+    const readback = sessionList.changed();
     onRecorded?.();
-    return reload.current();
+    // A failed readback cannot turn an accepted write into a refused command.
+    return readback.catch(() => sessionList.reload().catch(() => undefined));
   };
 
   const openSession = sessions.find((session) => session.open) ?? null;
@@ -200,13 +186,13 @@ function SubjectSessionRuntime({
   const activeSeconds = openSession
     ? openSession.activeSeconds +
       (!openSession.paused && Number.isFinite(evaluatedMs)
-        ? Math.max(0, (clockMs - evaluatedMs) / 1000)
+        ? Math.max(0, (Math.max(clockMs, receivedAt) - evaluatedMs) / 1000)
         : 0)
     : 0;
 
   const recoverAfterRejection = (fallback: string, error: unknown) =>
-    reload
-      .current()
+    sessionList
+      .reload()
       .catch(() => undefined)
       .then(() => setMessage(rejectionMessage(fallback, error)));
 
@@ -220,13 +206,11 @@ function SubjectSessionRuntime({
     void command
       .then((saved) => {
         setLocalSessionRef(saved.sessionRef);
-        setSessions((current) => [...current, saved]);
-        window.dispatchEvent(
-          new CustomEvent('dante:session-changed', { detail: subjectRef }),
-        );
+        const readback = sessionList.changed();
         window.dispatchEvent(
           new CustomEvent('dante:session-started', { detail: subjectRef }),
         );
+        return readback.catch(() => undefined);
       })
       .then(() => setMessage(`Sessione avviata · ${label}`))
       .catch((error: unknown) =>
@@ -322,6 +306,7 @@ function SubjectSessionRuntime({
       .finally(() => setPending(false));
   };
 
+  const statusMessage = failed ? 'Sessione non disponibile.' : message;
   if (card && stopped) return null;
   if (!allowLive && !allowManual && openSession === null) return null;
 
@@ -510,14 +495,14 @@ function SubjectSessionRuntime({
           Registrata · {formatDuration(durationSession.elapsedSeconds)}
         </span>
       ) : null}
-      {message === null ? null : (
+      {statusMessage === null ? null : (
         <span
           role="status"
           className={
             card ? 'timeline-session-controls__card-status' : undefined
           }
         >
-          {message}
+          {statusMessage}
         </span>
       )}
       {card || inspectorSummary

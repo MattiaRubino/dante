@@ -149,6 +149,113 @@ describe('Activity planned Sessions card detail', () => {
     expect(list.querySelectorAll('[aria-label="Avvia"]')).toHaveLength(7);
   });
 
+  it('reads one canonical list for 100 independent rows per Activity change and ignores unrelated changes', async () => {
+    const children = {
+      parent_activity_ref: ACTIVITY,
+      session_capture_mode: 'record',
+      schedules: Array.from({ length: 100 }, (_, index) => ({
+        schedule_ref: 'planned-' + index,
+        role_code: 'planned',
+        presentation_order: index + 1,
+        display_name: 'Sessione ' + (index + 1),
+      })),
+    };
+    const reads = vi.fn(() => Response.json([]));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((input) =>
+        Promise.resolve(
+          fetchRequestUrl(input).endsWith('/sessions')
+            ? reads()
+            : Response.json(children),
+        ),
+      ),
+    );
+    const { container } = render(
+      <ActivityPlannedSessionsCardDetail activityRef={ACTIVITY} visible />,
+    );
+    await act(async () => {});
+    expect(container.querySelectorAll('[aria-label="Avvia"]')).toHaveLength(
+      100,
+    );
+    expect(reads).toHaveBeenCalledTimes(1);
+    for (const ref of ['unrelated', ACTIVITY]) {
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent('dante:session-changed', { detail: ref }),
+        );
+        await Promise.resolve();
+      });
+      expect(reads).toHaveBeenCalledTimes(ref === ACTIVITY ? 2 : 1);
+    }
+    expect(container.querySelectorAll('[aria-label="Avvia"]')).toHaveLength(
+      100,
+    );
+  });
+
+  it('retires a late detail read when hidden and withholds independent Play until recovery', async () => {
+    const children = {
+      parent_activity_ref: ACTIVITY,
+      session_capture_mode: 'record',
+      schedules: [
+        {
+          schedule_ref: SESSION_A,
+          role_code: 'planned',
+          display_name: 'Studio',
+        },
+      ],
+    };
+    let finish!: (value: Response) => void;
+    const reads = vi
+      .fn<() => Promise<Response>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(Response.json([]));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((input) =>
+        fetchRequestUrl(input).endsWith('/sessions')
+          ? reads()
+          : Promise.resolve(Response.json(children)),
+      ),
+    );
+    const detail = (
+      <ActivityPlannedSessionsCardDetail activityRef={ACTIVITY} visible />
+    );
+    const view = render(detail);
+    const play = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Avvia' });
+    await act(async () => {});
+    expect(play().disabled).toBe(true);
+    view.rerender(
+      <ActivityPlannedSessionsCardDetail
+        activityRef={ACTIVITY}
+        visible={false}
+      />,
+    );
+    view.rerender(detail);
+    await act(async () => {});
+    expect(play().disabled).toBe(true);
+    await act(async () => {
+      finish(Response.json([]));
+      await Promise.resolve();
+    });
+    expect(play().disabled).toBe(true);
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('dante:session-changed', { detail: ACTIVITY }),
+      );
+      await Promise.resolve();
+    });
+    expect(play().disabled).toBe(false);
+    expect(reads).toHaveBeenCalledTimes(3);
+  });
+
   it('shows Play only while main is active and replaces it with review on Stop', async () => {
     let mainStopped = false;
     let mainPaused = false;

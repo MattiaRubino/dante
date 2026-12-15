@@ -199,6 +199,86 @@ describe('compact Session runtime on created cards', () => {
     fireEvent.click(parent.querySelector('button[aria-label="Avvia"]')!);
     await waitFor(() => expect(source.start).toHaveBeenCalledTimes(1));
   });
+  it('awaits one canonical read after each Pause, Resume and Stop and retries a refused command from fresh data', async () => {
+    const running = {
+      sessionRef: 'session-ref',
+      timingMaterialStateRef: 'v1',
+      plannedScheduleRef: null,
+      open: true,
+      paused: false,
+    };
+    source.list
+      .mockResolvedValueOnce([running])
+      .mockResolvedValueOnce([
+        { ...running, paused: true, timingMaterialStateRef: 'v2' },
+      ])
+      .mockResolvedValueOnce([{ ...running, timingMaterialStateRef: 'v3' }])
+      .mockResolvedValueOnce([{ ...running, timingMaterialStateRef: 'v4' }])
+      .mockResolvedValueOnce([{ ...running, open: false }]);
+    source.pause.mockResolvedValue({});
+    source.resume.mockResolvedValue({});
+    source.end
+      .mockRejectedValueOnce(new Error('conflict'))
+      .mockResolvedValueOnce({});
+    render(
+      <SessionSubjectControls
+        kind="activity"
+        subjectRef="activity-ref"
+        label="Focus"
+        variant="card"
+      />,
+    );
+    await act(async () => {});
+    for (const [index, label] of [
+      'Pausa',
+      'Riprendi',
+      'Termina',
+      'Termina',
+    ].entries()) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: label }));
+        await Promise.resolve();
+      });
+      expect(source.list).toHaveBeenCalledTimes(index + 2);
+    }
+    expect(source.resume.mock.calls[0]?.[1]).toBe('v2');
+    expect(source.end.mock.calls[0]?.[1]).toBe('v3');
+    expect(source.end.mock.calls[1]?.[1]).toBe('v4');
+    expect(screen.queryByRole('button', { name: 'Termina' })).toBeNull();
+  });
+
+  it('recovers a failed read after accepted Pause without submitting that command again', async () => {
+    const running = {
+      sessionRef: 'session-ref',
+      timingMaterialStateRef: 'v1',
+      plannedScheduleRef: null,
+      open: true,
+      paused: false,
+    };
+    source.list
+      .mockResolvedValueOnce([running])
+      .mockRejectedValueOnce(new Error('readback unavailable'))
+      .mockResolvedValueOnce([
+        { ...running, paused: true, timingMaterialStateRef: 'v2' },
+      ]);
+    source.pause.mockResolvedValue({});
+    render(
+      <SessionSubjectControls
+        kind="activity"
+        subjectRef="activity-ref"
+        label="Focus"
+        variant="card"
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Pausa' }));
+    expect(
+      await screen.findByRole('button', { name: 'Riprendi' }),
+    ).toBeTruthy();
+    expect(source.pause).toHaveBeenCalledTimes(1);
+    expect(source.list).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText(/rifiutata/)).toBeNull();
+  });
+
   it('shows runtime buttons without detail duration/policy prose', async () => {
     source.list.mockResolvedValue([
       {

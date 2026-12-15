@@ -4191,8 +4191,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "activity planned sessions card detail",
-      "purpose": "Check the Da registrare label and Session surface.",
-      "invariant": "The dedicated Session queue remains independent of Objective work.",
+      "purpose": "Check the Da registrare label and Session surface. Count list reads with 100 independent planned rows and unrelated Activity changes.",
+      "invariant": "The dedicated Session queue remains independent of Objective work. One canonical list per mounted detail and matching notification serves all rows. Indicators keep their independent structure-only path.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
     },
@@ -4661,8 +4661,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "session subject controls card",
-      "purpose": "Exercise live card and Inspector actions across Activity switches, planned rows and concluded attempts.",
-      "invariant": "After A → B → A, neither prior A nor a late live B may enable Start. Disabled stays unavailable until a new live answer. Planned and main commands keep their own subjects.",
+      "purpose": "Exercise live card and Inspector actions across Activity switches, planned rows and concluded attempts. Count the initiating control’s readbacks through Pause, Resume, rejected Stop and retry.",
+      "invariant": "After A → B → A, neither prior A nor a late live B may enable Start. Disabled stays unavailable until a new live answer. Planned and main commands keep their own subjects. Each action reloads once and reuses the latest timing state only for its intended Session.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
