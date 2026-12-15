@@ -22,7 +22,17 @@ function database() {
       '{{.ID}}',
     );
     if (!/^[a-f0-9]{12}$/.test(container)) return null;
-    const sql = `SELECT queryid, sum(calls), round(sum(total_exec_time)::numeric,3),
+    // Classify locally in PostgreSQL. Never export statement text or parameters.
+    const sql = `SELECT queryid, max(CASE
+ WHEN query ILIKE '%list_self_expected_occurrences_in_window%' THEN 'window-expected'
+ WHEN query ILIKE '%get_self_activity_schedule_roles%' AND query ILIKE '%get_self_event_recurring_seed%' THEN 'window-scheduled'
+ WHEN query ILIKE '%list_self_session_panel_inputs%' AND query ILIKE '%list_self_subject_sessions%' THEN 'queue-unstarted'
+ WHEN query ILIKE '%list_self_session_panel_inputs%' THEN 'session-inputs'
+ WHEN query ILIKE '%list_self_activity_session_visuals%' THEN 'session-visuals'
+ WHEN query ILIKE '%list_self_resolution_queue%' THEN 'resolution-queue'
+ WHEN query ILIKE '%delete_self_temporal_hard%' THEN 'hard-deletion'
+ WHEN query ILIKE '%list_self_subject_sessions%' THEN 'subject-sessions'
+ ELSE 'other' END), sum(calls), round(sum(total_exec_time)::numeric,3),
  sum(rows), sum(shared_blks_read), sum(shared_blks_hit), sum(temp_blks_written)
  FROM pg_stat_statements
  WHERE dbid = (SELECT oid FROM pg_database WHERE datname=current_database())
@@ -42,12 +52,16 @@ function database() {
       '-c',
       sql,
     );
-    const result: Record<string, number[]> = {};
+    const counters: Record<string, number[]> = {};
+    const families: Record<string, string> = {};
     for (const line of rows.split('\n')) {
-      const [key, ...values] = line.split('|');
-      if (key && values.length === 6) result[key] = values.map(Number);
+      const [key, family, ...values] = line.split('|');
+      if (key && family && values.length === 6) {
+        counters[key] = values.map(Number);
+        families[key] = family;
+      }
     }
-    return result;
+    return { counters, families };
   } catch {
     return null;
   }
@@ -108,8 +122,10 @@ function observeDocument() {
   };
   const visible = (selector: string) =>
     !!document.querySelector(selector)?.getClientRects().length;
+  emit('home-document', 0);
+  // The runtime boundary is display: contents. Its Timeline owns the layout box.
   watch('timeline-ready', 0, () =>
-    visible('[data-temporal-read-state="ready"]'),
+    visible('[data-temporal-read-state="ready"] [data-home-region="timeline"]'),
   );
   document.addEventListener(
     'keydown',
@@ -120,14 +136,13 @@ function observeDocument() {
         !(event.target instanceof Element)
       )
         return;
-      const card = event.target.closest('[data-timeline-event]');
-      if (!card) return;
-      const before = card.getAttribute('aria-label');
-      watch(
-        'move',
-        event.timeStamp,
-        () => card.isConnected && card.getAttribute('aria-label') !== before,
-      );
+      const ref = event.target
+        .closest('[data-timeline-event]')
+        ?.getAttribute('data-timeline-event');
+      if (!ref) return;
+      const moved =
+        '[data-timeline-event="' + CSS.escape(ref) + '"][aria-label*="10:15"]';
+      watch('move', event.timeStamp, () => visible(moved));
     },
     true,
   );
@@ -142,7 +157,7 @@ function observeDocument() {
       const control = button.closest(
         '.timeline-session-controls__runtime-actions',
       );
-      const goal = button.closest('[data-objective-ref]');
+      const goal = button.getAttribute('data-confirm-objective');
       if (button.matches('.dante-timeline-week button')) {
         watch(
           'day-select',
@@ -155,10 +170,15 @@ function observeDocument() {
         ) &&
         !visible('.timeline-event-modal--inspector')
       ) {
-        watch('inspector', start, () =>
-          visible(
-            '.timeline-event-modal--inspector .timeline-event-modal__title',
-          ),
+        watch(
+          button.matches('.home-resolution-card button')
+            ? 'inspector-rail'
+            : 'inspector',
+          start,
+          () =>
+            visible(
+              '.timeline-event-modal--inspector .timeline-event-modal__title',
+            ),
         );
       } else if (
         button.matches('.home-resolution-tabs button') &&
@@ -178,12 +198,18 @@ function observeDocument() {
         );
       } else if (label === 'Registrazioni delle Sessioni') {
         watch('recordings', start, () => visible('.timeline-session-editor'));
-      } else if (button.matches('[data-confirm-objective]') && goal) {
+      } else if (goal) {
+        // Confirmation changes the evaluation revision and remounts the row.
+        const observed =
+          '[data-objective-ref="' +
+          CSS.escape(goal) +
+          '"] .timeline-objective-controls__observation';
         watch(
-          'objective',
+          label?.startsWith('Salva correzione')
+            ? 'objective-correction'
+            : 'objective',
           start,
-          () =>
-            !!goal.querySelector('.timeline-objective-controls__observation'),
+          () => visible(observed),
         );
       } else if (
         control &&
@@ -213,6 +239,7 @@ function observeDocument() {
 }
 type Sample = {
   document: number;
+  resource: number;
   start: number;
   route: string;
   method: string;
@@ -261,6 +288,7 @@ export async function beginBaseline(page: Page, info: TestInfo) {
   );
   await page.addInitScript(observeDocument);
   const documents: number[] = [];
+  const resources = new Map<string, number>();
   const samples = new Map<Request, Sample>();
   const pending: Promise<void>[] = [];
   page.on('request', (req) => {
@@ -273,8 +301,13 @@ export async function beginBaseline(page: Page, info: TestInfo) {
       .split('/')
       .map((s) => (/^[a-z][a-z-]{0,48}$/.test(s) ? s : ':id'))
       .join('/');
+    // Per-journey ordinals distinguish repeat reads without recording raw URLs.
+    const key = req.method() + ' ' + url.href;
+    const resource = resources.get(key) ?? resources.size + 1;
+    resources.set(key, resource);
     samples.set(req, {
       document: documents.length,
+      resource,
       start: Date.now() - start,
       route,
       method: req.method(),
@@ -310,18 +343,21 @@ export async function beginBaseline(page: Page, info: TestInfo) {
   return async () => {
     const final = await counters().catch(() => null);
     await Promise.all(pending);
+    const elapsedMs = Date.now() - start;
+    const dbEnd = database();
     const report = {
       scenario,
       browser: page.context().browser()?.version(),
       viewport: page.viewportSize(),
-      elapsedMs: Date.now() - start,
+      elapsedMs,
       documents,
       ui,
       initial,
       final,
       requests: [...samples.values()],
-      dbStart,
-      dbEnd: database(),
+      dbStart: dbStart?.counters ?? null,
+      dbEnd: dbEnd?.counters ?? null,
+      dbFamilies: dbEnd?.families ?? {},
     };
     writeFileSync(join(dir, scenario + '.json'), JSON.stringify(report));
   };

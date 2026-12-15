@@ -1,3 +1,87 @@
+## 2026-12-15 — B15.0 first owner baseline reviewed, UI remeasurement pending
+
+Source `TIMELINE_BASELINE.json` schema 1, SHA-256
+`35427a1cbd0f73c8781a3ee858320f0617116e554c91a209a3dc26e067dcf312`.
+Started 13:32:37 UTC. Clean `d49f057df85e01d78ae5c8f5beadb2df69185873`
+before and after. Owner WSL2, 20 logical CPUs, Node 24.19.0, pnpm 11.22.0,
+production Vite build, Playwright 1.62.1, Chromium 151.0.7922.34, one worker,
+Europe/Rome, disposable PostgreSQL 18.6. Playwright exited 0 with all six
+journeys complete. The collector reported six gaps. Stack ready at 37.31 s,
+total 304 s including setup and automation. Release qualification remains open.
+
+| Journey | Home navigations | Browser Temporal requests | Journey s | PostgreSQL execution s |
+| --- | ---: | ---: | ---: | ---: |
+| Keyboard move | 3 | 128 | 5.35 | 10.26 |
+| OBJ-08 live Session | 3 | 283 | 10.85 | 15.60 |
+| OBJ-12 Objective rail | 2 | 394 | 9.19 | 20.27 |
+| 100 configured Sessions | 15 | 1,961 | 55.15 | 92.16 |
+| P2-A01 Activity series | 30 | 4,443 | 103.20 | 206.59 |
+| P2-E01 Event series | 32 | 1,496 | 78.60 | 94.09 |
+
+### Findings for performance work
+
+1. **Recurring waits on the Timeline read path.** Of 280 window GETs,
+   191 completed 2xx measurements had median 1,129 ms and p95 2,086 ms.
+   The first successful window response per visit took a median 935 ms
+   from navigation on the six first visits and 926 ms on 77 subsequent
+   visits. Two visits lack this sample. First contentful paint was much
+   earlier (83 samples, median 156 ms, p95 232 ms). Neither marker measures
+   when the Timeline becomes usable. Data and overlap vary across visits.
+   The resolution queue and Session panel GETs also had long tails
+   (102 and 100 timed successes, p95 1,953 and 1,918 ms).
+2. **Repeated reads.** 2,723 Activity Sessions GETs (2,272 in A01) and
+   2,462 organization GETs account for 59.6% of 8,705 attempts. On all 83
+   navigations with organization traffic, each of the six routes started
+   twice within the first 25 ms of that traffic. Inspect the two consumers
+   identified below. Schema 1 cannot distinguish different IDs or query
+   parameters on a normalized route. Measure identical targets and the
+   reasons for refreshing before changing cache behavior.
+3. **Objective entry point.** OBJ-12 rail click to Inspector DOM took
+   623, 660 and 661 ms. Window GETs began 2–3 ms after the clicks and
+   lasted 600, 638 and 638 ms. `ContextRail.openObjective` awaits
+   `loadPastWorkPage`. The other 17 Inspector observations ranged from
+   19 to 34 ms (median 25 ms). Six confirmation POSTs took 19–25 ms each.
+   These exclude draft saves and subsequent UI updates.
+4. **Largest isolated wait.** A01 Activity deletion took 122 ms for an
+   instance and 12,633 ms for the series. E01 Event deletion took 57 and
+   261 ms respectively. One observation each. Profile graph work and
+   lock waits on comparable series before drawing a general conclusion.
+
+Other feedback included four day header selections (median DOM 30 ms,
+second frame 46 ms), start/pause/resume (one each, DOM 80/78/78 ms,
+second frame 90/97/98 ms) and ten Edit openings (median 208 ms, max
+879 ms). Observed 41 long tasks, max 105 ms. Final JS heap ranged from
+14.3 to 73.4 MiB across cases. Endpoints of navigated journeys cannot
+establish peak usage, a memory leak or host CPU saturation.
+
+### Measurement limits and follow-up
+
+Of the browser attempts, 6,704 timed 2xx responses and 24 HTTP 404s
+(22 reminders, two reality policies) had timings. Check optional resource
+semantics before classifying those statuses. Another 1,977 lacked end
+timings, including 51 explicit request failures. Reload can interrupt
+observation. Known response bodies total 12,105,789 bytes.
+
+Non-admin PostgreSQL deltas include setup, independent reads and overlapping
+work. 132,429 calls accumulated 438.97 execution seconds. Three query IDs
+accounted for 80.45% of that sum. `-6524965068538048478` alone took 223.38 s
+over 288 calls, followed by `-263775523665956512` (67.71 s over 151) and
+`1352096317097865226` (62.04 s over 137). Use the next report's fixed SQL
+families to guide tracing. These totals cannot be assigned to a specific
+click or added to wall time.
+
+The old observer checked the box of a `display: contents` boundary (0 Home
+samples), retained replaced Objective rows (1 of 7 DOM samples) and lost the
+keyboard move to reload. Schema 2 observes the Timeline inside the ready
+boundary, locates updated nodes by stable references, separates rail openings
+and lets the moved card render before reload during profiling. It also
+reports coverage and per-journey target ordinals. No product behavior changed.
+Replayed all six sets of HTTP samples with matching totals and timing
+distributions. A simulated DOM with a boxless boundary and replacement rows
+reproduced the losses and verified the corrected observations. Real Chromium
+and PostgreSQL verification of the collector remains pending on the owner
+[rerun](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
+
 ## 2026-12-15 — B15.0 investigation and collection
 
 Starting feature revision `0f2a156be`. The [measurement procedure](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)

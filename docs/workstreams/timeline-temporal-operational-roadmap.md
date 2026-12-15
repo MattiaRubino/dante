@@ -2,7 +2,7 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. B15.0 in progress — owner-local measurements pending.**
+**Approved 2026-12-15. B15.0 in progress — first owner report reviewed, UI remeasurement pending.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -38,24 +38,42 @@ Share that JSON. The console log and browser failure artifacts stay local.
 | P2-A01 and P2-E01 | Native Activity and Event series, local and following changes and deletions. |
 
 Read revision, local changes fingerprint, environment, exit code and
-`gaps` first. The first Home sample is the first observed navigation in
-a fresh authenticated context. Later navigations can involve more data.
+`gaps` first. A successful Playwright exit can still leave measurement gaps.
+Use schema 2 to complete the initial run. Compare `coverage` for expected
+inputs or Home visits, completed DOM observations and second frames.
+The first Home sample belongs to the first instrumented document in
+a fresh authenticated context. A later successful visit cannot replace a
+missing first sample. Later navigations can involve more data.
 A day selection measures the selected header state. The
 [observer](../../apps/web/e2e/auth/temporal-baseline.ts) records DOM
 milestones and the second animation frame as a rendering estimate. The
-first ready Timeline may precede later recurrence materialization.
+first ready Timeline requires the ready state and a layout box on the
+Timeline surface. This may precede later recurrence materialization.
+Compare `firstWindowResponseMs` separately. It measures the interval from
+the navigation request to the first completed successful window response.
+The instrumented move now waits for 10:15 on the same card and two frames
+before the usual reload and persistence checks. Compare the move before
+reload separately from the rest of that journey. Check the three rail
+openings (`inspector-rail`), six confirmations (`objective`) and one
+correction (`objective-correction`) in OBJ-12.
 Check input markers against completed samples, since navigation can cut
 observations short. A missing sample has no measured duration.
 
 Inspect browser Temporal requests by navigation, method and normalized
-route. Use relative timestamps to align a click with the relevant write and
+route. Within a journey, `resource` is an opaque ordinal for a method and
+exact URL, including its query string. The report excludes the raw URL.
+Equal ordinals identify repeat targets. Check timing, invalidations and
+request bodies before calling a request redundant.
+Use relative timestamps to align a click with the relevant write and
 subsequent reads. HTTP timing runs from request start to response end.
 The UI event time is `origin + at` relative to the scenario start.
 Treat p95 from small samples as descriptive. Keep startup and automation
 waits separate. Browser counters include JavaScript heap, task, script and
 layout measurements. PostgreSQL deltas cover non-admin statements on the
 disposable database, including scenario setup and independent verification
-reads. Query IDs allow ranking within a run. Attributing SQL time to one
+reads. Query IDs allow ranking within a run. The optional fixed family
+labels identify function names in statements without exporting SQL text.
+They can span multiple endpoints. Attributing SQL time to one
 click requires a separate trace. Sustained load tests belong to B15.3.
 
 ### B15.1 — Audit, cleanup and documentation

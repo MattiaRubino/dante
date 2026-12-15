@@ -430,6 +430,20 @@ test.describe('Timeline B02-E full-stack Schedule forms', () => {
       });
       expect(body.session_disposition).toBeUndefined();
 
+      if (finish) {
+        // Let the instrumented move render before reload destroys its document.
+        await expect(card).toHaveAttribute('aria-label', /10:15/, {
+          timeout: 15_000,
+        });
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        );
+      }
       const persistedRead = waitForTimelineRead(page);
       await page.reload();
       const window = (await (await persistedRead).json()) as {

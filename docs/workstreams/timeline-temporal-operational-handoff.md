@@ -1,15 +1,18 @@
 ## Resume here — B15.0 in progress, 2026-12-15
 
-Read the remote tip of `feature/timeline-temporal-operational` and check for
-newer owner evidence first. The [live ledger](timeline-temporal-operational-map.md)
-has the initial code investigation and historical measurements. Follow the
-[measurement procedure](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
-The next evidence is the owner's WSL `TIMELINE_BASELINE.json`. If already
-available, inspect it before requesting any rerun. Check source consistency,
-which journeys completed, missing samples, first and repeated Home timings,
-day navigation, action feedback, HTTP traffic and PostgreSQL deltas. Rank
-observed delays separately from hypotheses and record the result in
-the workstream ledger before proceeding to B15.1.
+Check the tip of `feature/timeline-temporal-operational` and the latest owner
+report first. The [live ledger](timeline-temporal-operational-map.md) records
+the first WSL run on `d49f057df`. All six Playwright cases passed. The old
+collector measured no Home readiness and missed most Objective feedback and
+the move before reload. Retain its HTTP and PostgreSQL evidence.
+
+Next, review the owner's **schema 2** `TIMELINE_BASELINE.json` from the
+[same six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
+If already available, use it before asking for another run. Check clean source,
+case coverage, first and repeated Home DOM and frame timings, move feedback,
+OBJ-12, repeat resource counts and SQL families. Explain interrupted visits
+separately. Compare like workloads, record the remaining uncertainties and
+rank findings in the ledger before B15.1. Keep performance changes for B15.3.
 
 Preserve accepted Timeline rules and the [feature freeze](../ROADMAP.md).
 The owner runs real-stack checks locally. Keep full release qualification

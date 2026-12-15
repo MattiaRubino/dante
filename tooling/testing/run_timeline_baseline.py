@@ -106,22 +106,56 @@ def summarize(sample: dict) -> dict:
     routes = defaultdict(list)
     timings = defaultdict(list)
     visits = defaultdict(Counter)
+    window_ends = defaultdict(list)
     for req in sample["requests"]:
         key = req["method"] + " " + req["route"]
         routes[key].append(req)
         visits[req["document"]][key] += 1
+        if (
+            key == "GET timeline/window"
+            and req["ms"] is not None
+            and not req["failed"]
+            and 200 <= (req["status"] or 0) < 300
+        ):
+            window_ends[req["document"]].append(req["start"] + req["ms"])
+    origins = {e["origin"] for e in sample["ui"] if e["name"] == "home-document"}
+    first = min(origins, default=None)
     for event in sample["ui"]:
-        timings[event["name"]].append(event["ms"])
-    for name in ("timeline-ready", "timeline-ready-frame", "fcp"):
-        if timings[name]:
-            timings[name + "-first"] = timings[name][:1]
-            timings[name + "-repeat"] = timings[name][1:]
+        name = event["name"]
+        if name == "home-document":
+            continue
+        timings[name].append(event["ms"])
+        if name in ("timeline-ready", "timeline-ready-frame", "fcp") and origins:
+            suffix = "-first" if event["origin"] == first else "-repeat"
+            timings[name + suffix].append(event["ms"])
+    expected = {
+        key.removesuffix("-input"): len(v)
+        for key, v in timings.items()
+        if key.endswith("-input")
+    }
+    expected["timeline-ready"] = len(sample["documents"])
+    coverage = {
+        key: {
+            "expected": count,
+            "dom": len(timings[key]),
+            "frame": len(timings[key + "-frame"]),
+        }
+        for key, count in expected.items()
+    }
     db = database_delta(sample.pop("dbStart"), sample.pop("dbEnd"))
+    families = sample.pop("dbFamilies", {})
+    if db is not None:
+        for query, values in db["byQueryId"].items():
+            values["family"] = families.get(query, "other")
     return {
+        "coverage": coverage,
         "uiMs": {key: distribution(v) for key, v in timings.items()},
         "temporalHttp": {
             key: {
                 "count": len(group),
+                "distinctResources": len({r["resource"] for r in group})
+                if all("resource" in r for r in group)
+                else None,
                 "successMs": distribution(
                     [
                         r["ms"]
@@ -144,6 +178,9 @@ def summarize(sample: dict) -> dict:
             {
                 "document": i,
                 "navigationMs": start,
+                "firstWindowResponseMs": round(min(window_ends[i]) - start, 2)
+                if window_ends[i]
+                else None,
                 "requests": sum(visits[i].values()),
                 "paths": visits[i],
             }
@@ -231,7 +268,7 @@ def main() -> int:
             "Review changed Chromium inventory before collecting a comparison."
         )
     report = {
-        "schema": 1,
+        "schema": 2,
         "started": datetime.now(timezone.utc).isoformat(),
         "before": before,
         "system": platform.system(),
@@ -287,8 +324,28 @@ def main() -> int:
         report["cases"][case] = data
         if data["postgres"] is None:
             gaps.append(case + " PostgreSQL unavailable")
-        if not data["temporalHttp"] or not data["uiMs"]["timeline-ready"]["n"]:
-            gaps.append(case + " missing Home or HTTP measurements")
+        if not data["temporalHttp"]:
+            gaps.append(case + " missing Temporal HTTP measurements")
+        if not data["uiMs"].get("timeline-ready-first", {}).get("n"):
+            gaps.append(case + " missing first Home measurement")
+        if not data["uiMs"].get("timeline-ready-repeat", {}).get("n"):
+            gaps.append(case + " missing repeat Home measurement")
+        for action, counts in data["coverage"].items():
+            if (
+                counts["dom"] != counts["expected"]
+                or counts["frame"] != counts["expected"]
+            ):
+                print("COVERAGE", case, action, counts)
+        if case == "move" and not data["uiMs"].get("move", {}).get("n"):
+            gaps.append("Missing card move before reload")
+        if case == "OBJ-12":
+            for action, count in (
+                ("objective", 6),
+                ("objective-correction", 1),
+                ("inspector-rail", 3),
+            ):
+                if data["uiMs"].get(action, {}).get("n", 0) < count:
+                    gaps.append(case + " incomplete " + action)
         if case == "move" and data["uiMs"].get("day-select", {}).get("n", 0) < 4:
             gaps.append("Incomplete day navigation")
         if not data["samples"]["final"]:

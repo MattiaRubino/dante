@@ -4,8 +4,9 @@
 
 **Decision of 2026-12-15.** The owner approved B15.0–B15.6 on
 `feature/timeline-temporal-operational`. New Timeline features are paused.
-**B15.0 is in progress.** The owner-local baseline, final qualification
-and integration remain pending. [Project status](PROJECT-STATUS.md)
+**B15.0 is in progress.** The first owner run completed all six journeys.
+Repeat the measurements with corrected UI observation before cleanup.
+Final qualification and integration remain pending. [Project status](PROJECT-STATUS.md)
 tracks protected `main`.
 
 Follow the [B15 execution plan](workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan)

@@ -2966,7 +2966,7 @@
       "purpose": "",
       "invariant": "",
       "status": "UNREVIEWED",
-      "audit_note": "Optional Timeline profiling revisits a neighboring day twice after the persisted card move. Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "audit_note": "Optional Timeline profiling checks the moved card before reload, retains the persistence assertions and revisits a neighboring day twice. Needs contract/assertion review, rejection cases, and executable evidence. Filename alone is not proof."
     },
     {
       "path": "apps/web/e2e/auth/temporal-create-life-area-golden.spec.ts",
