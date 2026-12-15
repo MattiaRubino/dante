@@ -4,7 +4,7 @@
 
 **Decision of 2026-12-15.** The owner approved B15.0–B15.6 on
 `feature/timeline-temporal-operational`. New Timeline features are paused.
-**B15.0 closed with documented sampling limits. B15.1 is in progress.**
+**B15.0 closed with documented sampling limits. B15.1 bounded audit and cleanup closed; B15.2 is next.**
 The [baseline and audit findings](workstreams/timeline-temporal-operational-map.md)
 record the two owner baseline runs and the read/write path review. The [B15 audit register](workstreams/timeline-temporal-operational-b15-audit-register.md) tracks confirmed findings, remaining investigations and their target phases; the engineering research is supporting evidence, not approval of every technique.
 Final qualification and integration remain pending. [Project status](PROJECT-STATUS.md)
@@ -20,7 +20,7 @@ as findings emerge. Keep decisions in this roadmap and evidence in the
 
 ## Deferred work
 
-B15.2 will reconcile this list against implementation and earlier decisions.
+B15.2 will reconcile this list against implementation and earlier decisions, using the [B15.1 final disposition](workstreams/timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases). No feature is automatically approved for implementation by this list.
 For each item retain the reason, dependencies and condition for resuming it.
 Track confirmed defects in supported flows separately for B15 triage.
 

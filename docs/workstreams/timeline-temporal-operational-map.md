@@ -1,3 +1,27 @@
+## 2026-12-15 — B15.1 bounded audit closure
+
+Owner WSL verified the cleanup candidate `2cb793fb630a2a3b89eb49bf074f8a8ba3d3a70b`:
+guarded fast-forward, diff check, 548 filename checks, registry 550/550
+(486 UNREVIEWED), Web typecheck and architecture PASS (1,387 modules,
+4,138 dependencies), 4/4 all-day Vitest files and 28/28 cases in 6.20 s.
+The earlier 148/148 files and 1169/1169 cases remain anchored to
+`9ce740743`. Do not combine as one full gate.
+
+Final residual review: 71 CSS files / 581,426 source bytes in the scoped
+three feature trees, 12 principal stylesheet owners read, import/cascade
+and shared authoring boundaries examined; five confirmation components
+compared, with nested portal/focus/keyboard risk and existing test
+owners documented (A28–A30). 3,951 tracked blobs scanned for common
+temporary-path patterns, no matching residue; no claim about ignored
+files or all possible names. No CSS, component, test or runtime changes
+in this closure. All 30 audit findings have an explicit disposition in
+[register §8](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
+15 obsolete paths retired and verified. B15.1 closed in the agreed
+bounded scope. Next B15.2: reconcile deferred list and triage required
+supported-behavior repairs using the audit and B15.0 evidence, then
+assign scoped interventions. Performance, security and full release
+qualification remain open; keep feature freeze and protected main.
+
 ## 2026-12-15 — B15.1 verified-reference cleanup
 
 Owner WSL `B15.1-REFERENCE-AUDIT.txt` at `8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89`:

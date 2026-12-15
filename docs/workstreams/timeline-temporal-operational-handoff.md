@@ -1,39 +1,37 @@
-## Resume here — B15.1 audit in progress, 2026-12-15
+## Resume here — B15.2 next; B15.1 closed, 2026-12-15
 
-Check the tip of `feature/timeline-temporal-operational`. B15.0 closed with
-sampling limits in the [live ledger](timeline-temporal-operational-map.md).
-The six-journey baseline is `bd3515e9f`, including 82 complete Home
-observations; retain the missing initial move setup visit as unmeasured.
+Read actual tip of `feature/timeline-temporal-operational`, AGENTS and
+current plan before any write. B15.0 closed with sampling limits;
+six-journey baseline `bd3515e9f`, 82 completed Home observations,
+initial move setup visit unmeasured. B15.1 closed in bounded scope:
+[register](timeline-temporal-operational-b15-audit-register.md) A01–A30
+and final disposition §8; [ledger](timeline-temporal-operational-map.md)
+has exact dated evidence. Owner WSL `9ce740743`: 148/148 files and
+1169/1169 cases PASS in 36.53 s, typecheck/registry PASS. Owner cleanup
+validation `2cb793fb6`: diff check, 548 filenames, 550/550 registry,
+Web typecheck, architecture (1,387 modules / 4,138 dependencies) and
+4/4 all-day files, 28/28 cases PASS in 6.20 s. 15 obsolete paths removed
+with reference proof; all underlying tests and 27 gate groups retained.
+These are different source anchors, not one full release gate.
 
-Owner WSL verified `9ce740743`: filename/registry/typecheck PASS, 148/148
-Vitest files and 1169/1169 tests (36.53 s); both new fix groups and five
-regressions are covered. Browser, PostgreSQL, formatting and full gate
-remain separate evidence. Read the [B15.1 audit register](timeline-temporal-operational-b15-audit-register.md),
-the [B15 plan](timeline-temporal-operational-roadmap.md#b151--audit-cleanup-and-documentation)
-and the ledger before continuing.
+Next: **B15.2 reconcile deferred work and triage required fixes**, using
+[the single deferred list](../ROADMAP.md#deferred-work),
+[the B15 plan](timeline-temporal-operational-roadmap.md#b152--reconcile-deferred-work)
+and [the audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
+Review existing disabled controls and prior accepted decisions; identify
+required supported-behavior corrections, owner decisions and future
+features separately. Keep mounted Auth owner change, unknown-commit
+series acceptance, shared UI coordination, and gate case-identity proof
+explicit. Do not implement broad fixes or reopen features merely because
+they are listed in research. B15.3 matched performance measurement and
+improvements; B15.4 security, operations and reliability; B15.5 full
+same-candidate proof; B15.6 protected-main integration. Research v0.7
+[available](../architecture/engineering-research/README.md) as evidence,
+not an approved change list. Preserve domain/DB contracts, feature freeze,
+and owner-local real-stack test workflow. Historic handoff consolidation
+before merge remains required. No claim of full monorepo/test/security
+qualification.
 
-The owner clarified: finish audit, safe cleanup and current-reference
-reconciliation first. Keep broad fixes/refactoring, measured performance
-and security/operations interventions for the subsequent assigned scopes.
-The prior narrow consistency fixes are retained. The register records
-reviewed read/write/cache/clock/recurrence/DB/Auth boundaries, candidate
-defects and verification obligations. The owner reference report at `8f8e8e7f` confirms the orphan all-day
-hook and 14 legacy runners have no tracked executable consumer except
-the hook declaration. Those 15 paths are retired; all 64 explicit
-runner test targets remain registered. A13/A22.2 record the exact
-old blobs. Current 27-group gate remains intact. Post-cleanup focused
-verification is NOT_RUN: filename/registry, Web typecheck, architecture
-and existing all-day layer/layout/runtime checks in owner WSL. The
-real-stack runner count-only proof remains A25 for B15.5. Finish bounded
-style/test-owner review and disposition; keep mounted Auth owner change
-and unknown-commit series recovery explicit. No broad fixes in B15.1.
-
-Engineering research v0.7 remains [supporting evidence](../architecture/engineering-research/README.md),
-not an architecture approval. B15.2 reconciles deferred work and triages
-required corrections; B15.3 measures and improves performance; B15.4
-handles security, operations and reliability; B15.5 qualifies one complete
-candidate; B15.6 integrates protected main. Preserve feature freeze and all
-accepted temporal rules. The owner runs real-stack checks locally.
 Earlier instructions below are historical.
 
 ## 2026-11-11 — P2-A01 advances to deletion; whole-series DELETE exceeds 15-second E2E wait

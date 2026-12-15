@@ -1,12 +1,15 @@
 # Timeline / Temporal — B15 audit register
 
-**Status:** ACTIVE branch-local working register, 2026-12-15. **B15.1 remains open.**
+**Status:** ACTIVE branch-local working register, 2026-12-15. **B15.1 closed within the audited scope; B15.2 next.**
 **Reviewed source:** `9ce7407439c3af5643098e503fd5ff72d919dbd1` on
 `feature/timeline-temporal-operational`. This register indexes findings,
 not new product decisions, architecture approvals or release qualification.
 **Supplemental static review:** `b2f95a5a23b28f5748069ab63913bcb151ee749d`;
-this intervening commit changes only documentation. The owner execution
-anchor remains `9ce740743`, not the later document revisions.
+this intervening commit changes only documentation.
+**Final bounded audit and cleanup validation:** `2cb793fb630a2a3b89eb49bf074f8a8ba3d3a70b`.
+The 1,169-case owner execution anchor remains `9ce740743`; the separate
+28-case cleanup verification is at `2cb793fb6`. Do not combine them into
+a full gate on the final candidate.
 
 ## 1. Scope, evidence and disposition
 
@@ -53,6 +56,7 @@ security exploit. Execution results use the testing standard's vocabulary.
 | Database workload | B15.0: 134,255 calls; scheduled window family 228.56 s across 295 calls | Includes setup, independent verification reads and other journeys; not a single-interaction profile. |
 | B15.1 fixes | `ed69b121`, `df5bb15c`, `9ce740743` | Read ordering, capability cache lifecycle and Save identity fixes; see ledger for exact scopes. |
 | Owner verification | `9ce740743`, WSL log `Markdown incollato(20261215-155121).md` | Filename 548 PASS; registry 550/550 (486 UNREVIEWED); typecheck PASS; 148/148 files and 1169/1169 tests in 36.53 s. 66 recording-editor and 9 Activity card cases PASS. |
+| Owner cleanup verification | `2cb793fb6`, WSL log shared 2026-12-15 | Fast-forward and diff check PASS; 548 filenames, 550 registered/discovered, 486 UNREVIEWED; Web typecheck PASS; architecture PASS (1,387 modules / 4,138 dependencies); four all-day files / 28 cases PASS in 6.20 s. |
 | Static source inventory | Complete Git tree at reviewed SHA: 4,189 entries including directories; 198 migration Python files, 599 generated client files | Dictionary standalone entries 249 tables + 5 views + 280 routines = 534. No backend, migrations, Dictionary or generated client delta from `bd3515e9f` to `9ce740743`. |
 | Older DB acceptance | `c13c35e0e`, 35 targeted PostgreSQL tests, including both catalog modules, PASS | Revision `20261213_196`, topology 249/5/280/111/506/450/621. Not a new run at the current SHA. |
 | Documentation | 14 active entry-point documents; 98 ordinary relative Markdown links checked against the complete tree | Existing path targets, not a proof of anchors, inline-code paths or all documentation. |
@@ -220,7 +224,7 @@ ordering, semantic Area grouping, ruler mapping, focus, drag and
 Inspector anchoring. Compare algorithm, render and layout separately
 before adopting workers, containment or finer virtualization.
 
-### A13 — All-day hook residual (RETIRED; focused verification pending)
+### A13 — All-day hook residual (CLOSED; retirement and focused verification PASS)
 
 `apps/web/src/features/home/ui/timeline/timeline-date-lane-details.ts`
 was introduced in `84963351` with its bar metadata consumer. The original
@@ -233,7 +237,7 @@ tracked non-doc reference is the hook declaration itself; the dynamic
 import inventory has no consumer or glob loader for this module.
 The Vite config uses route auto-splitting, not feature-directory loading.
 Remove this orphan only; active bar, Inspector, Session controls and tests
-are unchanged. Focused post-removal verification is NOT_RUN. The later November compact bar contract supersedes the older
+are unchanged. Focused post-removal verification PASS at `2cb793fb6` (A22.3). The later November compact bar contract supersedes the older
 October metadata prose; the documentation-only reconciliation is made
 against the approved ledger and Inspector presentation, not a new
 visual choice. Retain the all-day geometry/runtime tests.
@@ -334,10 +338,11 @@ and `tests/prototypes/world-focus-preprod-contracts.py`, explicitly added
 by `verify_test_integrity.py`; both have their own official gate group.
 No naming-only path exists in the tracked tree. Registry statuses are 64
 QUALIFIED and 486 UNREVIEWED. These are file counts, not case counts. A green file is not automatic QUALIFIED.
-Update audit notes for the two newly verified owners, retain their
-existing qualification statuses, and review test intent, refusal,
-cross-boundary scenarios, fixtures and overlap under the mandatory test
-standard. Full-registry semantic qualification has not been achieved.
+The two newly verified owners have appended 9ce740743 evidence in
+their existing registry audit notes; retain their statuses. Further
+semantic review of test intent, refusal, cross-boundary scenarios,
+fixtures and overlap belongs to the affected follow-up changes and
+B15.5 under the mandatory test standard. Full-registry semantic qualification has not been achieved.
 No assertion removal, skip, xfail or threshold change authorized.
 
 A bounded path-based inventory of Home/Temporal/Temporal Create Web tests,
@@ -364,7 +369,7 @@ Investigate actual translation boundary rather than changing production
 copy to satisfy tests. Keep structural jsdom checks distinct from
 browser graphics and localized accessible-name acceptance.
 
-### A22 — Older runners and temporary artifacts (RETIRED; focused verification pending)
+### A22 — Older runners and temporary artifacts (CLOSED for identified paths; verification PASS)
 
 Tree inventory includes 12 old `tooling/verify-b14-*-local.sh` scripts
 and dated `tooling/testing/verify_static_repair_20261013.sh` /
@@ -451,8 +456,26 @@ for inspection only, not to execute obsolete publishers. Use the
 Older documents with active-sounding commands receive dated supersession
 notices; existing dated evidence remains intact. The already explicit
 historical Session live gate and Session panel scope are left unchanged.
-Focused filename/registry/typecheck/architecture/all-day checks on the
-retirement candidate are NOT_RUN until owner WSL execution.
+Focused checks were NOT_RUN at publication; the owner subsequently
+executed them successfully, as recorded below.
+
+#### A22.3 — Owner-local focused verification at `2cb793fb6`
+
+Guarded clean-branch fast-forward from `8f8e8e7f7` to `2cb793fb6`;
+`git diff --check HEAD^ HEAD`, filename/registry checks and Web
+`tsc --noEmit` completed successfully. Architecture checker reported
+no dependency violations (1,387 modules, 4,138 dependencies).
+Vitest 4.1.11: layout 5, runtime 10, state 5, layer 8 = 28/28,
+4/4 files in 6.20 s. The command returned to the shell with `set -e`.
+No database, browser or full release gate claimed. The retirement
+removed 15 files / 1,244 lines (one unused Web module and 14 obsolete
+runners); 10 documentation files were reconciled. The 550 registered
+test paths and 27 canonical gate groups are preserved. No additional
+runtime behavior change. A filename scan of the final 3,951 tracked
+blobs (4,175 tree entries) found no tmp/temp/scratch/backup/__pycache__,
+*.bak/*.orig/*.rej/*.pyc or test-results/playwright-report paths under
+the checked patterns. This is not a scan of ignored files, all possible
+temporary names, or sensitive-content detection.
 
 ### A23 — Baseline coverage and observability (CONFIRMED limits; B15.3/B15.4)
 
@@ -540,7 +563,113 @@ Protected main read independently as `981f6cf9ad985d0b811bc4172c12a7529fbc9b15`;
 candidate ahead 4,773, behind zero at this review. Do not infer the
 owner's current local state from the remote tree.
 
-## 7. Remaining B15.1 closure checklist
+### A28 — CSS ownership and cascade layering (CONFIRMED structure; B15.2/B15.3)
+
+At `2cb793fb630a2a3b89eb49bf074f8a8ba3d3a70b`, the complete tree has 71 CSS files (581,426 source
+bytes) and 370 TS/TSX files including tests under Home, Temporal and
+Temporal Create. This is a path inventory, not shipped CSS, coverage,
+bundle or runtime cost. Read 12 principal CSS owners in detail
+(timeline.css, home.css, home-m1.css, activity-edit-panel.css,
+activity-session-recording-editor.css, timeline-material.css,
+timeline-tokens.css, timeline-reference-lock.css, temporal-panel-controls.css,
+temporal-create-u1-polish.css, temporal-editor-section-typography.css,
+temporal-create-time-visual-parity.css). Review relevant imports and
+representative geometry/authoring assertions separately.
+
+- `home-page.tsx:1–5` imports the Home base, M1, skin, U1 layout and
+  central-stage geometry. `timeline-surface.tsx:24` imports timeline.css;
+  `timeline-header.tsx` imports timeline-material.css and
+  timeline-reference-lock.css, which imports timeline-tokens.css.
+  Actual output ordering must be checked in a production build, not
+  assumed solely from individual import statements.
+- `timeline-material.css:10–24` fixes desktop Home Timeline height;
+  `timeline-reference-lock.css:395–424` intentionally supersedes that
+  constraint for the resolved Home row and absolutely positions its
+  internal frame. `timeline.css:525+` defines base frame sizing.
+  Moving/removing one rule may restore an old height feedback loop.
+- The base card heading/time/title and reference-lock variants share
+  selectors and properties; layout, compact Week, identity badges and
+  lower details have deliberate distinctions. Example: the card
+  heading changes flex to grid under scoped reference-lock rules.
+- Shared `temporal-panel-controls.css:428–570` defines the Advanced/Edit
+  interval grid with distinct remove-track, medium and narrow cases.
+  Its repeated selectors and !important declarations are evidence of
+  cascade layering, not proof of dead CSS. Activity Edit imports
+  multiple Create layers at lines 61–83; recording editor imports its
+  own plus U1/core/date-picker CSS at 27–30. Preserve shared scale,
+  Quick compact mode, semantic Life Area colors, visible error states
+  and reduced-motion behavior. Existing !important rules include
+  accessibility/motion and intentional focus/geometry overrides.
+- `timeline.css` is 86,094 bytes / 3,447 lines; base Home files
+  are 36,481 and 33,797 bytes. Size alone does not establish a bottleneck.
+  `timeline.css` uses will-change for transform and drag left/top,
+  and blur for floating controls; `home-m1.css` uses size containment
+  on the rail. Profile layers, paint, geometry and actual loaded CSS
+  before choosing any containment or compositing changes.
+
+Disposition: retain all active styles now. B15.2 reviews ownership and
+needed consistency corrections; B15.3 may simplify measured expensive
+or redundant style/render paths with computed-style equivalence and
+browser proof. No blanket !important removal, no arbitrary breakpoints,
+no visual redesign. Full selector reachability/coverage requires actual
+browser state and is not certified by this audit.
+
+### A29 — Shared component and modal ownership (CONFIRMED duplication; RISK; B15.2/B15.4)
+
+Existing shared authorities already include TemporalAuthoringTitleRow,
+TemporalCreateDatePicker, TemporalTimeZoneControl, TimeSegment,
+ExistingRecurrenceControl and the authoring typography/control layers.
+ActivityEditPanel uses those rather than independent replacements.
+Retain these and the deliberate clock/duration/civil-time boundaries
+(A09–A10). Review component extraction only where contract parity is real.
+
+Compared five confirmation components: TemporalDeleteDialog,
+SessionAttemptDeleteDialog, ObjectiveRecordingDeleteDialog,
+UnsavedChangesDialog and DraftVaultCapacityDialog. Session and Objective
+deletion confirmations have near-identical portal/focus/Tab/Escape/busy
+mechanics and share the session-attempt-delete class names, but their
+domain intents are different. ObjectiveRecordingDeleteDialog does not
+import that CSS directly; it relies on the surrounding import graph
+(ObjectiveControls and use-objective-recording-edit are consumers).
+A standalone or lazy-loaded consumer may lack the stylesheet: verify,
+do not assert it currently fails. TemporalDeleteDialog has arbitrary
+choices and backdrop dismissal; UnsavedChangesDialog is nested locally
+and parent-managed. DraftVaultCapacityDialog restores focus and handles
+Escape in a React handler but has no explicit Tab trap in its own source.
+Check actual parent/inert behavior before classifying a keyboard defect.
+
+`timeline-overlays.tsx:831–852,914–965` manages body/root scroll lock,
+inert siblings and document capture focus/Escape; nested dialogs use
+window capture or local handlers. Series review has its own document
+capture handler (recurring-series-editor.tsx:505–532). This is a
+coordination risk for nested portals, busy or replaced modal, disconnected
+opener and keyboard return, not proof of a reproduced focus escape.
+Possible common lifecycle primitive after reproduction; keep confirmation
+copy, exact scopes, transactional veto, Save-only staging, independent
+Objective versus Session outcome and explicit cancellation unchanged.
+
+### A30 — Visual/component verification ownership (RETAIN + gaps; B15.2/B15.5)
+
+Source review at `2cb793fb6`; no new browser execution.
+
+| Existing owner | Evidence in source / use |
+| --- | --- |
+| `apps/web/e2e/timeline-hardening.spec.ts` | Actual browser computed styles/rects: scope replaces Inspector, current-time line, actions/title/Area rows, equal Session controls, list scrolling and Objective truncation, Edit interval/button scale, card drag and marker geometry. Fixture, not PG proof. |
+| `apps/web/e2e/temporal-create-unified-ui.spec.ts` | Quick/Advanced symbols, all-day Create/Edit grids, title geometry, time fields, shared typography, Activity/Event recurrence and palette, responsive controls; actual browser assertions. |
+| `timeline-inspector-header-layout.test.tsx`, all-day layer/layout/runtime/state and model tests | Structural/order and pure geometry contracts. Header checks recording duration before intervals and no Activity-only controls for Event. jsdom is not computed browser layout. |
+| `temporal-delete-dialog.test.tsx`, `objective-recording-delete-dialog.test.tsx`, `draft-vault-capacity-dialog.test.tsx` | Existing Escape/cancel/busy, portal/focus return and Objective Tab checks; capacity content/dismissal. Extend existing owners for missing nested real-browser focus, not a duplicate blanket suite. |
+| `apps/web/e2e/auth/temporal-objective-recording.spec.ts` | 20 named V2-OBJ real journeys in source: five manual results, edit and removal, numeric/duration boundaries, reload, live six measures, main/child non-performance, 40+ results, protected recurring facts, duplication, hard deletion, stale cross-tab and atomic Activity edit. Preserve these as distinct real-stack obligations. |
+
+For a later CSS/modal/shared-control change, compare fixture browser
+geometry and real-stack cases on the same candidate; include Day/Week,
+all-day/multi-day, narrow and desktop widths around existing breakpoints,
+Quick/Advanced/Create/Edit/Inspector, long localized labels, focus and
+keyboard, pending/refused actions, and reduced motion. Check actual
+CSS import graph, effective values and old/new screenshots before
+retiring selectors. No new visual acceptance or native-device proof.
+No test assertion or registry qualification status altered in closure.
+
+## 7. B15.1 closure checklist (bounded scope)
 
 - [x] Pin active branch/source, preserve prior evidence and record the
   latest owner Web verification.
@@ -556,10 +685,10 @@ owner's current local state from the remote tree.
   recorded evidence, without asserting a fresh live catalog PASS.
 - [x] Obtain exact branch-wide references for A13 and A22; review dynamic
   discovery, test ownership and historical documentation. Retire only the
-  15 verified paths; post-removal validation still pending.
-- [ ] Complete remaining bounded code, style, test-owner and tooling
-  inventory; prioritize by risk, not by arbitrary file count. Record
-  reference/coverage gaps and any safe cleanup evidence.
+  15 verified paths; post-removal validation PASS at `2cb793fb6`.
+- [x] Complete bounded residual style, component, test-owner and tooling
+  review (A28–A30, A22.3); record structural observations, actual proof
+  and follow-up obligations. No exhaustive selector or monorepo audit.
 - [x] Recheck bounded active navigation paths and anchors (A27); previous
   reconciliation retained historical sections. Full historic-document
   compaction and unique-evidence review remain required for retirement.
@@ -567,13 +696,71 @@ owner's current local state from the remote tree.
   ownership and flag mutating runners (A22.1); classify JUnit proof gap
   and existing high-risk test owners (A25–A26). Reference proof and
   retirement recorded in A22.2.
-- [ ] Produce the final B15.1 disposition (closed, retained, deferred
-  implementation, or explicit blocker for each finding). Only then mark
-  B15.1 closed and move to B15.2. Do not claim all 486 UNREVIEWED
-  test files were semantically qualified or all monorepo files audited.
+- [x] Record final disposition for every finding (§8) and hand off to
+  B15.2 without broad implementation. The 486 UNREVIEWED registry
+  files are not semantically qualified by this review.
 
-Next: validate retirement in WSL using filename/registry checks, Web
-typecheck, architecture and existing all-day layer/layout/runtime tests.
-Continue bounded style/test-owner review and final disposition. No need
-for PostgreSQL or full gate solely for this removal. The 1169-test PASS
-still belongs to `9ce740743`.
+B15.1 is closed for the agreed bounded audit, cleanup and current-reference
+reconciliation. It does not certify performance, security or release
+readiness. No open audit finding is silently treated as fixed.
+
+
+## 8. Final disposition and handoff to intervention phases
+
+The following covers all 30 findings exactly once. Closure here refers
+to completing the audit/disposition, not resolving all implementation
+risks. B15.2 must classify necessary supported-behavior repairs versus
+owner decisions and genuinely deferred features; do not make a new
+feature an accidental release prerequisite.
+
+| ID | Disposition | Owning next work / evidence |
+| --- | --- | --- |
+| A01 | DEFER IMPLEMENTATION | B15.3 shared organization snapshot, matched measurements. |
+| A02 | DEFER IMPLEMENTATION | B15.3 checkpoint-aware window reads. |
+| A03 | DEFER IMPLEMENTATION | B15.3 per-subject read and payload investigation. |
+| A04 | DEFER IMPLEMENTATION | B15.3 scoped invalidation, ordering and fan-out. |
+| A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
+| A06 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.3/B15.4 lifecycle and Auth follow-up. |
+| A07 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.4 ambiguous outcomes; B15.5 real proof. |
+| A08 | OPEN RISK | B15.2 triage; B15.4 reproduce unknown-commit series recovery. |
+| A09 | RETAIN DISTINCT CONTRACTS | B15.2 review genuine shared-control defects, B15.5 cross-editor time proof. |
+| A10 | RETAIN DISTINCT CONTRACTS | B15.5 existing PG/browser recurrence proof; no allowance redesign. |
+| A11 | DEFER IMPLEMENTATION | B15.3 timezone cache/resource profile. |
+| A12 | DEFER IMPLEMENTATION | B15.3 layout/render/measurement profile. |
+| A13 | CLOSED | Orphan retired; 2cb793fb6 focused PASS. |
+| A14 | RETAIN AUTHORITY | B15.4 server/Auth/ACL/CSRF audit. |
+| A15 | OPEN HIGH-PRIORITY RISK | B15.4 mounted owner-change reproduction and appropriate shared lifecycle. |
+| A16 | DEFER IMPLEMENTATION | B15.3 SQL, locks, pool, graph deletion and recurrence work. |
+| A17 | STATIC RECONCILED / PROOF OPEN | B15.5 migration/live Dictionary/catalog/upgrade proof. |
+| A18 | RETAIN / PROOF OPEN | B15.5 generated drift and operation inventory. |
+| A19 | CLOSED IN REVIEWED CURRENT SCOPE | Historical evidence retained; pre-main compaction separately under lifecycle policy. |
+| A20 | INVENTORY RECONCILED / SEMANTIC PROOF OPEN | 550/550 and 486 UNREVIEWED; affected test-owner review during interventions and B15.5. |
+| A21 | OPEN TEST-FIXTURE QUALITY | B15.5 verify localization and Canvas boundary, no masking. |
+| A22 | CLOSED IN IDENTIFIED SCOPE | 14 obsolete runners removed and focused checks PASS; gate/test targets preserved. |
+| A23 | RETAIN BASELINE LIMITS | B15.3 matched comparison; B15.4 observability/privacy. |
+| A24 | OPEN RELEASE ACCEPTANCE | B15.5 full qualification, B15.6 protected-main verification. |
+| A25 | OPEN GATE INVARIANT | B15.5 exact case/skip coverage proof. |
+| A26 | EXISTING OWNERS RETAINED / GAPS OPEN | B15.2/B15.4 triage targeted gaps; B15.5 same-candidate execution. |
+| A27 | CLOSED BOUNDED NAVIGATION | Checked paths/anchors; pre-main historical compaction remains separate. |
+| A28 | DEFER IMPLEMENTATION | B15.2 ownership triage; B15.3 measured CSS/render changes. |
+| A29 | OPEN COMPONENT COORDINATION RISK | B15.2 triage; B15.4 reliability/accessibility lifecycle reproduction. |
+| A30 | OWNERS RETAINED / PROOF OPEN | B15.2 identify required fixes, B15.5 browser and real-stack validation. |
+
+Entry into B15.2: review the [single deferred list](../ROADMAP.md#deferred-work),
+this disposition, B15.0 workload evidence and the
+[engineering research](../architecture/engineering-research/README.md).
+Produce a prioritized, deduplicated intervention scope with exact
+contract owners, prerequisites, positive/refusal/replay tests and
+success criteria. Prioritize user-visible/canonical correctness and
+owner isolation over cosmetic refactoring; select performance work
+from measurements, not merely the 102 research entries. Do not
+silently change product behavior, add Timer/Alarm, mark a disabled
+capability ready, or treat B15.1 closure as the B15.5 gate.
+
+**Explicit limits:** static review sampled the active Temporal vertical and
+shared owners, not every line, style or test in the monorepo. The most
+recent full focused Web suite (1,169) and later all-day cleanup suite (28)
+are different source anchors. No new PostgreSQL, actual browser,
+production build or security/load proof was obtained in this closure.
+No new code/test/tool changes accompany the closure docs. Unresolved
+risks and proof obligations above are mandatory inputs to later scopes.

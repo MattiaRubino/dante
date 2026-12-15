@@ -2,7 +2,7 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 in progress.**
+**Approved 2026-12-15. B15.0 closed with sampling limits; B15.1 closed in bounded scope. B15.2 next.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -107,6 +107,8 @@ The already published narrow consistency fixes are retained with their
 owner-local evidence. Do not start the broad fix/refactor/performance or
 security intervention wave here. Uncertain references must be verified before
 removal; no accepted product behavior or disabled feature is redefined.
+
+**Closure evidence, 2026-12-15:** [audit register A01–A30 and final disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases). Owner Web verification at `9ce740743`: 1,169/1,169 cases. Verified retirement of 15 obsolete paths at `2cb793fb6`: registry 550/550, typecheck, architecture and 28/28 focused all-day cases PASS. The bounded audit is closed, not a full release gate or an exhaustive code/security/test certification. Outstanding implementation and evidence obligations are carried forward explicitly.
 
 ### B15.2 — Reconcile deferred work
 
