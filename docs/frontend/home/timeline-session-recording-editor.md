@@ -52,7 +52,15 @@ o la riapertura standalone.
 
 La ricevuta del batch/atomic-edit con eliminazioni conserva l’impronta dell’intera
 richiesta e la risposta accettata. Retry identico restituisce quella risposta;
-riutilizzo con un intento diverso viene rifiutato. Il token completo rileva anche
+riutilizzo con un intento diverso viene rifiutato. Nell'editor delle
+registrazioni, l'identificativo tecnico del batch e quelli derivati dei
+comandi sono legati alla richiesta serializzata (Activity, riferimenti,
+revisioni, istanti, pause, dichiarazioni, riaperture, cancellazioni). Il
+retry della stessa richiesta mantiene la chiave; un payload diverso
+ne riceve una nuova, anche annullando una scelta Non svolta. Non si
+dipende da reset sparsi nei singoli handler. La chiave non autorizza un
+nuovo intento e non rende una risposta HTTP persa una prova di rollback.
+I controlli canonici rimangono invariati. Il token completo rileva anche
 una dichiarazione Non svolta riscritta sullo stesso target. Il server protegge
 owner, stato corrente, dipendenze Actual e gerarchia. La UI verifica ricevute,
 esiti e rimozioni tramite rilettura prima di cancellare la bozza. La verifica

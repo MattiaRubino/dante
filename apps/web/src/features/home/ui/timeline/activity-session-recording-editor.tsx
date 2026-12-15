@@ -772,7 +772,7 @@ async function saveEditorGroup(
   activityRef: string,
   updates: readonly { row: Row; draft: Draft }[],
   zone: string,
-  operationId: string,
+  operationFor: (requestKey: string) => string,
   notPerformed: readonly (string | null)[] = [],
   reopenNotPerformed: readonly (string | null)[] = [],
   deletions: SessionRecordingDeletions | null = null,
@@ -781,13 +781,23 @@ async function saveEditorGroup(
   if (!auth.ok) throw new Error('Sessione di accesso scaduta.');
   const session = (await auth.json()) as { csrf_token?: string };
   if (!session.csrf_token) throw new Error('Sessione di accesso scaduta.');
-  const commands = updates.map(({ row, draft }, index) => ({
-    operation_id: operationId + ':' + index,
+  const commands = updates.map(({ row, draft }) => ({
     planned_schedule_ref: row.plannedRef,
     session_ref: row.attempt?.session_ref ?? null,
     expected_material_state_ref: row.attempt?.timing_material_state_ref ?? null,
     ...attemptFromRanges(resolveIntervals(draft, zone)),
   }));
+  const intent = {
+    commands,
+    ...(deletions
+      ? { deletions: serializeRecordingDeletions(deletions) }
+      : {}),
+    not_performed: notPerformed,
+    reopen_not_performed: reopenNotPerformed,
+  };
+  // Bind the retry identity to the actual request, not to individual UI
+  // handlers. Canceling a drafted outcome also changes the intent.
+  const operationId = operationFor(JSON.stringify({ activityRef, ...intent }));
   const response = await webFetch(
     '/api/v1/temporal/activities/' +
       encodeURIComponent(activityRef) +
@@ -799,12 +809,11 @@ async function saveEditorGroup(
         'X-Dante-CSRF': session.csrf_token,
       },
       body: JSON.stringify({
-        commands,
-        ...(deletions
-          ? { deletions: serializeRecordingDeletions(deletions) }
-          : {}),
-        not_performed: notPerformed,
-        reopen_not_performed: reopenNotPerformed,
+        ...intent,
+        commands: commands.map((command, index) => ({
+          operation_id: operationId + ':' + index,
+          ...command,
+        })),
         outcome_operation_id: operationId,
       }),
     },
@@ -880,12 +889,7 @@ export function ActivitySessionRecordingEditor({
   const [stagedDeletions, setStagedDeletions] =
     useState<SessionRecordingDeletions | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  const operation = useRef<string | null>(null);
-  useEffect(() => {
-    // Reopening changes the requested outcome, so a failed earlier save must
-    // not reuse that request's idempotency key.
-    operation.current = null;
-  }, [reopened, stagedDeletions]);
+  const operation = useRef<{ key: string; id: string } | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   async function reload(publish = true) {
@@ -1141,7 +1145,6 @@ export function ActivitySessionRecordingEditor({
     setSessionMenu(null);
     setDeleting(null);
     setError('');
-    operation.current = null;
     requestAnimationFrame(() => closeButton.current?.focus());
   }
 
@@ -1187,7 +1190,6 @@ export function ActivitySessionRecordingEditor({
       setPending({});
       pendingRef.current = {};
     }
-    operation.current = null;
     setError('');
   }
 
@@ -1359,7 +1361,6 @@ export function ActivitySessionRecordingEditor({
       return next;
     });
     setError('');
-    operation.current = null;
   }
 
   function inferParent(interval: ActiveInterval): number {
@@ -1476,7 +1477,6 @@ export function ActivitySessionRecordingEditor({
       delete copy[row.key];
       return copy;
     });
-    operation.current = null;
   }
 
   function intervalWithinParent(parentIndex: number): ActiveInterval | null {
@@ -1568,7 +1568,6 @@ export function ActivitySessionRecordingEditor({
       return next;
     });
     setError('');
-    operation.current = null;
   }
 
   function updateInterval(row: Row, index: number, updated: ActiveInterval) {
@@ -2185,7 +2184,6 @@ export function ActivitySessionRecordingEditor({
                 setAssignments({});
                 setIssues({});
                 setError('');
-                operation.current = null;
               }}
             >
               Annulla
@@ -2318,13 +2316,18 @@ export function ActivitySessionRecordingEditor({
     }
     setSaving(true);
     setError('');
-    operation.current ??= crypto.randomUUID();
     try {
       const receipts = await saveEditorGroup(
         activityRef,
         changes,
         timeZone,
-        operation.current,
+        (key) => {
+          const previous = operation.current;
+          if (previous?.key === key) return previous.id;
+          const id = crypto.randomUUID();
+          operation.current = { key, id };
+          return id;
+        },
         notPerformedRefs,
         reopened,
         stagedDeletions,

@@ -2973,6 +2973,77 @@ describe('Activity Session recording editor', () => {
     expect(model.writes[0]!.deletions!.not_performed).toEqual([NAMED]);
   });
 
+  it('keeps an unchanged outcome retry identity but replaces it after canceling a named absence', async () => {
+    const model = outcomeFixture({ main: false, extra: true, conflict: true });
+    const missing = await screen.findByRole('region', {
+      name: 'Sessioni non registrate',
+    });
+    for (const name of ['Focus', 'Seconda']) {
+      const row = within(missing)
+        .getByRole('heading', { name })
+        .closest('article')!;
+      fireEvent.click(within(row).getByRole('button', { name: 'Non svolta' }));
+    }
+    const save = screen.getByRole('button', { name: 'Salva modifiche' });
+    fireEvent.click(save);
+    await screen.findByRole('alert');
+    expect(model.writes).toHaveLength(1);
+    expect(model.writes[0]!.not_performed).toEqual([NAMED, MAIN]);
+
+    fireEvent.click(save);
+    await screen.findByRole('alert');
+    expect(model.writes).toHaveLength(2);
+    expect(model.writes[1]).toEqual(model.writes[0]);
+
+    const absent = screen.getByRole('region', { name: 'Sessioni non svolte' });
+    const second = within(absent).getByText('Seconda').closest('li')!;
+    fireEvent.click(within(second).getByRole('button', { name: 'Annulla' }));
+    model.rejectSave = false;
+    fireEvent.click(save);
+    await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
+    expect(model.writes).toHaveLength(3);
+    expect(model.writes[2]!.not_performed).toEqual([NAMED]);
+    expect(model.writes[2]!.outcome_operation_id).not.toBe(
+      model.writes[0]!.outcome_operation_id,
+    );
+    expect(model.marks).toEqual([NAMED]);
+  });
+
+  it('uses a fresh Save identity when a drafted main absence is canceled but its staged deletion remains', async () => {
+    const model = outcomeFixture({ recorded: true, conflict: true });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Elimina registrazione' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Sì, elimina',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    const main = screen
+      .getByRole('heading', { name: 'Sessione attività' })
+      .closest('section')!;
+    fireEvent.click(within(main).getByRole('button', { name: 'Non svolta' }));
+    const save = screen.getByRole('button', { name: 'Salva modifiche' });
+    fireEvent.click(save);
+    await screen.findByRole('alert');
+    expect(model.writes).toHaveLength(1);
+    expect(model.writes[0]!.not_performed).toEqual([null]);
+
+    fireEvent.click(within(main).getByRole('button', { name: 'Annulla' }));
+    model.rejectSave = false;
+    fireEvent.click(save);
+    await waitFor(() => expect(model.closed).toHaveBeenCalledOnce());
+    expect(model.writes).toHaveLength(2);
+    expect(model.writes[1]!.not_performed).toEqual([]);
+    expect(model.writes[1]!.deletions).toEqual(model.writes[0]!.deletions);
+    expect(model.writes[1]!.outcome_operation_id).not.toBe(
+      model.writes[0]!.outcome_operation_id,
+    );
+    expect(model.records).toEqual([]);
+    expect(model.marks).toEqual([]);
+  });
+
   it('keeps a refused deletion draft and retries the unchanged Save with the same operation identity', async () => {
     const model = outcomeFixture({ recorded: true, conflict: true });
     fireEvent.click(

@@ -1,3 +1,70 @@
+## 2026-12-15 — B15.1 recording Save and series command audit
+
+Base `df5bb15c3610a73fba56bf0241ff3d0ec2f81027`.
+
+### Recording Save and changed-intent retry
+
+Followed `ActivitySessionRecordingEditor.commitAll` through
+`saveEditorGroup`, the authenticated batch HTTP endpoint in
+`session_api.py`, and `SessionApplication.write_editor_batch` in
+`session_runtime.py`. The client validates the local draft and retains it
+on failure; the backend validates the target set, expected timing state,
+pauses and operation fingerprints, applies outcomes and timing in a
+SERIALIZABLE transaction (main before children), and verifies final
+deletion outcomes. A Save carrying staged deletions uses its complete
+receipt. The client verifies canonical attempts/outcomes/removals before
+clearing its draft. Hydration/readback can fail after commit: an error
+response is not proof of rollback. Preserve identical-request replay.
+
+Static defect: both draft-absence Cancel handlers (the main choice and
+the named absences list) updated `notPerformed` without resetting the
+operation ID. After a refused/ambiguous Save, removing an absence could
+submit a different outcome set with the previous operation ID. The
+backend fingerprints the whole outcome request and can reject operation
+reuse. Do not remove that safeguard.
+
+Bounded correction: associate the editor operation identity with the
+actual serialized request before adding derived command IDs. The key
+includes Activity, command refs/expected states/resolved instants/pauses,
+all marks, reopen targets and staged deletion fingerprint/targets. The
+same immediately retried payload keeps its operation identity; a
+different payload gets a fresh identity. Clear only after confirmed
+readback instead of maintaining scattered per-handler resets. This is
+not an automatic reconciliation of unknown commits or a new operation
+semantics. The existing atomic Edit endpoint already fingerprints a
+deletion-bearing request and retries a fully rolled-back SQLSTATE 40001
+transaction. No SQL, API, persisted state, layout or feature is changed.
+
+Two regressions added to the existing recording-editor suite: refuse
+and retry an unchanged named-absence batch, cancel one named absence
+and submit the changed payload; refuse a staged main deletion plus new
+main absence, cancel the draft absence while retaining deletion, and
+submit with a new ID. Existing readback and deletion replay tests are
+retained. Component execution, formatting and workspace checks NOT_RUN
+on this candidate; no fresh PostgreSQL/browser PASS claimed.
+
+### Series edit path reviewed (no behavioral edit)
+
+The editor captures reviewed intent and reserves a same-tab occurrence
+inventory lease from preview through human review and accept. Epoch
+checks release a late preview; cancellation, failure, unmount and
+acceptance release the lease. The remote adapter validates preview
+identity/fingerprint and accepted counts, including the selected
+converted first Event. The backend looks up the owner-scoped operation
+receipt, re-prepares the full source and inventory, checks the expected
+fingerprint, applies area/profile/recurrence/clean supersession/protected
+coordinate exclusions/structure within SERIALIZABLE, and retries only
+serialization aborts with the original CAS. Preserved first Event is
+handled explicitly. No checkpoint reordering or blanket retry proposed.
+
+Open follow-up: an accept that commits but loses its response may make
+the subsequent preview stale; the UI discards the review on error.
+Backend replay exists, but an explicit outcome-unknown recovery policy
+and full browser evidence must precede any change to user-facing retry
+behavior. Keep scope protections intact. Review the shared clock and
+recurrence controls, branch-wide dead-reference checks, mounted Auth
+boundary and documentation drift before closing B15.1.
+
 ## 2026-12-15 — B15.1 Activity capability cache lifecycle
 
 Base `0007e24a3423ff5be48c7a443fd3410df76b2e7d`. The engineering research

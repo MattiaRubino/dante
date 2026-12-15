@@ -16,9 +16,13 @@ has isolated red/green evidence; three new component regressions and
 workspace checks are NOT_RUN on this candidate. The original all-day
 details consumer was removed in `879e2eed`; verify branch-wide references
 before retiring that hook. Check Auth change with a mounted document
-separately. Follow a recording Save and a series edit through API,
-transaction, retry and readback. Review the shared time and recurrence
-controls, unused paths and reference drift before closing B15.1.
+separately. Recording Save and the structural series preview/accept
+paths have now been traced through API, SERIALIZABLE transactions,
+idempotency and readback. The editor's retry key follows the actual
+serialized intent rather than per-handler resets; two added regressions
+are NOT_RUN. The unknown-commit recovery path for series acceptance is
+not redesigned. Review the shared time and recurrence controls, unused
+paths and reference drift before closing B15.1.
 The [engineering research](../architecture/engineering-research/README.md)
 is available as non-authoritative evidence for B15.3/B15.4.
 Preserve checkpoint ordering and post-reload assertions. Keep request
