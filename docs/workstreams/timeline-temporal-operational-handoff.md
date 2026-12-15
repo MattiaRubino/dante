@@ -17,18 +17,16 @@ reconciliation first. Keep broad fixes/refactoring, measured performance
 and security/operations interventions for the subsequent assigned scopes.
 The prior narrow consistency fixes are retained. The register records
 reviewed read/write/cache/clock/recurrence/DB/Auth boundaries, candidate
-defects and verification obligations. The old all-day details hook lost
-its original consumer in `879e2eed`; obtain branch-wide reference proof
-before retiring it. The 14 legacy runner bodies, exact 548/550 discovery difference, current
-27-group gate, high-risk existing test owners and 110 active links / 14
-anchors have been reviewed at `b2f95a5a` (register A20–A27). Three legacy
-runners can publish Git changes; do not execute them. The real-stack
-runner's count-only final JUnit/skip proof is tracked for B15.5. Next
-obtain one pinned WSL reverse-reference inventory for all-day hook and
-legacy runners, including dynamic imports; determine safe retirement
-and finish disposition/coverage review. No fresh suite execution in
-this document-only supplement. Keep mounted Auth owner change and
-unknown-commit series recovery explicit; no broad fixes in B15.1.
+defects and verification obligations. The owner reference report at `8f8e8e7f` confirms the orphan all-day
+hook and 14 legacy runners have no tracked executable consumer except
+the hook declaration. Those 15 paths are retired; all 64 explicit
+runner test targets remain registered. A13/A22.2 record the exact
+old blobs. Current 27-group gate remains intact. Post-cleanup focused
+verification is NOT_RUN: filename/registry, Web typecheck, architecture
+and existing all-day layer/layout/runtime checks in owner WSL. The
+real-stack runner count-only proof remains A25 for B15.5. Finish bounded
+style/test-owner review and disposition; keep mounted Auth owner change
+and unknown-commit series recovery explicit. No broad fixes in B15.1.
 
 Engineering research v0.7 remains [supporting evidence](../architecture/engineering-research/README.md),
 not an architecture approval. B15.2 reconciles deferred work and triages

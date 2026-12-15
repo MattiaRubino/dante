@@ -172,6 +172,13 @@ Start the next workstream from verified main.
 
 ## Earlier plans and evidence
 
+**Historical commands notice (2026-12-15):** the 14 obsolete B14/October
+local runners have been retired following the owner reverse-reference
+check. Dated instructions below describe their original checkpoints;
+do not execute or restore those publishers for current qualification.
+See the [retirement inventory](timeline-temporal-operational-b15-audit-register.md)
+and [current test standard](../development/testing-standard.md).
+
 The B15 plan above supersedes earlier scheduling instructions. Dated results
 and diagnostic leads below retain their original scope.
 

@@ -1,5 +1,7 @@
 ## 2026-12-13 — Owner verifies candidate 196 recording deletion and catalogs
 
+> **Historical runner notice — 2026-12-15:** references below to B14/October one-shot runners describe their original checkpoints, not current instructions. The obsolete scripts were retired after the owner reference audit; their exact original source remains at `8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89`. See the [retirement inventory](../workstreams/timeline-temporal-operational-b15-audit-register.md) and [current testing standard](../development/testing-standard.md). Existing dated evidence is preserved.
+
 On `c13c35e0e`, owner log `Markdown incollato(20261213-110459).md`
 shows 35 successful PostgreSQL cases to 100% across the two recording/atomic
 Edit modules and both current catalog modules. The guarded shell continues

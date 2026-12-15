@@ -1,5 +1,7 @@
 # B14 live Session execution — bounded implementation scope and acceptance
 
+> **Historical runner notice — 2026-12-15:** references below to B14/October one-shot runners describe their original checkpoints, not current instructions. The obsolete scripts were retired after the owner reference audit; their exact original source remains at `8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89`. See the [retirement inventory](timeline-temporal-operational-b15-audit-register.md) and [current testing standard](../development/testing-standard.md). Existing dated evidence is preserved.
+
 **Branch:** `feature/timeline-temporal-operational`  
 **Approved product authority:** `docs/domain/decisions/activity-session-live-timeline-v1.md` (user-approved 2026-10-10).  
 **PRE-SCOPE HEAD:** `0138a8844be7661a3e075ac2c2d671bcb4a5fcb2` (the last baseline before these candidate writes).  

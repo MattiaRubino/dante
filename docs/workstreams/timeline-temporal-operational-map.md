@@ -1,3 +1,19 @@
+## 2026-12-15 — B15.1 verified-reference cleanup
+
+Owner WSL `B15.1-REFERENCE-AUDIT.txt` at `8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89`:
+one non-doc hit (the obsolete all-day hook's own export), no runner
+caller, 12 document references and no relevant dynamic import or glob.
+Rechecked Vite/current gate, compact all-day contract and its regression.
+All 64 distinct explicit old runner test targets remain registered.
+Retire exactly one unused module and 14 obsolete scripts, including three
+conditional Git publishers. No test, migration, active runner, generated
+file, CSS or product rule is removed or changed. Exact old bytes are
+preserved at the predecessor SHA. Historical instructions are labelled
+superseded; original dated results remain unchanged. See [A13/A22.2](timeline-temporal-operational-b15-audit-register.md)
+for full path/blob inventory. Post-cleanup focused verification NOT_RUN.
+B15.1 remains open pending focused validation, bounded style and coverage
+review and final disposition. No broad implementation work.
+
 ## 2026-12-15 — B15.1 runner, coverage and navigation audit supplement
 
 Source reviewed `b2f95a5a23b28f5748069ab63913bcb151ee749d`.

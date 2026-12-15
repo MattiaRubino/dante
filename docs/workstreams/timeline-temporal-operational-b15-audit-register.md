@@ -220,7 +220,7 @@ ordering, semantic Area grouping, ruler mapping, focus, drag and
 Inspector anchoring. Compare algorithm, render and layout separately
 before adopting workers, containment or finer virtualization.
 
-### A13 — All-day hook residual (CONFIRMED original removal; cleanup pending)
+### A13 — All-day hook residual (RETIRED; focused verification pending)
 
 `apps/web/src/features/home/ui/timeline/timeline-date-lane-details.ts`
 was introduced in `84963351` with its bar metadata consumer. The original
@@ -228,10 +228,12 @@ import/call and metadata were removed in `879e2eed`; the latter also added
 the no-Area/Objective-metadata regression. The current lane and inspected
 surface/day-stream/overlays do not call the hook. Its old Map still
 contains obsolete-rejection eviction and has no independent invalidation
-lifetime. Do not spend engineering effort fixing a confirmed dead path;
-first establish branch-wide exact references, including barrels, tests,
-dynamic imports and documentation. No delete approved by the partial
-search. The later November compact bar contract supersedes the older
+lifetime. Owner WSL `B15.1-REFERENCE-AUDIT.txt` at `8f8e8e7f` confirms the only
+tracked non-doc reference is the hook declaration itself; the dynamic
+import inventory has no consumer or glob loader for this module.
+The Vite config uses route auto-splitting, not feature-directory loading.
+Remove this orphan only; active bar, Inspector, Session controls and tests
+are unchanged. Focused post-removal verification is NOT_RUN. The later November compact bar contract supersedes the older
 October metadata prose; the documentation-only reconciliation is made
 against the approved ledger and Inspector presentation, not a new
 visual choice. Retain the all-day geometry/runtime tests.
@@ -362,7 +364,7 @@ Investigate actual translation boundary rather than changing production
 copy to satisfy tests. Keep structural jsdom checks distinct from
 browser graphics and localized accessible-name acceptance.
 
-### A22 — Older runners and temporary artifacts (CANDIDATE cleanup; B15.1)
+### A22 — Older runners and temporary artifacts (RETIRED; focused verification pending)
 
 Tree inventory includes 12 old `tooling/verify-b14-*-local.sh` scripts
 and dated `tooling/testing/verify_static_repair_20261013.sh` /
@@ -399,15 +401,58 @@ no-browser option, which cannot qualify browser acceptance. The three
 browser groups are separate Session-panel fixture, non-auth fixture and
 real-stack routes. Do not equate the former with real PostgreSQL or all
 three real-stack browser projects. Historical one-shot scripts must not
-be run just to find out if they are still needed. Candidate retirement
-requires exact reverse references, replacement mapping and retention of
-unique historical evidence. No script deleted in this checkpoint.
+be run just to find out if they are still needed. At that earlier review these scripts were candidates, not yet removed.
+The owner reference proof and retirement disposition follow below.
 
 Root Prettier and ESLint configuration explicitly excludes `docs/`;
 backend Ruff gate runs within `apps/backend`. The imported research
 scripts are outside the registered test discovery roots and do not add
 production dependencies or qualify the application. Keep their evidence
 classification; do not move them into executable tests by accident.
+
+#### A22.2 — Owner reverse references and bounded retirement
+
+Owner supplied `B15.1-REFERENCE-AUDIT.txt` at `8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89`: one
+non-doc match (the orphan hook definition), 12 documentation files,
+21 dynamic/type import lines, none loading this orphan. No executable
+caller of any of the 14 legacy runner basenames was found. Vite config
+and current gate review support the result; arbitrary external scripts
+and ignored local files are outside the evidence. All 64 distinct
+explicit test targets extracted from the scripts are still registered.
+None of the 15 retired paths is a registered test. The current 27-group
+gate, parallel/complete wrappers, underlying tests, registry, generated
+client, migrations and product contracts are preserved. Historical
+compile/format/auto-publication commands can be recovered at the pinned
+predecessor; they are not current gate groups.
+
+| Retired path | Original blob |
+| --- | --- |
+| `apps/web/src/features/home/ui/timeline/timeline-date-lane-details.ts` | `4d5c206f53f1bd79060f340ad4de04be4391de39` |
+| `tooling/testing/verify_static_repair_20261013.sh` | `88a88a08ece94ffe65d86d2eb8c1049a9f55cbbd` |
+| `tooling/testing/verify_work_handoff_20261014.sh` | `7f9a184e567c72d037a2b6dc44231dac900d3689` |
+| `tooling/verify-b14-draft-vault-local.sh` | `8ba192e2149b1e65ffbeb0ad8cc571c4403543fe` |
+| `tooling/verify-b14-m4-local.sh` | `9fe369e633b001fa01d1089b63112dbbd8949776` |
+| `tooling/verify-b14-m5-local.sh` | `492b132c57264a329fd61a2df07cff0f67ec6ea1` |
+| `tooling/verify-b14-m5-objectives-local.sh` | `82b476ff7567734f659577833893f5c3e0455a08` |
+| `tooling/verify-b14-m5-ui-acceptance-local.sh` | `e7b8a8ca9776f86f5aa5dd0098b70ee1de7f7e62` |
+| `tooling/verify-b14-oct12-regressions-local.sh` | `97ee898686d08265d744caf90267da827a8cf2ba` |
+| `tooling/verify-b14-session-desk-realapp-fixes-local.sh` | `82ea3d67e3ce35186c6e80d981dc1eaef1faeabb` |
+| `tooling/verify-b14-session-home-workspace-local.sh` | `28013d50c9913b8dd441fd13908a76c1fda79156` |
+| `tooling/verify-b14-session-home-workspace-repair-local.sh` | `0cbca9a8894bd927edfb10d352bc51bd39d6d9a7` |
+| `tooling/verify-b14-session-live-local.sh` | `daa4caa797d78df799c486e6b4acc56dd5c17e20` |
+| `tooling/verify-b14-session-live-repair-local.sh` | `b7d95a161480ab4ba6495889b7a533d9cd8bdf01` |
+| `tooling/verify-b14-session-panel-local.sh` | `52fa49130ae58b76a37045f4a35b7c3a4dee25ff` |
+
+Recovery: [pinned predecessor](https://github.com/MattiaRubino/dante/tree/8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89)
+contains the exact old bytes; use `git show 8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89:<old-path>`
+for inspection only, not to execute obsolete publishers. Use the
+[current testing standard](../development/testing-standard.md) and
+[canonical gate](../../tooling/verify-all-current-tests-local.sh).
+Older documents with active-sounding commands receive dated supersession
+notices; existing dated evidence remains intact. The already explicit
+historical Session live gate and Session panel scope are left unchanged.
+Focused filename/registry/typecheck/architecture/all-day checks on the
+retirement candidate are NOT_RUN until owner WSL execution.
 
 ### A23 — Baseline coverage and observability (CONFIRMED limits; B15.3/B15.4)
 
@@ -509,8 +554,9 @@ owner's current local state from the remote tree.
   presentation contract; retain historical evidence.
 - [x] Compare static migration/Dictionary/generated inventory to current
   recorded evidence, without asserting a fresh live catalog PASS.
-- [ ] Obtain exact branch-wide references for A13, old runners and other
-  candidate residues; verify consumers and compatibility before any deletion.
+- [x] Obtain exact branch-wide references for A13 and A22; review dynamic
+  discovery, test ownership and historical documentation. Retire only the
+  15 verified paths; post-removal validation still pending.
 - [ ] Complete remaining bounded code, style, test-owner and tooling
   inventory; prioritize by risk, not by arbitrary file count. Record
   reference/coverage gaps and any safe cleanup evidence.
@@ -519,20 +565,15 @@ owner's current local state from the remote tree.
   compaction and unique-evidence review remain required for retirement.
 - [x] Read all 14 candidate legacy runner command bodies, map current gate
   ownership and flag mutating runners (A22.1); classify JUnit proof gap
-  and existing high-risk test owners (A25–A26). Reverse-reference and
-  safe-retirement checks are still open.
+  and existing high-risk test owners (A25–A26). Reference proof and
+  retirement recorded in A22.2.
 - [ ] Produce the final B15.1 disposition (closed, retained, deferred
   implementation, or explicit blocker for each finding). Only then mark
   B15.1 closed and move to B15.2. Do not claim all 486 UNREVIEWED
   test files were semantically qualified or all monorepo files audited.
 
-The next single read-only WSL collection should report exact tracked
-references to the all-day hook/module and all 14 runner basenames, plus
-Web dynamic-import discovery patterns and current worktree/branch state.
-Use `git grep` at the pinned candidate, not GitHub default-branch code
-search. Review migrations separately if needed; no persistent DB action
-is required for this reference collection. A grep miss alone does
-not prove absence of dynamic runtime consumers. Any actual cleanup
-must have exact scope, contract/owner review and relevant focused
-validation. B15.1 does not require rerunning the expensive full release
-gate for a documentation-only change.
+Next: validate retirement in WSL using filename/registry checks, Web
+typecheck, architecture and existing all-day layer/layout/runtime tests.
+Continue bounded style/test-owner review and final disposition. No need
+for PostgreSQL or full gate solely for this removal. The 1169-test PASS
+still belongs to `9ce740743`.
