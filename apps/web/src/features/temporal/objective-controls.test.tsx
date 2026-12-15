@@ -59,6 +59,53 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('keeps the refreshed Objective when the original read finishes last', async () => {
+  let finish!: (rows: ObjectiveView[]) => void;
+  source.listObjectives
+    .mockReturnValueOnce(
+      new Promise<ObjectiveView[]>((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValueOnce([{ ...quantity, label: 'Distanza aggiornata' }]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  render(<ObjectiveControls kind="activity" subjectRef="activity-1" />);
+  act(() => invalidateTemporalTimelineRead());
+  expect(await screen.findByText('Distanza aggiornata')).toBeTruthy();
+  await act(async () => {
+    finish([quantity]);
+    await Promise.resolve();
+  });
+  expect(screen.queryByText(quantity.label)).toBeNull();
+  expect(screen.getByText('Distanza aggiornata')).toBeTruthy();
+});
+
+it('clears the previous subject immediately and ignores its late refresh failure', async () => {
+  let fail!: (reason: Error) => void;
+  source.listObjectives
+    .mockResolvedValueOnce([quantity])
+    .mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    )
+    .mockResolvedValueOnce([{ ...quantity, label: 'Altro obiettivo' }]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  const view = render(
+    <ObjectiveControls kind="activity" subjectRef="activity-1" />,
+  );
+  await screen.findByText(quantity.label);
+  act(() => invalidateTemporalTimelineRead());
+  view.rerender(<ObjectiveControls kind="event" subjectRef="event-1" />);
+  expect(screen.queryByText(quantity.label)).toBeNull();
+  await screen.findByText('Altro obiettivo');
+  await act(async () => {
+    fail(new Error('old network failure'));
+    await Promise.resolve();
+  });
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('persists a provisional value, confirms explicitly, and never records on mere typing', async () => {
   let accepted = false;
   source.listObjectives.mockImplementation(() =>

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -66,6 +67,62 @@ afterEach(() => {
 });
 
 describe('SessionSubjectControls B08-D whole workflow', () => {
+  it('does not expose the old running Session when switching Activity', async () => {
+    source.list.mockResolvedValueOnce([session()]).mockResolvedValueOnce([]);
+    const view = render(
+      <SessionSubjectControls
+        kind="activity"
+        subjectRef={activityRef}
+        label="Prima"
+        compactRuntime
+      />,
+    );
+    await screen.findByRole('button', { name: 'Pausa' });
+    view.rerender(
+      <SessionSubjectControls
+        kind="activity"
+        subjectRef="other"
+        label="Seconda"
+        compactRuntime
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Pausa' })).toBeNull();
+    await waitFor(() =>
+      expect(source.list).toHaveBeenLastCalledWith('activity', 'other'),
+    );
+    expect(screen.getByRole('button', { name: 'Avvia' })).toBeTruthy();
+  });
+
+  it('retains the paused Session when a pre-pause read finishes late', async () => {
+    let finish!: (rows: TemporalSessionView[]) => void;
+    source.list
+      .mockReturnValueOnce(
+        new Promise<TemporalSessionView[]>((resolve) => {
+          finish = resolve;
+        }),
+      )
+      .mockResolvedValueOnce([session({ paused: true })]);
+    render(
+      <SessionSubjectControls
+        kind="activity"
+        subjectRef={activityRef}
+        label="Focus"
+        compactRuntime
+      />,
+    );
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('dante:session-changed', { detail: activityRef }),
+      );
+    });
+    await screen.findByRole('button', { name: 'Riprendi' });
+    await act(async () => {
+      finish([session()]);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('button', { name: 'Riprendi' })).toBeTruthy();
+  });
+
   it('offers exactly a play/pause toggle and stop for Inspector sessions', async () => {
     source.list.mockResolvedValue([session()]);
     source.pause.mockResolvedValue(session({ paused: true }));

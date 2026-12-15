@@ -75,6 +75,7 @@ export function TimelineRecurrenceRenewals() {
   const [failure, setFailure] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const operations = useRef(new Map<string, string>());
+  const listVersion = useRef(0);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLElement | null>(null);
 
@@ -87,16 +88,18 @@ export function TimelineRecurrenceRenewals() {
   useEffect(() => {
     let active = true;
     const refresh = () => {
+      const version = ++listVersion.current;
       void remote
         .list()
         .then((items) => {
-          if (active) {
+          if (active && version === listVersion.current) {
             setNotices(items);
             setFailure('');
           }
         })
         .catch(() => {
-          if (active) setFailure('Rinnovi non disponibili.');
+          if (active && version === listVersion.current)
+            setFailure('Rinnovi non disponibili.');
         });
     };
     refresh();
@@ -142,6 +145,7 @@ export function TimelineRecurrenceRenewals() {
     setFailure('');
     try {
       await remote.decide(notice, decision, operationId);
+      const version = ++listVersion.current;
       operations.current.delete(key);
       setNotices((current) =>
         current.filter(
@@ -152,7 +156,9 @@ export function TimelineRecurrenceRenewals() {
       );
       void remote
         .list()
-        .then(setNotices)
+        .then((items) => {
+          if (version === listVersion.current) setNotices(items);
+        })
         .catch(() => undefined);
     } catch (error) {
       setFailure(

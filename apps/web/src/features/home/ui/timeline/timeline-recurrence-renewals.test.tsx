@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -25,6 +26,35 @@ const notice = {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it('keeps the latest renewal count when an earlier read finishes late', async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetcher = vi
+    .fn()
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(Response.json([{ ...notice, remaining_count: 4 }]));
+  vi.stubGlobal('fetch', fetcher);
+  render(
+    <>
+      <div className="dante-timeline-actions" />
+      <TimelineRecurrenceRenewals />
+    </>,
+  );
+  await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+  act(() => invalidateTemporalPlanningRead());
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Serie da rinnovare: 1' }),
+  );
+  await screen.findByText(/4 occorrenze rimaste su 730/);
+  await act(async () => {
+    finish(Response.json([notice]));
+    await pending;
+  });
+  expect(screen.getByText(/4 occorrenze rimaste su 730/)).toBeTruthy();
 });
 
 it.each([

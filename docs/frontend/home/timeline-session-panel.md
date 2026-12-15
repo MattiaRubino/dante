@@ -23,6 +23,13 @@ Sono letture, non scritture guidate dall’orologio e non una richiesta per riga
 Il controller si riallinea al boundary server, con riconciliazione limitata a
 30 secondi, focus/visibility/online e invalidazioni canoniche. Il clock visivo
 può avanzare tra letture senza creare fatti nel database.
+
+Se un salvataggio nella Timeline o una modifica di Sessione invalida una
+lettura in corso, il pannello scarta sia le righe sia gli errori di quella
+lettura. Una sola rilettura in coda recupera lo stato aggiornato. Se questa
+fallisce, restano visibili gli ultimi dati disponibili con i comandi
+disabilitati e il pulsante «Riprova».
+
 Il lead di cinque minuti si riferisce agli intervalli precisi dell’Activity;
 per date/periodi grossolani non viene inventata una soglia al minuto.
 Principale live, Pause/Resume/Stop, intervalli separati, periodo scaduto e

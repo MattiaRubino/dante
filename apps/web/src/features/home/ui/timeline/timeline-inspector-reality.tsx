@@ -1,13 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 
 import { ActualRealizationControls } from '../../../temporal/actual-realization-controls';
 import { ObjectiveControls } from '../../../temporal/objective-controls';
 import {
   createRemoteRealityObjectiveDataSource,
-  type RealityMode,
   type RealitySubjectKind,
 } from '../../../temporal/remote-reality-objective-data-source';
-import { subscribeTemporalTimelineInvalidation } from '../../../temporal/timeline-invalidation';
+import { useTimelineSnapshot } from '../../../temporal/use-timeline-snapshot';
 
 export function TimelineInspectorReality({
   kind,
@@ -16,37 +15,17 @@ export function TimelineInspectorReality({
   kind: RealitySubjectKind;
   subjectRef: string;
 }>) {
-  const requestKey = `${kind}:${subjectRef}`;
-  const [result, setResult] = useState<Readonly<{
-    key: string;
-    mode: RealityMode | null;
-    failed: boolean;
-  }> | null>(null);
-  // A previous subject's result must never flash on a different Inspector.
-  const current = result?.key === requestKey ? result : null;
-  const mode = current?.mode ?? null;
-  const failed = current?.failed ?? false;
-
-  useEffect(() => {
-    let active = true;
-    const read = () => {
-      void createRemoteRealityObjectiveDataSource(globalThis.fetch)
-        .getRealityMode(kind, subjectRef)
-        .then((value) => {
-          if (active)
-            setResult({ key: requestKey, mode: value, failed: false });
-        })
-        .catch(() => {
-          if (active) setResult({ key: requestKey, mode: null, failed: true });
-        });
-    };
-    read();
-    const unsubscribe = subscribeTemporalTimelineInvalidation(read);
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [kind, subjectRef, requestKey]);
+  const load = useCallback(
+    () =>
+      createRemoteRealityObjectiveDataSource(globalThis.fetch).getRealityMode(
+        kind,
+        subjectRef,
+      ),
+    [kind, subjectRef],
+  );
+  const snapshot = useTimelineSnapshot(`${kind}:${subjectRef}`, load);
+  const failed = snapshot?.failed ?? false;
+  const mode = failed ? null : snapshot?.value;
 
   return (
     <>

@@ -25,11 +25,9 @@ import {
   type ObjectiveView,
   type RealitySubjectKind,
 } from './remote-reality-objective-data-source';
-import {
-  subscribeTemporalTimelineInvalidation,
-  invalidateTemporalTimelineRead,
-} from './timeline-invalidation';
+import { invalidateTemporalTimelineRead } from './timeline-invalidation';
 
+import { useTimelineSnapshot } from './use-timeline-snapshot';
 import './objective-controls.css';
 
 const newOperation = () => crypto.randomUUID();
@@ -523,54 +521,23 @@ export function ObjectiveControls({
     () => createRemoteRealityObjectiveDataSource(globalThis.fetch),
     [],
   );
-  const [objectives, setObjectives] = useState<readonly ObjectiveView[]>([]);
-  const [drafts, setDrafts] = useState<readonly ObjectiveInputDraftView[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const [objectives, drafts] = await Promise.all([
+      source.listObjectives(kind, subjectRef),
+      source.listObjectiveInputDrafts(),
+    ]);
+    return { objectives, drafts };
+  }, [kind, source, subjectRef]);
+  const snapshot = useTimelineSnapshot(`${kind}:${subjectRef}`, load);
+  const objectives = snapshot?.value?.objectives ?? [];
+  const drafts = snapshot?.value?.drafts ?? [];
+  const message = snapshot?.failed ? 'Obiettivi non disponibili.' : null;
 
   const sessionState = useSessionFacts(
     kind === 'activity' && objectives.some((o) => sessionMeasure(o.unitCode))
       ? subjectRef
       : null,
   );
-  const reload = useCallback(async () => {
-    const [items, staged] = await Promise.all([
-      source.listObjectives(kind, subjectRef),
-      source.listObjectiveInputDrafts(),
-    ]);
-    setObjectives(items);
-    setDrafts(staged);
-    setMessage(null);
-  }, [kind, source, subjectRef]);
-
-  useEffect(
-    () =>
-      subscribeTemporalTimelineInvalidation(() => {
-        void reload().catch(() => {
-          setMessage('Obiettivi non disponibili.');
-        });
-      }),
-    [reload],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all([
-      source.listObjectives(kind, subjectRef),
-      source.listObjectiveInputDrafts(),
-    ])
-      .then(([items, staged]) => {
-        if (cancelled) return;
-        setObjectives(items);
-        setDrafts(staged);
-      })
-      .catch(() => {
-        if (!cancelled) setMessage('Obiettivi non disponibili.');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [kind, source, subjectRef]);
-
   const confirmed = () => {
     invalidateTemporalTimelineRead();
     onRecorded?.();

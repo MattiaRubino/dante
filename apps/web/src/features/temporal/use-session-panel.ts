@@ -102,7 +102,7 @@ export function useSessionPanel(
   const [open, setOpen] = useState(true);
   const refreshRef = useRef<() => void>(() => undefined);
   const locks = useRef(new Set<string>());
-  const commandVersion = useRef(0);
+  const readVersion = useRef(0);
   const retryOperations = useRef(new Map<string, string>());
   const mounted = useRef(false);
   const source = useMemo(
@@ -126,7 +126,7 @@ export function useSessionPanel(
       }
       clearTimeout(timer);
       controller = new AbortController();
-      const version = commandVersion.current;
+      const version = readVersion.current;
       let delay = 30_000;
       try {
         const response = await webFetch(readPath, {
@@ -138,7 +138,7 @@ export function useSessionPanel(
           clientReceivedAt: Date.now(),
         };
         if (disposed) return;
-        if (version !== commandVersion.current) {
+        if (version !== readVersion.current) {
           queued = true;
           return;
         }
@@ -155,7 +155,8 @@ export function useSessionPanel(
           );
         }
       } catch {
-        if (!disposed) setError('Impossibile aggiornare le sessioni. Riprova.');
+        if (!disposed && version === readVersion.current)
+          setError('Impossibile aggiornare le sessioni. Riprova.');
       } finally {
         controller = null;
         if (!disposed) {
@@ -174,8 +175,13 @@ export function useSessionPanel(
       if (document.visibilityState !== 'hidden') refresh();
     };
     refreshRef.current = refresh;
-    const unsubscribe = subscribeTemporalTimelineInvalidation(refresh);
-    window.addEventListener('dante:session-changed', refresh);
+    // A write from another surface also supersedes any in-flight panel read.
+    const invalidate = () => {
+      readVersion.current += 1;
+      refresh();
+    };
+    const unsubscribe = subscribeTemporalTimelineInvalidation(invalidate);
+    window.addEventListener('dante:session-changed', invalidate);
     window.addEventListener('focus', refresh);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', visibility);
@@ -186,7 +192,7 @@ export function useSessionPanel(
       clearTimeout(timer);
       controller?.abort();
       unsubscribe();
-      window.removeEventListener('dante:session-changed', refresh);
+      window.removeEventListener('dante:session-changed', invalidate);
       window.removeEventListener('focus', refresh);
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', visibility);
@@ -238,7 +244,6 @@ export function useSessionPanel(
             result = await source.start('activity', activityRef, operationId);
         }
         retryOperations.current.delete(intent);
-        commandVersion.current += 1;
         if (result && mounted.current) {
           const accepted = result;
           setSnapshot((value) =>

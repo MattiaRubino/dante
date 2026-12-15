@@ -99,6 +99,46 @@ afterEach(() => {
 });
 
 describe('Timeline Session panel integration', () => {
+  it.each([200, 503])(
+    'ignores an obsolete HTTP %i during a queued placement refresh',
+    async (status) => {
+      let finish!: (response: Response) => void;
+      let latest!: (response: Response) => void;
+      const fetcher = vi
+        .fn()
+        .mockReturnValueOnce(
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+        )
+        .mockReturnValueOnce(
+          new Promise<Response>((resolve) => {
+            latest = resolve;
+          }),
+        );
+      vi.stubGlobal('fetch', fetcher);
+      render(<Harness />);
+      await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+      act(() => invalidateTemporalTimelineRead());
+      await act(async () => {
+        finish(Response.json(feed(), { status }));
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+      expect(
+        screen.queryByRole('button', { name: 'Avvia · Ripasso' }),
+      ).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      await act(async () => {
+        latest(Response.json(feed([{ ...row(), name: 'Nuova' }])));
+        await Promise.resolve();
+      });
+      expect(
+        await screen.findByRole('button', { name: 'Avvia · Nuova' }),
+      ).toBeTruthy();
+    },
+  );
+
   it('keeps the factual day in scope while viewing an occurrence planned two days later', () => {
     const path = sessionPanelReadPath(
       '2026-11-05',

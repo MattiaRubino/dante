@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -76,20 +77,26 @@ function TimelineEventAgendaEditorInstance({
   const [editingValue, setEditingValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<'conflict' | 'error' | null>(null);
+  const pendingRead = useRef<AbortController | null>(null);
 
   const load = useCallback(
-    async (signal?: AbortSignal, clearNotice = true) => {
+    async (clearNotice = true) => {
+      pendingRead.current?.abort();
+      const controller = new AbortController();
+      pendingRead.current = controller;
+      const { signal } = controller;
       try {
         const record =
           occurrenceRef && source.loadOccurrenceEvent
             ? await source.loadOccurrenceEvent(occurrenceRef, signal)
             : await source.loadEvent(eventRef, signal);
+        if (signal.aborted) return;
         setState({ status: 'ready', record });
         if (clearNotice) {
           setNotice(null);
         }
       } catch {
-        if (signal?.aborted) {
+        if (signal.aborted) {
           return;
         }
         setState({ status: 'error' });
@@ -100,22 +107,19 @@ function TimelineEventAgendaEditorInstance({
   );
 
   useEffect(() => {
-    const controller = new AbortController();
-    // Fetch in the asynchronous effect continuation. No render-state update
-    // is triggered synchronously inside the effect itself.
+    let active = true;
+    const unsubscribe = subscribeTemporalTimelineInvalidation(
+      () => void load(),
+    );
     void Promise.resolve().then(() => {
-      if (!controller.signal.aborted) return load(controller.signal);
+      if (active) return load();
     });
-    return () => controller.abort();
+    return () => {
+      active = false;
+      pendingRead.current?.abort();
+      unsubscribe();
+    };
   }, [load]);
-
-  useEffect(
-    () =>
-      subscribeTemporalTimelineInvalidation(() => {
-        void load();
-      }),
-    [load],
-  );
 
   const replace = useCallback(
     async (agendaParts: readonly string[]): Promise<boolean> => {
@@ -131,6 +135,7 @@ function TimelineEventAgendaEditorInstance({
           expectedRevision: state.record.agendaRevision,
           agendaParts,
         });
+        pendingRead.current?.abort();
         setState({
           status: 'ready',
           record: Object.freeze({
@@ -150,7 +155,7 @@ function TimelineEventAgendaEditorInstance({
         setNotice(conflict ? 'conflict' : 'error');
         setEditingIndex(null);
         setEditingValue('');
-        await load(undefined, false);
+        await load(false);
         return false;
       } finally {
         setBusy(false);

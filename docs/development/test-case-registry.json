@@ -3563,7 +3563,7 @@
       "contract_id": "T02",
       "candidate_behavior": "event inspector expected participation readback",
       "purpose": "Verify that the Event Inspector shows current expected participants with their requirement and refreshes after an edit invalidates Timeline data.",
-      "invariant": "Removed expected participants do not remain visible after a canonical refresh, and participation never appears as a Session.",
+      "invariant": "Removed expected participants do not remain visible after a canonical refresh, and participation never appears as a Session. An older empty list cannot replace the current participant list.",
       "status": "QUALIFIED"
     },
     {
@@ -3722,7 +3722,7 @@
       "contract_id": "T03",
       "candidate_behavior": "timeline draft vault",
       "purpose": "Verify inert draft actions, Timeline-like title/time rows, schedule previews for timed and all-day items, and live title filtering in the Draft Vault.",
-      "invariant": "Draft cards show the canonical activity/event marker and stored scheduling intent without an execution or status row; filtering does not mutate drafts.",
+      "invariant": "Draft cards show the canonical activity/event marker and stored scheduling intent without an execution or status row; filtering does not mutate drafts. An outdated planning read cannot restore a draft after confirmed deletion.",
       "status": "UNREVIEWED",
       "audit_note": "Owner WSL focused Vitest 3 PASS and Web typecheck PASS before card-row change; row assertions updated 2026-11-23, rerun NOT_RUN. Full file qualification pending."
     },
@@ -3732,7 +3732,7 @@
       "contract_id": "T03",
       "candidate_behavior": "Owner-scoped open-series renewal notice and decision",
       "purpose": "Verify that the renewal control appears at the threshold and disappears after an explicit decision.",
-      "invariant": "Finite series do not enter the renewal flow; a saved decision removes the pending notice.",
+      "invariant": "Finite series do not enter the renewal flow; a saved decision removes the pending notice. A delayed list cannot replace the updated remaining occurrence count.",
       "status": "QUALIFIED",
       "audit_note": "Exercises the Timeline icon and decision request using a mocked authenticated transport."
     },
@@ -3751,8 +3751,8 @@
       "suite": "web-unit-component",
       "contract_id": "T04",
       "candidate_behavior": "timeline event agenda editor",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify Event agenda ordering, concurrent refreshes and revision conflict recovery.",
+      "invariant": "A late initial read cannot replace the agenda returned after invalidation.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3781,8 +3781,8 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "timeline inspector reality",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Check Inspector reality policy visibility during overlapping reads and network recovery.",
+      "invariant": "The newest policy controls access to review. Only its failure may suppress review and present an alert.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3841,8 +3841,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "timeline session panel",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Check that the Session panel reconciles live controls after accepted mutations and invalidations.",
+      "invariant": "Superseded panel reads cannot publish stale commands or failures while a refresh is queued.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -4201,8 +4201,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "activity session card controls",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify Activity card Session capability and non-performance after an external change.",
+      "invariant": "A delayed empty response cannot expose live controls after a newer non-performance result.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -4282,7 +4282,7 @@
       "contract_id": "T09",
       "candidate_behavior": "objective controls",
       "purpose": "Verify manual eligibility and Session measures including the repeated Rome hour. Reject invalid pasted and typed minutes and seconds. Check grouped Inspector cards, quiet autosave and explicit Inspector deletion. Check correction and cancellation in the same card. Exercise the exact DST opening instant, explicit answers, confirmation retries and all six Session projections.",
-      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit. A staged input stays unconfirmed. Inspector deletion refreshes the same card after acceptance. Compact actions retain descriptive accessible names and stay with the value or input. False, zero and indeterminate survive a rejected confirmation. Rejected corrections and deletions preserve the accepted value. Live data stays provisional until Stop.",
+      "invariant": "An unavailable recording, an explicit absence and a real zero are distinct. Manual duration uses integral seconds. Moving between segments does not submit a partial result. Invalid minutes cannot be staged. Invalid pairs never become a result or stage the leading digit. A staged input stays unconfirmed. Inspector deletion refreshes the same card after acceptance. Compact actions retain descriptive accessible names and stay with the value or input. False, zero and indeterminate survive a rejected confirmation. Rejected corrections and deletions preserve the accepted value. Live data stays provisional until Stop. Objective and draft refreshes are scoped to the current subject and ignore superseded reads and errors.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Inspector Objective layout update NOT_RUN. 2026-12-14 Objective unit regression expansion NOT_RUN."
     },
@@ -4671,8 +4671,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "session subject controls",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise live and recorded Sessions across subject changes, pauses, stops and refused operations.",
+      "invariant": "Changing subject clears old controls. A delayed pre-pause read cannot reinstate the running state.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },

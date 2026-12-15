@@ -18,6 +18,12 @@ Questo documento descrive le superfici attualmente implementate. Le regole di Sc
 | Sessioni | Pannello interno alla Timeline, sotto la testata | Raggruppa per Activity le Sessioni disponibili con i comandi ammessi. Il comportamento operativo è descritto in [Timeline Session desk](timeline-session-panel.md). |
 | Cattura rapida | Pannello temporaneo sotto l'icona | Mostra l'anteprima già esistente. Campo in sola lettura, invio, allegato, voce e registro disabilitati: non salva alcuna cattura. |
 | Bozze | Pannello interno alla Timeline | Cerca le bozze esistenti, le riprende, duplica o elimina tramite conferma. Le bozze non sono Schedule né Sessioni. |
+| Rinnovi | Avviso per le serie da rinnovare | Mostra il numero di occorrenze rimaste e permette di continuare o terminare la serie. |
+
+Una lettura iniziata prima della conferma di eliminazione di una bozza non
+può farla riapparire dopo il salvataggio. Anche il contatore dei rinnovi
+mantiene il dato della lettura più recente quando le risposte arrivano
+in ordine inverso.
 
 L'icona di Cattura rapida apre e richiude il pannello; `Escape`, la X o un click esterno lo chiudono. X ed `Escape` riportano il focus al controllo. Lo spostamento della Cattura non attiva un nuovo servizio di registrazione e lascia libera l'altezza del pannello a destra.
 

@@ -39,20 +39,24 @@ export function ActivitySessionCardControls({
   source?: TemporalSessionCapabilityDataSource;
   onNotPerformedChange?: (value: boolean) => void;
 }>) {
-  const [notPerformed, setNotPerformed] = useState(false);
+  const [notPerformedRef, setNotPerformedRef] = useState<string | null>(null);
+  const notPerformed = notPerformedRef === activityRef;
   useEffect(() => {
-    const controller = new AbortController();
+    let controller: AbortController | undefined;
     const read = () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
       void createWebFetch(globalThis.fetch)(
         '/api/v1/temporal/activities/' +
           encodeURIComponent(activityRef) +
           '/sessions/not-performed',
-        { signal: controller.signal },
+        { signal },
       )
         .then(async (response) => {
           if (!response.ok) throw new Error('Esito non disponibile');
           const marks: unknown = await response.json();
-          if (!controller.signal.aborted && Array.isArray(marks)) {
+          if (!signal.aborted && Array.isArray(marks)) {
             const marked = marks.some(
               (mark: unknown) =>
                 mark !== null &&
@@ -60,7 +64,7 @@ export function ActivitySessionCardControls({
                 'planned_schedule_ref' in mark &&
                 mark.planned_schedule_ref === null,
             );
-            setNotPerformed(marked);
+            setNotPerformedRef(marked ? activityRef : null);
             onNotPerformedChange?.(marked);
           }
         })
@@ -72,7 +76,7 @@ export function ActivitySessionCardControls({
     };
     window.addEventListener('dante:session-changed', changed);
     return () => {
-      controller.abort();
+      controller?.abort();
       window.removeEventListener('dante:session-changed', changed);
     };
   }, [activityRef, onNotPerformedChange]);

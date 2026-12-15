@@ -8,14 +8,14 @@ move before reload. The missing initial move setup visit stays unmeasured.
 No repeat is needed to start the audit.
 
 Continue the [B15.1 audit](timeline-temporal-operational-roadmap.md#b151--audit-cleanup-and-documentation).
-The index now points to the current workstream and database authorities.
-The first trace covers Activity replan, window refresh and organization
-reads. Next inventory the readers and writers of Timeline, planning and
-Review invalidations, including mounted cards, Inspector and right panels.
-Check cancellation, stale responses, owner isolation, retries and regression
-coverage before proposing changes. Reconcile the owning references and
-record concrete findings and dispositions. Preserve the checkpoint ordering
-and post-reload assertions. Keep performance changes for B15.3.
+The index, first replan trace, invalidation inventory and regressions for
+out-of-order responses are in the ledger. Next check the lifetime of the
+all-day details and Activity capability caches across unmount, owner change,
+failure and invalidation. Follow a recording Save and a series edit through
+API, transaction, retry and readback. Review the shared time and recurrence
+controls, unused paths and reference drift before closing B15.1.
+Preserve checkpoint ordering and post-reload assertions. Keep request
+batching, cache redesign and performance comparisons for B15.3.
 
 Preserve accepted Timeline rules and the [feature freeze](../ROADMAP.md).
 The owner runs real-stack checks locally. Keep full release qualification

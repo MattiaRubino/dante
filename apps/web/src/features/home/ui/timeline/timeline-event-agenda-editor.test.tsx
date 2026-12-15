@@ -1,5 +1,6 @@
 import { Temporal } from '@dante/time';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,6 +15,7 @@ import type { TemporalEventAgendaDataSource } from '../../../temporal/event-data
 import { createDeterministicTemporalIdFactory } from '../../../temporal/model';
 import { TemporalEventAgendaRemoteError } from '../../../temporal/remote-event-agenda-data-source';
 import { TimelineEventAgendaEditor } from './timeline-event-agenda-editor';
+import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
 
 const EVENT_REF = '0199a8c0-7e71-7bc0-8ad0-a2f403f5617d';
 
@@ -36,6 +38,33 @@ function record(revision: number, agendaParts: readonly string[]) {
 }
 
 describe('B03-D canonical Event Agenda editor', () => {
+  it('keeps the refreshed agenda when the initial read resolves afterwards', async () => {
+    let finish!: (value: ReturnType<typeof record>) => void;
+    const first = new Promise<ReturnType<typeof record>>((resolve) => {
+      finish = resolve;
+    });
+    const loadEvent = vi
+      .fn<TemporalEventAgendaDataSource['loadEvent']>()
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce(record(2, ['Punto aggiornato']));
+    render(
+      <TimelineEventAgendaEditor
+        eventRef={EVENT_REF}
+        dataSource={{ loadEvent, replaceAgenda: vi.fn() }}
+        readOnly
+      />,
+    );
+    await waitFor(() => expect(loadEvent).toHaveBeenCalledOnce());
+    act(() => invalidateTemporalTimelineRead());
+    await screen.findByText('Punto aggiornato');
+    await act(async () => {
+      finish(record(1, ['Superato']));
+      await first;
+    });
+    expect(screen.queryByText('Superato')).toBeNull();
+    expect(screen.getByText('Punto aggiornato')).toBeTruthy();
+  });
+
   it('hides the add control at capacity and restores it after removing a row', () => {
     const parts = Array.from(
       { length: 100 },

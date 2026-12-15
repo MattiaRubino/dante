@@ -1,3 +1,47 @@
+## 2026-12-15 — B15.1 invalidation and out-of-order response audit
+
+Base `39f8ab206`. The branch-local audit traced refresh paths after accepted
+edits. The counts below are direct call sites under Web features, excluding
+tests and declarations. A single subscription can serve many mounted cards.
+
+| Signal | Writers and readers | Disposition |
+| --- | --- | --- |
+| Timeline | 48 calls across 23 files. The runtime, organization, day lanes, card details, Inspector, Session facts, live panel and context rail refresh. | Preserve the priority and full-window checkpoints. Only the latest Inspector read may publish a result or error for its subject. |
+| Planning | 28 calls across 12 files. Day lanes, planned Session detail, drafts and renewals subscribe. | Guard both lists against superseded responses and pre-write reads. Follow day-lane cache lifetime separately. |
+| Review and Session events | Six Review dispatches in the Timeline surface. Session changes also reach cards, Inspector, panel and the rail. | The rail already checks request generations for queue and Objective work. The panel now rejects superseded success and failure while keeping its queued refresh. |
+
+Reproduced late responses overwriting newer Objectives, reality mode,
+participants, Event agenda, paused Session, non-performance, panel state,
+draft deletion and renewal count. Shared subject-scoped Inspector reads now
+isolate data and errors. The Event agenda and main non-performance reads
+cancel their predecessors. Session controls reset on a change of identity.
+No new endpoints, persistence rules, confirmation behavior or layout changes.
+See the [Inspector](../product/temporal/inspector-presentation.md),
+[Session panel](../frontend/home/timeline-session-panel.md) and
+[side panels](../frontend/home/timeline-context-rail.md).
+
+Keep the performance workload open for B15.3. In particular a local
+Session command may both dispatch a change and reload, and the same
+Activity edit can trigger Timeline, planning and Review readers. Removing
+one notification requires proving coverage of every subscriber.
+
+### Focused evidence
+
+On the candidate changes over `39f8ab206`, 11 new ordering regressions
+failed before the corresponding fixes. Added two further checks for a
+subject change and recovery from a current policy failure. The first
+expanded run could not collect four suites in an incomplete scratch copy.
+Restored the original assets and E2E fixture imports before verification.
+
+Final local Web check on Node 24.24.0 and Vitest 4.1.11 from `apps/web`:
+`vitest run src/features/{home,temporal,temporal-create}/ --maxWorkers=4`
+PASS, 1,164 tests in 148 files. Compared the 451 files in these feature
+directories with the candidate by Git blob hash. Web TypeScript, scoped
+ESLint and Prettier, test filename and registry integrity checks PASS.
+The jsdom run logs unavailable canvas operations. It does not validate
+canvas rendering. Real-browser checks, PostgreSQL and full release gate
+NOT_RUN for this change. Local logs are temporary in the audit workspace.
+
 ## 2026-12-15 — B15.1 initial audit
 
 The documentation index still directed readers to B08 and revision 57.

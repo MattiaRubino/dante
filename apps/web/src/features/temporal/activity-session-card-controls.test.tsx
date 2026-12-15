@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TemporalSessionCapabilityDataSource } from './remote-session-capability-data-source';
@@ -25,6 +25,44 @@ afterEach(() => {
 });
 
 describe('Activity Session controls on Timeline cards', () => {
+  it('keeps Non svolta when an earlier empty response arrives after the change', async () => {
+    let finish!: (response: Response) => void;
+    const fetcher = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json([
+          { activity_ref: ACTIVITY_REF, planned_schedule_ref: null },
+        ]),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    render(
+      <ActivitySessionCardControls
+        activityRef={ACTIVITY_REF}
+        label="Attività"
+        showPlanned={false}
+        source={{ activityEnabled: () => Promise.resolve(true) }}
+      />,
+    );
+    await screen.findByTestId('session-runtime');
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('dante:session-changed', { detail: ACTIVITY_REF }),
+      );
+    });
+    await screen.findByText('Sessione attività: non svolta');
+    await act(async () => {
+      finish(Response.json([]));
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('session-runtime')).toBeNull();
+    expect(screen.getByText('Sessione attività: non svolta')).toBeTruthy();
+  });
+
   it('mounts compact B08 runtime only when canonical Session capability is enabled', async () => {
     const source: TemporalSessionCapabilityDataSource = {
       activityEnabled: vi.fn(() => Promise.resolve(true)),

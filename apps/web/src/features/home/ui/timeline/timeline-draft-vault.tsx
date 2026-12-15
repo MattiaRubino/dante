@@ -115,20 +115,22 @@ export function TimelineDraftVault({
   const [failure, setFailure] = useState('');
   const [pendingRef, setPendingRef] = useState<string | null>(null);
   const [confirmRef, setConfirmRef] = useState<string | null>(null);
+  const listVersion = useRef(0);
 
   useEffect(() => {
     let active = true;
     const refresh = () => {
+      const version = ++listVersion.current;
       void vault
         .list()
         .then((loaded) => {
-          if (active) {
+          if (active && version === listVersion.current) {
             setItems(loaded);
             setFailure('');
           }
         })
         .catch((reason: unknown) => {
-          if (active)
+          if (active && version === listVersion.current)
             setFailure(
               reason instanceof Error
                 ? reason.message
@@ -160,6 +162,7 @@ export function TimelineDraftVault({
     setFailure('');
     try {
       await vault.remove(item);
+      ++listVersion.current;
       setItems((current) =>
         current.filter((draft) => draft.draftRef !== item.draftRef),
       );

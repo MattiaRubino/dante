@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TimelineDraftVault } from './timeline-draft-vault';
+import { invalidateTemporalPlanningRead } from '../../../temporal/timeline-invalidation';
 import { createTemporalCreateFields } from '../../../temporal-create/model/temporal-create-session';
 
 const sources = vi.hoisted(() => ({
@@ -62,6 +64,34 @@ afterEach(() => {
 });
 
 describe('Timeline Draft Vault', () => {
+  it('does not restore a deleted draft when a prior planning read finishes', async () => {
+    let finish!: (items: (typeof draft)[]) => void;
+    const pending = new Promise<(typeof draft)[]>((resolve) => {
+      finish = resolve;
+    });
+    sources.list.mockResolvedValueOnce([draft]).mockReturnValueOnce(pending);
+    sources.remove.mockResolvedValueOnce(undefined);
+    render(
+      <>
+        <div className="dante-timeline-actions" />
+        <TimelineDraftVault onOpen={vi.fn()} />
+      </>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Apri Bozze' }));
+    await screen.findByText(draft.title);
+    act(() => invalidateTemporalPlanningRead());
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Conferma eliminazione' }),
+    );
+    await waitFor(() => expect(screen.queryByText(draft.title)).toBeNull());
+    await act(async () => {
+      finish([draft]);
+      await pending;
+    });
+    expect(screen.queryByText(draft.title)).toBeNull();
+  });
+
   it('keeps a saved draft inert and offers resume and duplicate explicitly', async () => {
     sources.list.mockResolvedValueOnce([draft]);
     const onOpen = vi.fn();

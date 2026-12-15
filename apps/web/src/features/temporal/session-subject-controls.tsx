@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import './session-subject-controls.css';
 
@@ -77,25 +77,7 @@ function RuntimeButton({
   );
 }
 
-export function SessionSubjectControls({
-  kind,
-  subjectRef,
-  label,
-  variant = 'detail',
-  interactive = true,
-  allowLive = true,
-  allowManual = false,
-  plannedScheduleRef = null,
-  compactRuntime = false,
-  visibleSessionRefs,
-  onRecorded,
-  inspectorSummary = false,
-  showUnstartedStatus = false,
-  unstartedStatus = 'Non avviata',
-  playEnabled = true,
-  locale = 'it-IT',
-  timeZone,
-}: Readonly<{
+type SessionSubjectProps = Readonly<{
   kind: SessionSubjectKind;
   subjectRef: string;
   label: string;
@@ -113,7 +95,37 @@ export function SessionSubjectControls({
   playEnabled?: boolean;
   locale?: string;
   timeZone?: string;
-}>) {
+}>;
+
+export function SessionSubjectControls(props: SessionSubjectProps) {
+  // A reused Inspector must not carry a previous subject's execution or form.
+  return (
+    <SubjectSessionRuntime
+      key={`${props.kind}:${props.subjectRef}:${props.plannedScheduleRef ?? ''}`}
+      {...props}
+    />
+  );
+}
+
+function SubjectSessionRuntime({
+  kind,
+  subjectRef,
+  label,
+  variant = 'detail',
+  interactive = true,
+  allowLive = true,
+  allowManual = false,
+  plannedScheduleRef = null,
+  compactRuntime = false,
+  visibleSessionRefs,
+  onRecorded,
+  inspectorSummary = false,
+  showUnstartedStatus = false,
+  unstartedStatus = 'Non avviata',
+  playEnabled = true,
+  locale = 'it-IT',
+  timeZone,
+}: SessionSubjectProps) {
   const [sessions, setSessions] = useState<readonly TemporalSessionView[]>([]);
   const [source] = useState(createRemoteTemporalSessionDataSource);
   const [pending, setPending] = useState(false);
@@ -134,48 +146,44 @@ export function SessionSubjectControls({
     [plannedScheduleRef, visibleSessionKey, localSessionRef],
   );
 
-  const reload = useCallback(async () => {
-    const listed = await source.list(kind, subjectRef);
-    setSessions(listed.filter(forThisCard));
-    setClockMs(Date.now());
-  }, [kind, subjectRef, forThisCard, source]);
-
+  const reload = useRef<() => Promise<void>>(() => Promise.resolve());
   useEffect(() => {
+    let generation = 0;
+    const read = () => {
+      const current = ++generation;
+      return source.list(kind, subjectRef).then(
+        (listed) => {
+          if (current !== generation) return;
+          setSessions(listed.filter(forThisCard));
+          setClockMs(Date.now());
+        },
+        (error: unknown) => {
+          if (current === generation) throw error;
+        },
+      );
+    };
+    reload.current = read;
     const refresh = (event: Event) => {
       if (event instanceof CustomEvent && event.detail === subjectRef) {
-        void reload().catch(() => undefined);
+        void read().catch(() => undefined);
       }
     };
     window.addEventListener('dante:session-changed', refresh);
-    return () => window.removeEventListener('dante:session-changed', refresh);
-  }, [reload, subjectRef]);
+    void read().catch(() => setMessage('Sessione non disponibile.'));
+    return () => {
+      ++generation;
+      reload.current = () => Promise.resolve();
+      window.removeEventListener('dante:session-changed', refresh);
+    };
+  }, [kind, subjectRef, source, forThisCard]);
 
   const changed = () => {
     window.dispatchEvent(
       new CustomEvent('dante:session-changed', { detail: subjectRef }),
     );
     onRecorded?.();
-    return reload();
+    return reload.current();
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    void source
-      .list(kind, subjectRef)
-      .then((listed) => {
-        if (!cancelled) {
-          setSessions(listed.filter(forThisCard));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setMessage('Sessione non disponibile.');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [kind, subjectRef, forThisCard, source]);
 
   const openSession = sessions.find((session) => session.open) ?? null;
   const stopped =
@@ -197,7 +205,8 @@ export function SessionSubjectControls({
     : 0;
 
   const recoverAfterRejection = (fallback: string, error: unknown) =>
-    reload()
+    reload
+      .current()
       .catch(() => undefined)
       .then(() => setMessage(rejectionMessage(fallback, error)));
 

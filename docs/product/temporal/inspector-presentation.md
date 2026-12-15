@@ -83,6 +83,22 @@ Non inviare campi incompleti o malformati. Bloccare nuovi invii durante il salva
 
 ## 8. Implementation & acceptance
 
+### Aggiornamenti concorrenti
+
+Quando si passa a un'altra attività, evento o occorrenza, l'Inspector
+separa i controlli e i dati dei due soggetti. Per obiettivi e bozze,
+verifica dello svolgimento, partecipanti e scaletta, una risposta superata
+non deve sostituire i dati più recenti né mostrare un errore tardivo.
+Se fallisce la lettura corrente della modalità di verifica, le azioni di
+verifica restano nascoste fino a una nuova lettura riuscita.
+
+Su card e Inspector, dopo una pausa confermata resta disponibile «Riprendi».
+Una lettura precedente alla registrazione «Non svolta» non può ripristinare
+i comandi live. Il [pannello Sessioni](../../frontend/home/timeline-session-panel.md)
+gestisce separatamente le proprie riletture aggregate.
+
+### Verifiche
+
 **Owner tecnici:** `apps/web/src/features/home/ui/timeline/timeline-overlays.tsx`, `timeline.css`, `timeline-inspector-reality.tsx`, `timeline-event-agenda-editor.tsx`, `apps/web/src/features/temporal/activity-planned-sessions-card-detail.tsx` e `objective-controls.tsx`.
 
 **Regressioni mirate da mantenere:** editor non toccati; colore Life Area, colore personale senza Area, fallback arancione e aggiornamento mentre l'Inspector resta aperto; un intervallo vs due o più e envelope non mostrato; lettura `/children` una sola volta; **main Session presente una sola volta nella riga del titolo, stato/registrazione subito sotto e orari dopo**, sia con uno sia con molti intervalli; main timer live e Pause/Resume/Stop senza nuovi mount durante refresh della pianificazione; parent/child session gating e historical stop; Objective boolean/quantity/range/qualitative, invalid solo dopo Conferma senza write, correzione reset, validi `0` e sotto target; **menu nativi, sfondi e input identici ai token Create/Edit**; Context Rail unaffected; Event senza Sessione Activity, scaletta lunga e read-only; viewport stretti e overflow/scroll senza sovrapposizione.

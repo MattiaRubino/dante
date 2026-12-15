@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 
 import { createRemoteTemporalResponsibilityDataSource } from '../../../temporal/remote-responsibility-data-source';
-import { subscribeTemporalTimelineInvalidation } from '../../../temporal/timeline-invalidation';
+import { useTimelineSnapshot } from '../../../temporal/use-timeline-snapshot';
 
 type Participant = Readonly<{
   personRef: string;
@@ -13,61 +13,39 @@ export function TimelineEventParticipation({
   eventRef,
   occurrenceRef = null,
 }: Readonly<{ eventRef: string; occurrenceRef?: string | null }>) {
-  const [snapshot, setSnapshot] = useState<Readonly<{
-    key: string;
-    participants: readonly Participant[];
-  }> | null>(null);
-  const [failed, setFailed] = useState(false);
-  const key = occurrenceRef ?? eventRef;
-
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async (): Promise<readonly Participant[]> => {
     const source = createRemoteTemporalResponsibilityDataSource(
       globalThis.fetch,
     );
-    const read = () => {
-      void Promise.all([
-        occurrenceRef
-          ? source.listOccurrenceExpectedParticipation(occurrenceRef)
-          : source.listExpectedParticipation(eventRef),
-        source.listPersonReferents(),
-      ])
-        .then(([participation, people]) => {
-          if (!active) return;
-          const labels = new Map(
-            people.map((person) => [person.personRef, person.displayLabel]),
-          );
-          setSnapshot({
-            key,
-            participants: participation.flatMap((row) => {
-              if (row.requirementCode === null) return [];
-              return [
-                {
-                  personRef: row.participantPersonRef,
-                  label: row.participantIsSelf
-                    ? 'Io'
-                    : (labels.get(row.participantPersonRef) ??
-                      'Persona non disponibile'),
-                  requirement: row.requirementCode,
-                },
-              ];
-            }),
-          });
-          setFailed(false);
-        })
-        .catch(() => {
-          if (active) setFailed(true);
-        });
-    };
-    read();
-    const unsubscribe = subscribeTemporalTimelineInvalidation(read);
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [eventRef, occurrenceRef, key]);
-
-  const participants = snapshot?.key === key ? snapshot.participants : [];
+    const [participation, people] = await Promise.all([
+      occurrenceRef
+        ? source.listOccurrenceExpectedParticipation(occurrenceRef)
+        : source.listExpectedParticipation(eventRef),
+      source.listPersonReferents(),
+    ]);
+    const labels = new Map(
+      people.map((person) => [person.personRef, person.displayLabel]),
+    );
+    return participation.flatMap((row) => {
+      if (row.requirementCode === null) return [];
+      return [
+        {
+          personRef: row.participantPersonRef,
+          label: row.participantIsSelf
+            ? 'Io'
+            : (labels.get(row.participantPersonRef) ??
+              'Persona non disponibile'),
+          requirement: row.requirementCode,
+        },
+      ];
+    });
+  }, [eventRef, occurrenceRef]);
+  const snapshot = useTimelineSnapshot(
+    `${eventRef}:${occurrenceRef ?? ''}`,
+    load,
+  );
+  const participants = snapshot?.value ?? [];
+  const failed = snapshot?.failed ?? false;
   if (!failed && participants.length === 0) return null;
   return (
     <section

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TimelineEventParticipation } from './timeline-event-participation';
@@ -29,6 +29,32 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   invalidation.read = null;
+});
+
+it('keeps the newer participant list when an earlier empty list arrives late', async () => {
+  let finish!: (rows: never[]) => void;
+  listPersonReferents.mockResolvedValue([]);
+  listExpectedParticipation
+    .mockReturnValueOnce(
+      new Promise<never[]>((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValueOnce([
+      {
+        participantPersonRef: 'person-1',
+        participantIsSelf: true,
+        requirementCode: 'required',
+      },
+    ]);
+  render(<TimelineEventParticipation eventRef="event-1" />);
+  act(() => invalidation.read?.());
+  await screen.findByText('Io');
+  await act(async () => {
+    finish([]);
+    await Promise.resolve();
+  });
+  expect(screen.getByText('Io')).toBeTruthy();
 });
 
 it('shows Event participants and refreshes after a timeline invalidation', async () => {
