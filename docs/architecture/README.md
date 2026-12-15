@@ -177,3 +177,7 @@ Branch histories, dated acceptance records and old milestone banners are evidenc
 - dated AI architecture hardening/evaluation records retained by the AI workstream
 
 Temporary branch handoffs must be removed before protected-main integration under `../development/documentation-lifecycle-policy.md`.
+
+## 10. Engineering research evidence
+
+- [Engineering Research & Performance Knowledge Base (v0.7)](engineering-research/README.md) — dated research, experiments, candidate register and B15 baseline crosswalk. Non-authoritative evidence; not an approved architecture change or release qualification.

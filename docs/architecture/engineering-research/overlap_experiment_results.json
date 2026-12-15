@@ -1,0 +1,38 @@
+{
+  "seed": 20261215,
+  "random_cases": 5000,
+  "identical": true,
+  "dense": [
+    {
+      "cards": 10,
+      "original_visits": 255,
+      "variant_visits": 45,
+      "ratio": 5.666666666666667
+    },
+    {
+      "cards": 50,
+      "original_visits": 23275,
+      "variant_visits": 1225,
+      "ratio": 19.0
+    },
+    {
+      "cards": 100,
+      "original_visits": 176550,
+      "variant_visits": 4950,
+      "ratio": 35.666666666666664
+    },
+    {
+      "cards": 250,
+      "original_visits": 2666375,
+      "variant_visits": 31125,
+      "ratio": 85.66666666666667
+    },
+    {
+      "cards": 500,
+      "original_visits": 21082750,
+      "variant_visits": 124750,
+      "ratio": 169.0
+    }
+  ],
+  "limits": "Python model, integer intervals, numeric pre-resolved group order; not production TypeScript; counts visits, not runtime; no DOM/API/DB."
+}

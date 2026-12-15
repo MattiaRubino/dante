@@ -1,0 +1,77 @@
+{
+  "experiment": "EXP-05",
+  "python": "3.13.5",
+  "seed": 20261215,
+  "model": {
+    "horizon_ms": 3000,
+    "arrival_interval_ms": 10,
+    "service_ms": 5,
+    "outage_ms": [
+      1000,
+      2000
+    ],
+    "closed_think_ms": 5,
+    "good_latency_budget_ms": 100,
+    "quantiles": "nearest rank except median"
+  },
+  "queues": {
+    "open_unbounded": {
+      "offered": 300,
+      "admitted": 300,
+      "rejected": 0,
+      "completed_by_horizon": 300,
+      "median_ms": 257.5,
+      "p95_ms": 930,
+      "p99_ms": 990,
+      "max_ms": 1005,
+      "max_inflight": 101,
+      "accepted_within_100ms": 119,
+      "good_fraction_of_offered": 0.39666666666666667
+    },
+    "open_bounded_20": {
+      "offered": 300,
+      "admitted": 219,
+      "rejected": 81,
+      "completed_by_horizon": 219,
+      "median_ms": 5,
+      "p95_ms": 955,
+      "p99_ms": 995,
+      "max_ms": 1005,
+      "max_inflight": 20,
+      "accepted_within_100ms": 199,
+      "good_fraction_of_offered": 0.6633333333333333
+    },
+    "closed_one_client": {
+      "offered": 200,
+      "admitted": 200,
+      "rejected": 0,
+      "completed_by_horizon": 200,
+      "median_ms": 5.0,
+      "p95_ms": 5,
+      "p99_ms": 5,
+      "max_ms": 1005,
+      "max_inflight": 1,
+      "accepted_within_100ms": 199,
+      "good_fraction_of_offered": 0.995
+    }
+  },
+  "first_retry_timer_bursts": {
+    "clients": 2000,
+    "bucket_ms": 10,
+    "fixed_delay_ms": 1000,
+    "jitter_range_ms": [
+      0,
+      999
+    ],
+    "fixed_peak_bucket": 2000,
+    "jitter_peak_bucket": 29,
+    "jitter_nonempty_buckets": 100,
+    "jitter_average_per_bucket": 20.0
+  },
+  "limitations": [
+    "Discrete synthetic single FCFS resource, not a measured runtime.",
+    "Closed generator models serial user think time; not same offered load in stall.",
+    "Latencies are for admitted jobs including drain after arrival horizon; rejects reported separately.",
+    "No actual retry outcomes, network, CPU or database. No universal jitter recommendation."
+  ]
+}

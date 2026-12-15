@@ -1,0 +1,13 @@
+{
+  "revision": "0.7",
+  "base_archive": "v0.6",
+  "candidate_count": 84,
+  "gap_count": 18,
+  "primary_families": 10,
+  "original_sha256": "b26041bec25b298220d6f975cd135f13f5e9a739fb2b51641b8b0c9aacd966b3",
+  "old_members_preserved": 16,
+  "words": 40857,
+  "historical_reruns": 5,
+  "new_models": 2,
+  "limits": "No actual CP-SAT, WSL application, PostgreSQL or browser execution; bibliography not fully verified."
+}
