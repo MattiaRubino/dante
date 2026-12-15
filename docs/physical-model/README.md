@@ -7,8 +7,8 @@
 - **Physical phase-time exact patch:** 18.4 / historical selection evidence
 - **Current PostgreSQL patch:** 18.6
 - **Protected-main baseline at current Timeline vertical selection:** Alembic `20260906_18` / `89|5|18|77|173|91|272|0|0|0`
-- **Active Timeline candidate:** `feature/timeline-temporal-operational` / Alembic `20261010_141` / `238|5|228|103|486|421|596|0|0|0` (technical local gate green; real-app acceptance open)
-- **Last downstream reconciliation:** 2026-10-11 (candidate overlay, not re-opening PM-12)
+- **Active Timeline candidate:** `feature/timeline-temporal-operational`; current Alembic/topology and proof scope in the [Database reference](../database/README.md) and [Dictionary scope](../database/dictionary/scope.json). B15 consolidation is active, not integrated.
+- **Last navigation reconciliation:** 2026-12-15 (no physical-model reopen or new DB proof)
 
 ## 1. Purpose and boundary
 
@@ -255,7 +255,7 @@ The current `+`/Timeline vertical may activate existing selected mechanisms only
 
 ## 10. Timeline candidate carry-forward
 
-**Current B14 implementation:** `b14-session-objective-home-workspace-2026-10-11.md` and `../logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` extend the accepted Physical/Logical authority without altering PM-12. The current candidate at `_141` has passed cumulative local technical checks, but its real UI has not yet been accepted.
+**B14 implementation overlay (2026-10-11):** `b14-session-objective-home-workspace-2026-10-11.md` and `../logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` extend the accepted Physical/Logical authority without altering PM-12. The historical `_141` candidate passed cumulative local technical checks. Current candidate persistence and evidence are owned by the [Database reference](../database/README.md); current product rules and execution order are owned by the [B15 plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan).
 
 **Historical B06 carry-forward snapshot (2026-09-23):**
 
@@ -269,7 +269,7 @@ Schedule != Session != Actual
 
 B06 reused the existing Schedule authority for Occurrence instead of creating a second temporal engine. Runtime Occurrence provenance remains behind bounded least-privilege capabilities.
 
-At that historical checkpoint, B08 Session Runtime was NEXT. It has since been implemented and tested; the current next gate is B14 Home/Session/Objective real-app acceptance, not B08 schema work.
+At that historical checkpoint, B08 Session Runtime was NEXT. It has since been implemented and tested. The active sequence is now B15, not B08 or the October B14 gate.
 
 ## 11. Current boundary summary
 
@@ -286,10 +286,8 @@ Alembic 20260906_18
 
 ACTIVE TIMELINE CANDIDATE
 PostgreSQL 18.6
-Alembic 20261010_141
-238|5|228|103|486|421|596|0|0|0
-B14 SESSION/OBJECTIVE/HOME TECHNICAL GATE GREEN
-REAL APP ACCEPTANCE NEXT
+Alembic / topology / proof: current Database reference + Dictionary
+B15 consolidation active; full candidate qualification pending
 
 OUTSIDE CURRENT VERTICAL
 external provider integration

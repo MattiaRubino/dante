@@ -99,12 +99,24 @@ consumers before removal, preserve applied migrations and retain useful
 regression coverage. Keep each rule in its owning reference and link to it.
 Record the disposition of findings and run focused checks for each change.
 
+**Owner clarification, 2026-12-15:** keep B15.1 an audit, safe cleanup and
+reference-reconciliation phase. Record technical defects and structural
+improvement candidates with evidence and a destination in the
+[audit register](timeline-temporal-operational-b15-audit-register.md).
+The already published narrow consistency fixes are retained with their
+owner-local evidence. Do not start the broad fix/refactor/performance or
+security intervention wave here. Uncertain references must be verified before
+removal; no accepted product behavior or disabled feature is redefined.
+
 ### B15.2 — Reconcile deferred work
 
 Use the [single deferred list](../ROADMAP.md#deferred-work). Check disabled
 controls, earlier decisions and incomplete paths. Identify what needs fixing
 before integration, what needs an owner decision and what can wait. Record
-why each deferred item remains open and when to resume it.
+why each deferred item remains open and when to resume it. Use the B15.1
+register to triage defects in supported behavior separately from new features;
+assign required corrections to their owning subsequent intervention scope.
+Do not silently reclassify defects as optional feature requests.
 
 ### B15.3 — Improve and verify performance
 

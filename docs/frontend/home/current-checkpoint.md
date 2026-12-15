@@ -1,9 +1,9 @@
 # DANTE — Home / Frontend Current Checkpoint
 
 **Status:** CURRENT FRONTEND CHECKPOINT — TEMPORAL CANDIDATE RECONCILED  
-**Reconciled:** 2026-09-23  
+**Navigation reconciled:** 2026-12-15  
 **Protected-main baseline at temporal selection:** Alembic `20260906_18`  
-**Active candidate:** `feature/timeline-temporal-operational` / Alembic `20260923_57`
+**Active candidate:** `feature/timeline-temporal-operational` — see the [database reference](../../database/README.md) for current Alembic and catalog evidence
 
 This is the current navigation checkpoint for Home/AppShell/Timeline/Temporal frontend work. Current code/tests and the active Timeline workstream outrank historical frontend-only C1/T1 labels.
 
@@ -23,13 +23,13 @@ Temporal Constraints + Movement Policy          ✅ B04 CLOSED / PROVEN
 Life Area / Tags                                ✅ B05 CLOSED / PROVEN
 Routine / Recurrence / Occurrence               ✅ B06 CLOSED / PROVEN
 
-B08 Session Runtime                             ← NEXT
-B09 Responsibility / Participation              ⬜
-B10 Actual / Outcome / Confirmation              ⬜
-B11 Advanced Recurrence / Reminder              ⬜
-B12 Replanning / Conflict / Solver              ⬜
-B07 UI/UX Consolidation                         ⏸ DEFERRED
-B15 Whole Vertical Closure                      ⬜
+Session Runtime / recording / review             materialized candidate
+Responsibility / Participation                   materialized candidate boundaries
+Actual / Outcome / Confirmation                  materialized candidate boundaries
+Advanced recurrence / reminders / replanning     implemented bounded capabilities; deferred scope separate
+B15.0 baseline                                   closed with sampling limits
+B15.1 audit / cleanup / documentation            ACTIVE
+B15.2–B15.6                                      pending per current plan
 ```
 
 The old frontend-only labels:
@@ -46,11 +46,12 @@ are **historical phase-time state**, not current Timeline sequencing authority. 
 
 For present Timeline work read:
 
-1. `../../workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md`;
-2. `../../workstreams/timeline-temporal-operational-roadmap.md`;
-3. `../../workstreams/timeline-temporal-operational-map.md`;
-4. `../../workstreams/timeline-temporal-operational-handoff.md`;
-5. `../../database/timeline-temporal-operational.md`.
+1. [B15 execution plan](../../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan);
+2. [Live ledger](../../workstreams/timeline-temporal-operational-map.md);
+3. [Handoff](../../workstreams/timeline-temporal-operational-handoff.md);
+4. [Audit register](../../workstreams/timeline-temporal-operational-b15-audit-register.md);
+5. [Database overlay](../../database/timeline-temporal-operational.md);
+6. [Current product contracts](../../product/README.md#current-temporal-product-behavior).
 
 Historical frontend Temporal files remain useful for design rationale only when they do not conflict with the current workstream or executable truth.
 
@@ -76,11 +77,9 @@ account-to-account collaboration/chat/shared editing
 broad analytics/statistics/signals
 ```
 
-## 5. Deferred B07 behavior
+## 5. Presentation and feature freeze
 
-The UI is allowed to remain visually provisional during B08–B12 so capability work is not repeatedly redesigned. Temporary UI still must be truthful, usable for real manual testing, and must not invent canonical/provider/runtime success.
-
-Final consolidation of `+`, editors, Timeline actions, lifecycle controls, responsibility/participation, advanced recurrence/reminders and solver proposals belongs to B07 after B12.
+The historical B07 deferral is not a current instruction to redesign the UI. Retain the approved [Inspector/all-day presentation](../../product/temporal/inspector-presentation.md), [date/time rules](../../product/temporal/timezone-and-time-editing.md) and [Session lifecycle](../../domain/decisions/activity-session-operational-lifecycle-v2.md). Keep temporary or disabled controls truthful: no fake persistence/provider/runtime success. New features remain frozen during B15; reconcile deferred work in B15.2.
 
 ## 6. Permanent temporal distinctions
 
@@ -105,6 +104,4 @@ World Focus remains a separate subsystem. Its historical/current contracts are n
 
 ## 8. Next product gate
 
-The next active Timeline gate is **B08 Session Runtime pre-scope** from the proven `_57` frontier.
-
-No provider integration, native app, collaboration system, broad analytics, Actual semantics or speculative schema expansion is implicitly authorized by B08.
+The active gate is **B15.1 audit, safe cleanup and documentation**. Follow the [live plan](../../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan) and [handoff](../../workstreams/timeline-temporal-operational-handoff.md), not the September `_57` frontier. The Web PASS on `9ce740743` is focused evidence only. Do not start provider integration, native app, collaboration, broad analytics or speculative schema changes.

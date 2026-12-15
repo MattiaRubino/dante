@@ -6,7 +6,7 @@
 `feature/timeline-temporal-operational`. New Timeline features are paused.
 **B15.0 closed with documented sampling limits. B15.1 is in progress.**
 The [baseline and audit findings](workstreams/timeline-temporal-operational-map.md)
-record the two owner runs and the first read/write path review.
+record the two owner baseline runs and the read/write path review. The [B15 audit register](workstreams/timeline-temporal-operational-b15-audit-register.md) tracks confirmed findings, remaining investigations and their target phases; the engineering research is supporting evidence, not approval of every technique.
 Final qualification and integration remain pending. [Project status](PROJECT-STATUS.md)
 tracks protected `main`.
 

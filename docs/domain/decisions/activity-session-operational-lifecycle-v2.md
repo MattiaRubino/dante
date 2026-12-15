@@ -77,15 +77,20 @@ right-hand expansion; the week uses a shared minute scale across columns.
 Quarter-hour ruler labels are shown only where their actual mapped positions
 have sufficient room; they do not imply a fixed linear 15-minute grid.
 
-### Date bars for all-day and long intervals (2026-10-18)
+### Date bars for all-day and long intervals (current presentation clarified 2026-11-22)
 
 Date-span schedules appear in a sticky lane before 00:00 on each covered day.
 Exact intervals longer than 24 hours use the same lane with their planned
 clock boundaries and `Su più giorni` precision. Up to two bars stay visible;
-`+N` opens the remaining bars. A bar shows the title, planned period, Life Area
-when assigned, and counts for configured Sessions and Objectives. Clicking it
-opens the existing Inspector. The Inspector expresses date spans as `Tutto il
-giorno` and shows the original planned range even after an early Stop.
+the `Mostra altri N` control expands the remaining bars inside the lane with
+bounded scrolling. The later owner-approved compact bar contains kind/title/date
+range, its appearance color and eligible main runtime controls; named Session,
+Objective and Area textual detail belongs to the dedicated panels/Inspector,
+not extra metadata counters on the bar. See the [current all-day presentation](../../product/temporal/inspector-presentation.md#10-fascia-tutto-il-giorno-contenitore-e-controllo-delle-sessioni-22-novembre)
+for geometry and interaction. Clicking opens the existing Inspector, which
+expresses date spans as `Tutto il giorno` and preserves the original planned
+range even after an early Stop. This reconciles the October description with
+the accepted November presentation without changing execution or persistence.
 
 The bar stays at its planned date coordinates during Play/Pause. Only the
 current-day segment exposes available Session controls. The generic Activity

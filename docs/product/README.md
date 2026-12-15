@@ -18,6 +18,12 @@ For current **Domain Atlas / kernel terminology**, use [`../domain/README.md`](.
 
 - [Date, clock, intervals and timezones](temporal/timezone-and-time-editing.md) — approved behavior contract; implementation status tracked separately.
 - [Required title and submit-time validation](temporal/title-validation.md) — shared Create/Edit and recurring-series UX contract, title error ring, focus and reduced-motion shake.
+- [Inspector and all-day presentation](temporal/inspector-presentation.md) — current approved presentation; runtime facts remain separate.
+- [Activity/Session operational lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md) — authoritative live, retrospective, non-performance, correction and deletion rules.
+- [Confirmed Objectives and recurring protection](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md) — current result and protection rules.
+- [Recurring series edit and exception policy](../domain/decisions/recurring-series-edit-exception-policy-v1.md) — scope and protected-instance rules.
+
+Current candidate qualification and phase sequencing remain in the [B15 plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan), separate from integrated protected-main status.
 
 ## V1 product concepts and execution behavior
 

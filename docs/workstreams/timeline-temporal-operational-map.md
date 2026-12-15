@@ -1,3 +1,41 @@
+## 2026-12-15 — B15.1 owner Web evidence and audit/documentation reconciliation
+
+Owner supplied `Markdown incollato(20261215-155121).md`. The guarded WSL
+shell checked the active branch and clean worktree, fast-forwarded from
+`bd3515e9f` to `9ce740743`, and completed:
+- filename guard: 548 files PASS; registry 550 registered / 550 discovered,
+  486 UNREVIEWED; integrity PASS;
+- Web TypeScript PASS (`tsc --noEmit -p tsconfig.json`);
+- `pnpm --filter @dante/web exec vitest run src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4`:
+  **148/148 files, 1169/1169 tests, 36.53 s** (Vitest 4.1.11).
+  Recording editor 66/66, Activity Session card controls 9/9, including all
+  five newly added regressions. The prior 1164 result belongs to an earlier
+  source. Missing i18next instance and jsdom Canvas warnings are recorded
+  environment observations, not failed tests or proof of browser behavior.
+
+This is focused user-local Web evidence on `9ce740743`. No new PostgreSQL,
+browser, formatting, ESLint, full release or performance comparison PASS
+is claimed. No executable source changed in this documentation checkpoint.
+
+The owner clarified that broad fix/refactor, performance and security work
+comes after B15.1. The [audit register](timeline-temporal-operational-b15-audit-register.md)
+now holds the disposition of the findings, crosswalk to B15.0 and research,
+and remaining reference/coverage verification. Navigation checkpoints in
+DB, Logical, Physical, Home/Frontend and Product now route to the current
+plan and evidence, not obsolete October/September frontiers. The old
+all-day metadata prose is reconciled with the owner-approved November
+compact bar and existing regression. Existing historical evidence and
+semantic contracts remain preserved. Static tree checks: 4189 tree entries,
+198 migration Python files, 534 standalone Dictionary objects
+(249/5/280), 599 generated client files; no backend, Dictionary, migration
+or generated client delta from `bd3515e9f` to `9ce740743`. Fourteen current
+entry-point documents had 98 ordinary relative Markdown links with existing
+path targets (anchor/inline-code/full-repository verification still separate).
+
+B15.1 remains open: verify branch-wide references for candidate dead code
+and old runners, finish scope-based cleanup/coverage and final audit review.
+Do not start B15.3/B15.4 implementation from the research list yet.
+
 ## 2026-12-15 — B15.1 recording Save and series command audit
 
 Base `df5bb15c3610a73fba56bf0241ff3d0ec2f81027`.

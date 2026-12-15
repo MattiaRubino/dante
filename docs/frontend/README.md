@@ -1,7 +1,7 @@
 # DANTE — Frontend Documentation Entry Map
 
 **Status:** CURRENT FRONTEND DOCUMENTATION ENTRY POINT  
-**Reconciled:** 2026-09-23
+**Navigation reconciled:** 2026-12-15
 
 This directory contains durable product, architecture, contract and production-readiness documentation for the materialized frontend. Current code/tests plus active workstream authority outrank historical branch notes and dated evidence.
 
@@ -9,7 +9,7 @@ This directory contains durable product, architecture, contract and production-r
 
 For current frontend work read:
 
-1. `docs/frontend/home/current-checkpoint.md` — current frontend navigation checkpoint;
+1. [Home / frontend current checkpoint](home/current-checkpoint.md) — current frontend navigation checkpoint;
 2. the active bounded workstream authority for the feature being changed;
 3. deeper dated evidence only when rationale or historical proof is needed.
 
@@ -24,10 +24,12 @@ Historical B14/v1 panel notes do not override current rules.
 
 The former `feature/home-timeline` C1/T1 frontend roadmap is **historical pre-vertical evidence**. The real backend/persistence Timeline vertical is now owned by:
 
-1. `docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md`;
-2. `docs/workstreams/timeline-temporal-operational-roadmap.md`;
-3. `docs/workstreams/timeline-temporal-operational-map.md`;
-4. `docs/workstreams/timeline-temporal-operational-handoff.md`.
+1. [B15 execution plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan);
+2. [Live execution ledger](../workstreams/timeline-temporal-operational-map.md);
+3. [Current handoff](../workstreams/timeline-temporal-operational-handoff.md);
+4. [B15 audit register](../workstreams/timeline-temporal-operational-b15-audit-register.md).
+
+The September post-B06 decision is historical scope evidence, not the next-task authority.
 
 Current state:
 
@@ -41,7 +43,8 @@ Life Area / Tags                                    ✅ canonical backend-backed
 Routine / Recurrence / Occurrence                  ✅ canonical backend-backed
 Expected/scheduled recurring Timeline              ✅ real backend-backed
 Activity Session runtime / recording / review       materialized branch candidate
-B07 final UI/UX consolidation                      ⏸ DEFERRED until after B12
+B15 audit / cleanup / documentation                 ACTIVE
+B15.2–B15.6                                        pending per current plan
 ```
 
 The old `C1 OPEN / C2 BLOCKED` labels no longer govern current Timeline sequencing. They describe the earlier frontend-only phase before the real product vertical replaced its local/mock assumptions with canonical backend/persistence behavior.
@@ -70,9 +73,9 @@ account-to-account collaboration/chat/shared editing
 broad analytics/statistics/signals
 ```
 
-## 4. Deferred B07 rule
+## 4. Historical deferred B07 rule
 
-B07 UI/UX Consolidation is intentionally deferred until B08–B12 capabilities exist.
+The earlier B07 deferral governed B08–B12, not the current B15 sequence. Preserve the later approved presentation contracts and feature freeze; no new layout redesign is implied by audit or cleanup.
 
 During B08–B12, UI may be utilitarian/temporary but must remain:
 
@@ -83,7 +86,7 @@ accessible enough for the implemented capability
 free of fake persistence/provider/runtime success
 ```
 
-Final presentation/interaction cleanup belongs to B07, not to opportunistic redesign inside every capability block.
+The original rule reserved presentation/interaction consolidation for its dedicated phase. The current B15 plan and owner-approved presentation decisions supersede that earlier scheduling instruction.
 
 ## 5. Historical frontend temporal evidence
 

@@ -1,37 +1,36 @@
 ## Resume here — B15.1 audit in progress, 2026-12-15
 
-Check the tip of `feature/timeline-temporal-operational`. Both owner WSL
-reports have been reviewed. B15.0 closed with the sampling limits in the
-[live ledger](timeline-temporal-operational-map.md). The reference for the
-six journeys is `bd3515e9f`, including 82 complete Home observations and the
-move before reload. The missing initial move setup visit stays unmeasured.
-No repeat is needed to start the audit.
+Check the tip of `feature/timeline-temporal-operational`. B15.0 closed with
+sampling limits in the [live ledger](timeline-temporal-operational-map.md).
+The six-journey baseline is `bd3515e9f`, including 82 complete Home
+observations; retain the missing initial move setup visit as unmeasured.
 
-Continue the [B15.1 audit](timeline-temporal-operational-roadmap.md#b151--audit-cleanup-and-documentation).
-The index, first replan trace, invalidation inventory and regressions for
-out-of-order responses are in the ledger. The Activity capability cache
-now shares reads only across mounted consumers, rejects stale evictions,
-and refreshes the displayed permission with generation guards. The cache
-has isolated red/green evidence; three new component regressions and
-workspace checks are NOT_RUN on this candidate. The original all-day
-details consumer was removed in `879e2eed`; verify branch-wide references
-before retiring that hook. Check Auth change with a mounted document
-separately. Recording Save and the structural series preview/accept
-paths have now been traced through API, SERIALIZABLE transactions,
-idempotency and readback. The editor's retry key follows the actual
-serialized intent rather than per-handler resets; two added regressions
-are NOT_RUN. The unknown-commit recovery path for series acceptance is
-not redesigned. Review the shared time and recurrence controls, unused
-paths and reference drift before closing B15.1.
-The [engineering research](../architecture/engineering-research/README.md)
-is available as non-authoritative evidence for B15.3/B15.4.
-Preserve checkpoint ordering and post-reload assertions. Keep request
-batching, cache redesign and performance comparisons for B15.3.
+Owner WSL verified `9ce740743`: filename/registry/typecheck PASS, 148/148
+Vitest files and 1169/1169 tests (36.53 s); both new fix groups and five
+regressions are covered. Browser, PostgreSQL, formatting and full gate
+remain separate evidence. Read the [B15.1 audit register](timeline-temporal-operational-b15-audit-register.md),
+the [B15 plan](timeline-temporal-operational-roadmap.md#b151--audit-cleanup-and-documentation)
+and the ledger before continuing.
 
-Preserve accepted Timeline rules and the [feature freeze](../ROADMAP.md).
-The owner runs real-stack checks locally. Keep full release qualification
-for B15.5 and protected-main integration for B15.6. Earlier instructions
-below are historical.
+The owner clarified: finish audit, safe cleanup and current-reference
+reconciliation first. Keep broad fixes/refactoring, measured performance
+and security/operations interventions for the subsequent assigned scopes.
+The prior narrow consistency fixes are retained. The register records
+reviewed read/write/cache/clock/recurrence/DB/Auth boundaries, candidate
+defects and verification obligations. The old all-day details hook lost
+its original consumer in `879e2eed`; obtain branch-wide reference proof
+before retiring it. Complete the unused-path/old-runner and remaining
+coverage inventory; do not infer exhaustive review from the green Web
+suite or static tree counts. Keep unresolved issues explicit, including
+mounted Auth owner changes and unknown-commit series recovery.
+
+Engineering research v0.7 remains [supporting evidence](../architecture/engineering-research/README.md),
+not an architecture approval. B15.2 reconciles deferred work and triages
+required corrections; B15.3 measures and improves performance; B15.4
+handles security, operations and reliability; B15.5 qualifies one complete
+candidate; B15.6 integrates protected main. Preserve feature freeze and all
+accepted temporal rules. The owner runs real-stack checks locally.
+Earlier instructions below are historical.
 
 ## 2026-11-11 — P2-A01 advances to deletion; whole-series DELETE exceeds 15-second E2E wait
 

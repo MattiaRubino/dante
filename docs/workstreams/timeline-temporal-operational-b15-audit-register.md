@@ -1,0 +1,414 @@
+# Timeline / Temporal — B15 audit register
+
+**Status:** ACTIVE branch-local working register, 2026-12-15. **B15.1 remains open.**
+**Reviewed source:** `9ce7407439c3af5643098e503fd5ff72d919dbd1` on
+`feature/timeline-temporal-operational`. This register indexes findings,
+not new product decisions, architecture approvals or release qualification.
+
+## 1. Scope, evidence and disposition
+
+The owner clarified that B15.1 covers audit, safe cleanup and documentation.
+Retain the already executed narrow correctness changes and their regressions;
+do not turn this phase into the later implementation wave. B15.2 reconciles
+deferred work and triages supported-flow defects; B15.3 is measured
+performance work; B15.4 is security, operations and reliability; B15.5
+qualifies one candidate; B15.6 integrates protected main.
+
+- [B15 plan](timeline-temporal-operational-roadmap.md#b15-execution-plan)
+  owns sequence; [ledger](timeline-temporal-operational-map.md) owns
+  dated execution evidence; [handoff](timeline-temporal-operational-handoff.md)
+  owns the next checkpoint.
+- [Engineering research v0.7](../architecture/engineering-research/README.md)
+  and its [102-candidate register](../architecture/engineering-research/candidate-register-v0.7.csv)
+  contain wider alternatives, experiments and source limitations. Do not copy
+  all 102 entries into an approved implementation backlog. One finding may
+  require multiple candidates; one candidate may cover multiple findings.
+- [Current product contracts](../product/README.md#current-temporal-product-behavior),
+  [Database reference](../database/README.md), [testing standard](../development/testing-standard.md)
+  and [documentation lifecycle](../development/documentation-lifecycle-policy.md)
+  remain authorities. Preserve the differences between Activity, Event,
+  Routine, Recurrence, Occurrence, Schedule, Session, Actual, Outcome and
+  Confirmation; preserve owner scope, MaterialState, CAS and idempotency.
+- Source paths below are repository-relative unless a Markdown link is used.
+  The static review is bounded to the active Timeline and shared systems it
+  consumes. It is not a line-by-line audit of every monorepo file, a security
+  certification or a live PostgreSQL inspection.
+
+Classification: **CONFIRMED** is supported by code, history or an observation;
+**RISK** means a plausible gap with an explicit reproduction obligation;
+**RETAIN** means distinct valid behavior or a useful existing guard;
+**CANDIDATE** is an unapproved engineering approach. A confirmed structural
+observation is not automatically a measured bottleneck or a confirmed
+security exploit. Execution results use the testing standard's vocabulary.
+
+## 2. Evidence anchors
+
+| Evidence | Source / scope | Interpretation |
+| --- | --- | --- |
+| B15.0 second baseline | `bd3515e9f`, six journeys; 82/85 completed Home DOM observations | Median Home 1,678 ms; window GET median 1,076 ms; the initial move setup visit is missing. Keep missing samples out of distributions. |
+| Read workload | B15.0: 8,894 Temporal HTTP attempts, 2,889 Activity Session GETs, 2,468 organization GETs | Combined 60.2% by request count, not measured share of CPU or latency. Each of six organization targets started twice on the 83 navigations with organization traffic. |
+| Database workload | B15.0: 134,255 calls; scheduled window family 228.56 s across 295 calls | Includes setup, independent verification reads and other journeys; not a single-interaction profile. |
+| B15.1 fixes | `ed69b121`, `df5bb15c`, `9ce740743` | Read ordering, capability cache lifecycle and Save identity fixes; see ledger for exact scopes. |
+| Owner verification | `9ce740743`, WSL log `Markdown incollato(20261215-155121).md` | Filename 548 PASS; registry 550/550 (486 UNREVIEWED); typecheck PASS; 148/148 files and 1169/1169 tests in 36.53 s. 66 recording-editor and 9 Activity card cases PASS. |
+| Static source inventory | Complete Git tree at reviewed SHA: 4,189 entries including directories; 198 migration Python files, 599 generated client files | Dictionary standalone entries 249 tables + 5 views + 280 routines = 534. No backend, migrations, Dictionary or generated client delta from `bd3515e9f` to `9ce740743`. |
+| Older DB acceptance | `c13c35e0e`, 35 targeted PostgreSQL tests, including both catalog modules, PASS | Revision `20261213_196`, topology 249/5/280/111/506/450/621. Not a new run at the current SHA. |
+| Documentation | 14 active entry-point documents; 98 ordinary relative Markdown links checked against the complete tree | Existing path targets, not a proof of anchors, inline-code paths or all documentation. |
+
+Do not merge results from different SHAs into an invented full gate.
+The original baseline collection is not a fresh measurement of the B15.1
+candidate. The Web run does not cover browser geometry, real transactions,
+live catalog, build, lint/format, sustained load or cross-account security.
+
+## 3. Read/write/consistency findings
+
+### A01 — Duplicate organization snapshot (CONFIRMED; B15.3)
+
+`apps/web/src/features/home/ui/timeline/timeline-organization.tsx` and
+`apps/web/src/features/temporal/remote-organization.ts`: TimelineSurface
+and ContextRail maintain independent snapshots and subscribe to the same
+invalidations. The loader fetches six organization resources together.
+B15.0 independently confirms duplication. Trace the initial load, source
+change, materialized routine assignments and mutation invalidation separately.
+Candidate: owner-scoped single flight/shared snapshot and, if measured,
+bounded summary API. Require one canonical identity, retained errors and
+all assignment changes visible in both consumers; do not remove a refresh
+merely because URLs match. Compare HTTP counts and end-to-end readiness.
+
+### A02 — Timeline read/checkpoint choreography (CONFIRMED; B15.3)
+
+`apps/web/src/features/temporal/timeline-runtime-boundary.tsx` and
+`remote-timeline-read.ts`: bounded window with priority and full checkpoint
+phases, intermediate canonical GETs and generation/abort protection. The
+nominal range is 43 dates, with a five-day priority window. A checkpoint
+can materially change the answer to an identical URL. The original source
+review and B15.0 identify repeated window reads; retain the priority/full
+ordering and final canonical readback. Candidate: revision/coverage-aware
+refresh, incremental window or compact visible summary after profiling.
+Measure initial paint, first useful window, final materialization and
+canonical consistency separately. Never replace expected occurrences with
+local fabricated Schedule rows or bypass the 730 allowance.
+
+### A03 — Per-subject reads and heavyweight card data (CONFIRMED; B15.3)
+
+`timeline-card-details.ts`, `activity-session-card-controls.tsx`,
+`activity-planned-sessions-card-detail.tsx`, `session-subject-controls.tsx`
+and `timeline-surface.tsx` in the Home/Temporal owners. A timed card can
+request an Activity edit snapshot for Area/Objective counts, execution
+policy, non-performance, children and Session list. Timeline also reads
+Session lists for unique Activity refs to project factual placement.
+The baseline's 2,889 Session GET attempts make this a priority lead.
+Candidate: separate summary/Inspector/editor contracts and batch reads;
+retain per-occurrence and per-attempt identities, correct outcome and
+Agenda counts, explicit absence and readback. Quantify payload and query
+cost before introducing another read model.
+
+### A04 — Invalidation breadth and asynchronous ordering (CONFIRMED; B15.3)
+
+`timeline-invalidation.ts` has separate global Timeline and planning
+listener sets; Session/Review events add other refreshes. The prior audit
+counted 48 Timeline writers in 23 files and 28 planning writers in 12
+files at its earlier checkpoint. The same command may signal and reload.
+Keep accepted edit effects observable in every reader. Profile fan-out,
+superseded reads and stale publication separately. Candidate: scoped
+invalidation by subject/revision/date and coalescing after auditing every
+consumer. Retain the session panel's queued-follow-up and command version
+guards. Do not confuse a repeated URL with a redundant read.
+
+### A05 — Earlier ordering fixes (CONFIRMED, RETAIN; qualification B15.5)
+
+`ed69b121` adds `use-timeline-snapshot.ts` and targeted guards across
+Objectives, reality, participants, Agenda, Session panel/controls,
+non-performance, drafts and renewals. Current owner Web run includes
+those cases. Generation checks and identity binding are not general
+request deduplication. Retain negative/late-success/late-error assertions.
+For later shared-state work check same-subject refresh, changed subject,
+current failure, unmount and owner transition explicitly.
+
+### A06 — Activity capability lifetime (CONFIRMED, RETAIN; B15.3/B15.4 follow-up)
+
+`df5bb15c` corrects obsolete rejection eviction, bounds the shared
+capability read to mounted consumers and invalidates displayed permission
+on accepted policy change. Exact module isolated red/green and three
+new component regressions are in the ledger; the owner run is green.
+Do not reintroduce a permanent ref-only cache. Account change in a still
+mounted document is not resolved by per-component lifetime; see A15.
+
+### A07 — Recording Save retry identity (CONFIRMED, RETAIN; B15.4 follow-up)
+
+`9ce740743` binds operation identity to serialized request intent,
+including target/revisions, instants, pauses, outcomes and staged deletions.
+The old scattered reset approach missed two Cancel actions for drafted
+absence. Two new component cases and existing replay/readback cases PASS
+in the owner Web run. `session_api.py` / `session_runtime.py` enforce
+SERIALIZABLE factual writes, target and operation checks and canonical
+readback; do not weaken operation reuse rejection. Lost-response recovery
+remains distinct from retrying a rolled-back transaction. Keep exact
+request identities on identical retries and do not infer rollback from
+network errors.
+
+### A08 — Series preview/accept and outcome unknown (RETAIN + RISK; B15.2/B15.4)
+
+`recurring-series-editor.tsx`, `remote-recurring-series-edit.ts`,
+`temporal-occurrence-inventory-fence.ts`, `recurring_series_edit.py`.
+Same-tab lease spans preview/review/accept; backend has scoped receipt
+lookup, revision and fingerprint CAS, SERIALIZABLE mutation and bounded
+retry of SQLSTATE 40001. Protected facts and converted first Event are
+explicit exceptions. Current editor discards review after acceptance
+error. If commit succeeds but response is lost, the next preview may be
+stale despite a valid backend replay path. Reproduce commit-then-lost-
+response, changed draft, stale preview and another-tab edits before
+designing recovery. Do not blanket retry or silently accept new intent.
+No proven persistence defect claimed in this static review.
+
+## 4. Shared controls and rendering
+
+### A09 — Clock, duration and civil-time separation (RETAIN; B15.1 review)
+
+`features/temporal/time-segment.tsx` is the shared segmented input;
+`objective-measure.ts` validates durations with safe-integer seconds.
+`temporal-create-field-shared.ts` authors wall-clock duration, deliberately
+not elapsed named-zone duration. `packages/time/src/index.ts` supplies
+civil, named-zone and elapsed/double-zone operations.
+`session-recording-time-rules.ts` works in absolute milliseconds and
+preserves the minute minimum, pause gaps and parent boundaries. The
+single start/end rules, midnight, DST gaps/folds, inclusive date-span
+and historical factual correction have different contracts; do not
+unify functions just because their inputs are strings or times.
+Existing focused tests include field-shared, recurrence series time,
+recording time rules, editor and schedule tests. A full cross-editor
+boundary matrix must preserve those differences. Review any remaining
+parser aliases before removal.
+
+### A10 — Recurrence admission / finite bounds (RETAIN; B15.1 review)
+
+Create/conversion `temporal-create-calendar-recurrence-fields.tsx`
+and `recurring-series-editor.tsx` use the shared
+`capTemporalRecurrenceCount` for the expected-count input, with max 730.
+`recurring-series-bounds.ts` uses remaining inclusive/exclusive counts
+and advances the boundary for from-next. The 730 open-series allowance,
+30 remaining-occurrence warning and date-bounded mode are distinct
+from finite input clamping. Retain positive and over-limit regressions,
+DST and selected/past/protected cases. This is not a new allowance or
+a proposal to cap date-bounded series. Real PostgreSQL renewal and
+expiry remain part of their existing test owners.
+
+### A11 — Timezone offset cache (CONFIRMED structure; B15.3)
+
+`features/temporal-create/ui/temporal-time-zone-control.tsx` has a module
+Map keyed by zone ID + date, and creates an Intl.DateTimeFormat for a miss.
+No eviction is present in the examined helper. This is display offset
+data, not account-scoped facts or Schedule authority. It uses noon UTC
+for a date label; do not equate that label with exact resolved start/end
+instants on a transition date. Profile many dates, zones, long sessions,
+and repeated menus before selecting a bounded strategy. Preserve search
+by GMT prefix, DST date-sensitive labels, dual-zone support and
+Cancel/OK versus immediate Timeline zone behavior.
+
+### A12 — Layout and measurement ownership (CONFIRMED structure; B15.3)
+
+`timeline-day-stream.tsx`, `timeline-surface.tsx`,
+`model/timeline-layout.ts` and associated CSS/model. Existing day windowing
+and RAF-based handling reduce mounted scope, but overlap placement scans
+previously assigned entries; geometry and card measurements can repeat
+as details and runtime clocks change. Do not claim a measured complexity
+or universal speedup from static source. Profile dense calendars,
+long/overlapping events and independent clock updates. Preserve lane
+ordering, semantic Area grouping, ruler mapping, focus, drag and
+Inspector anchoring. Compare algorithm, render and layout separately
+before adopting workers, containment or finer virtualization.
+
+### A13 — All-day hook residual (CONFIRMED original removal; cleanup pending)
+
+`apps/web/src/features/home/ui/timeline/timeline-date-lane-details.ts`
+was introduced in `84963351` with its bar metadata consumer. The original
+import/call and metadata were removed in `879e2eed`; the latter also added
+the no-Area/Objective-metadata regression. The current lane and inspected
+surface/day-stream/overlays do not call the hook. Its old Map still
+contains obsolete-rejection eviction and has no independent invalidation
+lifetime. Do not spend engineering effort fixing a confirmed dead path;
+first establish branch-wide exact references, including barrels, tests,
+dynamic imports and documentation. No delete approved by the partial
+search. The later November compact bar contract supersedes the older
+October metadata prose; the documentation-only reconciliation is made
+against the approved ledger and Inspector presentation, not a new
+visual choice. Retain the all-day geometry/runtime tests.
+
+## 5. Auth, backend and persistence boundaries
+
+### A14 — Auth / context is a per-request boundary (RETAIN; B15.4)
+
+`apps/backend/src/dante/context/dependencies.py` admits session cookie,
+rejects ambiguity, derives authenticated principal/context and checks
+CSRF for mutating context. `context/service.py` resolves account and
+self-person context. `session_api.py`, `execution_policy_api.py`,
+`occurrence_api.py` and Temporal `api.py` consume these dependencies;
+existing ACL and owner-scoped database capability checks remain
+authoritative. Audit individual route coverage, context binding, role
+grants, CSRF, replay, error exposure and revocation in B15.4. Do not
+interpret a visible control or frontend route as server authorization.
+
+### A15 — Mounted Auth owner change (RISK, high priority verification; B15.4)
+
+`apps/web/src/routes/_app.tsx` and `_app.home.tsx` mount AppShell/Home
+without an explicit route-level Auth guard in the examined files;
+`features/access/application/auth-session.ts` commits the auth query
+after canceling its stale reads, not all Temporal state. The app-shell
+account logout button is intentionally unavailable while Access has
+the real logout flow. Per-subject state/caches do not generally carry an
+Auth session generation. Same-origin credentials on a new fetch are
+not proof that an already rendered projection has been cleared.
+Reproduce mounted Home in tab A, logout/expiry/account change in tab B,
+late old responses, navigation and new mutations; inspect canonical
+owner rejection and local stale visibility independently. This is a
+potential client confidentiality/correctness gap, not proof of a server
+authorization bypass. Decide the proper Auth lifecycle owner in B15.4;
+do not add a standalone Home-only security fix based on this observation.
+
+### A16 — SQL, materialization and whole-series deletion (CONFIRMED workload; B15.3)
+
+`application.py` uses owner-scoped scheduled and expected projections.
+`routine_occurrence_materialization.py` coordinates source gates and
+downstream checkpoints; `occurrence.py` evaluates recurrence history
+and allowance before per-candidate writes. Existing serial ordering and
+advisory/transaction locks protect deletion and materialization. A whole
+series deletion traverses many lifecycle graphs; prior E2E slow-delete
+evidence and B15.0 make it an important measurement workload. Capture
+query plans/rows/buffers, statement families, lock wait, pool wait,
+transaction duration and WAL separately on disposable data. Candidate
+set-based operations or coverage/rank optimizations must retain the
+same authoritative history/protection and whole-transaction outcome.
+No SQL plan or live lock diagnosis was executed in this B15.1 pass.
+
+### A17 — DB representation and current cursor (CONFIRMED static; B15.5)
+
+`docs/database/dictionary/scope.json`, last numbered migration
+`apps/backend/migrations/versions/20261213_196_deferred_session_deletions.py`,
+`test_database_current_catalog.py` and current DB header agree on the
+recorded revision/topology. 534 actual standalone JSON entries match
+the declared 249/5/280. Embedded object counts are declared and have
+historical owner catalog evidence; they were not freshly recomputed
+from live PostgreSQL. Reconcile stale current-text `_141`/`_142`
+navigation, not the applied migrations. Run Alembic heads, exact
+Dictionary/mapping/live-catalog assertions and required upgrade proof
+at the designated gate. No schema or migration modification here.
+
+### A18 — API client and operation inventory (RETAIN; B15.5)
+
+`test_temporal_openapi_inventory.py` freezes semantic route/operation IDs
+and rejects retired withdrawal routes. `tooling/check-generated.mjs`
+snapshots/regenerates and restores generated sources; 599 generated
+client files exist. No client or backend changed since B15.0. That is
+not proof they were synchronized at the baseline. Do not hand-edit
+generated files or treat successful Web typecheck as drift proof.
+Regenerate OpenAPI and Orval on the final source, verify byte-level
+determinism and review resulting diff before the full gate.
+Raw Web data adapters remain distinct from the generated contract;
+review response validation and read models in later owning phases.
+
+## 6. Documentation, tests and tooling
+
+### A19 — Current-reference drift (CONFIRMED, documentation reconciliation)
+
+The DB index's current header was revision 196 but its inner cursor was
+141/142. Physical and Logical indexes still advertised October as
+current, Home checkpoint still advertised B08 NEXT at 57, and frontend
+entry map still routed to the historical B07 deferral. Product index
+did not link several current contracts. This checkpoint relabels dated
+facts as history, points present navigation to the owning references,
+and reconciles the all-day prose in A13. Preserve closed Domain/Logical/
+Physical model decisions and protected-main status; no global model
+reopening or product/implementation change.
+
+### A20 — Test registry / semantic quality (CONFIRMED inventory; B15.1/B15.5)
+
+Owner log reports 550 registered/discovered files and 486 UNREVIEWED.
+The separate filename guard covers 548 because it has a different
+configured discovery scope; do not equate these counters or delete two
+tests to force agreement. A green file is not automatic QUALIFIED.
+Update audit notes for the two newly verified owners, retain their
+existing qualification statuses, and review test intent, refusal,
+cross-boundary scenarios, fixtures and overlap under the mandatory test
+standard. Full-registry semantic qualification has not been achieved.
+No assertion removal, skip, xfail or threshold change authorized.
+
+### A21 — jsdom and i18next warnings (CONFIRMED test-log observations; B15.1/B15.5)
+
+The current 1169-pass run reports `NO_I18NEXT_INSTANCE` in some
+component tests and unavailable Canvas context in jsdom. These are
+test-environment warnings, not demonstrated product bugs. Audit
+whether each owning test asserts localized text/graphics or only
+structural state. Use real translation initialization or a deliberate
+fixture and real browser graphics verification where needed; do not
+mute warnings globally or replace graphics with mocks and claim a
+browser PASS.
+
+### A22 — Older runners and temporary artifacts (CANDIDATE cleanup; B15.1)
+
+Tree inventory includes 12 old `tooling/verify-b14-*-local.sh` scripts
+and dated `tooling/testing/verify_static_repair_20261013.sh` /
+`verify_work_handoff_20261014.sh`. They may contain useful focused
+acceptance, historical commands or stale executable references.
+The authoritative gate is the 27-group `verify-all-current-tests-local.sh`
+with complete/parallel wrappers, not the name of a legacy runner.
+Check reverse references, actual command inventory and unique evidence
+before archive/removal. Do not remove executable regressions or
+migration files merely because their names are old. Research scripts
+under docs are non-authoritative experiments, not registered tests.
+No repository-wide absence/temporary-file certification yet.
+
+### A23 — Baseline coverage and observability (CONFIRMED limits; B15.3/B15.4)
+
+Keep the baseline's exact SHA, journey definitions, WSL environment,
+missing first move-setup sample and distinction between DOM and second
+frame. Preserve no-store/canonical confirmation; correlate HTTP spans,
+database family timings, pool and lock observations before causal
+attribution. Existing instrumentation and research notes are useful,
+but the imported research is not direct runtime evidence. Re-run
+matched cold/warm, typical/dense, slow network, concurrency and long
+session scenarios at the relevant phase. Review privacy, sampling,
+resource limits and alerts separately. Never infer CPU/latency
+savings from the number of HTTP requests alone.
+
+### A24 — Full release and environment-dependent acceptance (OPEN; B15.5)
+
+The last owner Web check does not exercise fresh migrations, real
+catalog, browser interaction, deployment configuration, provider/native
+acceptance or the 27-group full gate. Run targeted acceptance only
+when required by subsequent changes; final qualification must use one
+SHA/worktree fingerprint, all mandatory groups and honest failures.
+Retain B15.0 as the comparison reference, not the current release gate.
+
+## 7. Remaining B15.1 closure checklist
+
+- [x] Pin active branch/source, preserve prior evidence and record the
+  latest owner Web verification.
+- [x] Review representative Timeline, organization, Session recording,
+  series preview/accept, cache and Auth boundary flows; classify
+  their findings, guardrails and destination phases.
+- [x] Inspect shared clock, duration, civil time and recurrence
+  boundary owners; distinguish intentional domain differences from
+  candidate duplication. Record risks for later verification.
+- [x] Reconcile the identified current-document cursors and all-day
+  presentation contract; retain historical evidence.
+- [x] Compare static migration/Dictionary/generated inventory to current
+  recorded evidence, without asserting a fresh live catalog PASS.
+- [ ] Obtain exact branch-wide references for A13, old runners and other
+  candidate residues; verify consumers and compatibility before any deletion.
+- [ ] Complete remaining bounded code, style, test-owner and tooling
+  inventory; prioritize by risk, not by arbitrary file count. Record
+  reference/coverage gaps and any safe cleanup evidence.
+- [ ] Review current-doc navigation and changed links/anchors, distinguish
+  frozen historical evidence from active authority, and confirm no useful
+  requirements or unique evidence were lost.
+- [ ] Produce the final B15.1 disposition (closed, retained, deferred
+  implementation, or explicit blocker for each finding). Only then mark
+  B15.1 closed and move to B15.2. Do not claim all 486 UNREVIEWED
+  test files were semantically qualified or all monorepo files audited.
+
+A single read-only WSL collection can unblock reverse references,
+migration graph and worktree inspection. Use `git grep` at the pinned
+candidate, not GitHub default-branch code search. A grep miss alone does
+not prove absence of dynamic runtime consumers. Any actual cleanup
+must have exact scope, contract/owner review and relevant focused
+validation. B15.1 does not require rerunning the expensive full release
+gate for a documentation-only change.

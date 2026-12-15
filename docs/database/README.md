@@ -1,13 +1,13 @@
 # DANTE Database System of Record
 
 - **Status:** CURRENT / AUTHORITATIVE DATABASE REFERENCE
-- **Last reconciled:** 2026-12-13 (Timeline candidate deferred Session deletion; protected-main baseline unchanged)
+- **Last reconciled:** 2026-12-15 (B15.1 navigation reconciliation; no new DB execution; protected-main baseline unchanged)
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20260906_18`
 - **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
 - **Timeline candidate branch:** `feature/timeline-temporal-operational`
 - **Timeline candidate Alembic head:** `20261213_196` — staged Session deletions compose with their editor Save; verified candidate topology `249|5|280|111|506|450|621`. Owner targeted run on `c13c35e0e`: 35 PostgreSQL cases, including both current catalogs, PASS (13 December 2026; `Markdown incollato(20261213-110459).md`); protected-main remains unchanged. See `timeline-temporal-operational.md`.
-- **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; latest `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
+- **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; historical `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
 - **Timeline candidate DB overlay:** `timeline-temporal-operational.md`
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
@@ -38,7 +38,9 @@ CURRENT DB REFERENCE
 
 Protected `main` remains integration authority. Candidate truth is never relabeled as protected-main truth before merge/readback.
 
-## 2. Current Timeline migration graph
+## 2. Historical Timeline migration graph through B10-C
+
+This graph records the September checkpoint only. For the later candidate use the [database overlay](timeline-temporal-operational.md), the actual migration tree and the [Dictionary scope](dictionary/scope.json).
 
 ```text
 20260906_18 protected-main baseline
@@ -78,7 +80,7 @@ No accepted historical migration was edited, rebased, renumbered or flattened. B
 
 ## 3. Historical B10-C proven topology (2026-09-26)
 
-The latest branch-candidate topology is **238 tables, 5 views, 228 routines, 103 triggers, 486 indexes, 421 FKs, 596 CHECK**, at `_142`; the targeted catalog gate passed on 2026-10-11. The full 2026-10-12 repository gate remains RED.
+At the historical `_142` checkpoint the branch-candidate topology was **238 tables, 5 views, 228 routines, 103 triggers, 486 indexes, 421 FKs, 596 CHECK**; the targeted catalog gate passed on 2026-10-11. The full 2026-10-12 repository gate remains RED.
 
 ### Historical topology
 
@@ -245,7 +247,9 @@ B10-A closure evidence is recorded in `../workstreams/timeline-temporal-operatio
 
 ## 7. Current database cursor
 
-**Active branch:** `feature/timeline-temporal-operational` at migration `20261010_141`; exact catalog `238|5|228|103|486|421|596`. Cumulative user-local technical proof is green; B14 real-app UI acceptance remains open. Product, Logical and Physical B14 overlays are linked from `timeline-temporal-operational.md`, `../logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` and `../physical-model/b14-session-objective-home-workspace-2026-10-11.md`. Generated API artifacts have been published at `a9a8353a`.
+**Active candidate:** see the current header, [Dictionary scope](dictionary/scope.json) and [database overlay](timeline-temporal-operational.md). The latest owner catalog evidence cited above is at `c13c35e0e`; the B15.1 Web run does not repeat those database assertions. At `9ce740743`, the static Dictionary tree contains 249 tables, 5 views and 280 routines (534 standalone entries), consistent with the declared scope. No backend, migration, Dictionary or generated API changes occurred between the B15.0 reference `bd3515e9f` and this Web audit candidate. This is static source consistency, not a fresh live catalog PASS. Current sequencing is in the [B15 plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan); generated drift and the complete catalog gate remain B15.5 obligations.
+
+**Historical B14 cursor (2026-10-11):** `_141` and topology `238|5|228|103|486|421|596` were the earlier local technical gate. The B14 Logical/Physical overlays and generated publication `a9a8353a` remain historical evidence, not the current frontier.
 
 **Historical B10-C cursor (2026-09-26):** Confirmation was proven at `_79`; the instruction to await B10-D approval was only valid at that checkpoint.
 
