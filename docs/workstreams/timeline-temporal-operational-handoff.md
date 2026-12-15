@@ -1,16 +1,15 @@
 ## Resume here — B15.3.1 in progress, 2026-12-15
 
-**Continue B15.3.1.** Review the [window comparison](timeline-temporal-operational-map.md#b1531-window-reads)
-and [first Web results](timeline-temporal-operational-map.md#b1531-first-web-results).
-A02, A06 and A01 have component evidence. The matched WSL measurements, browser
-checks and cross-layer work remain open. Keep the three-package plan and
-the deferred feature list intact.
+**Continue B15.3.1.** Read the [owner comparison](timeline-temporal-operational-map.md#b1531-owner-comparison),
+[Inspector changes](timeline-temporal-operational-map.md#b1531-inspector-and-live-controls)
+and [projection change](timeline-temporal-operational-map.md#b1531-session-projection-ownership).
+Keep the three packages and the single deferred list intact.
 
-1. Check `MattiaRubino/dante` on GitHub, branch
-   `feature/timeline-temporal-operational`. Compare its actual tip with
-   the local branch, status and diff. This window change used `f0d135dd9`
-   as its parent. A newer tip takes precedence. Preserve local changes
-   and inspect any intervening commits from other chats.
+1. Check the actual tip of `MattiaRubino/dante` on GitHub, branch
+   `feature/timeline-temporal-operational`. The two Session reader commits
+   are `422e69e19` and `be1e93196`. The earlier owner comparison used
+   `e9a269a20`. Inspect the current branch, status, diff and intervening
+   changes before editing. Preserve local changes and newer work.
 2. Read `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
    [B15.3 execution plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
    top of the [ledger](timeline-temporal-operational-map.md) and
@@ -20,13 +19,16 @@ the deferred feature list intact.
    and the owning code and tests before editing. For database work also
    read the [database reference](../database/README.md) and relevant
    Dictionary entries. The owner runs real-stack checks on WSL.
-3. **Collect the A01 and A02 comparisons on WSL.** Run the existing baseline below
-   on a clean, identified candidate. Compare the six organization paths per
-   navigation before the first window response and after each checkpoint.
-   Count aborted attempts separately if the trace permits. Report gaps,
-   first useful Timeline, repeat visits, SQL and pool observations. The
-   12 → 6 initial count is from controlled Web tests. The matching latency
-   change is unknown. Do not promise that every navigation makes six calls.
+3. **Compare the Session readers.** Keep the same schema 2 runner on a
+   clean candidate containing both changes. Use `e9a269a20` to isolate
+   Session work. Keep `bd3515e9f` for the overall comparison. Inspect
+   Session GETs, unfinished and failed reads, overlapping starts and
+   checkpoint writes in P2-A01 and sessions-100. Compare single Activity
+   changes, 100 independent rows, commands and broad invalidations.
+   Recheck Edit split by Activity and Event. Record the last two Activity
+   opens, movement after the write, early and final windows, the three
+   expensive SQL families and all missing DOM markers. Do not equate
+   100 independent Inspector controls with 100 queue rows.
 4. **Verify visible behavior.** With an Activity already in an Area, change
    its color in Edit, cancel once and save once. Check the card and History
    without a manual refresh and again after reload. Try a conflicting save,
@@ -42,23 +44,24 @@ the deferred feature list intact.
    card and the final state after reload. Both paths still issue five-day
    and 43-day checkpoints. Never infer a source count from an empty UI,
    response size or URL. Use the same candidate environment for comparison.
-6. **Next engineering path, A03/A04.** Start with P2-A01 and sessions-100.
-   Compare the [Timeline date lanes](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx),
-   [planned card detail](../../apps/web/src/features/temporal/activity-planned-sessions-card-detail.tsx)
-   and [live controls](../../apps/web/src/features/temporal/session-subject-controls.tsx).
-   Reproduce overlapping reads in one mounted Home. Distinguish stable
-   Activity sets from projections rebuilt after a checkpoint. Record
-   subject, generation and intervening writes before attempting reuse.
-   Preserve placement, live state, Session changes, deferred deletion,
-   retry, Inspector and Da registrare readback. Test removal of one reader,
-   rapid switching, a delayed failure and the last reader leaving.
-   Keep the lifetime local. Use A15/A16/A23 for account, SQL and timing
-   evidence. Do not start a global cache or a new API without review.
+6. **Keep the remaining proof scoped.** Verify that a single Session
+   change preserves siblings, linked Objectives and Da registrare after
+   reload. Test a conflict, hiding the Inspector during a slow response,
+   manual entry and a change to another Activity. Verify mixed timed and
+   all-day projection and a recurring Activity with multiple intervals.
+   The runtime keeps full post-checkpoint reads. Leave mounted Auth owner
+   transitions in A15 and lateral role lookups, panel inputs, queue SQL
+   and pool waits in A16. Keep the existing observer for comparisons.
+   Avoid extending the list lifetime across cards, tabs or owners.
 
-Focused Web checks from the repository root for A01/A02/A06:
+Focused Web checks from the repository root for B15.3.1:
 
 ```bash
 pnpm --filter @dante/web exec vitest run \
+  src/features/home/ui/timeline/timeline-session-reality.test.ts \
+  src/features/temporal/remote-session-data-source.test.ts \
+  src/features/temporal/activity-planned-sessions-card-detail.test.tsx \
+  src/features/temporal/session-subject-controls.test.tsx \
   src/features/temporal/session-subject-controls-card.test.tsx \
   src/features/temporal/remote-organization.test.ts \
   src/features/home/ui/home-page.test.tsx \
@@ -80,8 +83,9 @@ Expand coverage with the touched paths. Record test intent and results,
 including failed or pending checks. For comparable owner measurements use
 the [existing runner and six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
 Keep `bd3515e9f` as the UI reference and `d49f057df` as supporting evidence.
-The first move visit is missing. Do not mix the two runs or treat a missing
-observation as zero. The [research](../architecture/engineering-research/README.md)
+The first Move visit is missing only from the schema 2 control. Two
+P2-E01 visits are unmeasured on both that control and `e9a269a20`.
+Keep samples for each revision separate. The [research](../architecture/engineering-research/README.md)
 is a source of alternatives. Recheck old findings at the current revision.
 
 ### What follows and what stays closed

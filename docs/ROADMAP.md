@@ -5,11 +5,14 @@
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
 **B15.3.1 is in progress.** The three agreed packages remain in order.
-The Web changes protect Session actions, share organization data within a
-Home and remove one intermediate Timeline read when the priority check
-finds no recurrence sources. See the [Home results](workstreams/timeline-temporal-operational-map.md#b1531-first-web-results)
-and [window results](workstreams/timeline-temporal-operational-map.md#b1531-window-reads).
-Real browser latency and database effects still need a matched measurement.
+The [first real-stack comparison](workstreams/timeline-temporal-operational-map.md#b1531-owner-comparison)
+at `e9a269a20` confirms six initial organization reads per measured
+navigation and earlier Timeline availability. It also exposes a slower
+combined Edit sample and persistent PostgreSQL work. The next comparison
+isolates [Session projection](workstreams/timeline-temporal-operational-map.md#b1531-session-projection-ownership)
+and [Inspector reads](workstreams/timeline-temporal-operational-map.md#b1531-inspector-and-live-controls).
+Keep the same six journeys. Check first useful content and authoritative
+placement independently. A faster preview alone cannot close this work.
 [Project status](PROJECT-STATUS.md)
 continues to describe protected `main`.
 

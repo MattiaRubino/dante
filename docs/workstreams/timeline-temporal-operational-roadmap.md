@@ -307,17 +307,40 @@ Undo. Distinguish requests started, cancellation and server execution.
 The original HTTP trace contains no checkpoint payloads. Treat ambiguous
 traffic as unclassified. Keep the measurement contract above.
 
-**Continue with Session reads.** Map each reader and writer before
-narrowing an invalidation. For A03/A04 split card summary needs from Inspector, editor and live panel
-needs. Classify the 2,889 Session GET attempts, including 512 overlaps
-with the immediately preceding timed read of the same URL in one document.
-Check the cause and any intervening write before batching. Define keys by
-authenticated lifetime, subject, occurrence, range, zone, filters, revision
-and coverage as applicable. Define expiry, eviction, cancellation, failure
-and refresh ownership. A superseded response cannot replace or evict the
-current one. Background refresh is suitable only when showing older data is
-safe. Never reuse a previous owner's data or infer command eligibility from
-stale state. Keep canonical readback of recording outcomes and retry identity.
+**Session reads, A03/A04.** The [projection owner](timeline-temporal-operational-map.md#b1531-session-projection-ownership)
+uses the distinct Activity set in the current window. Group and color
+changes can rebuild the visual projection while leaving that set intact.
+A named live update refreshes one Activity. A received replacement window
+or a notification without a subject keeps the complete read. Preserve
+the old-response and empty-coverage regressions. Confirm actual placement
+for timed, all-day and mixed Activities before narrowing coverage further.
+
+The [Inspector comparison](timeline-temporal-operational-map.md#b1531-inspector-and-live-controls)
+found 101 list GETs for 100 independent rows. The mounted detail now owns
+one read and indexes attempts by planned Schedule. A control observes the
+canonical refresh it triggers after a command. Keep eligibility, Pause,
+Stop, conflict, failed readback, manual entry and non-performance checks.
+Do not infer a 100-request saving on every opening. A count-only card and
+a dependent child with a stopped parent have different workloads.
+
+**Owner measurements.** Compare `bd3515e9f`, `e9a269a20` and the Session
+candidate separately using the [ledger method](timeline-temporal-operational-map.md#b1531-owner-comparison).
+Inspect P2-A01 Activity edits separately from P2-E01 Event edits. Keep
+the five observations of each, including late and interrupted requests.
+Trace the real first card and the confirmed placement after move, Undo
+and reload. Compare total requests with actual SQL calls. Keep the two
+unobserved Event navigations visible. Verify an initial and a repeat
+visit with the same test and compiled application configuration.
+
+**Boundaries retained.** A scheduled Activity snapshot still supplies
+Area and Objective counts. An Event occurrence may override the Agenda.
+Profile those reads independently of Session placement. The editor owns
+attempts, outcomes, Save identity and ambiguous-write recovery. The panel
+covers a date range and zone with independent server deadlines. A shared
+result for any of these would need equivalent subject, occurrence,
+coverage, filters, revision and expiry. A15 blocks extending storage
+across owners or Home lifetimes. No new endpoint, background retention
+or speculative write is part of these Web changes.
 
 **Exit evidence.** Document the ownership and invalidation rules for the
 selected paths, request counts and timing before and after, the ordering and

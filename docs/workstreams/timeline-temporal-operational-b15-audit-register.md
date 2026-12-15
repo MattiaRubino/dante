@@ -69,15 +69,16 @@ live catalog, build, lint/format, sustained load or cross-account security.
 
 ## 3. Read/write/consistency findings
 
-### A01 — Duplicate organization snapshot (WEB CHANGE, REAL-STACK COMPARISON OPEN)
+### A01 — Duplicate organization snapshot (INITIAL BURST VERIFIED, BEHAVIOR CHECKS OPEN)
 
 The original Timeline and Context Rail readers each fetched the same
 six-resource catalog, as observed in the B15.0 navigations. One mounted
 Home now owns the read, cancellation and refresh. The
 [component comparison](timeline-temporal-operational-map.md#b1531-first-web-results)
 counts 6 initial requests instead of 12. Checkpoint, invalidation and
-reorder still refresh both views. Measure actual navigation, timing,
-database work and colors after assignment changes. No cross-Home reuse.
+reorder still refresh both views. The [owner comparison](timeline-temporal-operational-map.md#b1531-owner-comparison)
+found each of six paths once on 83 navigations with organization traffic.
+Keep explicit color, assignment and cross-owner checks. No cross-Home reuse.
 
 ### A02 — Timeline read/checkpoint choreography (CONFIRMED; B15.3)
 
@@ -89,8 +90,9 @@ omits the intermediate GET only for a matching priority checkpoint with
 zero sources, occurrences and replays and no known preview failure or
 zone mismatch. No answer is reused across attempts. Keep both checkpoint
 operations, per-tab ordering, the 730 allowance and the final full read.
-Measure browser readiness and actual SQL separately. Cancellation of a
-pending request cannot establish that its database work was avoided.
+The owner run observed 249 window starts and 257 scheduled SQL calls.
+The first usable DOM marker improved. A pending request disappearing
+cannot establish that its database work was avoided.
 
 ### A03 — Per-subject reads and heavyweight card data (CONFIRMED; B15.3)
 
@@ -106,6 +108,11 @@ retain per-occurrence and per-attempt identities, correct outcome and
 Agenda counts, explicit absence and readback. Quantify payload and query
 cost before introducing another read model.
 
+The [planned Inspector](timeline-temporal-operational-map.md#b1531-inspector-and-live-controls)
+now owns one list for all named rows. Keep independent editor, occurrence,
+panel and card evidence. Review repeated Activity edit snapshots and Event
+detail payloads after measuring the current readers.
+
 ### A04 — Invalidation breadth and asynchronous ordering (CONFIRMED; B15.3)
 
 `timeline-invalidation.ts` has separate global Timeline and planning
@@ -117,6 +124,12 @@ superseded reads and stale publication separately. Candidate: scoped
 invalidation by subject/revision/date and coalescing after auditing every
 consumer. Retain the session panel's queued-follow-up and command version
 guards. Do not confuse a repeated URL with a redundant read.
+
+The [Session projection](timeline-temporal-operational-map.md#b1531-session-projection-ownership)
+now reloads one named subject and still replaces the complete set on a
+new window or unnamed notification. Live controls await their own event
+readback. Retain the broader Timeline and planning buses until each writer
+and dependent reader has an explicit replacement.
 
 ### A05 — Earlier ordering fixes (CONFIRMED, RETAIN; qualification B15.5)
 
@@ -718,10 +731,10 @@ current plan for interventions and verification.
 
 | ID | Disposition | Owning next work / evidence |
 | --- | --- | --- |
-| A01 | WEB CHANGE / MEASUREMENT OPEN | One Home reader. Confirm navigation, colors, checkpoint and timing on the real stack. |
-| A02 | WEB CHANGE / MEASUREMENT OPEN | Verify source-free and recurring windows, useful content, final placements and SQL on WSL. |
-| A03 | DEFER IMPLEMENTATION | B15.3 per-subject read and payload investigation. |
-| A04 | DEFER IMPLEMENTATION | B15.3 scoped invalidation, ordering and fan-out. |
+| A01 | INITIAL BURST VERIFIED | Six paths × one on 83 measured navigations. Check edits, reorder, overrides and checkpoint changes. |
+| A02 | WSL COMPARISON RECORDED | Distinguish readiness from usable content, full placements, interrupted attempts and server work. |
+| A03 | WEB CHANGE / COMPARISON | Inspector list shared across named rows. Keep editor and occurrence contracts separate. |
+| A04 | WEB CHANGE / COMPARISON | Named Activity refresh and single command readback. Keep full coverage after checkpoints. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
 | A06 | COMPONENT FIX / BROWSER CHECK OPEN | Retain lifetime and rapid subject-switch coverage. Check browser reuse. A15 covers mounted Auth changes. |
 | A07 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.4 ambiguous outcomes; B15.5 real proof. |
@@ -751,7 +764,7 @@ current plan for interventions and verification.
 
 The owner completed the [B15.2 reconciliation](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations).
 Follow the [three-package plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance).
-Continue A01/A02/A06 measurements and trace A03/A04. Match each selected intervention to the contract,
+Compare the Session readers against the owner run at `e9a269a20`. Match each selected intervention to the contract,
 the affected journey and its controls. Preserve the reference workload,
 refusal and replay tests. Recheck dated research findings before changing
 code. Keep new features frozen.

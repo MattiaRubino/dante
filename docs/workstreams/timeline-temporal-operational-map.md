@@ -1,3 +1,130 @@
+## B15.3.1 owner comparison
+
+2026-12-15 · WSL schema 2 comparison on `feature/timeline-temporal-operational`.
+The control is `bd3515e9f`. The first measured Web candidate is
+`e9a269a20b5ee97a87c425305a0216b60b8dd382`, before the Session reader changes.
+The owner's `TIMELINE_BASELINE(2).json` has SHA-256
+`2c526d8b71c6981cf2cfd77d49f08050521cf8a0244f935e77c7f0209bcede51`.
+The runner, six scenarios, observer and backend source stayed unchanged
+through `be1e93196`. The runs used the same PostgreSQL image, one Chromium
+worker, Europe/Rome, production build, Node 24.19.0, pnpm 11.22.0 and
+Playwright 1.62.1. Both started and finished with the same clean checkout
+within each run. Each completed six journeys with exit code zero.
+
+### What became visible
+
+Pool individual samples by marker, use the median and nearest-rank p95.
+The [observer](../../apps/web/e2e/auth/temporal-baseline.ts) recognizes a
+Timeline layout box under the ready boundary. It can see a preview. Final
+recurrence coverage, controls, useful cards and durable placement require
+their own assertions. The two repeated-series scenarios dominate this mix.
+
+| Observation | Control | First candidate |
+| --- | ---: | ---: |
+| Ready observations / documents | 82 / 85 | 83 / 85 |
+| Ready median / p95, ms | 1,677.65 / 2,490.70 | 1,076.10 / 1,759.70 |
+| Next frame median / p95, ms | 1,689.90 / 2,499.60 | 1,092.60 / 1,776.80 |
+| First visit median, ms | 1,612.70 (5) | 935.55 (6) |
+| Repeat median, ms | 1,695.90 (77) | 1,080.00 (77) |
+| First contentful paint median, ms | 156 (83) | 156 (83) |
+| All Temporal HTTP starts | 8,894 | 8,077 |
+| Observed body bytes | 12,435,982 | 9,446,539 |
+| Timed successful responses | 6,904 | 5,969 |
+| Unfinished or failed, including explicit failures | 1,966 (50) | 2,084 (110) |
+| Total runner time, seconds | 288.12 | 252.56 |
+
+Two P2-E01 documents, 24 and 29, have no recorded successful window
+response or ready sample in either run. The missing initial Move observation
+in the control is present in the candidate. sessions-100 recorded 13 create
+closures but only two and three corresponding frames, respectively. Neither
+missing samples nor unavailable byte sizes enter a distribution as zeros.
+Both reports contain 22 reminder and two reality-policy HTTP 404 responses.
+The runner's empty gap list on the candidate does not prove complete coverage.
+
+### Request ordering
+
+* Group by journey and document. Within 25 ms of the first of the six
+  organization GETs, every path started twice on the 83 control navigations
+  with traffic and once on all 83 measured candidate navigations. Total
+  organization attempts, including later readers, fell from 2,468 to 1,802.
+* Window starts went from 287 to 249. Timed HTTP 200 counts fell from
+  195 to 116, explicit failures rose from 35 to 78, and 57 versus 55
+  further starts lack a completion. Checkpoint starts rose from 190 to
+  202. The observer cannot identify an abort reason or prove that a
+  particular checkpoint was free of recurrence sources.
+* Pair a ready marker with the nearest document start within its scenario
+  (offset below 74 ms here). In the control, 78 of 82 markers followed
+  two successful window responses. On the candidate, 77 of 83 had two
+  starts but only one completed success before the marker. The remainder
+  had one start and one success. Median delay between the earliest
+  successful window completion and ready fell from 730 to 30 ms. The
+  first successful window itself took **longer** from navigation, median
+  961 to 1,022 ms and p95 1,291 to 1,688 ms over 83 documents each.
+  An earlier display can coexist with slow reads and ongoing server work.
+* The [same-resource overlap method](#session-read-investigation-for-a03a04)
+  gives 512 → 158 adjacent overlapping Session requests. Of those,
+  295 → 29 had a checkpoint start between them. The 129 remaining
+  candidate pairs still need independent subject and write checks.
+
+| Journey | Ready median, ms | Session list starts | Total HTTP starts |
+| --- | ---: | ---: | ---: |
+| Move | 1,438 → 791 | 8 → 10 | 141 → 129 |
+| OBJ-08 | 1,543 → 848 | 33 → 35 | 284 → 257 |
+| OBJ-12 | 1,629 → 875 | 26 → 30 | 393 → 347 |
+| sessions-100 | 1,582 → 949 | 387 → 458 | 1,961 → 1,915 |
+| P2-A01 | 1,870 → 1,287 | 2,435 → 2,238 | 4,626 → 4,184 |
+| P2-E01 | 1,685 → 1,078 | 0 → 0 | 1,489 → 1,245 |
+
+### Where the user still waits
+
+The combined Edit median rose from 231 to 538 ms over ten actions. The
+five Activity medians were 894 and 887 ms across the two runs. The fourth
+and fifth Activity opens rose from 363 and 273 ms to 853 and 895 ms.
+During those input-to-editor intervals, Session GET starts rose from
+3 and 2 to 41 and 38. These include concurrent background work. The five
+Event opens had medians of 133 and 165 ms. Track both distributions and
+the last two Activity opens after narrowing the projection reads.
+
+A single move took 1,533 → 985 ms. Its PUT took 96 → 111 ms. On the
+candidate the write finished about 209 ms after input, leaving about
+776 ms to the observed placement. Direct Inspector median was 26 ms on
+both runs (17 opens). The rail path still needed 685 → 669 ms (three
+opens). Day header selection rose from 27 to 37 ms (four samples).
+Start, Pause and Resume were observed once each, 72 / 72 / 75 ms versus
+72 / 103 / 101 ms. Treat these small samples as leads for B15.3.2.
+
+### Server work and decisions
+
+PostgreSQL calls fell from 134,255 to 125,713. The cumulative statement
+time moved only from 443.12 to 440.08 seconds. The following three
+families still account for about 80% of that execution total. Concurrent
+execution, setup and verification are included.
+
+| Family | Calls | Accumulated seconds |
+| --- | ---: | ---: |
+| Scheduled window | 295 → 257 | 228.56 → 212.38 |
+| Unstarted queue | 150 → 150 | 67.89 → 72.40 |
+| Session inputs | 135 → 137 | 62.64 → 67.05 |
+| Subject Sessions | 2,549 → 2,505 | 1.74 → 1.84 |
+
+The [window read](../../apps/backend/src/dante/modules/temporal/application.py)
+joins placement, lock, role and recurrence data. Inspect lateral role
+lookup and envelope exclusion separately. The
+[unstarted queue](../../apps/backend/src/dante/modules/temporal/resolution_queue_api.py)
+and [live panel](../../apps/backend/src/dante/modules/temporal/session_panel_api.py)
+both read owner-scoped panel inputs. The former also reads per-subject
+attempts. Different eligibility, date bounds and live deadlines make
+blind response sharing unsafe. Whole Activity series deletion remained
+slow at 12.60 → 12.90 s, compared with 286 → 270 ms for the Event series.
+
+Retain the scoped Web changes. Recheck Edit and dense workloads after
+the Session changes. Profile the scheduled statement and panel inputs
+on disposable data before selecting a SQL rewrite. Correlate pool
+checkout, lock waits, plan rows, buffers and transaction duration in
+B15.3.3. The current report has no pool-wait or lock-wait breakdown.
+A high HTTP count alone would have selected a much cheaper SQL family.
+Leave owner isolation, role checks and deletion contracts intact.
+
 ## B15.3.1 Inspector and live controls
 
 2026-12-15 · implementation parent `422e69e19` on
