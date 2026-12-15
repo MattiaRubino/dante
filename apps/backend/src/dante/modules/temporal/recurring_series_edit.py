@@ -11,7 +11,7 @@ import hashlib
 import json
 import logging
 from copy import deepcopy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from itertools import pairwise
 from typing import Literal, cast
@@ -33,7 +33,9 @@ from dante.modules.temporal.occurrence import (
     CalendarCoordinate,
     OccurrenceApplication,
     _calendar_candidates,
+    _candidate_instant,
     _occurrence,
+    _zone,
 )
 from dante.modules.temporal.occurrence_edit_inventory import OccurrenceEditInventoryApplication
 from dante.modules.temporal.occurrence_edit_scope import RecurrenceEditScopePlan
@@ -41,6 +43,7 @@ from dante.modules.temporal.recurrence import (
     CalendarRecurrence,
     RecurrenceApplication,
     RecurrencePersistenceError,
+    _validate,
     _view,
 )
 from dante.modules.temporal.recurring_series_reconciliation import (
@@ -98,6 +101,7 @@ class RecurringSeriesPrepared:
     owner: SeriesOwner
     selected_ref: UUID
     prior_state_ref: UUID
+    replacement_recurrence: CalendarRecurrence
     scope: RecurrenceEditScopePlan
     reconciliation: SeriesReconciliation
     fingerprint: str
@@ -169,6 +173,43 @@ def _remaining_expected_calendar_counts(
         )
     remaining = recurrence.expected_occurrence_count
     return remaining - before, remaining - through
+
+
+def _future_series_suffix(
+    rule: CalendarRecurrence, *, captured_at: datetime, effective_zone_id: str
+) -> CalendarRecurrence:
+    """Apply the from-next cutover to the rule that checkpoints will actually read.
+
+    The structural editor accepts at most one start per civil day. Keep the
+    phase anchor and debit only real calendar candidates (including DST skips
+    in the generator). A finite edit must never extend its original last day
+    merely because some of its proposed days already elapsed.
+    """
+    _validate(rule)
+    zone = _zone(rule.zone_id if rule.wall_times and rule.zone_id else effective_zone_id)
+    today = captured_at.astimezone(zone).date()
+    if rule.effective_from > today:
+        return rule
+    tomorrow = today + timedelta(days=1)
+    remaining = rule.expected_occurrence_count
+    # Open and date-bounded rules need only today's start. Count-bounded
+    # rules have at most 730 candidates and use their full elapsed prefix.
+    candidates = _calendar_candidates(
+        UUID(int=0), rule, rule.effective_from if remaining is not None else today, tomorrow, zone
+    )
+    boundary = today
+    for candidate in candidates:
+        coordinate = candidate.coordinate
+        if not isinstance(coordinate, CalendarCoordinate):
+            raise SeriesReconciliationError("Expected a calendar coordinate.")
+        if _candidate_instant(coordinate, zone) <= captured_at:
+            if remaining is not None:
+                remaining -= 1
+            if coordinate.generated_date == today:
+                boundary = tomorrow
+    if remaining == 0 or (rule.effective_until is not None and rule.effective_until <= boundary):
+        raise SeriesReconciliationError("Non ci sono istanze future da modificare.")
+    return replace(rule, effective_from=boundary, expected_occurrence_count=remaining)
 
 
 def _child_operation(parent: str, purpose: str) -> str:
@@ -1102,7 +1143,7 @@ class RecurringSeriesEditApplication:
                     owner_ref=prepared.source_ref,
                     operation_id=_child_operation(operation_id, "recurrence"),
                     expected_material_state_ref=expected_state_ref,
-                    recurrence=proposed_recurrence,
+                    recurrence=prepared.replacement_recurrence,
                 )
                 new_state = replacement.recurrence.material_state_ref
                 # A converted original Event is a physical FIRST instance of
@@ -1165,7 +1206,7 @@ class RecurringSeriesEditApplication:
                         self_person_ref=self_person_ref,
                         source_ref=prepared.source_ref,
                         new_state_ref=new_state,
-                        proposed_recurrence=proposed_recurrence,
+                        proposed_recurrence=prepared.replacement_recurrence,
                         effective_zone_id=effective_zone_id,
                         operation_id=operation_id,
                         already_excluded=(prepared.reconciliation.protected_matching_coordinates),
@@ -1348,6 +1389,15 @@ class RecurringSeriesEditApplication:
             and proposed_recurrence.effective_from <= selected_coordinate.generated_date
         ):
             raise SeriesReconciliationError("From-next cadence must begin after the selected day.")
+        replacement = (
+            _future_series_suffix(
+                proposed_recurrence,
+                captured_at=inventory.captured_at,
+                effective_zone_id=effective_zone_id,
+            )
+            if requested_scope == "from_next"
+            else proposed_recurrence
+        )
         earliest = min(item.generated_date for item in by_ref.values())
         latest = max(item.generated_date for item in by_ref.values())
         try:
@@ -1361,7 +1411,7 @@ class RecurringSeriesEditApplication:
             self_person_ref=self_person_ref,
             selected_occurrence_ref=selected_occurrence_ref,
             scope_code=requested_scope,
-            proposed_recurrence=proposed_recurrence,
+            proposed_recurrence=replacement,
             window=window,
             effective_zone_id=effective_zone_id,
         )
@@ -1404,6 +1454,7 @@ class RecurringSeriesEditApplication:
             owner=owner,
             selected_ref=selected_occurrence_ref,
             prior_state_ref=expected_state_ref,
+            replacement_recurrence=replacement,
             scope=scope,
             reconciliation=reconciliation,
             fingerprint=fingerprint,

@@ -5721,10 +5721,10 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T09",
       "candidate_behavior": "Objective recording, Session measurements and pending work in Home",
-      "purpose": "Use the real authenticated UI and independent canonical reads for twenty distinct Activity and Event scenarios. Exercise the five manual inputs, local start and end placement, agenda, Life Area, Session evidence, paging, search, recurring scope, duplication, deletion, stale writes and atomic Edit.",
-      "invariant": "Manual results require explicit confirmation. Session measures use only their selected evidence. Home lists outstanding manual results after the last interval and opens the correct owner. Cancellation, stale writes, duplicates and scoped edits preserve unrelated observations and Session facts.",
+      "purpose": "Use the real authenticated UI and independent canonical reads for twenty distinct Activity and Event scenarios. Exercise the five manual inputs, local start and end placement, agenda, Life Area, Session evidence, paging, search, recurring scope, duplication, deletion, stale writes and atomic Edit. Cover mixed and expired Routines and a local agenda edit followed by a future Event revision.",
+      "invariant": "Manual results require explicit confirmation. Session measures use only their selected evidence. Home lists outstanding manual results after the last interval and opens the correct owner. Cancellation, stale writes, duplicates and scoped edits preserve unrelated observations and Session facts. A checkpoint preserves past Activity identities without creating another placement or extending the series. Only the selected Event receives the local agenda. Future manual goals stay out of pending work.",
       "status": "QUALIFIED",
-      "audit_note": "2026-12-14 Reviewed UI actions, independent reads, user isolation and negative assertions in V2-OBJ-01 through V2-OBJ-20. Browser execution NOT_RUN."
+      "audit_note": "2026-12-15 Chromium on d3af6b6f8 passed 18 of 20. V2-OBJ-15 and V2-OBJ-16 revised after trace review. Revised browser scenarios NOT_RUN."
     },
     {
       "path": "apps/web/e2e/auth/temporal-stateful-runtime.spec.ts",
@@ -5811,10 +5811,10 @@
       "suite": "backend-unit",
       "contract_id": "T05",
       "candidate_behavior": "canonical expected-count calendar candidate remainder on partial edits",
-      "purpose": "Guard inclusive vs exclusive selected boundaries on bounded calendar series; prevent accidental extra occurrence after the original last day.",
-      "invariant": "Series count is recomputed from canonical candidates for partial edits. Explicit user count changes remain authoritative; multi-wall-time calendar days and final boundaries are handled without silent extensions.",
+      "purpose": "Guard inclusive vs exclusive selected boundaries on bounded calendar series; prevent accidental extra occurrence after the original last day. Exercise the from-next calendar suffix at the transaction instant, including a Rome DST gap, all-day boundary and exhausted series.",
+      "invariant": "Series count is recomputed from canonical candidates for partial edits. Explicit user count changes remain authoritative; multi-wall-time calendar days and final boundaries are handled without silent extensions. The replacement keeps its phase and consumes elapsed calendar candidates exactly once. An exhausted count or expired date cannot create another historical instance.",
       "status": "QUALIFIED",
-      "audit_note": "New targeted regression committed, WSL execution pending; no PASS claimed."
+      "audit_note": "2026-12-15 Added suffix regression cases after V2-OBJ-15. Revised unit tests NOT_RUN."
     },
     {
       "path": "apps/backend/tests/integration/temporal/test_recurring_series_bounded_event_acceptance.py",

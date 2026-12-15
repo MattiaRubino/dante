@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date, time
+from datetime import UTC, date, datetime, time
 
 import pytest
 
 from dante.modules.temporal.recurrence import CalendarRecurrence
 from dante.modules.temporal.recurring_series_edit import (
+    _future_series_suffix,
     _remaining_expected_calendar_counts,
 )
 from dante.modules.temporal.recurring_series_reconciliation import SeriesReconciliationError
@@ -93,3 +94,84 @@ def test_open_series_has_no_bounded_count() -> None:
 def test_out_of_series_boundary_is_rejected(selected: date) -> None:
     with pytest.raises(SeriesReconciliationError):
         _remaining_expected_calendar_counts(_weekly(), selected)
+
+
+def _daily() -> CalendarRecurrence:
+    return replace(
+        _weekly(),
+        effective_from=date(2026, 12, 11),
+        pattern_code="daily",
+        interval_count=1,
+        weekdays=(),
+        pattern_anchor_date=None,
+        expected_occurrence_count=3,
+        wall_times=(time(9),),
+    )
+
+
+@pytest.mark.parametrize(
+    ("now", "first", "count"),
+    [
+        (datetime(2026, 12, 10, 10, tzinfo=UTC), date(2026, 12, 11), 3),
+        (datetime(2026, 12, 12, 7, 59, tzinfo=UTC), date(2026, 12, 12), 2),
+        (datetime(2026, 12, 12, 8, tzinfo=UTC), date(2026, 12, 13), 1),
+    ],
+)
+def test_from_next_preserves_last_date_across_the_actual_start(
+    now: datetime, first: date, count: int
+) -> None:
+    rule = _daily()
+    suffix = _future_series_suffix(rule, captured_at=now, effective_zone_id="America/New_York")
+    assert suffix == replace(rule, effective_from=first, expected_occurrence_count=count)
+    assert _remaining_expected_calendar_counts(suffix, date(2026, 12, 13)) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    "expired",
+    [
+        _daily(),
+        replace(
+            _daily(),
+            range_kind="until_boundary",
+            expected_occurrence_count=None,
+            effective_until=date(2026, 12, 14),
+        ),
+    ],
+)
+def test_exhausted_series_does_not_regenerate_historical_siblings(
+    expired: CalendarRecurrence,
+) -> None:
+    with pytest.raises(SeriesReconciliationError, match="istanze future"):
+        _future_series_suffix(
+            expired,
+            captured_at=datetime(2026, 12, 15, 8, 26, tzinfo=UTC),
+            effective_zone_id="Europe/Rome",
+        )
+
+
+def test_from_next_keeps_the_biweekly_phase_and_remaining_count() -> None:
+    suffix = _future_series_suffix(
+        _weekly(), captured_at=datetime(2026, 12, 1, tzinfo=UTC), effective_zone_id="Europe/Rome"
+    )
+    assert suffix.pattern_anchor_date == date(2026, 11, 15)
+    assert suffix.expected_occurrence_count == 3
+    assert _remaining_expected_calendar_counts(suffix, date(2027, 1, 10)) == (1, 0)
+
+
+def test_from_next_does_not_charge_a_skipped_rome_spring_gap() -> None:
+    rule = replace(_daily(), effective_from=date(2026, 3, 28), wall_times=(time(2, 30),))
+    suffix = _future_series_suffix(
+        rule, captured_at=datetime(2026, 3, 29, 12, tzinfo=UTC), effective_zone_id="Europe/Rome"
+    )
+    assert suffix.expected_occurrence_count == 2
+    assert _remaining_expected_calendar_counts(suffix, date(2026, 3, 31)) == (1, 0)
+
+
+def test_open_all_day_cutover_uses_the_effective_civil_midnight() -> None:
+    rule = replace(_daily(), range_kind="open", expected_occurrence_count=None, wall_times=())
+    suffix = _future_series_suffix(
+        rule,
+        captured_at=datetime(2026, 12, 12, 0, tzinfo=UTC),
+        effective_zone_id="America/New_York",
+    )
+    assert suffix == replace(rule, effective_from=date(2026, 12, 12))

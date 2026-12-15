@@ -746,7 +746,7 @@ test('V2-OBJ-14 Home paginates past forty results, keeps owners together and rea
   expect(await pending(page, second)).toHaveLength(21);
 });
 
-async function reviseSeries(
+async function prepareSeries(
   page: Page,
   scope: 'Dalla prossima istanza' | 'Questa e le successive',
   title: string,
@@ -763,7 +763,25 @@ async function reviseSeries(
     .first()
     .getByRole('textbox', { name: 'Nome obiettivo' })
     .fill(label);
+}
+
+async function reviseSeries(
+  page: Page,
+  scope: 'Dalla prossima istanza' | 'Questa e le successive',
+  title: string,
+  label: string,
+) {
+  await prepareSeries(page, scope, title, label);
+  const preview = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/series-edit-preview') &&
+      r.request().method() === 'POST',
+  );
   await button(inspector(page), 'Salva modifiche').click();
+  const response = await preview;
+  expect(response.status()).toBe(200);
+  const plan = (await response.json()) as { target_occurrence_refs: string[] };
+  expect(plan.target_occurrence_refs.length).toBeGreaterThan(0);
   const dialog = page.getByRole('dialog', {
     name: 'Controlla prima di salvare',
   });
@@ -776,17 +794,59 @@ async function reviseSeries(
   await expect(dialog).toHaveCount(0);
 }
 
+async function routineDays(
+  page: Page,
+  day: string,
+  original: string,
+  revised: string,
+) {
+  const window = (await serverRead(
+    page,
+    '/api/v1/temporal/timeline/window?start_date=' +
+      day +
+      '&end_date_exclusive=' +
+      dateAfter(day, 5),
+  )) as {
+    items: {
+      kind: string;
+      title: string;
+      starts_local_at: string;
+      activity_ref: string;
+    }[];
+  };
+  return window.items
+    .filter(
+      (item) =>
+        item.kind === 'scheduled_activity' &&
+        [original, revised].includes(item.title),
+    )
+    .sort((a, b) => a.starts_local_at.localeCompare(b.starts_local_at))
+    .map((item) => [
+      item.starts_local_at.slice(0, 10),
+      item.title,
+      item.activity_ref,
+    ]);
+}
+
 test('V2-OBJ-15 Routine protects the recorded instance while changing the next Objective definitions and preserving siblings', async ({
   objectivePage: page,
 }) => {
-  const day = scenarioDate(-5),
-    next = dateAfter(day, 1);
+  // Keep the third start well away from the test run. The server clock
+  // decides which siblings are historical and which may be replaced.
+  const now = Temporal.Now.zonedDateTimeISO('Europe/Rome');
+  const today = now.toPlainDate().toString();
+  const day = dateAfter(today, -2),
+    next = dateAfter(day, 1),
+    last = dateAfter(day, 3);
+  const todayIsFuture = now.hour < 12;
+  const clock = todayIsFuture ? '18:00' : '06:00';
   const first = await activity(
     page,
     day,
     [...manual.slice(0, 2), linked('active', 1)],
     {
       recurrence: true,
+      clock,
       names: ['Ripasso'],
     },
   );
@@ -794,28 +854,84 @@ test('V2-OBJ-15 Routine protects the recorded instance while changing the next O
   await confirm(page, 'Completato', 'true');
   const snapshot = await results(page, first);
   const title = uniqueTitle('Ripasso aggiornato');
+  const later = await materializedItem(page, first.title, next);
   await inspect(page, first, day);
   await reviseSeries(page, 'Dalla prossima istanza', title, 'Nuovo criterio');
-  const later = await materializedItem(page, title, next);
-  const final = await materializedItem(page, title, dateAfter(day, 3));
+  await openHome(page, last);
+  // Check both titles and one extra day. Filtering only by the new title
+  // would miss duplicates, or an accidental extension of the finite series.
+  await expect
+    .poll(() => routineDays(page, day, first.title, title), { timeout: 15000 })
+    .toEqual([
+      [day, first.title, first.sourceRef],
+      [next, first.title, later.sourceRef],
+      [today, todayIsFuture ? title : first.title, expect.any(String)],
+      [last, title, expect.any(String)],
+    ]);
+  const final = await materializedItem(page, title, last);
   expect(
     new Set([first.sourceRef, later.sourceRef, final.sourceRef]).size,
   ).toBe(3);
   expect(await results(page, first)).toEqual(snapshot);
   await outstanding(page, first, ['Pagine']);
-  await outstanding(page, later, ['Nuovo criterio', 'Pagine']);
+  await outstanding(page, later, ['Completato', 'Pagine']);
   const editor = await openRecording(page, later, next);
-  await fillRecording(namedOf(editor, 'Ripasso'), next);
+  await fillRecording(
+    namedOf(editor, 'Ripasso'),
+    next,
+    clock,
+    todayIsFuture ? '18:30' : '06:30',
+  );
   await saveRecording(page, editor, later.sourceRef);
   await inspect(page, later, next);
   await metricStatus(page, 'active', 1, '00:30:00 · Raggiunto');
-  await confirm(page, 'Nuovo criterio', 'false');
-  await inspect(page, final, dateAfter(day, 3));
+  await confirm(page, 'Completato', 'false');
+  await inspect(page, final, last);
   await metricStatus(page, 'active', 1, 'Non registrata');
+  await expect(row(page, 'Nuovo criterio')).toContainText(
+    'Compilabile dall’inizio programmato.',
+  );
+  expect((await results(page, final)).map((x) => x.label).sort()).toEqual([
+    'Misura active 1',
+    'Nuovo criterio',
+    'Pagine',
+  ]);
   expect(await recordings(page, first.sourceRef)).toEqual([]);
+  expect(await recordings(page, final.sourceRef)).toEqual([]);
   await outstanding(page, later, ['Pagine']);
-  await outstanding(page, final, ['Nuovo criterio', 'Pagine']);
+  await outstanding(page, final, []);
+  expect((await result(page, later, 'Completato')).observed_boolean).toBe(
+    false,
+  );
   expect((await result(page, first, 'Completato')).observed_boolean).toBe(true);
+
+  // The original failure used a four-day series that had already ended.
+  const past = dateAfter(today, -7);
+  const expired = await activity(page, past, manual.slice(0, 2), {
+    recurrence: true,
+    names: ['Ripasso'],
+  });
+  await inspect(page, expired, past);
+  await confirm(page, 'Completato', 'true');
+  const before = await routineDays(page, past, expired.title, title);
+  expect(before).toHaveLength(4);
+  await inspect(page, expired, past);
+  await prepareSeries(page, 'Dalla prossima istanza', title, 'Nuovo criterio');
+  const refused = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'POST' &&
+      r.url().endsWith('/series-edit-preview'),
+  );
+  await button(inspector(page), 'Salva modifiche').click();
+  expect((await refused).status()).toBe(422);
+  await expect(inspector(page).getByRole('alert')).toContainText(
+    'Non ci sono istanze future da modificare.',
+  );
+  await openHome(page, past);
+  expect(await routineDays(page, past, expired.title, title)).toEqual(before);
+  expect((await result(page, expired, 'Completato')).observed_boolean).toBe(
+    true,
+  );
 });
 
 async function openOccurrence(page: Page, day: string, title: string) {
@@ -843,16 +959,16 @@ async function openOccurrence(page: Page, day: string, title: string) {
 test('V2-OBJ-16 Recurring Event isolates a local agenda instance and a subsequent series revision from a prior recorded result', async ({
   objectivePage: page,
 }) => {
-  const day = scenarioDate(-5),
+  const day = scenarioDate(-3),
     second = dateAfter(day, 1),
-    third = dateAfter(day, 2);
+    future = dateAfter(day, 4);
   const series = await eventItem(page, day, manual.slice(0, 2), {
-    series: true,
+    repeatCount: 6,
   });
   const first = await openOccurrence(page, day, series.title);
   await confirm(page, 'Pagine', '33');
   const original = await result(page, first, 'Pagine');
-  await openOccurrence(page, second, series.title);
+  const selected = await openOccurrence(page, second, series.title);
   await button(inspector(page), 'Modifica').click();
   await button(
     page.getByRole('dialog', { name: 'Modifica ricorrenza' }),
@@ -862,17 +978,54 @@ test('V2-OBJ-16 Recurring Event isolates a local agenda instance and a subsequen
   await inspector(page)
     .getByRole('textbox', { name: 'Titolo Event' })
     .fill(localTitle);
+  await inspector(page)
+    .getByRole('textbox', { name: 'Punto scaletta 2', exact: true })
+    .fill('Colloquio');
+  const saved = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'POST' &&
+      new URL(r.url()).pathname ===
+        '/api/v1/temporal/occurrences/' +
+          selected.sourceRef +
+          '/event-local-edit',
+  );
   await button(inspector(page), 'Salva modifiche').click();
-  await expect(inspector(page).getByText('Evento aggiornato.')).toBeVisible({
-    timeout: 15000,
+  const response = await saved;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({
+    selected_occurrence_ref: selected.sourceRef,
+    target_occurrence_refs: [selected.sourceRef],
   });
+  await expect(inspector(page)).toBeHidden();
   const local = await openOccurrence(page, second, localTitle);
+  expect(local.sourceRef).toBe(selected.sourceRef);
   await confirm(page, 'Completato', 'true');
-  await openOccurrence(page, third, series.title);
+  await openOccurrence(page, future, series.title);
   const revised = uniqueTitle('Seminario di gruppo');
   await reviseSeries(page, 'Questa e le successive', revised, 'Presenza');
-  const following = await openOccurrence(page, dateAfter(day, 3), revised);
-  await outstanding(page, following, ['Presenza', 'Pagine']);
+  const following = await openOccurrence(page, dateAfter(day, 5), revised);
+  await expect(row(page, 'Presenza')).toContainText(
+    'Compilabile dall’inizio programmato.',
+  );
+  expect((await results(page, following)).map((x) => x.label).sort()).toEqual([
+    'Pagine',
+    'Presenza',
+  ]);
+  await outstanding(page, following, []);
+  const agenda = (ref: string) =>
+    serverRead(page, '/api/v1/temporal/occurrences/' + ref + '/event-detail');
+  expect(await agenda(local.sourceRef)).toMatchObject({
+    title: localTitle,
+    agenda_parts: ['Introduzione', 'Colloquio'],
+  });
+  expect(await agenda(following.sourceRef)).toMatchObject({
+    title: revised,
+    agenda_parts: ['Introduzione', 'Discussione'],
+  });
+  expect(await agenda(first.sourceRef)).toMatchObject({
+    title: series.title,
+    agenda_parts: ['Introduzione', 'Discussione'],
+  });
   await outstanding(page, local, ['Pagine']);
   await outstanding(page, first, ['Completato']);
   expect((await result(page, first, 'Pagine')).observation_ref).toBe(

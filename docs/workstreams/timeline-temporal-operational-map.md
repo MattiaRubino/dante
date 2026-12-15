@@ -1,3 +1,25 @@
+## 2026-12-15 — Objective journeys and recurring edits on `d3af6b6f8`
+
+The owner's stable non-browser run passed all 24 groups in 500.9 seconds.
+The first authenticated Chromium run passed 18 of 20 Objective journeys.
+
+* V2-OBJ-15 submitted a four-day Routine entirely in the past. The preview
+  selected no future targets, yet the accepted recurrence began in the past.
+  A checkpoint returned two Activity references for 11 December at 09:00.
+  Preview and acceptance now apply the same calendar suffix under the
+  [series policy](../domain/decisions/recurring-series-edit-exception-policy-v1.md).
+  The journey checks the expired case and a mixed series, including preserved
+  identifiers, the final day, unshared Session evidence and Home eligibility.
+* V2-OBJ-16 saved a local Event with HTTP 200 and waited for text in a closed
+  Inspector. It now checks the targeted write, reloads the same occurrence
+  and verifies that the local agenda and prior result survive a future edit.
+
+Ruff, mypy, Web TypeScript, scoped ESLint and Prettier, filename and registry
+checks passed locally. Revised pytest and Chromium scenarios are NOT_RUN.
+No previously materialized user records were deleted or merged.
+
+---
+
 ## 2026-12-14 — Normal gate repair on `bf7da4528`
 
 The owner's non-browser run on `3660008ad` passed 18 of 24 groups. All 819

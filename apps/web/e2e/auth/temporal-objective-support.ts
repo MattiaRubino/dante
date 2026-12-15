@@ -201,7 +201,7 @@ export async function eventItem(
   options: {
     title?: string;
     allDay?: boolean;
-    series?: boolean;
+    repeatCount?: number;
     lifeArea?: string;
   } = {},
 ) {
@@ -215,7 +215,9 @@ export async function eventItem(
     clock: '11:00',
     agenda: 'Introduzione',
     allDay: !!options.allDay,
-    ...(options.series ? { recurrence: 'daily', repeatCount: 4 } : {}),
+    ...(options.repeatCount
+      ? { recurrence: 'daily', repeatCount: options.repeatCount }
+      : {}),
     ...(options.lifeArea ? { lifeArea: options.lifeArea } : {}),
   });
   await button(composer, 'Aggiungi punto alla scaletta').click();
@@ -226,7 +228,7 @@ export async function eventItem(
   return submitCreate(page, composer, {
     kind: 'event',
     title,
-    recurring: !!options.series,
+    recurring: !!options.repeatCount,
   });
 }
 export type Result = {

@@ -23,6 +23,16 @@ its current plan and facts. An individual edit still uses the existing
 Activity/Event safety locks. A series edit revises source policy from the
 chosen boundary; it does not rewrite past instances.
 
+For **Dalla prossima istanza**, the structural preview and the accepted
+replacement rule use the same future boundary. The first proposed day must
+follow the selected day. Starts at or before the transaction instant have
+already elapsed. A later start today remains eligible. The calendar phase
+anchor stays fixed. A count-bounded replacement consumes elapsed candidates
+once, including only valid starts under the configured DST policy. An
+exhausted count or expired end boundary rejects the preview before any
+write. The acceptance transaction recalculates the boundary and checks the
+preview fingerprint. Later checkpoints must not recreate elapsed siblings.
+
 Removing an unobserved Objective in **Solo questa istanza** retires only that
 instance's Objective and marks it as a protected local exception. Removing an
 Objective in **Questa e le successive** changes the source template from the
