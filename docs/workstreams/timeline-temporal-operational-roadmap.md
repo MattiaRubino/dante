@@ -1,5 +1,98 @@
 # Timeline / Temporal-Operational Vertical — Implementation Roadmap
 
+## B15 execution plan
+
+**Approved 2026-12-15. Next action on the owner's next message — B15.0.**
+The owner paused new Timeline features to consolidate the existing vertical.
+The scope covers the Timeline and the shared DANTE systems it uses. Review
+findings and proposed changes with the owner as each phase develops. Record
+refinements here and evidence in the [live ledger](timeline-temporal-operational-map.md).
+
+### B15.0 — Establish the baseline
+
+Before cleanup, capture the candidate SHA, worktree fingerprint, environment,
+build mode, data shape and repeatable journeys. Record current behavior and
+known gaps, separating product latency from stack startup and test overhead.
+Compare first use with repeat visits. Measure input to visible response and
+time to server confirmation separately. Include request counts and sizes,
+latency distributions, rendering work, memory, CPU and database activity.
+Keep the same scenarios and environment available for B15.3 comparisons.
+
+### B15.1 — Audit, cleanup and documentation
+
+Follow representative reads and writes from UI to PostgreSQL. Review shared
+time, date and recurrence controls, rendering and styles, ownership, stale
+reads, retries, cancellation, transactions, concurrency and idempotency.
+Check API contracts, migrations, catalog, Dictionary, tests and tooling.
+Identify duplicate logic, obsolete paths and temporary artifacts. Verify
+consumers before removal, preserve applied migrations and retain useful
+regression coverage. Keep each rule in its owning reference and link to it.
+Record the disposition of findings and run focused checks for each change.
+
+### B15.2 — Reconcile deferred work
+
+Use the [single deferred list](../ROADMAP.md#deferred-work). Check disabled
+controls, earlier decisions and incomplete paths. Identify what needs fixing
+before integration, what needs an owner decision and what can wait. Record
+why each deferred item remains open and when to resume it.
+
+### B15.3 — Improve and verify performance
+
+Replay B15.0 on empty, typical and dense calendars. Include hundreds and
+thousands of entries, 730-occurrence series, 100 Sessions, many Objectives,
+slow networks, long sessions and concurrent users. Exercise Home startup,
+day navigation, Inspector, Create/Edit, movement, series changes and deletion,
+Play/Pause, Objective recording and switching side tabs.
+
+Trace Timeline reads around occurrence checkpoints, invalidations across
+panels, Session traffic and sustained-load failures. Correlate browser
+traces with backend spans, query plans, locks and connection-pool usage.
+Use the November observations below as investigation leads. Establish
+realistic budgets from the baseline. A visible response within 100 ms for
+common interactions is a proposed target to evaluate.
+
+Select interventions from measured causes. Candidates include request
+deduplication and batching, scoped invalidation, caching with background
+refresh, prefetch, rendering fewer items, code splitting, leaner responses
+and SQL tuning. Use optimistic feedback only where a failed write can be
+reconciled safely. Preserve server authority for occurrences, live Sessions,
+recordings, conflicts and permissions. Publish before/after results under
+matching conditions and retain repeatable regression checks.
+
+### B15.4 — Review security, operations and reliability
+
+Review authorization, owner isolation, error handling, dependencies, secrets
+and supply-chain risks. Verify Docker cleanup, CI and test stability,
+recovery, tracing, metrics and actionable Grafana alerts. Prioritize issues
+by severity, verify fixes and record unresolved risks. Discuss external
+services and configuration changes separately with the owner.
+
+### B15.5 — Qualify one final candidate
+
+Reconcile documentation, migrations and catalog. Regenerate OpenAPI and
+the typed client from source, verify determinism and include any required
+artifacts before fixing the candidate SHA. Follow the [testing standard](../development/testing-standard.md)
+for the full current inventory. The owner runs static checks, normal tests,
+PostgreSQL integration and all browser groups in WSL. Record revision,
+worktree fingerprint, environment, commands, results and evidence locations.
+Repeat performance and stability checks and the owner's real-app review.
+Requalify after source or test changes. Focused passes on different revisions
+remain separate evidence.
+
+### B15.6 — Close and integrate
+
+Resolve release blockers with the owner. Preserve durable evidence, retire
+temporary handoffs from active navigation and reconcile the branch against
+current protected main. Follow the [integration procedure](../development/branching-and-environments.md)
+for the pull request, required CI, merge and post-merge verification.
+Update integrated status after checking the merged tree and main checks.
+Start the next workstream from verified main.
+
+## Earlier plans and evidence
+
+The B15 plan above supersedes earlier scheduling instructions. Dated results
+and diagnostic leads below retain their original scope.
+
 ## 2026-11-17 — Create/Edit parity follow-up
 
 The approved timing section now applies to advanced Event Create, ordinary

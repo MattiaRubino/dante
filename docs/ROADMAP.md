@@ -1,11 +1,42 @@
 # DANTE Roadmap
 
-## Current execution sequence — 2026-11-17
+## Current sequence — Timeline consolidation and closure
 
-The active Timeline candidate is in Chromium E2E qualification, followed by the owner's real-app journey, user-directed visual and functional corrections, and a whole-vertical architecture, performance, DevOps and security review. The E2E inventory is 142 Chromium cases; separate green batches do not yet constitute a complete same-SHA gate. The observed slow Timeline reads, sustained-stack failures and high Session request volume are explicit investigation items. See the [active Timeline roadmap](workstreams/timeline-temporal-operational-roadmap.md) for the dated sequence and evidence limits. Older `CURRENT` labels below are historical snapshots.
+**Decision of 2026-12-15.** The owner approved B15.0–B15.6 on
+`feature/timeline-temporal-operational`. New Timeline features are paused.
+**Next is B15.0, awaiting the owner's next message.** The baseline, final
+qualification and integration are all pending. [Project status](PROJECT-STATUS.md)
+tracks protected `main`.
 
+Follow the [B15 execution plan](workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan)
+for scope and completion evidence. Measure the current experience before
+cleanup, reconcile code and documentation, inventory deferred work, improve
+performance, review security and operations, then qualify one final revision
+before integration through a pull request. The owner can refine each phase
+as findings emerge. Keep decisions in this roadmap and evidence in the
+[Timeline ledger](workstreams/timeline-temporal-operational-map.md).
 
-- **Status:** CURRENT REPOSITORY ROADMAP — candidate pointer reconciled 2026-10-11 (historical plan below retained)
+## Deferred work
+
+B15.2 will reconcile this list against implementation and earlier decisions.
+For each item retain the reason, dependencies and condition for resuming it.
+Track confirmed defects in supported flows separately for B15 triage.
+
+| Item | Why deferred and when to revisit |
+| --- | --- |
+| Standalone Timer and Alarm (Sveglia) | Create reserves both entries. Keep them disabled until their dedicated workflows are defined. Existing Session timing and reminders retain their own rules. |
+| Additional reminder capabilities | Check which requests remain open in B15.2. Separate future extensions from defects in existing reminder behavior. |
+| Worlds and calendar objectives | Revisit how intentions map to calendar work when the Worlds workflow is defined. Preserve current recording and measurement rules. |
+| External calendar providers | Plan Google Calendar, Outlook and synchronization in the provider workstream. |
+| Advanced offline and multi-device synchronization | Revisit with conflict handling and synchronization policy. |
+| Native/mobile, cross-account collaboration, chat and shared editing | Revisit with the relevant platform and sharing workstreams. |
+| Analytics, statistics and signals | Plan separately from the technical measurements needed to qualify B15. |
+
+## Earlier Timeline planning context
+
+The dates, database snapshots, block labels and next-step instructions below
+describe earlier milestones. Use the current sequence above for scheduling.
+
 - **Pre-vertical integration merge:** `1ecd58145860aebfaaa3dc78933f4ee42698f33` via PR #66
 - **Protected-main baseline at temporal selection:** PostgreSQL 18.6 / Alembic `20260906_18` / topology `89|5|18|77|173|91|272|0|0|0`
 - **Active candidate workstream:** `feature/timeline-temporal-operational`
@@ -18,7 +49,7 @@ The active Timeline candidate is in Chromium E2E qualification, followed by the 
 
 `protected-main baseline` and `candidate branch truth` remain deliberately separate. The candidate branch is not protected-main integration until the repository integration gate actually completes.
 
-## CURRENT ACTIVE FRONTIER — B14 (2026-10-11)
+## B14 snapshot (2026-10-11)
 
 Technical schema/runtime and exact Dictionary/catalog gate through Alembic `_141`: **GREEN, cumulative user-local evidence**; 14 generated API artifacts pushed at `a9a8353a`. Real-app UI acceptance is **OPEN** for independent planned Session controls, main-cascade, three Home panels and persistent staged Objective value/confirmation. B15 remains open. Current detailed sequencing is governed by `workstreams/timeline-temporal-operational-roadmap.md`, `workstreams/timeline-temporal-operational-map.md` and `workstreams/timeline-temporal-operational-handoff.md`. Logical and Physical additive overlays are `logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` and `physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
 
@@ -137,7 +168,7 @@ Life Area + secondary Tag organization and postponed/TBD rediscovery without inv
 
 Routine, Recurrence and Occurrence remain distinct; canonical Occurrences reuse shared Schedule; expected/scheduled Timeline precedence and persistent reload behavior are proven.
 
-## 5. Next — B08 Session Runtime
+## 5. B08 Session Runtime
 
 B08 is bounded to execution/runtime state needed by the Timeline vertical.
 
@@ -151,7 +182,7 @@ planned Schedule duration != Session duration
 
 No migration is pre-authorized; current Product/Domain/Logical/Physical/DB authority is inspected first.
 
-## 6. Later active blocks
+## 6. Subsequent blocks in the original sequence
 
 ### B09 — Responsibility / Participation
 

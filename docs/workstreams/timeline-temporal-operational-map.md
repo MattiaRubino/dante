@@ -1,3 +1,10 @@
+## 2026-12-15 — B15 plan approved
+
+The owner paused new Timeline features and approved the [B15 execution plan](timeline-temporal-operational-roadmap.md#b15-execution-plan).
+Resume with B15.0 on the next owner message. This records the decision only.
+The focused runs below retain their original scope. Baseline measurements,
+full qualification on one revision and integration remain pending.
+
 ## 2026-12-15 — Objective and recurring Event checks through `4e05ba874`
 
 Owner WSL archive `series-retry.v8Qv3w6J.tar.gz` records **6/6 passed** in

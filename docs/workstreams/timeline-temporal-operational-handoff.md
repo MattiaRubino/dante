@@ -1,3 +1,11 @@
+## Resume here — 2026-12-15
+
+On `feature/timeline-temporal-operational`, start [B15.0](timeline-temporal-operational-roadmap.md#b15-execution-plan)
+on the owner's next message. Capture the baseline before cleanup. New
+Timeline features are paused. Follow the [live ledger](timeline-temporal-operational-map.md)
+for actual results and the [general roadmap](../ROADMAP.md#deferred-work)
+for deferred work. Earlier task instructions below are historical.
+
 ## 2026-11-11 — P2-A01 advances to deletion; whole-series DELETE exceeds 15-second E2E wait
 
 Chromium diagnostic `20261111-154205` reports `V2-P2-A01` at step **A01/8 Delete single → checkpoint → whole series**, after the earlier 409-prone following-series revisions have completed. `page.waitForResponse` at `temporal-stateful-personas.spec.ts:983` times out at 15 seconds (test `actionTimeout`), with **no HTTP status yet**. Trace confirms the second `DELETE /api/v1/temporal/hard-deletion/{activity}` was *started* at 15:37:32.258Z; its response is absent/incomplete when Chromium tears down. The earlier single-instance DELETE returned HTTP 200. The full-series SQL function `dante.delete_self_temporal_hard` iterates generated Activity roots and invokes `delete_self_activity_lifecycle_graph` separately for each, so the whole-series graph may be substantially heavier; this does **not** yet prove the absence of an SQL lock wait or performance regression.
