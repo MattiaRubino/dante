@@ -1,4 +1,21 @@
-## 2026-12-15 — Objective acceptance and Event regression on `28e6908da`
+## 2026-12-15 — Objective and recurring Event checks through `4e05ba874`
+
+Owner WSL archive `series-retry.v8Qv3w6J.tar.gz` records **6/6 passed** in
+6.9 minutes on `4e05ba874`. The [stateful journeys](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+ran with one Chromium worker against the authenticated disposable PostgreSQL
+18.6 stack. The console and Playwright result agree. No tests were skipped.
+
+| Cases | Verified in the rerun |
+| --- | --- |
+| P1 A01 and E01 | Edit, duplicate, delete the original and move the duplicate to Drafts. |
+| P2 E01, E04 and E08 | Edit a single Event, revise following instances, preserve exceptions and delete individual instances and the series. All three passed beyond the original failure. |
+| P3 E01 | Convert an Event to a series, edit the original and generated instances independently, then delete. |
+
+The focused Chromium coverage spans two revisions. The 20 Objective journeys
+and three P2 Activity cases passed on `28e6908da`. This rerun closes the three
+Event failures below. It does not establish a full 27-group gate on one SHA.
+
+### Initial run on `28e6908da`
 
 Owner WSL archive `objectives-regression.Ndtd2Apm.tar.gz` records 26
 authenticated Chromium journeys with one worker on disposable PostgreSQL.
@@ -11,13 +28,13 @@ Playwright reported 23 passes and 3 failures in 13.2 minutes.
 
 The three traces show HTTP 200, exactly one target matching the requested
 occurrence, a matching Event detail read and the revised card. The Inspector
-was already closed. Later steps in those journeys remain unverified.
+was already closed. The initial run stopped before the later steps.
 
 The shared P2/P3 check now verifies the write, target identity, Inspector
 closure and effective Event title before reloading the day. P1 uses the same
 closure behavior after atomic Event edits. Its Vault step now checks an atomic
 move for either subject, one persisted draft and removal of the source.
-These are test changes only. The revised journeys are NOT_RUN. The prior
+The repair changed tests and documentation only. The prior
 non-browser run on `d3af6b6f8` remains separate from this Chromium evidence.
 
 ---
