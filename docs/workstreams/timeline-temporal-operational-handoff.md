@@ -1,9 +1,76 @@
-## Resume here — B15.2 closed in bounded scope; B15.3 next, 2026-12-15
+## Resume here — B15.3.1 is next, 2026-12-15
 
-Read actual tip of `feature/timeline-temporal-operational`, AGENTS and
-current plan before any write. B15.0 closed with sampling limits;
-six-journey baseline `bd3515e9f`, 82 completed Home observations,
-initial move setup visit unmeasured. B15.1 closed in bounded scope:
+**The three-package plan is agreed. No B15.3 runtime change or measured
+improvement is claimed.** Start with the open Session regression below.
+Do not start a new baseline project, restore the retired runners or reopen
+the deferred feature list.
+
+1. Check `MattiaRubino/dante` on GitHub, branch
+   `feature/timeline-temporal-operational`. Compare its actual tip with
+   the local branch, status and diff. This planning update used `ce7993ea5`
+   as its parent. A newer tip takes precedence. Preserve local changes
+   and inspect any intervening commits from other chats.
+2. Read `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
+   [B15.3 execution plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
+   top of the [ledger](timeline-temporal-operational-map.md) and
+   [audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
+   Check the [testing standard](../development/testing-standard.md),
+   [Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md)
+   and the owning code and tests before editing. For database work also
+   read the [database reference](../database/README.md) and relevant
+   Dictionary entries. The owner runs real-stack checks on WSL.
+3. **First task, A06.** Recreate the temporary A → B → A probe in
+   [activity-session-card-controls.test.tsx](../../apps/web/src/features/temporal/activity-session-card-controls.test.tsx).
+   Reuse one mounted control, resolve A as live, hold B and the second A
+   read, then resolve the second A as disabled. Check that Avvia stays
+   unavailable during the pending read. Cover the card and Inspector,
+   late results, successful recovery and shared readers. The earlier probe
+   failed at component level. It is absent from the committed suite.
+   Inspect [the control](../../apps/web/src/features/temporal/activity-session-card-controls.tsx)
+   and [cache](../../apps/web/src/features/temporal/activity-session-capability-cache.ts).
+   Retain the previous lifetime and rejection fixes. Prove the regression
+   before and after repair and check browser reachability separately.
+4. **Next measurement, A01.** Follow the two organization consumers in
+   [B15.3.1](timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication).
+   Establish a matched control before implementing reuse. Separate the
+   initial duplicate six-resource burst from legitimate refreshes after
+   checkpoints, mutations and Area reorder. Discuss the measured options
+   with the owner before choosing shared state. Include A15 isolation
+   before extending cache lifetime. Start SQL and pool observation early.
+
+Focused Web checks from the repository root for the first two paths:
+
+```bash
+pnpm --filter @dante/web exec vitest run \
+  src/features/temporal/activity-session-card-controls.test.tsx \
+  src/features/home/ui/timeline/timeline-organization.test.tsx \
+  src/features/home/ui/context-rail/context-rail.test.tsx \
+  src/features/temporal/timeline-runtime-boundary.test.tsx
+pnpm --filter @dante/web typecheck
+python3 tooling/check-test-file-names.py
+python3 tooling/testing/verify_test_integrity.py
+```
+
+Expand coverage with the touched paths. Record test intent and results,
+including failed or pending checks. For comparable owner measurements use
+the [existing runner and six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
+Keep `bd3515e9f` as the UI reference and `d49f057df` as supporting evidence.
+The first move visit is missing. Do not mix the two runs or treat a missing
+observation as zero. The [research](../architecture/engineering-research/README.md)
+is a source of alternatives. Recheck old findings at the current revision.
+
+### What follows and what stays closed
+
+B15.3.2 covers browser journeys and rendering. B15.3.3 covers backend,
+PostgreSQL, stress and the final matched comparison. Keep security and
+recovery review in B15.4, full same-candidate qualification and API
+regeneration in B15.5, protected-main integration in B15.6. Document
+each meaningful result in the ledger and replace this resume point with
+the next unfinished action, outstanding evidence and owner decisions.
+
+B15.0 closed with sampling limits. The six-journey baseline was
+`bd3515e9f` with 82 completed Home observations. The initial move setup visit was
+unmeasured. B15.1 closed in bounded scope. See the
 [register](timeline-temporal-operational-b15-audit-register.md) A01–A30
 and final disposition §8; [ledger](timeline-temporal-operational-map.md)
 has exact dated evidence. Owner WSL `9ce740743`: 148/148 files and
@@ -26,22 +93,6 @@ remain intact. Per-field materialization/readback and protected membership
 proof, DST geometry, mounted Auth owner change, unknown-commit series
 acceptance, shared UI coordination and exact gate-case identity remain
 explicit B15 obligations, not optional features.
-
-Current: **B15.3 — Performance Engineering**. Start by reviewing the
-[approved plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
-[baseline records](timeline-temporal-operational-map.md) and
-[audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases)
-with the owner. Prioritize measured duplicate organization/window reads,
-Session read fan-out, invalidation ordering, SQL/locks/pool and expensive
-Activity series deletion. Establish comparable workloads, separate missing
-first-visit evidence, and preserve canonical authority, DST, permissions,
-recording and recurrence behavior. Research v0.7
-[available](../architecture/engineering-research/README.md) is evidence,
-not an approved change list. B15.4 security, operations and reliability;
-B15.5 full same-candidate proof and generated API regeneration; B15.6
-protected-main integration. Preserve feature freeze, owner-local real-stack
-workflow and documentation lifecycle before merge. No claim of full
-monorepo/test/security qualification.
 
 Earlier instructions below are historical.
 

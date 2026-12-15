@@ -1,6 +1,7 @@
 # Timeline / Temporal — B15 audit register
 
-**Status:** ACTIVE branch-local working register, 2026-12-15. **B15.1 closed within the audited scope; B15.2 next.**
+**Status:** ACTIVE branch-local working register, 2026-12-15. **B15.1 and B15.2 closed in bounded scope.
+Next is [B15.3.1](timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication).**
 **Reviewed source:** `9ce7407439c3af5643098e503fd5ff72d919dbd1` on
 `feature/timeline-temporal-operational`. This register indexes findings,
 not new product decisions, architecture approvals or release qualification.
@@ -139,6 +140,12 @@ on accepted policy change. Exact module isolated red/green and three
 new component regressions are in the ledger; the owner run is green.
 Do not reintroduce a permanent ref-only cache. Account change in a still
 mounted document is not resolved by per-component lifetime; see A15.
+
+**Follow-up at `ce7993ea5`.** The [component probe](timeline-temporal-operational-map.md#open-a06-regression-before-expanded-reuse)
+exposed a distinct stale permission when a mounted control returned to
+the first Activity before its replacement policy resolved. Cover A → B → A
+in the existing component suite before expanding reuse. Browser reachability
+remains to be established. The prior eviction and lifetime fixes stand.
 
 ### A07 — Recording Save retry identity (CONFIRMED, RETAIN; B15.4 follow-up)
 
@@ -709,9 +716,10 @@ readiness. No open audit finding is silently treated as fixed.
 
 The following covers all 30 findings exactly once. Closure here refers
 to completing the audit/disposition, not resolving all implementation
-risks. B15.2 must classify necessary supported-behavior repairs versus
-owner decisions and genuinely deferred features; do not make a new
-feature an accidental release prerequisite.
+risks. The [B15.2 inventory](../ROADMAP.md#deferred-work) now separates
+supported-behavior repairs from owner choices and deferred features.
+The original review labels below retain their historical scope. Use the
+current plan for interventions and verification.
 
 | ID | Disposition | Owning next work / evidence |
 | --- | --- | --- |
@@ -720,7 +728,7 @@ feature an accidental release prerequisite.
 | A03 | DEFER IMPLEMENTATION | B15.3 per-subject read and payload investigation. |
 | A04 | DEFER IMPLEMENTATION | B15.3 scoped invalidation, ordering and fan-out. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
-| A06 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.3/B15.4 lifecycle and Auth follow-up. |
+| A06 | RETAIN VERIFIED FIX / OPEN REGRESSION | Keep the 9ce740743 lifetime checks. Address rapid subject reuse in B15.3.1 and mounted Auth changes in B15.4. |
 | A07 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.4 ambiguous outcomes; B15.5 real proof. |
 | A08 | OPEN RISK | B15.2 triage; B15.4 reproduce unknown-commit series recovery. |
 | A09 | RETAIN DISTINCT CONTRACTS | B15.2 review genuine shared-control defects, B15.5 cross-editor time proof. |
@@ -746,20 +754,16 @@ feature an accidental release prerequisite.
 | A29 | OPEN COMPONENT COORDINATION RISK | B15.2 triage; B15.4 reliability/accessibility lifecycle reproduction. |
 | A30 | OWNERS RETAINED / PROOF OPEN | B15.2 identify required fixes, B15.5 browser and real-stack validation. |
 
-Entry into B15.2: review the [single deferred list](../ROADMAP.md#deferred-work),
-this disposition, B15.0 workload evidence and the
-[engineering research](../architecture/engineering-research/README.md).
-Produce a prioritized, deduplicated intervention scope with exact
-contract owners, prerequisites, positive/refusal/replay tests and
-success criteria. Prioritize user-visible/canonical correctness and
-owner isolation over cosmetic refactoring; select performance work
-from measurements, not merely the 102 research entries. Do not
-silently change product behavior, add Timer/Alarm, mark a disabled
-capability ready, or treat B15.1 closure as the B15.5 gate.
+The owner completed the [B15.2 reconciliation](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations).
+Follow the [three-package plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance).
+Start with A06 and A01. Match each selected intervention to the contract,
+the affected journey and its controls. Preserve the reference workload,
+refusal and replay tests. Recheck dated research findings before changing
+code. Keep new features frozen.
 
-**Explicit limits:** static review sampled the active Temporal vertical and
-shared owners, not every line, style or test in the monorepo. The most
-recent full focused Web suite (1,169) and later all-day cleanup suite (28)
+**Limits at B15.1 closure.** The static review sampled the active Temporal vertical and
+shared owners, not every line, style or test in the monorepo. The
+owner Web suite (1,169) and the all-day cleanup suite (28)
 are different source anchors. No new PostgreSQL, actual browser,
 production build or security/load proof was obtained in this closure.
 No new code/test/tool changes accompany the closure docs. Unresolved

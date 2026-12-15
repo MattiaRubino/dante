@@ -2,7 +2,8 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. B15.0 closed with sampling limits; B15.1 and B15.2 closed in bounded scope. B15.3 next.**
+**Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 and
+B15.2 closed in bounded scope. Next is [B15.3.1](#b1531--architecture-data-and-communication).**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -138,26 +139,287 @@ feature freeze and B15.3–B15.6 sequence remain unchanged.
 
 ### B15.3 — Improve and verify performance
 
-Replay B15.0 on empty, typical and dense calendars. Include hundreds and
-thousands of entries, 730-occurrence series, 100 Sessions, many Objectives,
-slow networks, long sessions and concurrent users. Exercise Home startup,
-day navigation, Inspector, Create/Edit, movement, series changes and deletion,
-Play/Pause, Objective recording and switching side tabs.
+**Owner decision, 2026-12-15.** Execute exactly three packages,
+[B15.3.1](#b1531--architecture-data-and-communication),
+[B15.3.2](#b1532--frontend-and-responsiveness) and
+[B15.3.3](#b1533--backend-postgresql-and-end-to-end-performance).
+Preparation belongs to the first package and the final comparison to the third.
+The [general roadmap](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure)
+owns the sequence and the [deferred list](../ROADMAP.md#deferred-work).
+The first implementation step is still open.
 
-Trace Timeline reads around occurrence checkpoints, invalidations across
-panels, Session traffic and sustained-load failures. Correlate browser
-traces with backend spans, query plans, locks and connection-pool usage.
-Use the November observations below as investigation leads. Establish
-realistic budgets from the baseline. A visible response within 100 ms for
-common interactions is a proposed target to evaluate.
+Use the current regression suites alongside the baseline. The [observer](../../apps/web/e2e/auth/temporal-baseline.ts)
+instruments journeys in [schedule placement](../../apps/web/e2e/auth/schedule-placement-forms.spec.ts),
+[Objective recording](../../apps/web/e2e/auth/temporal-objective-recording.spec.ts),
+[Session recording](../../apps/web/e2e/auth/temporal-session-recording-editor.spec.ts)
+and [stateful personas](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts).
+Keep the existing assertions and test identities when extending coverage.
+The six-case selection is a performance sample. It cannot replace those
+complete suites or the full qualification gate.
 
-Select interventions from measured causes. Candidates include request
-deduplication and batching, scoped invalidation, caching with background
-refresh, prefetch, rendering fewer items, code splitting, leaner responses
-and SQL tuning. Use optimistic feedback only where a failed write can be
-reconciled safely. Preserve server authority for occurrences, live Sessions,
-recordings, conflicts and permissions. Publish before/after results under
-matching conditions and retain repeatable regression checks.
+#### How to choose and verify an intervention
+
+1. **Start from a journey.** Name the user action, what constitutes useful
+   feedback, when the result becomes authoritative and what a reload must
+   show. Read the relevant [product contracts](../product/README.md#current-temporal-product-behavior),
+   Domain decisions, source and owning tests at the current tip. Trace the
+   action through the component, request, API, transaction, response and
+   any invalidations. Note which work happens concurrently. Record the
+   affected [audit IDs](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
+2. **Measure before choosing.** Use the [existing measurement procedure](#reproduce-the-timeline-measurements).
+   Establish a control on the current product before changing a path.
+   Keep the historical [B15.0 reference](timeline-temporal-operational-map.md#2026-12-15--b150-closed-with-sampling-limits)
+   for context. Reuse the runner and extend its probes where necessary.
+   Separate setup reloads from cold visits. Observe readiness before
+   navigating away. Run any changed probe on both control and candidate.
+   A missing first visit stays missing. Keep all persistence checks.
+3. **Compare alternatives.** Review [research v0.7](../architecture/engineering-research/README.md),
+   especially section 14 of the [dossier](../architecture/engineering-research/DANTE-Engineering-Research.md)
+   and the [candidate register](../architecture/engineering-research/candidate-register-v0.7.csv).
+   Check each selected technique against current code, versions and primary
+   evidence. Record existing coverage, expected benefit, cost, failure mode
+   and how to undo it. Prefer the smallest measurable change. Discuss
+   architecture, new dependencies, infrastructure or changes to visible
+   behavior with the owner before adopting them.
+4. **Protect the contract.** Reproduce defects before fixing them. Extend
+   tests at their existing boundary and keep the
+   [test registry](../development/test-case-registry.json) current under
+   the [testing standard](../development/testing-standard.md). Include
+   success, refusal, late response, cancellation and retry where relevant.
+   Check the affected adjacent surface. Keep focused checks local to the
+   change. The owner runs WSL, Docker, real PostgreSQL and real browser
+   workloads. Provide exact commands and review the returned reports.
+5. **Make a decision.** Repeat the matched workload. Keep changes whose
+   benefit survives normal run variation and whose semantics remain intact.
+   Revert or narrow regressions. If results are inconclusive, record what
+   evidence is missing. Report work avoided separately from latency saved.
+   A correctness fix can stand on its regression evidence even if it saves
+   no time. Review the outcome before advancing.
+
+**Measurement contract.** Pair runs by build mode, environment, seed and
+data density, browser and viewport, time zone, navigation type, network
+profile, worker count and instrumentation. Record the exact SHA and local
+delta of each side. Keep first load, repeat navigation, warm in-document
+reuse and cross-document reload separate. Capture input to useful DOM,
+second animation frame as a render estimate, request start and completion,
+accepted write, final reconciliation and reload. Report sample counts,
+missing and failed observations, median and p95 when meaningful. Repeat
+short or noisy scenarios and compare like segments. Avoid treating a
+single observation or a pooled average dominated by series as typical.
+
+Track requests by resource, document, generation and intervening write.
+Measure payload bytes, overlap, errors, cancellations and stale publications.
+Where available, correlate browser tasks, frames, heap and CPU with server
+spans, pool and lock waits and query costs. Bound instrumentation overhead
+and redact identifiers, credentials and data. Cumulative SQL execution
+includes concurrent work, setup and verification. Attribute latency to an
+action only after correlating the trace. Use separate load runs for
+concurrency so the historical single-worker comparison remains reproducible.
+
+#### Proposed performance budgets
+
+These are working hypotheses for discussion, measured in milliseconds.
+The reference is the schema 2 owner run at `bd3515e9f`. For navigation,
+use the existing Timeline readiness marker and also verify that useful
+content is present. For actions, compare the same DOM milestone unless
+explicitly indicated. Keep server completion and subsequent reconciliation
+visible. Confirm budgets and tail behavior after collecting matched samples.
+
+| Journey | Reference and sample size | Proposed target | Required companion check |
+| --- | --- | --- | --- |
+| First Home visit per case | 1,613 median, 5 of 6 | < 800 | Distinguish initial content and final occurrence coverage. |
+| Subsequent Home visits | 1,696 median, 77 of 79 | < 300 | Split warm reuse from reload. Never substitute one population for the other. |
+| Already loaded day | 27 median, 4 header selections | < 50 | Measure correct day contents separately. The header alone cannot establish that budget. |
+| Inspector from Timeline | 26 median, 17 | < 50 | Preserve focus, correct subject and current actions. |
+| Inspector from Objectives | 685 median, 3 | < 100 | Verify the same target, including items outside the visible window. |
+| Edit opens | 231 median, 10 | < 100 | Verify editable values, protected fields and scope. |
+| Keyboard Activity move | 1,533 once, PUT 96 | < 100 for visual feedback | Record confirmed placement separately. Keep refusal, Undo and reload checks. |
+| Start, pause and resume | 71.5–75.1, one each | < 100 | Verify actual Session state and clock after reconciliation. |
+| Whole Activity series deletion | 12,603 once, HTTP | < 2,000 for HTTP completion | Match series shape. Verify graph, receipts, protected facts and reload. |
+
+Across all Home visits the reference is 1,678 median and 2,491 p95 on
+82 of 85 visits. The general aspiration of visible feedback within 100 ms
+for common interactions does not imply a 100 ms database commit or a
+release threshold. The table leaves unmeasured paths open for profiling.
+
+#### B15.3.1 — Architecture, data and communication
+
+**Purpose.** Establish which data can safely be reused, for whom, over
+which interval and until which event. Begin browser and PostgreSQL tracing
+here. Follow A01–A07, A15, A16 and A23. Evaluate the shared state,
+projection and measurement proposals in research families F01, F02 and
+F07 against the existing implementation.
+
+**First protect Session controls.** At `ce7993ea5` a component probe
+showed a remaining A06 case. In
+[the existing tests](../../apps/web/src/features/temporal/activity-session-card-controls.test.tsx),
+render Activity A with live mode, change the same mounted consumer to B,
+then return to A while the new reads are pending. Hold the response,
+check that the old `Avvia` control cannot be used, then return disabled.
+Also cover a fresh live answer, late successes and failures, unmount and a
+shared consumer. Verify card and Inspector. Reproduce in a browser if the
+actual routing permits this reuse. Retain the fixes for obsolete rejection
+and last-consumer release. Separate this component defect from the mounted
+account change in A15 and from server authorization. Resolve the stale
+permission before broadening reuse of this state.
+
+**First performance experiment.** Trace
+[TimelineSurface](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx),
+[ContextRail](../../apps/web/src/features/home/ui/context-rail/context-rail.tsx),
+[useTimelineOrganization](../../apps/web/src/features/home/ui/timeline/timeline-organization.tsx)
+and the [remote source](../../apps/web/src/features/temporal/remote-organization.ts).
+Both consumers independently load Areas, assignments, unassigned items,
+Tags, Tag assignments and Routines. On all 83 measured navigations with
+that traffic, six distinct targets started twice within 25 ms. Count
+requests and successful publications per generation. Compare a shared
+in-flight read with a shared snapshot scoped to the current authenticated
+lifetime. Evaluate the existing query infrastructure before adding another
+state owner. For an identical initial generation test whether two consumers
+can share six requests. Refresh after materialization or a write may be
+necessary even when the URL is unchanged.
+
+Verify both views after Area changes, reorder, unassigned colors, new
+recurring assignments and overrides. Cover one consumer leaving while the
+other still needs the result, failure followed by retry, invalidation while
+pending, switching subjects and changing account. Review the compatibility
+component `TimelineOrganizationPanel`, which returns null while its caller
+still computes selection. Check consumers and tests before removal. Preserve
+the active organization source, reorder and refresh behavior.
+
+**Extend by evidence.** Map each reader and writer before narrowing an
+invalidation. For A02 trace [Timeline runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)
+through its early accepted read, priority checkpoint and read, full
+checkpoint and final read. In 78 of 82 measured visits two GETs hit the
+same window before readiness. Record what changed between them. Preserve
+the occurrence fence, materialization, final canonical answer and 730
+allowance. Speculative prefetch must stay read-only.
+
+For A03/A04 split card summary needs from Inspector, editor and live panel
+needs. Classify the 2,889 Session GET attempts, including 512 overlaps
+with the immediately preceding timed read of the same URL in one document.
+Check the cause and any intervening write before batching. Define keys by
+authenticated lifetime, subject, occurrence, range, zone, filters, revision
+and coverage as applicable. Define expiry, eviction, cancellation, failure
+and refresh ownership. A superseded response cannot replace or evict the
+current one. Background refresh is suitable only when showing older data is
+safe. Never reuse a previous owner's data or infer command eligibility from
+stale state. Keep canonical readback of recording outcomes and retry identity.
+
+**Exit evidence.** Document the ownership and invalidation rules for the
+selected paths, request counts and timing before and after, the ordering and
+isolation regressions, and decisions to retain any repeated reads. Identify
+remaining browser and server waits for the next packages. An unresolved
+isolation risk blocks expanding the affected cache.
+
+#### B15.3.2 — Frontend and responsiveness
+
+**Purpose.** Reduce the wait to use the intended content and the work
+the browser repeats while the user interacts. Follow A03–A05, A09–A12
+and A28–A30, using research F02 and F05. Start from the remaining waits
+in B15.3.1. Profile before choosing rendering changes.
+
+| Journey | Investigation and interventions to compare | Correctness checks |
+| --- | --- | --- |
+| Enter Home, navigate and return | Separate bundle loading, first useful window, overlapping ranges, progressive rendering and repeat visits. Compare bounded reuse and prefetch of adjacent dates. | Show the selected date and correct content. Preserve all-day and multi-day lanes, view zone, distinct start/end zones, recurrence identity, keyboard and scroll position. |
+| Open an Inspector | Compare a Timeline click with `ContextRail.openObjective`, which awaited `loadPastWorkPage` at the reviewed revision. Separate item lookup from rich detail loading. | Resolve the intended Activity or Event even outside the current window. Preserve Area, participants, Agenda, locks, focus, errors and current permissions. |
+| Use panels and live controls | Profile card summaries, the Session panel, History, Da registrare, Objectives, drafts and renewals. Trace a live clock tick, a Session command and a result confirmation through all subscribers. | Verify parent/child eligibility, pause and active time, partial resolution, staged deletion and Cancel, correction, search, nested scrolling, manual results and Session-derived outcomes. |
+| Create, edit, duplicate, move, resize and delete | Separate input, pending UI, accepted response and final projection. For the measured keyboard move, trace the approximately 1,342 ms between the write response and visible placement. Compare narrower updates with the current refresh. | Preserve range and series scope, protected facts, placement locks, refusal, conflict, Undo where supported, stable retry identity and reload. Never indicate final success before confirmation. |
+
+For a proposed optimistic change, define the affected subject and revision,
+its provisional representation, the authoritative response, how to handle
+a later edit and how to reconcile a lost response. Test a refusal, timeout
+after commit and concurrent revision. A timeout alone cannot justify a
+rollback or a second write with a new identity. Keep existing confirmation
+and staged Save semantics. Discuss any new visible behavior with the owner.
+
+Use real browser traces to locate expensive renders, unnecessary clock
+subscriptions, repeated overlap calculations, DOM measurements, style
+recalculation, listeners or unbounded memory. Compare smaller updates,
+memoization, code splitting, deferred work, virtualization or worker
+offload only for measured bottlenecks. Verify the [time contract](../product/temporal/timezone-and-time-editing.md)
+on 23- and 25-hour days. Reproduce the documented geometry concern before
+assigning a fix. Check drag, resizing, overlay anchoring, keyboard, focus,
+text overflow and scrollbars on compact and dense views. A jsdom pass
+cannot establish browser geometry or canvas behavior.
+
+**Exit evidence.** For each changed journey show input-to-content and
+confirmation times, frame and resource effects, before/after behavior
+under failure, and browser evidence on the affected layouts. Record any
+remaining server dependency for B15.3.3 and any open reliability case for
+B15.4. Keep performance findings separate from deferred design preferences.
+
+#### B15.3.3 — Backend, PostgreSQL and end-to-end performance
+
+**Purpose.** Use the request traces started in B15.3.1 to remove measured
+server work and verify the combined result. Follow A02, A03, A08, A10,
+A14–A18 and A23. Evaluate F03, F04, F06 and F07. Coordinate operational
+and isolation questions with B15.4.
+
+1. **Attribute the wait.** Split connection acquisition, queueing, Python
+   work, transaction time, SQL execution, lock waits, serialization and
+   response transfer. Inspect bounded concurrency and cancellation under
+   load. Compare payload and query counts per request and per journey.
+   Increasing parallelism can move the queue to PostgreSQL. Measure pool
+   saturation, throughput, error rate and tail latency together.
+2. **Profile the three read families.** The reference attributed 228.56 s
+   to scheduled windows, 67.89 s to the unstarted Session queue and 62.64 s
+   to Session inputs, about 81% of 443.12 cumulative SQL seconds. Capture
+   representative plans, actual rows and loops, buffers and temporary
+   work on a disposable database. Check cardinality across sparse and
+   dense ranges. Evaluate query shape, batching, late detail loading,
+   projections and indexes against equivalent rows, role filters and write
+   costs. Retain the [database reference](../database/README.md) and
+   Dictionary as the owners of the schema. Use forward migrations for
+   corrections. The research SQL diagnostic is a draft.
+3. **Isolate whole-series deletion.** The second run measured about
+   12.60 s for an Activity series versus 0.286 s for an Event series.
+   Compare each entity with its own matched control. Hold occurrence count,
+   materialized graph, protected history and scope constant. Separate
+   per-root work from lock contention. Verify retained and deleted records,
+   no resurrection after checkpoint, rollback on refusal, replay of the
+   same operation, independent readback and reload. Keep serialization,
+   authorization, revision checks and atomicity intact.
+4. **Exercise load and longevity.** Start with empty and typical calendars.
+   Suggested density steps are 100, 1,000 and 10,000 historical items.
+   Record how many are actually visible. Add multiple 730-occurrence
+   series, 100 planned Sessions, many Objectives and mixed Agenda, Area
+   and interval data. Vary one factor at a time before combining them.
+   Include slow networks, extended use, multiple tabs and concurrent
+   owners with isolated fixtures. Report resource growth and recovery
+   after load. These are proposed workloads, not product limits.
+
+**Exit evidence.** Replay all six [reference journeys](#reproduce-the-timeline-measurements)
+on comparable builds and report each separately. Include first and repeat
+Home visits, day content, direct and rail Inspector access, Create/Edit,
+move, Session and Objective actions, series acceptance and deletion. Label
+extra probes and load scenarios separately. Show baseline, candidate,
+sample counts, variability, missing observations, cost shifts, regressions
+and a keep/revise/reject decision. Preserve evidence of unchanged facts,
+permissions, refusals, replay and reload. No aggregate speedup can hide a
+broken journey. Review the report and unresolved risks with the owner
+before closing B15.3. Transfer security, recovery and operational items to
+B15.4 and exact same-candidate verification to B15.5.
+
+#### Recording progress and resuming safely
+
+Keep the [ledger](timeline-temporal-operational-map.md) as the dated
+record. For each intervention include the following.
+
+- Base and candidate SHA, worktree fingerprint, environment, data shape,
+  command, observer version, output location and any sampling gaps.
+- Journey, finding ID, supporting research IDs, contract owner, suspected
+  cause, alternatives considered, decision and reversal procedure.
+- Before/after numbers with units and denominators, test results by
+  boundary, failure or refusal evidence and remaining uncertainty.
+- Exact next action, pending owner decision or local run, and the criterion
+  for closing the current package.
+
+Refresh the existing branch handoff at a meaningful checkpoint. A returning
+chat should check the remote tip, consult the newest ledger entry and
+resume the first unfinished check. If another chat advanced the branch,
+compare the intervening diff and reconcile the evidence before editing.
+Keep long-lived rules in their owning documents. Avoid duplicate plans,
+runners and unreviewed changes to generated files.
 
 ### B15.4 — Review security, operations and reliability
 
@@ -166,6 +428,16 @@ and supply-chain risks. Verify Docker cleanup, CI and test stability,
 recovery, tracing, metrics and actionable Grafana alerts. Prioritize issues
 by severity, verify fixes and record unresolved risks. Discuss external
 services and configuration changes separately with the owner.
+
+Carry A06–A08, A14–A15, A23, A26 and A29 forward. Exercise identity
+changes in a second tab while Home stays mounted, expiry during in-flight
+reads, modal focus and dismissal conflicts, and write responses lost
+after commit. For series acceptance compare retry of unchanged intent,
+a changed draft and a concurrent edit. Verify owner isolation, receipts,
+revision checks, recovery and redacted diagnostics independently. Preserve
+the distinction between pending presentation and an accepted write.
+Record the reproducer, risk, remediation, verification and outstanding
+decision for each confirmed issue before qualification.
 
 ### B15.5 — Qualify one final candidate
 
@@ -178,6 +450,15 @@ worktree fingerprint, environment, commands, results and evidence locations.
 Repeat performance and stability checks and the owner's real-app review.
 Requalify after source or test changes. Focused passes on different revisions
 remain separate evidence.
+
+Use `bash tooling/verify-all-current-tests-local.sh` as the full reference
+under the testing standard. Verify exact case selection and skip reasons
+against actual collection, including real-stack groups. Reconcile generated
+drift, migration and data-bearing upgrade proof, ACLs and live catalog
+with the Dictionary. Include supported field parity across creation, edits
+and series scopes, duplication, Move and readback. The [B15.2 carry-over](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations)
+lists protected cases. Record open defects and coverage gaps before any
+release decision.
 
 ### B15.6 — Close and integrate
 

@@ -2,21 +2,99 @@
 
 ## Current sequence — Timeline consolidation and closure
 
-**Decision of 2026-12-15.** The owner approved B15.0–B15.6 on
-`feature/timeline-temporal-operational`. New Timeline features are paused.
-**B15.0 closed with documented sampling limits. B15.1 bounded audit and cleanup closed; B15.2 deferred-work reconciliation closed in bounded scope; B15.3 next.**
-The [baseline and audit findings](workstreams/timeline-temporal-operational-map.md)
-record the two owner baseline runs and the read/write path review. The [B15 audit register](workstreams/timeline-temporal-operational-b15-audit-register.md) tracks confirmed findings, remaining investigations and their target phases; the engineering research is supporting evidence, not approval of every technique.
-Final qualification and integration remain pending. [Project status](PROJECT-STATUS.md)
-tracks protected `main`.
+**Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
+`feature/timeline-temporal-operational` before expanding its product scope.
+**Next work is B15.3.1.** The owner approved exactly three performance
+work packages inside B15.3. Planning is recorded. Implementation and
+comparative measurements are still open. [Project status](PROJECT-STATUS.md)
+continues to describe protected `main`.
 
-Follow the [B15 execution plan](workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan)
-for scope and completion evidence. Measure the current experience before
-cleanup, reconcile code and documentation, inventory deferred work, improve
-performance, review security and operations, then qualify one final revision
-before integration through a pull request. The owner can refine each phase
-as findings emerge. Keep decisions in this roadmap and evidence in the
-[Timeline ledger](workstreams/timeline-temporal-operational-map.md).
+The objective is to shorten the wait between an action and useful, correct
+feedback. A fast empty shell leaves the user waiting for the calendar.
+A card that moves immediately but returns to the wrong day after reload is
+a regression. For every change we therefore check what the user sees, when
+the server accepts the action and what survives a fresh read.
+
+### Decisions and evidence carried forward
+
+| Stage | What was established | How the next stage uses it |
+| --- | --- | --- |
+| B15.0 · Baseline | Six real-stack journeys ran in the owner's WSL environment. The second run captured Home readiness on 82 of 85 visits. | Retain both reports. Compare the same journeys and keep missing or interrupted samples visible. Use a matched new control run for changed instrumentation. |
+| B15.1 · Audit, cleanup and documentation | The bounded review traced reads and writes, protected several out-of-order reads and recording retries, and retired verified obsolete code and runners. A01–A30 each have a disposition. | Check each relevant finding against current code. Open risks still need reproduction. Keep established tests, product rules and data ownership intact. |
+| B15.2 · Deferred work | The owner reviewed the [single inventory](#deferred-work) of 26 topics. It distinguishes existing foundations, intentional deferrals and unresolved choices. | Leave new features frozen. Fix defects in supported behavior in the owning B15 phase. Preserve the inventory and its rationale through integration. |
+
+### B15.3 performance sequence
+
+The three packages are ordered by dependency. Profiling starts across the
+whole request path in the first package. A database bottleneck found during
+a browser investigation can be addressed at its source as soon as the
+evidence supports it. Record the dependency and compare the affected
+journey before continuing. Measurement, research, regression tests,
+documentation and cleanup are part of each package.
+
+1. **[B15.3.1 — Architecture, data and communication](workstreams/timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication).**
+   Establish which component needs which data and how long a result stays
+   valid. First cover the rapid Activity switch that can briefly restore an
+   obsolete Session action. Then trace the six organization reads made by
+   both Timeline and its side panel. Evaluate shared reads, batching, bounded
+   caches, cancellation, selective refresh and read-only prefetch. Keep
+   changes to permissions, assignments and materialized occurrences visible
+   to every consumer. Deliver a measured decision for each selected path,
+   with an explicit way to reject stale data and recover from failure.
+2. **[B15.3.2 — Frontend and responsiveness](workstreams/timeline-temporal-operational-roadmap.md#b1532--frontend-and-responsiveness).**
+   Follow the user from entering Home through navigation, inspecting a card,
+   managing Sessions and Objectives, then editing, moving or deleting an
+   item. Compare direct and side-panel entry. Measure the first usable
+   content, successive frames and the confirmed result. Investigate browser
+   work, component updates, scroll, layout, memory and bundle loading.
+   Keep the same facts, interaction rules and recovery paths across all
+   entry points. Introduce provisional visual feedback only when a refusal
+   or uncertain outcome can be reconciled safely.
+3. **[B15.3.3 — Backend, PostgreSQL and end-to-end performance](workstreams/timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance).**
+   Separate request queueing, connection waits, SQL, serialization and
+   browser costs. Prioritize the scheduled window, unstarted Session queue,
+   Session inputs and whole Activity series deletion. Validate the selected
+   interventions on realistic calendars, under load and during failure.
+   Finish with a comparable before/after report, including regressions,
+   retained trade-offs and limits of the evidence.
+
+Use the [execution plan](workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan)
+for workloads, proposed budgets, test owners and completion criteria.
+The [audit register](workstreams/timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases)
+routes technical findings. The [research dossier](architecture/engineering-research/README.md)
+supplies alternatives to evaluate. The [ledger](workstreams/timeline-temporal-operational-map.md)
+records the chosen intervention, rejected alternatives, revision and
+results. Review material architecture or product choices with the owner.
+Selecting this sequence leaves technology choices and numerical targets
+open to measurement.
+
+### From performance to protected main
+
+**B15.4 — Security, operations and reliability.** Reproduce the remaining
+risks in their owning systems. Include a still-open Home after a change of
+account, late responses, loss of a write response after commit, retries,
+conflicting series edits, failure recovery and coordination between dialogs.
+Review server authorization, dependencies, operational cleanup, observability
+and actionable alerts. Record severity, proof of correction and residual
+risk. Enforce data isolation during performance work as well.
+
+**B15.5 — Qualify one candidate.** Reconcile current documentation,
+migrations, database catalog and Dictionary. Regenerate OpenAPI and the typed
+client from source and check reproducibility. Pin the resulting revision
+and worktree fingerprint. Run the full current test inventory, including
+normal tests, disposable PostgreSQL, browser journeys and the owner's
+real-application checks. Compare performance and stability again. Account
+for missing, skipped and failed cases. Requalify after changes. Keep earlier
+focused results attached to their own revisions.
+
+**B15.6 — Integrate and verify.** Resolve remaining release blockers,
+preserve unique decisions and evidence, and retire temporary branch handoffs
+under the [documentation lifecycle policy](development/documentation-lifecycle-policy.md).
+Reconcile against the current protected branch. Follow the
+[pull request and integration procedure](development/branching-and-environments.md),
+verify required CI and the resulting merged tree, then update integrated
+status. Start subsequent work from verified `main`. The sequence does not
+authorize a merge or activate any item below.
 
 ## Deferred work
 
@@ -783,9 +861,8 @@ No application, test, migration or generated artifact change and no new
 runtime execution evidence accompany B15.2 closure. New Timeline features
 remain frozen. The [B15 execution plan](workstreams/timeline-temporal-operational-roadmap.md)
 and [audit register](workstreams/timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases)
-own the next intervention phases. Review B15.3 scope with the owner before
-implementation; research candidates remain optional techniques, not
-approved fixes.
+own the next intervention phases. The owner subsequently approved the three-package B15.3 sequence
+above. Evaluate research candidates individually before adoption.
 
 ## Earlier Timeline planning context
 

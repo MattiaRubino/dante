@@ -1,3 +1,54 @@
+## 2026-12-15 — B15.3 three-package performance plan agreed
+
+Planning base `ce7993ea5c6966c09574b8fa1c54f9f02e904ec1`.
+The owner consolidated the proposed work into three packages. The
+[general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure)
+and [operational plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance)
+now govern the work. Preparation and measurement design are included in
+B15.3.1. Start cross-layer profiling there. B15.3.2 addresses frontend
+journeys. B15.3.3 includes backend, PostgreSQL, load and the final comparison.
+Numerical budgets remain proposals. No new dependency or infrastructure,
+new product behavior, release qualification or merge was approved.
+
+### Independent review of the planning base
+
+- Matched the two original report hashes to the [owner records](#2026-12-15--b150-closed-with-sampling-limits).
+  Recalculation from schema 2 confirmed 82 Home readiness samples,
+  1,678 ms median and 2,491 ms p95. On 78 visits two identical window
+  targets preceded readiness. The delay from first response to readiness
+  was 739 ms median in that subset. Six organization resources each
+  started twice within 25 ms in all 83 visits carrying that traffic.
+  The three leading statement IDs contributed about 81% of cumulative
+  SQL execution. These are historical observations, not a new speed test.
+- Checked all 30 audit dispositions and the 26 deferred topics. Research
+  v0.7 contains 102 distinct IDs, including 18 gap entries. Seven isolated
+  models ran in scratch. Environment, memory and elapsed-time differences
+  are expected. The models do not establish application performance.
+- In an isolated copy with Web source checked against the planning base,
+  the initial Vitest collection failed because the scratch copy lacked
+  `tsconfig.base.json`. Restored the repository configuration and fixture
+  paths. On Node 24.24.0 and Vitest 4.1.11, from `apps/web`,
+  `vitest run src/features/{home,temporal,temporal-create}/ --maxWorkers=4`
+  passed 1,169 tests in 148 files. `tsc --noEmit -p apps/web/tsconfig.json`
+  from the root passed. jsdom canvas warnings remain. The registry matched
+  550 discovered paths, 486 still UNREVIEWED. These checks are independent
+  of the earlier WSL runs.
+
+### Open A06 regression before expanded reuse
+
+A separate temporary probe reused a mounted `ActivitySessionCardControls`
+with the real `SessionSubjectControls` child and controlled policy responses.
+A was live, B stayed pending and the same consumer returned to A while the
+new A policy remained pending. The assertion that Avvia was unavailable
+failed in both card and Inspector variants. The button disappeared when
+the new answer was disabled. The probe was outside the passing inventory.
+This establishes component behavior only. Actual navigation reachability
+and the server response to a command were not tested. A15 remains separate.
+
+Next, persist the regression and resolve it in B15.3.1, then measure A01.
+The planning update changes documentation only. No new real-stack, browser,
+PostgreSQL, load or release gate run. Earlier evidence follows.
+
 ## 2026-12-15 — B15.2 owner review and bounded reconciliation closure
 
 Source candidate `8f97041a44cfccedf4834d004c95491fbf29f915`.
