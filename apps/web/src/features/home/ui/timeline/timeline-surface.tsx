@@ -31,10 +31,7 @@ import {
   type ActivityReplanDraft,
 } from '../../../temporal/remote-activity-edit-settings';
 import { createRemoteActivityInspector } from '../../../temporal/remote-activity-inspector';
-import {
-  createRemoteTemporalSessionDataSource,
-  type TemporalSessionView,
-} from '../../../temporal/remote-session-data-source';
+import { useTimelineSessionLists } from './use-timeline-session-lists';
 import { createRemoteRecurringProfileEdit } from '../../../temporal/remote-recurring-profile-edit';
 import { useTemporalTimelineRuntime } from '../../../temporal/timeline-runtime-boundary';
 import {
@@ -707,50 +704,10 @@ export function TimelineSurface({
       ]),
     ].sort();
   }, [state.allDayItems, state.eventsByDate]);
-  const dateLaneActivityKey = dateLaneActivityRefs.join('|');
-  const dateLaneSessionSource = useMemo(
-    () => createRemoteTemporalSessionDataSource(),
-    [],
+  const dateLaneSessions = useTimelineSessionLists(
+    prototypeMode ? [] : dateLaneActivityRefs,
+    readyRuntimeWindow,
   );
-  const [dateLaneSessions, setDateLaneSessions] = useState<
-    ReadonlyMap<string, readonly TemporalSessionView[]>
-  >(new Map());
-  const [dateLaneSessionRevision, setDateLaneSessionRevision] = useState(0);
-  useEffect(() => {
-    if (prototypeMode) return;
-    const refresh = () =>
-      setDateLaneSessionRevision((revision) => revision + 1);
-    window.addEventListener('dante:session-changed', refresh);
-    return () => window.removeEventListener('dante:session-changed', refresh);
-  }, [prototypeMode]);
-  useEffect(() => {
-    if (prototypeMode || !dateLaneActivityKey) return;
-    let cancelled = false;
-    void Promise.all(
-      dateLaneActivityRefs.map(async (activityRef) => {
-        try {
-          return [
-            activityRef,
-            await dateLaneSessionSource.list('activity', activityRef),
-          ] as const;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((entries) => {
-      if (!cancelled)
-        setDateLaneSessions(new Map(entries.filter((entry) => entry !== null)));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    dateLaneActivityKey,
-    dateLaneActivityRefs,
-    dateLaneSessionRevision,
-    dateLaneSessionSource,
-    prototypeMode,
-  ]);
   const projectedDateLaneItems = useMemo(
     () =>
       projectTimelineDateLaneSessions(

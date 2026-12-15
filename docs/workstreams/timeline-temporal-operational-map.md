@@ -1,3 +1,48 @@
+## B15.3.1 Session projection ownership
+
+2026-12-15 · implementation parent `e9a269a20` on
+`feature/timeline-temporal-operational`. Matched WSL timing is open.
+
+The [surface](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx)
+needs the started instants of both timed and all-day Activities, including
+sources outside the rendered day. It already deduplicates their references.
+The effect also depended on array identity. Rebuilding the same projection
+for an Area or group change, or notifying one live Session, started one GET
+for every subject. The [projection owner](../../apps/web/src/features/home/ui/timeline/use-timeline-session-lists.ts)
+now compares the ordered set within one mounted surface and one published
+window. A new accepted window (including a checkpoint or zone projection)
+still reads the complete set. There is no cross-Home store or time-based
+reuse. Layout reconciliation precedes the initial read. Empty coverage
+detaches old observations. Returning to the same references starts fresh.
+
+An explicit Activity reference refreshes that Activity. The list includes
+all planned rows, pauses and attempts for the subject. An unrelated ref
+does no projection work. A notification without a subject still refreshes
+all subjects, including deletion and Vault flows. Each replacement aborts
+the old GET for that ref. A response must still own its slot after the
+batch settles, even if the transport ignores cancellation. A single
+failure removes only that subject's overlay. Successful siblings survive.
+A newer targeted update can publish while the rest of the window is slow.
+Panel, outcomes, command eligibility and editor readback remain independent.
+
+[Regression](../../apps/web/src/features/home/ui/timeline/timeline-session-reality.test.ts)
+with 100 refs and mocked HTTP, counts per trigger for this reader only.
+The old column follows the previous unconditional map over 100 refs.
+
+| Trigger | Previous starts | Observed starts |
+| --- | ---: | ---: |
+| Initial window | 100 | 100 |
+| Same refs rebuilt for presentation | 100 | 0 |
+| Change outside the set | 100 | 0 |
+| One named subject | 100 | 1 |
+| Unscoped notification | 100 | 100 |
+| New accepted window, same refs | 100 | 100 |
+
+The focused run covered the projection, transport, hydration and runtime
+boundaries (78 tests). These counts establish browser work at the reader.
+They cannot identify the callers behind all 2,889 historical GETs or
+measure PostgreSQL execution and input-to-paint latency.
+
 ## B15.3.1 window reads
 
 2026-12-15 · implementation parent `f0d135dd9b544bb43959000507211586904eaf7e`

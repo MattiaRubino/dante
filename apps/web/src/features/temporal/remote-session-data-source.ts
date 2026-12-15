@@ -206,6 +206,7 @@ export function createRemoteTemporalSessionDataSource(
     path: string,
     method: 'GET' | 'POST',
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<unknown> {
     const headers = new Headers();
     if (method === 'POST') {
@@ -215,6 +216,7 @@ export function createRemoteTemporalSessionDataSource(
     const response = await webFetch(path, {
       method,
       headers,
+      ...(signal ? { signal } : {}),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const value: unknown = await response.json();
@@ -236,12 +238,13 @@ export function createRemoteTemporalSessionDataSource(
     async list(
       kind: SessionSubjectKind,
       subjectRef: string,
+      signal?: AbortSignal,
     ): Promise<TemporalSessionView[]> {
       const path =
         kind === 'activity'
           ? `/api/v1/temporal/activities/${encodeURIComponent(subjectRef)}/sessions`
           : `/api/v1/temporal/occurrences/${encodeURIComponent(subjectRef)}/sessions`;
-      const value = await send(path, 'GET');
+      const value = await send(path, 'GET', undefined, signal);
       if (!Array.isArray(value)) {
         throw new TemporalSessionRemoteError(
           'protocol',

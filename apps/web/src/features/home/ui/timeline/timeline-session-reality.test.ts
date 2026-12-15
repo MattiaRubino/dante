@@ -1,5 +1,8 @@
 import { Temporal } from '@dante/time';
-import { describe, expect, it } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { useTimelineSessionLists } from './use-timeline-session-lists';
 
 import { createTimelineTimeMapper } from './model/timeline-density';
 import { computeTimelineEventLayouts } from './model/timeline-layout';
@@ -938,5 +941,157 @@ describe('one-card Activity actual Session projection', () => {
     expect(second?.sessionRefs).toEqual(first?.sessionRefs);
     expect(visual.started_at).toBe('2026-10-10T09:08:50Z');
     expect(visual.ended_at).toBeNull();
+  });
+});
+
+describe('Session lists for timed and all-day projections', () => {
+  const snapshot = {
+    kind: 'window',
+    startDate: '2026-10-10',
+    endDateExclusive: '2026-10-12',
+    effectiveZoneId: 'Europe/Rome',
+    items: [],
+  } as const;
+
+  function notify(detail?: string) {
+    window.dispatchEvent(
+      detail
+        ? new CustomEvent('dante:session-changed', { detail })
+        : new Event('dante:session-changed'),
+    );
+  }
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps 100 stable subjects through recoloring and targets one live change, retaining broad and window refreshes', async () => {
+    const fetcher = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json([])),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const refs = Array.from({ length: 100 }, (_, i) =>
+      String(i).padStart(3, '0'),
+    );
+    const { result, rerender } = renderHook(
+      (props) => useTimelineSessionLists(props.refs, props.snapshot),
+      { initialProps: { refs, snapshot } },
+    );
+    await act(async () => {});
+    expect(result.current.size).toBe(100);
+    expect(fetcher).toHaveBeenCalledTimes(100);
+    const other = result.current.get('002');
+    rerender({ refs: [...refs], snapshot });
+    await act(async () => {
+      notify('offscreen');
+      await Promise.resolve();
+    });
+    expect(fetcher).toHaveBeenCalledTimes(100);
+    await act(async () => {
+      notify('001');
+      await Promise.resolve();
+    });
+    expect(fetcher).toHaveBeenCalledTimes(101);
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe(
+      '/api/v1/temporal/activities/001/sessions',
+    );
+    expect(result.current.get('002')).toBe(other);
+    await act(async () => {
+      notify();
+      await Promise.resolve();
+    });
+    expect(fetcher).toHaveBeenCalledTimes(201);
+    rerender({ refs, snapshot: { ...snapshot } });
+    await act(async () => {});
+    expect(fetcher).toHaveBeenCalledTimes(301);
+  });
+
+  it('lets a newer result win while a slow sibling is pending and isolates a failed refresh', async () => {
+    let finish!: (value: Response) => void;
+    let sibling!: (value: Response) => void;
+    const fetcher = vi
+      .fn<typeof fetch>(() => Promise.resolve(Response.json([])))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            sibling = resolve;
+          }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const { result } = renderHook(() =>
+      useTimelineSessionLists(['a', 'b'], snapshot),
+    );
+    await act(async () => {});
+    await act(async () => {
+      notify('a');
+      await Promise.resolve();
+    });
+    const first = result.current.get('a');
+    expect(first).toEqual([]);
+    expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(fetcher.mock.calls[1]?.[1]?.signal?.aborted).toBe(false);
+    await act(async () => {
+      finish(Response.json({}));
+      sibling(Response.json([]));
+      await Promise.resolve();
+    });
+    expect(result.current.get('a')).toBe(first);
+    expect(result.current.has('b')).toBe(true);
+    fetcher.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      notify('a');
+      await Promise.resolve();
+    });
+    expect([...result.current.keys()]).toEqual(['b']);
+    await act(async () => {
+      notify('a');
+      await Promise.resolve();
+    });
+    expect(result.current.size).toBe(2);
+  });
+
+  it('retires old reads on empty coverage, return and unmount even when transport ignores abort', async () => {
+    let fail!: (reason: Error) => void;
+    const fetcher = vi
+      .fn<typeof fetch>(() => Promise.resolve(Response.json([])))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            fail = reject;
+          }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const { result, rerender, unmount } = renderHook(
+      (refs) => useTimelineSessionLists(refs, snapshot),
+      { initialProps: ['a'] },
+    );
+    await act(async () => {});
+    rerender([]);
+    expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    rerender(['a']);
+    await act(async () => {});
+    expect(result.current.size).toBe(1);
+    await act(async () => {
+      fail(new Error('late'));
+      await Promise.resolve();
+    });
+    expect(result.current.size).toBe(1);
+    rerender([]);
+    expect(result.current.size).toBe(0);
+    rerender(['a']);
+    expect(result.current.size).toBe(0);
+    await act(async () => {});
+    notify('a');
+    unmount();
+    expect(fetcher.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
+    notify('a');
+    expect(fetcher).toHaveBeenCalledTimes(4);
   });
 });

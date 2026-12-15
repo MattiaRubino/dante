@@ -3851,8 +3851,8 @@
       "suite": "web-unit-component",
       "contract_id": "T07",
       "candidate_behavior": "timeline session reality",
-      "purpose": "Verify factual Session projection onto one Activity card, including a Session spanning both passages through an autumn repeated hour.",
-      "invariant": "Factual start and end instants and one card survive clock fallback without duplicating the Activity.",
+      "purpose": "Verify factual Session projection onto one Activity card, including a Session spanning both passages through an autumn repeated hour. Exercise projection changes and overlapping Session reads for timed and all-day subjects.",
+      "invariant": "Factual start and end instants and one card survive clock fallback without duplicating the Activity. Stable refs in one window avoid repeated reads, a named change reloads its subject, and retired or failed reads cannot erase current siblings.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
