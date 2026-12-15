@@ -377,10 +377,15 @@ test.describe('Timeline B02-E full-stack Schedule forms', () => {
       ignoreHTTPSErrors: true,
       timezoneId: 'Europe/Rome',
     });
+    let finish: (() => Promise<void>) | undefined;
     try {
       const page = await context.newPage();
       await useItalianLocale(page);
       await signIn(page, emailFor(testInfo, 2));
+      if (process.env.DANTE_TIMELINE_BASELINE) {
+        const { beginBaseline } = await import('./temporal-baseline');
+        finish = await beginBaseline(page, testInfo);
+      }
       const day = Temporal.Now.plainDateISO('Europe/Rome')
         .add({ days: 1 })
         .toString();
@@ -436,8 +441,13 @@ test.describe('Timeline B02-E full-stack Schedule forms', () => {
       expect(String(persisted?.starts_local_at)).toContain(`${day}T10:15`);
       expect(String(persisted?.ends_local_at)).toContain(`${day}T11:15`);
       await expect(card).toHaveAttribute('aria-label', /10:15/);
+      if (finish) {
+        const { revisitDay } = await import('./temporal-baseline');
+        await revisitDay(page);
+      }
     } finally {
-      await context.close();
+      if (finish) await finish().finally(() => context.close());
+      else await context.close();
     }
   });
 

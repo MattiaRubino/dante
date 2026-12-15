@@ -377,6 +377,11 @@ export async function isolatedTemporalAccount(
     expect(auth.status(), 'authenticate isolated recording account').toBe(200);
     const page = await context.newPage();
     await page.addInitScript(() => localStorage.setItem('dante.locale', 'it'));
+    if (process.env.DANTE_TIMELINE_BASELINE) {
+      const { beginBaseline } = await import('./temporal-baseline');
+      const finish = await beginBaseline(page, info);
+      return { page, close: () => finish().finally(() => context.close()) };
+    }
     return { page, close: () => context.close() };
   } catch (error) {
     await context.close();

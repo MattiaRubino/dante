@@ -1,10 +1,20 @@
-## Resume here — 2026-12-15
+## Resume here — B15.0 in progress, 2026-12-15
 
-On `feature/timeline-temporal-operational`, start [B15.0](timeline-temporal-operational-roadmap.md#b15-execution-plan)
-on the owner's next message. Capture the baseline before cleanup. New
-Timeline features are paused. Follow the [live ledger](timeline-temporal-operational-map.md)
-for actual results and the [general roadmap](../ROADMAP.md#deferred-work)
-for deferred work. Earlier task instructions below are historical.
+Read the remote tip of `feature/timeline-temporal-operational` and check for
+newer owner evidence first. The [live ledger](timeline-temporal-operational-map.md)
+has the initial code investigation and historical measurements. Follow the
+[measurement procedure](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
+The next evidence is the owner's WSL `TIMELINE_BASELINE.json`. If already
+available, inspect it before requesting any rerun. Check source consistency,
+which journeys completed, missing samples, first and repeated Home timings,
+day navigation, action feedback, HTTP traffic and PostgreSQL deltas. Rank
+observed delays separately from hypotheses and record the result in
+the workstream ledger before proceeding to B15.1.
+
+Preserve accepted Timeline rules and the [feature freeze](../ROADMAP.md).
+The owner runs real-stack checks locally. Keep full release qualification
+for B15.5 and protected-main integration for B15.6. Earlier instructions
+below are historical.
 
 ## 2026-11-11 — P2-A01 advances to deletion; whole-series DELETE exceeds 15-second E2E wait
 

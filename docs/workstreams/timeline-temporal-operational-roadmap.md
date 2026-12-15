@@ -2,7 +2,7 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. Next action on the owner's next message — B15.0.**
+**Approved 2026-12-15. B15.0 in progress — owner-local measurements pending.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -17,6 +17,46 @@ Compare first use with repeat visits. Measure input to visible response and
 time to server confirmation separately. Include request counts and sizes,
 latency distributions, rendering work, memory, CPU and database activity.
 Keep the same scenarios and environment available for B15.3 comparisons.
+
+#### Reproduce the Timeline measurements
+
+Run `python3 tooling/testing/run_timeline_baseline.py` from the repository root
+in the owner's WSL environment on the feature branch with Docker running.
+The [runner](../../tooling/testing/run_timeline_baseline.py) verifies the
+six-case selection, uses a fresh control ID, loopback port and disposable
+PostgreSQL 18.6 stack, builds the production Web assets and runs one Chromium
+worker without retries or tracing. Keep the workstation load comparable.
+The last REPORT line identifies `temp/timeline-baseline.*/TIMELINE_BASELINE.json`.
+Share that JSON. The console log and browser failure artifacts stay local.
+
+| Existing journey | Workload |
+| --- | --- |
+| Schedule card move | Replan by keyboard, reload, then select an adjacent day and return twice in the same week under instrumentation. |
+| OBJ-08 | One live main Session with six measures through start, pause, resume and stop. |
+| OBJ-12 | Five pending results, Inspector access through the right panel, confirmations, correction, deletion and re-entry. |
+| 100 configured parts | One Activity with 100 named Sessions plus twelve other Activities, nested scrolling, search and partial resolution. |
+| P2-A01 and P2-E01 | Native Activity and Event series, local and following changes and deletions. |
+
+Read revision, local changes fingerprint, environment, exit code and
+`gaps` first. The first Home sample is the first observed navigation in
+a fresh authenticated context. Later navigations can involve more data.
+A day selection measures the selected header state. The
+[observer](../../apps/web/e2e/auth/temporal-baseline.ts) records DOM
+milestones and the second animation frame as a rendering estimate. The
+first ready Timeline may precede later recurrence materialization.
+Check input markers against completed samples, since navigation can cut
+observations short. A missing sample has no measured duration.
+
+Inspect browser Temporal requests by navigation, method and normalized
+route. Use relative timestamps to align a click with the relevant write and
+subsequent reads. HTTP timing runs from request start to response end.
+The UI event time is `origin + at` relative to the scenario start.
+Treat p95 from small samples as descriptive. Keep startup and automation
+waits separate. Browser counters include JavaScript heap, task, script and
+layout measurements. PostgreSQL deltas cover non-admin statements on the
+disposable database, including scenario setup and independent verification
+reads. Query IDs allow ranking within a run. Attributing SQL time to one
+click requires a separate trace. Sustained load tests belong to B15.3.
 
 ### B15.1 — Audit, cleanup and documentation
 

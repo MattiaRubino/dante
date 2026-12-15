@@ -1,3 +1,33 @@
+## 2026-12-15 — B15.0 investigation and collection
+
+Starting feature revision `0f2a156be`. The [measurement procedure](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
+is ready for owner WSL execution. The baseline stays open until the report
+has been reviewed for completeness, workload and sources of delay.
+
+### Earlier trace evidence
+
+Recounted the three preserved Chromium network traces from
+`objectives-regression.Ndtd2Apm.tar.gz` on `28e6908da`. The Event series
+journeys stopped at an old assertion. Across 14 Home documents, 516 of 844
+browser requests under `/api/v1/temporal/` were GETs to the six organization
+paths. Counts include interrupted traffic and exclude Playwright API clients.
+Each first document began with two sets of six requests within 2 ms.
+The respective medians for completed HTTP 200 Timeline window reads were
+730, 762 and 793 ms (18, 17 and 13 samples). Overlapping durations cannot be
+added to obtain user wait time. Recheck on the measured candidate.
+
+### Questions to resolve before optimization
+
+| Check | Existing path and reason |
+| --- | --- |
+| Repeated organization reads | `TimelineSurface` and `ContextRail` each mount `useTimelineOrganization`. Each load requests areas, assignments, unassigned items, tags, tag assignments and routines. Each newly accepted window can trigger another refresh for recurring Activity colors. Count repeated bursts per document and preserve post-checkpoint colors. |
+| Slow initial window | `timeline-runtime-boundary.tsx` can read immediately, after priority checkpoint and after full checkpoint. `application.py` loads scheduled and expected rows. `occurrence.py` awaits each current recurrence source in sequence. Compare initial readiness and follow-up work for single items and series. |
+| Card and Inspector cost | `timeline-card-details.ts` loads Activity edit data or Event detail and Objectives per eligible mounted card. Invalidation can repeat these reads alongside open Inspector and side-panel reads. Compare traffic with the 13-Activity case and on result confirmation. |
+| Session and Review latency | `use-session-panel.ts` coalesces overlapping refreshes and schedules further reads. `session_panel_api.py` can read separate ranges for the viewport and today. `resolution_queue_api.py` also reads unstarted Session inputs. Compare play, pause and panel traffic with PostgreSQL deltas before choosing changes. |
+
+The measurement hooks are opt-in. The full qualification remains scheduled
+for B15.5.
+
 ## 2026-12-15 — B15 plan approved
 
 The owner paused new Timeline features and approved the [B15 execution plan](timeline-temporal-operational-roadmap.md#b15-execution-plan).
