@@ -19,10 +19,16 @@ The prior narrow consistency fixes are retained. The register records
 reviewed read/write/cache/clock/recurrence/DB/Auth boundaries, candidate
 defects and verification obligations. The old all-day details hook lost
 its original consumer in `879e2eed`; obtain branch-wide reference proof
-before retiring it. Complete the unused-path/old-runner and remaining
-coverage inventory; do not infer exhaustive review from the green Web
-suite or static tree counts. Keep unresolved issues explicit, including
-mounted Auth owner changes and unknown-commit series recovery.
+before retiring it. The 14 legacy runner bodies, exact 548/550 discovery difference, current
+27-group gate, high-risk existing test owners and 110 active links / 14
+anchors have been reviewed at `b2f95a5a` (register A20–A27). Three legacy
+runners can publish Git changes; do not execute them. The real-stack
+runner's count-only final JUnit/skip proof is tracked for B15.5. Next
+obtain one pinned WSL reverse-reference inventory for all-day hook and
+legacy runners, including dynamic imports; determine safe retirement
+and finish disposition/coverage review. No fresh suite execution in
+this document-only supplement. Keep mounted Auth owner change and
+unknown-commit series recovery explicit; no broad fixes in B15.1.
 
 Engineering research v0.7 remains [supporting evidence](../architecture/engineering-research/README.md),
 not an architecture approval. B15.2 reconciles deferred work and triages

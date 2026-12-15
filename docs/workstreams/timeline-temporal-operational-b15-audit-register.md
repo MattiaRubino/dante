@@ -4,6 +4,9 @@
 **Reviewed source:** `9ce7407439c3af5643098e503fd5ff72d919dbd1` on
 `feature/timeline-temporal-operational`. This register indexes findings,
 not new product decisions, architecture approvals or release qualification.
+**Supplemental static review:** `b2f95a5a23b28f5748069ab63913bcb151ee749d`;
+this intervening commit changes only documentation. The owner execution
+anchor remains `9ce740743`, not the later document revisions.
 
 ## 1. Scope, evidence and disposition
 
@@ -322,14 +325,25 @@ reopening or product/implementation change.
 ### A20 — Test registry / semantic quality (CONFIRMED inventory; B15.1/B15.5)
 
 Owner log reports 550 registered/discovered files and 486 UNREVIEWED.
-The separate filename guard covers 548 because it has a different
-configured discovery scope; do not equate these counters or delete two
-tests to force agreement. A green file is not automatic QUALIFIED.
+Exact reconciliation at `b2f95a5a`: the tracked tree and both discovery
+implementations account for 548 filename-guard paths and 550 registry
+paths. The two registry-only paths are `tests/prototypes/frontend-preprod-contracts.py`
+and `tests/prototypes/world-focus-preprod-contracts.py`, explicitly added
+by `verify_test_integrity.py`; both have their own official gate group.
+No naming-only path exists in the tracked tree. Registry statuses are 64
+QUALIFIED and 486 UNREVIEWED. These are file counts, not case counts. A green file is not automatic QUALIFIED.
 Update audit notes for the two newly verified owners, retain their
 existing qualification statuses, and review test intent, refusal,
 cross-boundary scenarios, fixtures and overlap under the mandatory test
 standard. Full-registry semantic qualification has not been achieved.
 No assertion removal, skip, xfail or threshold change authorized.
+
+A bounded path-based inventory of Home/Temporal/Temporal Create Web tests,
+Temporal PostgreSQL integration, and the named Temporal/Timeline/Draft
+Vault/Activity/Event/Schedule browser paths identifies 274 registry records
+(223 UNREVIEWED, 51 QUALIFIED). This deliberately excludes some shared
+and backend unit owners; it is not the complete Temporal contract graph.
+A green component suite does not establish real-stack coverage.
 
 ### A21 — jsdom and i18next warnings (CONFIRMED test-log observations; B15.1/B15.5)
 
@@ -340,7 +354,13 @@ whether each owning test asserts localized text/graphics or only
 structural state. Use real translation initialization or a deliberate
 fixture and real browser graphics verification where needed; do not
 mute warnings globally or replace graphics with mocks and claim a
-browser PASS.
+browser PASS. Checked representative current files: Home page, Create
+entry authoring and all-day layer explicitly initialize the real Web i18n
+fixture/language; Event/Activity Inspector and ContextRail have different
+adapter mocks and no equivalent initialization in the inspected source.
+Investigate actual translation boundary rather than changing production
+copy to satisfy tests. Keep structural jsdom checks distinct from
+browser graphics and localized accessible-name acceptance.
 
 ### A22 — Older runners and temporary artifacts (CANDIDATE cleanup; B15.1)
 
@@ -355,6 +375,39 @@ before archive/removal. Do not remove executable regressions or
 migration files merely because their names are old. Research scripts
 under docs are non-authoritative experiments, not registered tests.
 No repository-wide absence/temporary-file certification yet.
+
+#### A22.1 — Actual runner command inventory at `b2f95a5a`
+
+All 14 listed legacy scripts were read. Every explicitly extracted
+repository-relative Python/TypeScript source/test/migration path resolves
+in the complete tracked tree (static check, not execution or dynamic
+reference proof). Their selected test files remain valuable; the scripts
+are not separate sources of contract truth.
+
+| Runner scope | Observed side effects / disposition |
+| --- | --- |
+| `verify-b14-m4-local.sh` | Pull, API generation and conditional add/commit/push of generated API files. Historical publisher; do not use as a current check. |
+| `verify_static_repair_20261013.sh`, `verify_work_handoff_20261014.sh` | Pull, whole-tree formatting, conditional `git add -u`, commit and push. Historical mutating repair; not general validators. |
+| `verify-b14-m5-local.sh`, `verify-b14-m5-objectives-local.sh` | Pull and API generation; focused historical evidence; not the canonical current qualification. |
+| `verify-b14-m5-ui-acceptance-local.sh` | Pull and selected PostgreSQL/Web checks. |
+| `verify-b14-draft-vault-local.sh`, `verify-b14-session-home-workspace-local.sh`, `verify-b14-session-live-local.sh`, `verify-b14-session-panel-local.sh` | API generation and selected tests; generation changes local artifacts. Preserve explicit generated-client review discipline. |
+| `verify-b14-oct12-regressions-local.sh`, `verify-b14-session-desk-realapp-fixes-local.sh`, `verify-b14-session-home-workspace-repair-local.sh`, `verify-b14-session-live-repair-local.sh` | Focused historical tests/quality checks; no executable automatic Git publication identified. |
+
+Canonical `verify-all-current-tests-local.sh` declares exactly 27 groups;
+`run_parallel_gate.py` derives its inventory from it and offers a 24-group
+no-browser option, which cannot qualify browser acceptance. The three
+browser groups are separate Session-panel fixture, non-auth fixture and
+real-stack routes. Do not equate the former with real PostgreSQL or all
+three real-stack browser projects. Historical one-shot scripts must not
+be run just to find out if they are still needed. Candidate retirement
+requires exact reverse references, replacement mapping and retention of
+unique historical evidence. No script deleted in this checkpoint.
+
+Root Prettier and ESLint configuration explicitly excludes `docs/`;
+backend Ruff gate runs within `apps/backend`. The imported research
+scripts are outside the registered test discovery roots and do not add
+production dependencies or qualify the application. Keep their evidence
+classification; do not move them into executable tests by accident.
 
 ### A23 — Baseline coverage and observability (CONFIRMED limits; B15.3/B15.4)
 
@@ -378,6 +431,70 @@ when required by subsequent changes; final qualification must use one
 SHA/worktree fingerprint, all mandatory groups and honest failures.
 Retain B15.0 as the comparison reference, not the current release gate.
 
+### A25 — Browser gate proof strength (CONFIRMED structural gap; B15.5)
+
+`tooling/testing/run_real_stack_playwright.py`: lines 82–175 verify exact
+Chromium planning/partition identities from `--list`; lines 278–341
+use a count for each normal project and the concrete number of
+`<testcase>` elements for JUnit. The fast Chromium completion at
+1096–1102 also compares counts and a global skip threshold, not the
+individual identity of every JUnit case. A report replacing one expected
+case with another duplicate could preserve the count; a new skip could
+replace an old skip without exceeding four. This is a limitation of
+the verification invariant, not evidence that any actual Playwright run
+lost or duplicated a case. The one-worker, no-project serial fallback
+at 1254–1269 returns Playwright exit status directly and does not apply
+the independent per-project JUnit check in that branch.
+
+Before final qualification, consider matching the collected and recorded
+case identities per project and partition, with multiplicity, reviewed
+skip IDs/reasons and explicit complete coverage. Preserve all three
+browser projects, zero retries, independent test accounts, real DB
+isolation and the partial-diagnostics distinction. Regression obligations:
+same-count missing/duplicate case, changed skip identity, interrupted
+report, project substitution, filtered selection and serial/parallel
+equivalence. Do not alter the runner or accepted test outcomes during
+this audit. The 39/103/142 numbers remain historical, not the current
+live Playwright inventory. Obtain actual collection output before
+B15.5, not a regex estimate.
+
+### A26 — Coverage owner reconciliation (RETAIN + gaps; B15.2/B15.4/B15.5)
+
+Current source inspected at `b2f95a5a`; these are existing assertions,
+not a new execution result.
+
+| Concern | Existing owner and evidence in source | Remaining proof |
+| --- | --- | --- |
+| Recording retry after lost successful response | `e2e/auth/temporal-session-recording-editor.spec.ts:2066–2138`: actual route.fetch then abort, canonical committed record, identical retry payload and unchanged recordings | Retain and rerun after final source; add staged-deletion and changed-intent ambiguous outcomes where not already covered. Do not duplicate the simple lost-response journey. |
+| Stale recording correction | Same file 2144–2214: second page, changed material state, stale 409, draft remains, canonical reread unchanged | Distinct from Auth account change or cross-device identity. |
+| Recording time/children | Existing 66 component cases; time rules 17 PASS in owner log; E2E cases include DST repeated hour, 100 children, paused intervals and deferred removal | Browser/PG run on final candidate. Preserve editable invalid drafts and no mutation before Save. |
+| Finite all-day recurrence and renewal | `e2e/auth/temporal-all-day-regressions.spec.ts:325–358` verifies 730 input clamp and last of three bars; 365–457 intercepts renewal HTTP for the UI 30→29 and conflict states | UI interception is not a real 730-expiry/renewal transaction proof. PG owner `test_occurrence_checkpoint.py` has the open allowance, replay and concurrent checkpoint cases; retain those and current browser journeys. |
+| Structural series review | `temporal-occurrence-inventory-fence.test.ts:224–287` asserts preview → accept → queued checkpoint ordering; separate cases cancel/reject and retain 409. PG scoped edit owner tests protected future/selected/local cases | Same-tab mocks are not cross-tab DB proof. Unknown successful accept response remains A08; separate from already covered recording lost response. |
+| Draft capacity atomicity | `e2e/auth/draft-vault-real-lifecycle.spec.ts:600–684` checks full-capacity Move 409, original remains, one deletion frees slot and retry accepts | Retain real-stack verification, distinguish three non-auth stress journeys in `draft-vault-new-stress.spec.ts`. |
+| Objective result veto | PG `test_objective_atomic_edit.py` has atomic edit/retirement replay and recorded-result veto; `temporal-stateful-runtime.spec.ts` has Event Objective and live Activity factual preservation | Current real stack/PG, manual product acceptance, owner-scoped access. |
+
+The full recording spec also contains real hard-delete and recurrence
+isolation cases. Do not add a new file for every gap when an existing
+owner already exercises the invariant. Assertions, fixtures, refusal
+and exact execution evidence must all be checked before QUALIFIED status
+changes. No registry status promotion in this supplemental pass.
+
+### A27 — Active navigation recheck (CONFIRMED bounded)
+
+Ten current entry-point documents (docs/Product/Frontend/Home/Database/
+Logical/Physical indexes, this register, active handoff and active plan)
+were checked against the complete `b2f95a5a` Git tree: 110 relative
+Markdown links resolve and all 14 linked heading anchors match the
+target heading or explicit ID (three anchor target documents). Handoff
+and roadmap checks use their current portions rather than old dated
+instructions. This is a bounded path/heading check, not a full Markdown
+renderer or semantic audit of every historic reference. Git tree has
+4,190 entries including directories. The one commit between owner-tested
+`9ce740743` and `b2f95a5a` changes 13 documentation files only.
+Protected main read independently as `981f6cf9ad985d0b811bc4172c12a7529fbc9b15`;
+candidate ahead 4,773, behind zero at this review. Do not infer the
+owner's current local state from the remote tree.
+
 ## 7. Remaining B15.1 closure checklist
 
 - [x] Pin active branch/source, preserve prior evidence and record the
@@ -397,17 +514,24 @@ Retain B15.0 as the comparison reference, not the current release gate.
 - [ ] Complete remaining bounded code, style, test-owner and tooling
   inventory; prioritize by risk, not by arbitrary file count. Record
   reference/coverage gaps and any safe cleanup evidence.
-- [ ] Review current-doc navigation and changed links/anchors, distinguish
-  frozen historical evidence from active authority, and confirm no useful
-  requirements or unique evidence were lost.
+- [x] Recheck bounded active navigation paths and anchors (A27); previous
+  reconciliation retained historical sections. Full historic-document
+  compaction and unique-evidence review remain required for retirement.
+- [x] Read all 14 candidate legacy runner command bodies, map current gate
+  ownership and flag mutating runners (A22.1); classify JUnit proof gap
+  and existing high-risk test owners (A25–A26). Reverse-reference and
+  safe-retirement checks are still open.
 - [ ] Produce the final B15.1 disposition (closed, retained, deferred
   implementation, or explicit blocker for each finding). Only then mark
   B15.1 closed and move to B15.2. Do not claim all 486 UNREVIEWED
   test files were semantically qualified or all monorepo files audited.
 
-A single read-only WSL collection can unblock reverse references,
-migration graph and worktree inspection. Use `git grep` at the pinned
-candidate, not GitHub default-branch code search. A grep miss alone does
+The next single read-only WSL collection should report exact tracked
+references to the all-day hook/module and all 14 runner basenames, plus
+Web dynamic-import discovery patterns and current worktree/branch state.
+Use `git grep` at the pinned candidate, not GitHub default-branch code
+search. Review migrations separately if needed; no persistent DB action
+is required for this reference collection. A grep miss alone does
 not prove absence of dynamic runtime consumers. Any actual cleanup
 must have exact scope, contract/owner review and relevant focused
 validation. B15.1 does not require rerunning the expensive full release

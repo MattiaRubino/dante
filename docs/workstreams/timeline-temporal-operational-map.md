@@ -1,3 +1,32 @@
+## 2026-12-15 — B15.1 runner, coverage and navigation audit supplement
+
+Source reviewed `b2f95a5a23b28f5748069ab63913bcb151ee749d`.
+Compared with owner-tested `9ce740743`: one commit, 13 documentation
+files only. Protected main `981f6cf9ad985d0b811bc4172c12a7529fbc9b15`,
+candidate 4773 ahead / 0 behind at that checkpoint. The latest owner
+execution remains 1169/1169 Web cases at `9ce740743`.
+
+Extended the [audit register](timeline-temporal-operational-b15-audit-register.md)
+A20–A27: exactly reconcile filename discovery (548) and registry (550)
+by the two prototype contract scripts; 64 QUALIFIED / 486 UNREVIEWED.
+Read all 14 historical local runner bodies, identifying three conditional
+Git publishers, API generation side effects and existing test-path
+targets. Do not run these old publishers for audit. Canonical full gate
+has 27 groups; non-browser option has 24. Inspected real-stack planning,
+JUnit and serial fallback: final report equality currently relies on
+counts and a global skip threshold, not case-identity equality; retained
+as B15.5 verification gap, no actual lost case alleged. Reviewed existing
+real recording lost-response and two-tab stale Save assertions, all-day
+renewal interception versus PG ownership, series lease, draft capacity
+rollback and Objective veto. Ten active documents: 110 relative links
+and 14 heading anchors resolved at the reviewed SHA.
+
+This checkpoint is documentation-only. No application, runner, registry
+status, migration or test changes, no extra test run, no deletion. B15.1
+still requires branch-wide references for the old all-day hook and 14
+runners, dynamic discovery review, safe retirement disposition and
+remaining bounded coverage review. No B15.3 or B15.4 implementation.
+
 ## 2026-12-15 — B15.1 owner Web evidence and audit/documentation reconciliation
 
 Owner supplied `Markdown incollato(20261215-155121).md`. The guarded WSL
