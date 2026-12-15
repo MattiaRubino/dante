@@ -385,7 +385,9 @@ async function saveOneOffEditor(
     'atomic Edit must succeed before canonical read: ' + endpoint,
   ).toBe(200);
   if (item.kind === 'event') {
-    await expect(editor.getByText('Evento aggiornato.')).toBeVisible();
+    // The Timeline closes the Inspector on save. The component-only
+    // notice is unmounted before it can be observed in the real app.
+    await expect(editor).toBeHidden();
   } else {
     await expect(
       editor.getByRole('button', { name: 'Salva modifiche' }),
@@ -776,22 +778,28 @@ async function draftAndVerify(
   const card = await assertCard(page, day, item.title);
   await clickCard(card, item.title);
   const inspector = page.locator('.timeline-event-modal[role="dialog"]');
-  const vault = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().includes('/api/v1/temporal/drafts/'),
-  );
-  if (item.kind === 'activity') {
-    await inspector.getByRole('button', { name: 'Sposta in Bozze' }).click();
-    await inspector
-      .getByRole('button', {
-        name: 'Conferma spostamento in Bozze',
-      })
-      .click();
-  } else {
-    await inspector.getByRole('button', { name: 'Copia in Bozze' }).click();
-  }
-  expect((await vault).ok(), 'draft snapshot accepted').toBe(true);
+  await inspector
+    .getByRole('button', { name: 'Sposta in Bozze', exact: true })
+    .click();
+  const review = inspector.getByRole('region', {
+    name:
+      item.kind === 'event'
+        ? 'Sposta evento in Bozze'
+        : 'Sposta attività in Bozze',
+  });
+  const [moved] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname ===
+          '/api/v1/temporal/drafts/move/' + item.sourceRef,
+    ),
+    review
+      .getByRole('button', { name: 'Conferma spostamento in Bozze' })
+      .click(),
+  ]);
+  expect(moved.status(), 'atomic move of the selected duplicate').toBe(200);
+  await expect(inspector).toBeHidden();
   const drafts = (await serverRead(
     page,
     '/api/v1/temporal/drafts',
@@ -811,14 +819,19 @@ async function draftAndVerify(
     'draft must retain accepted Life Area reference',
   ).toBe(truth.areaRef ?? '');
   expect(matching[0]!.draft_ref).toEqual(expect.stringMatching(UUID));
+  expect(await moved.json()).toMatchObject({
+    draft_ref: matching[0]!.draft_ref,
+  });
+  expect(JSON.stringify(payload)).not.toContain('observation_ref');
   await openHome(page, day);
-  if (item.kind === 'activity') {
-    // Move removes the operational Activity, not its independent draft.
-    await expect(onDay(page, day, item.title)).toHaveCount(0);
-  } else {
-    // Event offers Copy to Drafts: the source Event stays operational.
-    await expect(onDay(page, day, item.title)).toHaveCount(1);
-  }
+  await expect(onDay(page, day, item.title)).toHaveCount(0);
+  const original = await page.request.get(
+    item.kind === 'event'
+      ? '/api/v1/temporal/events/' + item.sourceRef
+      : '/api/v1/temporal/activities/' + item.sourceRef + '/profile',
+    { headers: TZ },
+  );
+  expect(original.status(), 'the moved source no longer exists').toBe(404);
 }
 
 async function assertDayHasNoDuplicatePlacements(
@@ -1377,17 +1390,38 @@ async function localRevision(
       name: kind === 'event' ? 'Titolo Event' : 'Titolo',
     })
     .fill(changedTitle);
-  // The Activity submit button changes its accessible name to "Salvataggio…"
-  // immediately on submission. Waiting for "Salva modifiche" to disappear
-  // proves only that the request STARTED, not that PostgreSQL accepted it.
-  // Navigating at that point can abort the actual atomic PUT. Observe the
-  // precise mutation response and the editor closing before reloading Home.
+  // Observe the write before navigating. A transient notice is unmounted
+  // when the Timeline closes the Inspector after a successful Event save.
   if (kind === 'event') {
-    await inspector.getByRole('button', { name: 'Salva modifiche' }).click();
-    await expect(inspector.getByText('Evento aggiornato.')).toBeVisible({
-      timeout: 15_000,
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /^\/api\/v1\/temporal\/occurrences\/[\da-f-]{36}\/event-local-edit$/i.test(
+            new URL(response.url()).pathname,
+          ),
+        { timeout: 15_000 },
+      ),
+      inspector
+        .getByRole('button', { name: 'Salva modifiche', exact: true })
+        .click(),
+    ]);
+    expect(saved.status(), 'Only-this Event edit must succeed').toBe(200);
+    const occurrenceRef = new URL(saved.url()).pathname.split('/').at(-2);
+    expect(occurrenceRef).toEqual(expect.stringMatching(UUID));
+    expect(await saved.json()).toMatchObject({
+      selected_occurrence_ref: occurrenceRef,
+      target_occurrence_refs: [occurrenceRef],
     });
+    await expect(inspector).toBeHidden();
+    expect(
+      await serverRead(
+        page,
+        '/api/v1/temporal/occurrences/' + occurrenceRef + '/event-detail',
+      ),
+    ).toMatchObject({ title: changedTitle });
   } else {
+    // The Activity button also changes its name while the request is pending.
     const isAtomicActivityEdit = (url: string, method: string) =>
       method === 'PUT' &&
       url.includes('/api/v1/temporal/activities/') &&

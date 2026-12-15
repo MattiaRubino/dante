@@ -182,7 +182,15 @@ rimuove solo il relativo motivo di protezione.
 | --- | --- |
 | Solo questa | Modificare la sola istanza rispettando i blocchi di Sessioni e risultati. |
 | Questa e le successive | Disponibile scegliendo un'istanza libera. Includerla e mostrare in anteprima le successive escluse con le rispettive motivazioni. |
-| Dalla successiva | Con istanza selezionata protetta, escluderla e preservare anche le successive protette. |
+| Dalla prossima istanza | Escludere l'istanza selezionata, quelle già iniziate e le successive protette. |
+
+Per esempio, una Routine giornaliera ha quattro istanze da lunedì a giovedì.
+Se martedì sera si modifica la serie partendo dal risultato di lunedì,
+lunedì e martedì conservano identità, criteri e risultati. I nuovi criteri
+valgono per mercoledì e giovedì, se liberi. La modifica non aggiunge una
+quinta istanza. Se la serie è esaurita, l'anteprima rifiuta la modifica
+senza riscrivere lo storico. Il [contratto delle ricorrenze](recurring-series-edit-exception-policy-v1.md)
+definisce il conteggio e il confine temporale.
 
 Per Attività ed Eventi applicare gli stessi controlli nell'anteprima e
 nell'accettazione SQL, sia per modifiche ordinarie che strutturali.

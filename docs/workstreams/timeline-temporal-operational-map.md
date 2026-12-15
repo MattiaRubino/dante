@@ -1,3 +1,27 @@
+## 2026-12-15 — Objective acceptance and Event regression on `28e6908da`
+
+Owner WSL archive `objectives-regression.Ndtd2Apm.tar.gz` records 26
+authenticated Chromium journeys with one worker on disposable PostgreSQL.
+Playwright reported 23 passes and 3 failures in 13.2 minutes.
+
+| Scope | Result |
+| --- | --- |
+| [Objective journeys](../../apps/web/e2e/auth/temporal-objective-recording.spec.ts) | All 20 passed on the same revision. OBJ-15 intentionally rejected the exhausted series and verified unchanged history. OBJ-16 verified a local Event agenda and later series edit. |
+| [Native recurring personas](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts) | P2 A01, A04 and A08 passed. P2 E01, E04 and E08 stopped at the local save assertion. |
+
+The three traces show HTTP 200, exactly one target matching the requested
+occurrence, a matching Event detail read and the revised card. The Inspector
+was already closed. Later steps in those journeys remain unverified.
+
+The shared P2/P3 check now verifies the write, target identity, Inspector
+closure and effective Event title before reloading the day. P1 uses the same
+closure behavior after atomic Event edits. Its Vault step now checks an atomic
+move for either subject, one persisted draft and removal of the source.
+These are test changes only. The revised journeys are NOT_RUN. The prior
+non-browser run on `d3af6b6f8` remains separate from this Chromium evidence.
+
+---
+
 ## 2026-12-15 — Objective journeys and recurring edits on `d3af6b6f8`
 
 The owner's stable non-browser run passed all 24 groups in 500.9 seconds.

@@ -5712,9 +5712,9 @@
       "contract_id": "T05",
       "candidate_behavior": "stateful Activity/Event ordinary, recurring and one-off-conversion journeys",
       "purpose": "100 authenticated user journeys per browser: P1 rich one-offs, P2 native series with explicit edits of physical first, middle and bounded last, and P3 converted sources with preserved first identity, nested objectives/sessions/agenda/areas and canonical no-duplicate Schedule readback. Selected P1 rich journeys additionally exercise real timezone Edit eligibility, single/dual zone drafts, Cancel and atomic timezone persistence; selected P2/P3 series check the single-zone scope policy.",
-      "invariant": "Recurrence source/local/future boundaries protect first and final edited instances, finite series never materialize a sixth item, each Event occurrence has one correct placement, and each multi-interval Activity intentionally renders N distinct Schedule cards sharing one Activity ref. Timezone authoring does not alter unrelated Objective/Session/Area identities; dual-zone selection is prohibited for multi-interval Activities and series; real Edit readback preserves the accepted IANA zone after reload.",
+      "invariant": "Recurrence source/local/future boundaries protect first and final edited instances, finite series never materialize a sixth item, each Event occurrence has one correct placement, and each multi-interval Activity intentionally renders N distinct Schedule cards sharing one Activity ref. Timezone authoring does not alter unrelated Objective/Session/Area identities; dual-zone selection is prohibited for multi-interval Activities and series; real Edit readback preserves the accepted IANA zone after reload. Local Event edits must target exactly the occurrence in the request and persist its title after Inspector closure. A confirmed Vault move preserves one draft and removes its standalone source.",
       "status": "QUALIFIED",
-      "audit_note": "Static source reviewed for per-step truth and accepted UI selectors, 2026-11-09. New bounded-last and nested Event SchedulePlacement assertions not yet executed; PASS remains unclaimed."
+      "audit_note": "2026-12-15 Chromium on 28e6908da passed P2 A01/A04/A08. P2 E01/E04/E08 failed on a notice inside a closed Inspector despite accepted writes. Updated P1 and P2/P3 helpers NOT_RUN."
     },
     {
       "path": "apps/web/e2e/auth/temporal-objective-recording.spec.ts",
@@ -5724,7 +5724,7 @@
       "purpose": "Use the real authenticated UI and independent canonical reads for twenty distinct Activity and Event scenarios. Exercise the five manual inputs, local start and end placement, agenda, Life Area, Session evidence, paging, search, recurring scope, duplication, deletion, stale writes and atomic Edit. Cover mixed and expired Routines and a local agenda edit followed by a future Event revision.",
       "invariant": "Manual results require explicit confirmation. Session measures use only their selected evidence. Home lists outstanding manual results after the last interval and opens the correct owner. Cancellation, stale writes, duplicates and scoped edits preserve unrelated observations and Session facts. A checkpoint preserves past Activity identities without creating another placement or extending the series. Only the selected Event receives the local agenda. Future manual goals stay out of pending work.",
       "status": "QUALIFIED",
-      "audit_note": "2026-12-15 Chromium on d3af6b6f8 passed 18 of 20. V2-OBJ-15 and V2-OBJ-16 revised after trace review. Revised browser scenarios NOT_RUN."
+      "audit_note": "2026-12-15 Owner Chromium run on 28e6908da passed V2-OBJ-01 through V2-OBJ-20 together, including both revised journeys. See the operational map for separate P2 failures and evidence scope."
     },
     {
       "path": "apps/web/e2e/auth/temporal-stateful-runtime.spec.ts",
