@@ -2,7 +2,7 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. B15.0 closed with sampling limits; B15.1 closed in bounded scope. B15.2 in progress.**
+**Approved 2026-12-15. B15.0 closed with sampling limits; B15.1 and B15.2 closed in bounded scope. B15.3 next.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -112,24 +112,29 @@ removal; no accepted product behavior or disabled feature is redefined.
 
 ### B15.2 — Reconcile deferred work
 
-**Owner clarification, 2026-12-15:** the primary purpose is to recover,
-verify, document and preserve everything intentionally deferred during
-the Timeline workstream, including existing partial foundations, design
-rationale and unresolved product decisions. Keep the durable single
-backlog in `docs/ROADMAP.md`, with source links and resume conditions;
-separate already delivered work and current proof/repair obligations.
-No new feature, broad fix, optimization or security implementation is
-started here. The first two recovery passes record D01–D23; further coverage
-and owner-field reconciliation are open. B15.3–B15.6 retain the approved
-sequence and scope.
+**Owner clarification, 2026-12-15:** recover, verify, document and
+preserve intentionally deferred Timeline work, existing partial foundations,
+design rationale and unresolved product decisions. Keep the durable single
+backlog in [docs/ROADMAP.md](../ROADMAP.md#deferred-work); separate delivered
+capabilities and current proof/repair obligations.
 
-Use the [single deferred list](../ROADMAP.md#deferred-work). Check disabled
-controls, earlier decisions and incomplete paths. Identify what needs fixing
-before integration, what needs an owner decision and what can wait. Record
-why each deferred item remains open and when to resume it. Use the B15.1
-register to triage defects in supported behavior separately from new features;
-assign required corrections to their owning subsequent intervention scope.
-Do not silently reclassify defects as optional feature requests.
+**Closure, 2026-12-15:** owner reviewed the proposed inventory, confirmed
+D01–D04 and the additional Località and Persone topics, and authorized
+completing the bounded documentation work. The original D01–D23 recovery
+is preserved; D24–D26 recover location/travel, person/contact/participation
+and additional contextual-field questions. The single roadmap distinguishes
+Timeline deferrals, general product evolution, open design/compatibility
+questions, and B15 repair/qualification obligations. No future detailed
+behavior or implementation is approved by retention. Existing foundations
+must not be reimplemented, including text location, Person referents and
+expected participation. The ledger records review scope and limits.
+
+Remaining per-field canonical/materialization/readback proof, exact DST
+geometry, supported-behavior defects and A01–A30 evidence obligations are
+explicitly carried to B15.3–B15.5 per their owners; none becomes optional
+future product work. This closure is not exhaustive historic or code
+certification. No new runtime tests were run. The next phase is B15.3;
+feature freeze and B15.3–B15.6 sequence remain unchanged.
 
 ### B15.3 — Improve and verify performance
 

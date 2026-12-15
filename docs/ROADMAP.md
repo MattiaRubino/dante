@@ -4,7 +4,7 @@
 
 **Decision of 2026-12-15.** The owner approved B15.0–B15.6 on
 `feature/timeline-temporal-operational`. New Timeline features are paused.
-**B15.0 closed with documented sampling limits. B15.1 bounded audit and cleanup closed; B15.2 recovery in progress.**
+**B15.0 closed with documented sampling limits. B15.1 bounded audit and cleanup closed; B15.2 deferred-work reconciliation closed in bounded scope; B15.3 next.**
 The [baseline and audit findings](workstreams/timeline-temporal-operational-map.md)
 record the two owner baseline runs and the read/write path review. The [B15 audit register](workstreams/timeline-temporal-operational-b15-audit-register.md) tracks confirmed findings, remaining investigations and their target phases; the engineering research is supporting evidence, not approval of every technique.
 Final qualification and integration remain pending. [Project status](PROJECT-STATUS.md)
@@ -20,14 +20,25 @@ as findings emerge. Keep decisions in this roadmap and evidence in the
 
 ## Deferred work
 
-**Current/evolving backlog — B15.2 recovery passes 1–2, 2026-12-15.**
-Source snapshots: `40c818c3625a3edc97b8090aff01a23d364ae611` and
-`c1637908255ded0c7ce76a113de88bb9503c6f73` (documentation-only successor). This is the single durable roadmap owner
-for deferred work, not a branch handoff and not an implementation approval.
-Keep this section when the Timeline branch is integrated. Preserve the
-detailed design in its owning Product/Domain/Architecture documents;
-historical links below are pinned so the eventual handoff compaction
-cannot destroy the recovery path. B15.2 remains in progress.
+**Current/evolving backlog — B15.2 consolidated, 2026-12-15.**
+Recovery source snapshots: `40c818c3625a3edc97b8090aff01a23d364ae611`,
+`c1637908255ded0c7ce76a113de88bb9503c6f73` and
+`8f97041a44cfccedf4834d004c95491fbf29f915` (documentation-only recovery
+successors). This is the single durable roadmap owner for deferred work,
+not a branch handoff or implementation approval. Keep it through Timeline
+integration and reconcile it whenever a later accepted capability changes
+an item. Preserve detailed design in its owning Product/Domain/Architecture
+references and pinned historical source links.
+
+The owner reviewed the inventory on 2026-12-15 and expressly confirmed
+retaining Timer/Sveglia, imminent Session attention, reminders/notifications,
+confirmation/review, Località and Persone. The owner then authorized closing
+the bounded reconciliation with the remaining proposals preserved, not
+implementing or selecting their detailed designs. In particular, location
+alerts, maps/providers, invitation channels, Task semantics, timed Agenda,
+advanced fields and configurable preferences remain questions to discuss,
+not approved product rules. No feature or behavior change is authorized by
+this closure.
 
 The seven original macro areas are expanded into independently resumable
 topics. Distinguish:
@@ -70,6 +81,25 @@ are not automatically backlog requirements.
 | D21 | Today and full-page temporal workspace | PARTIAL / RESERVED — Today/temporal frontend |
 | D22 | Global Create and task entry | PARTIAL / RESERVED — AppShell/capability owners |
 | D23 | Meeting lifecycle and optional timed Agenda evolution | DEFERRED / OWNER DECISION — Event/Work |
+| D24 | Structured location, travel context and possible location alerts | PARTIAL / OWNER DECISION — Location and integration capabilities |
+| D25 | Person/contact management, invitations and actual participation | PARTIAL / OWNER DECISION — Person/Participation; D16 for collaboration |
+| D26 | Additional Activity/Event contextual fields | OWNER DECISION — owning Event/Activity, Resource, Attachment and Visibility contracts |
+
+### Inventory classification after owner review
+
+| Category | Existing item IDs | Interpretation |
+| --- | --- | --- |
+| Timeline-specific deferred/partially enabled work | D01–D09, D18, D24, D25 | Preserve existing foundations and explicit exclusions; revisit with owner-defined scope. D06/D08 also retain present planning boundaries. |
+| General DANTE evolution | D11–D17, D19, D21, D22 | Future workstreams, not unfinished current Timeline behavior. |
+| Open design/compatibility questions | D10, D20, D23, D26 | Preserve alternatives and existing limits, not commitments to build them. |
+| Supported-behavior repair, performance, security and acceptance | A01–A30 in the B15 audit register, plus current contract proof obligations | Not optional feature backlog; resolve or explicitly disposition in B15.3–B15.6. |
+
+The classifications are navigation aids, not implementation order or an
+approval of every sub-item. D01–D04 and D24–D25 are owner-confirmed
+retentions; the detailed policies in those entries remain subject to review.
+D12 also retains secondary Tag organization: the B14-U2 contract expressly
+kept Tags outside Quick Create, not outside the entire native organization
+kernel. Revisit authoring/filtering surfaces only with an accepted scope.
 
 ### D01 — Standalone Timer and Alarm (Sveglia)
 
@@ -601,6 +631,97 @@ semantics of any timed segment, before/during/after linked work,
 historical identity and visibility. Source:
 [B03-E closure and explicit exclusions](https://github.com/MattiaRubino/dante/blob/c1637908255ded0c7ce76a113de88bb9503c6f73/docs/workstreams/timeline-temporal-operational-b03-e-closure-2026-09-18.md).
 
+### D24 — Località, structured places and travel context
+
+The owner explicitly recalled Località and possible related notifications
+during B15.2 review and confirmed retaining this future topic. Località is
+not an absent field. The [B14-U2 closure](workstreams/timeline-temporal-operational-b14-u2-closure-2026-10-01.md)
+established optional canonical location metadata for Activity and Event
+(`20260930_94`, with later ACL repair); the current
+[Create field](../apps/web/src/features/temporal-create/ui/temporal-create-core-u2.tsx)
+is a text input writing Event location. The existing profile, duplicate and
+series contracts must preserve their currently supported location metadata.
+Current all-scope field/readback proof belongs to B15.5.
+
+Retain the possible future extension to structured places: address search
+and autocomplete, coordinates/maps, personal saved places, travel distance
+and duration, departure or location-based alerts, relevant weather and
+traffic context. These are owner-reviewed discussion topics, not a selected
+provider, data model, alert policy or approved automatic location tracking.
+The [Today design](product/v1-today-experience.md) and
+[Work/Meeting design](product/v1-work-context-and-meeting-lifecycle.md)
+provide earlier travel/weather/location context; they do not prove a live
+service or an approved geofencing workflow.
+
+Resume only after the owner defines the intended use cases, optionality,
+manual versus provider-backed data, consent, data minimization, permission
+and retention rules, place identity and source provenance, and notification
+semantics with D03/D13/D21. Preserve free-text meaning and historical
+records; no provider/network I/O inside authoritative DB transactions.
+Do not infer attendance, actual movement or execution from a location or
+a proposed travel time.
+
+### D25 — Persone, contacts, invitations and participation
+
+The owner explicitly recalled people-related fields and confirmed retaining
+their further evolution. The existing
+[B09-D closure](workstreams/timeline-temporal-operational-b09-d-closure-2026-09-25.md)
+already describes owner-scoped Person referents (including people without
+an Account), label revision, one current responsible Person on an Activity
+or Event and required/optional expected Event participation. Current
+[Event participant fields](../apps/web/src/features/temporal-create/ui/temporal-create-event-participants.tsx)
+list and create Person referents and stage required/optional participation;
+the current series editor accepts expected participants. Do not design a
+second Person identity or reimplement existing expected-participation
+authoring. Effective membership/readback, scope/protected exceptions and
+owner-isolation proof are still required in B15.
+
+Retain future contact/address-book management beyond the existing scoped
+referent picker, optional account linkage, invitation delivery and
+acceptance/decline, actual attendance confirmation and consent-based
+availability/coordination. D16 owns broader collaboration, shared editing,
+chat and shared-calendar access; D03 owns notification delivery. These
+are discussion directions, not an accepted invitation, directory, matching
+or sharing design. The [Person](domain/concepts/person.md) and
+[Participation](domain/concepts/participation.md) contracts own the
+semantic boundaries: Person != Account, expected participation != response
+!= actual attendance, and participation != Responsibility or authorization.
+
+Resume after explicit owner decisions on identity/label ownership, consent,
+invitation and response provenance, actual-attendance recording,
+visibility/revocation, historical membership and recurrence semantics.
+Do not expose another account's private calendar or treat a referent as
+an authenticated user.
+
+### D26 — Additional Activity/Event contextual fields (open questions)
+
+The owner reviewed the possibility of additional fields beyond the currently
+supported authoring scope. Retain the earlier design context for availability
+(free/busy and further states), visibility and sharing, meeting/conference
+links and provider integration, preparation/travel/recovery buffers,
+rooms/equipment and other resources, and attachments/links associated with
+accepted Activity/Event objects. These are not new approved field
+requirements. Some concepts and bounded foundations already exist; do not
+infer a universal runtime absence or add controls solely because an old
+prototype displayed them.
+
+The [Q0 Create contract](frontend/home/temporal-create-q0-contract.md)
+explicitly excludes adding guests, attachments, conference setup and other
+capabilities merely because there is UI space. The
+[Work/Meeting lifecycle](product/v1-work-context-and-meeting-lifecycle.md)
+and [Calendar Contexts](product/v1-calendar-contexts-and-grouped-views.md)
+retain the relevant design rationale. See D08 for planning constraints,
+D13 for providers, D16/D25 for visibility/participation, D18 for capture
+attachments (not necessarily attachments to a native subject), D23 for
+meeting workflow, and D24 for travel/place context. Existing legacy
+advanced Event options intentionally removed from accepted U2 are not
+reopened by this entry.
+
+Resume only with the owning domain and explicit product decisions about
+applicability, relationship identity, access, storage, lifecycle and
+recurrence/duplicate semantics. Preserve current Create simplicity and
+current data; do not introduce new fields or generic references in B15.
+
 ### Reconciliation of historical open items (not a second deferred list)
 
 The following checkpoints must not be mechanically copied into future
@@ -621,37 +742,50 @@ acceptance:
 | Shared virtual clock for deep multi-month/DST proof and multi-persona program | Test engineering follow-up, not a product feature. Reconcile with current journey matrix and real-stack suite in B15.5; don't assert absence from old handoff. |
 | B15.1 A01–A30 and 102 research candidate IDs | Separate audit/evidence owners for B15.3–B15.5; do not dilute supported-behavior repairs into optional feature work. |
 
-### B15.2 recovery status and next pass
+### B15.2 reconciliation closure and remaining obligations
 
-The first two passes reconcile the original seven macro areas into 23
-resumable topics against current source and selected historical records
-across B02–B14,
-current product/domain/frontend/architecture owners, source files for
-Create, Capture, Session Panel, Plan, Draft and series edits. It is not
-a line-by-line census of all 1,017 Markdown documents, all commit
-messages or all historic conversations. The October popup discussion is
-conversation-recovered, not a new accepted source contract. No runtime
-tests, schema changes or product decisions were made.
+Closed on 2026-12-15 in the owner-approved bounded documentation scope.
+Three targeted recovery/reconciliation passes plus the owner review retain
+26 independently identifiable topics, including the original seven macro
+areas, partial foundations, current exclusions, and undecided alternatives.
+The last pass checked the remote candidate `8f97041a4`, original pre-recovery
+list, current authoring/participant components, B03/B05/B09/B10/B11/B14
+closure records, current Session/Draft/timezone references and product
+design for calendar, Today and meetings. It adds D24–D26 and the above
+classification; it does not select new behavior or establish runtime proof.
 
-Before closing B15.2:
-- The source review now includes actual Timer/Sveglia buttons, AppShell
-  Global Create, Today/Worlds routes, Capture, SignalStage, advanced
-  Routine authoring exclusions and following-series participation inputs.
-  Finish the remaining targeted historical and per-field ownership scan,
-  especially materialization/readback and accepted UI parity, using
-  current owners rather than stale snapshots.
-- Check every remaining future requirement or unique rationale found in
-  temporary workstream records is represented in the durable roadmap
-  or linked owning reference. Classify superseded/rejected items and
-  carry proof obligations to the existing B15 audit.
-- Preserve exact source/decision, existing implementation, dependencies,
-  unresolved questions, resume condition and non-goals for any added item.
-  Do not silently retire any unique material before the documentation
-  lifecycle gate. Update current durable owner docs only for verified
-  stale statements; no broad compaction/deletion in this pass.
-- Keep B15.3 technical repairs/performance, B15.4 security/reliability
-  and B15.5 qualification in their existing phases. B15.2 is not a
-  performance implementation wave or reopening of frozen product scope.
+This is not a census of every Markdown file, commit or historic chat.
+Unresolved full per-field behavior/coverage proof remains a required B15
+obligation, not a new feature or an implicitly green test. In particular:
+
+- B15.3: measured request/cache/invalidation/rendering/SQL/deletion
+  interventions; investigate the documented 23/25-hour DST geometry
+  limitation in [the current time contract](product/temporal/timezone-and-time-editing.md)
+  under A09/A11/A12 as applicable. Verify current source and reproduce before
+  fixing; it is not an optional feature or a proven current failure.
+- B15.4: reproduce mounted Auth owner-change, ambiguous/unknown-commit
+  series acceptance, and shared UI coordination risks with the A01–A30
+  disposition. Correct confirmed defects within their owning scope.
+- B15.5: reconcile supported Activity/Event fields across Create/Edit,
+  selected-only and following scopes, duplicate/Move, effective
+  materialization and reload; include participants, Località, Agenda, Life
+  Area/color, reminder, protection, intervals, Sessions and Objectives where
+  applicable. Verify current DST cases, generated API drift, DB/migrations,
+  exact test-case inventory and same-candidate browser/PG/full gate. Retain
+  accepted refusals and explicitly disposition any unresolved defect before
+  integration. No stale historic OPEN line alone is proof of absence.
+- B15.6: preserve the durable backlog and unique source knowledge through
+  the documentation lifecycle gate; reconcile protected main only after
+  qualification. Newly discovered deferred decisions can be added later
+  with provenance and owner review.
+
+No application, test, migration or generated artifact change and no new
+runtime execution evidence accompany B15.2 closure. New Timeline features
+remain frozen. The [B15 execution plan](workstreams/timeline-temporal-operational-roadmap.md)
+and [audit register](workstreams/timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases)
+own the next intervention phases. Review B15.3 scope with the owner before
+implementation; research candidates remain optional techniques, not
+approved fixes.
 
 ## Earlier Timeline planning context
 

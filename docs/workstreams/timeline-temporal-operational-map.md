@@ -1,3 +1,41 @@
+## 2026-12-15 — B15.2 owner review and bounded reconciliation closure
+
+Source candidate `8f97041a44cfccedf4834d004c95491fbf29f915`.
+Reviewed the original seven-area list and D01–D23 recovery; owner confirmed
+Timer/Sveglia, Session attention, reminders/notifications, confirmation
+review, Località and Persone, then authorized bounded consolidation of the
+other preserved topics without approving their implementation. Added D24
+structured location/travel context and possible alerts, D25 Person/contact
+management and invitation/attendance questions, and D26 additional
+Activity/Event contextual-field alternatives. Current Create location is
+text metadata; B14-U2 records optional Activity/Event canonical location.
+Event participant component already lists/creates referents and stages
+expected required/optional membership; B09-D distinguishes Responsibility,
+Person, Account, invitations and actual attendance. Current series accepts
+expected participants; per-field projection and protection proof remains
+open. Cross-checked B03/B05/B09/B10/B11/B14 closure records, active Session,
+Draft, timezone contracts and Calendar/Today/Work product references.
+Retained availability/visibility, conferencing, buffers, resources and
+attachments as undecided contextual design, not new requirements. Tags
+outside Quick Create are a historical UI boundary, not an absent kernel.
+
+The [single durable roadmap](../ROADMAP.md#deferred-work) now classifies all
+26 topics into Timeline deferrals, broader DANTE evolution and open design
+questions, with mandatory technical repair/proof kept separately. A01–A30
+and the known documented DST 23/25-hour geometry limitation retain their
+B15 intervention/verification owners. Remaining full per-field
+Create/Edit/series/duplicate/Move materialization and readback
+qualification belongs to B15.5, with confirmed defects handled before
+integration. No old OPEN note alone proves a missing current capability.
+
+B15.2 closed in the owner-approved bounded inventory/documentation scope.
+This is not an exhaustive census of historical commits/docs/conversations,
+a complete source audit or a release gate. No application, test, database,
+migration, generated artifact or main change; runtime tests NOT_RUN.
+Next B15.3: review intervention scope, preserve both baseline evidence
+anchors and sampling gaps, measure causes and compare matching workloads
+before selecting fixes. New functionality remains frozen.
+
 ## 2026-12-15 — B15.2 recovery pass 2: concrete deferred UI and advanced Routine design
 
 Reviewed source at `c1637908255ded0c7ce76a113de88bb9503c6f73` (documentation-only successor to

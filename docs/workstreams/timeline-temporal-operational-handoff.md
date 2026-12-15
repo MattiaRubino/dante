@@ -1,4 +1,4 @@
-## Resume here — B15.2 recovery in progress; B15.1 closed, 2026-12-15
+## Resume here — B15.2 closed in bounded scope; B15.3 next, 2026-12-15
 
 Read actual tip of `feature/timeline-temporal-operational`, AGENTS and
 current plan before any write. B15.0 closed with sampling limits;
@@ -14,30 +14,34 @@ Web typecheck, architecture (1,387 modules / 4,138 dependencies) and
 with reference proof; all underlying tests and 27 gate groups retained.
 These are different source anchors, not one full release gate.
 
-Current: **B15.2 recover, verify, document and preserve deferred work**, using
-[the single deferred list](../ROADMAP.md#deferred-work),
-[the B15 plan](timeline-temporal-operational-roadmap.md#b152--reconcile-deferred-work)
-and [the audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
-The first two passes expanded the seven macro areas into D01–D23
-in the durable general roadmap, with retained design, existing
-foundations, limits, source links and resume criteria. Pass 2 verified
-actual disabled Timer/Sveglia, Capture, Global Create and Today/Worlds
-boundaries, advanced Routine families and following-series participant
-input. The remaining coverage/field-level reconciliation is explicit. Continue the
-remaining historical/disabled-control scan and per-field reconciliation
-listed there. Keep supported-behavior corrections separate for subsequent
-B15 phases; B15.2 is not the implementation wave. Do not reopen already
-implemented capabilities from historical OPEN notes. Keep mounted Auth owner change, unknown-commit
-series acceptance, shared UI coordination, and gate case-identity proof
-explicit. Do not implement broad fixes or reopen features merely because
-they are listed in research. B15.3 matched performance measurement and
-improvements; B15.4 security, operations and reliability; B15.5 full
-same-candidate proof; B15.6 protected-main integration. Research v0.7
-[available](../architecture/engineering-research/README.md) as evidence,
-not an approved change list. Preserve domain/DB contracts, feature freeze,
-and owner-local real-stack test workflow. Historic handoff consolidation
-before merge remains required. No claim of full monorepo/test/security
-qualification.
+B15.2 closed in bounded scope after owner review. The [single deferred
+list](../ROADMAP.md#deferred-work) preserves D01–D26 with distinct
+Timeline deferrals, wider DANTE evolution and undecided alternatives.
+Owner confirmed retention of D01–D04 and Località/Persone (D24/D25);
+D26 retains other contextual-field questions, not new approved behavior.
+No runtime tests, source, schema or generated artifact changes in B15.2.
+The [ledger](timeline-temporal-operational-map.md) records limits; not an
+exhaustive historical census. Existing fields and partial foundations
+remain intact. Per-field materialization/readback and protected membership
+proof, DST geometry, mounted Auth owner change, unknown-commit series
+acceptance, shared UI coordination and exact gate-case identity remain
+explicit B15 obligations, not optional features.
+
+Current: **B15.3 — Performance Engineering**. Start by reviewing the
+[approved plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
+[baseline records](timeline-temporal-operational-map.md) and
+[audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases)
+with the owner. Prioritize measured duplicate organization/window reads,
+Session read fan-out, invalidation ordering, SQL/locks/pool and expensive
+Activity series deletion. Establish comparable workloads, separate missing
+first-visit evidence, and preserve canonical authority, DST, permissions,
+recording and recurrence behavior. Research v0.7
+[available](../architecture/engineering-research/README.md) is evidence,
+not an approved change list. B15.4 security, operations and reliability;
+B15.5 full same-candidate proof and generated API regeneration; B15.6
+protected-main integration. Preserve feature freeze, owner-local real-stack
+workflow and documentation lifecycle before merge. No claim of full
+monorepo/test/security qualification.
 
 Earlier instructions below are historical.
 
