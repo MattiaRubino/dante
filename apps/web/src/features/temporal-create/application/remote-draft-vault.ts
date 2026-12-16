@@ -1,8 +1,5 @@
 import { createWebFetch } from '../../../platform/api/web-fetch';
-import {
-  invalidateTemporalPlanningRead,
-  invalidateTemporalTimelineRead,
-} from '../../temporal/timeline-invalidation';
+import { invalidateDeletedTemporalSubject } from '../../temporal/timeline-invalidation';
 import type {
   TemporalCreateFields,
   TemporalCreateSurface,
@@ -196,14 +193,11 @@ export function createRemoteDraftVault(
         );
       }
       const result = parseItem(await response.json());
-      // The server has committed an atomic hard move. Remove its card from
-      // presentation state BEFORE invalidating Timeline/Area projections.
-      // Otherwise a transient refetch can repaint the doomed card uncolored.
+      // Remove the card before refreshing projections. Timeline invalidation
+      // also refreshes the Session panel and review queue. A second global
+      // session notification would reread the source before React unmounts it.
       onCommitted?.();
-      invalidateTemporalTimelineRead();
-      invalidateTemporalPlanningRead();
-      if (typeof window !== 'undefined')
-        window.dispatchEvent(new Event('dante:session-changed'));
+      invalidateDeletedTemporalSubject(snapshot.fields.kind, sourceRef);
       return result;
     },
 

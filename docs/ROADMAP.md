@@ -6,9 +6,10 @@
 `feature/timeline-temporal-operational` before expanding its product scope.
 **2026-12-16. B15.3 and B15.4 closed in bounded scope.
 [B15.5](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-remains open after block 4. The first four blocks cover 37 of 561 real-stack
-Timeline executions. Draft Vault is next. The owner deferred
-the desktop Firefox scrolling check. Run local browser tests one block at a time. Investigate and
+remains open after block 5. The first five blocks cover 58 of 561 real-stack
+Timeline executions. Next are all-day, runtime and Home consistency cases.
+The owner deferred optional performance improvements until the final review.
+The desktop Firefox scrolling check is still deferred. Run local browser tests one block at a time. Investigate and
 correct confirmed problems in each block before moving on. Grafana deferred.
 The [sixth performance pass](workstreams/timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
 covers Activity Edit, shared card reads and 33 mounted cards before B15.5.

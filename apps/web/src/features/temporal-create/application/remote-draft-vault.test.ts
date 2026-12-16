@@ -2,7 +2,10 @@ import { fetchRequestUrl } from '../../../test-support/fetch-request';
 import { fetchRequestBody } from '../../../test-support/fetch-request';
 import { describe, expect, it, vi } from 'vitest';
 
-import { subscribeTemporalTimelineInvalidation } from '../../temporal/timeline-invalidation';
+import {
+  subscribeTemporalPlanningInvalidation,
+  subscribeTemporalTimelineInvalidation,
+} from '../../temporal/timeline-invalidation';
 import { createTemporalCreateFields } from '../model/temporal-create-session';
 import { createTemporalCreateU2AuthoringDraft } from '../model/temporal-create-u2-authoring';
 import { createRemoteDraftVault } from './remote-draft-vault';
@@ -122,18 +125,43 @@ describe('Draft Vault remote owner boundary', () => {
       surface: 'full' as const,
     };
     const order: string[] = [];
-    const unsubscribe = subscribeTemporalTimelineInvalidation(() => {
-      order.push('timeline-invalidate');
-    });
-    const moved = await createRemoteDraftVault(fetchFn).move(
-      snapshot,
-      'activity-1',
-      'a'.repeat(64),
-      7,
-      () => order.push('committed-local-removal'),
-    );
-    unsubscribe();
-    expect(order).toEqual(['committed-local-removal', 'timeline-invalidate']);
+    const removed = vi.fn();
+    const peer = vi.fn();
+    const sessionChange = vi.fn();
+    const unsubscribe = [
+      subscribeTemporalTimelineInvalidation(() =>
+        order.push('timeline-invalidate'),
+      ),
+      subscribeTemporalPlanningInvalidation(() =>
+        order.push('planning-invalidate'),
+      ),
+      subscribeTemporalTimelineInvalidation(removed, 'activity:activity-1'),
+      subscribeTemporalPlanningInvalidation(removed, 'activity:activity-1'),
+      subscribeTemporalTimelineInvalidation(peer, 'event:activity-1'),
+      subscribeTemporalPlanningInvalidation(peer, 'activity:activity-2'),
+    ];
+    window.addEventListener('dante:session-changed', sessionChange);
+    try {
+      const moved = await createRemoteDraftVault(fetchFn).move(
+        snapshot,
+        'activity-1',
+        'a'.repeat(64),
+        7,
+        () => order.push('committed-local-removal'),
+      );
+      expect(moved.subjectKind).toBe('activity');
+      expect(order).toEqual([
+        'committed-local-removal',
+        'timeline-invalidate',
+        'planning-invalidate',
+      ]);
+      expect(removed).not.toHaveBeenCalled();
+      expect(peer).toHaveBeenCalledTimes(2);
+      expect(sessionChange).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('dante:session-changed', sessionChange);
+      unsubscribe.forEach((stop) => stop());
+    }
     expect(mutations).toHaveLength(1);
     expect(mutations[0]?.path).toContain('/drafts/move/activity-1');
     expect(mutations[0]).toMatchObject({
@@ -145,7 +173,6 @@ describe('Draft Vault remote owner boundary', () => {
         payload: { version: 1, fields: { title: 'Allenamento' } },
       },
     });
-    expect(moved.subjectKind).toBe('activity');
     expect(
       fetchFn.mock.calls.filter(([, init]) => init?.method === 'DELETE'),
     ).toHaveLength(0);

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { Temporal } from '@dante/time';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { trackDeletedSubjectReads } from '../helpers/deleted-subject-reads';
 import {
   openHome,
   scenarioDate,
@@ -334,6 +335,12 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
         .toBe(true);
 
       const inspector = await inspectorFor(page, day, title);
+      const activityReads = trackDeletedSubjectReads(
+        page,
+        'activities',
+        original.item.sourceRef,
+        'move-to-vault',
+      );
       await inspector.getByRole('button', { name: 'Sposta in Bozze' }).click();
       const review = inspector.getByRole('region', {
         name: 'Sposta attività in Bozze',
@@ -388,8 +395,10 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
           )
         ).status(),
       ).toBe(404);
+      await expect(cardOn(page, title)).toHaveCount(0);
       await openHome(page, day);
       await expect(cardOn(page, title)).toHaveCount(0);
+      expect(activityReads()).toEqual({ confirmed: true, reads: [] });
     } finally {
       await clearVault(page).catch(() => undefined);
       await user.close();
@@ -443,6 +452,12 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
       expect(before[0]!.observation_ref).toEqual(expect.any(String));
       await expect(pending).toHaveCount(0);
       const inspector = await inspectorFor(page, day, title);
+      const eventReads = trackDeletedSubjectReads(
+        page,
+        'events',
+        original.item.sourceRef,
+        'move-to-vault',
+      );
       await inspector.getByRole('button', { name: 'Sposta in Bozze' }).click();
       const review = inspector.getByRole('region', {
         name: 'Sposta evento in Bozze',
@@ -499,8 +514,10 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
           )
         ).status(),
       ).toBe(404);
+      await expect(cardOn(page, title)).toHaveCount(0);
       await openHome(page, day);
       await expect(cardOn(page, title)).toHaveCount(0);
+      expect(eventReads()).toEqual({ confirmed: true, reads: [] });
     } finally {
       await clearVault(page).catch(() => undefined);
       await user.close();
@@ -610,6 +627,12 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
       const original = await authorPersona(page, EVENT_CASES[0]!, title, day);
       await seedDrafts(page, 100);
       let inspector = await inspectorFor(page, day, title);
+      const eventReads = trackDeletedSubjectReads(
+        page,
+        'events',
+        original.item.sourceRef,
+        'move-to-vault',
+      );
       await inspector.getByRole('button', { name: 'Sposta in Bozze' }).click();
       let review = inspector.getByRole('region', {
         name: 'Sposta evento in Bozze',
@@ -624,6 +647,7 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
         .click();
       const rejected = await rejection;
       expect(rejected.status()).toBe(409);
+      expect(eventReads().confirmed).toBe(false);
       expect(((await rejected.json()) as { code: string }).code).toBe(
         'temporal.drafts.capacity',
       );
@@ -675,6 +699,8 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
           )
         ).status(),
       ).toBe(404);
+      await expect(cardOn(page, title)).toHaveCount(0);
+      expect(eventReads()).toEqual({ confirmed: true, reads: [] });
     } finally {
       await clearVault(page).catch(() => undefined);
       await user.close();

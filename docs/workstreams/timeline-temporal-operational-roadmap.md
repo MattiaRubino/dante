@@ -592,8 +592,10 @@ confirmed deletion on all three engines.
 [Life Areas and default names](timeline-temporal-operational-map.md#b155-life-areas-and-default-names)
 complete block 4. Use the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
 to track the 187 scenarios introduced on this branch across three engines.
-After 37 executions, 524 remain in blocks 5–14. Next run only the seven
-real Draft Vault lifecycle scenarios on all three engines.
+[Draft Vault](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
+completes block 5. After 58 executions, 503 remain in blocks 6–14.
+Next are 48 executions covering all-day, runtime and Home consistency.
+The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the
 current product contract. A failed assertion alone cannot establish one.

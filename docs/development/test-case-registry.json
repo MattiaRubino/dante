@@ -337,7 +337,6 @@
     "apps/web/src/features/home/ui/timeline/timeline-viewport-runtime.test.ts",
     "apps/web/src/features/temporal-create/application/activity-duplicate-seed.test.ts",
     "apps/web/src/features/temporal-create/application/event-duplicate-seed.test.ts",
-    "apps/web/src/features/temporal-create/application/remote-draft-vault.test.ts",
     "apps/web/src/features/temporal-create/application/temporal-create-appearance-runtime.test.ts",
     "apps/web/src/features/temporal-create/application/temporal-create-boundary.test.ts",
     "apps/web/src/features/temporal-create/application/temporal-create-constraint-runtime.test.ts",
@@ -3905,11 +3904,11 @@
       "path": "apps/web/src/features/temporal-create/application/remote-draft-vault.test.ts",
       "suite": "web-unit-component",
       "contract_id": "T03",
-      "candidate_behavior": "remote draft vault",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "candidate_behavior": "Saving an inert draft and moving a standalone subject through one atomic request",
+      "purpose": "Verify the command, CSRF header, revision, fingerprint and local removal order. Exercise rejected moves and malformed receipts.",
+      "invariant": "A valid move refreshes Timeline and planning after local removal, excluding only the moved subject. A failed or invalid receipt does not announce a successful move.",
+      "status": "QUALIFIED",
+      "audit_note": "B15.5 block 5. The moved Activity received two notifications before the fix. All five unit cases passed after the move used subject-specific invalidation."
     },
     {
       "path": "apps/web/src/features/temporal-create/application/remote-recurring-authoring.test.ts",
@@ -5956,9 +5955,9 @@
       "contract_id": "T02",
       "candidate_behavior": "Actual owner-backed Draft Vault create, duplicate, move and delete paths.",
       "purpose": "Actual owner-backed Draft Vault create, duplicate, move and delete paths. Enter the result in the shared Inspector before moving an Event. Check pending work before and after the irreversible move to Drafts.",
-      "invariant": "Verify state transitions are read back from the authenticated database rather than a fixture. A draft receives definitions only. Moving the confirmed Event cannot leave orphaned work for its prior subject or Objective.",
+      "invariant": "Read back authenticated state. A draft receives definitions only. Moving the confirmed Event cannot leave orphaned work for its prior subject or Objective. After a successful move the browser must not read the removed subject. A capacity refusal preserves the original.",
       "status": "QUALIFIED",
-      "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Pending-work assertions added. Browser execution NOT_RUN."
+      "audit_note": "2026-12-14 pending-work assertions initially NOT_RUN. B15.5 block 5, 2026-12-16. All seven scenarios passed on Chromium, Firefox and WebKit after correcting Session setup and post-move reads. Complete same-SHA qualification remains pending."
     },
     {
       "path": "apps/web/e2e/draft-vault-new-stress.spec.ts",

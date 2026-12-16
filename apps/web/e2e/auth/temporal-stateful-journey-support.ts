@@ -28,6 +28,7 @@ import {
   type CreatedItem,
 } from './temporal-user-journey-support';
 import type { GoalKind, PersonaCase } from './temporal-stateful-case-matrix';
+import { setMainSession } from './temporal-session-recording-support';
 
 const PASSWORD = 'correct horse battery staple';
 const TZ = { 'X-Dante-Time-Zone': 'Europe/Rome' } as const;
@@ -334,11 +335,7 @@ export async function authorPersona(
     if (persona.kind !== 'activity') {
       throw new Error('Live Sessions are Activity-only.');
     }
-    await dialog
-      .locator(
-        'label[data-session-capability="activity"] input[type="checkbox"]',
-      )
-      .check();
+    await setMainSession(dialog, true);
   }
   if (areaName && persona.area === 'existing') {
     // The remote Life Area catalog can finish loading after the initial

@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 4, 2026-12-16
+## Resume here — B15.5 after block 5, 2026-12-16
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -8,12 +8,18 @@ changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
 Update the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-after every block. The first four cover 37 of 561 real-stack executions
+after every block. The first five cover 58 of 561 real-stack executions
 introduced on the Timeline branch. Keep fixture runs and diagnostic repeats
-separate. [Block 4](timeline-temporal-operational-map.md#b155-life-areas-and-default-names)
+separate. [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
+fixed post-move reads for multi-interval Activities and Events. Keep the
+immediate card checks, capacity refusal and independent 404 probes.
+Next is block 6 with 48 executions across all-day, runtime and remaining
+Home consistency cases. Resolve confirmed defects in each block. Collect
+optional optimizations for the final review at the owner's request.
+
+[Block 4](timeline-temporal-operational-map.md#b155-life-areas-and-default-names)
 uses accounts 554–565 for Life Areas and default names. Keep all four
-scenarios enabled on every engine. Next is block 5, only
-`draft-vault-real-lifecycle.spec.ts` (7 scenarios × 3 engines).
+scenarios enabled on every engine.
 
 Read [block 3](timeline-temporal-operational-map.md#b155-activity-schedule-and-event-journeys).
 Keep both Event cases active on all three engines. The local time option

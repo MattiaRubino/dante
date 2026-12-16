@@ -2255,13 +2255,28 @@ export function TimelineSurface({
           });
         }}
         onVaultMoved={(kind, nativeRef) => {
-          // Already committed by the backend. Locally remove the card before
-          // the datasource invalidation starts reloading organization colours.
+          // A single subject can have several interval cards. Leaving even one
+          // mounted can start a fresh Session read for the removed Activity.
           removedSubjectsRef.current.add(movedVaultSubjectKey(kind, nativeRef));
           if (detailState) {
             preserveViewportTime();
-            dispatch({ type: 'remove-event', eventId: detailState.event.id });
-            dispatch({ type: 'remove-all-day', itemId: detailState.event.id });
+            for (const events of Object.values(state.eventsByDate)) {
+              for (const event of events) {
+                if (
+                  wasMovedToVault(
+                    event.canonicalBasis,
+                    removedSubjectsRef.current,
+                  )
+                )
+                  dispatch({ type: 'remove-event', eventId: event.id });
+              }
+            }
+            for (const item of state.allDayItems) {
+              if (
+                wasMovedToVault(item.canonicalBasis, removedSubjectsRef.current)
+              )
+                dispatch({ type: 'remove-all-day', itemId: item.id });
+            }
           }
           setDetailState(null);
           window.dispatchEvent(new Event(REVIEW_QUEUE_INVALIDATED));

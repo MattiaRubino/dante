@@ -16,7 +16,7 @@ candidate. Full qualification on one revision remains open.
 | 2 | [Timeline and Giorno](#b155-timeline-controls-and-visible-scrolling), 33 cards | 3 / 3 | PASS, desktop Firefox deferred |
 | 3 | [Activity, Schedule, Event](#b155-activity-schedule-and-event-journeys) | 21 / 21 | PASS |
 | 4 | [Life Areas, colors and default names](#b155-life-areas-and-default-names) | 12 / 12 | PASS |
-| 5 | Draft Vault real lifecycle | 0 / 21 | NOT_RUN |
+| 5 | [Draft Vault real lifecycle](#b155-draft-vault-lifecycle) | 21 / 21 | PASS |
 | 6 | All-day regressions, runtime foundation and remaining Home consistency cases | 0 / 48 | NOT_RUN |
 | 7 | Session recording editor | 0 / 60 | NOT_RUN |
 | 8 | Objective recording | 0 / 60 | NOT_RUN |
@@ -26,13 +26,123 @@ candidate. Full qualification on one revision remains open.
 | 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **37 / 561** | **524 remaining** |
+| **Total** | **Three engines** | **58 / 561** | **503 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-For the next block select only `draft-vault-real-lifecycle.spec.ts`.
+Next select block 6. Exclude the Timeline and Giorno case counted in block 2.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Draft Vault lifecycle
+
+**2026-12-16. Local block 5 on `feature/timeline-temporal-operational`,
+base `f9bca5e030848e4d3e104c54bb812474cc7f7e10` plus the corrections below.**
+The owner deferred optional performance improvements until the end of
+the browser sequence. Correct reproducible defects within each block.
+
+The [seven real-stack journeys](../../apps/web/e2e/auth/draft-vault-real-lifecycle.spec.ts)
+use separate synthetic owners 411–431 across the three engines. The
+[Draft Vault contract](../domain/concepts/draft-vault.md) distinguishes
+a destructive move from [Duplica](../domain/concepts/temporal-duplicate.md).
+
+- DV-REAL-01/02 duplicate a standalone Activity or Event, save and resume
+  the draft, create a new identity and verify that the original survives.
+  These checks include planned Session names and order. The documented
+  limitation on copying planned Session clocks remains outside this proof.
+- DV-REAL-03/04 cancel and then confirm destructive moves with a paused
+  Session or a recorded Objective. Check the draft, absence of the native
+  original and its cards, and no pending work for the recorded Event.
+- DV-REAL-05 excludes recurring sources and Occurrences from standalone Move.
+- DV-REAL-06/07 use 100 real drafts. Check field retention on rejected
+  Save and rollback on rejected Move. Free one slot and retry each action.
+
+### Block 5 defects and regression evidence
+
+**Test failure.** Initially 20/21 passed. WebKit could not click the
+hidden checkbox in DV-REAL-03. Reuse the [visible Session label and checked
+state assertion](../../apps/web/e2e/auth/temporal-session-recording-support.ts)
+during persona setup. No forced click, extra timeout, skip or automatic retry.
+
+**Application defect.** All seven original Chromium scenarios passed
+while the browser issued 14 GETs for subjects already moved to Drafts.
+The strengthened [request guard](../../apps/web/e2e/helpers/deleted-subject-reads.ts)
+failed on DV-REAL-03/04/07 with six Activity and four plus four Event
+reads. The independent API probes still require 404 after a committed
+move. A capacity refusal never activates the guard.
+
+1. The [move client](../../apps/web/src/features/temporal-create/application/remote-draft-vault.ts)
+   now uses the same subject-specific notification as confirmed single
+   deletion after validating the receipt and applying local removal. The
+   [unit regression](../../apps/web/src/features/temporal-create/application/remote-draft-vault.test.ts)
+   first observed two notifications for the removed Activity. Keep global,
+   peer and same-ID other-kind refreshes. Both Event cases recovered.
+2. Two Activity Session reads remained per engine. Removing the redundant
+   global Session notification left one. The Session panel and review
+   queue already subscribe to Timeline invalidation.
+3. A Chromium request stack and DOM sample showed that a second interval
+   card stayed mounted after closing the Inspector and read Sessions again.
+   The [Timeline](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx)
+   removes matching timed and date-lane cards by native identity on a
+   committed move. DV-REAL-03/04 check absence before and after navigation.
+   The existing recurrence boundary and server transaction are unchanged.
+
+### Block 5 local measurements
+
+From `apps/web` run `pnpm exec playwright test --config playwright.auth.config.ts draft-vault-real-lifecycle.spec.ts`
+with `--project=chromium`, then Firefox and WebKit separately. One worker,
+loopback HTTPS, production web build, fresh local stack and disposable
+PostgreSQL 18.6 per project. The final ordinary and measured passes each
+completed 21/21 without retries or skips. Count only the ordinary pass.
+
+The separate repeat allows 650 ms before reloading or leaving Home
+and closing the context. Home measures navigation to the first animation
+frame with ready state. Vault times cover ten browser Save, Move and
+consume requests per engine from request start to first response byte,
+including the two expected capacity refusals. Independent API checks,
+seeding and cleanup are outside this network sample. Median / nearest-rank
+p95 in ms, one local run per engine.
+
+| Engine | Ordinary | Elapsed | Home | Vault requests | GETs to removed source |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 7/7 | 53.6 s | 189 / 279 | 30 / 131 | 0 |
+| Firefox | 7/7 | 69.9 s | 286 / 387 | 28 / 130 | 0 |
+| WebKit | 7/7 | 58.3 s | 302 / 786 | 28 / 182 | 0 |
+
+All nine accepted moves completed without new browser requests to
+the removed source. Across 153 browser writes excluding checkpoints,
+147 returned 2xx and six returned the expected capacity 409. Two
+Chromium DELETE requests emitted cancellation after 204 response
+headers. Independent reads verified that both drafts were consumed.
+The page's reminder 404 responses indicated absent schedules.
+No page exception, off-origin HTTP request or 5xx was observed.
+All 398 observed Temporal writes including checkpoints used HTTPS
+with the CSRF header present.
+
+Keep repeated catalog reads and cancellation counts for the final
+performance review. The engines respectively completed 1,338 / 1,380 /
+1,366 Temporal GETs. For 5 / 3 / 2 checkpoint requests no response
+headers were observed. These observations cannot establish server work
+after cancellation. The local unit run also logged missing i18next
+instance warnings. No assertions were suppressed.
+
+Local evidence in `temp/b155-vault-f9bca5e03/REPORT.md` links the
+per-case results. `ordinary/` is the initial run, `red/` reproduces the
+three stale-read failures, `verified/` and `final/` are intermediate
+failed attempts. Use `passed/` and `final_settle/` for the corrected
+candidate. The ordinary pass overlapped some static and unit checks.
+Use the separate diagnostic for timings. Neither establishes a production
+speedup or general security clearance.
+
+Filename, registry, architecture, targeted ESLint and Prettier, and web
+typecheck passed locally. From `apps/web`, `pnpm exec vitest run src/features/temporal src/features/temporal-create src/features/home/ui/timeline src/features/home/ui/context-rail --maxWorkers=2`
+passed 1,209 tests across 141 files. Complete qualification on a single
+revision remains open.
+
+One intermediate Chromium run left its labeled disposable PostgreSQL
+container and anonymous volume behind. After targeted cleanup the final
+container and volume inventories matched the baseline. The cause of
+that isolated teardown failure is unconfirmed.
 
 ## B15.5 Life Areas and default names
 
