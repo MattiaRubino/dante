@@ -20,10 +20,11 @@ Keep the three packages and the single deferred list intact.
    read the [database reference](../database/README.md) and relevant
    Dictionary entries. The owner runs real-stack checks on WSL.
 3. **Use the [completed Session comparison](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification).**
-   Both controls are at `e9a269a20`. The WSL run at `be1e93196` includes
-   both readers. All six journeys and 1,204 Web tests passed. Session
-   list starts fell to 1,198 from 2,771/2,780. Activity Edit still takes
-   about 900 ms. The subsequent Start change has focused test evidence.
+   Both controls are at `e9a269a20`. Both WSL runs at `be1e93196` passed
+   all six journeys. The Web selection passed 1,204 tests. Session list
+   starts fell from 2,771/2,780 to 1,198/1,281 (55.3% fewer overall).
+   Activity Edit still takes about 900 ms. Both reports (4) and (5)
+   predate the Start fix at `da323ec92`, covered by focused tests.
    On the next matched candidate check Start to Pause against the server
    response, then Pause before the first list returns. Keep old results
    separate. No further run on those historical revisions is needed.

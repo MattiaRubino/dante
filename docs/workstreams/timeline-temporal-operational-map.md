@@ -111,6 +111,42 @@ The real sessions-100 journey exercises a different mixture of readers.
   138) remain B15.3.3 priorities. Cumulative SQL time can exceed wall
   time. Investigate the 12,919 ms whole-series Activity deletion there.
 
+### Repeat on the same Session readers
+
+The owner's `TIMELINE_BASELINE(5).json` (2026-12-16, SHA-256
+`77b4c2187f63886c6608176adf19eb0d63dd90b58617df89cef21c48d083458f`)
+repeated all six journeys in 217.87 s with exit code zero. Both source
+snapshots identify a clean `be1e93196`. The tree and reported environment
+match report (4). Both runs precede the change to Start at `da323ec92`.
+
+| Measurement | First run (4) | Repeat (5) |
+| --- | ---: | ---: |
+| Activity Session list starts | 1,198 | 1,281 |
+| P2-A01 / sessions-100 | 971 / 184 | 1,045 / 194 |
+| Adjacent overlaps / with an intervening checkpoint start | 35 / 7 | 34 / 7 |
+| Temporal HTTP attempts | 6,527 | 6,631 |
+| Failed or unfinished / explicitly failed | 1,548 / 113 | 1,589 / 112 |
+| Timeline ready median / p95, ms | 1,050.4 / 1,691.4 | 1,017.1 / 1,553.3 |
+| Activity Edit median, ms | 899.3 | 891.9 |
+| Event Edit median, ms | 142.7 | 156.4 |
+| Direct Inspector / rail Inspector medians, ms | 26.2 / 671.0 | 26.3 / 648.1 |
+| Move, one sample per run, ms | 930.4 | 930.0 |
+| PostgreSQL calls / cumulative execution, s | 113,696 / 443.12 | 114,671 / 419.06 |
+
+Pooling equal numbers of complete journeys gives 2,479 Session list
+starts against 5,551 in the two controls (55.3% fewer) and 13,158 total
+Temporal attempts against 16,206 (18.8% fewer). Both ready medians remain
+close to one second. On the repeat all 83 documents with organization
+traffic started each of the six initial paths once within 25 ms.
+Ready markers again covered 83/85 visits and 82 frames. P2-E01 visits
+24 and 29 still lack a measured first successful window response.
+
+In the repeat's single Start sample the POST completed at +58.2 ms.
+Four list reads started at +60.1 to +60.7 ms and the fourth completed
+at +169.6 ms. Pause appeared at +170.9 ms. Use both observations as
+pre-fix evidence. Check the recorded source SHA before attributing
+any real-stack change to the fix.
+
 ### Start feedback and verification boundary
 
 Start to Pause took 71.5/100.8 ms in the controls and 191.9 ms in the

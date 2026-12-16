@@ -325,9 +325,9 @@ a dependent child with a stopped parent have different workloads.
 
 **Owner measurements.** Retain `bd3515e9f` as the overall reference.
 The [two control runs and the reader candidate](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
-show 2,771/2,780 Session list starts at `e9a269a20` and 1,198 at
-`be1e93196`. The latter passed all six journeys and the 1,204-test Web
-selection. The subsequent Start fix uses a fresh server receipt before
+show 2,771/2,780 Session list starts at `e9a269a20` and 1,198/1,281 at
+`be1e93196`. Both runs on the latter passed all six journeys. Its Web
+selection passed 1,204 tests. The Start fix at `da323ec92` uses a fresh\nserver receipt before
 list readback. Measure it with the next candidate. Preserve the same
 runner and separate Start feedback from the later confirmed projection.
 Inspect P2-A01 Activity edits separately from P2-E01 Event edits. Keep
