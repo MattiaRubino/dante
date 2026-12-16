@@ -3817,6 +3817,7 @@ describe('Activity Inspector', () => {
   });
 
   it('requires an explicit recurring Activity scope and never routes it through one-off deletion', async () => {
+    get.mockResolvedValueOnce(profile);
     loadRecurringContext.mockResolvedValueOnce({
       occurrenceRef: '0199a222-2222-7222-8222-222222222222',
       sourceRef: '0199a444-4444-7444-8444-444444444444',
@@ -3889,6 +3890,7 @@ describe('Activity Inspector', () => {
     expect(confirmHardDeletion).toHaveBeenCalledTimes(1);
     expect(deleteHard).not.toHaveBeenCalled();
     expect(onDeleted).toHaveBeenCalledOnce();
+    expect(onDeleted).toHaveBeenCalledWith(ref, 'series');
   });
 
   it('prefills Advanced Create from the selected recurring Activity without copying facts', async () => {

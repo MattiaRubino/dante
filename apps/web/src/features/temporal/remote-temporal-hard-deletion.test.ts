@@ -6,6 +6,7 @@ import { holdTemporalOccurrenceInventoryReview } from './temporal-occurrence-inv
 import {
   invalidateTemporalPlanningRead,
   invalidateTemporalTimelineRead,
+  refreshRetainedActivityReaders,
   subscribeTemporalPlanningInvalidation,
   subscribeTemporalTimelineInvalidation,
 } from './timeline-invalidation';
@@ -76,16 +77,23 @@ function testFetch(
 }
 
 describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
-  it.each(['event_once', 'event_series'] as const)(
-    'refreshes peers and limits suppression to the removed one-off Event for %s',
-    async (scope) => {
+  it.each([
+    ['event_once', 'event', 0],
+    ['event_instance', 'event', 2],
+    ['event_series', 'event', 2],
+    ['activity_instance', 'activity', 0],
+    ['activity_series', 'activity', 0],
+  ] as const)(
+    'refreshes peers without rereading a removed native subject for %s',
+    async (scope, kind, first) => {
       const current = vi.fn();
       const peer = vi.fn();
+      const other = kind === 'activity' ? 'event' : 'activity';
       const unsubscribers = [
-        subscribeTemporalTimelineInvalidation(current, `event:${ACTIVITY}`),
-        subscribeTemporalPlanningInvalidation(current, `event:${ACTIVITY}`),
-        subscribeTemporalTimelineInvalidation(peer, `activity:${ACTIVITY}`),
-        subscribeTemporalTimelineInvalidation(peer, 'event:another'),
+        subscribeTemporalTimelineInvalidation(current, `${kind}:${ACTIVITY}`),
+        subscribeTemporalPlanningInvalidation(current, `${kind}:${ACTIVITY}`),
+        subscribeTemporalTimelineInvalidation(peer, `${other}:${ACTIVITY}`),
+        subscribeTemporalTimelineInvalidation(peer, `${kind}:another`),
         subscribeTemporalPlanningInvalidation(peer),
         subscribeTemporalTimelineInvalidation(peer),
       ];
@@ -98,7 +106,11 @@ describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
           ),
         );
         await deletion.deleteConfirmed({ ...PREVIEW, scope });
-        const first = scope === 'event_once' ? 0 : 2;
+        if (scope === 'activity_series') {
+          expect(current).not.toHaveBeenCalled();
+          expect(peer).toHaveBeenCalledTimes(3);
+          refreshRetainedActivityReaders(new Set(['another']));
+        }
         expect(current).toHaveBeenCalledTimes(first);
         expect(peer).toHaveBeenCalledTimes(4);
         invalidateTemporalTimelineRead();

@@ -5,11 +5,13 @@ export function trackDeletedSubjectReads(
   page: Page,
   kind: 'activities' | 'events',
   ref: string,
-  operation: 'delete' | 'move-to-vault' = 'delete',
+  operation: 'delete' | 'recurring-delete' | 'move-to-vault' = 'delete',
 ) {
   const subject = `/api/v1/temporal/${kind}/${ref}`;
   const deletion =
-    kind === 'events' ? `/api/v1/temporal/hard-deletion/${ref}` : subject;
+    kind === 'events' || operation === 'recurring-delete'
+      ? `/api/v1/temporal/hard-deletion/${ref}`
+      : subject;
   const move = operation === 'move-to-vault';
   const command = move ? `/api/v1/temporal/drafts/move/${ref}` : deletion;
   const reads: string[] = [];

@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 6, 2026-12-16
+## Resume here — B15.5 after block 7, 2026-12-16
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -8,12 +8,19 @@ changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
 Update the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-after every block. The first six cover 106 of 561 authenticated executions
+after every block. The first seven cover 166 of 561 authenticated executions
 introduced on the Timeline branch. [Block 6](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 includes three renewal UI checks with controlled responses. Do not use
 them as evidence of server-side renewal. Keep fixture suites and diagnostic
 repeats separate. Preserve accounts 566–595 for all-day and runtime tests.
-Next is block 7, only `temporal-session-recording-editor.spec.ts`
+[Block 7](timeline-temporal-operational-map.md#b155-session-recording-editor)
+passed 60/60. Reserve 596–616 for the original seven editor journeys
+per engine and 432–470 for the thirteen additional journeys. Keep the
+visible label and the checked-state assertion in the interval case.
+After a whole-series Activity deletion, refresh global panels immediately
+and recheck surviving Activity readers against the new window. Keep
+independent API absence checks separate from the page traffic guard.
+Next is block 8, only `temporal-objective-recording.spec.ts`
 (20 scenarios × 3 engines). Resolve confirmed defects in each block.
 Collect optional optimizations for the final review at the owner's request.
 

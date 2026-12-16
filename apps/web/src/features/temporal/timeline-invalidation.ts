@@ -1,6 +1,7 @@
 export type TemporalTimelineInvalidationListener = () => void;
 
-type Listener = (removedKey?: string) => void;
+type IncludeReader = (key?: string) => boolean;
+type Listener = (include?: IncludeReader) => void;
 const listeners = new Set<Listener>();
 
 function subscribe(
@@ -8,8 +9,8 @@ function subscribe(
   listener: () => void,
   subjectKey?: string,
 ) {
-  const notify: Listener = (removedKey) => {
-    if (!removedKey || subjectKey !== removedKey) listener();
+  const notify: Listener = (include) => {
+    if (!include || include(subjectKey)) listener();
   };
   group.add(notify);
   return () => {
@@ -58,6 +59,26 @@ export function invalidateDeletedTemporalSubject(
   ref: string,
 ): void {
   const key = `${kind}:${ref}`;
-  for (const listener of [...listeners]) listener(key);
-  for (const listener of [...planningListeners]) listener(key);
+  notifyReaders((candidate) => candidate !== key);
+}
+
+function notifyReaders(include: IncludeReader): void {
+  for (const listener of [...listeners]) listener(include);
+  for (const listener of [...planningListeners]) listener(include);
+}
+
+// The receipt identifies only the selected Activity, not its deleted peers.
+// Refresh the window and global panels first. The surface can then notify
+// the Activity readers whose identities survived in the accepted window.
+export function invalidateDeletedActivitySeries(): void {
+  notifyReaders((key) => !key?.startsWith('activity:'));
+}
+
+export function refreshRetainedActivityReaders(
+  refs: ReadonlySet<string>,
+): void {
+  notifyReaders(
+    (key) =>
+      !!key?.startsWith('activity:') && refs.has(key.slice('activity:'.length)),
+  );
 }

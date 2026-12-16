@@ -34,6 +34,7 @@ import { createRemoteActivityInspector } from '../../../temporal/remote-activity
 import { useTimelineSessionLists } from './use-timeline-session-lists';
 import { createRemoteRecurringProfileEdit } from '../../../temporal/remote-recurring-profile-edit';
 import { useTemporalTimelineRuntime } from '../../../temporal/timeline-runtime-boundary';
+import { refreshRetainedActivityReaders } from '../../../temporal/timeline-invalidation';
 import {
   addTimelineSecondaryZone,
   normalizeTimelineSecondaryZones,
@@ -701,8 +702,48 @@ export function TimelineSurface({
       ]),
     ].sort();
   }, [state.allDayItems, state.eventsByDate]);
+  // Removing the selected card changes the Session batch before the window
+  // knows which siblings were deleted. Keep its previous membership until
+  // the server returns the surviving Activities, including all-day cards.
+  const [pendingSeries, setPendingSeries] = useState<{
+    selected: string;
+    previousRefs: readonly string[];
+  } | null>(null);
+  const awaitingSeriesWindow =
+    pendingSeries &&
+    readyRuntimeWindow?.kind === 'window' &&
+    readyRuntimeWindow.items.some(
+      (item) =>
+        item.kind === 'scheduled_activity' &&
+        item.activityRef === pendingSeries.selected,
+    );
+  useEffect(() => {
+    if (!pendingSeries || !readyRuntimeWindow || awaitingSeriesWindow) return;
+    // Let layout hydration replace stale cards before notifying readers, as
+    // for the Session batch. Superseded windows must not start another read.
+    let disposed = false;
+    queueMicrotask(() => {
+      if (disposed) return;
+      const retained = new Set<string>();
+      if (readyRuntimeWindow.kind === 'window') {
+        for (const item of readyRuntimeWindow.items) {
+          if (item.kind === 'scheduled_activity')
+            retained.add(item.activityRef);
+        }
+      }
+      refreshRetainedActivityReaders(retained);
+      setPendingSeries(null);
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [pendingSeries, readyRuntimeWindow, awaitingSeriesWindow]);
   const dateLaneSessions = useTimelineSessionLists(
-    prototypeMode ? [] : dateLaneActivityRefs,
+    prototypeMode
+      ? []
+      : awaitingSeriesWindow
+        ? pendingSeries.previousRefs
+        : dateLaneActivityRefs,
     readyRuntimeWindow,
   );
   const projectedDateLaneItems = useMemo(
@@ -2285,10 +2326,16 @@ export function TimelineSurface({
             message: 'Spostato nelle Bozze.',
           });
         }}
-        onActivityDeleted={(deletedActivityRef) => {
+        onActivityDeleted={(deletedActivityRef, scope) => {
           // A stale window can republish a removed card during an Area
-          // refresh. Only the single-Activity command deletes this identity.
+          // refresh. A materialized instance has its own Activity identity.
           if (deletedActivityRef) {
+            if (scope === 'series') {
+              setPendingSeries({
+                selected: deletedActivityRef,
+                previousRefs: dateLaneActivityRefs,
+              });
+            }
             removedSubjectsRef.current.add(
               movedVaultSubjectKey('activity', deletedActivityRef),
             );

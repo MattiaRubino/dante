@@ -15,8 +15,13 @@ passed 12/12 after isolating accounts and enabling both WebKit cases.
 passed 21/21 after correcting WebKit setup and reads of removed subjects.
 [All-day, Home and runtime](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 passed 48/48, including three renewal UI checks with controlled responses.
-Account overlap and WebKit setup were corrected. The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-records 106/561 authenticated executions through block 6. Resolve confirmed
+Account overlap and WebKit setup were corrected.
+[Session recording and review](timeline-temporal-operational-map.md#b155-session-recording-editor)
+isolates editor accounts from lifecycle and matrix accounts, checks the
+visible control in the interval case and prevents stale Activity reads
+after confirmed instance and series deletion.
+The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+records 166/561 authenticated executions through block 7. Resolve confirmed
 defects in each block and review optional performance improvements at the end.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.

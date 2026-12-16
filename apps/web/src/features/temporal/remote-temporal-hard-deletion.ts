@@ -4,6 +4,7 @@ import {
   type TemporalOccurrenceInventoryReviewLease,
 } from './temporal-occurrence-inventory-fence';
 import {
+  invalidateDeletedActivitySeries,
   invalidateDeletedTemporalSubject,
   invalidateTemporalPlanningRead,
   invalidateTemporalTimelineRead,
@@ -146,6 +147,11 @@ export function createRemoteTemporalHardDeletion(
         }
         if (preview.scope === 'event_once') {
           invalidateDeletedTemporalSubject('event', preview.requestedRef);
+        } else if (preview.scope === 'activity_series') {
+          invalidateDeletedActivitySeries();
+        } else if (preview.scope === 'activity_instance') {
+          // A materialized Activity has its own identity, unlike a shared Event.
+          invalidateDeletedTemporalSubject('activity', preview.requestedRef);
         } else {
           invalidateTemporalTimelineRead();
           invalidateTemporalPlanningRead();

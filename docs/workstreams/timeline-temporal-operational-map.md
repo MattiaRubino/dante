@@ -19,7 +19,7 @@ candidate. Full qualification on one revision remains open.
 | 4 | [Life Areas, colors and default names](#b155-life-areas-and-default-names) | 12 / 12 | PASS |
 | 5 | [Draft Vault real lifecycle](#b155-draft-vault-lifecycle) | 21 / 21 | PASS |
 | 6 | [All-day, Home and runtime](#b155-all-day-home-and-runtime) | 48 / 48 | PASS, includes 3 renewal UI probes |
-| 7 | Session recording editor | 0 / 60 | NOT_RUN |
+| 7 | [Session recording editor](#b155-session-recording-editor) | 60 / 60 | PASS |
 | 8 | Objective recording | 0 / 60 | NOT_RUN |
 | 9 | User lifecycle and stateful runtime excluding V2-RT-02 Chromium | 0 / 32 | NOT_RUN |
 | 10 | Stateful personas V2-P1-A | 0 / 60 | NOT_RUN |
@@ -27,13 +27,123 @@ candidate. Full qualification on one revision remains open.
 | 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **106 / 561** | **455 remaining** |
+| **Total** | **Three engines** | **166 / 561** | **395 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Next select only `temporal-session-recording-editor.spec.ts` for block 7.
+Next select only `temporal-objective-recording.spec.ts` for block 8.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Session recording editor
+
+**2026-12-16. Local block 7 on `feature/timeline-temporal-operational`,
+base `b7bc4b7f4dee42a65ff7dbb0ebecf57f2a0c3b46` plus the test and account
+corrections below.** From `apps/web` run
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-session-recording-editor.spec.ts`
+with `--project=chromium`, `--project=firefox` and `--project=webkit` on
+separate stacks. The [20 journeys](../../apps/web/e2e/auth/temporal-session-recording-editor.spec.ts)
+follow the [editor matrix](../frontend/home/timeline-session-recording-editor.md)
+and [Activity and Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md).
+One worker per project, HTTPS and disposable PostgreSQL 18.6. No hosted CI.
+
+| Cases | Executions | Checks |
+| --- | ---: | --- |
+| 01–07 | 21 | Inspector and Review, explicit Save, containment and pauses, draft corrections, reopening and quick non-performance |
+| 08–13 | 18 | Live elapsed time, planning locks, cancellation, cascade and resume, all-day review, removal and the repeated Rome hour |
+| 14 | 3 | 100 configured parts, 12 other Activities, 98 unresolved siblings, retained Objectives and Area colour, search and two scroll regions |
+| 15–16 | 6 | Invalid draft sends no command, lost response after real acceptance, unchanged retry without duplicates, two-tab conflict with draft retention |
+| 17–20 | 12 | Occurrence isolation, replan and selective removal, one-off, instance and whole-series deletion with independent readback |
+
+### Block 7 findings and corrections
+
+- The original seven cases per browser reused accounts 82–102 reserved
+  for lifecycle and matrix tests. Keep the UI sign-in and assign 596–616
+  in the [journey helper](../../apps/web/e2e/auth/temporal-user-journey-support.ts)
+  and [disposable seed](../../tooling/run-access-auth-stack.py). The other
+  thirteen keep 432–470. Verified 60 distinct owners and unchanged
+  addresses for the 21 lifecycle and 12 creation slots.
+- Initial Chromium 20/20. Firefox was blocked before testing by a local
+  port collision. Restarted on a free port. WebKit 19/20 because the
+  interval test targeted a hidden checkbox. Check the visible label
+  and use the shared helper to verify the checked state.
+- The first 60 ordinary cases passed before the application correction.
+  In case 20 Chromium started 13 reads returning 404 after accepted
+  deletion, five after one instance and eight after the whole series.
+  Firefox and WebKit each recorded 11.
+- The browser regression failed on the original build. Both recurring
+  Activity scopes delete the selected materialized Activity. Exclude
+  that identity from stale presentation. The first fix stopped reads
+  of the selected Activity but left three 404s per browser after
+  whole-series deletion. An expanded regression caught reads of
+  children, edit snapshot and batched Session lists.
+- A series receipt only identifies the selected Activity. Refresh
+  [global readers](../../apps/web/src/features/temporal/timeline-invalidation.ts)
+  immediately and retain the previous Session batch membership until
+  the [Timeline](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx)
+  has an accepted window without the selected Activity. Notify the
+  remaining Activity readers after hydration. The one-instance path
+  still refreshes peers immediately. Recurring Event behavior, API,
+  deletion scope, confirmation controls and persistence are unchanged.
+- The [remote tests](../../apps/web/src/features/temporal/remote-temporal-hard-deletion.test.ts)
+  and Inspector tests reproduced the issue before correction. Both
+  files passed in full (97 tests). Targeted ESLint, Prettier, Ruff,
+  web typecheck, registry, filename, architecture and build checks
+  passed. The two deletion cases were measured again on all three
+  engines after the final change. All six passed with zero 404s
+  for Activity details or batched Session lists. Independent API probes
+  still require the removed profile and Session facts to be absent.
+
+### Block 7 local measurements
+
+Ordinary projects ran concurrently on separate stacks. The diagnostic
+replays ran one browser at a time against a prebuilt frontend.
+The final ordinary and initial diagnostic passes each completed
+60/60 without retries or skips. Count only the
+ordinary pass. The local observer adds 650 ms before context close
+and no waits between actions. Times below are median / nearest-rank
+p95 in ms. Measure the first ready Home frame, an explicit editor
+button click to loaded rows and Save to dialog disappearance. Exclude
+failed saves and interrupted samples. Batch timing covers successful
+editor commands from request start to first response byte. Setup and
+direct API assertions are outside those timings.
+
+| Engine | Ordinary (s) | Home | Editor open | Save to close | Batch TTFB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 215.0 | 185 / 269 | 34 / 50 | 76 / 125 | 24 / 76 |
+| Firefox | 309.7 | 285 / 373 | 33 / 78 | 83 / 150 | 25 / 69 |
+| WebKit | 274.3 | 311 / 733 | 49 / 84 | 83 / 134 | 26 / 76 |
+
+The ordinary column uses the final build. Timing samples come from
+the complete pre-fix diagnostic replay. Home samples numbered 118,
+115 and 106 respectively. Each browser yielded 48 editor openings, 40
+closures and 50 successful batch measurements. No speedup is inferred.
+
+Case 14 opened the editor twice per browser, up to 165 / 213 / 314 ms
+respectively. It also created 12 other Activities and observed 15 Home
+loads per browser. The 1247–1267 GETs include setup, navigation and
+different subjects. Keep high-volume reads, especially children and
+edit snapshots, for the final review. The rapid WebKit journeys logged
+54 fetch errors 3–58 ms after navigation began. Record this timing
+association separately from the confirmed post-deletion 404s. The final rapid
+case 20 recorded seven fetch errors on WebKit. A separate local
+repeat (`settled7/`) allowed 650 ms before leaving Home and recorded
+none. This probe overlapped ordinary tests and provides no timing
+comparison. No wait was added to the tracked journeys.
+
+All 1168 browser Temporal writes in the full replay carried HTTPS
+and CSRF headers (342 commands and 826 checkpoints). The one user
+response missing per browser was the deliberate interruption in case
+15. Each browser saw the expected 409 in case 16. No off-origin HTTP
+requests, storage exceptions or 5xx responses were observed. These
+checks cover the exercised flows only.
+
+Local per-case report in `temp/b155-editor-b7bc4b7f4/REPORT.md`.
+Use `complete7/` for the final ordinary run, `metrics7/` for the full
+diagnostic baseline, `redcase7/` and `redseries7/` for failing browser
+assertions, and `finalmetrics7/` for the targeted replay. See
+`final.sha256` for the tested source files. This is block evidence only.
+The single-revision full gate remains open.
 
 ## B15.5 All-day, Home and runtime
 

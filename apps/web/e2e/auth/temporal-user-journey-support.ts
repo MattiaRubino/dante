@@ -14,15 +14,12 @@ import {
  * scheduling, recurrence, materialization or deletion.
  * Each scenario uses a dedicated seeded account; mutations are never shared.
  */
-const ACCOUNT_BASE: Readonly<Record<string, number>> = {
-  chromium: 80,
-  firefox: 87,
-  webkit: 94,
-};
-const CREATE_ACCOUNT_BASE: Readonly<Record<string, number>> = {
-  chromium: 553,
-  firefox: 557,
-  webkit: 561,
+const ACCOUNT_BASE: Readonly<
+  Record<string, { lifecycle: number; create: number; recording: number }>
+> = {
+  chromium: { lifecycle: 80, create: 553, recording: 595 },
+  firefox: { lifecycle: 87, create: 557, recording: 602 },
+  webkit: { lifecycle: 94, create: 561, recording: 609 },
 };
 const CREATE_SLOTS = {
   'area-single': 1,
@@ -30,7 +27,9 @@ const CREATE_SLOTS = {
   'agenda-names': 3,
   'session-names': 4,
 } as const;
-type JourneySlot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | keyof typeof CREATE_SLOTS;
+type BrowserSlot = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+type JourneySlot =
+  BrowserSlot | keyof typeof CREATE_SLOTS | { recording: BrowserSlot };
 const PASSWORD = 'correct horse battery staple';
 const REQUEST_TIMEOUT = 25_000;
 
@@ -66,15 +65,17 @@ export type CreateOptions = Readonly<{
 }>;
 
 export function scenarioEmail(info: TestInfo, slot: JourneySlot): string {
-  const bases = typeof slot === 'number' ? ACCOUNT_BASE : CREATE_ACCOUNT_BASE;
-  const base = bases[info.project.name];
+  const base = ACCOUNT_BASE[info.project.name];
   if (base === undefined) {
     throw new Error(
       'No isolated user for browser project ' + info.project.name,
     );
   }
-  const offset = typeof slot === 'number' ? slot : CREATE_SLOTS[slot];
-  return 'synthetic.user+e2e-' + String(base + offset) + '@example.com';
+  let account: number;
+  if (typeof slot === 'number') account = base.lifecycle + slot;
+  else if (typeof slot === 'string') account = base.create + CREATE_SLOTS[slot];
+  else account = base.recording + slot.recording;
+  return 'synthetic.user+e2e-' + String(account) + '@example.com';
 }
 
 export function scenarioDate(daysAhead = 4): string {

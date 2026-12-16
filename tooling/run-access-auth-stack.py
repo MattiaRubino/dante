@@ -39,7 +39,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 554-565: Life Area and default row names, four isolated users per browser.
 # 566-586: all-day and renewal scenarios, seven accounts per browser.
 # 587-595: runtime foundation, three accounts per browser.
-_E2E_ACCOUNT_COUNT = 595
+# 596-616: original Session editor and review journeys, seven per browser.
+_E2E_ACCOUNT_COUNT = 616
 
 
 def _load_core() -> ModuleType:

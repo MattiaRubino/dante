@@ -62,7 +62,7 @@ export function ActivityInspectorActions({
   itemTitle?: string;
   scheduleLabel?: string;
   onEdit: (profile: ActivityProfile, scope: RecurringProfileEditScope) => void;
-  onDeleted: (deletedActivityRef?: string) => void;
+  onDeleted: (deletedActivityRef?: string, scope?: 'series') => void;
   onVaultMoved?: (kind: 'activity' | 'event', nativeRef: string) => void;
   onDuplicate: (seed: ActivityDuplicateSeed) => void;
   onCancelScope?: () => void;
@@ -510,7 +510,7 @@ export function ActivityInspectorActions({
                             recurringDeletePreview[0],
                             deleteReviewLease ?? undefined,
                           );
-                          onDeleted();
+                          onDeleted(activityRef);
                         } finally {
                           deleteReviewLease?.release();
                           setDeleteReviewLease(null);
@@ -527,7 +527,7 @@ export function ActivityInspectorActions({
                             recurringDeletePreview[1],
                             deleteReviewLease ?? undefined,
                           );
-                          onDeleted();
+                          onDeleted(activityRef, 'series');
                         } finally {
                           deleteReviewLease?.release();
                           setDeleteReviewLease(null);

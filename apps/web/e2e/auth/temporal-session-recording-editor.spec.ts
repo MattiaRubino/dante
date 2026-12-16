@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Temporal } from '@dante/time';
 
+import { trackDeletedSubjectReads } from '../helpers/deleted-subject-reads';
 import { seedExistingArea } from './temporal-stateful-journey-support';
 import {
   authorRecording,
@@ -60,7 +61,7 @@ test('Inspector records and corrects a concluded named Session without offering 
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 8);
+  const user = await signedInPage(browser, info, { recording: 1 });
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -168,7 +169,7 @@ test('Inspector configures main and named child together with one atomic save an
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 7);
+  const user = await signedInPage(browser, info, { recording: 2 });
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -427,7 +428,7 @@ test('Inspector distributes one child Session across two main intervals, pauses 
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 6);
+  const user = await signedInPage(browser, info, { recording: 3 });
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -608,7 +609,7 @@ test('Inspector preserves editable child clock and parent placement across inval
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 5);
+  const user = await signedInPage(browser, info, { recording: 4 });
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -753,7 +754,7 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 4);
+  const user = await signedInPage(browser, info, { recording: 5 });
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -773,13 +774,10 @@ test('Inspector adds an unconfigured interval near now, uses the original contro
       'data-temporal-create-surface',
       'advanced',
     );
-    const mainSession = composer.getByRole('checkbox', {
-      name: 'Sessione',
-      exact: true,
-    });
-    await expect(mainSession).toBeVisible({ timeout: 10_000 });
-    await mainSession.check();
-    await expect(mainSession).toBeChecked();
+    await expect(
+      composer.locator('label[data-session-capability="activity"]'),
+    ).toBeVisible({ timeout: 10_000 });
+    await setMainSession(composer, true);
     const item = await submitCreate(page, composer, {
       kind: 'activity',
       title,
@@ -898,7 +896,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 3);
+  const user = await signedInPage(browser, info, { recording: 6 });
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -1164,7 +1162,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  const user = await signedInPage(browser, info, 2);
+  const user = await signedInPage(browser, info, { recording: 7 });
   const { page } = user;
   try {
     const date = scenarioDate(-1);
@@ -2571,6 +2569,25 @@ test('Deleting a recorded recurrence occurrence never resurrects it and whole-se
       .click();
     await saveRecording(page, editor, selected.sourceRef);
     const selectedFacts = await readRecordings(page, selected.sourceRef);
+    // The series can contain more mounted Activities than the two selected
+    // below. Include batched Session reads, but not the API absence probes.
+    const missingActivities: string[] = [];
+    page.on('response', (response) => {
+      if (response.status() !== 404 || response.request().method() !== 'GET')
+        return;
+      const path = new URL(response.url()).pathname;
+      if (
+        path.startsWith('/api/v1/temporal/activities/') ||
+        path === '/api/v1/temporal/subject-session-lists'
+      )
+        missingActivities.push(path);
+    });
+    const instanceReads = trackDeletedSubjectReads(
+      page,
+      'activities',
+      selected.sourceRef,
+      'recurring-delete',
+    );
     await hardDelete(page, selected, 'Solo questa istanza');
     await expectGone(page, selected, selectedFacts);
     for (const day of [followingDate, dateAfter(date, 3), selectedDate])
@@ -2597,6 +2614,12 @@ test('Deleting a recorded recurrence occurrence never resurrects it and whole-se
     expect(live).toHaveLength(2);
     expect(live.every((row) => row.ended_at === null)).toBe(true);
     await closeInspector(page);
+    const seriesReads = trackDeletedSubjectReads(
+      page,
+      'activities',
+      retained.sourceRef,
+      'recurring-delete',
+    );
     await hardDelete(page, retained, 'Tutta la serie');
     await expectGone(page, retained, live);
     await expectGone(page, first, []);
@@ -2614,6 +2637,11 @@ test('Deleting a recorded recurrence occurrence never resurrects it and whole-se
     expect(await readRecordings(page, survivor.sourceRef)).toEqual([]);
     const card = await reviewCard(page, first.title);
     await expect(card).toHaveCount(0);
+    expect({ instance: instanceReads(), series: seriesReads() }).toEqual({
+      instance: { confirmed: true, reads: [] },
+      series: { confirmed: true, reads: [] },
+    });
+    expect(missingActivities).toEqual([]);
   } finally {
     await user.close();
   }

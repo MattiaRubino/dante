@@ -534,7 +534,7 @@ type EventDetailDialogProps = Readonly<{
   openActivityEdit?: boolean;
   initialActivityEditScope?: 'this_and_following' | undefined;
   onActivitySaved?: (profile: ActivityProfile) => void;
-  onActivityDeleted?: (deletedActivityRef?: string) => void;
+  onActivityDeleted?: (deletedActivityRef?: string, scope?: 'series') => void;
   /** Server-committed Vault move: remove presentation before read invalidation. */
   onVaultMoved?: (kind: 'activity' | 'event', nativeRef: string) => void;
   onClose: () => void;

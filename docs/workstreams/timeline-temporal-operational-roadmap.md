@@ -595,8 +595,9 @@ to track the 187 scenarios introduced on this branch across three engines.
 [Draft Vault](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
 completes block 5. [All-day, Home and runtime](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 completes block 6, including a UI-only renewal check per engine.
-After 106 executions, 455 remain in blocks 7–14. Next are 60 executions
-covering the Session recording editor.
+[Session recording and review](timeline-temporal-operational-map.md#b155-session-recording-editor)
+complete block 7. After 166 executions, 395 remain in blocks 8–14.
+Next are 60 executions covering Objective recording.
 The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the
