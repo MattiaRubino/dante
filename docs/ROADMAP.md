@@ -5,9 +5,9 @@
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
 **2026-12-16. B15.3 and B15.4 closed in bounded scope.
-[B15.5](workstreams/timeline-temporal-operational-map.md#b155-local-non-browser-checks)
-remains open after 24 local non-browser groups passed. Local testing only.
-Grafana deferred. Wait for the owner before browser tests.
+[B15.5](workstreams/timeline-temporal-operational-map.md#b155-session-panel-and-first-home)
+remains open. Run local browser tests one block at a time. Investigate and
+correct confirmed problems in each block before moving on. Grafana deferred.
 The [sixth performance pass](workstreams/timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
 covers Activity Edit, shared card reads and 33 mounted cards before B15.5.
 Week remains deferred.**

@@ -4,7 +4,7 @@
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
 B15.4 closed in bounded scope. [B15.5](#b155--qualify-one-final-candidate)
-paused after 24 local non-browser groups passed on 2026-12-16.**
+in local browser qualification by block as of 2026-12-16.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -582,7 +582,10 @@ Review the remaining B15.4 findings before the full qualification gate.
 
 **Owner sequence, 2026-12-16.** The [24 non-browser groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed locally. Do not start GitHub Actions or hosted CI.
-Wait for owner direction before any E2E tests or performance analysis.
+Run one browser block at a time, starting with the [Session panel](timeline-temporal-operational-map.md#b155-session-panel-and-first-home).
+Measure each journey, investigate anomalies and correct confirmed issues
+before repeating that block. Check any claimed deprecation against the
+current product contract. A failed assertion alone cannot establish one.
 Defer Grafana. See [dependency review and candidate scope](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
 
 Reconcile documentation, migrations and catalog. Regenerate OpenAPI and

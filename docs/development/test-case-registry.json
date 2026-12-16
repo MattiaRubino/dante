@@ -2112,9 +2112,9 @@
       "path": "apps/backend/tests/test_bootstrap.py",
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
-      "candidate_behavior": "bootstrap py",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "application bootstrap and HTTP lifecycle",
+      "purpose": "Exercise startup, health, production schema exposure and public HTTP behavior through the FastAPI application.",
+      "invariant": "Startup prepares included routes and collects temporary cycles before the first request without building OpenAPI. Readiness still reflects the database runtime.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3852,7 +3852,7 @@
       "contract_id": "T06",
       "candidate_behavior": "timeline session panel",
       "purpose": "Check that the Session panel reconciles live controls after accepted mutations and invalidations.",
-      "invariant": "Superseded panel reads cannot publish stale commands or failures while a refresh is queued.",
+      "invariant": "An accepted command triggers one panel read, with one recovery read only on failure. Superseded reads cannot publish stale controls or errors, and uncertain writes preserve the operation ID.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },

@@ -4,7 +4,8 @@
 B15.2, B15.3 and B15.4 closed in bounded scope.
 [B15.5 local checks](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed for all 24 non-browser groups. B15.5 remains open. Grafana deferred.
-Local testing only. Browser execution awaits owner direction.
+Local testing only. [Session panel and first Home](timeline-temporal-operational-map.md#b155-session-panel-and-first-home)
+opens the browser review. Resolve findings within each block.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.
 Retain the [fourth performance pass](timeline-temporal-operational-map.md#calendar-windows-and-life-area-colors).
@@ -771,7 +772,7 @@ current plan for interventions and verification.
 | A23 | LOCAL SIGNALS CHECKED | Separate scope choice and enabled title from the historical Edit container. Count grouped and single Session requests. Keep incomplete frames, missing HTTP durations and modified-source diagnostics visible. External alert delivery, broader log review and restore rehearsal remain open. |
 | A24 | OPEN RELEASE ACCEPTANCE | B15.5 full qualification, B15.6 protected-main verification. |
 | A25 | OPEN GATE INVARIANT | B15.5 exact case/skip coverage proof. |
-| A26 | LOCAL REGRESSIONS CHECKED | PostgreSQL image and web fixture failures reproduced and addressed locally. Local non-browser groups passed. Same-candidate browser proof awaits owner direction. Hosted CI excluded by owner. |
+| A26 | LOCAL REGRESSIONS CHECKED | PostgreSQL image and web fixture failures reproduced and addressed locally. The Session block includes fixture and authenticated Chromium checks. The complete same-candidate run remains open. Hosted CI excluded by owner. |
 | A27 | CLOSED BOUNDED NAVIGATION | Checked paths/anchors; pre-main historical compaction remains separate. |
 | A28 | MOBILE HEADER CORRECTED | Narrow header overflow reproduced and fixed. Retain center hit tests. Other CSS changes require separate evidence. |
 | A29 | BOUNDED DIALOG CHECKS | Keep Escape, focus loop and return, manual retry and mobile Draft dismissal. Other nested dialogs remain outside this proof. |

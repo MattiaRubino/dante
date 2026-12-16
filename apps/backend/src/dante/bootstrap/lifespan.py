@@ -1,10 +1,12 @@
 """FastAPI lifecycle ownership for process-scoped technical resources."""
 
+import gc
+from collections import deque
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import cast
 
-from fastapi import FastAPI
+from fastapi import FastAPI, routing
 
 from dante.auth.email_runtime import create_email_platform_runtime
 from dante.auth.lifecycle_runtime import create_auth_lifecycle_runtime
@@ -23,6 +25,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     async with AsyncExitStack() as stack:
         stack.push_async_callback(observability_runtime.aclose)
+
+        # FastAPI resolves included routers lazily. Consume their contexts
+        # once before serving concurrent Home reads, without invoking handlers
+        # or building OpenAPI. The router owns the cache.
+        deque(routing.iter_route_contexts(app.routes), maxlen=0)
 
         database_runtime = create_database_runtime(
             settings.database,
@@ -68,4 +75,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             lifecycle_runtime=auth_lifecycle_runtime,
         )
 
+        # Reclaim temporary cycles from startup before the first burst of
+        # requests. Leave automatic collection and its thresholds unchanged.
+        gc.collect()
         yield

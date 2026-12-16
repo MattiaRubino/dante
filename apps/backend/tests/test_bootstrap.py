@@ -2,15 +2,18 @@
 
 import importlib
 from base64 import urlsafe_b64encode
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import uuid7
 
 import pytest
+from fastapi import routing
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy.exc import DBAPIError
+from starlette.routing import BaseRoute
 
 from dante.auth.sessions import WEB_CLIENT_HEADER_NAME, WEB_CLIENT_HEADER_VALUE
 from dante.bootstrap.app import create_app
@@ -147,6 +150,40 @@ def test_application_factory_accepts_explicit_valid_settings() -> None:
 
     assert app.title == "DANTE Backend"
     assert app.debug is False
+
+
+def test_startup_prepares_included_routes_before_the_first_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fake_runtimes(monkeypatch, ready=True)
+    app = create_app(_settings(Environment.PROD))
+    prepared: list[str] = []
+    iterate = routing.iter_route_contexts
+
+    def observe(
+        routes: Sequence[BaseRoute | routing.RouteContext],
+    ) -> Iterator[routing.RouteContext]:
+        for context in iterate(routes):
+            if isinstance(context.route, routing.APIRoute):
+                prepared.append(context.route.path)
+            yield context
+
+    collections: list[int] = []
+    monkeypatch.setattr(routing, "iter_route_contexts", observe)
+    # Keep the spy local to the application, never replace the process collector.
+    monkeypatch.setattr(
+        _lifespan_module,
+        "gc",
+        SimpleNamespace(collect=lambda: collections.append(len(prepared))),
+    )
+    with TestClient(app) as client:
+        assert "/api/v1/temporal/session-panel" in prepared
+        assert prepared.count("/health/ready") == 1
+        assert collections == [len(prepared)]
+        assert app.openapi_schema is None
+        assert client.get("/health/ready").status_code == 200
+        assert prepared.count("/health/ready") == 1
+        assert collections == [len(prepared)]
 
 
 def test_liveness_probe_uses_real_http_transport(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,10 +1,129 @@
+## B15.5 Session panel and first Home
+
+**2026-12-16. Local block review on `feature/timeline-temporal-operational`,
+base `516c1874731e7ca13bfa5b110cd7f0466b68ab43`.** The owner wants
+confirmed issues handled in the same block, with the original assertions
+preserved unless a newer product contract makes them obsolete. No other
+browser block, hosted CI, PR, integration or Grafana work in this pass.
+Full qualification remains open because the source and tests changed.
+
+### What changed
+
+- [Panel](../../apps/web/src/features/temporal/use-session-panel.ts) commands
+  notify all listeners, including the originating panel. Its unconditional
+  final refresh queued an extra read. The panel now reserves that second
+  read for failure recovery. A rejected or uncertain command still triggers
+  local reconciliation, supersedes any older read and retains its operation
+  ID. No automatic replay of writes. Keep concurrent peer notifications,
+  polling, CSRF and the main/child controls independent.
+- [Component regressions](../../apps/web/src/features/home/ui/timeline/timeline-session-panel.test.tsx)
+  first reproduced three reads instead of two including initial load.
+  Check success, recovery after a 503, persistent 503 with controls disabled
+  and a rejected write. The existing interaction suite covers stale reads,
+  operation identity, main and internal controls, focus and time boundaries.
+- [Process startup](../../apps/backend/src/dante/bootstrap/lifespan.py) consumes FastAPI's
+  included route contexts before serving traffic, then collects temporary
+  cycles once after initialization. This does not call endpoints, generate a
+  schema, adjust automatic collection settings or cache any user data.
+  [Bootstrap regression](../../apps/backend/tests/test_bootstrap.py) failed
+  before preparation and again before startup collection. It checks both
+  before the first readiness request with production schema exposure disabled.
+
+### Cold and subsequent Home reads
+
+V2-RT-02 uses the Activity card, real authenticated HTTP and disposable
+PostgreSQL 18.6. It verifies live replan restrictions, zone projection,
+pause, resume and persisted end. Each run below has its own server. Times
+are milliseconds to Timeline DOM readiness from browser navigation.
+Build and server startup are excluded.
+
+| Stage | First Home per run | First panel GET per run |
+| --- | --- | --- |
+| Original, two runs | 798.8, 694.9 | 514.2, 465.9 |
+| Panel fix alone | 681.5 | 445.0 |
+| Panel fix and route preparation | 578.7, 493.2, 525.9 | 329.6, 271.2, 304.7 |
+| With startup collection | 354.6, 331.5, 382.0 | 104.8, 100.2, 135.4 |
+
+On the last three runs the nine later Home navigations ranged from
+173.9 to 369.4 ms (median 256.2). Small local samples support a first-load
+improvement only. The initial server work moves earlier. A separate local
+probe measured 164 ms for route preparation, then observed a 198 ms
+generation-two collection during the first Home burst with route preparation
+alone. In two isolated experiments early collection took 180 and 165 ms.
+These are component timings, not a measured total deployment cost.
+Two new browser contexts on the same server did not reproduce that initial
+burst. Keep startup latency in view for processes with frequent restarts.
+
+The two final diagnostic repeats observed 18 and 9 cancelled GETs
+(`net::ERR_ABORTED`) during editing and navigation, with no cancelled
+writes. All eight captured 404 responses matched the reminder client's
+`temporal.reminder.schedule_unavailable` branch. No missing mutation or
+failed assertion was observed. Do not retry cancelled work or suppress other
+HTTP errors based on this evidence.
+
+### Direct panel commands
+
+The existing [browser fixture](../../apps/web/tests-browser/session-panel/session-panel.spec.ts)
+passed all four cases (9.2 s). Its API is simulated. The separate local
+diagnostic reused the real-stack helpers and production build. It created
+an Activity for each synthetic user, checked the main-before-child
+restriction, used the panel buttons, checked command responses, then
+verified two ended Sessions and no open Session via the API. Six journeys
+passed, three per viewport (49.2 s). The following values are click to
+updated DOM medians in ms. A 600 ms observation interval after each
+assertion is excluded from that latency.
+
+| Command | Original 1440 | Final 1440 | Original 390 | Final 390 |
+| --- | ---: | ---: | ---: | ---: |
+| Main start | 52.5 | 56.6 | 59.7 | 50.8 |
+| Internal start | 48.0 | 42.0 | 46.0 | 43.7 |
+| Internal pause | 44.0 | 43.7 | 42.7 | 43.3 |
+| Internal resume | 43.8 | 42.2 | 44.4 | 40.7 |
+| Internal end | 46.8 | 44.3 | 48.0 | 43.0 |
+| Main end | 41.7 | 45.4 | 41.0 | 42.6 |
+
+For 36 commands, post-command panel GETs fell from 72 to 36. All
+returned 200. The 36 auth-session reads remain. Overall command median
+45.2 to 43.6 ms, maximum 60.5 to 63.8 ms. The second original read
+started after the DOM change. The demonstrated benefit is reduced traffic.
+No panel command window recorded a console or page error, HTTP error or
+long task. No physical device or cross-owner security claim.
+
+### Session block evidence
+
+WSL Ubuntu 24.04, Node 24, pnpm 11, Chromium 151, Playwright 1.62.1.
+From `apps/web`, run `pnpm exec playwright test --config playwright.session-panel.config.ts`
+and `pnpm exec playwright test --config playwright.auth.config.ts temporal-stateful-runtime.spec.ts --project=chromium --grep V2-RT-02`.
+Use a fresh local port and isolated output per run. Set
+`DANTE_TIMELINE_BASELINE` to an absolute local directory. Its default
+file for this journey is `move.json`. The two additional repetitions
+imported the same spec with request failure diagnostics. No assertions
+changed. The official run and both repetitions passed on fresh stacks.
+
+Ignored local evidence lives under `temp/b155-real-session-516c18747`
+and `temp/b155-session-fix-516c18747`. The latter holds `before`, `after`,
+route-only `tested` and `repeat1`/`repeat2`, final `final/official`,
+`final1`, `final2` and `final/panel.jsonl`. The four implementation and
+test files had the same diff SHA-256 before and after the final runs
+(`563741a57a18a8ac20f62f92f06eaf95706c47ccbe985fd87bb8befea246ffdc`).
+Docker container IDs and volume names matched after cleanup.
+
+Local regression checks passed. Web ran 1,707 Vitest cases, including
+17 panel cases. Backend ran 828 non-PostgreSQL cases. The focused
+bootstrap and real database runtime selection passed 29 cases, including
+24 also covered in the non-PostgreSQL run. TypeScript, focused ESLint,
+Prettier, Ruff and formatting, backend mypy, architecture, test inventory,
+test names and generated drift (604 files) passed. This is a focused
+checkpoint. The full PostgreSQL and browser inventories have not been
+rerun on this source.
+
 ## B15.5 local non-browser checks
 
 **2026-12-16. All 24 local non-browser groups passed on
 `3034e374e95ddb16bc23fbee79d44ffa2c453cf8`. B15.5 remains open.**
 The owner requires local verification only. Do not start GitHub Actions
-or hosted CI. Wait for the owner's instructions before running browser
-tests or measuring E2E performance. Grafana remains deferred.
+or hosted CI. This checkpoint predates the [Session block](#b155-session-panel-and-first-home).
+Grafana remains deferred.
 
 ### Local evidence
 
@@ -130,9 +249,9 @@ drift check verified 604 files. Keep both forward revisions and the new
 generated query model. Do not mix earlier browser evidence into this gate.
 
 **B15.5 stays open.** WEB_BROWSER_FIXTURE, WEB_BROWSER_NONAUTH and
-WEB_BROWSER_REAL_STACK are NOT_RUN locally by owner direction on this candidate.
+WEB_BROWSER_REAL_STACK were NOT_RUN locally at that checkpoint.
 See the [cancelled automatic run](#branch-automation).
-Plan their order and action timings with the owner before starting.
+See the subsequent [Session block](#b155-session-panel-and-first-home) for focused runs.
 Recheck the [last performance review](#activity-edit-and-populated-calendars),
 including separate Event Edit measurements, initial Firefox scroll and
 the WebKit return. A complete gate and owner review still precede B15.6.

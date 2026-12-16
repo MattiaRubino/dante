@@ -103,6 +103,7 @@ export function useSessionPanel(
   const refreshRef = useRef<() => void>(() => undefined);
   const locks = useRef(new Set<string>());
   const readVersion = useRef(0);
+  const retryReadback = useRef(false);
   const retryOperations = useRef(new Map<string, string>());
   const mounted = useRef(false);
   const source = useMemo(
@@ -127,6 +128,8 @@ export function useSessionPanel(
       clearTimeout(timer);
       controller = new AbortController();
       const version = readVersion.current;
+      const canRetry = retryReadback.current;
+      retryReadback.current = false;
       let delay = 30_000;
       try {
         const response = await webFetch(readPath, {
@@ -155,8 +158,10 @@ export function useSessionPanel(
           );
         }
       } catch {
-        if (!disposed && version === readVersion.current)
+        if (!disposed && version === readVersion.current) {
           setError('Impossibile aggiornare le sessioni. Riprova.');
+          if (canRetry) queued = true;
+        }
       } finally {
         controller = null;
         if (!disposed) {
@@ -289,6 +294,9 @@ export function useSessionPanel(
                 },
           );
         }
+        // Our own listener also refreshes this panel. Reserve the second
+        // read for recovery if the first one fails, never replay the write.
+        if (mounted.current) retryReadback.current = true;
         window.dispatchEvent(
           new CustomEvent('dante:session-changed', { detail: activityRef }),
         );
@@ -298,7 +306,7 @@ export function useSessionPanel(
           );
         }
       } catch (cause) {
-        if (mounted.current)
+        if (mounted.current) {
           setCommandErrors((value) => ({
             ...value,
             [key]:
@@ -306,12 +314,14 @@ export function useSessionPanel(
                 ? cause.message
                 : 'Comando non riuscito. Aggiorna e riprova.',
           }));
-      } finally {
-        locks.current.delete(key);
-        if (mounted.current) {
-          setPending(new Set(locks.current));
+          // An uncertain write emits no success notification. Reconcile
+          // locally and reject any read started before the response.
+          readVersion.current += 1;
           refreshRef.current();
         }
+      } finally {
+        locks.current.delete(key);
+        if (mounted.current) setPending(new Set(locks.current));
       }
     },
     [source],

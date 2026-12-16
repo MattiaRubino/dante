@@ -398,6 +398,57 @@ describe('Timeline Session panel integration', () => {
     ).toBe(false);
   });
 
+  it.each([
+    { statuses: [200], expectedReads: 2, fails: false },
+    { statuses: [503, 200], expectedReads: 3, fails: false },
+    { statuses: [503, 503], expectedReads: 3, fails: true },
+  ])(
+    'reconciles an accepted start once and retries only a failed read ($statuses)',
+    async ({ statuses, expectedReads, fails }) => {
+      vi.useFakeTimers();
+      let reads = 0;
+      let writes = 0;
+      const running = {
+        ...row(),
+        execution: {
+          session_ref: session,
+          timing_material_state_ref: state,
+          paused: false,
+        },
+      };
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+        const path = requestPath(input);
+        if (path.endsWith('/session-panel')) {
+          if (++reads === 1) return Response.json(feed());
+          return Response.json(feed([running]), {
+            status: statuses[reads - 2] ?? 500,
+          });
+        }
+        if (path.endsWith('/auth/session'))
+          return Response.json({ authenticated: true, csrf_token: 'csrf' });
+        writes++;
+        return Response.json(runtime());
+      });
+      render(<Harness />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Avvia · Ripasso' }));
+      // Drain immediate queued reads without reaching the 30s poll.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(reads).toBe(expectedReads);
+      expect(writes).toBe(1);
+      expect(screen.queryByRole('alert') !== null).toBe(fails);
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Pausa · Ripasso',
+        }).disabled,
+      ).toBe(fails);
+    },
+  );
+
   it('prevents duplicate clicks and preserves the operation ID after an uncertain failure', async () => {
     const dispatched = vi.spyOn(window, 'dispatchEvent');
     let release: (value: Response) => void = () => undefined;
@@ -439,6 +490,11 @@ describe('Timeline Session panel integration', () => {
       ),
     ).toHaveLength(0);
     await waitFor(() => expect(play.hasAttribute('disabled')).toBe(false));
+    expect(
+      fetcher.mock.calls.filter(([url]) =>
+        requestPath(url).endsWith('/session-panel'),
+      ),
+    ).toHaveLength(2);
     fireEvent.click(play);
     await waitFor(() => expect(ids).toHaveLength(2));
     expect(ids[1]).toBe(ids[0]);

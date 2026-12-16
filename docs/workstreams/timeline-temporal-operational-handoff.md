@@ -1,16 +1,18 @@
-## Resume here — B15.5 paused before local browser tests, 2026-12-16
+## Resume here — B15.5 local Session block, 2026-12-16
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed at `3034e374e95ddb16bc23fbee79d44ffa2c453cf8`.
-Check the diff from that SHA before reusing evidence. The follow-up
-changes documentation and removes the B02 push trigger. Leave the manual
-trigger unused. Check workflow triggers before pushing to this branch.
+The [Session block](timeline-temporal-operational-map.md#b155-session-panel-and-first-home)
+changes runtime code and tests. Full qualification on one revision remains
+open. Leave the B02 manual trigger unused and check triggers before pushing.
 
 Read [B15.4 bounded closure and B15.5 candidate](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
-Keep Grafana for later. The owner will decide how to run browser tests
-and E2E performance analysis. Stop before those groups. Verify the
-candidate SHA and the local non-browser report before continuing.
+Keep Grafana for later. Work one block at a time. Check real-stack evidence
+for performance, resolve confirmed defects and rerun the same journeys
+before proceeding. Retain all assertions unless a superseding product
+contract establishes that a test is obsolete. Do not mix fixture and
+authenticated measurements. Stop here for review before the next block.
 
 Start with [Activity Edit and populated calendars](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
 and the [active plan](timeline-temporal-operational-roadmap.md#sixth-performance-pass-before-b155).
