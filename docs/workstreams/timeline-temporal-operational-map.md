@@ -1,3 +1,111 @@
+## B15.5 Timeline controls and visible scrolling
+
+**2026-12-16. Block 2 on `feature/timeline-temporal-operational`,
+base `d7ca508e19c76c200667bc2b6bdb239979936f84`.** Local checks only.
+The block covers the three Timeline fixture files and the authenticated
+Timeline and Giorno calendar case. No application, appearance, API,
+migration or workflow change. Firefox frame pacing remains open.
+
+### Two corrections to the tests
+
+- The original 34 fixture cases all passed, yet 36 Home loads attempted
+  nine ancillary GETs each against the development proxy. The original
+  log recorded 324 proxy errors. An instrumented repeat saw 324 HTTP 502
+  responses. Adding an HTTP assertion first reproduced nine errors in
+  the group filter case. The [fixture helper](../../apps/web/e2e/helpers/timeline-fixture.ts)
+  supplies empty responses for those exact same-origin GET paths only.
+  It aborts and reports unexpected API requests and checks HTTP failures.
+  An isolated negative probe rejected an unknown GET and a POST to an
+  otherwise allowed path. The real-stack suite does not use this helper.
+- The [authenticated calendar case](../../apps/web/e2e/auth/temporal-home-read-consistency.spec.ts)
+  could exercise a grid below the fold. A new visibility check failed at
+  ratio 0 on Chromium. A Firefox diagnostic observed the grid starting at
+  y=849 in a 720 px viewport, then only partially visible on return.
+  Bring it into view before timing. Require at least 99% intersection
+  before and after each 60-frame movement. Preserve the 33-card check,
+  eight daily series, Activity and Event colors, Session availability,
+  Objective count and date changes. Count Session panel reads separately.
+  Earlier timings cannot establish visible scroll performance.
+
+### Interaction results
+
+All 34 original titles passed without retries or skips after correction
+(33.7 s). A separate diagnostic repeat passed all 34 (26.2 s). The
+following values use the final document of each diagnostic case.
+
+| Family | Cases | Assertion boundary |
+| --- | ---: | --- |
+| [Controls](../../apps/web/e2e/timeline-controls.spec.ts) | 5 | Time zones and reload, filters, ordering, header, split and merge |
+| [Hardening](../../apps/web/e2e/timeline-hardening.spec.ts) | 20 | Inspector, Edit, Session and Objective layout, drag, keyboard, bounded window and motion |
+| [Interactions](../../apps/web/e2e/timeline-interactions.spec.ts) | 9 | Overlap, drag, focus, group alignment, date changes and Undo |
+
+The median first animation callback with a mounted card was 188 ms.
+Maximum observed Chromium interaction event duration was 80 ms (16 ms
+reporting threshold). No long task started after the first mounted card
+during the observed journeys. No HTTP, page or console error remained.
+The 5.2 s keyboard sequence includes 150 moves and two Undo actions.
+Test wall time includes browser automation and waits. Keep performance
+claims separate from these synthetic checks.
+
+### Authenticated scrolling
+
+Real local API, production web build, disposable PostgreSQL 18.6,
+synthetic users, 1280 × 720 headless. Each browser had its own stack.
+Run from `apps/web` on an isolated port with one worker. Use
+`pnpm exec playwright test --config playwright.config.ts timeline-controls.spec.ts timeline-hardening.spec.ts timeline-interactions.spec.ts`
+for the fixture and
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-home-read-consistency.spec.ts --grep "Timeline and Giorno" --project=chromium`
+for the real case, substituting firefox and webkit in separate runs.
+Build the production app again after running the fixture build.
+
+Each cell is p95 / max in ms / intervals over 50 ms / Temporal GETs.
+Timing is diagnostic. Movement and resulting data are asserted.
+
+| Browser and run | Timeline | Giorno | Timeline return |
+| --- | --- | --- | --- |
+| Chromium visible | 16.8 / 16.8 / 0 / 9 | 16.7 / 16.8 / 0 / 0 | 16.7 / 16.8 / 0 / 2 |
+| Chromium final | 16.8 / 16.8 / 0 / 2 | 16.8 / 16.8 / 0 / 0 | 16.7 / 16.8 / 0 / 2 |
+| Firefox visible | 50.3 / 50.4 / 25 / 2 | 50.3 / 82.5 / 26 / 0 | 50.3 / 50.3 / 17 / 2 |
+| Firefox final | 50.3 / 50.3 / 26 / 2 | 50.3 / 66.5 / 25 / 0 | 50.4 / 66.5 / 22 / 2 |
+| WebKit visible | 19 / 20 / 0 / 2 | 18 / 19 / 0 / 0 | 17 / 22 / 0 / 2 |
+| WebKit final | 17 / 20 / 0 / 2 | 17 / 17 / 0 / 0 | 23 / 49 / 0 / 2 |
+
+All three browsers passed both runs. Travel was 2,788–2,789 px in
+Timeline and 960 px in Giorno. In the final run the two GETs in each
+continuous phase were Session panel reads as the viewed date changed
+and returned. No Giorno GET, edit snapshot or Objective read occurred
+during these measurements. Initial Home reconciliation can overlap the
+first sample. One diagnostic captured the window and related reads
+including areas, assignments, tags and routines. See the checkpoint in
+[timeline-runtime-boundary.tsx](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx).
+The sample alone cannot attribute those extra reads to scrolling.
+
+**Open Firefox finding.** A plain scrolling element of the same size
+(672 × 632) in the same headless Firefox process reached p95 17.2 ms.
+The visible calendar remained near 50 ms even without tracing or network
+reads in Giorno. Temporary CSS experiments implicated the combined cost
+of gradients, shadows and filters. Removing several effects reached
+about 17 ms in a diagnostic. Variants retaining the approved appearance
+did not consistently lower p95. Preserve the current visuals. Check the
+same visible journey with representative graphics acceleration before
+drawing conclusions about user devices or changing the design.
+
+### Evidence and scope
+
+Local WSL Ubuntu 24.04, Node 24, pnpm 11.22, Playwright 1.62.1.
+Frontend type check, focused lint and formatting, architecture (1,392
+modules), registry (552), file names (550) and diff whitespace checked.
+Evidence stays local under `temp/b155-timeline-d7ca508e1/`. Compare
+`controls/` and `fixed/` for the fixture, `visibility-red/`, `visible/`
+and `final/` for the calendar. See `tested.sha256`, `negative.log`,
+`compare-ff.log`, `isolate.log`, `paint.log` and `tile.log`. An early
+auxiliary profile failed on empty style injection after the original
+assertions. Its corrected repeat completed (`ffprof2.log`). Three
+temporary databases remained after intermediate runs. Removed only
+those containers and anonymous volumes, then verified the original
+container and volume inventories. All 37 executions passed in scope.
+No case removed, skipped or marked obsolete. B15.5 remains open.
+
 ## B15.5 Session panel and first Home
 
 **2026-12-16. Local block review on `feature/timeline-temporal-operational`,

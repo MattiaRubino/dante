@@ -5,7 +5,9 @@ B15.2, B15.3 and B15.4 closed in bounded scope.
 [B15.5 local checks](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed for all 24 non-browser groups. B15.5 remains open. Grafana deferred.
 Local testing only. [Session panel and first Home](timeline-temporal-operational-map.md#b155-session-panel-and-first-home)
-opens the browser review. Resolve findings within each block.
+opens the browser review. [Timeline controls and visible scrolling](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling)
+tracks fixture isolation, viewport coverage and the Firefox follow-up.
+Resolve findings within each block.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.
 Retain the [fourth performance pass](timeline-temporal-operational-map.md#calendar-windows-and-life-area-colors).

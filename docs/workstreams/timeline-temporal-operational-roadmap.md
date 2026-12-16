@@ -583,6 +583,9 @@ Review the remaining B15.4 findings before the full qualification gate.
 **Owner sequence, 2026-12-16.** The [24 non-browser groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed locally. Do not start GitHub Actions or hosted CI.
 Run one browser block at a time, starting with the [Session panel](timeline-temporal-operational-map.md#b155-session-panel-and-first-home).
+The [Timeline interaction block](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling)
+covers controls, hardening, interactions and the authenticated 33-card
+calendar in Chromium, Firefox and WebKit. Keep Firefox frame pacing open.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the
 current product contract. A failed assertion alone cannot establish one.

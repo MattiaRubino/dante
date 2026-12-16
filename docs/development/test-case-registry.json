@@ -3173,7 +3173,7 @@
       "suite": "browser-fixture",
       "contract_id": "T11",
       "candidate_behavior": "Timeline controls, zone-ruler layout and fixed current-time marker",
-      "purpose": "Verify Timeline group controls, full-size header actions and unobstructed hit targets after scrolling Home to the Timeline, the current-time marker and three same-width 84px elastic timezone rulers with removal and localStorage readback.",
+      "purpose": "Use isolated Home reads to verify Timeline group controls, full-size header actions and unobstructed hit targets after scrolling Home to the Timeline, the current-time marker and three same-width 84px elastic timezone rulers with removal and localStorage readback.",
       "invariant": "The view-options affordance is absent, the current-time line remains on today's Timeline, primary and auxiliary actions fit desktop/mobile widths and receive pointer hits at their centers, and secondary IANA zones survive refresh without duplicating physical items.",
       "status": "UNREVIEWED",
       "audit_note": "Timezone ruler case source reviewed as candidate 2026-11-19; view-options removal and icon-size browser assertion updated 2026-11-23, NOT_RUN. Other legacy cases remain unqualified."
@@ -3183,7 +3183,7 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "Timeline card presentation and interactions",
-      "purpose": "Verify card title readability, text truncation, adjacent indicator geometry and existing interaction constraints in a fixture browser. Inspect thirty Objective cards with long labels and actions. Check each card header and narrow layouts.",
+      "purpose": "Verify card title readability, text truncation, adjacent indicator geometry and existing interaction constraints in a fixture browser with isolated Home reads. Inspect thirty Objective cards with long labels and actions. Check each card header and narrow layouts.",
       "invariant": "Timeline and Day card titles remain at least 15px, their kind marker centers on the title, and heading/time rows and controls retain their placement. The list has its own vertical scroll. Borders remain separate and controls stay clear of the scrollbar. A divider separates the header from the details. Actions sit to the right and wrap below long values on narrow cards.",
       "status": "UNREVIEWED",
       "audit_note": "Owner WSL focused title scale browser case PASS at 3117f6e; marker alignment/top padding assertions updated 2026-11-23, NOT_RUN. Other legacy cases need review. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Inspector Objective layout update NOT_RUN."
@@ -3192,9 +3192,9 @@
       "path": "apps/web/e2e/timeline-interactions.spec.ts",
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
-      "candidate_behavior": "timeline interactions",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "Timeline drag, keyboard movement, Undo and focus",
+      "purpose": "Exercise overlapping cards, group alignment, date changes, pointer and keyboard moves and focus restoration with isolated Home reads.",
+      "invariant": "A move preserves identity and Undo restores the original placement. Fixture journeys reject unexpected API requests and HTTP errors.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -5731,7 +5731,7 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Home Session commands, checkpoint ordering, Area synchronization, Inspector lifetime and series confirmation",
-      "purpose": "Delay real Session and policy replies in isolated browser accounts. Check Pause before list delivery, both recurrence checkpoint paths and shared colors through conflicting edits, removal and reorder. Hold a real second-tab reorder until the competing write commits. Scroll Timeline and Giorno, navigate dates and return with the same recurring Activity and Event colors, Session action and Objective counts. Exercise eight daily series and 33 mounted cards.",
+      "purpose": "Delay real Session and policy replies in isolated browser accounts. Check Pause before list delivery, both recurrence checkpoint paths and shared colors through conflicting edits, removal and reorder. Hold a real second-tab reorder until the competing write commits. Check grid visibility before and after each Timeline and Giorno scroll. Navigate dates and return with the same recurring Activity and Event colors, Session action and Objective counts. Exercise eight daily series and 33 mounted cards.",
       "invariant": "Late reads cannot restore superseded controls. Only accepted changes propagate to the correct cards, History and linked measures. A source-free preview still requires the final window read. Logout in another tab revokes server access and clears visible Home and Inspector data. Series review traps focus and releases on Escape. Lost delivery keeps review open and warns before an explicit byte-identical retry. Changed intent and another tab's stale review conflict. Exactly one scheduled Activity per day survives.",
       "status": "QUALIFIED"
     },

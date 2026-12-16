@@ -1,4 +1,4 @@
-## Resume here — B15.5 local Session block, 2026-12-16
+## Resume here — B15.5 Timeline interactions, 2026-12-16
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -6,6 +6,13 @@ passed at `3034e374e95ddb16bc23fbee79d44ffa2c453cf8`.
 The [Session block](timeline-temporal-operational-map.md#b155-session-panel-and-first-home)
 changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
+
+Read [block 2](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling).
+Keep the 34 fixture cases separate from the three authenticated browser
+journeys. Older scroll timings could include an offscreen grid. Require
+the visible grid check in both views. Firefox still has long frame
+intervals locally. Check a representative graphics environment before
+proposing a change to the approved Home appearance. Stay in this block.
 
 Read [B15.4 bounded closure and B15.5 candidate](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
 Keep Grafana for later. Work one block at a time. Check real-stack evidence

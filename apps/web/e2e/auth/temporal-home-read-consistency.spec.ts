@@ -751,6 +751,10 @@ test('Timeline and Giorno preserve calendar cards and colors through scrolling a
     // Drive the same number of animation frames in both views. Timings
     // are diagnostics only. Assert actual travel and the resulting cards.
     const scroll = async (label: string, endDay: string) => {
+      // The Home header can leave the entire grid below the fold. Measure
+      // the same visible surface after navigation and after each mode change.
+      await grid.scrollIntoViewIfNeeded();
+      await expect(grid).toBeInViewport({ ratio: 0.99 });
       const startRequests = traffic.length;
       const sample = await grid.evaluate(
         async (element, keys) => {
@@ -794,6 +798,7 @@ test('Timeline and Giorno preserve calendar cards and colors through scrolling a
         { start: date, end: endDay },
       );
       expect(sample.traveled).toBeGreaterThan(0);
+      await expect(grid).toBeInViewport({ ratio: 0.99 });
       await verify(date);
       const paths = traffic.slice(startRequests);
       console.log(
@@ -802,6 +807,8 @@ test('Timeline and Giorno preserve calendar cards and colors through scrolling a
           label,
           ...sample,
           gets: paths.length,
+          sessionPanels: paths.filter((path) => path === 'session-panel')
+            .length,
           snapshots: paths.filter((path) => path === 'edit-snapshot').length,
           objectives: paths.filter((path) => path === 'objectives').length,
         }),
