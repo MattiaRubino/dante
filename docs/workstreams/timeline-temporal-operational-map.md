@@ -1,3 +1,255 @@
+## B15.3.3 PostgreSQL read comparison
+
+2026-12-16 on `feature/timeline-temporal-operational`. Keep the
+[transaction-local read policy](../../apps/backend/src/dante/modules/temporal/home_read_plan.py).
+The report below covers A02, A03, A16 and A23. Review the remaining
+series deletion cost and workload limits before closing B15.3.
+
+### Attribution and decision
+
+The scheduled projection can spend most of a request compiling a plan.
+An intermediate `pg_stat_statements` sample on the control showed 174.1 s
+of JIT phase counters across 244 calls with 194.3 s of execution. This is
+a diagnostic signal. Phase counters need not be additive and outer
+function scans can hide nested work. In a separate empty-calendar
+`EXPLAIN (ANALYZE, BUFFERS, WAL, FORMAT JSON)`, a one-day scheduled
+window estimated 429 rows and returned zero. Planning took 1.5 ms.
+Execution took 582.8 ms including 582.3 ms of JIT. With JIT off it took
+0.4 ms after 1.8 ms of planning, with 12 shared hits in both plans.
+
+**Research F03 DB-01/05/06/07 and F08 DB-12.** Apply `SET LOCAL jit = off`
+only inside the existing read transactions for the Timeline window,
+Session panel, resolution queue and Activity edit snapshot. This costs
+one additional command per transaction. Keep the two window projections,
+role checks, Session provenance, retirement, placement locks, revision
+and permission rules intact. The query text, write paths, schema, API,
+pool and server defaults are unchanged. Retain the panel timeout.
+A planner change or much larger result sets can change the trade-off.
+Recheck on upgrades. To reverse, remove the four calls and helper,
+re-evaluate their regression and rerun the comparison. No migration needed.
+
+**Controlled SQL.** On disposable PostgreSQL 18.6 at `20261213_196`,
+use the application runtime role and the four actual SQL expressions.
+Create 1, 100, then 1,000 self-owned Activities, each with a one-hour
+absolute placement starting at 09:00 UTC, one untimed planned
+Session named Ripasso and live capture. Distribute start dates by index
+modulo 62 days back from 2026-10-25 in Europe/Rome. Use the same actor
+and rows for each pair. Alternate on/off/off/on/on/off across separate
+pools, compare complete sorted result rows in each pair and inspect
+the first plan per mode. All compared rows matched. Times below are
+medians of three executions per setting in ms, excluding the setting
+command and EXPLAIN. The browser comparison includes that overhead.
+
+| Projection | 100 Activities, on → off | 1,000 Activities, on → off | Rows at 1,000 |
+| --- | ---: | ---: | ---: |
+| Scheduled, one day | 574.4 → 10.4 | 868.9 → 267.1 | 17 |
+| Scheduled, 62 days | 590.8 → 10.7 | 862.5 → 265.8 | 1,000 |
+| Panel inputs | 417.2 → 5.6 | 483.3 → 127.3 | 1,000 |
+| Unstarted inputs | 375.0 → 6.7 | 496.8 → 140.1 | 1,000 |
+| One Activity snapshot | 34.1 → 2.4 | 37.0 → 3.3 | 1 |
+
+At 1,000, both schedule ranges reached 1,000 loops and 126,688 shared
+hits. Both returned the correct distinct sets. The narrower rail lookup
+avoids unrelated results, but most underlying work remains. Panel and
+unstarted reads used 47,936 and 51,936 shared hits respectively.
+No temporary writes or WAL bytes in these plans. Before adding indexes,
+isolate early date filtering and batched role resolution against equivalent
+owner, DST, override and multi-interval data. No new read model or cache.
+
+### Pool pressure and cancellation
+
+**F06 NET-06 and F07 OBS-01.** Local diagnostic outside the browser runs.
+Use the control backend exported from Git and the candidate checkout,
+a fresh migrated database per run, two runtime connections with no
+overflow, two owners with 100 Activities each and a 62-day request.
+Call `get_timeline_window` with prebuilt owner context, verify exact
+Activity IDs and no-store, then serialize via `model_dump_json`. Warm
+with two simultaneous calls, run four serial requests, three bursts of
+eight, then two serial calls. All returned the expected 100 items and
+44,211 characters with no cross-owner rows.
+
+| Measurement | Control | Candidate |
+| --- | ---: | ---: |
+| Serial total median, before / after bursts, ms | 572.0 / 600.6 | 16.9 / 16.8 |
+| Burst total median / p95, ms (24) | 1586.3 / 2546.5 | 45.5 / 73.1 |
+| Entry to pool checkout median / p95, ms | 915.4 / 1960.7 | 27.8 / 54.2 |
+| Cursor time median / p95, ms | 596.4 / 735.1 | 14.7 / 17.1 |
+| Remaining application and transaction median, ms | 2.1 | 2.2 |
+| JSON median, ms | 0.18 | 0.17 |
+| Burst requests per second | 3.3 | 106.8 |
+
+Checkout includes scheduling and pre-ping. Cursor time includes driver
+and local transport. Residual time includes mapping and commit. These
+are separate medians. HTTP, authentication and network shaping were
+outside this probe. With both connections deliberately held, cancelling a
+queued caller after 75 ms left no checkout leak. The next request returned
+correctly in 597.7 / 17.3 ms. Zero checked-out connections after each
+group. Short process peak RSS changed from 186,368 to 186,528 KiB and
+181,896 to 182,216 KiB respectively. These short bursts cannot predict
+long-term production capacity.
+
+### Matched browser runs
+
+Control `1e3fb75cec0b40d2bf92e421b5fdfe0ef7ec4d64`, tree
+`6838b97832733b429e5c4ea771f0e5a18ce11e64`. Both candidates
+`4df4af835430f75d3d2b032f118688ad6086d45e`, tree
+`0ffaae0ede41fd645ef80c32c706398c1b3e1644`. All clean before and
+after, empty local delta. Ran `python3 tooling/testing/run_timeline_baseline.py`
+from the root on WSL2. Same [six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements),
+schema 2, production Vite, Chromium 1280 × 720, Europe/Rome, one worker
+without retries, disposable PG 18.6 and [frontend comparison environment](#b1532-browser-work-and-confirmed-placement).
+All passed 6/6. Local ignored reports under
+`temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`.
+
+| ID | Elapsed | SHA-256 |
+| --- | ---: | --- |
+| `fesby_87` | 219.28 s | `f7577151caaa044549037d870c78c6deaeb6bf4ddb099d2a167c8e7afc66ff4b` |
+| `d_c50c5g` | 124.41 s | `19867dba78f52c2bddb7c47047c238a7cfefbde3920aae37836ca0b4182d809c` |
+| `kfs9315b` | 127.05 s | `cf1574608a40d429db3df9fa3f5beab7e3551002d7612565b179c24c069ea2a6` |
+
+Home ready in ms, **median / nearest-rank p95** per journey. Small
+samples describe those visits only. The previous historical baseline
+`bd3515e9f` had 82/85 observations and 1678 / 2491 ms. The immediate
+control is the comparison for this intervention.
+
+| Journey (ready / documents) | Control | Candidate | Repeat |
+| --- | ---: | ---: | ---: |
+| Move (3/3) | 756 / 1396 | 176 / 525 | 161 / 509 |
+| OBJ-08 (3/3) | 812 / 815 | 197 / 223 | 191 / 267 |
+| OBJ-12 (2/2) | 807 / 831 | 216 / 242 | 202 / 229 |
+| 100 parts (15/15) | 936 / 1096 | 210 / 302 | 210 / 246 |
+| P2-A01 (30/30) | 1190 / 1762 | 262 / 937 | 246 / 877 |
+| P2-E01 (30/32) | 1058 / 1541 | 230 / 789 | 241 / 810 |
+| All (83/85) | 1045.3 / 1616.1 | 225.4 / 789.4 | 227.6 / 810.4 |
+
+Other markers in ms. First means first visit per case. Subsequent visits
+include reloads. A day header alone does not establish day content. Keep
+the separate persistence and reload assertions. Frame markers are estimates.
+
+| Measurement | Control | Candidate | Repeat |
+| --- | ---: | ---: | ---: |
+| First (6) / subsequent (77) ready medians | 874.8 / 1061.7 | 241.9 / 221.2 | 237.6 / 226.3 |
+| Ready frame count, median / p95 | 82, 1064.9 / 1639.6 | 81, 244.2 / 806.1 | 82, 245.5 / 822.9 |
+| Day header (4) / direct Inspector (17), medians | 28.4 / 25.3 | 26.9 / 23.9 | 24.9 / 23.7 |
+| Rail Inspector DOM / frame (3), medians | 655.8 / 663.7 | 41.1 / 52.1 | 40.6 / 50.6 |
+| Create close (17) median / p95 | 116 / 361.7 | 102.8 / 425 | 101.3 / 422.5 |
+| Activity Edit (5) median / max | 389.3 / 404.1 | 337.5 / 1033.7 | 363.9 / 886.1 |
+| Event Edit (5) median / max | 156 / 199.2 | 187.5 / 231.4 | 182.7 / 238 |
+| Move (1), PUT complete / fresh window / DOM / frame | 183.6 / 841.5 / 853.7 / 860 | 231.2 / 325.3 / 356.4 / 361.2 | 200.3 / 269.4 / 289.8 / 301.3 |
+| Start / Pause / Resume DOM (1 each) | 70.1 / 88.3 / 83.6 | 63.3 / 99.1 / 103.5 | 66 / 101.2 / 102.5 |
+| Confirm Objective (6) HTTP duration / DOM median | 27.9 / 138.2 | 21.8 / 120.2 | 20.2 / 115.2 |
+| Series acceptance HTTP median / p95 (6) | 794.5 / 913 | 764.3 / 832.3 | 777.5 / 786.8 |
+| Whole Activity / Event series DELETE HTTP (1 each) | 13404 / 266 | 13103 / 220 | 12524 / 224 |
+
+Create close has only six frame markers per run. Each run missed two
+P2-E01 ready markers. Edit tails, Event Edit median, Pause and Resume
+and the Create tail warrant follow-up. Do not claim a uniform speedup.
+The fresh window after movement arrived sooner despite a slower PUT.
+The same browser steps started 200 / 173 / 173 checkpoints and 248 /
+212 / 211 windows. Timing changes which requests finish before navigation.
+Deleted row counts differed (Activity 9201 / 8691 / 8695, Event 3156 /
+2706 / 2780). The tests checked the selected instances, neighbors, series
+and no resurrection. Use the separate
+fixed-graph comparison below to assess deletion.
+
+| Resource | Control | Candidate | Repeat |
+| --- | ---: | ---: | ---: |
+| Temporal attempts / failed or unfinished / explicitly failed | 6102 / 1373 / 117 | 6172 / 1142 / 59 | 6156 / 1125 / 45 |
+| Observed bytes | 8742961 | 8731779 | 8762019 |
+| Window GET 200, n and median / p95 ms | 117, 852 / 1489 | 161, 65 / 397 | 156, 65 / 433 |
+| Panel GET 200, n and median / p95 ms | 96, 456 / 1171 | 115, 59 / 494 | 115, 61 / 453 |
+| Queue GET 200, n and median / p95 ms | 97, 497 / 1396 | 107, 75 / 493 | 105, 75 / 425 |
+| Snapshot GET 200, n and median / p95 ms | 200, 228 / 354 | 202, 165 / 303 | 197, 167 / 273 |
+| Scheduled window calls / SQL seconds | 259 / 210.48 | 237 / 16.30 | 237 / 17.68 |
+| Unstarted calls / SQL seconds | 149 / 69.61 | 159 / 20.22 | 160 / 19.56 |
+| Panel inputs calls / SQL seconds | 137 / 65.72 | 158 / 18.74 | 158 / 19.01 |
+| Expected window calls / SQL seconds | 259 / 1.61 | 237 / 2.61 | 237 / 2.80 |
+| Total SQL calls / seconds | 110828 / 427.9 | 107302 / 131.4 | 107614 / 135.8 |
+
+SQL counters include concurrent execution, setup and verification.
+Their totals cannot be equated to page wait. Expected-window time rose.
+Some read families ran more often. Each run recorded 24 HTTP 404s.
+Failed or unfinished includes explicit failures. Transport interruptions
+are not necessarily server refusals. The control tail overlapped the
+start of an isolated diagnostic. Use the fixed-data probes for attribution.
+
+### Whole-series cost and safety
+
+**A16, F04 DB-02/03.** Separate disposable database and runtime role.
+Enable function statistics on this fixture only. Create the daily Rome
+Routine from the existing hard-deletion test, 45 minutes per occurrence,
+one untimed part. A single 100-day checkpoint was rejected by the
+62-date bound. Use two consecutive 50-day checkpoints for 100 instances.
+Preview one owned series. Run the same serialized delete under EXPLAIN
+with JIT on and off, rolling back after each and verifying the original
+occurrence count and fingerprint. Finally issue the real command and
+confirm removal by independent readback.
+
+| Instances | JIT on / off, ms | Lifecycle graph calls and total, JIT on | Shared hits / WAL bytes, JIT on | Committed ms / rows |
+| --- | ---: | ---: | ---: | ---: |
+| 10 | 672.0 / 613.2 | 10 · 577 ms | 246,673 / 348,450 | 653 / 310 |
+| 100 | 6181.6 / 6178.9 | 100 · 5735 ms | 2,401,455 / 3,245,719 | 6159 / 2,921 |
+
+No competing writer was needed to reproduce the cost. The 100-instance
+fingerprint took 272 ms with JIT and 9 ms without it, but total deletion
+time barely changed. Keep the write path unchanged. Repeated traversal of
+foreign keys, address promotion and deletion ordering inside
+`delete_self_activity_lifecycle_graph` dominates. The aggregate counters
+cannot establish individual lock waits. Do not remove the source lock,
+fresh fingerprint, shared-child and depth guards or serializable boundary.
+
+For a separate forward revision, first compare a prototype that reuses
+dependency metadata inside one transaction with the current per-root
+algorithm. Require the exact same deleted and retained graph, including
+cross-owner rejection, cycles, shared children, first Event binding,
+stale confirmations, rollback, concurrent checkpoints and no resurrection.
+Batching destructive operations without this proof is out of this read change.
+
+### Regression evidence and limits
+
+The [PostgreSQL regression](../../apps/backend/tests/integration/temporal/test_home_read_transactions.py)
+observed JIT on during both control window queries and failed as intended.
+On the changed code all four paths used the local setting. A subsequent
+transaction on the same backend saw the original value after normal
+completion, foreign-owner refusal and a real SQL error with rollback.
+The other owner saw no placement and received 404 for the snapshot.
+The focused backend selection passed 87/87, including recurrence, DST,
+Session provenance, idempotency, Undo, shared state and concurrent deletion.
+Scoped Ruff, formatting and mypy passed on six Python files.
+
+The first additional authenticated selection at `4df4af835` passed
+10/13. Two tests queried for a physical Activity after early readiness
+while the priority checkpoint was outstanding. In the third, a second
+tab could refresh its Area order before submitting a stale change.
+Test-only revision `7224278016bb16139372426de4a3cb95deb45b98` waits for the
+new document's real priority response before the independent one-day
+read and holds the outgoing second-tab PUT until the first is accepted.
+Still require exactly one physical interval, an actual 409 and canonical
+readback. No synthetic replies, retries or product delay. The three
+focused cases passed 3/3 in Chromium. Web typecheck, scoped ESLint and
+Prettier, naming (550) and registry (552/552, 486 UNREVIEWED) passed.
+The expanded authenticated selection passed 21/21 in 2.5 minutes,
+including both checkpoint and color/reorder journeys in Chromium,
+Firefox and WebKit. It also covers delayed delivery, real lost-response
+retry, stale corrections, homonymous owners, multiple intervals, the
+repeated hour, recurring facts and deletion in Chromium.
+
+Reproduce from the root with Docker available.
+
+```sh
+(cd apps/backend && uv run --locked pytest -q --no-cov --tb=short tests/test_temporal_timeline.py tests/test_session_panel.py tests/integration/temporal/test_home_read_transactions.py tests/integration/temporal/test_session_panel.py tests/integration/temporal/test_home_resolution_queue.py tests/integration/temporal/test_activity_edit_snapshot.py tests/integration/temporal/test_schedule_create.py tests/integration/temporal/test_schedule_forms_precision_dst.py tests/integration/temporal/test_schedule_revision.py tests/integration/temporal/test_schedule_unschedule_undo.py tests/integration/temporal/test_occurrence_schedule.py tests/integration/temporal/test_recurring_event_create.py tests/integration/temporal/test_recurring_series_life_area.py tests/integration/temporal/test_recurring_profile_scoped_edit.py tests/integration/temporal/test_temporal_hard_deletion.py)
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/backend-home-final --grep "Home reuses the early window|Activity Edit keeps Timeline|^chromium .*(temporal-home-read-consistency|V2-OBJ-06 |V2-OBJ-15 |Activity Edit replans concluded|Deleting a recorded recurrence occurrence|V2-OBJ-09 |V2-OBJ-13 |All-day independent recordings|Invalid recording never writes|Live main on a past plan|Two tabs cannot overwrite|Recurring instance recording|unschedule → Undo|Live main keeps Review empty)"
+```
+
+**Review boundary.** Keep the scoped read change and the tests. The
+10,000-item step, multiple 730-occurrence sources, long soaks, shaped
+WAN traffic, independent lock-wait attribution and a combined stress
+matrix remain unverified. Local diagnostic scripts and raw reports stay
+under ignored `temp/`. Review the next A16 experiment and residual
+latency with the owner before closing B15.3. Keep mounted Auth changes
+and unknown-commit recovery in B15.4, full 27-group qualification and API
+regeneration in B15.5, and protected-main integration in B15.6.
+
 ## B15.3.2 browser work and confirmed placement
 
 2026-12-16 on `feature/timeline-temporal-operational`. Clean control

@@ -4,7 +4,7 @@
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
 B15.3.2 closed in bounded scope. [B15.3.3](#b1533--backend-postgresql-and-end-to-end-performance)
-is next.**
+has measured results for owner review.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -405,6 +405,14 @@ remaining server dependency for B15.3.3 and any open reliability case for
 B15.4. Keep performance findings separate from deferred design preferences.
 
 #### B15.3.3 — Backend, PostgreSQL and end-to-end performance
+
+**2026-12-16.** The [comparison and deletion profile](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+support bypassing JIT only in the four measured read transactions.
+Two repeats improved Home, rail lookup and confirmed movement. Keep
+the current lifecycle writer pending separate review of its per-root
+cost. Dense reads, Edit and Create tails, the remaining load matrix
+and failure recovery are explicit limits. Review these with the owner
+before closing the performance sequence.
 
 **Purpose.** Use the request traces started in B15.3.1 to remove measured
 server work and verify the combined result. Follow A02, A03, A08, A10,

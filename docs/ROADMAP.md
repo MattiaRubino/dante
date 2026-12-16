@@ -4,14 +4,15 @@
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
-**B15.3.2 closed for the measured frontend paths on 2026-12-16.
-B15.3.3 is next.** The [browser comparison](workstreams/timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
-shows fewer duplicate Activity reads and faster Edit entry on the
-two-interval series. Overall Home readiness remained near 1.05 seconds.
-After a confirmed keyboard move, the fresh window arrived about 13 ms
-before placement. Trace window and Session query costs, pool waits and
-whole-series deletion with the same six journeys. Preserve the
-[Start and ordering checks](workstreams/timeline-temporal-operational-map.md#home-regression-evidence).
+**2026-12-16. B15.3.3 measured the backend reads. Review the
+[results and remaining risks](workstreams/timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+before closing B15.3.** Median Home readiness fell from 1045 ms to
+225 and 228 ms in two runs. Entry from Objectives fell from 656 ms to
+about 41 ms. Keep the existing transaction and ownership boundaries.
+Whole Activity series deletion still takes about 13 s. Decide separately
+whether to prototype a change to the per-Activity graph traversal.
+Preserve the [frontend evidence](workstreams/timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
+and the [Start and ordering checks](workstreams/timeline-temporal-operational-map.md#home-regression-evidence).
 [Project status](PROJECT-STATUS.md)
 continues to describe protected `main`.
 
@@ -53,12 +54,11 @@ documentation and cleanup are part of each package.
    bounded to two dates. Retain the browser checks and measure remaining
    waits against the same content, confirmations and reloads.
 3. **[B15.3.3 — Backend, PostgreSQL and end-to-end performance](workstreams/timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance).**
-   Separate request queueing, connection waits, SQL, serialization and
-   browser costs. Prioritize the scheduled window, unstarted Session queue,
-   Session inputs and whole Activity series deletion. Validate the selected
-   interventions on realistic calendars, under load and during failure.
-   Finish with a comparable before/after report, including regressions,
-   retained trade-offs and limits of the evidence.
+   Four read transactions avoid PostgreSQL JIT compilation. The same
+   six journeys were repeated and a separate two-owner burst checked
+   connection pressure. Keep the read change. Review the tails of Edit,
+   Create and Session actions, dense calendars, varying checkpoint counts
+   and the cost of deleting one lifecycle graph per generated Activity.
 
 Use the [execution plan](workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan)
 for workloads, proposed budgets, test owners and completion criteria.

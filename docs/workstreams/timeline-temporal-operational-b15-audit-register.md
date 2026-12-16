@@ -2,7 +2,9 @@
 
 **Status:** ACTIVE branch-local working register, 2026-12-16. **B15.1,
 B15.2, B15.3.1 and B15.3.2 closed in bounded scope.
-[B15.3.3](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance) is next.**
+[B15.3.3](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance) has results for review.**
+The [PostgreSQL comparison](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+records the read change, pool experiment and remaining write costs.
 See the [frontend comparison](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
 for the later A03/A04/A11/A12 changes. The initial findings below
 describe the reviewed revision.
@@ -738,7 +740,7 @@ current plan for interventions and verification.
 | --- | --- | --- |
 | A01 | SHARED HOME READS VERIFIED | Six paths once per initial burst. Retain color, conflict, reorder, recurring assignment and override tests. Refresh after checkpoints. |
 | A02 | CHECKPOINT PATHS VERIFIED | Two matching window starts without sources, three with a source outside priority. Retain final read and failure handling. |
-| A03 | BOUNDED REUSE VERIFIED | Retain grouped Inspector list, displayed profile and same-generation sibling reads. Keep editor and occurrence contracts separate. Profile remaining reads in B15.3.3. |
+| A03 | BOUNDED REUSE VERIFIED | Retain grouped Inspector list, displayed profile and sibling reads. Read transactions avoid JIT locally. Keep editor and occurrence contracts separate. |
 | A04 | BOUNDED REFRESH VERIFIED | One rail invalidation per accepted replan. Retain delayed Pause, mixed timed and all-day isolation, named refresh and complete checkpoints. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
 | A06 | COMPONENT AND BROWSER CHECKED | Inspector remounts in the tested path. Keep same-mounted identity tests. A15 covers mounted Auth changes. |
@@ -751,14 +753,14 @@ current plan for interventions and verification.
 | A13 | CLOSED | Orphan retired; 2cb793fb6 focused PASS. |
 | A14 | RETAIN AUTHORITY | B15.4 server/Auth/ACL/CSRF audit. |
 | A15 | OPEN HIGH-PRIORITY RISK | B15.4 mounted owner-change reproduction and appropriate shared lifecycle. |
-| A16 | DEFER IMPLEMENTATION | B15.3 SQL, locks, pool, graph deletion and recurrence work. |
+| A16 | READ CHANGE VERIFIED / WRITE COST OPEN | Scoped JIT change, plans, concurrency and pool recovery measured. Review per-root lifecycle traversal, dense date filtering and lock attribution before changing writes. |
 | A17 | STATIC RECONCILED / PROOF OPEN | B15.5 migration/live Dictionary/catalog/upgrade proof. |
 | A18 | RETAIN / PROOF OPEN | B15.5 generated drift and operation inventory. |
 | A19 | CLOSED IN REVIEWED CURRENT SCOPE | Historical evidence retained; pre-main compaction separately under lifecycle policy. |
-| A20 | INVENTORY RECONCILED / SEMANTIC PROOF OPEN | 551/551 and 486 UNREVIEWED after the new T06 file. Continue affected test-owner review through B15.5. |
+| A20 | INVENTORY RECONCILED / SEMANTIC PROOF OPEN | 552/552 and 486 UNREVIEWED after the read-transaction regression. Continue affected test-owner review through B15.5. |
 | A21 | OPEN TEST-FIXTURE QUALITY | B15.5 verify localization and Canvas boundary, no masking. |
 | A22 | CLOSED IN IDENTIFIED SCOPE | 14 obsolete runners removed and focused checks PASS; gate/test targets preserved. |
-| A23 | RETAIN BASELINE LIMITS | B15.3 matched comparison; B15.4 observability/privacy. |
+| A23 | MATCHED RUNS RECORDED | Retain missing frames, interrupted reads, varying checkpoint and graph counts. B15.4 owns observability and privacy. |
 | A24 | OPEN RELEASE ACCEPTANCE | B15.5 full qualification, B15.6 protected-main verification. |
 | A25 | OPEN GATE INVARIANT | B15.5 exact case/skip coverage proof. |
 | A26 | EXISTING OWNERS RETAINED / GAPS OPEN | B15.2/B15.4 triage targeted gaps; B15.5 same-candidate execution. |

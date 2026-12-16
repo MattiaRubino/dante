@@ -1,50 +1,44 @@
-## Resume here — B15.3.3 next, 2026-12-16
+## Resume here — B15.3.3 results for review, 2026-12-16
 
-**Attribute the remaining server waits.** Start with the
-[B15.3.2 browser comparison](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
-and the [backend and PostgreSQL plan](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance).
-The measured frontend scope is complete. Home and rail waits persist.
-A confirmed keyboard replan took 201.5 ms from input. The window
-completed at 904.3 ms and placement appeared at 916.9 ms in one run.
+**Review [the measured read change and remaining risks](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+with the owner before closing B15.3.** Two clean repeats at
+`4df4af835` reduced median Home readiness to 225 and 228 ms from
+1045 ms at `1e3fb75ce`. Later test synchronization at `722427801`
+preserves real checkpoint, one-interval and stale-write assertions.
+The benchmark and regression suites have distinct evidence boundaries.
 
 1. Check the actual tip of `MattiaRubino/dante` on GitHub, branch
    `feature/timeline-temporal-operational`. Inspect the current branch,
    status, diff and intervening commits before editing. Preserve newer
-   work. Last timed sources are `21aa0b171` after the read changes
-   at `b338b710d`. The matched control is `c45e2efe5`. Retain the
-   later mobile header fix and cross-browser check at `a629131bd`.
-2. Read `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
-   [execution plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
-   [audit dispositions](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases),
+   work. Check `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
+   [execution plan](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance),
+   [dispositions](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases),
    [testing standard](../development/testing-standard.md), relevant Domain
    concepts, [Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md),
-   [database reference](../database/README.md), applicable Dictionary
-   entries, implementation and owning tests. Check research F03, F04,
-   F06 and F07 against current code before choosing an intervention.
-3. Reproduce the [same six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
-   in WSL with Docker. Use a fresh matched control for changed probes.
-   Separate acquisition, queue, SQL, locks, serialization and transfer
-   for a scheduled window. Compare one-day and wider reads on sparse and
-   dense calendars with identical access rules. Then profile unstarted
-   Session work, Session inputs and whole Activity series deletion.
-   Keep the historical UI control `bd3515e9f`, the supporting report
-   `d49f057df` and missing observations explicit.
-4. Preserve same-generation card reads, separate Edit revisions,
-   typed Objective identity, checkpoint coverage and the one replan
-   notification. Keep the [delayed-read and refusal cases](timeline-temporal-operational-map.md#home-regression-evidence)
-   outside the benchmark. Retain the accepted Start token, scoped Session
-   refresh, shared Area colors and same-mounted A → B → A tests. Keep
-   A15 open and avoid cross-owner, cross-tab or cross-Home caching.
+   [database reference](../database/README.md), Dictionary, source and tests.
+2. Keep the four local read settings and existing ownership boundaries.
+   Preserve the [frontend changes](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement),
+   real delayed-read checks, accepted Start token, 390 px controls and
+   same-mounted A → B → A coverage. Avoid cross-owner or cross-tab reuse.
+3. For A16, decide whether to prototype transaction-local reuse of
+   dependency metadata during whole-series deletion. With 100 instances,
+   100 lifecycle traversals took 5735 of 6182 ms. Disabling JIT did
+   not help the total. Preserve the canonical subtree guard, permissions,
+   serialization, freshness and rollback. Compare identical graphs on
+   isolated data before any forward migration. No write-path change yet.
+4. Review slower Edit and Create tails and Pause/Resume observations.
+   Retain missing samples and the varying numbers of checkpoints and
+   deleted rows. The [six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
+   remain the comparator. Continue large-calendar and longevity work as
+   agreed. Keep security, recovery and operational risks with B15.4.
 
 
 ### What follows and what stays closed
 
-B15.3.3 owns backend, PostgreSQL, stress and the final matched comparison.
-Keep security and recovery review in B15.4, full same-candidate
+After owner review, the next package is B15.4. Keep full same-candidate
 qualification and API regeneration in B15.5, protected-main integration
 in B15.6. Maintain the [single deferred list](../ROADMAP.md#deferred-work).
 Record each meaningful result in the ledger and refresh this resume point.
-
 
 B15.0 closed with sampling limits. The six-journey baseline was
 `bd3515e9f` with 82 completed Home observations. The initial move setup visit was
