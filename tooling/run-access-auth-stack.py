@@ -31,7 +31,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 411-431: all-day/renewal focused full-stack probes, seven per browser.
 # 432-470: Session recording/review expansion, thirteen accounts per browser.
 # 471-530: Objective journeys, twenty accounts per browser.
-_E2E_ACCOUNT_COUNT = 530
+# 531-542: Home read consistency, four isolated accounts per browser.
+_E2E_ACCOUNT_COUNT = 542
 
 
 def _load_core() -> ModuleType:

@@ -5717,6 +5717,15 @@
       "audit_note": "2026-12-15 Chromium on 28e6908da passed P2 A01/A04/A08. After replacing a stale Inspector notice assertion, the owner run on 4e05ba874 passed all six selected cases (P1 A01/E01, P2 E01/E04/E08 and P3 E01). See the operational map for archive and scope."
     },
     {
+      "path": "apps/web/e2e/auth/temporal-home-read-consistency.spec.ts",
+      "suite": "web-browser-real-stack",
+      "contract_id": "T06",
+      "candidate_behavior": "Home Session commands, checkpoint ordering, Area synchronization and Inspector lifetime",
+      "purpose": "Delay real Session and policy replies in an isolated browser account. Check Pause before list delivery, both recurrence checkpoint paths and shared colors through conflicting edits, removal and reorder.",
+      "invariant": "Late reads cannot restore superseded controls. Only accepted changes propagate to the correct cards, History and linked measures. A source-free preview still requires the final window read.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/web/e2e/auth/temporal-objective-recording.spec.ts",
       "suite": "web-browser-real-stack",
       "contract_id": "T09",
