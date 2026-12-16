@@ -1893,8 +1893,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T03",
       "candidate_behavior": "one-off Event hard delete; recurring Activity and Event single-instance/whole-series guarded deletion",
-      "purpose": "Validate scoped Activity/Event hard delete, canonical preview/CAS, preservation of sibling Occurrences, and explicit confirmation deleting an open Session together with its owning Activity.",
-      "invariant": "Preview does not mutate a running Session; an explicitly confirmed instance delete is allowed even when the Session is open, and atomically removes the Activity/Session graph while retaining the Occurrence skip and untouched sibling. No rematerialization.",
+      "purpose": "Validate Activity/Event scope, preview, stale and foreign refusal, concurrent checkpoints and explicit deletion with an open Session. Compare identical populated series across the deletion upgrade, including a subtree, Objectives and Reality policy.",
+      "invariant": "Preview leaves a running Session intact. Instance confirmation removes its graph while retaining the skip and sibling. Series confirmation preserves unrelated rows, matches the previous deletion count and retained rows, traverses independent unrecorded leaves once and prevents resurrection after replay or checkpoint.",
       "status": "QUALIFIED",
       "audit_note": "User clarified 2026-11-08 that confirmed deletion is allowed with a live Session. Previous expectation of HTTP 409 was invalid and replaced with positive atomically cascading deletion assertion. PostgreSQL rerun pending on current SHA."
     },

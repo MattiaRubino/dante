@@ -1,3 +1,24 @@
+## 2026-12-16 — Candidate 197 Activity series deletion
+
+Forward revision `20261216_197` replaces two function bodies after
+checking the expected source fragments. Signatures, owner, ACL,
+search paths, persistent objects and topology remain unchanged.
+`delete_self_temporal_hard` keeps the advisory lock, Routine ownership
+and impact check. Its private `delete_self_activity_lifecycle_graph`
+series mode takes that Routine as argument two. It derives owned roots
+from the binding and creation receipt paths, never from a caller list.
+
+At serializable isolation, two or more independent Activities without
+execution subjects share the existing FK and address closure. The writer
+locks the active intentions and native addresses and seeds Activity,
+Objective and Reality policy roots. Any decomposition edge, real Session,
+smaller set or weaker isolation retains ordered subtree deletion for
+the whole set. Routine removal remains last in the same transaction.
+Single-instance exclusions, Event scopes and recording commands are unchanged.
+
+See the [comparison and verification](../workstreams/timeline-temporal-operational-map.md#b1533-activity-series-deletion).
+Correct by forward revision if needed. No production migration is implied.
+
 ## 2026-12-13 — Owner verifies candidate 196 recording deletion and catalogs
 
 > **Historical runner notice — 2026-12-15:** references below to B14/October one-shot runners describe their original checkpoints, not current instructions. The obsolete scripts were retired after the owner reference audit; their exact original source remains at `8f8e8e7f7c8ab3c8c6bec0f2f2a17a40a4c3cc89`. See the [retirement inventory](../workstreams/timeline-temporal-operational-b15-audit-register.md) and [current testing standard](../development/testing-standard.md). Existing dated evidence is preserved.

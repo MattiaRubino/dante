@@ -84,7 +84,7 @@
     "retention": "Only as long as the owning Activity exists.",
     "redaction": null,
     "retirement_tombstone": null,
-    "delete_behavior": "Bounded owner-scoped hard deletion with atomic rollback on unsupported dependencies."
+    "delete_behavior": "Bounded owner-scoped hard deletion with atomic rollback on unsupported dependencies. In private activity_series mode the second argument identifies the locked Routine. Only serializable, independent roots without execution subjects share one closure. All other series retain ordered per-tree deletion."
   },
   "security": {
     "owner_role": "dante_owner",
@@ -96,9 +96,11 @@
       "Self scope",
       "Current Session fingerprint CAS",
       "Atomic rollback and owner isolation",
+      "A series of independent leaves uses one traversal with identical deletion count and retained rows. Real Sessions and decomposition edges retain the guarded subtree path.",
       "Hard deletion of an Activity removes its polymorphically related temporal_objective and reality_review_policy records and owned descendants, without affecting foreign-owner data."
     ],
     "test_refs": [
+      "apps/backend/tests/integration/temporal/test_temporal_hard_deletion.py",
       "apps/backend/tests/integration/temporal/test_activity_inspector.py",
       "apps/backend/tests/integration/temporal/test_activity_replan.py"
     ],

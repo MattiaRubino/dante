@@ -108,6 +108,7 @@
       "Atomic rollback and no partial delete",
       "Skip prevents rematerialization",
       "Full-series source and dependent graphs",
+      "The checked and locked Routine feeds the private Activity series traversal. Linked roots and creation receipts remain in scope. Preview freshness, replay refusal and unrelated series survive the upgrade.",
       "Fresh impact fingerprint and concurrent checkpoint serialization",
       "Protect independent people/Life Areas and sibling occurrences",
       "Physical first Event and canonical first Occurrence are deleted together for instance scope",

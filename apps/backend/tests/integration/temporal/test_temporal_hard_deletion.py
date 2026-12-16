@@ -6,13 +6,19 @@ import asyncio
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
-from uuid import UUID
+from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 import psycopg
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi import Request, Response
 from sqlalchemy import text
+from tests.integration.temporal.test_activity_child_relation_and_schedule_containment import (
+    _mutate as _link_child,
+)
+from tests.integration.temporal.test_activity_constraint_atomic_authoring import _seed_activity
 from tests.integration.temporal.test_primary_life_area_assignment import _seed_self
 from tests.integration.temporal.test_recurring_event_create import _daily_named_zone
 
@@ -123,6 +129,174 @@ async def _activity_for(runtime: Any, actor: Any, occurrence: Any) -> Any:
             ),
             {"actor": actor, "occurrence": occurrence},
         )
+
+
+def _series_trial(
+    database: Any, actor: Any, activity: Any, fingerprint: str
+) -> tuple[int, int, dict[str, list[Any]]]:
+    """Roll back the real command so both revisions see identical identities and history."""
+    cluster = database.cluster
+    with psycopg.connect(
+        **database.connection_kwargs(cluster.admin_user, cluster.admin_password)
+    ) as c:
+        # Only the disposable cluster can enable per-transaction call counters.
+        # Execute the business command under runtime ACL, inspect as owner.
+        c.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+        c.execute("SET LOCAL track_functions = 'all'")
+        c.execute("SET LOCAL ROLE dante_runtime")
+        deleted = c.execute(
+            "SELECT dante.delete_self_temporal_hard(%s,%s,'activity_series',%s)",
+            (actor, activity, fingerprint),
+        ).fetchone()
+        assert deleted is not None
+        c.execute("SET LOCAL ROLE dante_owner")
+        calls = c.execute(
+            "SELECT calls FROM pg_stat_xact_user_functions WHERE schemaname='dante' "
+            "AND funcname='delete_self_activity_lifecycle_graph'"
+        ).fetchone()
+        assert calls is not None
+        tables = c.execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname='dante' "
+            "AND tablename<>'alembic_version'"
+        ).fetchall()
+        retained = {
+            name: c.execute(
+                psycopg.sql.SQL("SELECT to_jsonb(t)::text FROM dante.{} t ORDER BY 1").format(
+                    psycopg.sql.Identifier(name)
+                )
+            ).fetchall()
+            for (name,) in tables
+        }
+        c.rollback()
+        return deleted[0], calls[0], retained
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_child", [False, True], ids=["leaves", "subtree"])
+async def test_series_upgrade_preserves_deleted_and_retained_rows(
+    provisioned_database: Any, alembic_config: Config, with_child: bool
+) -> None:
+    database = provisioned_database
+    await asyncio.to_thread(command.upgrade, alembic_config, "20261213_196")
+    actor, stranger = _seed_self(database), _seed_self(database)
+    runtime = create_database_runtime(database.runtime_settings())
+    factory = runtime.session_factory
+    materializer = RoutineOccurrenceMaterializationApplication(factory)
+    try:
+        sources = []
+        for index, owner in enumerate((actor, actor, stranger)):
+            routine = await RecurringAuthoringApplication(factory).create_routine(
+                self_person_ref=owner,
+                operation_id=f"series:source:{index}",
+                title=f"Studio {index}",
+                life_area_intent=None,
+                recurrence=_daily_named_zone(),
+            )
+            sources.append(routine.source_ref)
+            await RoutineOccurrencePolicyApplication(factory).set(
+                self_person_ref=owner,
+                routine_ref=routine.source_ref,
+                duration_minutes=45,
+                reminder_lead_minutes=None,
+                activity_template={
+                    "version": 1,
+                    "planned_slices": [{"name": "Fase", "time_enabled": False}],
+                },
+            )
+            await materializer.checkpoint_window(
+                self_person_ref=owner,
+                operation_id=f"series:window:{index}",
+                start_date=date(2026, 10, 24),
+                end_date_exclusive=date(2026, 10, 27),
+                effective_zone_id="Europe/Rome",
+            )
+        selected, sibling, foreign = sources
+        instances = _occurrences(database, selected)
+        controls = {ref: _occurrences(database, ref) for ref in (sibling, foreign)}
+        assert len(instances) == 3
+        assert all(len(items) == 3 for items in controls.values())
+        first, middle, last = [await _activity_for(runtime, actor, ref) for ref in instances]
+        deleted_activities = [first, middle, last]
+        if with_child:
+            child = _seed_activity(database, self_ref=actor, title="Lettura")
+            _link_child(
+                database,
+                actor=actor,
+                operation="series:child",
+                relation=uuid7(),
+                parent=last,
+                child=child,
+            )
+            deleted_activities.append(child)
+        await create_activity_objective(
+            first,
+            ObjectiveCreateCommand(
+                operation_id="series:goal",
+                label="Studio",
+                result_kind="boolean",
+                presentation_order=0,
+            ),
+            _context(actor),
+            _request(runtime),
+            Response(),
+        )
+        stale = await _preview(runtime, actor, middle, "activity_series")
+        await set_activity_reality_policy(
+            last,
+            RealityPolicyCommand(operation_id="series:policy", mode_code="review_on_end"),
+            _context(actor),
+            _request(runtime),
+            Response(),
+        )
+        stamp = await _preview(runtime, actor, middle, "activity_series")
+        before, old_calls, retained = _series_trial(database, actor, middle, stamp)
+        assert old_calls == len(deleted_activities)
+
+        await asyncio.to_thread(command.upgrade, alembic_config, "20261216_197")
+        with pytest.raises(ProblemError) as denied:
+            await _delete(runtime, stranger, middle, "activity_series", stamp)
+        assert denied.value.status == 404
+        with pytest.raises(ProblemError) as changed:
+            await _delete(runtime, actor, middle, "activity_series", stale)
+        assert changed.value.status == 409
+        assert _occurrences(database, selected) == instances
+        assert await _preview(runtime, actor, middle, "activity_series") == stamp
+
+        after, calls, remaining = _series_trial(database, actor, middle, stamp)
+        if not with_child:
+            assert calls == 1
+        assert after == before > 0
+        assert remaining == retained
+        assert await _delete(runtime, actor, middle, "activity_series", stamp) == before
+        with pytest.raises(ProblemError) as replay:
+            await _delete(runtime, actor, middle, "activity_series", stamp)
+        assert replay.value.status == 404
+        await materializer.checkpoint_window(
+            self_person_ref=actor,
+            operation_id="series:after",
+            start_date=date(2026, 10, 24),
+            end_date_exclusive=date(2026, 10, 27),
+            effective_zone_id="Europe/Rome",
+        )
+        assert _occurrences(database, selected) == []
+        for ref, expected in controls.items():
+            assert _occurrences(database, ref) == expected
+        for ref in deleted_activities:
+            assert not _exists(
+                database, "SELECT EXISTS(SELECT 1 FROM dante.activity WHERE activity_ref=%s)", ref
+            )
+        assert not _exists(
+            database,
+            "SELECT EXISTS(SELECT 1 FROM dante.temporal_objective WHERE subject_native_ref=%s)",
+            first,
+        )
+        assert not _exists(
+            database,
+            "SELECT EXISTS(SELECT 1 FROM dante.reality_review_policy WHERE subject_native_ref=%s)",
+            last,
+        )
+    finally:
+        await runtime.dispose()
 
 
 @pytest.mark.asyncio
@@ -511,10 +685,12 @@ async def test_independent_users_can_confirm_series_deletion_concurrently(
 
 
 @pytest.mark.asyncio
-async def test_confirmed_recurring_instance_deletion_removes_open_session_atomically(
+@pytest.mark.parametrize("scope", ["activity_instance", "activity_series"])
+async def test_confirmed_recurring_deletion_removes_open_session_atomically(
     migrated_database: Any,
+    scope: TemporalHardDeleteScope,
 ) -> None:
-    """Explicitly confirmed deletion removes an active Session and its one instance."""
+    """Whole-series confirmation on the sibling must still find the running attempt."""
     actor = _seed_self(migrated_database)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     materializer = RoutineOccurrenceMaterializationApplication(runtime.session_factory)
@@ -594,7 +770,10 @@ async def test_confirmed_recurring_instance_deletion_removes_open_session_atomic
 
         # Preview is read-only. Until the person explicitly confirms, both
         # the Activity and its running Session must be untouched.
-        fingerprint = await _preview(runtime, actor, activity, "activity_instance")
+        instance_only = scope == "activity_instance"
+        target = activity if instance_only else sibling_activity
+        expected_sibling = sibling_activity if instance_only else None
+        fingerprint = await _preview(runtime, actor, target, scope)
         assert await _activity_for(runtime, actor, occurrence) == activity
         running = await sessions.get(self_person_ref=actor, session_ref=started.session_ref)
         assert running.open
@@ -606,14 +785,17 @@ async def test_confirmed_recurring_instance_deletion_removes_open_session_atomic
 
         # The confirmed destructive action is allowed while the Session is
         # still running. The same DB transaction must remove its entire owned
-        # graph, retain the technical Occurrence skip, and leave siblings alone.
-        await _delete(runtime, actor, activity, "activity_instance", fingerprint)
+        # graph. Only instance deletion keeps a skip and the other sibling.
+        await _delete(runtime, actor, target, scope, fingerprint)
         assert await _activity_for(runtime, actor, occurrence) is None
-        assert await _activity_for(runtime, actor, sibling_occurrence) == sibling_activity
-        assert _exists(
-            migrated_database,
-            "SELECT EXISTS(SELECT 1 FROM dante.occurrence_skip WHERE occurrence_ref=%s)",
-            occurrence,
+        assert await _activity_for(runtime, actor, sibling_occurrence) == expected_sibling
+        assert (
+            _exists(
+                migrated_database,
+                "SELECT EXISTS(SELECT 1 FROM dante.occurrence_skip WHERE occurrence_ref=%s)",
+                occurrence,
+            )
+            is instance_only
         )
         # Allowlists use static SQL identifiers, never interpolated query text.
         for query in (
@@ -640,11 +822,14 @@ async def test_confirmed_recurring_instance_deletion_removes_open_session_atomic
             effective_zone_id="Europe/Rome",
         )
         assert await _activity_for(runtime, actor, occurrence) is None
-        assert await _activity_for(runtime, actor, sibling_occurrence) == sibling_activity
-        assert _exists(
-            migrated_database,
-            "SELECT EXISTS(SELECT 1 FROM dante.occurrence_skip WHERE occurrence_ref=%s)",
-            occurrence,
+        assert await _activity_for(runtime, actor, sibling_occurrence) == expected_sibling
+        assert (
+            _exists(
+                migrated_database,
+                "SELECT EXISTS(SELECT 1 FROM dante.occurrence_skip WHERE occurrence_ref=%s)",
+                occurrence,
+            )
+            is instance_only
         )
     finally:
         await runtime.dispose()
