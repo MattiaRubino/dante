@@ -1,9 +1,8 @@
 name: Temporal B02 Reconciliation One-Shot
 
+# Verify this branch locally. Never schedule a run on push.
 on:
-  push:
-    branches:
-      - feature/timeline-temporal-operational
+  workflow_dispatch:
 
 permissions: {}
 

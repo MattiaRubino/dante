@@ -1,4 +1,11 @@
-## Resume here — B15.5 non-browser qualification, 2026-12-16
+## Resume here — B15.5 paused before local browser tests, 2026-12-16
+
+**Local checks only. Do not launch GitHub Actions or hosted CI.**
+The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
+passed at `3034e374e95ddb16bc23fbee79d44ffa2c453cf8`.
+Check the diff from that SHA before reusing evidence. The follow-up
+changes documentation and removes the B02 push trigger. Leave the manual
+trigger unused. Check workflow triggers before pushing to this branch.
 
 Read [B15.4 bounded closure and B15.5 candidate](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
 Keep Grafana for later. The owner will decide how to run browser tests
@@ -26,8 +33,8 @@ Keep the initiating Session read ahead of peer notifications. Preserve
 independent reads, the single retry on readback failure and the
 [previous grouped reader](timeline-temporal-operational-map.md#edit-and-session-lists).
 Keep the bounded read, matching state and preview, focus retention
-and superseded-read guards. Regenerate the API from source. Check the
-untracked query model alongside the earlier migration and logout notice.
+and superseded-read guards. Regenerate the API from source. The tested
+commit includes the query model, migrations and logout notice.
 The [first comparison](timeline-temporal-operational-map.md#second-performance-pass)
 predates the grouped Session reader.
 Include both local forward revisions 198 and 199 after 197.

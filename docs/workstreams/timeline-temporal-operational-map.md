@@ -1,3 +1,72 @@
+## B15.5 local non-browser checks
+
+**2026-12-16. All 24 local non-browser groups passed on
+`3034e374e95ddb16bc23fbee79d44ffa2c453cf8`. B15.5 remains open.**
+The owner requires local verification only. Do not start GitHub Actions
+or hosted CI. Wait for the owner's instructions before running browser
+tests or measuring E2E performance. Grafana remains deferred.
+
+### Local evidence
+
+WSL Ubuntu 24.04, local Docker, Node 24.19.0, pnpm 11.22.0, uv 0.12.5.
+The local runner selected the first 24 commands and working directories
+from the [test inventory](../../tooling/verify-all-current-tests-local.sh)
+in order, excluding exactly the three browser groups. It checked the
+clean tree and unchanged HEAD before each group and again at the end.
+The inventory SHA-256 was
+`af61afed0ea4d55248ec30b3754c285f745a3889b26e0386ef6d465e0db0d598`.
+Ignored local evidence under `temp/b155-normal-mn_f_b36/` includes
+`scope.txt`, `results.txt` and one log per group. Group durations total
+1,344.4 seconds. They measure test execution time only.
+
+| Local group | Exit | Seconds |
+| --- | ---: | ---: |
+| `DIFF_CHECK` | 0 | 0.0 |
+| `TEST_FILE_NAMES` | 0 | 0.0 |
+| `TEST_INTEGRITY` | 0 | 0.4 |
+| `BACKEND_FORMAT` | 0 | 0.0 |
+| `BACKEND_RUFF` | 0 | 0.0 |
+| `BACKEND_MYPY` | 0 | 1.3 |
+| `REPO_FORMAT` | 0 | 10.9 |
+| `REPO_ESLINT` | 0 | 40.1 |
+| `REPO_TYPECHECK` | 0 | 14.5 |
+| `ARCHITECTURE` | 0 | 1.6 |
+| `GENERATED_DRIFT` | 0 | 20.1 |
+| `REPO_BUILD` | 0 | 2.2 |
+| `MOBILE_BUNDLE` | 0 | 10.1 |
+| `OBSERVABILITY_STATIC` | 0 | 0.4 |
+| `BACKEND_NON_POSTGRES` | 0 | 37.1 |
+| `BACKEND_POSTGRES` | 0 | 1177.4 |
+| `EVAL_TOOLING` | 0 | 0.2 |
+| `OBSERVABILITY_TOOLING` | 0 | 0.2 |
+| `FRONTEND_PROTOTYPE_CONTRACT` | 0 | 0.0 |
+| `WORLD_PROTOTYPE_CONTRACT` | 0 | 0.0 |
+| `API_CLIENT_TESTS` | 0 | 2.4 |
+| `I18N_TESTS` | 0 | 0.7 |
+| `TIME_TESTS` | 0 | 0.6 |
+| `WEB_VITEST` | 0 | 24.2 |
+
+Pytest and Vitest reported 3,087 passing cases. Backend selections were
+complementary (827 without PostgreSQL, 489 with PostgreSQL). Tooling
+contributed 22 evaluation and 7 observability cases. API client, i18n
+and time contributed 11, 6 and 21. Web passed 1,704 across 253 files.
+The registry matched 552 discovered files, with 486 still marked
+unreviewed. Generated drift checked 604 files. Docker container IDs
+and volume names matched before and after (226 and 228 respectively).
+Existing Docker resources were left in place.
+
+### Branch automation
+
+The first push of the tested commit inadvertently started
+[run 49865447587](https://github.com/MattiaRubino/dante/actions/runs/49865447587).
+It was cancelled. The remote Chromium step ran for 35 seconds before
+cancellation. No remote result counts toward local qualification.
+The [B02 workflow](../../.github/workflows/temporal-b02-reconciliation-one-shot.yml)
+now has only a manual trigger. Leave it unused. The follow-up changes
+only this trigger and documentation. These results belong to the SHA
+above. Keep later browser evidence separate and verify the source diff
+before resuming. No full qualification or integration claim.
+
 ## B15.4 bounded closure and B15.5 candidate
 
 **2026-12-16. Branch-local review on feature/timeline-temporal-operational,
@@ -14,9 +83,9 @@ A06–A08 and A29 retain the Session, series retry and focus regressions.
 A14 retains owner checks and receipt isolation. A15 retains explicit logout
 cleanup. Account replacement, missed logout signals and expiry remain
 with Access. A23 keeps the existing static and logging checks. The owner
-defers Grafana and live alert delivery. A26 requires checking disposable
-PostgreSQL resources around this run. Hosted CI and a recovery drill with
-a populated backup remain separate from this local review.
+defers Grafana and live alert delivery. See the [local checks](#b155-local-non-browser-checks)
+for A26 resource cleanup. The owner excludes hosted CI. A recovery drill
+with a populated backup remains separate from this local review.
 
 - The GitHub default-branch inventory had 120 open alerts at inspection,
   including two critical. This is separate from the feature lockfiles and
@@ -61,7 +130,8 @@ drift check verified 604 files. Keep both forward revisions and the new
 generated query model. Do not mix earlier browser evidence into this gate.
 
 **B15.5 stays open.** WEB_BROWSER_FIXTURE, WEB_BROWSER_NONAUTH and
-WEB_BROWSER_REAL_STACK are NOT_RUN by owner direction on this candidate.
+WEB_BROWSER_REAL_STACK are NOT_RUN locally by owner direction on this candidate.
+See the [cancelled automatic run](#branch-automation).
 Plan their order and action timings with the owner before starting.
 Recheck the [last performance review](#activity-edit-and-populated-calendars),
 including separate Event Edit measurements, initial Firefox scroll and
