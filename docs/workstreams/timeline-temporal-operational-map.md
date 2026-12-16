@@ -1,3 +1,186 @@
+## B15.3.1 verification after the Start change
+
+2026-12-16 · `feature/timeline-temporal-operational`. Two independent WSL2
+runs of `python3 tooling/testing/run_timeline_baseline.py` started and
+finished clean at `922af95a19eae391979a9e95572fbedfa127117d`, tree
+`08ce01535c87f1a08f99649cc3297e4d5e1fcc2e`. Both include `da323ec92`
+and precede the new browser tests and additional synthetic accounts.
+Same six schema 2 journeys, production Vite, Node 24.19.0, pnpm 11.22.0,
+Playwright 1.62.1, Chromium, one worker, Europe/Rome, Docker 29.8.2 and
+disposable PostgreSQL 18.6. Both passed 6/6 without retries. The local
+reports under `temp/` are ignored. Retain the following identifiers for
+comparison with the [earlier runs](#b1531-repeatability-and-session-verification).
+
+| Report directory | Elapsed | SHA-256 of TIMELINE_BASELINE.json |
+| --- | ---: | --- |
+| `timeline-baseline.udgacmm6` | 228.92 s | `d191509a3f7c1e5b942343759b72b4e91a2fa4351f6b11fab2c2f794f3656dfe` |
+| `timeline-baseline.atuoj82_` | 230.68 s | `7d3ca09ef51932bad34fbda7f89fc282531fda2d6402d87b5cb2efb34f4f4b91` |
+
+### Start, list delivery and confirmation
+
+In OBJ-08 each column is **one** observation in ms from the Avvia input.
+The command completed with HTTP 201. The next frame is an estimate,
+and list completion is measured on the network timeline.
+
+| Marker | First | Repeat |
+| --- | ---: | ---: |
+| Accepted Start response complete | 40.7 | 43.2 |
+| Pausa in DOM | 70.1 | 68.1 |
+| First subsequent Session list complete | 71.7 | 87.8 |
+| Pausa frame marker | 79.2 | 77.1 |
+| Pause to Resume control, from Pause input | 96.3 | 104.0 |
+| Resume to Pause control, from Resume input | 88.6 | 89.8 |
+
+Pausa appeared after acceptance and before the first list completed in
+both runs. The first margin was only 1.6 ms. The two pre-fix samples at
+`be1e93196` were 191.9 and 170.9 ms. Use the delayed-delivery regression
+below to establish ordering. These observations cannot establish a typical
+latency or guarantee that a frame was painted before the first response.
+
+### Work and remaining waits
+
+Use the [original marker definitions](#what-became-visible). Times are
+in ms unless marked otherwise. Percentiles use nearest rank.
+
+| Measurement | First | Repeat |
+| --- | ---: | ---: |
+| Ready observations / documents | 83 / 85 | 83 / 85 |
+| Ready median / p95 | 1,055.8 / 1,714.6 | 1,102.1 / 1,845.0 |
+| First (6) / repeat (77) visit medians | 856.0 / 1,083.7 | 916.65 / 1,116.2 |
+| Ready frame count and median / p95 | 81 · 1,079.8 / 1,739.6 | 82 · 1,121.35 / 1,874.1 |
+| First successful window median / p95 | 1,045.38 / 1,675.09 | 1,072.26 / 1,794.13 |
+| Documents starting all six organization GETs once within 25 ms / documents with organization traffic | 83 / 83 | 83 / 83 |
+| Temporal attempts | 6,488 | 6,539 |
+| Failed or unfinished / explicitly failed | 1,543 / 111 | 1,570 / 115 |
+| Observed bytes / requests with byte counts | 9,250,830 / 4,944 | 9,367,600 / 4,969 |
+| Window starts / explicitly failed / checkpoint starts | 249 / 78 / 201 | 246 / 76 / 200 |
+| Activity Session list starts | 1,189 | 1,207 |
+| P2-A01 / sessions-100 | 971 / 176 | 973 / 192 |
+| Move / OBJ-08 / OBJ-12 / P2-E01 | 4 / 28 / 10 / 0 | 4 / 28 / 10 / 0 |
+| Adjacent overlaps / with an intervening checkpoint start | 36 / 7 | 36 / 7 |
+| Direct Inspector (17) / rail Inspector (3) medians | 26.1 / 719.3 | 24.7 / 703.5 |
+| Keyboard move (1) / frame | 935.5 / 942.5 | 1,018.1 / 1,028.7 |
+| PostgreSQL calls / cumulative execution, s | 113,290 / 441.57 | 114,434 / 454.74 |
+| Scheduled window / unstarted queue / Session inputs, cumulative s | 215.88 / 71.33 / 66.49 | 219.03 / 75.77 / 68.47 |
+| Whole Activity series DELETE, one request | 13,323.9 | 15,285.2 |
+
+Both runs lack a measured first successful window on P2-E01 documents
+24 and 29. sessions-100 has 13 create-close markers and only two frames
+in each run. OBJ-12 also lacks its create-close frame on the repeat.
+Each run includes 24 HTTP 404 responses (22 reminder and two reality-policy).
+Missing byte counts are unknown. A failed or interrupted browser request
+can still incur server work. Concurrent SQL times can exceed wall time.
+
+The two runs total 2,396 Session list starts against 5,551 at `e9a269a20`
+(56.8% fewer). The reader changes already accounted for most of this
+difference before the Start change. Keep the accepted receipt, scoped
+projection refresh and grouped Inspector reads. Preserve complete reads
+after checkpoints and on unknown subjects. Overlap alone cannot prove
+two reads share a revision, coverage and owner. Keep editor attempts,
+occurrence overrides and dated panel inputs independent.
+
+- Activity Edit samples were 390.3, 445.4, 889.3, 876.2, 888.1 (median
+  876.2) and 866.4, 894.0, 887.4, 862.2, 881.4 (median 881.4).
+- Event Edit samples were 191.4, 125.2, 124.2, 203.1, 145.5 (median
+  145.5) and 185.8, 129.2, 326.3, 202.4, 217.5 (median 202.4).
+
+The keyboard replan PUT finished with 200 at +205.7 and +196.8 ms
+from input (104.5 and 110.9 ms request duration). The placement marker
+followed 729.8 and 821.3 ms later. Both checkpoint requests started
+within each gap. Isolate that work from rendering before changing
+feedback or invalidation.
+
+Home readiness has no clear additional gain over the reader candidate.
+Profile Activity Edit, rail entry and confirmed movement in B15.3.2.
+Separate SQL, locks, pool waits and transport in B15.3.3, including
+the long series deletion. Preserve the same six journeys and keep any
+new instrumentation matched on both sides.
+
+### Home regression evidence
+
+The [new T06 browser file](../../apps/web/e2e/auth/temporal-home-read-consistency.spec.ts)
+uses four separate accounts per browser (531–542) on the authenticated
+production build and disposable database. Test and harness revision
+`e6b99b72aacc40b9b07c339d9e19186354cbf9fc` includes the spec, shared
+setup helper, registry and seed count. Selected
+regressions exercise these boundaries outside the benchmark.
+
+- **A01.** Timeline and Cronologia share the Home organization generation.
+  Cancel kept the original color. Save changed both, a stale second tab
+  received 409 and reload retained the accepted color. The test removes
+  the assignment, assigns a new Area, reorders, checks a stale reorder
+  refusal and reloads. Existing series tests cover new recurring Area
+  assignment and a local Event override with a distinct sibling.
+- **A02.** In two uninterrupted visits with one visible card, the five-day
+  checkpoint returned zero occurrences and zero replays. With no source,
+  the early and final 43-day window GETs sufficed. With one source
+  outside the priority dates, a priority GET also ran. The full checkpoint
+  returned zero and four occurrences respectively. Both visits showed the
+  card before the full checkpoint was released and included it in the final
+  response. The recurring date was checked on reload. These counts come
+  from actual checkpoint bodies and matching ranges. Leave ambiguous
+  attempts in the timing reports unclassified.
+- **A03/A04.** The test delays delivery of actual running lists after JSON
+  parsing. Pause uses the accepted timing token before release. Late running
+  data cannot displace Riprendi. Stop and reload preserve the linked
+  Objective and pending sibling in Da registrare. Adjacent cases cover
+  manual results, concurrent corrections, recording an occurrence without
+  rewriting neighbors, live planning locks and move through Undo and reload.
+  The P2-A01 benchmark covers a recurring Activity with two intervals
+  and two planned Sessions.
+- **A06.** The timed and all-day cards stay distinct. A → B → A → B
+  closes and remounts the Inspector with B's policy pending and a late
+  A list. Only B records the all-day Session. Reload leaves A eligible.
+  Keep same-mounted identity reuse in component coverage. Changing the
+  authenticated owner in place remains A15 in B15.4.
+
+Run from the repository root in WSL with Docker running.
+
+```bash
+pnpm --filter @dante/web exec vitest run src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/home-read-check-6 --grep "temporal-home-read-consistency|^chromium .*(V2-OBJ-09 |Two tabs cannot overwrite|Recurring instance recording|recurring Event: instance-only|recurring Activity: instance-only|unschedule → Undo|Live main keeps Review empty)"
+pnpm --filter @dante/web typecheck
+pnpm --filter @dante/web exec eslint e2e/auth/temporal-home-read-consistency.spec.ts e2e/auth/temporal-session-recording-support.ts
+pnpm exec prettier --check apps/web/e2e/auth/temporal-home-read-consistency.spec.ts apps/web/e2e/auth/temporal-session-recording-support.ts
+python3 tooling/check-test-file-names.py
+python3 tooling/testing/verify_test_integrity.py
+uv run --directory apps/backend --locked ruff check --config pyproject.toml ../../tooling/run-access-auth-stack.py
+uv run --directory apps/backend --locked ruff format --check --config pyproject.toml ../../tooling/run-access-auth-stack.py
+```
+
+Vitest passed 1,206 tests in 148 files on the unchanged Web sources
+during test development. The first Chromium selection passed 4/4.
+In the first expanded run 10/11 passed. A held Playwright route could
+already be handled when released (`temp/home-read-check-2`). The revised
+probe restores the original JSON reader after the check and verifies
+delivery of every held list. The expanded Chromium run then passed 11/11
+(`temp/home-read-check-3`). On the first three-browser run, 9/12 passed.
+WebKit could not click the nested Sessione input during setup in three
+cases (`temp/home-read-check-4`). The visible label activates that same
+control. The [shared helper](../../apps/web/e2e/auth/temporal-session-recording-support.ts)
+now clicks it only when needed and asserts the resulting checked state
+before setting linked goals. A local probe using the label passed 12/12
+across the three browsers (`temp/home-read-check-5`).
+
+The final selection passed 19/19 in 4.8 minutes without retries
+(`temp/home-read-check-6`). It ran the four new tests in Chromium,
+Firefox and WebKit and seven existing Chromium journeys. The run used
+the test files and harness committed as `e6b99b72a`. Documentation was
+being updated separately. The production sources were unchanged.
+The Web typecheck, scoped ESLint and Prettier, 549 filename checks,
+registry (551/551, 486 UNREVIEWED) and Ruff using the backend project
+settings passed. Running Ruff from the root initially used different
+source paths and formatting defaults.
+
+An additional check outside the normal backend mypy targets remains red.
+With `MYPYPATH` set to the absolute backend `src` directory,
+`uv run --directory apps/backend --locked mypy ../../tooling/run-access-auth-stack.py`
+reports five `attr-defined` errors on dynamically installed hooks. A
+`--shadow-file` comparison against the same file at `922af95a1` reproduced
+all five. Without that source path mypy also treats two local imports
+as untyped. The seed change leaves those hooks untouched. Full
+same-candidate qualification and API regeneration remain B15.5.
+
 ## B15.3.1 repeatability and Session verification
 
 2026-12-16 · `feature/timeline-temporal-operational`. The two independent

@@ -4,18 +4,13 @@
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
-**B15.3.1 is in progress.** The three agreed packages remain in order.
-The [first real-stack comparison](workstreams/timeline-temporal-operational-map.md#b1531-owner-comparison)
-at `e9a269a20` confirms six initial organization reads per measured
-navigation and earlier Timeline availability. It also exposes a slower
-combined Edit sample and persistent PostgreSQL work. The
-[Session comparison](workstreams/timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
-at `be1e93196` reduced Session list starts by about 57% across six
-journeys. Median Home readiness stayed near 1.05 s. The next matched
-candidate should verify the subsequent Start feedback change, Activity
-Edit, movement and opening the Inspector from the rail.
-Keep the same six journeys. Check first useful content and authoritative
-placement independently. A faster preview alone cannot close this work.
+**B15.3.1 closed for the selected reads on 2026-12-16. B15.3.2 is next.**
+The [paired measurements and browser checks](workstreams/timeline-temporal-operational-map.md#b1531-verification-after-the-start-change)
+show Pausa after the accepted Start and before list completion in both
+samples. Activity Session list starts were 56.8% below the two pre-reader
+controls. Home readiness stayed near one second. Profile Activity Edit,
+direct and side-panel Inspector entry and confirmed movement separately.
+Keep all six journeys and verify useful content and placement after reload.
 [Project status](PROJECT-STATUS.md)
 continues to describe protected `main`.
 
@@ -43,14 +38,12 @@ journey before continuing. Measurement, research, regression tests,
 documentation and cleanup are part of each package.
 
 1. **[B15.3.1 — Architecture, data and communication](workstreams/timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication).**
-   Establish which component needs which data and how long a result stays
-   valid. First cover the rapid Activity switch that can briefly restore an
-   obsolete Session action. Then trace the six organization reads made by
-   both Timeline and its side panel. Evaluate shared reads, batching, bounded
-   caches, cancellation, selective refresh and read-only prefetch. Keep
-   changes to permissions, assignments and materialized occurrences visible
-   to every consumer. Deliver a measured decision for each selected path,
-   with an explicit way to reject stale data and recover from failure.
+   The Home shell shares organization reads. An empty priority checkpoint
+   can reuse an early window only under the verified source and coverage
+   conditions. The Inspector groups Session reads. A fresh Start receipt
+   supplies the token for Pause while reconciliation continues. Retain the
+   [ordering and isolation regressions](workstreams/timeline-temporal-operational-map.md#home-regression-evidence)
+   and the separate B15.4 check for a change of signed-in owner.
 2. **[B15.3.2 — Frontend and responsiveness](workstreams/timeline-temporal-operational-roadmap.md#b1532--frontend-and-responsiveness).**
    Follow the user from entering Home through navigation, inspecting a card,
    managing Sessions and Objectives, then editing, moving or deleting an

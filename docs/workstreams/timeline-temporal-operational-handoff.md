@@ -1,91 +1,45 @@
-## Resume here — B15.3.1 in progress, 2026-12-16
+## Resume here — B15.3.2 next, 2026-12-16
 
-**Continue B15.3.1.** Read the [owner comparison](timeline-temporal-operational-map.md#b1531-owner-comparison),
-[Inspector changes](timeline-temporal-operational-map.md#b1531-inspector-and-live-controls)
-and [projection change](timeline-temporal-operational-map.md#b1531-session-projection-ownership).
-Keep the three packages and the single deferred list intact.
+**Start with frontend profiling.** Read the
+[B15.3.1 measurements and test boundaries](timeline-temporal-operational-map.md#b1531-verification-after-the-start-change)
+and the [B15.3.2 plan](timeline-temporal-operational-roadmap.md#b1532--frontend-and-responsiveness).
+B15.3.1 closed for the selected reads. No product, API, schema or
+cross-account cache change was part of its final verification.
 
 1. Check the actual tip of `MattiaRubino/dante` on GitHub, branch
-   `feature/timeline-temporal-operational`. The two Session reader commits
-   are `422e69e19` and `be1e93196`. The earlier owner comparison used
-   `e9a269a20`. Inspect the current branch, status, diff and intervening
-   changes before editing. Preserve local changes and newer work.
+   `feature/timeline-temporal-operational`. Inspect the current branch,
+   status, diff and intervening commits before editing. Preserve newer
+   work. The last timed product revision is `922af95a1`. The additional
+   real-stack regressions and test accounts are at `e6b99b72a`.
 2. Read `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
-   [B15.3 execution plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
-   top of the [ledger](timeline-temporal-operational-map.md) and
-   [audit disposition](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
-   Check the [testing standard](../development/testing-standard.md),
-   [Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md)
-   and the owning code and tests before editing. For database work also
-   read the [database reference](../database/README.md) and relevant
-   Dictionary entries. The owner runs real-stack checks on WSL.
-3. **Use the [completed Session comparison](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification).**
-   Both controls are at `e9a269a20`. Both WSL runs at `be1e93196` passed
-   all six journeys. The Web selection passed 1,204 tests. Session list
-   starts fell from 2,771/2,780 to 1,198/1,281 (55.3% fewer overall).
-   Activity Edit still takes about 900 ms. Both reports (4) and (5)
-   predate the Start fix at `da323ec92`, covered by focused tests.
-   On the next matched candidate check Start to Pause against the server
-   response, then Pause before the first list returns. Keep old results
-   separate. No further run on those historical revisions is needed.
-4. **Verify visible behavior.** With an Activity already in an Area, change
-   its color in Edit, cancel once and save once. Check the card and History
-   without a manual refresh and again after reload. Try a conflicting save,
-   removal, a new Area, reorder and a new recurring assignment. Preserve
-   local Event overrides. Attempt A → B → A before the second policy returns
-   on a card and in the Inspector. Record if navigation remounts instead.
-   Still-mounted account changes remain A15. Avoid any wider data lifetime.
-5. **Compare A02 by account and stage.** Keep the same observer and runner.
-   On an account without recurrence sources, expect two window GETs per
-   uninterrupted successful attempt if the early read is usable. With a
-   source, even on an empty date, expect three starts. The first can abort.
-   Count separate rail, test and editor reads separately. Check the first
-   card and the final state after reload. Both paths still issue five-day
-   and 43-day checkpoints. Never infer a source count from an empty UI,
-   response size or URL. Use the same candidate environment for comparison.
-6. **Keep the remaining proof scoped.** Verify that a single Session
-   change preserves siblings, linked Objectives and Da registrare after
-   reload. Test a conflict, hiding the Inspector during a slow response,
-   manual entry and a change to another Activity. Verify mixed timed and
-   all-day projection and a recurring Activity with multiple intervals.
-   The runtime keeps full post-checkpoint reads. Leave mounted Auth owner
-   transitions in A15 and lateral role lookups, panel inputs, queue SQL
-   and pool waits in A16. Keep the existing observer for comparisons.
-   Avoid extending the list lifetime across cards, tabs or owners.
-
-Focused Web checks from the repository root for B15.3.1:
-
-```bash
-pnpm --filter @dante/web exec vitest run \
-  src/features/home/ui/timeline/timeline-session-reality.test.ts \
-  src/features/temporal/remote-session-data-source.test.ts \
-  src/features/temporal/activity-planned-sessions-card-detail.test.tsx \
-  src/features/temporal/session-subject-controls.test.tsx \
-  src/features/temporal/session-subject-controls-card.test.tsx \
-  src/features/temporal/remote-organization.test.ts \
-  src/features/home/ui/home-page.test.tsx \
-  src/features/home/ui/timeline/activity-inspector-actions.test.tsx \
-  src/features/temporal/activity-session-card-controls.test.tsx \
-  src/features/home/ui/timeline/timeline-organization.test.tsx \
-  src/features/home/ui/context-rail/context-rail.test.tsx \
-  src/features/temporal/remote-timeline-read.test.ts \
-  src/features/temporal/temporal-occurrence-inventory-fence.test.ts \
-  src/features/temporal/timeline-view-zone.test.ts \
-  src/features/home/ui/timeline/timeline-recurrence-renewals.test.tsx \
-  src/features/temporal/timeline-runtime-boundary.test.tsx
-pnpm --filter @dante/web typecheck
-python3 tooling/check-test-file-names.py
-python3 tooling/testing/verify_test_integrity.py
-```
-
-Expand coverage with the touched paths. Record test intent and results,
-including failed or pending checks. For comparable owner measurements use
-the [existing runner and six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
-Keep `bd3515e9f` as the UI reference and `d49f057df` as supporting evidence.
-The first Move visit is missing only from the schema 2 control. Two
-P2-E01 visits are unmeasured on that control and both Web revisions.
-Keep samples for each revision separate. The [research](../architecture/engineering-research/README.md)
-is a source of alternatives. Recheck old findings at the current revision.
+   [execution plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
+   [audit dispositions](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases),
+   [testing standard](../development/testing-standard.md), relevant Domain
+   concepts, [Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md),
+   implementation and owning tests. For database work also read the
+   [database reference](../database/README.md) and relevant Dictionary entries.
+3. Reproduce opening Activity Edit in P2-A01. Trace input, requests,
+   React updates, layout and the first usable editor. Its two medians
+   were 876.2 and 881.4 ms after the reader work. Keep P2-E01 Event
+   opens separate. Compare direct Inspector with the Objective entry
+   from the rail, including lookup and detail loading. Then trace the
+   keyboard move through acceptance, visible placement, Undo and reload.
+   Profile before selecting a change. Discuss new visible behavior with
+   the owner. Obtain a fresh write scope before editing.
+4. Use the [same six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
+   in WSL with Docker. Establish a fresh control for any new probe or
+   altered fixture. Keep delayed deliveries out of the timed workload.
+   Retain `bd3515e9f` as the UI reference, `d49f057df` as supporting
+   evidence and all missing observations. The new browser tests cover
+   delayed reads and rejected writes separately. See the
+   [commands and limits](timeline-temporal-operational-map.md#home-regression-evidence).
+5. Preserve the accepted Start token, delayed-read ordering, scoped
+   Session refresh, checkpoint coverage and shared Area colors in
+   Timeline and Cronologia. Inspector navigation remounts controls.
+   Keep the same-mounted A → B → A component tests. Do not extend
+   reuse across owners, tabs or Home lifetimes with A15 open. Keep
+   SQL, pool waits and series deletion in A16. Keep the three packages
+   and the [single deferred list](../ROADMAP.md#deferred-work) intact.
 
 ### What follows and what stays closed
 

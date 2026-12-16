@@ -1,7 +1,8 @@
 # Timeline / Temporal — B15 audit register
 
-**Status:** ACTIVE branch-local working register, 2026-12-15. **B15.1 and B15.2 closed in bounded scope.
-[B15.3.1](timeline-temporal-operational-roadmap.md#b1531--architecture-data-and-communication) is in progress.**
+**Status:** ACTIVE branch-local working register, 2026-12-16. **B15.1,
+B15.2 and B15.3.1 closed in bounded scope.
+[B15.3.2](timeline-temporal-operational-roadmap.md#b1532--frontend-and-responsiveness) is next.**
 **Reviewed source:** `9ce7407439c3af5643098e503fd5ff72d919dbd1` on
 `feature/timeline-temporal-operational`. This register indexes findings,
 not new product decisions, architecture approvals or release qualification.
@@ -153,7 +154,8 @@ mounted document is not resolved by per-component lifetime; see A15.
 **B15.3.1 follow-up.** The [original probe](timeline-temporal-operational-map.md#open-a06-regression-before-expanded-reuse)
 at `ce7993ea5` became permanent coverage for shared consumers, card and
 Inspector. Matching the read identity removes the stale action on A → B → A
-in component tests. Actual browser reachability and A15 remain open.
+in component tests. The [browser sequence](timeline-temporal-operational-map.md#home-regression-evidence)
+uses distinct cards and remounts the Inspector between subjects. A15 remains open.
 
 ### A07 — Recording Save retry identity (CONFIRMED, RETAIN; B15.4 follow-up)
 
@@ -731,12 +733,12 @@ current plan for interventions and verification.
 
 | ID | Disposition | Owning next work / evidence |
 | --- | --- | --- |
-| A01 | INITIAL BURST VERIFIED | Six paths × one on 83 measured navigations. Check edits, reorder, overrides and checkpoint changes. |
-| A02 | WSL COMPARISON RECORDED | Distinguish readiness from usable content, full placements, interrupted attempts and server work. |
-| A03 | WSL COMPARISON RECORDED | Inspector list shared across named rows. Keep editor and occurrence contracts separate. |
-| A04 | WSL COMPARISON RECORDED | Named Activity refresh and single command readback. Keep full coverage after checkpoints. |
+| A01 | SHARED HOME READS VERIFIED | Six paths once per initial burst. Retain color, conflict, reorder, recurring assignment and override tests. Refresh after checkpoints. |
+| A02 | CHECKPOINT PATHS VERIFIED | Two matching window starts without sources, three with a source outside priority. Retain final read and failure handling. |
+| A03 | BOUNDED REUSE VERIFIED | Retain grouped Inspector list and delayed Pause regression. Keep editor and occurrence contracts separate. |
+| A04 | BOUNDED REFRESH VERIFIED | Retain mixed timed and all-day isolation, named refresh and complete checkpoint coverage. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
-| A06 | COMPONENT FIX / BROWSER CHECK OPEN | Retain lifetime and rapid subject-switch coverage. Check browser reuse. A15 covers mounted Auth changes. |
+| A06 | COMPONENT AND BROWSER CHECKED | Inspector remounts in the tested path. Keep same-mounted identity tests. A15 covers mounted Auth changes. |
 | A07 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.4 ambiguous outcomes; B15.5 real proof. |
 | A08 | OPEN RISK | B15.2 triage; B15.4 reproduce unknown-commit series recovery. |
 | A09 | RETAIN DISTINCT CONTRACTS | B15.2 review genuine shared-control defects, B15.5 cross-editor time proof. |
@@ -750,7 +752,7 @@ current plan for interventions and verification.
 | A17 | STATIC RECONCILED / PROOF OPEN | B15.5 migration/live Dictionary/catalog/upgrade proof. |
 | A18 | RETAIN / PROOF OPEN | B15.5 generated drift and operation inventory. |
 | A19 | CLOSED IN REVIEWED CURRENT SCOPE | Historical evidence retained; pre-main compaction separately under lifecycle policy. |
-| A20 | INVENTORY RECONCILED / SEMANTIC PROOF OPEN | 550/550 and 486 UNREVIEWED; affected test-owner review during interventions and B15.5. |
+| A20 | INVENTORY RECONCILED / SEMANTIC PROOF OPEN | 551/551 and 486 UNREVIEWED after the new T06 file. Continue affected test-owner review through B15.5. |
 | A21 | OPEN TEST-FIXTURE QUALITY | B15.5 verify localization and Canvas boundary, no masking. |
 | A22 | CLOSED IN IDENTIFIED SCOPE | 14 obsolete runners removed and focused checks PASS; gate/test targets preserved. |
 | A23 | RETAIN BASELINE LIMITS | B15.3 matched comparison; B15.4 observability/privacy. |
@@ -765,7 +767,8 @@ current plan for interventions and verification.
 The owner completed the [B15.2 reconciliation](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations).
 Follow the [three-package plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance).
 Use the [Session comparison](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
-at `be1e93196` for reader counts. Keep the subsequent Start fix separate.
+at `be1e93196` for reader counts and the [matched Start measurements](timeline-temporal-operational-map.md#b1531-verification-after-the-start-change)
+at `922af95a1` for feedback after acceptance. A15 still blocks wider reuse.
 Match each selected intervention to the contract,
 the affected journey and its controls. Preserve the reference workload,
 refusal and replay tests. Recheck dated research findings before changing

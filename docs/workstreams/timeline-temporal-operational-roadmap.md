@@ -2,8 +2,9 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 and
-B15.2 closed in bounded scope. [B15.3.1](#b1531--architecture-data-and-communication) is in progress.**
+**Approved 2026-12-15. B15.0 closed with sampling limits. B15.1, B15.2
+and B15.3.1 closed in bounded scope. [B15.3.2](#b1532--frontend-and-responsiveness)
+is next.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -245,6 +246,10 @@ release threshold. The table leaves unmeasured paths open for profiling.
 
 #### B15.3.1 — Architecture, data and communication
 
+**Closed for the selected reads, 2026-12-16.** Use the checks below
+when revisiting these paths. The [ledger](timeline-temporal-operational-map.md#b1531-verification-after-the-start-change)
+records measured outcomes and remaining limits.
+
 **Purpose.** Establish which data can safely be reused, for whom, over
 which interval and until which event. Begin browser and PostgreSQL tracing
 here. Follow A01–A07, A15, A16 and A23. Evaluate the shared state,
@@ -257,8 +262,9 @@ for A → B → A waits for the replacement answer. Keep the
 [shared-reader regression](../../apps/web/src/features/temporal/activity-session-card-controls.test.tsx)
 and the [card and Inspector checks](../../apps/web/src/features/temporal/session-subject-controls-card.test.tsx).
 Preserve last-consumer release, invalidation on policy change, recovery
-and rejection ordering. Verify whether actual navigation reuses a control
-in this order. A15 still covers a change of signed-in owner without unmount.
+and rejection ordering. In the verified browser path the cards remain
+distinct and the Inspector remounts. A15 still covers a change of
+signed-in owner without unmount.
 
 **Organization data, A01.** The [Home shell](../../apps/web/src/features/home/ui/home-shell.tsx)
 now owns a single [organization provider](../../apps/web/src/features/home/ui/timeline/timeline-organization.tsx)
@@ -272,7 +278,8 @@ color before the next resource read completes. Check the [presentation
 contract](../frontend/home/timeline-context-rail.md#aree-e-colori-condivisi).
 
 The component comparison reproduced the six duplicate starts seen on
-83 baseline visits. Repeat the six real-stack journeys. Separate the initial
+83 baseline visits. The two latest runs each found one initial burst on
+all 83 documents with organization traffic. Separate the initial
 burst from invalidations, checkpoint refreshes and independent editors.
 Measure canceled requests as attempts and count server work independently.
 Check reorder success and refusal, colors after removing an assignment,
@@ -324,18 +331,17 @@ Do not infer a 100-request saving on every opening. A count-only card and
 a dependent child with a stopped parent have different workloads.
 
 **Owner measurements.** Retain `bd3515e9f` as the overall reference.
-The [two control runs and the reader candidate](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
+The [two controls and the reader candidate](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
 show 2,771/2,780 Session list starts at `e9a269a20` and 1,198/1,281 at
-`be1e93196`. Both runs on the latter passed all six journeys. Its Web
-selection passed 1,204 tests. The Start fix at `da323ec92` uses a fresh\nserver receipt before
-list readback. Measure it with the next candidate. Preserve the same
-runner and separate Start feedback from the later confirmed projection.
-Inspect P2-A01 Activity edits separately from P2-E01 Event edits. Keep
-the five observations of each, including late and interrupted requests.
-Trace the real first card and the confirmed placement after move, Undo
-and reload. Compare total requests with actual SQL calls. Keep the two
-unobserved Event navigations visible. Verify an initial and a repeat
-visit with the same test and compiled application configuration.
+`be1e93196`. The latter precedes the Start fix at `da323ec92`.
+The [matched runs at 922af95a1](timeline-temporal-operational-map.md#b1531-verification-after-the-start-change)
+passed six journeys twice with 1,189/1,207 starts. The accepted receipt
+made Pausa available before the first list completed in both samples.
+The [separate regressions](timeline-temporal-operational-map.md#home-regression-evidence)
+cover ordering, stale writes, checkpoint stages, actual Inspector remounts
+and reload. Retain the component tests for a reused control. Keep the two
+unmeasured Event windows and incomplete frames visible. Carry the remaining
+Edit, rail and move waits into B15.3.2 and SQL costs into B15.3.3.
 
 **Boundaries retained.** A scheduled Activity snapshot still supplies
 Area and Objective counts. An Event occurrence may override the Agenda.
