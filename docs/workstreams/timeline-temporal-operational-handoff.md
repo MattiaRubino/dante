@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 5, 2026-12-16
+## Resume here — B15.5 after block 6, 2026-12-16
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -8,14 +8,18 @@ changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
 Update the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-after every block. The first five cover 58 of 561 real-stack executions
-introduced on the Timeline branch. Keep fixture runs and diagnostic repeats
-separate. [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
+after every block. The first six cover 106 of 561 authenticated executions
+introduced on the Timeline branch. [Block 6](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
+includes three renewal UI checks with controlled responses. Do not use
+them as evidence of server-side renewal. Keep fixture suites and diagnostic
+repeats separate. Preserve accounts 566–595 for all-day and runtime tests.
+Next is block 7, only `temporal-session-recording-editor.spec.ts`
+(20 scenarios × 3 engines). Resolve confirmed defects in each block.
+Collect optional optimizations for the final review at the owner's request.
+
+[Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
 fixed post-move reads for multi-interval Activities and Events. Keep the
 immediate card checks, capacity refusal and independent 404 probes.
-Next is block 6 with 48 executions across all-day, runtime and remaining
-Home consistency cases. Resolve confirmed defects in each block. Collect
-optional optimizations for the final review at the owner's request.
 
 [Block 4](timeline-temporal-operational-map.md#b155-life-areas-and-default-names)
 uses accounts 554–565 for Life Areas and default names. Keep all four

@@ -1,7 +1,8 @@
 ## B15.5 Timeline browser progress
 
-**Scope agreed 2026-12-16.** Count only real-stack E2E introduced on
-this Timeline branch. The verified main ancestor for this inventory is
+**Scope agreed 2026-12-16.** Count only E2E in the authenticated real-stack
+suite introduced on this Timeline branch. Mark controlled responses within
+that suite separately. The verified main ancestor for this inventory is
 `981f6cf9ad985d0b811bc4172c12a7529fbc9b15`. The branch added 14
 authenticated specs. Playwright collected 207 scenarios per engine.
 Exclude the 20 pre-existing Access scenarios per engine, including the
@@ -10,14 +11,14 @@ Fixture and diagnostic repetitions are recorded separately. Each row
 tracks the ordinary pass of a block, even when later work changes the
 candidate. Full qualification on one revision remains open.
 
-| Block | Real-stack selection | Checked / planned | Status |
+| Block | Authenticated selection | Checked / planned | Status |
 | --- | --- | ---: | --- |
 | 1 | [Session panel](#b155-session-panel-and-first-home), V2-RT-02 Chromium | 1 / 1 | PASS |
 | 2 | [Timeline and Giorno](#b155-timeline-controls-and-visible-scrolling), 33 cards | 3 / 3 | PASS, desktop Firefox deferred |
 | 3 | [Activity, Schedule, Event](#b155-activity-schedule-and-event-journeys) | 21 / 21 | PASS |
 | 4 | [Life Areas, colors and default names](#b155-life-areas-and-default-names) | 12 / 12 | PASS |
 | 5 | [Draft Vault real lifecycle](#b155-draft-vault-lifecycle) | 21 / 21 | PASS |
-| 6 | All-day regressions, runtime foundation and remaining Home consistency cases | 0 / 48 | NOT_RUN |
+| 6 | [All-day, Home and runtime](#b155-all-day-home-and-runtime) | 48 / 48 | PASS, includes 3 renewal UI probes |
 | 7 | Session recording editor | 0 / 60 | NOT_RUN |
 | 8 | Objective recording | 0 / 60 | NOT_RUN |
 | 9 | User lifecycle and stateful runtime excluding V2-RT-02 Chromium | 0 / 32 | NOT_RUN |
@@ -26,13 +27,122 @@ candidate. Full qualification on one revision remains open.
 | 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **58 / 561** | **503 remaining** |
+| **Total** | **Three engines** | **106 / 561** | **455 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Next select block 6. Exclude the Timeline and Giorno case counted in block 2.
+Next select only `temporal-session-recording-editor.spec.ts` for block 7.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 All-day, Home and runtime
+
+**2026-12-16. Local block 6 on `feature/timeline-temporal-operational`,
+base `96a8ffe8646fbc26a5664a62751f4a42291ab6b8` plus test and seed
+changes.** The application, database schema and API are unchanged.
+From `apps/web` run `pnpm exec playwright test --config playwright.auth.config.ts temporal-all-day-regressions.spec.ts temporal-runtime-foundation.spec.ts temporal-home-read-consistency.spec.ts --grep-invert "Timeline and Giorno preserve calendar cards"`
+with one `--project` at a time. The excluded 33-card journey belongs
+to block 2. Playwright listed the same 48 scenarios for the ordinary
+and instrumented selections. The ledger counts the ordinary pass once.
+
+| Selection | Executions | Boundary |
+| --- | ---: | --- |
+| [AD-01 to AD-05](../../apps/web/e2e/auth/temporal-all-day-regressions.spec.ts) | 18 | Activity and Event Edit, 12-bar overflow, main Session Stop, planned Session and Objective, final authorized occurrence |
+| AD-06 | 3 | Authenticated Home with controlled renewal responses, including the conflict. UI evidence only |
+| [Home](../../apps/web/e2e/auth/temporal-home-read-consistency.spec.ts) | 18 | Lost series response and replay, logout, Pause before delayed list, checkpoint order, conflicting Area changes and Inspector switching |
+| [Runtime](../../apps/web/e2e/auth/temporal-runtime-foundation.spec.ts) | 9 | Empty authenticated Rome window with no-store, canonical Event and Schedule after reload, outage and explicit retry |
+
+The 45 backend journeys include intentional faults. A real accepted
+series command loses its first browser response. The manual retry must
+replay it without duplicating any of four Schedules. Each outage test
+uses the unique control label of its disposable database, verifies a
+server failure, restarts that instance and requires recovery via Riprova.
+No user database is stopped. AD-06 covers only the renewal interface.
+Do not infer server-side renewal acceptance from those three results.
+
+### Block 6 findings and corrections
+
+- Initially 47/48 passed. WebKit failed to click the hidden Session
+  checkbox in AD-03. Reuse the visible label and verify checked state.
+  The journey still requires a persisted closed Session, the original
+  day bar and no bars on the two subsequent dates.
+- The all-day suite used the same 21 synthetic owners as Draft Vault.
+  The WebKit outage owner also overlapped an authentication account.
+  Reserve 566–586 for all-day cases and 587–595 for runtime in the
+  [disposable stack](../../tooling/run-access-auth-stack.py). This
+  removes cross-suite dependence when running against a shared stack.
+- AD-02 previously checked only that the last created bar existed.
+  Retain that assertion and require the bottom overflow bar to move
+  from outside the viewport to at least 90% visible with positive inner
+  scroll. Keep the existing size, count and collapse assertions.
+- All 48 intermediate cases passed, but the diagnostic found four
+  storage exceptions on Chromium across the series and checkpoint
+  journeys. Checking the last document alone missed them. Listening
+  across navigations made both cases fail. Limit the [locale initializer](../../apps/web/e2e/auth/temporal-session-recording-support.ts)
+  to the configured application origin. Keep the blank page between
+  reads and the regression assertions on SecurityError events.
+- One delayed WebKit probe exposed a separate race in Event readback.
+  The previous Home refreshed before reload and the test tried to
+  consume its response after navigation. Wait for a Timeline request
+  started after the main frame commits. The delayed WebKit reproducer
+  passed (`fixed6/`) and the ordinary Event case passed again on all
+  three engines (`recheck6/`). Only that case was rerun after this
+  last test change. The two full passes below predate that change.
+
+### Block 6 local measurements
+
+One worker, local HTTPS and disposable PostgreSQL 18.6 per project.
+The ordinary and diagnostic passes each completed 48/48 without
+skips or retries. Ordinary durations include setup. The separate observer
+allows 650 ms before context close. It adds no wait between user actions.
+Home is the first frame reporting Timeline ready. Write timing runs
+from request start to first response byte for successful Temporal
+commands excluding checkpoints. Report median / nearest-rank p95 in ms
+for AD-01 through AD-05 and the first two runtime scenarios. Keep
+controlled, conflicting and outage paths separate. The web build is
+unchanged across test-only corrections.
+
+| Engine | Ordinary (s) | Ready samples | Home | Write TTFB | Retry to ready |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 66.6 | 28 | 171 / 324 | 31 / 51 | 51 |
+| Firefox | 91.6 | 28 | 273 / 334 | 23 / 35 | 69 |
+| WebKit | 96.1 | 23 | 307 / 727 | 25 / 52 | 59 |
+
+Retry to ready is a single click-to-DOM observation after PostgreSQL
+restart, excluding downtime. Readiness is sampled on animation frames.
+A navigation can replace a document before its ready frame is recorded.
+These are local observations without a matched speed comparison.
+
+HTTPS and a CSRF header were present on all 600 observed Temporal
+writes including checkpoints and controlled requests. The only user
+command missing its browser response per engine was the deliberately
+interrupted series confirmation. Each engine observed the four expected
+409 responses for renewal UI, competing series intent, stale Activity
+Edit and Area ordering. Reminder 404s indicated absent schedules.
+Server failures were confined to the deliberate database outage.
+No off-origin HTTP request or storage exception was observed in the
+corrected sample. Verification is limited to these paths.
+
+WebKit reported 25 same-origin fetch errors across eight cases, 4–55 ms
+after a test began leaving or reloading a document. Chromium and Firefox
+reported none. Isolated WebKit repeats (`settled6/`, `more_settled6/`)
+allowed an additional 650 ms before navigation. None showed those errors.
+This supports a navigation timing explanation. Keep the rapid results
+visible for final review. No waits entered the tracked tests. Container
+and volume inventories matched the baseline after cleanup.
+
+Retain the repeated reads and incomplete request counts in the local
+report for the end-of-sequence performance review. No change was made
+to access controls, cache lifetime or retry behavior.
+
+Local evidence in `temp/b155-day-96a8ffe86/REPORT.md` includes the 48
+individual results and links to the ordinary and diagnostic runs. Use
+`passed6/` and `metrics6/` for the corrected tests. Earlier evidence
+includes `ordinary6/` (initial failure), `verified6/` and `measured6/`
+(intermediate), and `redstorage/` (two failing regression assertions).
+Filename and registry integrity, architecture, targeted ESLint, Prettier,
+Ruff check and format, and web typecheck passed. This block does not
+qualify the whole branch on a single revision.
 
 ## B15.5 Draft Vault lifecycle
 

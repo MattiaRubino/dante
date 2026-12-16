@@ -32,6 +32,16 @@ import {
 
 test.use({ actionTimeout: 15_000, navigationTimeout: 15_000 });
 
+// Keep errors from intermediate documents, including the about:blank hop
+// used to separate checkpoint requests from an earlier Home navigation.
+function watchSecurityErrors(page: Page) {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => {
+    if (error.name === 'SecurityError') errors.push(error);
+  });
+  return errors;
+}
+
 test('Lost series confirmation replays once and rejects changed or competing intent', async ({
   browser,
 }, info) => {
@@ -40,6 +50,7 @@ test('Lost series confirmation replays once and rejects changed or competing int
   if (index < 0) throw new Error('Unallocated series account');
   const user = await isolatedTemporalAccount(browser, info, 546 + index);
   const { page } = user;
+  const securityErrors = watchSecurityErrors(page);
   try {
     const date = scenarioDate(6);
     const item = await authorRecording(page, {
@@ -164,6 +175,7 @@ test('Lost series confirmation replays once and rejects changed or competing int
       revised,
     ]);
     expect(new Set(rows.map((row) => row.schedule_ref)).size).toBe(4);
+    expect(securityErrors).toEqual([]);
   } finally {
     await user.close();
   }
@@ -329,6 +341,7 @@ journey(
   2,
   'Home reuses the early window only without sources and always reconciles after both checkpoints',
   async (page) => {
+    const securityErrors = watchSecurityErrors(page);
     const date = scenarioDate(1);
     const item = await authorRecording(page, { date, main: false });
     const firstCard = page.locator(
@@ -417,6 +430,7 @@ journey(
     await expect(
       page.locator(`[data-timeline-event="${series.scheduleRef}"]`),
     ).toContainText(series.title);
+    expect(securityErrors).toEqual([]);
   },
 );
 

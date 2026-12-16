@@ -17,13 +17,12 @@ const repoRoot = resolve(
   '../../../..',
 );
 
-// Each project owns three distinct seeded identities. Keep the B00 WebKit
-// range clear of the golden Life Area (55, 56) and Schedule Forms (58..60)
-// suites; otherwise the "empty Home" read sees another suite's real events.
+// Each engine needs a fresh empty Home, Event owner and outage probe.
+// None may share credentials with the account-management suites.
 const projectEmailBase: Readonly<Record<string, number>> = {
-  chromium: 35, // 36..38
-  firefox: 45, // 46..48
-  webkit: 48, // 49..51
+  chromium: 586, // 587..589
+  firefox: 589, // 590..592
+  webkit: 592, // 593..595
 };
 
 function emailFor(testInfo: TestInfo, slot: 1 | 2 | 3): string {
@@ -229,13 +228,24 @@ test.describe('Timeline B00 real full-stack spine', () => {
       // The POST response is canonical DB truth, but the first invalidated
       // GET can complete before the React hydration pass. A fresh page load
       // explicitly proves durable readback rather than optimistic UI state.
-      const readback = page.waitForResponse(
-        (response) =>
-          response.url().includes('/api/v1/temporal/timeline/window') &&
-          response.request().method() === 'GET',
-      );
-      await page.reload();
-      const canonicalReadback = await readback;
+      // The outgoing Home may still refresh. Only accept a request that
+      // starts after the new main document commits, even on a slow reload.
+      const [readback] = await Promise.all([
+        page
+          .waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
+          .then(() =>
+            page.waitForRequest(
+              (request) =>
+                request.url().includes('/api/v1/temporal/timeline/window') &&
+                request.method() === 'GET',
+            ),
+          ),
+        page.reload(),
+      ]);
+      const canonicalReadback = await readback.response();
+      if (!canonicalReadback) {
+        throw new Error('No Timeline response after reloading the Event.');
+      }
       expect(canonicalReadback.status()).toBe(200);
       const payload = (await canonicalReadback.json()) as {
         items?: Array<{ schedule_ref?: string }>;

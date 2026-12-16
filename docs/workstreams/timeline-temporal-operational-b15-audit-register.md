@@ -13,8 +13,10 @@ cover persisted placement, deletion and the Event time zone picker.
 passed 12/12 after isolating accounts and enabling both WebKit cases.
 [Draft Vault](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
 passed 21/21 after correcting WebKit setup and reads of removed subjects.
-The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-records 58/561 real-stack executions through block 5. Resolve confirmed
+[All-day, Home and runtime](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
+passed 48/48, including three renewal UI checks with controlled responses.
+Account overlap and WebKit setup were corrected. The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+records 106/561 authenticated executions through block 6. Resolve confirmed
 defects in each block and review optional performance improvements at the end.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.

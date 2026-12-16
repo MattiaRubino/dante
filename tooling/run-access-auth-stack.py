@@ -28,7 +28,7 @@ _E2E_CONTROL_ID_ENV = "DANTE_E2E_CONTROL_ID"
 _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 1-101: auth/lifecycle; 102-401: v2 matrix; 402-407: runtime guards;
 # 408-410: converted-first-Event duplicate regression, isolated per browser.
-# 411-431: all-day/renewal focused full-stack probes, seven per browser.
+# 411-431: Draft Vault lifecycle, seven accounts per browser.
 # 432-470: Session recording/review expansion, thirteen accounts per browser.
 # 471-530: Objective journeys, twenty accounts per browser.
 # 531-542: Home read consistency, four isolated accounts per browser.
@@ -37,7 +37,9 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 549-551: continuous Timeline and Day, one per browser.
 # 552-553: one-off Event deletion and rescheduling in WebKit.
 # 554-565: Life Area and default row names, four isolated users per browser.
-_E2E_ACCOUNT_COUNT = 565
+# 566-586: all-day and renewal scenarios, seven accounts per browser.
+# 587-595: runtime foundation, three accounts per browser.
+_E2E_ACCOUNT_COUNT = 595
 
 
 def _load_core() -> ModuleType:

@@ -593,8 +593,10 @@ confirmed deletion on all three engines.
 complete block 4. Use the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
 to track the 187 scenarios introduced on this branch across three engines.
 [Draft Vault](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
-completes block 5. After 58 executions, 503 remain in blocks 6–14.
-Next are 48 executions covering all-day, runtime and Home consistency.
+completes block 5. [All-day, Home and runtime](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
+completes block 6, including a UI-only renewal check per engine.
+After 106 executions, 455 remain in blocks 7–14. Next are 60 executions
+covering the Session recording editor.
 The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the

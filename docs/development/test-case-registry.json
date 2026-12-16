@@ -260,7 +260,6 @@
     "apps/web/e2e/auth/account-authentication-quality.spec.ts",
     "apps/web/e2e/auth/account-authentication.spec.ts",
     "apps/web/e2e/auth/activity-create-read.spec.ts",
-    "apps/web/e2e/auth/temporal-runtime-foundation.spec.ts",
     "apps/web/e2e/home-structure.spec.ts",
     "apps/web/e2e/temporal-create-appearance.spec.ts",
     "apps/web/e2e/temporal-create-contexts.spec.ts",
@@ -3000,7 +2999,7 @@
       "purpose": "Exercise real Create, Edit and reload for all-day Activity/Event; bounded date-lane overflow, main Session Stop clipping, Objective and planned Session persistence, finite Dopo termination, and isolated renewal notice UI conflict handling.",
       "invariant": "Canonical all-day titles and child definitions survive reload, main Session Stop preserves recorded reality while hiding future dates, a three-occurrence rule never exposes a fourth, and the UI renewal conflict cannot claim success.",
       "status": "QUALIFIED",
-      "audit_note": "Case intent and isolated account boundaries reviewed 2026-11-23; initial Chromium run 3 pass, 4 fail from test locator/setup faults; corrected cases require fresh owner real-stack evidence."
+      "audit_note": "Initial Chromium review 2026-11-23 had four setup failures. B15.5 block 6 reserves separate accounts from Draft Vault, checks the last overflow bar enters the viewport and verifies the main Session toggle through its visible label. AD-06 supplies renewal responses in the browser and cannot establish server-side renewal behavior."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/event-schedule-time-zone-dialog.test.tsx",
@@ -3074,13 +3073,13 @@
     },
     {
       "path": "apps/web/e2e/auth/temporal-runtime-foundation.spec.ts",
-      "suite": "browser-real-stack",
-      "contract_id": "P-AUTH",
-      "candidate_behavior": "temporal runtime foundation",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "suite": "web-browser-real-stack",
+      "contract_id": "T04",
+      "candidate_behavior": "Authenticated Home read, persisted Event placement and explicit recovery after a database outage",
+      "purpose": "Verify the empty Rome window and no-store response, author a timed Event, match its Schedule after reload, then stop and restart only the disposable PostgreSQL instance in a separate case.",
+      "invariant": "The empty read contains no prototype card or self_person_ref. Creation returns an Event and Schedule with a single matching card. The outage produces a server failure and a visible error. Riprova must restore an empty ready window.",
+      "status": "QUALIFIED",
+      "audit_note": "B15.5 block 6. Separate synthetic accounts for every engine and case avoid the old overlap with WebKit account management. The Event readback must use a Timeline request started after the new main document commits so a late refresh from the previous page cannot satisfy the reload check."
     },
     {
       "path": "apps/web/e2e/auth/temporal-user-lifecycle.spec.ts",
@@ -5724,6 +5723,7 @@
       "path": "apps/web/e2e/auth/temporal-home-read-consistency.spec.ts",
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
+      "audit_note": "B15.5 block 6. Record uncaught SecurityError exceptions across document changes in the series replay and checkpoint cases. Temporary about:blank pages have no access to the application origin's local storage.",
       "candidate_behavior": "Home Session commands, checkpoint ordering, Area synchronization, Inspector lifetime and series confirmation",
       "purpose": "Delay real Session and policy replies in isolated browser accounts. Check Pause before list delivery, both recurrence checkpoint paths and shared colors through conflicting edits, removal and reorder. Hold a real second-tab reorder until the competing write commits. Check grid visibility before and after each Timeline and Giorno scroll. Navigate dates and return with the same recurring Activity and Event colors, Session action and Objective counts. Exercise eight daily series and 33 mounted cards.",
       "invariant": "Late reads cannot restore superseded controls. Only accepted changes propagate to the correct cards, History and linked measures. A source-free preview still requires the final window read. Logout in another tab revokes server access and clears visible Home and Inspector data. Series review traps focus and releases on Escape. Lost delivery keeps review open and warns before an explicit byte-identical retry. Changed intent and another tab's stale review conflict. Exactly one scheduled Activity per day survives.",

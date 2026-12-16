@@ -401,7 +401,11 @@ export async function isolatedTemporalAccount(
     );
     expect(auth.status(), 'authenticate isolated recording account').toBe(200);
     const page = await context.newPage();
-    await page.addInitScript(() => localStorage.setItem('dante.locale', 'it'));
+    // Checkpoint journeys also visit about:blank, which has no storage origin.
+    await page.addInitScript((origin) => {
+      if (location.origin === origin)
+        localStorage.setItem('dante.locale', 'it');
+    }, new URL(base).origin);
     if (process.env.DANTE_TIMELINE_BASELINE) {
       const { beginBaseline } = await import('./temporal-baseline');
       const finish = await beginBaseline(page, info);

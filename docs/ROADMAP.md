@@ -6,8 +6,9 @@
 `feature/timeline-temporal-operational` before expanding its product scope.
 **2026-12-16. B15.3 and B15.4 closed in bounded scope.
 [B15.5](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-remains open after block 5. The first five blocks cover 58 of 561 real-stack
-Timeline executions. Next are all-day, runtime and Home consistency cases.
+remains open after block 6. The first six blocks cover 106 of 561 Timeline
+browser executions. Three cover the renewal UI with controlled responses.
+The Session recording editor is next.
 The owner deferred optional performance improvements until the final review.
 The desktop Firefox scrolling check is still deferred. Run local browser tests one block at a time. Investigate and
 correct confirmed problems in each block before moving on. Grafana deferred.

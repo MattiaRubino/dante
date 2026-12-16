@@ -5,7 +5,14 @@
  * probe; its server state transitions are covered by Python/PostgreSQL tests.
  */
 import { Temporal } from '@dante/time';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 
 import {
   configureCreate,
@@ -19,7 +26,21 @@ import {
   uniqueTitle,
   type Subject,
 } from './temporal-user-journey-support';
-import { signedInPersona } from './temporal-stateful-journey-support';
+import {
+  isolatedTemporalAccount,
+  setMainSession,
+} from './temporal-session-recording-support';
+
+function allDayAccount(
+  browser: Browser,
+  info: TestInfo,
+  slot: 1 | 2 | 3 | 4 | 5 | 6 | 7,
+) {
+  const project = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+  if (project < 0) throw new Error('Unallocated all-day browser project');
+  // Keep the 12-bar case and recurrence checks independent of Draft Vault.
+  return isolatedTemporalAccount(browser, info, 565 + project * 7 + slot);
+}
 
 test.describe('All-day real-stack acceptance', () => {
   test.describe.configure({ timeout: 180_000 });
@@ -72,25 +93,21 @@ test.describe('All-day real-stack acceptance', () => {
         'data-temporal-create-surface',
         'advanced',
       );
-      await composer
-        .locator(
-          'label[data-session-capability="activity"] input[type="checkbox"]',
-        )
-        .check();
+      await setMainSession(composer, true);
     }
     return submitCreate(page, composer, { kind, title, recurring: false });
   }
 
-  for (const [kind, ordinal] of [
-    ['activity', 103],
-    ['event', 104],
+  for (const [kind, slot] of [
+    ['activity', 1],
+    ['event', 2],
   ] as const) {
     test(
       'AD-01 ' +
         kind +
         ': real all-day Save closes Inspector and reload keeps the new title',
       async ({ browser }, info) => {
-        const user = await signedInPersona(browser, info, ordinal);
+        const user = await allDayAccount(browser, info, slot);
         const { page } = user;
         const day = scenarioDate(4);
         const original = uniqueTitle(kind + ' all-day');
@@ -164,7 +181,7 @@ test.describe('All-day real-stack acceptance', () => {
   test('AD-02 12 bars: two visible, expansion in the same panel, bounded inner scrolling', async ({
     browser,
   }, info) => {
-    const user = await signedInPersona(browser, info, 105);
+    const user = await allDayAccount(browser, info, 3);
     const { page } = user;
     const day = scenarioDate(3);
     try {
@@ -203,9 +220,16 @@ test.describe('All-day real-stack acceptance', () => {
       }));
       expect(sizes.scroll).toBeGreaterThan(sizes.client);
       expect(sizes.overflowing).toBe('auto');
+      const lastBar = additional.locator('[data-timeline-all-day-item]').last();
+      await additional.scrollIntoViewIfNeeded();
+      await expect(lastBar).not.toBeInViewport();
       await additional.evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
+      await expect(lastBar).toBeInViewport({ ratio: 0.9 });
+      expect(
+        await additional.evaluate((element) => element.scrollTop),
+      ).toBeGreaterThan(0);
       await expect(bar(page, day, titles[11]!)).toHaveCount(1);
       await container
         .getByRole('button', {
@@ -223,7 +247,7 @@ test.describe('All-day real-stack acceptance', () => {
   test('AD-03 main Activity Session Stop removes subsequent all-day bars, not recorded reality', async ({
     browser,
   }, info) => {
-    const user = await signedInPersona(browser, info, 106);
+    const user = await allDayAccount(browser, info, 4);
     const { page } = user;
     const day = Temporal.Now.plainDateISO('Europe/Rome').toString();
     const title = uniqueTitle('main all-day stop');
@@ -280,7 +304,7 @@ test.describe('All-day real-stack acceptance', () => {
   test('AD-04 all-day Activity keeps Objective and planned Session after real reload', async ({
     browser,
   }, info) => {
-    const user = await signedInPersona(browser, info, 107);
+    const user = await allDayAccount(browser, info, 5);
     const { page } = user;
     const day = scenarioDate(5);
     const title = uniqueTitle('all-day objective');
@@ -325,7 +349,7 @@ test.describe('All-day real-stack acceptance', () => {
   test('AD-05 Dopo all-day 3 occurrences: Activity/Event stop at final authorized date', async ({
     browser,
   }, info) => {
-    const user = await signedInPersona(browser, info, 108);
+    const user = await allDayAccount(browser, info, 6);
     const { page } = user;
     const day = scenarioDate(6);
     try {
@@ -365,7 +389,7 @@ test.describe('All-day real-stack acceptance', () => {
   test('AD-06 renewal notice UI 30 -> 29, multiple series and conflict is isolated from backend', async ({
     browser,
   }, info) => {
-    const user = await signedInPersona(browser, info, 109);
+    const user = await allDayAccount(browser, info, 7);
     const { page } = user;
     const day = scenarioDate(3);
     let remaining = 30;
