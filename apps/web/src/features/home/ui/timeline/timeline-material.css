@@ -744,16 +744,26 @@
   }
 
   .dante-timeline-header-row {
-    grid-template-columns: 56px auto auto 1fr auto;
-    grid-template-rows: 56px 68px;
-    grid-template-areas:
-      'add month now spacer actions'
-      'week week week week week';
-    height: 124px;
+    /* A zero-width 'now' track let the toolbar cover both view controls.
+       Keep the same groups and let full-size actions wrap as they mount. */
+    display: flex;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 124px;
     padding: 0 10px;
   }
 
+  .dante-timeline-primary-actions,
+  .dante-timeline-actions {
+    flex: none;
+  }
+
+  .dante-timeline-actions {
+    margin-inline-start: auto;
+  }
+
   .dante-timeline-week-nav {
+    order: 1;
     width: 100%;
     justify-content: center;
   }

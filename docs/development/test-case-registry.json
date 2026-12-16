@@ -3163,8 +3163,8 @@
       "suite": "browser-fixture",
       "contract_id": "T11",
       "candidate_behavior": "Timeline controls, zone-ruler layout and fixed current-time marker",
-      "purpose": "Verify Timeline group controls, large accessible header actions, an always-present current-time marker, and three same-width 84px elastic timezone rulers with removal and localStorage readback.",
-      "invariant": "The view-options affordance is absent, the current-time line remains on today's Timeline, header actions fit desktop/mobile widths, and secondary IANA zones survive refresh without duplicating physical items.",
+      "purpose": "Verify Timeline group controls, full-size header actions and unobstructed hit targets after scrolling Home to the Timeline, the current-time marker and three same-width 84px elastic timezone rulers with removal and localStorage readback.",
+      "invariant": "The view-options affordance is absent, the current-time line remains on today's Timeline, primary and auxiliary actions fit desktop/mobile widths and receive pointer hits at their centers, and secondary IANA zones survive refresh without duplicating physical items.",
       "status": "UNREVIEWED",
       "audit_note": "Timezone ruler case source reviewed as candidate 2026-11-19; view-options removal and icon-size browser assertion updated 2026-11-23, NOT_RUN. Other legacy cases remain unqualified."
     },

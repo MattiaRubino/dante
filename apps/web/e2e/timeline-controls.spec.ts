@@ -192,7 +192,7 @@ test('keyboard group reorder moves exactly one slot and remains reversible', asy
   await expect(creativity).toBeFocused();
 });
 
-test('header actions grow while the Now line stays visible', async ({
+test('header actions stay reachable at full size without covering the view controls', async ({
   page,
 }) => {
   for (const width of [1440, 390]) {
@@ -205,12 +205,46 @@ test('header actions grow while the Now line stays visible', async ({
     ).toHaveCount(0);
     const group = page.getByRole('button', { name: 'Separa per gruppi' });
     const drafts = page.getByRole('button', { name: 'Apri Bozze' });
+    // On narrow Home the Timeline follows the other sections vertically.
+    // Bring the entire row into view once, never pan to individual buttons.
+    const header = page.locator('.dante-timeline-header-row');
+    await header.scrollIntoViewIfNeeded();
     for (const action of [group, drafts]) {
       await expect(action).toHaveCSS('width', '44px');
       await expect(action).toHaveCSS('height', '44px');
       await expect(action.locator('svg')).toHaveCSS('width', '21px');
-      await expect(action).toBeInViewport();
+      await expect(action).toBeInViewport({ ratio: 1 });
     }
+    const controls = header.locator(
+      '.dante-timeline-primary-actions button, .dante-timeline-actions button',
+    );
+    await expect(
+      header.getByRole('button', { name: 'Apri attività da collocare' }),
+    ).toBeVisible();
+    await expect(
+      header.getByRole('button', { name: 'Scegli vista Timeline' }),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        controls.evaluateAll((buttons) =>
+          buttons
+            .filter((button) => {
+              const rect = button.getBoundingClientRect();
+              return (
+                rect.left < 0 ||
+                rect.right > window.innerWidth ||
+                !button.contains(
+                  document.elementFromPoint(
+                    rect.x + rect.width / 2,
+                    rect.y + rect.height / 2,
+                  ),
+                )
+              );
+            })
+            .map((button) => button.getAttribute('aria-label')),
+        ),
+      )
+      .toEqual([]);
   }
 });
 
