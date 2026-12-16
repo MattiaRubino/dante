@@ -13,6 +13,13 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ActivityInspectorActions } from './activity-inspector-actions';
+import { useTimelineCardDetails } from './timeline-card-details';
+import type { TimelineEvent } from './model/timeline-types';
+import {
+  ActivityCardReadsContext,
+  createActivityCardReads,
+} from '../../../temporal/activity-card-reads';
+import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
 import {
   TimelineOrganizationProvider,
   useTimelineOrganization,
@@ -329,6 +336,56 @@ loadLifeAreaChoice.mockResolvedValue({
 });
 
 describe('Activity Inspector actions', () => {
+  it('shares concurrent interval snapshots by Activity and refreshes after failure and invalidation', async () => {
+    function Card({ id }: { id: string }) {
+      const details = useTimelineCardDetails({
+        canonicalBasis: { kind: 'scheduled-activity', activityRef: id },
+      } as TimelineEvent);
+      return <output>{details?.objectiveCount ?? 'pending'}</output>;
+    }
+    loadSettings.mockRejectedValueOnce(new Error('unavailable'));
+    render(
+      <ActivityCardReadsContext.Provider value={createActivityCardReads()}>
+        <Card id={ref} />
+        <Card id={ref} />
+        <Card id="another" />
+      </ActivityCardReadsContext.Provider>,
+    );
+    await screen.findByText('0');
+    expect(screen.getAllByText('pending')).toHaveLength(2);
+    expect(loadSettings).toHaveBeenCalledTimes(2);
+    act(() => invalidateTemporalTimelineRead());
+    await waitFor(() => expect(screen.getAllByText('0')).toHaveLength(3));
+    expect(loadSettings).toHaveBeenCalledTimes(4);
+  });
+
+  it('shares the displayed Activity profile but reads a fresh revision for Edit', async () => {
+    const display = vi.fn();
+    const edit = vi.fn();
+    get
+      .mockResolvedValueOnce(profile)
+      .mockResolvedValueOnce({ ...profile, revision: 1 });
+    render(
+      <ActivityInspectorActions
+        activityRef={ref}
+        onProfileLoaded={display}
+        onEdit={edit}
+        onDeleted={vi.fn()}
+        onDuplicate={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(display).toHaveBeenCalledWith(profile));
+    expect(get).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Modifica' }));
+    await waitFor(() =>
+      expect(edit).toHaveBeenCalledWith(
+        { ...profile, revision: 1 },
+        'only_this',
+      ),
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it('starts repetition with the saved Activity as the first instance', async () => {
     loadSettings.mockResolvedValueOnce({
       ...currentSettings,

@@ -867,7 +867,7 @@ export function TimelineSurface({
           crypto.randomUUID(),
         )
         .then((saved) => {
-          window.dispatchEvent(new Event(REVIEW_QUEUE_INVALIDATED));
+          // applyReplan already invalidated the Timeline, including the rail.
           setToastVisible(false);
           if (!proposal.isUndo && proposal.restoreDraft) {
             setCanonicalUndo({

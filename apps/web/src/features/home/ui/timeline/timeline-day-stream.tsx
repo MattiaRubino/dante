@@ -16,6 +16,10 @@ import { useTranslation } from 'react-i18next';
 import { formatDateWithCapitalizedMonth } from '../../../../platform/format-localized-date';
 
 import { ActivitySessionCardControls } from '../../../temporal/activity-session-card-controls';
+import {
+  ActivityCardReadsContext,
+  createActivityCardReads,
+} from '../../../temporal/activity-card-reads';
 import { TemporalKindMarker } from '../../../temporal-create/ui/temporal-kind-marker';
 import { ActivityPlannedSessionsCardDetail } from '../../../temporal/activity-planned-sessions-card-detail';
 import { timelineSecondaryRulerTick } from '../../../temporal/timeline-view-zone';
@@ -765,6 +769,7 @@ export function TimelineDayStream({
 }: TimelineDayStreamProps) {
   const { t, i18n } = useTranslation('common');
   const rulerLocale = i18n.resolvedLanguage ?? i18n.language;
+  const [cardReads] = useState(createActivityCardReads);
   const rulerStreamRef = useRef<HTMLDivElement | null>(null);
   const runtimeRef = useRef<DragRuntime | null>(null);
   const scrubberRef = useRef<HTMLDivElement | null>(null);
@@ -1706,32 +1711,34 @@ export function TimelineDayStream({
         <div
           className={`timeline-day-stream${view === 'week' ? ' is-week' : ''}`}
         >
-          {displayedDays.map((day) => (
-            <TimelineDay
-              day={day}
-              today={today}
-              nowMinute={displayedNowMinute}
-              state={state}
-              focusedEvent={focusedEvent}
-              key={day.dateKey}
-              onFocusEvent={onFocusEvent}
-              onToggleSubitems={onToggleSubitems}
-              onOpenEventDetail={onOpenEventDetail}
-              {...(onOpenDateLaneDetail ? { onOpenDateLaneDetail } : {})}
-              {...(expandedDateLaneKeys ? { expandedDateLaneKeys } : {})}
-              {...(onExpandedDateLaneChange
-                ? { onExpandedDateLaneChange }
-                : {})}
-              onOpenSubitemDetail={onOpenSubitemDetail}
-              onPointerPress={startPointerPress}
-              onKeyboardMove={keyboardMove}
-              suppressClickRef={suppressClickRef}
-              openActivityRefs={openActivityRefs}
-              {...(view === 'week' || !onCardContentHeight
-                ? {}
-                : { onCardContentHeight })}
-            />
-          ))}
+          <ActivityCardReadsContext.Provider value={cardReads}>
+            {displayedDays.map((day) => (
+              <TimelineDay
+                day={day}
+                today={today}
+                nowMinute={displayedNowMinute}
+                state={state}
+                focusedEvent={focusedEvent}
+                key={day.dateKey}
+                onFocusEvent={onFocusEvent}
+                onToggleSubitems={onToggleSubitems}
+                onOpenEventDetail={onOpenEventDetail}
+                {...(onOpenDateLaneDetail ? { onOpenDateLaneDetail } : {})}
+                {...(expandedDateLaneKeys ? { expandedDateLaneKeys } : {})}
+                {...(onExpandedDateLaneChange
+                  ? { onExpandedDateLaneChange }
+                  : {})}
+                onOpenSubitemDetail={onOpenSubitemDetail}
+                onPointerPress={startPointerPress}
+                onKeyboardMove={keyboardMove}
+                suppressClickRef={suppressClickRef}
+                openActivityRefs={openActivityRefs}
+                {...(view === 'week' || !onCardContentHeight
+                  ? {}
+                  : { onCardContentHeight })}
+              />
+            ))}
+          </ActivityCardReadsContext.Provider>
           {view === 'timeline' ? (
             <div className="timeline-stream-loading">
               {t(($) => $.common.home.timeline.streamHint)}

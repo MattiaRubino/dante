@@ -23,7 +23,11 @@ import type {
   ActivityEditSettings,
   createRemoteActivityEditSettings,
 } from '../../../temporal/remote-activity-edit-settings';
-import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
+import {
+  invalidateTemporalTimelineRead,
+  subscribeTemporalTimelineInvalidation,
+} from '../../../temporal/timeline-invalidation';
+import { REVIEW_QUEUE_INVALIDATED } from '../context-rail/review-events';
 import { createDeterministicTemporalIdFactory } from '../../../temporal/model';
 import type { TemporalScheduleDataSource } from '../../../temporal/schedule-data-source';
 import type {
@@ -318,6 +322,22 @@ afterEach(() => {
 });
 
 describe('Activity Timeline coordinated replan', () => {
+  it('refreshes the rail once per accepted move and Undo through the Timeline invalidation', async () => {
+    const { container } = renderTimeline();
+    const refresh = vi.fn();
+    const release = subscribeTemporalTimelineInvalidation(refresh);
+    window.addEventListener(REVIEW_QUEUE_INVALIDATED, refresh);
+    try {
+      await moveCard(container);
+      fireEvent.click(await screen.findByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(remote.applyReplan).toHaveBeenCalledTimes(2));
+      expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      release();
+      window.removeEventListener(REVIEW_QUEUE_INVALIDATED, refresh);
+    }
+  });
+
   it('moves through the whole Activity plan and waits for accepted current truth', async () => {
     // Hold the write acknowledgement until the pre-acceptance projection
     // has been asserted. An immediately resolved mock races waitFor().

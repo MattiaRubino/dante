@@ -5,6 +5,10 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ActivityPlannedSessionsCardDetail } from './activity-planned-sessions-card-detail';
+import {
+  ActivityCardReadsContext,
+  createActivityCardReads,
+} from './activity-card-reads';
 import { invalidateTemporalPlanningRead } from './timeline-invalidation';
 
 const ACTIVITY = '0199a8c0-6e72-7cd1-9be1-b3f51406728e';
@@ -16,6 +20,61 @@ describe('Activity planned Sessions card detail', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it('keeps the surviving interval subscribed and rejects stale children after a planning change', async () => {
+    const reads = createActivityCardReads();
+    const requests: { signal: AbortSignal; finish: (count: number) => void }[] =
+      [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(
+        (_, init) =>
+          new Promise<Response>((resolve) => {
+            requests.push({
+              signal: init!.signal!,
+              finish: (count) =>
+                resolve(
+                  Response.json({
+                    parent_activity_ref: ACTIVITY,
+                    schedules: [SESSION_A, SESSION_B]
+                      .slice(0, count)
+                      .map((schedule_ref) => ({
+                        schedule_ref,
+                        role_code: 'planned',
+                      })),
+                  }),
+                ),
+            });
+          }),
+      ),
+    );
+    const cards = (ids: string[]) => (
+      <ActivityCardReadsContext.Provider value={reads}>
+        {ids.map((id) => (
+          <ActivityPlannedSessionsCardDetail
+            key={id}
+            activityRef={ACTIVITY}
+            visible
+            variant="indicator"
+          />
+        ))}
+      </ActivityCardReadsContext.Provider>
+    );
+    const view = render(cards(['one', 'two']));
+    expect(requests).toHaveLength(1);
+    view.rerender(cards(['two']));
+    expect(requests[0]!.signal.aborted).toBe(false);
+    act(() => invalidateTemporalPlanningRead());
+    expect(requests[0]!.signal.aborted).toBe(true);
+    expect(requests).toHaveLength(2);
+    requests[1]!.finish(2);
+    await screen.findByLabelText('2 sessioni pianificate');
+    await act(async () => {
+      requests[0]!.finish(1);
+      await Promise.resolve();
+    });
+    expect(screen.getByLabelText('2 sessioni pianificate')).toBeTruthy();
   });
 
   it.each(['disabled', 'record'])(

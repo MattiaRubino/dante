@@ -213,8 +213,8 @@ export function createRemoteActivityEditSettings(
   const endpoint = (ref: string, suffix: string) =>
     `/api/v1/temporal/activities/${encodeURIComponent(ref)}/${suffix}`;
 
-  async function read(path: string): Promise<unknown> {
-    const response = await request(path);
+  async function read(path: string, signal?: AbortSignal): Promise<unknown> {
+    const response = await request(path, signal ? { signal } : undefined);
     if (!response.ok)
       throw new Error('Impossibile caricare le impostazioni dell’attività.');
     return response.json();
@@ -701,8 +701,14 @@ export function createRemoteActivityEditSettings(
         objectives: Object.freeze([...settings.objectives, objective]),
       });
     },
-    async load(ref: string): Promise<ActivityEditSettings> {
-      return parseSnapshot(ref, await read(endpoint(ref, 'edit-snapshot')));
+    async load(
+      ref: string,
+      signal?: AbortSignal,
+    ): Promise<ActivityEditSettings> {
+      return parseSnapshot(
+        ref,
+        await read(endpoint(ref, 'edit-snapshot'), signal),
+      );
     },
     async loadChildCount(ref: string): Promise<number> {
       const tree = object(await read(endpoint(ref, 'children')));

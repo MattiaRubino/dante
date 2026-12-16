@@ -117,20 +117,36 @@ export function ContextRail() {
     opening.current = request;
     setWorkError(null);
     try {
-      const page = await loadPastWorkPage(
-        Temporal.PlainDate.from(work.view_date).add({ days: 2 }).toString(),
-        request.signal,
-      );
+      // The server provides the final occupied date. Resolve just that
+      // date first, retaining the original range for a moved placement.
+      const date = Temporal.PlainDate.from(work.view_date);
+      const matches = ({ item }: PastWorkItem) =>
+        item.scheduleRef === work.schedule_ref &&
+        (item.kind === 'scheduled_activity'
+          ? work.subject_kind === 'activity' &&
+            item.activityRef === work.subject_ref
+          : item.kind === 'scheduled_event'
+            ? work.subject_kind === 'event' &&
+              item.eventRef === work.subject_ref
+            : work.subject_kind === 'occurrence' &&
+              item.occurrenceRef === work.subject_ref);
+      let entry = (
+        await loadPastWorkPage(
+          date.add({ days: 1 }).toString(),
+          request.signal,
+          1,
+        )
+      ).find(matches);
       if (request.signal.aborted || !button.isConnected) return;
-      const entry = page.find(
-        ({ item }) =>
-          item.scheduleRef === work.schedule_ref &&
-          (item.kind === 'scheduled_activity'
-            ? item.activityRef
-            : item.kind === 'scheduled_event'
-              ? item.eventRef
-              : item.occurrenceRef) === work.subject_ref,
-      );
+      if (!entry) {
+        entry = (
+          await loadPastWorkPage(
+            date.add({ days: 2 }).toString(),
+            request.signal,
+          )
+        ).find(matches);
+        if (request.signal.aborted || !button.isConnected) return;
+      }
       if (!entry) throw new Error();
       openPastWork(entry.item, button);
     } catch {

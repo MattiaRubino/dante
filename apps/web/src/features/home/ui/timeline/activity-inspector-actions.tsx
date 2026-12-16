@@ -40,6 +40,7 @@ import { VaultMoveConfirmation } from './vault-move-confirmation';
 
 export function ActivityInspectorActions({
   activityRef,
+  onProfileLoaded,
   subitemsCount = 0,
   recurringOccurrenceRef = null,
   itemTitle,
@@ -55,6 +56,7 @@ export function ActivityInspectorActions({
   timeZone,
 }: Readonly<{
   activityRef: string;
+  onProfileLoaded?: (profile: ActivityProfile) => void;
   subitemsCount?: number;
   recurringOccurrenceRef?: string | null;
   itemTitle?: string;
@@ -140,7 +142,9 @@ export function ActivityInspectorActions({
     void source
       .get(activityRef)
       .then((loaded) => {
-        if (active) setProfile(loaded);
+        if (!active) return;
+        setProfile(loaded);
+        onProfileLoaded?.(loaded);
       })
       .catch((reason: unknown) => {
         if (active)
@@ -153,7 +157,7 @@ export function ActivityInspectorActions({
     return () => {
       active = false;
     };
-  }, [activityRef, source]);
+  }, [activityRef, source, onProfileLoaded]);
 
   useEffect(() => {
     if (

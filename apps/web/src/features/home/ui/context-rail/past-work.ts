@@ -124,12 +124,13 @@ export async function loadPastWorkCursorPage(
 export async function loadPastWorkPage(
   endDateExclusive: string,
   signal?: AbortSignal,
+  days = PAST_WORK_PAGE_DAYS,
 ): Promise<readonly PastWorkItem[]> {
   const end = Temporal.PlainDate.from(endDateExclusive);
   const zoneId = detectDeviceTimeZone();
   const window = await createRemoteTemporalTimelineDataSource().loadWindow(
     {
-      startDate: end.subtract({ days: PAST_WORK_PAGE_DAYS }).toString(),
+      startDate: end.subtract({ days }).toString(),
       endDateExclusive,
       viewZoneId: zoneId,
     },

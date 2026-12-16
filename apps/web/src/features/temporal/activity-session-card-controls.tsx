@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { ActivityCardReadsContext } from './activity-card-reads';
 
 import './activity-session-card-controls.css';
 import { createWebFetch } from '../../platform/api/web-fetch';
@@ -42,21 +43,25 @@ export function ActivitySessionCardControls({
 }>) {
   const [notPerformedRef, setNotPerformedRef] = useState<string | null>(null);
   const notPerformed = notPerformedRef === activityRef;
+  const reads = useContext(ActivityCardReadsContext);
   useEffect(() => {
     let controller: AbortController | undefined;
-    const read = () => {
+    const read = (change?: Event) => {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      void createWebFetch(globalThis.fetch)(
-        '/api/v1/temporal/activities/' +
-          encodeURIComponent(activityRef) +
-          '/sessions/not-performed',
-        { signal },
-      )
-        .then(async (response) => {
+      void reads
+        .marks(activityRef, change ?? 'mount', signal, async (sharedSignal) => {
+          const response = await createWebFetch(globalThis.fetch)(
+            '/api/v1/temporal/activities/' +
+              encodeURIComponent(activityRef) +
+              '/sessions/not-performed',
+            { signal: sharedSignal },
+          );
           if (!response.ok) throw new Error('Esito non disponibile');
-          const marks: unknown = await response.json();
+          return response.json() as Promise<unknown>;
+        })
+        .then((marks) => {
           if (!signal.aborted && Array.isArray(marks)) {
             const marked = marks.some(
               (mark: unknown) =>
@@ -73,14 +78,15 @@ export function ActivitySessionCardControls({
     };
     read();
     const changed = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail === activityRef) read();
+      if (event instanceof CustomEvent && event.detail === activityRef)
+        read(event);
     };
     window.addEventListener('dante:session-changed', changed);
     return () => {
       controller?.abort();
       window.removeEventListener('dante:session-changed', changed);
     };
-  }, [activityRef, onNotPerformedChange]);
+  }, [activityRef, onNotPerformedChange, reads]);
   // Returning to A after visiting B starts a new read, even with the same source.
   const policyRequest = useMemo(
     () => ({ activityRef, source }),

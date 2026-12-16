@@ -7,6 +7,10 @@ import type {
 } from './remote-session-capability-data-source';
 import { invalidateActivitySessionCardCapability } from './activity-session-capability-cache';
 import { ActivitySessionCardControls } from './activity-session-card-controls';
+import {
+  ActivityCardReadsContext,
+  createActivityCardReads,
+} from './activity-card-reads';
 
 const { readCapability } = vi.hoisted(() => ({
   readCapability: vi.fn<(activityRef: string) => Promise<SessionCaptureMode>>(),
@@ -45,6 +49,44 @@ afterEach(() => {
 });
 
 describe('Activity Session controls on Timeline cards', () => {
+  it('shares absence reads only between siblings and renews them for every Session event', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json([])),
+    );
+    vi.stubGlobal('fetch', fetchFn);
+    const source = { activityEnabled: () => Promise.resolve(true) };
+    const pair = () => (
+      <ActivityCardReadsContext.Provider value={createActivityCardReads()}>
+        {['first', 'second'].map((label) => (
+          <ActivitySessionCardControls
+            key={label}
+            activityRef={ACTIVITY_REF}
+            label={label}
+            showPlanned={false}
+            source={source}
+          />
+        ))}
+      </ActivityCardReadsContext.Provider>
+    );
+    render(
+      <>
+        {pair()}
+        {pair()}
+      </>,
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    act(() => {
+      for (let i = 0; i < 2; i++)
+        window.dispatchEvent(
+          new CustomEvent('dante:session-changed', { detail: ACTIVITY_REF }),
+        );
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(6);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('session-runtime')).toHaveLength(4),
+    );
+  });
+
   it('shares a capability across mounted consumers but rereads after the last unmount', async () => {
     vi.stubGlobal(
       'fetch',

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { ActivityCardReadsContext } from '../../../temporal/activity-card-reads';
 
 import { createRemoteActivityEditSettings } from '../../../temporal/remote-activity-edit-settings';
 import { createRemoteTemporalEventAgendaDataSource } from '../../../temporal/remote-event-agenda-data-source';
@@ -18,6 +19,7 @@ export function useTimelineCardDetails(
   event: TimelineEvent,
 ): CardDetails | null {
   const basis = event.canonicalBasis;
+  const reads = useContext(ActivityCardReadsContext);
   const kind = basis?.kind;
   const subjectRef =
     basis?.kind === 'scheduled-activity'
@@ -48,8 +50,13 @@ export function useTimelineCardDetails(
     const controller = new AbortController();
     const load = async (): Promise<CardDetails> => {
       if (kind === 'scheduled-activity') {
-        const snapshot =
-          await createRemoteActivityEditSettings().load(subjectRef);
+        const snapshot = await reads.snapshot(
+          subjectRef,
+          revision,
+          controller.signal,
+          (signal) =>
+            createRemoteActivityEditSettings().load(subjectRef, signal),
+        );
         return {
           lifeAreaRef: snapshot.lifeAreaRef,
           objectiveCount: snapshot.objectives.length,
@@ -93,7 +100,7 @@ export function useTimelineCardDetails(
       cancelled = true;
       controller.abort();
     };
-  }, [key, kind, occurrenceRef, subjectRef, revision]);
+  }, [key, kind, occurrenceRef, subjectRef, revision, reads]);
 
   return loaded?.key === key ? loaded.details : null;
 }

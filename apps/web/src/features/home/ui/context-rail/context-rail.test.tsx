@@ -667,6 +667,7 @@ const objectiveItem = {
   draft_updated_at: '2026-10-10T17:00:00Z',
 };
 it('switches three views and only opens one selected Objective owner', async () => {
+  const windows: URLSearchParams[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
@@ -694,6 +695,7 @@ it('switches three views and only opens one selected Objective owner', async () 
       }
       if (uri.includes('/timeline/window')) {
         const params = new URL(uri, 'http://localhost').searchParams;
+        windows.push(params);
         const date = objectiveItem.view_date;
         return Promise.resolve(
           Response.json({
@@ -758,6 +760,12 @@ it('switches three views and only opens one selected Objective owner', async () 
     screen.getByRole('button', { name: 'Apri obiettivi di Studio inglese' }),
   );
   await waitFor(() => expect(opened).toHaveBeenCalledTimes(2));
+  expect(windows.at(-1)?.get('start_date')).toBe(objectiveItem.view_date);
+  expect(windows.at(-1)?.get('end_date_exclusive')).toBe(
+    Temporal.PlainDate.from(objectiveItem.view_date)
+      .add({ days: 1 })
+      .toString(),
+  );
   expect(
     (
       opened.mock.calls[1]?.[0] as CustomEvent<{
@@ -766,6 +774,75 @@ it('switches three views and only opens one selected Objective owner', async () 
     ).detail.item.scheduleRef,
   ).toBe(objectiveItem.schedule_ref);
   expect(screen.queryByText('Conferma')).toBeNull();
+});
+
+it('rechecks the original range after a missed Objective date and refuses a different subject', async () => {
+  const ranges: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = new URL(
+        input instanceof Request ? input.url : String(input),
+        'http://localhost',
+      );
+      if (url.pathname.endsWith('/timeline/window')) {
+        const start_date = url.searchParams.get('start_date')!;
+        const end_date_exclusive = url.searchParams.get('end_date_exclusive')!;
+        ranges.push(start_date);
+        return Promise.resolve(
+          Response.json({
+            kind: 'window',
+            start_date,
+            end_date_exclusive,
+            effective_zone_id: 'Europe/Rome',
+            items: [
+              {
+                kind: 'scheduled_activity',
+                activity_ref: '019a45a2-7180-7000-8000-000000000099',
+                schedule_ref: objectiveItem.schedule_ref,
+                placement_material_state_ref:
+                  '019a45a2-7180-7000-8000-000000000034',
+                title: objectiveItem.subject_title,
+                temporal_form: 'floating_local',
+                starts_local_at: `${objectiveItem.view_date}T16:00:00`,
+                ends_local_at: `${objectiveItem.view_date}T17:00:00`,
+              },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(
+        Response.json(
+          url.pathname.endsWith('/objective-work')
+            ? [objectiveItem]
+            : { items: [], count: 0 },
+        ),
+      );
+    }),
+  );
+  const opened = vi.fn();
+  window.addEventListener(PAST_WORK_OPEN, opened);
+  try {
+    render(<ContextRail />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Obiettivi' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Apri obiettivi di Studio inglese',
+      }),
+    );
+    await screen.findByText(
+      'Elemento non disponibile. Aggiorna gli Obiettivi.',
+    );
+    expect(ranges).toEqual([
+      objectiveItem.view_date,
+      Temporal.PlainDate.from(objectiveItem.view_date)
+        .subtract({ days: 60 })
+        .toString(),
+    ]);
+    expect(opened).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener(PAST_WORK_OPEN, opened);
+  }
 });
 
 it('removes a past card when its accepted placement moves into the future', async () => {

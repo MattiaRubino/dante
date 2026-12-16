@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { ActivityCardReadsContext } from './activity-card-reads';
 
 import { createWebFetch } from '../../platform/api/web-fetch';
 import { subscribeTemporalPlanningInvalidation } from './timeline-invalidation';
@@ -174,6 +175,7 @@ function PlannedSessionCardContent({
   const { bySchedule } = sessionList;
   const [revision, setRevision] = useState(0);
   const [sessionRevision, setSessionRevision] = useState(0);
+  const reads = useContext(ActivityCardReadsContext);
 
   useEffect(() => {
     const onChange = (event: Event) => {
@@ -194,20 +196,25 @@ function PlannedSessionCardContent({
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    const webFetch = createWebFetch(globalThis.fetch);
-    void webFetch(
-      `/api/v1/temporal/activities/${encodeURIComponent(activityRef)}/children`,
-      { signal: controller.signal },
-    )
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Activity detail rejected (${response.status}).`);
-        }
-        return parsePlannedSessions(await response.json(), activityRef);
-      })
+    void reads
+      .structure(
+        activityRef,
+        `${revision}:${sessionRevision}`,
+        controller.signal,
+        async (signal) => {
+          const response = await createWebFetch(globalThis.fetch)(
+            `/api/v1/temporal/activities/${encodeURIComponent(activityRef)}/children`,
+            { signal },
+          );
+          if (!response.ok) {
+            throw new Error(`Activity detail rejected (${response.status}).`);
+          }
+          return response.json() as Promise<unknown>;
+        },
+      )
       .then((result) => {
         if (!cancelled) {
-          setStructure(result);
+          setStructure(parsePlannedSessions(result, activityRef));
         }
       })
       .catch(() => {
@@ -218,7 +225,7 @@ function PlannedSessionCardContent({
       cancelled = true;
       controller.abort();
     };
-  }, [activityRef, visible, revision, sessionRevision]);
+  }, [activityRef, visible, revision, sessionRevision, reads]);
 
   if (!visible) return null;
   const inspectorLeading = renderInspectorLeading?.(structure?.intervals ?? []);

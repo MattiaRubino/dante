@@ -802,24 +802,28 @@ function OpenEventDetailDialog({
       active = false;
     };
   }, [activityRef, openActivityEdit, initialActivityEditScope]);
+  const hasActivityActions = Boolean(onActivitySaved && onActivityDeleted);
+  const showActivityProfile = useCallback((profile: ActivityProfile) => {
+    setActivityDetails({
+      ref: profile.activityRef,
+      description: profile.description,
+      location: profile.location,
+    });
+  }, []);
   useEffect(() => {
-    if (!activityRef) return;
+    // The toolbar already reads this profile. Read-only Inspectors have no toolbar.
+    if (!activityRef || hasActivityActions) return;
     let active = true;
     void createRemoteActivityInspector()
       .get(activityRef)
       .then((profile) => {
-        if (active)
-          setActivityDetails({
-            ref: activityRef,
-            description: profile.description,
-            location: profile.location,
-          });
+        if (active) showActivityProfile(profile);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [activityRef]);
+  }, [activityRef, hasActivityActions, showActivityProfile]);
   const currentEditingProfile =
     editingProfile?.activityRef === sessionSubject?.ref ? editingProfile : null;
 
@@ -1116,6 +1120,7 @@ function OpenEventDetailDialog({
             onActivitySaved &&
             onActivityDeleted ? (
               <ActivityInspectorActions
+                onProfileLoaded={showActivityProfile}
                 toolbarTarget={toolbarTarget}
                 onVaultReviewChange={setVaultReviewActive}
                 activityRef={sessionSubject.ref}
