@@ -1,6 +1,7 @@
 ## Resume here — B15.3.3 results for review, 2026-12-16
 
-**Review [the measured read change and remaining risks](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+**Review [Activity series deletion](timeline-temporal-operational-map.md#b1533-activity-series-deletion)
+and [the measured read change](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
 with the owner before closing B15.3.** Two clean repeats at
 `4df4af835` reduced median Home readiness to 225 and 228 ms from
 1045 ms at `1e3fb75ce`. Later test synchronization at `722427801`
@@ -20,12 +21,11 @@ The benchmark and regression suites have distinct evidence boundaries.
    Preserve the [frontend changes](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement),
    real delayed-read checks, accepted Start token, 390 px controls and
    same-mounted A → B → A coverage. Avoid cross-owner or cross-tab reuse.
-3. For A16, decide whether to prototype transaction-local reuse of
-   dependency metadata during whole-series deletion. With 100 instances,
-   100 lifecycle traversals took 5735 of 6182 ms. Disabling JIT did
-   not help the total. Preserve the canonical subtree guard, permissions,
-   serialization, freshness and rollback. Compare identical graphs on
-   isolated data before any forward migration. No write-path change yet.
+3. Keep candidate `20261216_197` at `4cb74dbeb` for A16. Browser
+   Activity series DELETE took 2241 ms versus 12625 ms. Preserve
+   the serializable owner and freshness checks and single traversal
+   only for independent unrecorded roots. Real attempts and decomposition
+   retain ordered tree deletion and its cost. See the [database record](../database/timeline-temporal-operational.md).
 4. Review slower Edit and Create tails and Pause/Resume observations.
    Retain missing samples and the varying numbers of checkpoints and
    deleted rows. The [six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)

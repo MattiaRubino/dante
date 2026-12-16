@@ -408,9 +408,11 @@ B15.4. Keep performance findings separate from deferred design preferences.
 
 **2026-12-16.** The [comparison and deletion profile](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
 support bypassing JIT only in the four measured read transactions.
-Two repeats improved Home, rail lookup and confirmed movement. Keep
-the current lifecycle writer pending separate review of its per-root
-cost. Dense reads, Edit and Create tails, the remaining load matrix
+Two repeats improved Home, rail lookup and confirmed movement. The
+[separate write comparison](timeline-temporal-operational-map.md#b1533-activity-series-deletion)
+supports one lifecycle traversal for independent, unrecorded Activity
+series at revision 197. Retain the original path for complex series.
+Dense reads, Edit and Create tails, the remaining load matrix
 and failure recovery are explicit limits. Review these with the owner
 before closing the performance sequence.
 

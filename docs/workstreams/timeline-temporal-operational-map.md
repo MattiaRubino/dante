@@ -1,3 +1,129 @@
+## B15.3.3 Activity series deletion
+
+**2026-12-16, A16 / F04. Keep the bounded change for review.** On
+`feature/timeline-temporal-operational` the whole Activity series DELETE
+fell from 12625 to 2241 ms in Chromium. This measures the request,
+excluding preview and subsequent reload. Review residual risks with
+the owner before closing B15.3.
+
+[Revision 197](../../apps/backend/migrations/versions/20261216_197_activity_series_deletion.py)
+amortizes FK discovery, address promotion, temporary tables and deletion
+ordering across independent leaf Activities in the same transaction.
+There is no persistent metadata cache. Existing ownership, source lock,
+freshness check, serializable retry and Routine removal still surround
+the operation. Root selection includes creation receipts and bindings.
+A single execution subject or decomposition edge keeps the entire series
+on ordered tree deletion, including depth and shared-child checks. Keep
+that cost for complex cases. No UX, contract, new privilege or Event change.
+If equivalence fails, restore the previous function bodies by forward
+migration. Never edit an applied revision.
+
+### Identical populated graphs
+
+Disposable PostgreSQL 18.6, one owner per size, no competing writer.
+First prototype at 196 with temporary function replacements in a scratch DB
+only, 10 and 100 roots. Compare counts and retained row digests after
+each rolled-back deletion. At 100, 5968 → 462 ms with 2921 rows removed.
+Then run the actual upgrade at `4cb74dbeb` on separate fresh databases.
+Use the [daily Rome fixture](../../apps/backend/tests/integration/temporal/test_temporal_hard_deletion.py)
+from 6 October 2026, 45 minutes and one untimed planned part. Checkpoint
+50 dates at a time. Preview once. Run the runtime command at serializable
+isolation, count calls with transaction-local statistics, read the remaining
+rows, roll back and verify the same preview. Upgrade from 196 to 197
+and repeat on the same IDs. Final column times a separate committing API
+call with independent Occurrence readback.
+
+| Activities | DELETE ms 196 → 197 | Lifecycle calls | Lifecycle ms | Fingerprint ms | Rows removed both | Committed ms 197 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 6077 → 473 | 100 → 1 | 5648 → 170 | 271 → 258 | 2921 | 502 |
+| 200 | 12119 → 851 | 200 → 1 | 11331 → 280 | 516 → 522 | 5823 | 862 |
+
+All 249 application tables matched per size by count and sorted row
+digests, excluding Alembic bookkeeping. One pair per size, 196 first.
+The impact check now accounts for much of the remaining cost. Preserve it.
+The permanent upgrade regression also compares full rows across three
+series, two owners, the Rome clock change, Objective, Reality policy
+and an optional independent child. It checks refusal after a stale
+preview, foreign access, replay, checkpoint and persistence. The open
+Session case confirms both scopes, including confirmation on another sibling.
+
+### Browser comparison on clean commits
+
+Run `python3 tooling/testing/run_timeline_baseline.py` in WSL with Docker,
+PostgreSQL 18.6, Chromium production build, one worker, Europe/Rome,
+1280×720. Both measured runs **PASS 6/6**, clean unchanged Git fingerprints.
+Local reports under `temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`.
+
+| Run | Commit / tree | Report id / SHA-256 |
+| --- | --- | --- |
+| Control | `bc3af0b3e32e4ecb650b043841da2a95128784c2` / `a29347ee67c5f0dea6a34eb7e24329697435ce7e` | `5wp2uut2` / `731657acf8fb6021d3049b176d72dca29190d45175381dbaf354af59d6135a51` |
+| Candidate | `4cb74dbebe0819810ed215630bab4b546245bfe0` / `389ac284f2cdf127880b60e85f6abe6630775e0e` | `8z1xg4sh` / `4cdfa6a71df4166fa39e6a0e8177d3633bc8dc1ad22c96bb118bf7681cd23d9a` |
+
+Earlier control `5nypa3qq` **FAIL** on OBJ-12. Studio seconds stayed
+empty instead of 34. A clean rerun on unchanged code succeeded. Keep
+that intermittent failure visible. No assertion, timeout or retry changed.
+
+| Home ready DOM, measured / visits | Control median / p95 ms | Candidate median / p95 ms |
+| --- | ---: | ---: |
+| Move 3/3 | 179 / 493 | 199 / 504 |
+| OBJ-08 3/3 | 194 / 231 | 194 / 221 |
+| OBJ-12 2/2 | 216 / 253 | 200 / 220 |
+| 100 parts 15/15 | 207 / 275 | 217 / 292 |
+| P2-A01 30/30 | 281 / 874 | 264 / 937 |
+| P2-E01 30/32 | 265 / 853 | 228 / 793 |
+| Combined 83/85 | 234 / 853 | 224 / 793 |
+
+| Other observations, ms | Control | Candidate |
+| --- | ---: | ---: |
+| First (6) / subsequent (77) ready medians | 253 / 232 | 238 / 223 |
+| Day header (4), direct (17) and rail (3) Inspector medians | 25 / 24 / 43 | 28 / 24 / 37 |
+| Create close (17) median / p95 | 104 / 461 | 106 / 419 |
+| Activity Edit (5) median / max | 389 / 896 | 352 / 1002 |
+| Event Edit (5) median / max | 184 / 213 | 154 / 202 |
+| Move, Start, Pause, Resume (1 each) | 311 / 67 / 96 / 116 | 373 / 61 / 106 / 102 |
+| Objective confirmation DOM (6) median | 96 | 114 |
+| Series acceptance HTTP (6) median / p95 | 762 / 825 | 776 / 840 |
+| Activity instance / series DELETE HTTP (1 each) | 164 / 12625 | 132 / 2241 |
+| Event instance / series DELETE HTTP (1 each) | 59 / 225 | 57 / 213 |
+
+The journeys check visible content and reload separately from header
+timing. Both miss two Event Home samples. Activity Edit maximum, Move,
+Pause and Objective observations increased. Single observations cannot
+establish a trend. Checkpoint/window attempts varied from 179/215 to
+174/211. Server series duration and rows from `local-console.log`
+were 12616 ms / 8695 rows then 2233 ms / 8691 rows for Activity,
+215 ms / 2824 rows then 205 ms / 2666 rows for Event. Use the fixed
+graphs above for equivalence. No general load or lock-wait claim.
+
+### Focused acceptance on 4cb74dbeb
+
+- **PASS** naming (550), registry integrity (552/552), Ruff check and
+  format check on nine changed Python files. `uv run --locked mypy src tests tooling migrations/versions/20261216_197_activity_series_deletion.py`
+  passed on 525 files in `apps/backend`. An earlier path-only invocation
+  missed the source package and reported untyped imports.
+- **PASS** disposable refusal probes at both 196 and 197. Introduce a
+  synthetic pair of cyclic child tables referencing the last sorted Activity
+  in an otherwise independent series of three. Separately detach a child
+  of that last Activity and attach it elsewhere, retaining the old relation.
+  SQLSTATE 23514, respectively `activity_lifecycle_unsupported_cycle`
+  and `activity_lifecycle_external_child`, HTTP handler 409 both times.
+  Identical full table digests and preview after rollback, including
+  earlier siblings. Local scripts under `temp/series_197_{confirm,guards}.py`.
+- **PASS 81/81** in 215.61 s, real PostgreSQL. From `apps/backend`
+  run `uv run --locked pytest --no-cov -q --tb=short` with the seven
+  changed migration and catalog modules and the four Temporal modules
+  `test_temporal_hard_deletion.py`, `test_activity_inspector.py`,
+  `test_activity_replan.py`, `test_activity_child_relation_and_schedule_containment.py`.
+- **PASS 8/8** authenticated Playwright, one worker, zero retries,
+  `--config playwright.auth.config.ts`, output `temp/series-deletion-197`.
+  Recorded recurrence and live neighbor on Chromium, Firefox and WebKit.
+  Chromium also covered cancelling then confirming hard deletion,
+  V2-OBJ-18/19 and both recurring instance-only Edit and delete journeys.
+- **NOT_RUN** full 27-group qualification on one candidate (B15.5),
+  production upgrade, long-duration and large mixed calendars. Retain the
+  [previous read limits](#b1533-postgresql-read-comparison) and operational
+  follow-up in B15.4. No protected-main integration.
+
 ## B15.3.3 PostgreSQL read comparison
 
 2026-12-16 on `feature/timeline-temporal-operational`. Keep the

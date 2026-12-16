@@ -4,13 +4,14 @@
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
-**2026-12-16. B15.3.3 measured the backend reads. Review the
-[results and remaining risks](workstreams/timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+**2026-12-16. Review the B15.3.3 [read results](workstreams/timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+and [Activity series deletion](workstreams/timeline-temporal-operational-map.md#b1533-activity-series-deletion)
 before closing B15.3.** Median Home readiness fell from 1045 ms to
 225 and 228 ms in two runs. Entry from Objectives fell from 656 ms to
 about 41 ms. Keep the existing transaction and ownership boundaries.
-Whole Activity series deletion still takes about 13 s. Decide separately
-whether to prototype a change to the per-Activity graph traversal.
+The whole Activity series DELETE took 2.24 s versus 12.63 s in the
+matched browser journeys. Only independent unrecorded leaves share
+one traversal. Series with real Sessions or decomposition keep the original path.
 Preserve the [frontend evidence](workstreams/timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
 and the [Start and ordering checks](workstreams/timeline-temporal-operational-map.md#home-regression-evidence).
 [Project status](PROJECT-STATUS.md)
@@ -58,7 +59,7 @@ documentation and cleanup are part of each package.
    six journeys were repeated and a separate two-owner burst checked
    connection pressure. Keep the read change. Review the tails of Edit,
    Create and Session actions, dense calendars, varying checkpoint counts
-   and the cost of deleting one lifecycle graph per generated Activity.
+   and the remaining per-root cost for complex series.
 
 Use the [execution plan](workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan)
 for workloads, proposed budgets, test owners and completion criteria.

@@ -4,7 +4,8 @@
 B15.2, B15.3.1 and B15.3.2 closed in bounded scope.
 [B15.3.3](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance) has results for review.**
 The [PostgreSQL comparison](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
-records the read change, pool experiment and remaining write costs.
+records the read change and pool experiment. The [A16 follow-up](timeline-temporal-operational-map.md#b1533-activity-series-deletion)
+compares the new series writer on matching data.
 See the [frontend comparison](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
 for the later A03/A04/A11/A12 changes. The initial findings below
 describe the reviewed revision.
@@ -753,7 +754,7 @@ current plan for interventions and verification.
 | A13 | CLOSED | Orphan retired; 2cb793fb6 focused PASS. |
 | A14 | RETAIN AUTHORITY | B15.4 server/Auth/ACL/CSRF audit. |
 | A15 | OPEN HIGH-PRIORITY RISK | B15.4 mounted owner-change reproduction and appropriate shared lifecycle. |
-| A16 | READ CHANGE VERIFIED / WRITE COST OPEN | Scoped JIT change, plans, concurrency and pool recovery measured. Review per-root lifecycle traversal, dense date filtering and lock attribution before changing writes. |
+| A16 | READ AND BOUNDED WRITE CHANGES VERIFIED | Scoped JIT change, pool recovery and independent Activity series traversal measured. Retain ordered deletion for real attempts and subtrees. Complex series cost, dense filtering and lock attribution remain open. |
 | A17 | STATIC RECONCILED / PROOF OPEN | B15.5 migration/live Dictionary/catalog/upgrade proof. |
 | A18 | RETAIN / PROOF OPEN | B15.5 generated drift and operation inventory. |
 | A19 | CLOSED IN REVIEWED CURRENT SCOPE | Historical evidence retained; pre-main compaction separately under lifecycle policy. |
