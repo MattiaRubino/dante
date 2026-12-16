@@ -19,7 +19,7 @@ test.describe('Timeline — unnamed rows persist through real Create and Edit', 
     browser,
   }, info) => {
     test.setTimeout(120_000);
-    const user = await signedInPage(browser, info, 6);
+    const user = await signedInPage(browser, info, 'agenda-names');
     const { page } = user;
     try {
       const date = scenarioDate();
@@ -104,7 +104,7 @@ test.describe('Timeline — unnamed rows persist through real Create and Edit', 
     browser,
   }, info) => {
     test.setTimeout(120_000);
-    const user = await signedInPage(browser, info, 7);
+    const user = await signedInPage(browser, info, 'session-names');
     const { page } = user;
     try {
       const date = scenarioDate(5);

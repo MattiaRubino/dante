@@ -1,42 +1,11 @@
-import {
-  expect,
-  test,
-  type Locator,
-  type Page,
-  type TestInfo,
-} from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { scenarioEmail } from './temporal-user-journey-support';
 
 const password = 'correct horse battery staple';
 const E2E_RESPONSE_TIMEOUT_MS = 10_000;
 const BLUE = '#4285F4';
 const DEFAULT_ORANGE = '#EA5C12';
-
-const projectEmail: Readonly<Record<string, string>> = {
-  chromium: 'synthetic.user+e2e-55@example.com',
-  firefox: 'synthetic.user+e2e-56@example.com',
-};
-
-function requireGoldenProject(testInfo: TestInfo): void {
-  test.skip(
-    testInfo.project.name === 'webkit',
-    'Life Area golden gate requires Chromium and Firefox real-stack proof.',
-  );
-  if (!['chromium', 'firefox'].includes(testInfo.project.name)) {
-    throw new Error(
-      `Unsupported Life Area golden browser project: ${testInfo.project.name}`,
-    );
-  }
-}
-
-function emailFor(testInfo: TestInfo): string {
-  const email = projectEmail[testInfo.project.name];
-  if (!email) {
-    throw new Error(
-      `Unsupported Life Area golden browser project: ${testInfo.project.name}`,
-    );
-  }
-  return email;
-}
 
 async function useItalianLocale(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -267,7 +236,6 @@ test.describe('Temporal Create Life Area golden gate', () => {
   test('one-off Activity/Event preserve create/existing/none Life Area truth and colours across reload', async ({
     browser,
   }, testInfo) => {
-    requireGoldenProject(testInfo);
     const context = await browser.newContext({
       ignoreHTTPSErrors: true,
       timezoneId: 'Europe/Rome',
@@ -276,7 +244,7 @@ test.describe('Temporal Create Life Area golden gate', () => {
     try {
       const page = await context.newPage();
       await useItalianLocale(page);
-      await signIn(page, emailFor(testInfo));
+      await signIn(page, scenarioEmail(testInfo, 'area-single'));
       await openHome(page);
 
       const tag = testInfo.project.name;
@@ -478,7 +446,6 @@ test.describe('Temporal Create Life Area golden gate', () => {
   test('recurring Activity/Event preserve Life Area presence or absence on canonical sources and materialized Timeline items', async ({
     browser,
   }, testInfo) => {
-    requireGoldenProject(testInfo);
     const context = await browser.newContext({
       ignoreHTTPSErrors: true,
       timezoneId: 'Europe/Rome',
@@ -487,7 +454,7 @@ test.describe('Temporal Create Life Area golden gate', () => {
     try {
       const page = await context.newPage();
       await useItalianLocale(page);
-      await signIn(page, emailFor(testInfo));
+      await signIn(page, scenarioEmail(testInfo, 'area-recurring'));
       await openHome(page);
 
       const tag = testInfo.project.name;

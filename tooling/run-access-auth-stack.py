@@ -36,7 +36,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 546-548: lost series response and replay, one per browser.
 # 549-551: continuous Timeline and Day, one per browser.
 # 552-553: one-off Event deletion and rescheduling in WebKit.
-_E2E_ACCOUNT_COUNT = 553
+# 554-565: Life Area and default row names, four isolated users per browser.
+_E2E_ACCOUNT_COUNT = 565
 
 
 def _load_core() -> ModuleType:

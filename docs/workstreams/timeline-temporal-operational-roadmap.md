@@ -589,6 +589,11 @@ calendar in Chromium, Firefox and WebKit. The owner deferred the Firefox
 desktop comparison. [Activity, Schedule and Event journeys](timeline-temporal-operational-map.md#b155-activity-schedule-and-event-journeys)
 cover unplaced Activities, placement changes, Undo, Event date spans and
 confirmed deletion on all three engines.
+[Life Areas and default names](timeline-temporal-operational-map.md#b155-life-areas-and-default-names)
+complete block 4. Use the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+to track the 187 scenarios introduced on this branch across three engines.
+After 37 executions, 524 remain in blocks 5–14. Next run only the seven
+real Draft Vault lifecycle scenarios on all three engines.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the
 current product contract. A failed assertion alone cannot establish one.

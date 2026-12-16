@@ -5,8 +5,9 @@
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
 **2026-12-16. B15.3 and B15.4 closed in bounded scope.
-[B15.5](workstreams/timeline-temporal-operational-map.md#b155-activity-schedule-and-event-journeys)
-remains open at the Activity, Schedule and Event block. The owner deferred
+[B15.5](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+remains open after block 4. The first four blocks cover 37 of 561 real-stack
+Timeline executions. Draft Vault is next. The owner deferred
 the desktop Firefox scrolling check. Run local browser tests one block at a time. Investigate and
 correct confirmed problems in each block before moving on. Grafana deferred.
 The [sixth performance pass](workstreams/timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)

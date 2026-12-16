@@ -19,6 +19,18 @@ const ACCOUNT_BASE: Readonly<Record<string, number>> = {
   firefox: 87,
   webkit: 94,
 };
+const CREATE_ACCOUNT_BASE: Readonly<Record<string, number>> = {
+  chromium: 553,
+  firefox: 557,
+  webkit: 561,
+};
+const CREATE_SLOTS = {
+  'area-single': 1,
+  'area-recurring': 2,
+  'agenda-names': 3,
+  'session-names': 4,
+} as const;
+type JourneySlot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | keyof typeof CREATE_SLOTS;
 const PASSWORD = 'correct horse battery staple';
 const REQUEST_TIMEOUT = 25_000;
 
@@ -53,17 +65,16 @@ export type CreateOptions = Readonly<{
   placementProtected?: boolean;
 }>;
 
-export function scenarioEmail(
-  info: TestInfo,
-  slot: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8,
-): string {
-  const base = ACCOUNT_BASE[info.project.name];
+export function scenarioEmail(info: TestInfo, slot: JourneySlot): string {
+  const bases = typeof slot === 'number' ? ACCOUNT_BASE : CREATE_ACCOUNT_BASE;
+  const base = bases[info.project.name];
   if (base === undefined) {
     throw new Error(
       'No isolated user for browser project ' + info.project.name,
     );
   }
-  return 'synthetic.user+e2e-' + String(base + slot) + '@example.com';
+  const offset = typeof slot === 'number' ? slot : CREATE_SLOTS[slot];
+  return 'synthetic.user+e2e-' + String(base + offset) + '@example.com';
 }
 
 export function scenarioDate(daysAhead = 4): string {
@@ -83,7 +94,7 @@ export function uniqueTitle(label: string): string {
 export async function signedInPage(
   browser: Browser,
   info: TestInfo,
-  slot: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8,
+  slot: JourneySlot,
 ): Promise<Readonly<{ page: Page; close: () => Promise<void> }>> {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,

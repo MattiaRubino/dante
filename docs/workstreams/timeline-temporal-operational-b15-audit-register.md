@@ -9,6 +9,10 @@ opens the browser review. [Timeline controls and visible scrolling](timeline-tem
 tracks fixture isolation, viewport coverage and the deferred Firefox follow-up.
 [Activity, Schedule and Event journeys](timeline-temporal-operational-map.md#b155-activity-schedule-and-event-journeys)
 cover persisted placement, deletion and the Event time zone picker.
+[Life Areas and default names](timeline-temporal-operational-map.md#b155-life-areas-and-default-names)
+passed 12/12 after isolating accounts and enabling both WebKit cases.
+The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+records 37/561 real-stack executions through block 4. Draft Vault is next.
 Resolve findings within each block.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.

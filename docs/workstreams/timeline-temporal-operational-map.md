@@ -1,3 +1,109 @@
+## B15.5 Timeline browser progress
+
+**Scope agreed 2026-12-16.** Count only real-stack E2E introduced on
+this Timeline branch. The verified main ancestor for this inventory is
+`981f6cf9ad985d0b811bc4172c12a7529fbc9b15`. The branch added 14
+authenticated specs. Playwright collected 207 scenarios per engine.
+Exclude the 20 pre-existing Access scenarios per engine, including the
+two renamed files. This leaves 187 scenarios and 561 browser executions.
+Fixture and diagnostic repetitions are recorded separately. Each row
+tracks the ordinary pass of a block, even when later work changes the
+candidate. Full qualification on one revision remains open.
+
+| Block | Real-stack selection | Checked / planned | Status |
+| --- | --- | ---: | --- |
+| 1 | [Session panel](#b155-session-panel-and-first-home), V2-RT-02 Chromium | 1 / 1 | PASS |
+| 2 | [Timeline and Giorno](#b155-timeline-controls-and-visible-scrolling), 33 cards | 3 / 3 | PASS, desktop Firefox deferred |
+| 3 | [Activity, Schedule, Event](#b155-activity-schedule-and-event-journeys) | 21 / 21 | PASS |
+| 4 | [Life Areas, colors and default names](#b155-life-areas-and-default-names) | 12 / 12 | PASS |
+| 5 | Draft Vault real lifecycle | 0 / 21 | NOT_RUN |
+| 6 | All-day regressions, runtime foundation and remaining Home consistency cases | 0 / 48 | NOT_RUN |
+| 7 | Session recording editor | 0 / 60 | NOT_RUN |
+| 8 | Objective recording | 0 / 60 | NOT_RUN |
+| 9 | User lifecycle and stateful runtime excluding V2-RT-02 Chromium | 0 / 32 | NOT_RUN |
+| 10 | Stateful personas V2-P1-A | 0 / 60 | NOT_RUN |
+| 11 | Stateful personas V2-P1-E | 0 / 60 | NOT_RUN |
+| 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
+| 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
+| 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
+| **Total** | **Three engines** | **37 / 561** | **524 remaining** |
+
+Update the row, total, remaining count and evidence link at each block.
+For the next block select only `draft-vault-real-lifecycle.spec.ts`.
+The four panel fixture cases, 34 Timeline interaction cases and earlier
+historical runs do not reduce this count.
+
+
+## B15.5 Life Areas and default names
+
+**2026-12-16. Local block 4 on `feature/timeline-temporal-operational`,
+base `575a127d582605ff66c1401b47b67c1b62d75e44`.** On the original
+candidate Chromium and Firefox each passed four cases. WebKit passed two
+and skipped both Life Area cases. The two area scenarios shared an account
+per engine. The default-name cases used slots also used by lifecycle
+tests. Reserve synthetic users 554–565 in the disposable stack, one for
+each case and engine. Keep existing numeric slots intact. Remove the area
+project restriction. Product behavior, assertions and timeouts are unchanged.
+
+Run from `apps/web` with `pnpm exec playwright test --config playwright.auth.config.ts temporal-create-life-area-golden.spec.ts temporal-default-row-names.spec.ts`
+and select one project at a time with `--project`. Use a fresh local
+authenticated stack with PostgreSQL 18.6 for each engine, one worker
+and the same web build. The two area journeys check new, reused and
+absent areas on one-off and recurring Activities and Events. Check the
+saved references, Timeline labels and colors after reload. The other
+two journeys exercise blank and explicit names on Event Scaletta rows
+and planned Activity Sessions through Create, Edit and reload.
+
+| Engine | Ordinary pass | Elapsed | First recurring Activity card | Priority / full checkpoint |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium | 4/4 | 27.5 s | 575 ms | 196 / 1015 ms |
+| Firefox | 4/4 | 34.3 s | 696 ms | 200 / 1014 ms |
+| WebKit | 4/4 | 42.8 s | 735 ms | 217 / 1007 ms |
+
+No skips, retries or flaky outcomes. The card timer includes the Playwright
+click and the wait for the expected card in the DOM. It does not establish
+viewport visibility or paint time. The three-day checkpoint precedes the
+full 43-day checkpoint. The first card was available while full work
+continued. One sample per engine cannot establish a performance trend.
+
+**Diagnostic repeat, 12/12.** Allow 650 ms before leaving or reloading
+Home and before context teardown in the local observer only. Each engine
+recorded ten Home readiness samples and twelve completed user writes.
+Times in ms use median and nearest-rank p95.
+
+| Engine | Home ready | User write | Completed Temporal GETs | Completed checkpoints | Checkpoint duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 191 / 294 | 41 / 120 | 840 | 41/44 | 29 / 637 |
+| Firefox | 282 / 340 | 33 / 120 | 845 | 41/44 | 26 / 436 |
+| WebKit | 313 / 606 | 42 / 137 | 845 | 41/44 | 28 / 574 |
+
+All 36 user writes returned 200 or 201. All 168 observed Temporal writes
+including checkpoints used HTTPS with a CSRF header. No off-origin HTTP
+requests, page exceptions or 5xx responses were observed. The expected
+provider checks returned 401 before sign-in and missing reminder schedules
+returned 404. These observations cover the exercised paths only.
+
+During rapid recurrence creation each engine had three checkpoint requests
+without observed completion. Two, three and two respectively were explicitly
+cancelled. The rest were still open at teardown. The
+[runtime](../../apps/web/src/features/temporal/timeline-runtime-boundary.tsx)
+aborts superseded reads and checkpoint attempts. A separate Chromium replay
+with 2.5 seconds before subsequent creations, reload and close passed with
+all checkpoints returning 200. No extra waits entered the specs. Browser
+cancellation does not measure work still running on the server.
+
+The ordinary diagnostic repeat also left 6, 9 and 9 GETs without observed
+completion. The spaced replay left five. Completed GETs include test reads,
+reloads and repeated refreshes of areas and assignments. Keep these counts
+for a matched comparison before changing cache invalidation or freshness.
+No failed save or incorrect state after reload was reproduced.
+
+Local evidence in `temp/b155-areas-575a127d5/REPORT.md` includes per-case
+durations, reads, writes, checkpoint counts, closure times and links to the
+Playwright results. Filename and registry integrity checks, architecture,
+targeted Prettier, ESLint, Ruff check and format, and web typecheck passed.
+Container and volume inventories matched the initial state.
+
 ## B15.5 Activity, Schedule and Event journeys
 
 **2026-12-16. Local block 3 on `feature/timeline-temporal-operational`,
