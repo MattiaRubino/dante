@@ -189,8 +189,11 @@ function PlannedSessionCardContent({
 
   useEffect(
     () =>
-      subscribeTemporalPlanningInvalidation(() => setRevision((n) => n + 1)),
-    [],
+      subscribeTemporalPlanningInvalidation(
+        () => setRevision((n) => n + 1),
+        `activity:${activityRef}`,
+      ),
+    [activityRef],
   );
 
   useEffect(() => {

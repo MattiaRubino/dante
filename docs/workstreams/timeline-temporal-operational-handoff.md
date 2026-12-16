@@ -1,4 +1,4 @@
-## Resume here — B15.5 Timeline interactions, 2026-12-16
+## Resume here — B15.5 Activity, Schedule and Event journeys, 2026-12-16
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -7,12 +7,18 @@ The [Session block](timeline-temporal-operational-map.md#b155-session-panel-and-
 changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
-Read [block 2](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling).
-Keep the 34 fixture cases separate from the three authenticated browser
+Read [block 3](timeline-temporal-operational-map.md#b155-activity-schedule-and-event-journeys).
+Keep both Event cases active on all three engines. The local time option
+belongs to the separate time zone dialog. Use dedicated WebKit accounts
+552 and 553. Keep the saved placement and deletion checks after reload.
+
+For [block 2](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling),
+keep the 34 fixture cases separate from the three authenticated browser
 journeys. Older scroll timings could include an offscreen grid. Require
 the visible grid check in both views. Firefox still has long frame
 intervals locally. Check a representative graphics environment before
-proposing a change to the approved Home appearance. Stay in this block.
+proposing a change to the approved Home appearance. The owner deferred
+that desktop check and approved proceeding with the next block.
 
 Read [B15.4 bounded closure and B15.5 candidate](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
 Keep Grafana for later. Work one block at a time. Check real-stack evidence

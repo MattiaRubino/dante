@@ -585,7 +585,10 @@ passed locally. Do not start GitHub Actions or hosted CI.
 Run one browser block at a time, starting with the [Session panel](timeline-temporal-operational-map.md#b155-session-panel-and-first-home).
 The [Timeline interaction block](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling)
 covers controls, hardening, interactions and the authenticated 33-card
-calendar in Chromium, Firefox and WebKit. Keep Firefox frame pacing open.
+calendar in Chromium, Firefox and WebKit. The owner deferred the Firefox
+desktop comparison. [Activity, Schedule and Event journeys](timeline-temporal-operational-map.md#b155-activity-schedule-and-event-journeys)
+cover unplaced Activities, placement changes, Undo, Event date spans and
+confirmed deletion on all three engines.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the
 current product contract. A failed assertion alone cannot establish one.

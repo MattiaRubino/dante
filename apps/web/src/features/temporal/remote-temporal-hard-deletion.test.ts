@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRemoteTemporalHardDeletion } from './remote-temporal-hard-deletion';
 import { createRemoteTemporalTimelineDataSource } from './remote-timeline-read';
 import { holdTemporalOccurrenceInventoryReview } from './temporal-occurrence-inventory-fence';
+import {
+  invalidateTemporalPlanningRead,
+  invalidateTemporalTimelineRead,
+  subscribeTemporalPlanningInvalidation,
+  subscribeTemporalTimelineInvalidation,
+} from './timeline-invalidation';
 
 const ACTIVITY = '0199a222-2222-7222-8222-222222222222';
 const PREVIEW = {
@@ -70,6 +76,41 @@ function testFetch(
 }
 
 describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
+  it.each(['event_once', 'event_series'] as const)(
+    'refreshes peers and limits suppression to the removed one-off Event for %s',
+    async (scope) => {
+      const current = vi.fn();
+      const peer = vi.fn();
+      const unsubscribers = [
+        subscribeTemporalTimelineInvalidation(current, `event:${ACTIVITY}`),
+        subscribeTemporalPlanningInvalidation(current, `event:${ACTIVITY}`),
+        subscribeTemporalTimelineInvalidation(peer, `activity:${ACTIVITY}`),
+        subscribeTemporalTimelineInvalidation(peer, 'event:another'),
+        subscribeTemporalPlanningInvalidation(peer),
+        subscribeTemporalTimelineInvalidation(peer),
+      ];
+      try {
+        const deletion = createRemoteTemporalHardDeletion(
+          testFetch(
+            [],
+            () => Promise.resolve(Response.json(CHECKPOINT)),
+            () => Promise.resolve(Response.json({ ...DELETED, scope })),
+          ),
+        );
+        await deletion.deleteConfirmed({ ...PREVIEW, scope });
+        const first = scope === 'event_once' ? 0 : 2;
+        expect(current).toHaveBeenCalledTimes(first);
+        expect(peer).toHaveBeenCalledTimes(4);
+        invalidateTemporalTimelineRead();
+        invalidateTemporalPlanningRead();
+        expect(current).toHaveBeenCalledTimes(first + 2);
+        expect(peer).toHaveBeenCalledTimes(8);
+      } finally {
+        unsubscribers.forEach((unsubscribe) => unsubscribe());
+      }
+    },
+  );
+
   it('waits for a checkpoint before series deletion', async () => {
     const pending = heldResponse();
     const calls: string[] = [];

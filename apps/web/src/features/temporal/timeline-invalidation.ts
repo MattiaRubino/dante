@@ -1,6 +1,21 @@
 export type TemporalTimelineInvalidationListener = () => void;
 
-const listeners = new Set<TemporalTimelineInvalidationListener>();
+type Listener = (removedKey?: string) => void;
+const listeners = new Set<Listener>();
+
+function subscribe(
+  group: Set<Listener>,
+  listener: () => void,
+  subjectKey?: string,
+) {
+  const notify: Listener = (removedKey) => {
+    if (!removedKey || subjectKey !== removedKey) listener();
+  };
+  group.add(notify);
+  return () => {
+    group.delete(notify);
+  };
+}
 
 /**
  * Frontend read-model invalidation only. This is not a Domain Event, provider
@@ -14,16 +29,14 @@ export function invalidateTemporalTimelineRead(): void {
 
 export function subscribeTemporalTimelineInvalidation(
   listener: TemporalTimelineInvalidationListener,
+  subjectKey?: string,
 ): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return subscribe(listeners, listener, subjectKey);
 }
 
 export type TemporalPlanningInvalidationListener = () => void;
 
-const planningListeners = new Set<TemporalPlanningInvalidationListener>();
+const planningListeners = new Set<Listener>();
 
 export function invalidateTemporalPlanningRead(): void {
   for (const listener of [...planningListeners]) {
@@ -33,9 +46,18 @@ export function invalidateTemporalPlanningRead(): void {
 
 export function subscribeTemporalPlanningInvalidation(
   listener: TemporalPlanningInvalidationListener,
+  subjectKey?: string,
 ): () => void {
-  planningListeners.add(listener);
-  return () => {
-    planningListeners.delete(listener);
-  };
+  return subscribe(planningListeners, listener, subjectKey);
+}
+
+// A confirmed deletion can notify readers before React unmounts the card
+// and Inspector. Skip only that subject for this notification, never cache it.
+export function invalidateDeletedTemporalSubject(
+  kind: 'activity' | 'event',
+  ref: string,
+): void {
+  const key = `${kind}:${ref}`;
+  for (const listener of [...listeners]) listener(key);
+  for (const listener of [...planningListeners]) listener(key);
 }

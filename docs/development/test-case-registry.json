@@ -260,8 +260,6 @@
     "apps/web/e2e/auth/account-authentication-quality.spec.ts",
     "apps/web/e2e/auth/account-authentication.spec.ts",
     "apps/web/e2e/auth/activity-create-read.spec.ts",
-    "apps/web/e2e/auth/event-create-read.spec.ts",
-    "apps/web/e2e/auth/schedule-placement-forms.spec.ts",
     "apps/web/e2e/auth/temporal-create-life-area-golden.spec.ts",
     "apps/web/e2e/auth/temporal-default-row-names.spec.ts",
     "apps/web/e2e/auth/temporal-runtime-foundation.spec.ts",
@@ -2961,22 +2959,21 @@
     {
       "path": "apps/web/e2e/auth/event-create-read.spec.ts",
       "suite": "browser-real-stack",
-      "contract_id": "P-AUTH",
-      "candidate_behavior": "event create read",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "contract_id": "T04",
+      "candidate_behavior": "Event creation, rescheduling, date spans and confirmed one-off deletion",
+      "purpose": "In Chromium, Firefox and WebKit, choose local time in the time zone dialog, create an Event, move its card by keyboard and verify persisted identities and date spans. Cancel deletion before confirming it in a separate journey.",
+      "invariant": "Local time persists as floating local. Moving the card changes the placement revision while preserving the Event and Schedule. Inclusive end dates map to exclusive boundaries. Cancel keeps the card. Confirm sends the one-off scope and fingerprint. No browser GET targets the deleted Event after confirmation and the card stays absent after reload.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/web/e2e/auth/schedule-placement-forms.spec.ts",
       "suite": "browser-real-stack",
-      "contract_id": "P-AUTH",
-      "candidate_behavior": "schedule placement forms",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Optional Timeline profiling checks the moved card before reload, retains the persistence assertions and revisits a neighboring day twice. Needs contract/assertion review, rejection cases, and executable evidence. Filename alone is not proof."
+      "contract_id": "T03",
+      "candidate_behavior": "Single Activity deletion and persisted Schedule transitions",
+      "purpose": "Exercise cancel and confirm with a Session fingerprint, keyboard replan, changes across placement forms, unschedule and Undo against authenticated PostgreSQL. Recheck the date lane, coarse period and named zone on reload.",
+      "invariant": "Cancel preserves the profile. After confirmed deletion no browser GET targets the removed Activity, its Schedule is absent and an independent profile lookup returns 404. Schedule changes preserve identity and advance revisions, including after Undo.",
+      "status": "QUALIFIED",
+      "audit_note": "The optional profiling path revisits a neighboring day twice. Ordinary runs verify card movement and persistence without profiling."
     },
     {
       "path": "apps/web/e2e/auth/temporal-create-life-area-golden.spec.ts",
@@ -4634,7 +4631,7 @@
       "purpose": "Exercise concurrent Timeline checkpoint and confirmed recurring hard deletion, including a preview held across human confirmation and rejected DELETE cleanup.",
       "invariant": "Deletion and checkpoint do not overtake one another; HTTP 409 is propagated and releases queued checkpoint work without a false acceptance.",
       "status": "QUALIFIED",
-      "audit_note": "Reviewed assertions and rejection path; focused Vitest 4/4 passed locally on the current candidate. Real PostgreSQL acceptance remains separate."
+      "audit_note": "Also checks that one-off Event removal skips only matching readers for that notification. Unrelated readers, later reads and series notifications remain active. Real PostgreSQL acceptance remains separate."
     },
     {
       "path": "apps/web/src/features/temporal/temporal-occurrence-inventory-fence.test.ts",

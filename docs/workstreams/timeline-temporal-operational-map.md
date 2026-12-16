@@ -1,3 +1,134 @@
+## B15.5 Activity, Schedule and Event journeys
+
+**2026-12-16. Local block 3 on `feature/timeline-temporal-operational`,
+base `b30cb614453dee3bd62e6eedd1abb1a766d7fb7e`.** The owner deferred
+desktop Firefox scrolling from [block 2](#b155-timeline-controls-and-visible-scrolling).
+A brief headless probe found no open graphics device among the seven
+observed Firefox processes. It cannot establish desktop behavior.
+No change to the approved appearance or graphics settings.
+
+### Selection and corrections
+
+| Real-stack family | Scenarios per engine | Coverage |
+| --- | ---: | --- |
+| [Activity](../../apps/web/e2e/auth/activity-create-read.spec.ts) | 1 | Unplaced Activity persisted via authenticated API, isolated from cards and Draft Vault |
+| [Schedule](../../apps/web/e2e/auth/schedule-placement-forms.spec.ts) | 4 | Cancel and confirm deletion, keyboard replan, establishment, revision, unschedule and Undo, date span, coarse and named zone forms |
+| [Event](../../apps/web/e2e/auth/event-create-read.spec.ts) | 2 | Cancel and confirm deletion, local time, keyboard move, date-only and multi-day events, reload |
+
+The original run had 15 passes, four failures and two declared WebKit
+skips. Both Event tests waited for an obsolete button in the composer
+in Chromium and Firefox. The current [time zone control](../../apps/web/src/features/temporal-create/ui/temporal-time-zone-control.tsx)
+opens a separate dialog. Select its local time option and confirm. Check
+the accepted floating placement in both journeys. All 19 enabled cases
+then passed. Replaced the two skips with the same scenarios and assertions
+on WebKit using [dedicated synthetic accounts](../../tooling/run-access-auth-stack.py)
+552 and 553. All 21 passed before the stronger deletion checks.
+
+**Confirmed application defect.** A diagnostic found a 404 for the
+Activity reality policy after a successful DELETE. Allowing reads to
+finish before navigating reproduced five 404s on both Chromium and WebKit.
+The new [browser guard](../../apps/web/e2e/helpers/deleted-subject-reads.ts)
+failed on Chromium with four Event and six Activity GETs targeting
+confirmed deletions. Independent API verification of the absent profile
+still requires 404. The first correction fixed Event and left four
+Activity reads. The second eliminated those reads too.
+
+- For the one-off commands only, [notify readers](../../apps/web/src/features/temporal/timeline-invalidation.ts)
+  after acceptance, excluding the exact deleted subject from just that
+  notification. Other subjects and global reads, including the Session
+  panel, still refresh. Keep occurrence and series invalidation unchanged.
+  [Unit checks](../../apps/web/src/features/temporal/remote-temporal-hard-deletion.test.ts)
+  cover same identifier across types, peer refresh, later reads and series.
+- A stale authoritative window could also remount an Activity when
+  organization data refreshed. [Timeline](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx)
+  uses the existing local removal filter for a confirmed single Activity,
+  including the date lane. The callback never supplies a removed native
+  identity for an instance-only command. No persistence, authorization,
+  deletion scope, confirmation flow or API change.
+
+An extra rapid-navigation run on WebKit then exposed a race in the
+Event test. The app reloads Home on its own after confirmed deletion.
+Starting a second navigation from the test could interrupt the first.
+Observe the main frame before confirming, wait for the app's reload
+and check the new window response, selected date and absence of the
+Schedule and card. No added sleep or retry in the tracked tests.
+
+### Block 3 execution evidence
+
+Ubuntu 24.04 WSL, Node 24, pnpm 11.22, Playwright 1.62.1. From
+`apps/web` run
+`pnpm exec playwright test --config playwright.auth.config.ts activity-create-read.spec.ts schedule-placement-forms.spec.ts event-create-read.spec.ts --project=chromium --reporter line,json`.
+Repeat with firefox and webkit separately. Production web build on
+loopback HTTPS port 43687, isolated API and disposable PostgreSQL 18.6
+per engine, one worker, zero retries. Rebuild after product changes.
+The final ordinary pass had seven passes on each engine, zero skips
+and zero failures. Suite times including setup were 26.2 s Chromium,
+36.0 s Firefox and 32.6 s WebKit.
+
+The separate diagnostic uses the same scenarios without tracing and
+allows 650 ms before leaving or reloading Home and closing the context.
+This lets pending requests finish. These intervals are excluded from
+the per-request timings. Home measures navigation to the first animation
+callback with Timeline DOM ready. Mutations count browser Temporal writes
+apart from occurrence checkpoints. Independent API probes are excluded.
+Values in ms are local samples, including cold visits and reloads.
+
+| Engine | Home median / p95 (23 visits) | GET p95 | Mutation median / p95 (20) | Checkpoint p95 (60) |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium | 160.8 / 207.7 | 70.0 | 24.5 / 81.2 | 33.0 |
+| Firefox | 259 / 305 | 61.0 | 21.7 / 84.1 | 29.3 |
+| WebKit | 284 / 609 | 65.5 | 26.4 / 102.3 | 41.3 |
+
+All 21 diagnostic cases passed. In WebKit, first Home per context took
+587–727 ms versus 262–401 ms on later visits. Keep this cold-start
+observation for comparison on the same host. Chromium recorded eight
+long tasks before readiness and none starting after readiness. Event
+Timing p95 was 64 / 112 / 112 ms respectively (16 ms capture threshold).
+This is synthetic input timing, separate from field INP.
+
+No new GET for a deleted subject, failed Temporal HTTP status, page
+exception or off-origin browser request was observed in this repeat.
+All 60 mutations and 180 checkpoint requests used HTTPS with the CSRF
+header present and completed successfully. Browser cancellations involved
+only GETs (6 / 30 / 14), with five further Chromium GETs lacking a
+completion or cancellation observation. The explicit test API probe
+for a removed Activity still returned the required 404. Original Docker
+container and volume inventories matched after cleanup.
+
+WebKit also passed all seven tests in the rapid-navigation repeat.
+Two same-origin Session panel fetch errors were reported by WebKit
+3 and 11 ms after reload began. Four checkpoint requests lacked a
+completion observation. All 20 non-checkpoint mutations completed.
+Keep these teardown observations separate from the settled sample.
+Do not suppress browser errors, weaken access controls or replay writes
+on the strength of a navigation cancellation.
+
+The six organization resources still refresh with the window. Keep
+the existing checkpoint and color freshness contract. Repeated reads
+across navigation and mutations alone do not prove duplicate delivery.
+The initial 401 responses are from the sign-in page's provider enrollment
+and link checks. Both codes match [provider continuation handling](../../apps/web/src/features/access/application/auth-provider.ts).
+This block provides no general security, device or whole-suite clearance.
+
+Local evidence under `temp/b155-placement-b30cb6144/` includes the
+original failures (`official/`), picker correction (`fixed/`), expanded
+coverage (`complete/`), initial diagnostics (`diagnostic/`, `settled/`),
+deletion regression (`red/`, `green/`, `green2/`), navigation race
+(`fast_final/`), corrected ordinary and instrumented runs (`verified/`,
+`rapid/`, `settle_verified/`), `verified.sha256` and `REPORT.md`.
+The aggregate application and test revisions differ from earlier blocks.
+Run full qualification on one revision before integration.
+
+Focused verification passed locally. From `apps/web` run
+`pnpm exec vitest run src/features/temporal src/features/home/ui/timeline --maxWorkers=4`
+(1,183 tests in 140 files), `pnpm typecheck`, ESLint and Prettier
+on changed TypeScript files. Repository checks covered architecture
+(1,392 modules), 550 filenames, 552 registry entries, diff whitespace
+and changed links. Ruff and Ruff format used the backend pyproject
+for the local stack runner. An initial invocation from the repository
+root without that config reported a different import grouping.
+No imports changed in the runner. No GitHub Actions or hosted checks.
+
 ## B15.5 Timeline controls and visible scrolling
 
 **2026-12-16. Block 2 on `feature/timeline-temporal-operational`,

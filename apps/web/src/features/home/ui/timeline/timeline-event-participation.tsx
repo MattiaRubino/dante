@@ -41,7 +41,7 @@ export function TimelineEventParticipation({
     });
   }, [eventRef, occurrenceRef]);
   const snapshot = useTimelineSnapshot(
-    `${eventRef}:${occurrenceRef ?? ''}`,
+    occurrenceRef ? `${eventRef}:${occurrenceRef}` : `event:${eventRef}`,
     load,
   );
   const participants = snapshot?.value ?? [];

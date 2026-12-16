@@ -4,6 +4,7 @@ import {
   type TemporalOccurrenceInventoryReviewLease,
 } from './temporal-occurrence-inventory-fence';
 import {
+  invalidateDeletedTemporalSubject,
   invalidateTemporalPlanningRead,
   invalidateTemporalTimelineRead,
 } from './timeline-invalidation';
@@ -143,8 +144,12 @@ export function createRemoteTemporalHardDeletion(
             'Conferma eliminazione non coerente con la selezione.',
           );
         }
-        invalidateTemporalTimelineRead();
-        invalidateTemporalPlanningRead();
+        if (preview.scope === 'event_once') {
+          invalidateDeletedTemporalSubject('event', preview.requestedRef);
+        } else {
+          invalidateTemporalTimelineRead();
+          invalidateTemporalPlanningRead();
+        }
       };
       return lease
         ? lease.run(operation)

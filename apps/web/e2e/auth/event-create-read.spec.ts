@@ -10,6 +10,7 @@ import {
 } from '@playwright/test';
 
 import { setTimedDuration } from '../helpers/create-time';
+import { trackDeletedSubjectReads } from '../helpers/deleted-subject-reads';
 
 const password = 'correct horse battery staple';
 const E2E_RESPONSE_TIMEOUT_MS = 10_000;
@@ -17,6 +18,7 @@ const E2E_RESPONSE_TIMEOUT_MS = 10_000;
 const projectEmailOffset: Readonly<Record<string, number>> = {
   chromium: 76,
   firefox: 78,
+  webkit: 551,
 };
 
 function emailFor(testInfo: TestInfo, slot: 1 | 2): string {
@@ -27,18 +29,6 @@ function emailFor(testInfo: TestInfo, slot: 1 | 2): string {
     );
   }
   return `synthetic.user+e2e-${offset + slot}@example.com`;
-}
-
-function requireClosureProject(testInfo: TestInfo): void {
-  test.skip(
-    testInfo.project.name === 'webkit',
-    'B03-E closure requires Chromium and Firefox real-stack proof.',
-  );
-  if (!['chromium', 'firefox'].includes(testInfo.project.name)) {
-    throw new Error(
-      `Unsupported B03-E browser project: ${testInfo.project.name}`,
-    );
-  }
 }
 
 async function useItalianLocale(page: Page): Promise<void> {
@@ -227,7 +217,13 @@ async function chooseDate(
 
 async function chooseFloatingLocalTime(dialog: Locator) {
   await dialog.getByRole('button', { name: /^Fuso orario:/ }).click();
-  await dialog.getByRole('button', { name: 'Ora locale', exact: true }).click();
+  const zone = dialog
+    .page()
+    .getByRole('dialog', { name: 'Imposta fuso orario' });
+  await zone.getByRole('button', { name: /GMT/ }).click();
+  await zone.getByRole('option', { name: /Ora locale/ }).click();
+  await zone.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(zone).toHaveCount(0);
   await dialog.getByRole('textbox', { name: 'Inizio: ore' }).fill('10');
   await dialog.getByRole('textbox', { name: 'Inizio: minuti' }).fill('00');
   await setTimedDuration(dialog, 30);
@@ -241,7 +237,6 @@ test.describe('Timeline B03-E real-stack Event closure', () => {
   test('one-off Event deletion removes its source and Schedule only after confirmation', async ({
     browser,
   }, testInfo) => {
-    requireClosureProject(testInfo);
     const context = await browser.newContext({
       ignoreHTTPSErrors: true,
       timezoneId: 'Europe/Rome',
@@ -264,6 +259,7 @@ test.describe('Timeline B03-E real-stack Event closure', () => {
         },
       );
       const eventRef = uuidField(created, 'event_ref');
+      expect(created.temporal_form).toBe('floating_local');
       const scheduleRef = uuidField(created, 'schedule_ref');
       const card = page.locator(`[data-timeline-event="${scheduleRef}"]`);
       await expect(card).toHaveCount(1);
@@ -287,6 +283,7 @@ test.describe('Timeline B03-E real-stack Event closure', () => {
       await expect(card).toHaveCount(1);
 
       await inspector.getByRole('button', { name: 'Elimina Event' }).click();
+      const afterDelete = trackDeletedSubjectReads(page, 'events', eventRef);
       const deletedResponse = page.waitForResponse(
         (response) =>
           response
@@ -295,25 +292,30 @@ test.describe('Timeline B03-E real-stack Event closure', () => {
           response.request().method() === 'DELETE',
         { timeout: E2E_RESPONSE_TIMEOUT_MS },
       );
-      await deleteDialog
-        .getByRole('button', { name: 'Elimina definitivamente' })
-        .click();
-      const deleted = await deletedResponse;
+      // The confirmed Event command reloads Home itself. Start observing
+      // before the click and read the window from the new document only.
+      const persistedRead = page
+        .waitForEvent('framenavigated', {
+          predicate: (frame) => frame === page.mainFrame(),
+          timeout: 15_000,
+        })
+        .then(() => waitForTimelineRead(page));
+      const [deleted, persisted] = await Promise.all([
+        deletedResponse,
+        persistedRead,
+        deleteDialog
+          .getByRole('button', { name: 'Elimina definitivamente' })
+          .click(),
+      ]);
       expect(deleted.status()).toBe(200);
       expect(deleted.request().postDataJSON()).toMatchObject({
         scope: 'event_once',
         expected_fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
       });
       await expect(inspector).toHaveCount(0);
-      // Firefox may abort a reload immediately after the destructive
-      // Inspector transition (NS_ERROR_FAILURE). A committed navigation
-      // plus the canonical HTTP read still proves reload persistence.
-      const persistedRead = waitForTimelineRead(page);
-      await page.goto(`/home?date=${day}`, {
-        waitUntil: 'commit',
-        timeout: 15_000,
-      });
-      const window = (await (await persistedRead).json()) as
+      expect(persisted.status()).toBe(200);
+      expect(new URL(page.url()).searchParams.get('date')).toBe(day);
+      const window = (await persisted.json()) as
         | { kind: 'empty' }
         | { kind: 'window'; items: Array<{ schedule_ref?: string }> };
       expect(window.kind).toMatch(/^(empty|window)$/);
@@ -326,6 +328,7 @@ test.describe('Timeline B03-E real-stack Event closure', () => {
         page.locator('[data-temporal-read-state="ready"]'),
       ).toBeVisible();
       await expect(card).toHaveCount(0);
+      expect(afterDelete()).toEqual({ confirmed: true, reads: [] });
     } finally {
       await context.close();
     }
@@ -334,7 +337,6 @@ test.describe('Timeline B03-E real-stack Event closure', () => {
   test('create, reschedule, all-day, multi-day and reload preserve canonical Event truth', async ({
     browser,
   }, testInfo) => {
-    requireClosureProject(testInfo);
     const context = await browser.newContext({
       ignoreHTTPSErrors: true,
       timezoneId: 'Europe/Rome',

@@ -110,6 +110,7 @@ function TimelineEventAgendaEditorInstance({
     let active = true;
     const unsubscribe = subscribeTemporalTimelineInvalidation(
       () => void load(),
+      occurrenceRef ? undefined : `event:${eventRef}`,
     );
     void Promise.resolve().then(() => {
       if (active) return load();
@@ -119,7 +120,7 @@ function TimelineEventAgendaEditorInstance({
       pendingRead.current?.abort();
       unsubscribe();
     };
-  }, [load]);
+  }, [eventRef, load, occurrenceRef]);
 
   const replace = useCallback(
     async (agendaParts: readonly string[]): Promise<boolean> => {

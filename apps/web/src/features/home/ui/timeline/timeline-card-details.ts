@@ -40,8 +40,15 @@ export function useTimelineCardDetails(
 
   useEffect(
     () =>
-      subscribeTemporalTimelineInvalidation(() => setRevision((n) => n + 1)),
-    [],
+      subscribeTemporalTimelineInvalidation(
+        () => setRevision((n) => n + 1),
+        kind === 'scheduled-activity'
+          ? `activity:${subjectRef}`
+          : kind === 'scheduled-event'
+            ? `event:${subjectRef}`
+            : undefined,
+      ),
+    [kind, subjectRef],
   );
 
   useEffect(() => {

@@ -62,7 +62,7 @@ export function ActivityInspectorActions({
   itemTitle?: string;
   scheduleLabel?: string;
   onEdit: (profile: ActivityProfile, scope: RecurringProfileEditScope) => void;
-  onDeleted: () => void;
+  onDeleted: (deletedActivityRef?: string) => void;
   onVaultMoved?: (kind: 'activity' | 'event', nativeRef: string) => void;
   onDuplicate: (seed: ActivityDuplicateSeed) => void;
   onCancelScope?: () => void;
@@ -545,7 +545,7 @@ export function ActivityInspectorActions({
                           activityRef,
                           deleteImpact.fingerprint,
                         );
-                        onDeleted();
+                        onDeleted(activityRef);
                       }),
                   },
                 ]

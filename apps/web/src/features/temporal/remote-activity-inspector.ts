@@ -1,5 +1,6 @@
 import { createWebFetch } from '../../platform/api/web-fetch';
 import {
+  invalidateDeletedTemporalSubject,
   invalidateTemporalPlanningRead,
   invalidateTemporalTimelineRead,
 } from './timeline-invalidation';
@@ -285,8 +286,7 @@ export function createRemoteActivityInspector(
           }),
         }),
       );
-      invalidateTemporalTimelineRead();
-      invalidateTemporalPlanningRead();
+      invalidateDeletedTemporalSubject('activity', ref);
     },
     async retire(ref: string) {
       const token = await csrf();

@@ -26,7 +26,7 @@ export function useTimelineSnapshot<T>(key: string, load: () => Promise<T>) {
         },
       );
     };
-    const unsubscribe = subscribeTemporalTimelineInvalidation(read);
+    const unsubscribe = subscribeTemporalTimelineInvalidation(read, key);
     read();
     return () => {
       ++generation;

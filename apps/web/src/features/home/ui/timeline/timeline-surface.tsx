@@ -496,7 +496,7 @@ export function TimelineSurface({
   }, [resolveGroupId, resolveAppearanceColorCode, state.groups]);
   // Confirmed hard moves must not briefly resurrect from an older Timeline
   // window or lose their Life Area colour before being removed.
-  const movedVaultSubjectsRef = useRef<Set<string>>(new Set());
+  const removedSubjectsRef = useRef<Set<string>>(new Set());
   const projection = useMemo(() => {
     if (!detailState) return undefined;
     const liveEvent = findTimelineEvent(state, detailState.event.id)?.event;
@@ -642,10 +642,7 @@ export function TimelineSurface({
         type: 'reconcile-authoritative-events',
         projections: projections.filter(
           ({ event }) =>
-            !wasMovedToVault(
-              event.canonicalBasis,
-              movedVaultSubjectsRef.current,
-            ),
+            !wasMovedToVault(event.canonicalBasis, removedSubjectsRef.current),
         ),
       });
     },
@@ -655,7 +652,7 @@ export function TimelineSurface({
     (items: readonly TimelineAllDayItem[]) => {
       const visibleItems = items.filter(
         (item) =>
-          !wasMovedToVault(item.canonicalBasis, movedVaultSubjectsRef.current),
+          !wasMovedToVault(item.canonicalBasis, removedSubjectsRef.current),
       );
       for (const itemId of authoritativeDateLaneIdsToReplace(
         state.allDayItems,
@@ -2260,9 +2257,7 @@ export function TimelineSurface({
         onVaultMoved={(kind, nativeRef) => {
           // Already committed by the backend. Locally remove the card before
           // the datasource invalidation starts reloading organization colours.
-          movedVaultSubjectsRef.current.add(
-            movedVaultSubjectKey(kind, nativeRef),
-          );
+          removedSubjectsRef.current.add(movedVaultSubjectKey(kind, nativeRef));
           if (detailState) {
             preserveViewportTime();
             dispatch({ type: 'remove-event', eventId: detailState.event.id });
@@ -2275,11 +2270,24 @@ export function TimelineSurface({
             message: 'Spostato nelle Bozze.',
           });
         }}
-        onActivityDeleted={() => {
+        onActivityDeleted={(deletedActivityRef) => {
+          // A stale window can republish a removed card during an Area
+          // refresh. Only the single-Activity command deletes this identity.
+          if (deletedActivityRef) {
+            removedSubjectsRef.current.add(
+              movedVaultSubjectKey('activity', deletedActivityRef),
+            );
+          }
           window.dispatchEvent(new Event(REVIEW_QUEUE_INVALIDATED));
           if (detailState) {
             preserveViewportTime();
             dispatch({ type: 'remove-event', eventId: detailState.event.id });
+            if (deletedActivityRef) {
+              dispatch({
+                type: 'remove-all-day',
+                itemId: detailState.event.id,
+              });
+            }
           }
           setDetailState(null);
           showScheduleNotice({

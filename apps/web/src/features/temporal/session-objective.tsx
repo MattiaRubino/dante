@@ -60,7 +60,10 @@ export function useSessionFacts(owner: string | null) {
         });
     };
     refresh();
-    const unsubscribe = subscribeTemporalTimelineInvalidation(refresh);
+    const unsubscribe = subscribeTemporalTimelineInvalidation(
+      refresh,
+      `activity:${owner}`,
+    );
     window.addEventListener('dante:session-changed', refresh);
     return () => {
       current?.abort();

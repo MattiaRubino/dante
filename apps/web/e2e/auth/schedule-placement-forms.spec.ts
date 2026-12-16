@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { Temporal } from '@dante/time';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
+import { trackDeletedSubjectReads } from '../helpers/deleted-subject-reads';
+
 const password = 'correct horse battery staple';
 const E2E_RESPONSE_TIMEOUT_MS = 10_000;
 
@@ -328,6 +330,11 @@ test.describe('Timeline B02-E full-stack Schedule forms', () => {
       await inspector
         .getByRole('button', { name: 'Elimina', exact: true })
         .click();
+      const afterDelete = trackDeletedSubjectReads(
+        page,
+        'activities',
+        activityRef,
+      );
       const deleteResponse = page.waitForResponse(
         (response) =>
           response
@@ -357,6 +364,7 @@ test.describe('Timeline B02-E full-stack Schedule forms', () => {
         ).toBe(false);
       }
       await expect(card).toHaveCount(0);
+      expect(afterDelete()).toEqual({ confirmed: true, reads: [] });
       expect(
         (
           await page.request.get(
