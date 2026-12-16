@@ -287,6 +287,10 @@ test('DV-STRESS-08 100 mixed drafts: bounded vertical scroll, fixed search, unti
   if (!box) throw new Error('Missing mobile Vault box');
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(391);
+  const topbar = await page.locator('[data-app-region="topbar"]').boundingBox();
+  if (!topbar) throw new Error('Missing mobile topbar');
+  expect(box.y).toBeGreaterThanOrEqual(topbar.y + topbar.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
   await expect(search).toBeInViewport();
   await panel.getByRole('button', { name: 'Chiudi Bozze' }).click();
   await vault(page);

@@ -139,6 +139,22 @@ export function createRemoteRecurringProfileEdit(
     invalidateTemporalPlanningRead();
   }
 
+  async function loadActivityOrigin(
+    activityRef: string,
+  ): Promise<string | null> {
+    const origin = await read(
+      `/api/v1/temporal/activities/${encodeURIComponent(activityRef)}/recurrence-origin`,
+    );
+    if (origin.activity_ref !== activityRef) {
+      throw new Error('Identità dell’attività non coerente.');
+    }
+    if (origin.occurrence_ref === null) return null;
+    if (typeof origin.occurrence_ref !== 'string' || !origin.occurrence_ref) {
+      throw new Error('Origine ricorrente non valida.');
+    }
+    return origin.occurrence_ref;
+  }
+
   async function loadOccurrenceContext(
     occurrenceRef: string,
   ): Promise<RecurringProfileContext> {
@@ -164,8 +180,105 @@ export function createRemoteRecurringProfileEdit(
     };
   }
 
+  function readPreview(
+    occurrenceRef: string,
+    scope: RecurringProfileEditScope,
+  ) {
+    return read(
+      `/api/v1/temporal/occurrences/${encodeURIComponent(occurrenceRef)}/profile-edit-preview?scope_code=${scope}`,
+    );
+  }
+
+  function verifiedPreview(
+    context: RecurringProfileContext,
+    value: Record<string, unknown>,
+  ): RecurringProfileEditPreview {
+    if (
+      value.source_native_ref !== context.sourceRef ||
+      value.edit_revision !== context.editRevision ||
+      value.recurrence_state_ref !== context.recurrenceStateRef ||
+      typeof value.fingerprint !== 'string' ||
+      !/^[0-9a-f]{32}$/.test(value.fingerprint) ||
+      !Array.isArray(value.target_occurrence_refs) ||
+      !value.target_occurrence_refs.every((ref) => typeof ref === 'string') ||
+      !Array.isArray(value.protected_occurrences) ||
+      !value.protected_occurrences.every((row: unknown) => {
+        const item = record(row);
+        return (
+          typeof item.occurrence_ref === 'string' &&
+          typeof item.expected_at === 'string' &&
+          typeof item.reason === 'string' &&
+          [
+            'registration',
+            'skipped',
+            'local_change',
+            'legacy_unknown',
+          ].includes(item.reason)
+        );
+      }) ||
+      (value.selected_protection !== null &&
+        !['registration', 'skipped', 'local_change', 'legacy_unknown'].includes(
+          value.selected_protection as string,
+        ))
+    ) {
+      throw new Error('Anteprima ricorrenza cambiata: ricarica la modifica.');
+    }
+    return {
+      fingerprint: value.fingerprint,
+      editRevision: context.editRevision,
+      recurrenceStateRef: context.recurrenceStateRef,
+      selectedProtection:
+        value.selected_protection as RecurringProfileEditPreview['selectedProtection'],
+      targetOccurrenceRefs: value.target_occurrence_refs,
+      protectedOccurrences: value.protected_occurrences.map((row: unknown) => {
+        const item = record(row);
+        return {
+          occurrenceRef: String(item.occurrence_ref),
+          expectedAt: String(item.expected_at),
+          reason: item.reason as
+            'registration' | 'skipped' | 'local_change' | 'legacy_unknown',
+        };
+      }),
+    };
+  }
+
+  // Scope selection needs both reads. Never combine revisions if a
+  // concurrent edit landed between the two independent snapshots.
+  async function loadOccurrenceChoice(occurrenceRef: string) {
+    const [context, value] = await Promise.all([
+      loadOccurrenceContext(occurrenceRef),
+      readPreview(occurrenceRef, 'only_this'),
+    ]);
+    const { selectedProtection } = verifiedPreview(context, value);
+    return { context, selectedProtection };
+  }
+
   return Object.freeze({
+    loadActivityOrigin,
     loadOccurrenceContext,
+    loadOccurrenceChoice,
+    async loadActivityChoice(
+      activityRef: string,
+      knownOccurrence?: string | null,
+    ) {
+      // The Inspector can suggest a key, never authorize the choice. Start
+      // fresh reads together. An obsolete hint (including a failed read)
+      // cannot override the current origin or mask its rejection.
+      const origin = loadActivityOrigin(activityRef);
+      const hinted = knownOccurrence
+        ? loadOccurrenceChoice(knownOccurrence).then(
+            (choice) => ({ choice }),
+            (error: unknown) => ({ error }),
+          )
+        : null;
+      const occurrenceRef = await origin;
+      if (occurrenceRef === null) return null;
+      if (!hinted || occurrenceRef !== knownOccurrence)
+        return loadOccurrenceChoice(occurrenceRef);
+      const result = await hinted;
+      if ('error' in result) throw result.error;
+      return result.choice;
+    },
     async saveEventLocal(
       context: RecurringProfileContext,
       changes: ProfileChanges,
@@ -344,78 +457,20 @@ export function createRemoteRecurringProfileEdit(
     async loadActivityContext(
       activityRef: string,
     ): Promise<RecurringProfileContext | null> {
-      const origin = await read(
-        `/api/v1/temporal/activities/${encodeURIComponent(activityRef)}/recurrence-origin`,
-      );
-      if (origin.activity_ref !== activityRef) {
-        throw new Error('Identità dell’attività non coerente.');
-      }
-      if (origin.occurrence_ref === null) return null;
-      if (typeof origin.occurrence_ref !== 'string') {
-        throw new Error('Origine ricorrente non valida.');
-      }
-      return loadOccurrenceContext(origin.occurrence_ref);
+      const occurrenceRef = await loadActivityOrigin(activityRef);
+      return occurrenceRef === null
+        ? null
+        : loadOccurrenceContext(occurrenceRef);
     },
 
     async loadPreview(
       context: RecurringProfileContext,
       scope: RecurringProfileEditScope,
-    ): Promise<RecurringProfileEditPreview> {
-      const value = await read(
-        `/api/v1/temporal/occurrences/${encodeURIComponent(context.occurrenceRef)}/profile-edit-preview?scope_code=${scope}`,
+    ) {
+      return verifiedPreview(
+        context,
+        await readPreview(context.occurrenceRef, scope),
       );
-      if (
-        value.source_native_ref !== context.sourceRef ||
-        value.edit_revision !== context.editRevision ||
-        value.recurrence_state_ref !== context.recurrenceStateRef ||
-        typeof value.fingerprint !== 'string' ||
-        !/^[0-9a-f]{32}$/.test(value.fingerprint) ||
-        !Array.isArray(value.target_occurrence_refs) ||
-        !value.target_occurrence_refs.every((ref) => typeof ref === 'string') ||
-        !Array.isArray(value.protected_occurrences) ||
-        !value.protected_occurrences.every((row: unknown) => {
-          const item = record(row);
-          return (
-            typeof item.occurrence_ref === 'string' &&
-            typeof item.expected_at === 'string' &&
-            typeof item.reason === 'string' &&
-            [
-              'registration',
-              'skipped',
-              'local_change',
-              'legacy_unknown',
-            ].includes(item.reason)
-          );
-        }) ||
-        (value.selected_protection !== null &&
-          ![
-            'registration',
-            'skipped',
-            'local_change',
-            'legacy_unknown',
-          ].includes(value.selected_protection as string))
-      ) {
-        throw new Error('Anteprima ricorrenza cambiata: ricarica la modifica.');
-      }
-      return {
-        fingerprint: value.fingerprint,
-        editRevision: context.editRevision,
-        recurrenceStateRef: context.recurrenceStateRef,
-        selectedProtection:
-          value.selected_protection as RecurringProfileEditPreview['selectedProtection'],
-        targetOccurrenceRefs: value.target_occurrence_refs,
-        protectedOccurrences: value.protected_occurrences.map(
-          (row: unknown) => {
-            const item = record(row);
-            return {
-              occurrenceRef: String(item.occurrence_ref),
-              expectedAt: String(item.expected_at),
-              reason: item.reason as
-                'registration' | 'skipped' | 'local_change' | 'legacy_unknown',
-            };
-          },
-        ),
-      };
     },
 
     async saveActivityProfile(

@@ -718,6 +718,23 @@ class SessionApplication:
             },
         )
 
+    async def list_for_subjects(
+        self, *, self_person_ref: NativeRef, subject_refs: Sequence[NativeRef]
+    ) -> tuple[SessionView, ...]:
+        # The same self-scoped capability rejects even an empty foreign subject.
+        # Do not publish a partial list if any subject has disappeared.
+        views = await self._call_many(
+            """
+            SELECT s.session_ref, s.subject_native_ref, s.timing_material_state_ref,
+                   s.started_at, s.ended_at
+              FROM unnest(CAST(:subjects AS uuid[])) WITH ORDINALITY AS r(ref, position)
+              CROSS JOIN LATERAL dante.list_self_subject_sessions(:actor, r.ref) AS s
+             ORDER BY r.position, s.started_at, s.session_ref
+            """,
+            {"actor": self_person_ref, "subjects": list(dict.fromkeys(subject_refs))},
+        )
+        return await self._hydrate_many(self_person_ref, views)
+
     async def list_for_subject(
         self, *, self_person_ref: NativeRef, subject_native_ref: NativeRef
     ) -> tuple[SessionView, ...]:
@@ -729,8 +746,7 @@ class SessionApplication:
             """,
             {"actor": self_person_ref, "subject": subject_native_ref},
         )
-        hydrated = [await self._hydrate(self_person_ref, view) for view in views]
-        return tuple(hydrated)
+        return await self._hydrate_many(self_person_ref, views)
 
     async def get(self, *, self_person_ref: NativeRef, session_ref: NativeRef) -> SessionView:
         view = await self._call(
@@ -744,51 +760,78 @@ class SessionApplication:
         return await self._hydrate(self_person_ref, view)
 
     async def _hydrate(self, self_person_ref: NativeRef, view: SessionView) -> SessionView:
+        return (await self._hydrate_many(self_person_ref, (view,)))[0]
+
+    async def _hydrate_many(
+        self, self_person_ref: NativeRef, views: Sequence[SessionView]
+    ) -> tuple[SessionView, ...]:
+        if not views:
+            return ()
+        # Bind the original timing tokens together. One statement timestamp
+        # keeps a running main and its planned attempts on the same clock.
         rows = await self._rows(
             """
-            SELECT metrics.paused,
-                   metrics.evaluated_at,
-                   metrics.elapsed_seconds,
-                   metrics.paused_seconds,
-                   metrics.active_seconds,
-                   constraint_row.constraint_ref,
-                   state.material_state_ref AS constraint_material_state_ref,
-                   state.strength_code,
-                   duration_state.duration_microseconds,
-                   dante.get_self_session_planned_schedule(:actor, :session_ref)
-                     AS planned_schedule_ref
-              FROM dante.get_self_session_runtime_metrics(
-                :actor, :session_ref, :material_state_ref
-              ) AS metrics
-              LEFT JOIN dante.temporal_constraint AS constraint_row
-                ON constraint_row.subject_native_ref=:subject_native_ref
-              LEFT JOIN dante.native_address AS subject_address
-                ON subject_address.native_ref=constraint_row.subject_native_ref
-               AND subject_address.owner_family='activity'
-              LEFT JOIN dante.activity_intention AS activity
-                ON activity.activity_ref=constraint_row.subject_native_ref
-               AND activity.self_person_ref=:actor
-              LEFT JOIN dante.scoped_current_material_state AS current
-                ON current.scoped_owner_ref=constraint_row.constraint_ref
-               AND current.facet_code='temporal_constraint.rule'
-               AND activity.activity_ref IS NOT NULL
-              LEFT JOIN dante.temporal_constraint_state AS state
-                ON state.constraint_ref=constraint_row.constraint_ref
-               AND state.material_state_ref=current.material_state_ref
-               AND state.family_code='duration'
-               AND state.constrained_facet_code='session.active_duration'
-              LEFT JOIN dante.temporal_constraint_duration_state AS duration_state
-                ON duration_state.material_state_ref=state.material_state_ref
-               AND duration_state.duration_kind_code='minimum'
-             ORDER BY constraint_row.constraint_ref
+            SELECT ref.position, details.*
+              FROM unnest(CAST(:sessions AS uuid[]), CAST(:states AS uuid[]),
+                          CAST(:subjects AS uuid[])) WITH ORDINALITY
+                   AS ref(session_ref, material_state_ref, subject_native_ref, position)
+              CROSS JOIN LATERAL (
+                  SELECT metrics.paused,
+                         metrics.evaluated_at,
+                         metrics.elapsed_seconds,
+                         metrics.paused_seconds,
+                         metrics.active_seconds,
+                         constraint_row.constraint_ref,
+                         state.material_state_ref AS constraint_material_state_ref,
+                         state.strength_code,
+                         duration_state.duration_microseconds,
+                         dante.get_self_session_planned_schedule(:actor, ref.session_ref)
+                           AS planned_schedule_ref
+                    FROM dante.get_self_session_runtime_metrics(
+                      :actor, ref.session_ref, ref.material_state_ref
+                    ) AS metrics
+                    LEFT JOIN dante.temporal_constraint AS constraint_row
+                      ON constraint_row.subject_native_ref=ref.subject_native_ref
+                    LEFT JOIN dante.native_address AS subject_address
+                      ON subject_address.native_ref=constraint_row.subject_native_ref
+                     AND subject_address.owner_family='activity'
+                    LEFT JOIN dante.activity_intention AS activity
+                      ON activity.activity_ref=constraint_row.subject_native_ref
+                     AND activity.self_person_ref=:actor
+                    LEFT JOIN dante.scoped_current_material_state AS current
+                      ON current.scoped_owner_ref=constraint_row.constraint_ref
+                     AND current.facet_code='temporal_constraint.rule'
+                     AND activity.activity_ref IS NOT NULL
+                    LEFT JOIN dante.temporal_constraint_state AS state
+                      ON state.constraint_ref=constraint_row.constraint_ref
+                     AND state.material_state_ref=current.material_state_ref
+                     AND state.family_code='duration'
+                     AND state.constrained_facet_code='session.active_duration'
+                    LEFT JOIN dante.temporal_constraint_duration_state AS duration_state
+                      ON duration_state.material_state_ref=state.material_state_ref
+                     AND duration_state.duration_kind_code='minimum'
+                   ORDER BY constraint_row.constraint_ref
+              ) AS details
+             ORDER BY ref.position, details.constraint_ref
             """,
             {
                 "actor": self_person_ref,
-                "session_ref": view.session_ref,
-                "material_state_ref": view.timing_material_state_ref,
-                "subject_native_ref": view.subject_native_ref,
+                "sessions": [view.session_ref for view in views],
+                "states": [view.timing_material_state_ref for view in views],
+                "subjects": [view.subject_native_ref for view in views],
             },
+            disable_jit=len(views) > 1,
         )
+        # One attempt may have several duration rules. Never shift a later
+        # attempt into the slot of an unavailable one.
+        grouped: list[list[RowMapping]] = [[] for _ in views]
+        for row in rows:
+            grouped[row["position"] - 1].append(row)
+        return tuple(
+            self._with_metrics(view, details) for view, details in zip(views, grouped, strict=True)
+        )
+
+    def _with_metrics(self, view: SessionView, rows: list[RowMapping]) -> SessionView:
         if not rows:
             raise SessionNotFoundError("Session is not in the authenticated self scope.")
         row = rows[0]
@@ -865,9 +908,15 @@ class SessionApplication:
     ) -> tuple[SessionView, ...]:
         return tuple(_view(row, replayed=False) for row in await self._rows(statement, parameters))
 
-    async def _rows(self, statement: str, parameters: dict[str, object]) -> list[RowMapping]:
+    async def _rows(
+        self, statement: str, parameters: dict[str, object], *, disable_jit: bool = False
+    ) -> list[RowMapping]:
         try:
             async with self._session_factory() as database_session, database_session.begin():
+                # The lateral metrics function inflates row estimates on long
+                # histories. Keep compilation out of that read transaction only.
+                if disable_jit:
+                    await database_session.execute(text("SET LOCAL jit = off"))
                 result = await database_session.execute(text(statement), parameters)
                 return list(result.mappings().all())
         except IntegrityError as exc:

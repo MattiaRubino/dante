@@ -734,31 +734,28 @@ export function TimelineSurface({
       state.zoom,
     ],
   );
+  // Scrolling can change the header date without moving the mounted window.
+  const projectionDate = timelineView === 'timeline' ? anchor : viewDate;
+  const dayVisuals =
+    timelineView === 'day' ? sessionPanel.snapshot?.visuals : undefined;
   const baseRenderedDays = useMemo(
     () =>
       timelineView === 'week'
-        ? buildTimelineRenderedWeek(viewDate, renderedDayInputs)
+        ? buildTimelineRenderedWeek(projectionDate, renderedDayInputs)
         : timelineView === 'day'
           ? buildTimelineDayProjectionDays(
-              viewDate,
+              projectionDate,
               renderedDayInputs,
-              sessionPanel.snapshot?.visuals ?? [],
+              dayVisuals ?? [],
               clockZone,
             )
           : buildTimelineRenderedDays(
-              anchor,
+              projectionDate,
               TIMELINE_POLICY.window.pastBufferDays,
               TIMELINE_POLICY.window.futureBufferDays,
               renderedDayInputs,
             ),
-    [
-      anchor,
-      clockZone,
-      renderedDayInputs,
-      sessionPanel.snapshot?.visuals,
-      timelineView,
-      viewDate,
-    ],
+    [projectionDate, clockZone, renderedDayInputs, dayVisuals, timelineView],
   );
   const renderedDays = useMemo(() => {
     const sourceDays = buildTimelineSessionSourceDays(
@@ -804,7 +801,7 @@ export function TimelineSurface({
     );
     return timelineView === 'day'
       ? projected
-          .filter((day) => day.dateKey === timelineDateKey(viewDate))
+          .filter((day) => day.dateKey === timelineDateKey(projectionDate))
           .map((day) => ({ ...day, offsetTop: 0 }))
       : projected;
   }, [
@@ -814,7 +811,7 @@ export function TimelineSurface({
     presentationFilters,
     timelineView,
     expandedDateLaneKeys,
-    viewDate,
+    projectionDate,
     sessionPanel.snapshot,
     dateLaneSessions,
     clockZone,

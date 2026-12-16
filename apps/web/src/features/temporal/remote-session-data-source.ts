@@ -235,6 +235,38 @@ export function createRemoteTemporalSessionDataSource(
   }
 
   return Object.freeze({
+    async listSubjects(subjects: readonly string[], signal?: AbortSignal) {
+      const query = new URLSearchParams();
+      const groups = new Map<string, TemporalSessionView[]>();
+      for (const ref of subjects) {
+        query.append('subject_ref', ref);
+        groups.set(ref, []);
+      }
+      const value = await send(
+        '/api/v1/temporal/subject-session-lists?' + query.toString(),
+        'GET',
+        undefined,
+        signal,
+      );
+      if (!Array.isArray(value)) {
+        throw new TemporalSessionRemoteError(
+          'protocol',
+          'Invalid Session lists.',
+        );
+      }
+      for (const item of value) {
+        const row = view(item);
+        const group = groups.get(row.subjectNativeRef);
+        if (!group) {
+          throw new TemporalSessionRemoteError(
+            'protocol',
+            'Unexpected Session subject.',
+          );
+        }
+        group.push(row);
+      }
+      return groups;
+    },
     async list(
       kind: SessionSubjectKind,
       subjectRef: string,

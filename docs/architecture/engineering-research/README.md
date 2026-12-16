@@ -4,6 +4,8 @@
 
 ## Navigation
 
+- [Timeline follow-up, 2026-12-16](timeline-supplement-2026-12-16.md) (Italian). Four later traces, two local PostgreSQL lock observations and proposed experiments for recurring edits, Session reads and calendars. Separate evidence added after the frozen v0.7 snapshot.
+
 - [Full cumulative dossier v0.7](DANTE-Engineering-Research.md): original research, six technical studies and cross-cutting audit.
 - [Candidate register](candidate-register-v0.7.csv): 102 IDs, including overlapping candidates; not a list of independent approved tasks.
 - [Source crosswalk](source-crosswalk-v0.7.md): bibliography status; unresolved citation identifiers remain explicitly open.

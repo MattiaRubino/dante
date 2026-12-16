@@ -79,6 +79,7 @@ export function useTimelineCardDetails(
           .listObjectives(
             occurrenceRef ? 'occurrence' : 'event',
             occurrenceRef ?? subjectRef,
+            controller.signal,
           )
           .catch(() => []),
       ]);

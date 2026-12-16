@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi import Response
 from sqlalchemy import event, text
@@ -11,6 +12,7 @@ from tests.integration.temporal.test_schedule_create import _context, _seed_self
 from tests.integration.temporal.test_session_panel import _fake_request
 
 from dante.modules.temporal.activity_edit_snapshot_api import get_activity_edit_snapshot
+from dante.modules.temporal.activity_inspector_api import get_self_activity_session_impact
 from dante.modules.temporal.application import TemporalTimelineApplication, TimelinePersistenceError
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.contracts import TimelineWindowQuery
@@ -80,6 +82,14 @@ async def test_home_projection_jit_is_local_to_each_read(migrated_database: Any)
         snapshot = await get_activity_edit_snapshot(ref, context, request, Response())
         assert snapshot.activity_ref == ref
         await check_restored()
+        impact = await get_self_activity_session_impact(ref, context, request, Response())
+        assert impact.activity_ref == ref
+        assert impact.attempts == []
+        await check_restored()
+        with pytest.raises(ProblemError) as foreign:
+            await get_self_activity_session_impact(ref, _context(other), request, Response())
+        assert foreign.value.status == 404
+        await check_restored()
         assert not (await timeline.read_window(query=query, context=_context(other))).items
         await check_restored()
         with pytest.raises(ProblemError) as denied:
@@ -90,5 +100,68 @@ async def test_home_projection_jit_is_local_to_each_read(migrated_database: Any)
         with pytest.raises(TimelinePersistenceError):
             await timeline.read_window(query=query, context=context)
         await check_restored()
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.postgres
+@pytest.mark.asyncio
+async def test_window_resolves_only_visible_owned_activities_and_batches_roles(
+    migrated_database: Any,
+) -> None:
+    # Observe the real self-scoped functions without relying on elapsed time
+    # or a particular join plan. This database belongs to this test only.
+    with psycopg.connect(
+        **migrated_database.connection_kwargs("postgres", migrated_database.cluster.admin_password),
+        autocommit=True,
+    ) as conn:
+        conn.execute(
+            psycopg.sql.SQL("ALTER DATABASE {} SET track_functions TO 'all'").format(
+                psycopg.sql.Identifier(migrated_database.name)
+            )
+        )
+    actor = _seed_self_person(migrated_database)
+    other = _seed_self_person(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    counts: dict[str, int] = {}
+
+    def observe(conn: Connection, _cursor: Any, statement: str, *_args: Any) -> None:
+        if "dante.get_self_activity_schedule_roles" in statement:
+            rows = conn.exec_driver_sql(
+                "SELECT funcname,calls FROM pg_stat_xact_user_functions WHERE schemaname='dante'"
+            )
+            counts.update(rows.tuples().all())
+
+    try:
+        author = TemporalAuthoringApplication(runtime.session_factory)
+        for label, owner, day in (
+            ("First", actor, 25),
+            ("Second", actor, 25),
+            ("Earlier", actor, 24),
+            ("Later", actor, 26),
+            ("Foreign", other, 25),
+        ):
+            await author.create_activity(
+                self_person_ref=owner,
+                operation_id=f"window:{label}",
+                title=label,
+                placement=AbsoluteIntervalPlacement(
+                    starts_at=datetime(2026, 10, day, 9, tzinfo=UTC),
+                    ends_at=datetime(2026, 10, day, 10, tzinfo=UTC),
+                ),
+                planned_slices=(None,),
+                planned_slice_names=("Part",),
+                session_capture_mode="live",
+            )
+        event.listen(runtime.engine.sync_engine, "after_cursor_execute", observe)
+        result = await TemporalTimelineApplication(runtime.session_factory).read_window(
+            query=TimelineWindowQuery(
+                start_date=date(2026, 10, 25), end_date_exclusive=date(2026, 10, 26)
+            ),
+            context=_context(actor),
+        )
+        assert sorted(item.title for item in result.items) == ["First", "Second"]
+        assert counts["get_self_materialized_activity_occurrence"] == 2
+        assert counts["get_self_activity_schedule_roles"] == 1
     finally:
         await runtime.dispose()

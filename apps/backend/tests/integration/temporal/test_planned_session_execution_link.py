@@ -7,7 +7,7 @@ from typing import Any
 
 import psycopg
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from tests.integration.temporal.test_activity_quick_authoring_metadata import _seed_self
 
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
@@ -117,6 +117,32 @@ async def test_planned_start_is_linked_replayable_and_never_actual(
         )
         assert any(view.planned_schedule_ref == schedule_ref for view in listed)
         assert any(view.session_ref == main.session_ref for view in listed)
+        settings: list[tuple[int, str]] = []
+        probe = "SELECT pg_backend_pid(), current_setting('jit')"
+        async with runtime.session_factory.begin() as session:
+            await session.execute(text("SET jit = on"))
+            backend = await session.scalar(text("SELECT pg_backend_pid()"))
+
+        def observe(conn: Any, _cursor: Any, statement: str, *_args: Any) -> None:
+            if "get_self_session_runtime_metrics" in statement:
+                pid, jit = conn.exec_driver_sql(probe).one()
+                settings.append((pid, jit))
+
+        event.listen(runtime.engine.sync_engine, "before_cursor_execute", observe)
+        try:
+            grouped = await sessions.list_for_subjects(
+                self_person_ref=actor, subject_refs=[activity_ref, activity_ref]
+            )
+            assert settings == [(backend, "off")]
+            await sessions.get(self_person_ref=actor, session_ref=main.session_ref)
+            assert settings == [(backend, "off"), (backend, "on")]
+        finally:
+            event.remove(runtime.engine.sync_engine, "before_cursor_execute", observe)
+        assert [row.session_ref for row in grouped] == [row.session_ref for row in listed]
+        assert [row.planned_schedule_ref for row in grouped] == [
+            row.planned_schedule_ref for row in listed
+        ]
+        assert len({row.evaluated_at for row in grouped}) == 1
         with psycopg.connect(
             **migrated_database.connection_kwargs(
                 "dante_migrator",

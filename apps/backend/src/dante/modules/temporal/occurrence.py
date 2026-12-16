@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
+from itertools import batched
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -1167,22 +1168,28 @@ class OccurrenceApplication:
                             end_date_exclusive=end_date_exclusive,
                             effective_zone_id=zone_id,
                         )
-                    for candidate in candidates:
-                        parameters = {
-                            "actor": self_person_ref,
-                            "operation": key,
-                            "source": source_ref,
-                            **_candidate_parameters(candidate),
-                        }
+                    # The receipt below is the authoritative result. Pipeline the
+                    # ordered capability calls in bounded groups, discarding their
+                    # individual return rows. All groups share this transaction.
+                    materialize = text(
+                        f"SELECT * FROM dante.materialize_self_{owner}_occurrence_candidate("
+                        ":actor,:operation,:source,:state,:family,:generated_date,"
+                        ":generated_wall_time,:clock_basis,:zone_id,:resolved_at,"
+                        ":expected_at,:period_start,:period_end,:frame_code,"
+                        ":quota_zone_id,:position_index)"
+                    )
+                    for group in batched(candidates, 64, strict=False):
                         await session.execute(
-                            text(
-                                f"SELECT * FROM dante.materialize_self_{owner}_occurrence_candidate("
-                                ":actor,:operation,:source,:state,:family,:generated_date,"
-                                ":generated_wall_time,:clock_basis,:zone_id,:resolved_at,"
-                                ":expected_at,:period_start,:period_end,:frame_code,"
-                                ":quota_zone_id,:position_index)"
-                            ),
-                            parameters,
+                            materialize,
+                            [
+                                {
+                                    "actor": self_person_ref,
+                                    "operation": key,
+                                    "source": source_ref,
+                                    **_candidate_parameters(candidate),
+                                }
+                                for candidate in group
+                            ],
                         )
                 result_rows = (
                     (

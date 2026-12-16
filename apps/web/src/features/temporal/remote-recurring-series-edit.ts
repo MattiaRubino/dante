@@ -11,6 +11,14 @@ import {
 
 export type SeriesScope = 'this_and_following' | 'from_next';
 
+export class SeriesConfirmationUnknownError extends Error {
+  constructor() {
+    super(
+      'Non è arrivata la conferma. La serie potrebbe essere già salvata. Riprova per verificare lo stesso salvataggio.',
+    );
+  }
+}
+
 export type RecurringSeriesSource = Readonly<{
   sourceRef: string;
   owner: 'routine' | 'event';
@@ -155,16 +163,27 @@ export function createRemoteRecurringSeriesEdit(
     intent: Intent,
     review: RecurringSeriesReview,
   ): Promise<void> {
-    const value = await read(
-      await request(path(intent.selectedRef, 'series-edit'), {
+    // Preflight failure cannot imply that this POST reached the server.
+    const token = await csrf();
+    const payload = JSON.stringify(body(intent, review.fingerprint));
+    let response: Response;
+    try {
+      response = await request(path(intent.selectedRef, 'series-edit'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Dante-CSRF': await csrf(),
+          'X-Dante-CSRF': token,
         },
-        body: JSON.stringify(body(intent, review.fingerprint)),
-      }),
-    );
+        body: payload,
+      });
+    } catch {
+      throw new SeriesConfirmationUnknownError();
+    }
+    if (response.status >= 500) throw new SeriesConfirmationUnknownError();
+    const value = await read(response).catch((reason: unknown) => {
+      if (response.ok) throw new SeriesConfirmationUnknownError();
+      throw reason;
+    });
     // A converted Event's original physical first Occurrence remains
     // current, so it is targeted by the edit but not superseded. Only
     // an explicitly identified selected-first Event can reduce the count.

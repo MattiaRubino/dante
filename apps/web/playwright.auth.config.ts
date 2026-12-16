@@ -49,7 +49,9 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
     gracefulShutdown: {
       signal: 'SIGTERM',
-      timeout: 10_000,
+      // The stack may spend 10s stopping Vite, 10s draining the API and
+      // 2s joining the fixture server before it removes its own database.
+      timeout: 30_000,
     },
   },
 });

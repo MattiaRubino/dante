@@ -19,6 +19,7 @@ import { namedEventAgendaParts } from '../../../temporal/event-agenda-defaults';
 
 import {
   createRemoteRecurringSeriesEdit,
+  SeriesConfirmationUnknownError,
   type RecurringSeriesReview,
   type RecurringSeriesSource,
   type SeriesScope,
@@ -381,7 +382,7 @@ export function RecurringSeriesEditor({
     null,
   );
   const [error, setError] = useState('');
-  const operation = useRef(crypto.randomUUID());
+  const [confirmationWarning, setConfirmationWarning] = useState('');
   const reviewDialogRef = useRef<HTMLDivElement>(null);
   const previewButtonRef = useRef<HTMLButtonElement>(null);
   const reviewLeaseRef = useRef<TemporalOccurrenceInventoryReviewLease | null>(
@@ -392,6 +393,8 @@ export function RecurringSeriesEditor({
     previewEpochRef.current += 1;
     reviewLeaseRef.current?.release();
     reviewLeaseRef.current = null;
+    setConfirmationWarning('');
+    setReviewedIntent(null);
     setReview(null);
   }, []);
   const cancelEditor = useCallback(() => {
@@ -891,7 +894,7 @@ export function RecurringSeriesEditor({
         recurrence,
         structure: { ...completeStructure, ...areaIntent },
         profilePatch: Object.keys(patch).length ? patch : null,
-        operationId: operation.current,
+        operationId: crypto.randomUUID(),
       };
       const { review: result, lease } = await remote.beginReview(intent);
       if (previewEpochRef.current !== previewEpoch) {
@@ -901,6 +904,7 @@ export function RecurringSeriesEditor({
       reviewLeaseRef.current?.release();
       reviewLeaseRef.current = lease;
       setReviewedIntent(intent);
+      setConfirmationWarning('');
       setReview(result);
     } catch (reason) {
       setError(
@@ -925,11 +929,18 @@ export function RecurringSeriesEditor({
     setError('');
     try {
       await remote.accept(reviewedIntent, review, lease);
+      discardReview();
       onSaved();
     } catch (reason) {
+      if (reason instanceof SeriesConfirmationUnknownError) {
+        setConfirmationWarning(reason.message);
+        return;
+      }
+      // An offline retry may fail at the session check, before the POST.
+      if (confirmationWarning && reason instanceof TypeError) return;
+      discardReview();
       setError(reason instanceof Error ? reason.message : 'Serie non salvata.');
     } finally {
-      discardReview();
       setBusy(false);
     }
   };
@@ -2232,6 +2243,9 @@ export function RecurringSeriesEditor({
             ) : (
               <p>Nessuna istanza già modificata resterà esclusa.</p>
             )}
+            {confirmationWarning ? (
+              <p role="alert">{confirmationWarning}</p>
+            ) : null}
             <div className="timeline-recurring-series-review__actions dante-temporal-panel-actions">
               <button
                 type="button"
@@ -2246,7 +2260,11 @@ export function RecurringSeriesEditor({
                 disabled={busy}
                 onClick={() => void accept()}
               >
-                {busy ? 'Attendi…' : 'Conferma salvataggio'}
+                {busy
+                  ? 'Attendi…'
+                  : confirmationWarning
+                    ? 'Riprova salvataggio'
+                    : 'Conferma salvataggio'}
               </button>
             </div>
           </div>

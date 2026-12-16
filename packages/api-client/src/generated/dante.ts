@@ -277,6 +277,7 @@ import type {
   TemporalListHomeChronologyCandidatesParams,
   TemporalListHomeFinishedWorkParams,
   TemporalListHomeObjectiveWorkParams,
+  TemporalListSubjectSessionsParams,
   TemporalPreviewHardDeletionParams,
   TemporalRetireDraftParams,
   TemporalSearchSelfPlanStepCandidatesParams,
@@ -17851,6 +17852,81 @@ export const temporalResumeSession = async (
     status: res.status,
     headers: res.headers,
   } as temporalResumeSessionResponse;
+};
+
+export type temporalListSubjectSessionsResponse200 = {
+  data: SessionResponse[];
+  status: 200;
+};
+
+export type temporalListSubjectSessionsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListSubjectSessionsResponseSuccess =
+  temporalListSubjectSessionsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListSubjectSessionsResponseError =
+  temporalListSubjectSessionsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListSubjectSessionsResponse =
+  | temporalListSubjectSessionsResponseSuccess
+  | temporalListSubjectSessionsResponseError;
+
+export const getTemporalListSubjectSessionsUrl = (
+  params: TemporalListSubjectSessionsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['subject_ref'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/subject-session-lists?${stringifiedParams}`
+    : `/api/v1/temporal/subject-session-lists`;
+};
+
+/**
+ * Ordered sessions for distinct owned subjects. Empty lists contribute no rows.
+ * @summary List Subject Sessions
+ */
+export const temporalListSubjectSessions = async (
+  params: TemporalListSubjectSessionsParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListSubjectSessionsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListSubjectSessionsUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListSubjectSessionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListSubjectSessionsResponse;
 };
 
 export type temporalListProductTagsResponse200 = {

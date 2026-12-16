@@ -363,17 +363,27 @@ export function ActivityEditPanel({
         );
   const [sessionAttemptsError, setSessionAttemptsError] = useState('');
   useEffect(() => {
-    let active = true;
-    const refresh = () => {
+    let pending: AbortController | undefined;
+    const refresh = (event?: Event) => {
+      if (
+        event instanceof CustomEvent &&
+        typeof event.detail === 'string' &&
+        event.detail &&
+        event.detail !== profile.activityRef
+      )
+        return;
+      pending?.abort();
+      pending = new AbortController();
+      const { signal } = pending;
       void sessionSource
-        .list('activity', profile.activityRef)
+        .list('activity', profile.activityRef, signal)
         .then((attempts) => {
-          if (!active) return;
+          if (signal.aborted) return;
           setSessionAttempts(attempts);
           setSessionAttemptsError('');
         })
         .catch((reason: unknown) => {
-          if (!active) return;
+          if (signal.aborted) return;
           setSessionAttempts(null);
           setSessionAttemptsError(
             reason instanceof Error
@@ -385,7 +395,7 @@ export function ActivityEditPanel({
     refresh();
     window.addEventListener('dante:session-changed', refresh);
     return () => {
-      active = false;
+      pending?.abort();
       window.removeEventListener('dante:session-changed', refresh);
     };
   }, [profile.activityRef, sessionSource]);

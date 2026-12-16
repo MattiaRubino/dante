@@ -625,9 +625,9 @@ test('Activity Edit applies readable font sizes rather than inherited tiny label
     return result;
   });
   expect(fonts).toEqual({
-    primary: '15px',
-    repeat: '14px',
-    objective: '14px',
+    primary: '18px',
+    repeat: '16px',
+    objective: '16px',
   });
   const description = await page.evaluate(() => {
     const root = document.createElement('div');
@@ -648,8 +648,8 @@ test('Activity Edit applies readable font sizes rather than inherited tiny label
   });
   expect(description).toEqual({
     border: 'solid',
-    padding: '14px',
-    titleSize: '15px',
+    padding: '10px',
+    titleSize: '18px',
   });
 });
 
@@ -664,7 +664,7 @@ test('Advanced Create only shows Sessioni attività after the first Session', as
   await expect(heading).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Sessione', exact: true }).click();
   await expect(heading).toHaveText('Sessioni attività');
-  await expect(heading).toHaveCSS('font-size', '15px');
+  await expect(heading).toHaveCSS('font-size', '18px');
   await expect(heading).toHaveCSS('text-transform', 'none');
 });
 
@@ -1178,7 +1178,7 @@ test('Activity and Event repeat selectors stay inside one shared panel in Create
   });
   expect(seriesStyle).toEqual({
     selectorFont: '17px',
-    selectorBackground: 'rgb(17, 27, 45)',
+    selectorBackground: 'rgb(23, 36, 56)',
     selectedOptionBackground: 'rgb(44, 59, 83)',
     unselectedOptionBackground: 'rgb(17, 27, 45)',
     settingFont: '17px',

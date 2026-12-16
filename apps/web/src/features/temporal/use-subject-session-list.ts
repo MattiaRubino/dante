@@ -26,8 +26,12 @@ export function useSubjectSessionList(
     failed: false,
     receivedAt: 0,
   });
-  const reload = useRef<() => Promise<void>>(() => Promise.resolve());
-  const readback = useRef<Promise<void>>(Promise.resolve());
+  const active = useRef<{
+    kind: SessionSubjectKind;
+    subjectRef: string;
+    read: () => Promise<void>;
+  } | null>(null);
+  const ownNotification = useRef<Event | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -44,19 +48,21 @@ export function useSubjectSessionList(
         throw error;
       }
     };
-    reload.current = read;
+    active.current = { kind, subjectRef, read };
     const refresh = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail === subjectRef) {
-        readback.current = read();
-        void readback.current.catch(() => undefined);
+      if (
+        event !== ownNotification.current &&
+        event instanceof CustomEvent &&
+        event.detail === subjectRef
+      ) {
+        void read().catch(() => undefined);
       }
     };
     window.addEventListener('dante:session-changed', refresh);
     void read().catch(() => undefined);
     return () => {
       ++generation;
-      reload.current = () => Promise.resolve();
-      readback.current = Promise.resolve();
+      active.current = null;
       window.removeEventListener('dante:session-changed', refresh);
     };
   }, [enabled, kind, subjectRef, source, visibleSessionKey]);
@@ -82,12 +88,23 @@ export function useSubjectSessionList(
         return { rows: [...previous.rows, started], failed: false, receivedAt };
       });
     }
-    // dispatchEvent runs listeners synchronously. Return the read already
-    // started by the notification, including for the initiating row.
-    window.dispatchEvent(
-      new CustomEvent('dante:session-changed', { detail: subjectRef }),
-    );
-    return readback.current;
+    // Queue the initiating control's read before the other panels compete
+    // for browser connections. Only skip this exact synchronous notification.
+    const current = active.current;
+    const readback =
+      current?.kind === kind && current.subjectRef === subjectRef
+        ? current.read()
+        : Promise.resolve();
+    const notification = new CustomEvent('dante:session-changed', {
+      detail: subjectRef,
+    });
+    ownNotification.current = notification;
+    try {
+      window.dispatchEvent(notification);
+    } finally {
+      ownNotification.current = null;
+    }
+    return readback;
   };
 
   const bySchedule = useMemo(() => {
@@ -108,7 +125,7 @@ export function useSubjectSessionList(
     subjectRef,
     source,
     changed,
-    reload: () => reload.current(),
+    reload: () => active.current?.read() ?? Promise.resolve(),
   };
 }
 

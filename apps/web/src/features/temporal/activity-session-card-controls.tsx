@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { ActivityCardReadsContext } from './activity-card-reads';
+import { createRemoteActivityEditSettings } from './remote-activity-edit-settings';
 
 import './activity-session-card-controls.css';
 import { createWebFetch } from '../../platform/api/web-fetch';
@@ -21,6 +22,7 @@ export function ActivitySessionCardControls({
   label,
   interactive = true,
   showPlanned = true,
+  shareCardSnapshot = false,
   variant = 'card',
   completed = false,
   visibleSessionRefs,
@@ -33,6 +35,7 @@ export function ActivitySessionCardControls({
   label: string;
   interactive?: boolean;
   showPlanned?: boolean;
+  shareCardSnapshot?: boolean;
   variant?: 'card' | 'inspector';
   completed?: boolean;
   visibleSessionRefs?: readonly string[];
@@ -52,6 +55,22 @@ export function ActivitySessionCardControls({
       const { signal } = controller;
       void reads
         .marks(activityRef, change ?? 'mount', signal, async (sharedSignal) => {
+          // A timed card also reads its initial edit snapshot in this commit.
+          // It contains the same main mark. Session notifications always
+          // require a new dedicated read, independent of card revisions.
+          if (shareCardSnapshot && !change) {
+            const snapshot = await reads
+              .snapshot(activityRef, 0, sharedSignal, (requestSignal) =>
+                createRemoteActivityEditSettings().load(
+                  activityRef,
+                  requestSignal,
+                ),
+              )
+              .catch(() => null);
+            if (sharedSignal.aborted) return null;
+            if (snapshot?.notPerformed)
+              return snapshot.notPerformed.includes(null);
+          }
           const response = await createWebFetch(globalThis.fetch)(
             '/api/v1/temporal/activities/' +
               encodeURIComponent(activityRef) +
@@ -59,17 +78,19 @@ export function ActivitySessionCardControls({
             { signal: sharedSignal },
           );
           if (!response.ok) throw new Error('Esito non disponibile');
-          return response.json() as Promise<unknown>;
+          const marks: unknown = await response.json();
+          return Array.isArray(marks)
+            ? marks.some(
+                (mark: unknown) =>
+                  mark !== null &&
+                  typeof mark === 'object' &&
+                  'planned_schedule_ref' in mark &&
+                  mark.planned_schedule_ref === null,
+              )
+            : null;
         })
-        .then((marks) => {
-          if (!signal.aborted && Array.isArray(marks)) {
-            const marked = marks.some(
-              (mark: unknown) =>
-                mark !== null &&
-                typeof mark === 'object' &&
-                'planned_schedule_ref' in mark &&
-                mark.planned_schedule_ref === null,
-            );
+        .then((marked) => {
+          if (!signal.aborted && marked !== null) {
             setNotPerformedRef(marked ? activityRef : null);
             onNotPerformedChange?.(marked);
           }
@@ -86,7 +107,7 @@ export function ActivitySessionCardControls({
       controller?.abort();
       window.removeEventListener('dante:session-changed', changed);
     };
-  }, [activityRef, onNotPerformedChange, reads]);
+  }, [activityRef, onNotPerformedChange, reads, shareCardSnapshot]);
   // Returning to A after visiting B starts a new read, even with the same source.
   const policyRequest = useMemo(
     () => ({ activityRef, source }),

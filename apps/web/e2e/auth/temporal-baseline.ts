@@ -196,6 +196,24 @@ function observeDocument() {
         watch('edit', start, () =>
           visible('.timeline-activity-editor,.timeline-event-profile-editor'),
         );
+        // Keep the historical container marker. Separate scripted choice
+        // time from the two application waits for a recurring edit.
+        watch('edit-first-step', start, () =>
+          visible(
+            '.timeline-recurring-edit-scope-dialog button:enabled,.timeline-activity-editor,.timeline-event-profile-editor',
+          ),
+        );
+      } else if (
+        button.matches(
+          '.timeline-recurring-edit-scope-dialog__choices > button:nth-child(-n+2)',
+        )
+      ) {
+        const scope = button.previousElementSibling ? 'series' : 'instance';
+        watch('edit-title-' + scope, start, () =>
+          visible(
+            ':is(.timeline-activity-editor,.timeline-event-profile-editor) input.temporal-create-title-input:enabled:not([readonly])',
+          ),
+        );
       } else if (label === 'Registrazioni delle Sessioni') {
         watch('recordings', start, () => visible('.timeline-session-editor'));
       } else if (goal) {

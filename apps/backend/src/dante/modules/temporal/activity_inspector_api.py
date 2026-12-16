@@ -16,6 +16,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context, require_mutating_dante_context
 from dante.modules.temporal.authoring import planned_session_name
+from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.platform.database.references import NativeRef
 from dante.platform.http.problem import ProblemError
 
@@ -102,6 +103,7 @@ async def get_self_activity_session_impact(
     response.headers["Cache-Control"] = "no-store"
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
+            await prepare_home_read(session)
             owner = await session.scalar(
                 text("SELECT activity_ref FROM dante.get_self_activity_profile(:actor,:activity)"),
                 {"actor": context.self_person_ref, "activity": activity_ref},

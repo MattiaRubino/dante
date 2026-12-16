@@ -811,13 +811,16 @@ html[data-timeline-planning-mode='true'] .home-timeline--production {
        Timeline horizontal layout. Anchor the popup to the viewport, not
        that potentially off-screen trigger. */
     position: fixed;
-    top: 72px;
+    top: calc(var(--app-shell-topbar-height, 64px) + 8px);
     right: 12px;
     bottom: auto;
     left: 12px;
     width: auto;
     max-width: calc(100vw - 24px);
-    max-height: min(680px, calc(100dvh - 90px));
+    max-height: min(
+      680px,
+      calc(100dvh - var(--app-shell-topbar-height, 64px) - 26px)
+    );
     border: 1px solid rgba(255, 255, 255, 0.095);
     border-radius: 20px;
   }

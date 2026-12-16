@@ -13,6 +13,34 @@ function response(data: unknown, status = 200): Response {
   });
 }
 
+describe('Objective card reads', () => {
+  it('passes cancellation to the in-flight GET without affecting the next read', async () => {
+    const controller = new AbortController();
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce((input, init) => {
+        const signal = input instanceof Request ? input.signal : init?.signal;
+        if (!signal) throw new Error('Missing cancellation signal');
+        return new Promise<Response>((_, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            {
+              once: true,
+            },
+          );
+        });
+      })
+      .mockResolvedValueOnce(response([]));
+    const source = createRemoteRealityObjectiveDataSource(fetchFn);
+    const pending = source.listObjectives('event', ref, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(source.listObjectives('event', ref)).resolves.toEqual([]);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('M2 Objective corrections', () => {
   it('refreshes Timeline card details only after an accepted batch edit', async () => {
     let accepted = false;

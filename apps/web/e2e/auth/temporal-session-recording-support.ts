@@ -413,6 +413,19 @@ export async function isolatedTemporalAccount(
     throw error;
   }
 }
+export async function setMainSession(composer: Locator, enabled: boolean) {
+  const session = composer.getByRole('checkbox', {
+    name: 'Sessione',
+    exact: true,
+  });
+  if ((await session.isChecked()) !== enabled) {
+    // WebKit can expose the checkbox without a clickable input box.
+    // Use the visible label and verify the actual control before linking goals.
+    await composer.locator('label[data-session-capability="activity"]').click();
+  }
+  await expect(session).toBeChecked({ checked: enabled });
+}
+
 export async function authorRecording(
   page: Page,
   options: {
@@ -497,16 +510,7 @@ export async function authorRecording(
       .last()
       .fill(name);
   }
-  const session = composer.getByRole('checkbox', {
-    name: 'Sessione',
-    exact: true,
-  });
-  if ((await session.isChecked()) !== options.main) {
-    // WebKit can expose the checkbox without a clickable input box.
-    // Use the visible label and verify the actual control before linking goals.
-    await composer.locator('label[data-session-capability="activity"]').click();
-  }
-  await expect(session).toBeChecked({ checked: options.main });
+  await setMainSession(composer, options.main);
   await options.configureObjectives?.(composer);
   const item = await submitCreate(page, composer, {
     kind: 'activity',

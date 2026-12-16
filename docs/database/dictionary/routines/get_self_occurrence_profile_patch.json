@@ -107,10 +107,11 @@
       "Actual history is never overwritten",
       "Correct effective zone/DST handling and bounded candidate scan",
       "Stable replay, stale CAS and protected future conflicts",
-      "Routine/Event source parity"
+      "Routine/Event source parity",
+      "Use the owned resolved or expected instant when available for generated occurrences. Keep explicit extras, unresolved coordinates and local dates on their established paths. Preserve accepted edit zones and exclusions across revision 198."
     ],
     "test_refs": [
-      "apps/backend/tests/integration/temporal/test_b14_m1_scoped_profile_edit.py",
+      "apps/backend/tests/integration/temporal/test_recurring_profile_scoped_edit.py",
       "apps/backend/tests/integration/database/test_current_catalog.py",
       "apps/backend/tests/integration/database/test_database_current_catalog.py"
     ],

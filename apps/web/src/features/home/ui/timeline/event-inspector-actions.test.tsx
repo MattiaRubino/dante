@@ -117,6 +117,13 @@ vi.mock('../../../temporal/remote-recurring-series-edit', () => ({
 vi.mock('../../../temporal/remote-recurring-profile-edit', () => ({
   createRemoteRecurringProfileEdit: () => ({
     loadOccurrenceContext,
+    loadOccurrenceChoice: async (ref: string) => {
+      const context: unknown = await loadOccurrenceContext(ref);
+      const preview = (await loadRecurringPreview(context, 'only_this')) as {
+        selectedProtection: string | null;
+      };
+      return { context, selectedProtection: preview.selectedProtection };
+    },
     loadOccurrencePatch,
     loadPreview: loadRecurringPreview,
     saveEventProfile: saveRecurringEvent,
@@ -435,13 +442,21 @@ describe('Event Inspector actions', () => {
         </output>
       );
     }
-    render(<CardDetailsProbe />);
+    const { unmount } = render(<CardDetailsProbe />);
     expect(await screen.findByText('2/1')).toBeTruthy();
     expect(loadOccurrenceEvent).toHaveBeenCalledWith(
       occurrenceRef,
       expect.any(AbortSignal),
     );
-    expect(listObjectives).toHaveBeenCalledWith('occurrence', occurrenceRef);
+    expect(listObjectives).toHaveBeenCalledWith(
+      'occurrence',
+      occurrenceRef,
+      expect.any(AbortSignal),
+    );
+    const signal = listObjectives.mock.calls[0]![2] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
     expect(loadEvent).not.toHaveBeenCalled();
   });
 
@@ -502,6 +517,43 @@ describe('Event Inspector actions', () => {
     listObjectives.mockResolvedValue([{ label: 'Presenza' }]);
     act(() => invalidateTemporalTimelineRead());
     expect(await screen.findByText('Scaletta 1 · Obiettivi 1')).toBeTruthy();
+  });
+
+  it('starts the known occurrence read while verifying the Event but rejects a mismatched source', async () => {
+    let finish!: (value: boolean) => void;
+    isRecurring.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const occurrenceRef = '0199a555-5555-7555-8555-555555555555';
+    loadOccurrenceContext.mockResolvedValueOnce({
+      occurrenceRef,
+      sourceRef: 'different',
+    });
+    loadRecurringPreview.mockResolvedValueOnce({ selectedProtection: null });
+    render(
+      <EventInspectorActions
+        eventRef={eventRef}
+        occurrenceRef={occurrenceRef}
+        placement={placement}
+        onDuplicate={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Modifica' }));
+    expect(loadOccurrenceContext).toHaveBeenCalledWith(occurrenceRef);
+    expect(screen.queryByText('Solo questa istanza')).toBeNull();
+    await act(async () => {
+      finish(true);
+      await Promise.resolve();
+    });
+    expect(
+      await screen.findByText(
+        'Questa istanza non appartiene all’Evento selezionato.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Solo questa istanza')).toBeNull();
+    expect(saveRecurringEvent).not.toHaveBeenCalled();
   });
 
   it('edits only the selected recurring Event profile without revising the source', async () => {

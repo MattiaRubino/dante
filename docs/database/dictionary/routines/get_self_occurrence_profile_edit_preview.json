@@ -109,7 +109,8 @@
       "Actual history is never overwritten",
       "Correct effective zone/DST handling and bounded candidate scan",
       "Stable replay, stale CAS and immutable protected future exclusions",
-      "Routine/Event source parity"
+      "Routine/Event source parity",
+      "Preserve the complete fingerprint and ordered targets when inventory instants are reused after anchor validation. Retain the resolver for missing instants."
     ],
     "test_refs": [
       "apps/backend/tests/integration/temporal/test_recurring_profile_scoped_edit.py",

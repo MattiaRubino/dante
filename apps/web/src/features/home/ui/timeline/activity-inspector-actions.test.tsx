@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ActivityInspectorActions } from './activity-inspector-actions';
 import { useTimelineCardDetails } from './timeline-card-details';
+import { ActivitySessionCardControls } from '../../../temporal/activity-session-card-controls';
 import type { TimelineEvent } from './model/timeline-types';
 import {
   ActivityCardReadsContext,
@@ -217,6 +218,7 @@ vi.mock('../../../temporal/remote-reality-objective-data-source', () => ({
   }),
 }));
 const loadRecurringContext = vi.fn().mockResolvedValue(null);
+const loadActivityOrigin = vi.fn().mockResolvedValue(null);
 const startExistingActivity = vi.fn().mockResolvedValue(undefined);
 vi.mock('../../../temporal/remote-existing-recurrence', () => ({
   createRemoteExistingRecurrence: () => ({
@@ -232,6 +234,15 @@ const loadRecurringPreview = vi.fn().mockResolvedValue({
 const saveRecurringProfile = vi.fn();
 vi.mock('../../../temporal/remote-recurring-profile-edit', () => ({
   createRemoteRecurringProfileEdit: () => ({
+    loadActivityOrigin,
+    loadActivityChoice: async (ref: string) => {
+      const context: unknown = await loadRecurringContext(ref);
+      if (!context) return null;
+      const preview = (await loadRecurringPreview(context, 'only_this')) as {
+        selectedProtection: string | null;
+      };
+      return { context, selectedProtection: preview.selectedProtection };
+    },
     loadActivityContext: loadRecurringContext,
     loadPreview: loadRecurringPreview,
     saveActivityProfile: saveRecurringProfile,
@@ -336,6 +347,87 @@ loadLifeAreaChoice.mockResolvedValue({
 });
 
 describe('Activity Inspector actions', () => {
+  it('shares initial non-performance with the card snapshot and refreshes the main mark independently', async () => {
+    const fallback = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json([{ planned_schedule_ref: 'part' }]));
+    vi.stubGlobal('fetch', fallback);
+    loadSettings.mockResolvedValueOnce({
+      ...currentSettings,
+      notPerformed: [null],
+    });
+    const onChange = vi.fn();
+    const source = { activityEnabled: () => Promise.resolve(false) };
+    function Card() {
+      const details = useTimelineCardDetails({
+        canonicalBasis: { kind: 'scheduled-activity', activityRef: ref },
+      } as TimelineEvent);
+      return (
+        <>
+          <output>{details?.objectiveCount ?? 'pending'}</output>
+          <ActivitySessionCardControls
+            activityRef={ref}
+            label="Card"
+            source={source}
+            shareCardSnapshot
+            showPlanned={false}
+            onNotPerformedChange={onChange}
+          />
+        </>
+      );
+    }
+    try {
+      render(
+        <ActivityCardReadsContext.Provider value={createActivityCardReads()}>
+          <Card />
+        </ActivityCardReadsContext.Provider>,
+      );
+      await screen.findByText('0');
+      expect(loadSettings).toHaveBeenCalledOnce();
+      expect(fallback).not.toHaveBeenCalled();
+      expect(onChange).toHaveBeenCalledWith(true);
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent('dante:session-changed', { detail: ref }),
+        );
+      });
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(false));
+      expect(fallback).toHaveBeenCalledOnce();
+      expect(loadSettings).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('falls back to the main mark if the shared snapshot is unavailable', async () => {
+    const fallback = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json([{ planned_schedule_ref: null }]));
+    vi.stubGlobal('fetch', fallback);
+    loadSettings.mockRejectedValueOnce(new Error('snapshot unavailable'));
+    try {
+      render(
+        <ActivityCardReadsContext.Provider value={createActivityCardReads()}>
+          <ActivitySessionCardControls
+            activityRef={ref}
+            label="Card"
+            source={{ activityEnabled: () => Promise.resolve(false) }}
+            shareCardSnapshot
+            showPlanned={false}
+          />
+        </ActivityCardReadsContext.Provider>,
+      );
+      await screen.findByText('Sessione attività: non svolta');
+      expect(fallback.mock.calls[0]?.[0]).toBe(
+        `/api/v1/temporal/activities/${ref}/sessions/not-performed`,
+      );
+      expect(fallback.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+      expect(loadSettings).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shares concurrent interval snapshots by Activity and refreshes after failure and invalidation', async () => {
     function Card({ id }: { id: string }) {
       const details = useTimelineCardDetails({
@@ -571,12 +663,9 @@ describe('Activity move to inert Draft Vault', () => {
 describe('Recurring Activity Vault suppression', () => {
   it('hides Bozze for a materialized Routine even when the Timeline card omits its Occurrence ref', async () => {
     get.mockResolvedValue(profile);
-    loadRecurringContext.mockResolvedValueOnce({
-      occurrenceRef: '0199a222-2222-7222-8222-222222222222',
-      sourceRef: '0199a444-4444-7444-8444-444444444444',
-      editRevision: 3,
-      recurrenceStateRef: null,
-    });
+    loadActivityOrigin.mockResolvedValueOnce(
+      '0199a222-2222-7222-8222-222222222222',
+    );
     render(
       <ActivityInspectorActions
         activityRef={ref}
@@ -585,7 +674,8 @@ describe('Recurring Activity Vault suppression', () => {
         onDuplicate={() => undefined}
       />,
     );
-    await waitFor(() => expect(loadRecurringContext).toHaveBeenCalledWith(ref));
+    await waitFor(() => expect(loadActivityOrigin).toHaveBeenCalledWith(ref));
+    expect(loadRecurringContext).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('button', { name: 'Sposta in Bozze' }),
     ).toBeNull();
@@ -758,7 +848,11 @@ describe('Recurring Activity profile scope', () => {
       expect(namedRow?.textContent).toContain('In pausa');
       expect(namedRow?.textContent).toContain('Totale attivo');
     });
-    expect(listActivitySessions).toHaveBeenCalledWith('activity', ref);
+    expect(listActivitySessions).toHaveBeenCalledWith(
+      'activity',
+      ref,
+      expect.any(AbortSignal),
+    );
   });
 
   it('locks timing and capture until the only recorded attempt is explicitly deleted', async () => {
@@ -2070,6 +2164,58 @@ describe('Activity Inspector', () => {
     expect(saveCore).toHaveBeenCalledTimes(2);
     expect(saveCore.mock.calls[1]?.[3]).toBe(saveCore.mock.calls[0]?.[3]);
     expect(revise).not.toHaveBeenCalled();
+  });
+
+  it('keeps early typing and the latest Session read when an old response arrives last', async () => {
+    let finish!: (rows: readonly unknown[]) => void;
+    listActivitySessions.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(
+      <ActivityEditPanel
+        profile={profile}
+        closeRequestRef={createRef()}
+        onSaved={() => undefined}
+        onCancel={() => undefined}
+      />,
+    );
+    const title = await screen.findByRole('textbox', { name: 'Titolo' });
+    const save = await screen.findByRole('button', { name: 'Salva modifiche' });
+    fireEvent.change(title, { target: { value: 'Prima lettera' } });
+    const count = listActivitySessions.mock.calls.length;
+    const notify = (detail?: string) =>
+      window.dispatchEvent(
+        new CustomEvent('dante:session-changed', { detail }),
+      );
+    await act(async () => {
+      notify('unrelated');
+      await Promise.resolve();
+    });
+    expect(listActivitySessions).toHaveBeenCalledTimes(count);
+    expect(save).toHaveProperty('disabled', true);
+    listActivitySessions.mockRejectedValueOnce(
+      new Error('Sessioni non disponibili'),
+    );
+    await act(async () => {
+      notify(profile.activityRef);
+      await Promise.resolve();
+    });
+    await screen.findByText('Sessioni non disponibili');
+    await act(async () => {
+      finish([]);
+      await Promise.resolve();
+    });
+    expect(save).toHaveProperty('disabled', true);
+    expect(screen.getByText('Sessioni non disponibili')).toBeTruthy();
+    await act(async () => {
+      notify();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    expect(title).toHaveProperty('value', 'Prima lettera');
+    expect(listActivitySessions).toHaveBeenCalledTimes(count + 2);
   });
 
   it('keeps Save disabled until registered Sessions are safely loaded', async () => {

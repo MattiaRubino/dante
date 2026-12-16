@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createRemoteRecurringSeriesEdit } from './remote-recurring-series-edit';
+import {
+  createRemoteRecurringSeriesEdit,
+  SeriesConfirmationUnknownError,
+} from './remote-recurring-series-edit';
 import { createRemoteTemporalTimelineDataSource } from './remote-timeline-read';
 import { withTemporalOccurrenceInventoryFence } from './temporal-occurrence-inventory-fence';
 
@@ -219,6 +222,77 @@ describe('recurring review and Timeline checkpoint admission', () => {
       'La ricorrenza o una delle istanze è cambiata.',
     );
     expect(calls).toEqual(['checkpoint', 'accept']);
+  });
+
+  it.each(['offline', 'truncated', 'gateway'])(
+    'retains the review for manual receipt recovery after %s delivery',
+    async (failure) => {
+      const sent: unknown[] = [];
+      const series = createRemoteRecurringSeriesEdit((input, init) => {
+        const url = requestUrl(input);
+        if (url.endsWith('/auth/session'))
+          return Promise.resolve(
+            Response.json({
+              authenticated: true,
+              csrf_token: 'csrf-test',
+            }),
+          );
+        if (url.endsWith('/series-edit-preview'))
+          return Promise.resolve(Response.json(PREVIEW));
+        if (!url.endsWith('/series-edit'))
+          throw new Error('Unexpected request');
+        sent.push(init?.body);
+        if (sent.length === 1) {
+          if (failure === 'offline')
+            return Promise.reject(new TypeError('Network failure'));
+          if (failure === 'truncated')
+            return Promise.resolve(new Response('{'));
+          return Promise.resolve(new Response(null, { status: 502 }));
+        }
+        return Promise.resolve(
+          Response.json({
+            source_native_ref: SOURCE,
+            recurrence_state_ref: STATE,
+            superseded_count: 1,
+            protected_count: 0,
+            preserved_occurrence_ref: null,
+            replayed: true,
+          }),
+        );
+      });
+      const { review, lease } = await series.beginReview(INTENT);
+      const checkpoint = vi.fn(() => Promise.resolve());
+      const queued = withTemporalOccurrenceInventoryFence(checkpoint);
+      try {
+        await expect(
+          series.accept(INTENT, review, lease),
+        ).rejects.toBeInstanceOf(SeriesConfirmationUnknownError);
+        expect(sent).toHaveLength(1);
+        expect(checkpoint).not.toHaveBeenCalled();
+        await series.accept(INTENT, review, lease);
+        expect(sent).toEqual([expect.any(String), sent[0]]);
+      } finally {
+        lease.release();
+      }
+      await queued;
+      expect(checkpoint).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not report lost delivery for an unauthenticated preflight', async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(Response.json({ authenticated: false }));
+    await expect(
+      createRemoteRecurringSeriesEdit(fetchFn).accept(INTENT, {
+        fingerprint: PREVIEW.fingerprint,
+        targetRefs: [SELECTED],
+        newExpectedCount: 1,
+        protected: [],
+      }),
+    ).rejects.toThrow('Sessione non autenticata.');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn.mock.calls[0]?.[0]).toBe('/api/v1/auth/session');
   });
 
   it('keeps the inventory fixed after preview until acceptance completes', async () => {

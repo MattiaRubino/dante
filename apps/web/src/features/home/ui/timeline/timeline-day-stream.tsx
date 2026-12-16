@@ -313,11 +313,15 @@ function TimelineEventCard({
       ? 'Event'
       : 'Evento';
   const recurringLabel = english ? 'Recurring instance' : 'Istanza ricorrente';
-  const plannedIntervalLabel = timelineCardPlannedIntervalLabel(
-    plannedDateKey,
-    event.startMinute,
-    event.endMinute,
-    locale,
+  const plannedIntervalLabel = useMemo(
+    () =>
+      timelineCardPlannedIntervalLabel(
+        plannedDateKey,
+        event.startMinute,
+        event.endMinute,
+        locale,
+      ),
+    [plannedDateKey, event.startMinute, event.endMinute, locale],
   );
   const siblingSessionOpen =
     sessionActivityRef !== null &&
@@ -453,6 +457,7 @@ function TimelineEventCard({
               label={event.title}
               interactive={inlineActionsEnabled}
               showPlanned={false}
+              shareCardSnapshot
               completed={
                 layout.sessionReality?.state === 'ended' || siblingSessionOpen
               }
@@ -632,14 +637,18 @@ function TimelineDay({
 }>) {
   const { t, i18n } = useTranslation('common');
   const isToday = day.date.equals(today);
-  const label = formatDateWithCapitalizedMonth(
-    new Intl.DateTimeFormat(i18n.language, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'long',
-      timeZone: 'UTC',
-    }),
-    new Date(Date.UTC(day.date.year, day.date.month - 1, day.date.day, 12)),
+  const label = useMemo(
+    () =>
+      formatDateWithCapitalizedMonth(
+        new Intl.DateTimeFormat(i18n.language, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'long',
+          timeZone: 'UTC',
+        }),
+        new Date(Date.UTC(day.date.year, day.date.month - 1, day.date.day, 12)),
+      ),
+    [day.date.year, day.date.month, day.date.day, i18n.language],
   );
   const fullLabel = isToday
     ? `${t(($) => $.common.home.timeline.todayPrefix)} · ${label}`
@@ -822,17 +831,21 @@ export function TimelineDayStream({
       })),
     [secondaryZoneIds, rulerDays, primaryZoneId],
   );
-  const openActivityRefs = new Set(
-    displayedDays.flatMap((day) =>
-      day.layouts.flatMap((layout) => {
-        const basis = layout.event.canonicalBasis;
-        return basis?.kind === 'scheduled-activity' &&
-          layout.sessionReality &&
-          layout.sessionReality.state !== 'ended'
-          ? [basis.activityRef]
-          : [];
-      }),
-    ),
+  const openActivityRefs = useMemo(
+    () =>
+      new Set(
+        displayedDays.flatMap((day) =>
+          day.layouts.flatMap((layout) => {
+            const basis = layout.event.canonicalBasis;
+            return basis?.kind === 'scheduled-activity' &&
+              layout.sessionReality &&
+              layout.sessionReality.state !== 'ended'
+              ? [basis.activityRef]
+              : [];
+          }),
+        ),
+      ),
+    [displayedDays],
   );
   const displayedNowMinute = dragGeometry?.nowMinute ?? nowMinute;
   const stateRef = useRef(state);

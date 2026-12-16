@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -503,6 +503,29 @@ async def write_activity_session_editor_attempt(
     response.status_code = 200 if view.replayed or payload.session_ref else 201
     response.headers["Cache-Control"] = "no-store"
     return _response(view)
+
+
+@router.get(
+    "/subject-session-lists",
+    response_model=list[SessionResponse],
+    operation_id="temporal_list_subject_sessions",
+)
+async def list_subject_sessions(
+    subject_ref: Annotated[list[UUID], Query(min_length=1, max_length=24)],
+    response: Response,
+    context: Context,
+    application: Application,
+) -> list[SessionResponse]:
+    """Ordered sessions for distinct owned subjects. Empty lists contribute no rows."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        views = await application.list_for_subjects(
+            self_person_ref=context.self_person_ref,
+            subject_refs=[NativeRef(ref) for ref in subject_ref],
+        )
+    except (SessionNotFoundError, SessionPersistenceError) as exc:
+        raise _problem(exc) from exc
+    return [_response(view) for view in views]
 
 
 @router.get(

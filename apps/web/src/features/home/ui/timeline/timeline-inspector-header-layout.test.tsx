@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -129,6 +129,41 @@ function renderActivityInspector() {
 }
 
 describe('Activity/Event Inspector main Session header', () => {
+  it('retains focus through a Timeline refresh and uses the current Escape handler', () => {
+    const first = vi.fn();
+    const next = vi.fn();
+    const inspector = (ref: string, close: () => void) => (
+      <EventDetailDialog
+        detail={{
+          title: 'Allenamento',
+          dateKey: '2026-11-20',
+          startMinute: 900,
+          endMinute: 930,
+          groupLabel: 'Salute',
+          ownerKind: 'activity',
+        }}
+        sessionSubject={{ kind: 'activity', ref }}
+        opener={null}
+        onClose={close}
+      />
+    );
+    const { rerender } = render(inspector('activity-1', first));
+    const close = screen.getByRole('button', { name: 'Chiudi Inspector' });
+    expect(document.activeElement).toBe(close);
+    const start = screen.getByRole('button', { name: 'Avvia' });
+    const blur = vi.fn();
+    start.addEventListener('blur', blur);
+    start.focus();
+    rerender(inspector('activity-1', next));
+    expect(document.activeElement).toBe(start);
+    expect(blur).not.toHaveBeenCalled();
+    fireEvent.keyDown(start, { key: 'Escape' });
+    expect(next).toHaveBeenCalledOnce();
+    expect(first).not.toHaveBeenCalled();
+    rerender(inspector('activity-2', next));
+    expect(document.activeElement).toBe(close);
+  });
+
   it.each([false, true])(
     'keeps a single main Play/Stop on the title row with multiple intervals=%s',
     (multipleIntervals) => {

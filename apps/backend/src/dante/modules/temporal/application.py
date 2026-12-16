@@ -564,7 +564,96 @@ class TemporalTimelineApplication:
         )
         statement = text(
             """
-            WITH self_source AS (
+            WITH window_placement AS MATERIALIZED (
+                -- Restrict all five current Schedule forms before resolving
+                -- subject profiles. Keep interval overlap half-open.
+                SELECT schedule.schedule_ref,
+                       schedule.subject_native_ref,
+                       current.material_state_ref,
+                       placement.temporal_form_code,
+                       lower(date_payload.date_span) AS start_date,
+                       upper(date_payload.date_span) AS end_date_exclusive,
+                       floating_payload.starts_local_at AS floating_starts_local_at,
+                       floating_payload.ends_local_at AS floating_ends_local_at,
+                       named_payload.starts_local_at AS named_starts_local_at,
+                       named_payload.ends_local_at AS named_ends_local_at,
+                       named_payload.zone_id AS schedule_zone_id,
+                       named_payload.end_zone_id AS schedule_end_zone_id,
+                       named_payload.resolved_start_at,
+                       named_payload.resolved_end_at,
+                       absolute_payload.starts_at,
+                       absolute_payload.ends_at,
+                       coarse_payload.local_date AS coarse_local_date,
+                       coarse_payload.period_code
+                  FROM dante.schedule AS schedule
+                  JOIN dante.schedule_current_placement AS current
+                    ON current.scoped_owner_ref=schedule.schedule_ref
+                  JOIN dante.schedule_placement_state AS placement
+                    ON placement.material_state_ref=current.material_state_ref
+                   AND placement.schedule_ref=schedule.schedule_ref
+                  LEFT JOIN dante.schedule_placement_date_state AS date_payload
+                    ON date_payload.material_state_ref=placement.material_state_ref
+                  LEFT JOIN dante.schedule_placement_floating_local_state AS floating_payload
+                    ON floating_payload.material_state_ref=placement.material_state_ref
+                  LEFT JOIN dante.schedule_placement_named_zone_state AS named_payload
+                    ON named_payload.material_state_ref=placement.material_state_ref
+                  LEFT JOIN dante.schedule_placement_absolute_state AS absolute_payload
+                    ON absolute_payload.material_state_ref=placement.material_state_ref
+                  LEFT JOIN dante.schedule_placement_coarse_local_period_state AS coarse_payload
+                    ON coarse_payload.material_state_ref=placement.material_state_ref
+                 WHERE (
+                    (
+                        placement.temporal_form_code='date_span'
+                        AND date_payload.date_span
+                            && daterange(:start_date,:end_date_exclusive,'[)')
+                    )
+                    OR (
+                        placement.temporal_form_code='floating_local'
+                        AND floating_payload.extent_code='interval'
+                        AND floating_payload.starts_local_at < :end_local_at
+                        AND floating_payload.ends_local_at > :start_local_at
+                    )
+                    OR (
+                        placement.temporal_form_code='named_zone_local'
+                        AND named_payload.extent_code='interval'
+                        AND named_payload.resolved_start_at IS NOT NULL
+                        AND named_payload.resolved_end_at IS NOT NULL
+                        AND named_payload.resolved_start_at < :end_instant
+                        AND named_payload.resolved_end_at > :start_instant
+                    )
+                    OR (
+                        placement.temporal_form_code='absolute'
+                        AND absolute_payload.extent_code='interval'
+                        AND absolute_payload.starts_at < :end_instant
+                        AND absolute_payload.ends_at > :start_instant
+                    )
+                    OR (
+                        placement.temporal_form_code='coarse_local_period'
+                        AND coarse_payload.local_date >= :start_date
+                        AND coarse_payload.local_date < :end_date_exclusive
+                    )
+                 )
+            ), window_subject AS MATERIALIZED (
+                SELECT DISTINCT subject_native_ref FROM window_placement
+            ), window_activity AS MATERIALIZED (
+                SELECT intention.activity_ref, intention.self_person_ref, intention.title,
+                       dante.get_self_materialized_activity_occurrence(
+                           :self_person_ref,intention.activity_ref
+                       ) AS occurrence_ref
+                  FROM window_subject AS visible
+                  JOIN dante.activity_intention AS intention
+                    ON intention.activity_ref=visible.subject_native_ref
+                 WHERE intention.self_person_ref=:self_person_ref
+                   AND intention.retired_at IS NULL
+            ), activity_roles AS MATERIALIZED (
+                -- Include roles outside the window. An interval suppresses
+                -- its envelope even if that interval is not visible today.
+                SELECT role.schedule_ref, role.role_code, schedule.subject_native_ref
+                  FROM dante.get_self_activity_schedule_roles(
+                      :self_person_ref, ARRAY(SELECT activity_ref FROM window_activity)
+                  ) AS role
+                  JOIN dante.schedule AS schedule ON schedule.schedule_ref=role.schedule_ref
+            ), self_source AS (
                 SELECT 'routine'::text AS source_kind,
                        routine.routine_ref AS source_native_ref,
                        CAST(:self_person_ref AS uuid) AS self_person_ref,
@@ -577,20 +666,18 @@ class TemporalTimelineApplication:
                        expectation.title
                   FROM dante.event_expectation AS expectation
             ), scheduled_occurrence AS (
-                SELECT DISTINCT ON (schedule.subject_native_ref)
-                       occurrence.*
-                  FROM dante.schedule AS schedule
-               JOIN dante.schedule_current_placement AS current
-                    ON current.scoped_owner_ref=schedule.schedule_ref
+                SELECT DISTINCT ON (visible.subject_native_ref) occurrence.*
+                  FROM window_subject AS visible
+                  JOIN dante.native_address AS address
+                    ON address.native_ref=visible.subject_native_ref
+                   AND address.owner_family='occurrence'
                   CROSS JOIN LATERAL dante.get_self_occurrence(
-                      :self_person_ref,
-                      schedule.subject_native_ref
+                      :self_person_ref,visible.subject_native_ref
                   ) AS occurrence
                  WHERE NOT occurrence.skipped
                    AND NOT dante.is_self_recurring_occurrence_superseded(
                        :self_person_ref,occurrence.occurrence_ref
                    )
-                 ORDER BY schedule.subject_native_ref,schedule.schedule_ref
             ), event_structure AS MATERIALIZED (
                 SELECT state.source_native_ref,
                        state.governing_recurrence_state_ref,
@@ -611,7 +698,13 @@ class TemporalTimelineApplication:
                 SELECT 'activity'::text AS owner_kind,
                        intention.activity_ref AS subject_native_ref,
                        intention.self_person_ref,
-                       COALESCE(profile_edit.patch->>'title',intention.title) AS title,
+                       COALESCE(
+                           CASE WHEN intention.occurrence_ref IS NOT NULL THEN
+                               dante.get_self_occurrence_profile_patch(
+                                   :self_person_ref,intention.occurrence_ref
+                               )->>'title'
+                           END,intention.title
+                       ) AS title,
                        NULL::text AS source_kind,
                        NULL::uuid AS source_native_ref,
                        NULL::uuid AS occurrence_ref,
@@ -619,27 +712,11 @@ class TemporalTimelineApplication:
                        NULL::uuid AS life_area_override_ref,
                        false AS series_life_area_present,
                        NULL::uuid AS series_life_area_ref
-                  FROM dante.activity_intention AS intention
-             LEFT JOIN LATERAL (
-                 SELECT CASE
-                     WHEN origin.occurrence_ref IS NULL THEN '{}'::jsonb
-                     ELSE dante.get_self_occurrence_profile_patch(
-                         :self_person_ref,origin.occurrence_ref
-                     )
-                 END AS patch
-                   FROM (
-                       SELECT dante.get_self_materialized_activity_occurrence(
-                           :self_person_ref,intention.activity_ref
-                       ) AS occurrence_ref
-                   ) origin
-             ) profile_edit ON true
-                 WHERE intention.retired_at IS NULL
-                   AND NOT dante.is_self_recurring_occurrence_superseded(
-                       :self_person_ref,
-                       dante.get_self_materialized_activity_occurrence(
-                           :self_person_ref,intention.activity_ref
-                       )
-                   )
+                  FROM window_activity AS intention
+                 WHERE intention.occurrence_ref IS NULL
+                    OR NOT dante.is_self_recurring_occurrence_superseded(
+                        :self_person_ref,intention.occurrence_ref
+                    )
                 UNION ALL
                 SELECT 'event'::text AS owner_kind,
                        expectation.event_ref AS subject_native_ref,
@@ -668,7 +745,10 @@ class TemporalTimelineApplication:
                            AS series_life_area_present,
                        NULLIF(first_edit.structure_snapshot->>'life_area_ref','')::uuid
                            AS series_life_area_ref
-                  FROM dante.event_expectation AS expectation
+                  FROM window_subject AS visible
+                  JOIN dante.event_expectation AS expectation
+                    ON expectation.event_ref=visible.subject_native_ref
+                   AND expectation.self_person_ref=:self_person_ref
              LEFT JOIN LATERAL (
                  -- A converted Event keeps its physical first Schedule.
                  -- That card must read the accepted first-Occurrence patch,
@@ -694,6 +774,9 @@ class TemporalTimelineApplication:
                        linked_state.effective_structure_state_ref
                    ) AS policy ON TRUE
               ) AS effective_policy ON TRUE
+                  -- Seed, first occurrence and structure revision are unique.
+                  -- Bound the estimate across these set-returning functions.
+                  LIMIT 1
              ) AS first_edit ON TRUE
                 UNION ALL
                 SELECT 'occurrence'::text AS owner_kind,
@@ -741,23 +824,28 @@ class TemporalTimelineApplication:
                    subject.series_life_area_present,
                    subject.series_life_area_ref,
                    schedule.schedule_ref,
-                   COALESCE(user_lock.locked,false) AS placement_locked,
-                   current.material_state_ref,
-                   placement.temporal_form_code,
-                   lower(date_payload.date_span) AS start_date,
-                   upper(date_payload.date_span) AS end_date_exclusive,
-                   floating_payload.starts_local_at AS floating_starts_local_at,
-                   floating_payload.ends_local_at AS floating_ends_local_at,
-                   named_payload.starts_local_at AS named_starts_local_at,
-                   named_payload.ends_local_at AS named_ends_local_at,
-                   named_payload.zone_id AS schedule_zone_id,
-                   named_payload.end_zone_id AS schedule_end_zone_id,
-                   named_payload.resolved_start_at,
-                   named_payload.resolved_end_at,
-                   absolute_payload.starts_at,
-                   absolute_payload.ends_at,
-                   coarse_payload.local_date AS coarse_local_date,
-                   coarse_payload.period_code,
+                   CASE WHEN subject.owner_kind='activity' THEN COALESCE((
+                       SELECT user_lock.locked
+                         FROM dante.get_self_schedule_placement_lock(
+                             :self_person_ref,schedule.schedule_ref
+                         ) AS user_lock
+                   ),false) ELSE false END AS placement_locked,
+                   schedule.material_state_ref,
+                   schedule.temporal_form_code,
+                   schedule.start_date,
+                   schedule.end_date_exclusive,
+                   schedule.floating_starts_local_at,
+                   schedule.floating_ends_local_at,
+                   schedule.named_starts_local_at,
+                   schedule.named_ends_local_at,
+                   schedule.schedule_zone_id,
+                   schedule.schedule_end_zone_id,
+                   schedule.resolved_start_at,
+                   schedule.resolved_end_at,
+                   schedule.starts_at,
+                   schedule.ends_at,
+                   schedule.coarse_local_date,
+                   schedule.period_code,
                    occurrence.family_code,
                    occurrence.generated_date,
                    occurrence.generated_wall_time,
@@ -771,32 +859,12 @@ class TemporalTimelineApplication:
                    occurrence.quota_zone_id,
                    occurrence.position_index
               FROM self_subject AS subject
-              JOIN dante.schedule AS schedule
+              JOIN window_placement AS schedule
                 ON schedule.subject_native_ref=subject.subject_native_ref
-              LEFT JOIN LATERAL dante.get_self_schedule_placement_lock(
-                  :self_person_ref, schedule.schedule_ref
-              ) AS user_lock
+              LEFT JOIN activity_roles AS activity_role
                 ON subject.owner_kind='activity'
-              LEFT JOIN LATERAL dante.get_self_activity_schedule_roles(
-                  :self_person_ref, ARRAY[subject.subject_native_ref]
-              ) AS activity_role
-                ON subject.owner_kind='activity'
+               AND activity_role.subject_native_ref=subject.subject_native_ref
                AND activity_role.schedule_ref=schedule.schedule_ref
-              JOIN dante.schedule_current_placement AS current
-                ON current.scoped_owner_ref=schedule.schedule_ref
-              JOIN dante.schedule_placement_state AS placement
-                ON placement.material_state_ref=current.material_state_ref
-               AND placement.schedule_ref=schedule.schedule_ref
-              LEFT JOIN dante.schedule_placement_date_state AS date_payload
-                ON date_payload.material_state_ref=placement.material_state_ref
-              LEFT JOIN dante.schedule_placement_floating_local_state AS floating_payload
-                ON floating_payload.material_state_ref=placement.material_state_ref
-              LEFT JOIN dante.schedule_placement_named_zone_state AS named_payload
-                ON named_payload.material_state_ref=placement.material_state_ref
-              LEFT JOIN dante.schedule_placement_absolute_state AS absolute_payload
-                ON absolute_payload.material_state_ref=placement.material_state_ref
-              LEFT JOIN dante.schedule_placement_coarse_local_period_state AS coarse_payload
-                ON coarse_payload.material_state_ref=placement.material_state_ref
               LEFT JOIN scheduled_occurrence AS occurrence
                 ON occurrence.occurrence_ref=subject.occurrence_ref
              WHERE subject.self_person_ref=:self_person_ref
@@ -808,10 +876,9 @@ class TemporalTimelineApplication:
                            activity_role.role_code IS DISTINCT FROM 'envelope'
                            OR NOT EXISTS (
                                SELECT 1
-                                 FROM dante.get_self_activity_schedule_roles(
-                                     :self_person_ref, ARRAY[subject.subject_native_ref]
-                                 ) AS occupied
-                                WHERE occupied.role_code='interval'
+                                 FROM activity_roles AS occupied
+                                WHERE occupied.subject_native_ref=subject.subject_native_ref
+                                  AND occupied.role_code='interval'
                            )
                        )
                    )
@@ -828,53 +895,21 @@ class TemporalTimelineApplication:
                          LIMIT 1
                     )
                )
-               AND (
-                    (
-                        placement.temporal_form_code='date_span'
-                        AND date_payload.date_span
-                            && daterange(:start_date,:end_date_exclusive,'[)')
-                    )
-                    OR (
-                        placement.temporal_form_code='floating_local'
-                        AND floating_payload.extent_code='interval'
-                        AND floating_payload.starts_local_at < :end_local_at
-                        AND floating_payload.ends_local_at > :start_local_at
-                    )
-                    OR (
-                        placement.temporal_form_code='named_zone_local'
-                        AND named_payload.extent_code='interval'
-                        AND named_payload.resolved_start_at IS NOT NULL
-                        AND named_payload.resolved_end_at IS NOT NULL
-                        AND named_payload.resolved_start_at < :end_instant
-                        AND named_payload.resolved_end_at > :start_instant
-                    )
-                    OR (
-                        placement.temporal_form_code='absolute'
-                        AND absolute_payload.extent_code='interval'
-                        AND absolute_payload.starts_at < :end_instant
-                        AND absolute_payload.ends_at > :start_instant
-                    )
-                    OR (
-                        placement.temporal_form_code='coarse_local_period'
-                        AND coarse_payload.local_date >= :start_date
-                        AND coarse_payload.local_date < :end_date_exclusive
-                    )
-               )
              ORDER BY
-                   CASE placement.temporal_form_code
-                       WHEN 'date_span' THEN lower(date_payload.date_span)::timestamp
-                       WHEN 'floating_local' THEN floating_payload.starts_local_at
+                   CASE schedule.temporal_form_code
+                       WHEN 'date_span' THEN schedule.start_date::timestamp
+                       WHEN 'floating_local' THEN schedule.floating_starts_local_at
                        WHEN 'named_zone_local' THEN timezone(
                            CAST(:effective_zone_id AS text),
-                           named_payload.resolved_start_at
+                           schedule.resolved_start_at
                        )
                        WHEN 'absolute' THEN timezone(
                            CAST(:effective_zone_id AS text),
-                           absolute_payload.starts_at
+                           schedule.starts_at
                        )
-                       WHEN 'coarse_local_period' THEN coarse_payload.local_date::timestamp
+                       WHEN 'coarse_local_period' THEN schedule.coarse_local_date::timestamp
                    END,
-                   CASE placement.temporal_form_code
+                   CASE schedule.temporal_form_code
                        WHEN 'date_span' THEN 0
                        WHEN 'coarse_local_period' THEN 1
                        ELSE 2

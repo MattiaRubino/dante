@@ -55,6 +55,21 @@ const minimumEvaluation = {
 } as const;
 
 describe('remote session data source', () => {
+  it('groups lists by subject, preserving planned attempts and rejecting unrelated rows', async () => {
+    const fetcher = vi.fn<typeof fetch>(() =>
+      resolvedJson([{ ...openSession, planned_schedule_ref: PLANNED }]),
+    );
+    const source = createRemoteTemporalSessionDataSource(fetcher);
+    const groups = await source.listSubjects([STATE, SUBJECT]);
+    expect(groups.get(STATE)).toEqual([]);
+    expect(groups.get(SUBJECT)).toMatchObject([
+      { sessionRef: SESSION, plannedScheduleRef: PLANNED, open: true },
+    ]);
+    await expect(source.listSubjects([STATE, PLANNED])).rejects.toMatchObject({
+      kind: 'protocol',
+    });
+  });
+
   it('starts one planned Activity row as a linked real Session', async () => {
     const fetchFn = vi.fn<typeof fetch>((input, init) => {
       if (requestUrl(input).endsWith('/api/v1/auth/session')) {

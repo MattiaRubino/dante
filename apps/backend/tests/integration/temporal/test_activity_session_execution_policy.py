@@ -78,6 +78,44 @@ def test_activity_execution_policy_is_explicit_current_and_self_scoped(
         assert started.status_code == 201
         assert started.json()["subject_native_ref"] == activity_ref
 
+        empty = client.post(
+            "/api/v1/temporal/authoring/activities",
+            json={"operation_id": "u6:policy:empty", "title": "Empty"},
+            headers=headers,
+        )
+        assert empty.status_code == 201
+        empty_ref = empty.json()["activity_ref"]
+        lists = "/api/v1/temporal/subject-session-lists"
+        params = {"subject_ref": [empty_ref, activity_ref, activity_ref]}
+        batch = client.get(lists, params=params, headers=_base_headers())
+        assert batch.status_code == 200
+        assert batch.headers["cache-control"] == "no-store"
+        assert len(batch.json()) == 1
+        row = batch.json()[0]
+        for field in (
+            "subject_native_ref",
+            "session_ref",
+            "timing_material_state_ref",
+            "open",
+            "paused",
+            "planned_schedule_ref",
+            "started_at",
+            "ended_at",
+            "duration_evaluations",
+        ):
+            assert row[field] == started.json()[field]
+        assert (
+            client.get(lists, params={"subject_ref": [empty_ref]}, headers=_base_headers()).json()
+            == []
+        )
+        assert (
+            client.get(
+                lists, params={"subject_ref": [empty_ref] * 25}, headers=_base_headers()
+            ).status_code
+            == 422
+        )
+        assert client.get(lists, headers=_base_headers()).status_code == 422
+
         stale = client.post(
             path,
             json={
@@ -123,8 +161,22 @@ def test_activity_execution_policy_is_explicit_current_and_self_scoped(
         assert replay_started.json()["session_ref"] == started.json()["session_ref"]
 
     with TestClient(app, base_url=_CANONICAL_ORIGIN) as other:
-        _signin(other, bob)
+        other_token = _signin(other, bob)
         assert other.get(path, headers=_base_headers()).status_code == 404
+        assert other.get(lists, params=params, headers=_base_headers()).status_code == 404
+        own = other.post(
+            "/api/v1/temporal/authoring/activities",
+            json={"operation_id": "u6:policy:other", "title": "Bob"},
+            headers={**_base_headers(), CSRF_HEADER_NAME: other_token},
+        )
+        assert own.status_code == 201
+        mixed = other.get(
+            lists,
+            params={"subject_ref": [own.json()["activity_ref"], activity_ref]},
+            headers=_base_headers(),
+        )
+        assert mixed.status_code == 404
+        assert started.json()["session_ref"] not in mixed.text
 
     with (
         psycopg.connect(

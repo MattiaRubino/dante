@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 
 import {
   createRemoteTemporalSessionDataSource,
+  TemporalSessionRemoteError,
   type TemporalSessionView,
 } from '../../../temporal/remote-session-data-source';
 import type { TemporalTimelineWindow } from '../../../temporal/timeline-read';
 
 type Rows = ReadonlyMap<string, readonly TemporalSessionView[]>;
 const empty: Rows = new Map();
+const maxSubjects = 24;
 
 // The surface supplies sorted, unique refs across timed and all-day cards.
 // Group and color projections can rebuild both arrays for the same window.
@@ -28,28 +30,66 @@ export function useTimelineSessionLists(
 
   useEffect(() => {
     if (!subjects.size || !windowSnapshot) return;
-    const pending = new Map<string, AbortController>();
+    type Group = { controller: AbortController; remaining: number };
+    const pending = new Map<string, Group>();
     let disposed = false;
+
+    const load = async (refs: string[]) => {
+      const group = {
+        controller: new AbortController(),
+        remaining: refs.length,
+      };
+      for (const ref of refs) {
+        const previous = pending.get(ref);
+        if (previous && --previous.remaining === 0) previous.controller.abort();
+        pending.set(ref, group);
+      }
+      const signal = group.controller.signal;
+      if (refs.length > 1) {
+        try {
+          const lists = await source.listSubjects(refs, signal);
+          return refs.map((ref) => ({
+            ref,
+            group,
+            rows: lists.get(ref) ?? null,
+          }));
+        } catch (error) {
+          // A deleted subject can invalidate a whole group. Recover its
+          // siblings independently, never retry a revoked or retired read.
+          if (
+            signal.aborted ||
+            !(error instanceof TemporalSessionRemoteError) ||
+            error.status !== 404
+          ) {
+            return refs.map((ref) => ({ ref, group, rows: null }));
+          }
+        }
+      }
+      return Promise.all(
+        refs.map(async (ref) => {
+          if (pending.get(ref) !== group) return { ref, group, rows: null };
+          try {
+            const rows = await source.list('activity', ref, signal);
+            return { ref, group, rows };
+          } catch {
+            return { ref, group, rows: null };
+          }
+        }),
+      );
+    };
 
     // Publish a window in one render. A live change can overtake that batch
     // without waiting for other subjects or being undone by their responses.
     const read = async (refs: Iterable<string>) => {
-      const results = await Promise.all(
-        Array.from(refs, async (ref) => {
-          pending.get(ref)?.abort();
-          const controller = new AbortController();
-          pending.set(ref, controller);
-          try {
-            const rows = await source.list('activity', ref, controller.signal);
-            return { ref, controller, rows };
-          } catch {
-            return { ref, controller, rows: null };
-          }
-        }),
-      );
+      const keys = [...refs];
+      const groups = [];
+      for (let i = 0; i < keys.length; i += maxSubjects) {
+        groups.push(load(keys.slice(i, i + maxSubjects)));
+      }
+      const results = (await Promise.all(groups)).flat();
       if (disposed) return;
       const current = results.filter(
-        ({ ref, controller }) => pending.get(ref) === controller,
+        ({ ref, group }) => pending.get(ref) === group,
       );
       if (!current.length) return;
       for (const { ref } of current) pending.delete(ref);
@@ -86,7 +126,7 @@ export function useTimelineSessionLists(
     return () => {
       disposed = true;
       window.removeEventListener('dante:session-changed', refresh);
-      for (const controller of pending.values()) controller.abort();
+      for (const group of new Set(pending.values())) group.controller.abort();
     };
   }, [source, subjects, windowSnapshot]);
 

@@ -910,11 +910,21 @@ function OpenEventDetailDialog({
     };
   }, [detail, opener, anchorPoint, currentEditingProfile, eventEditorMode]);
 
+  // The parent supplies a new close callback on each refresh. Updating
+  // keyboard handlers must not blur a field or trigger its draft write.
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+  }, [
+    reviewOwner,
+    detail?.realitySubject?.ref,
+    currentEditingProfile?.activityRef,
+    eventEditorMode,
+  ]);
+
   useEffect(() => {
     if (!detail) {
       return;
     }
-    closeButtonRef.current?.focus();
     const keydown = (event: globalThis.KeyboardEvent) => {
       if (
         event.target instanceof Element &&

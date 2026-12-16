@@ -32,6 +32,7 @@ from dante.modules.temporal.objective_measurements import validate_template_meas
 from dante.modules.temporal.occurrence import (
     CalendarCoordinate,
     OccurrenceApplication,
+    OccurrenceSourceNotFoundError,
     _calendar_candidates,
     _candidate_instant,
     _occurrence,
@@ -1365,11 +1366,18 @@ class RecurringSeriesEditApplication:
                 for item in cast(list[dict[str, str]], proposed_structure["expected_participants"])
             ):
                 raise SeriesReconciliationError("Recurring Event participant is unavailable.")
-        inventory = await self._inventories.read_in_session(
-            session,
-            self_person_ref=self_person_ref,
-            selected_occurrence_ref=selected_occurrence_ref,
-        )
+        try:
+            inventory = await self._inventories.read_in_session(
+                session,
+                self_person_ref=self_person_ref,
+                selected_occurrence_ref=selected_occurrence_ref,
+            )
+        except OccurrenceSourceNotFoundError as exc:
+            # An owned historical row can still exist after another acceptance
+            # superseded it. The current edit inventory excludes that row.
+            raise RecurringSeriesEditConflictError(
+                "Selected instance is no longer available."
+            ) from exc
         by_ref: dict[UUID, CalendarCoordinate] = {}
         for item in inventory.occurrences:
             if item.origin_code != "recurrence_generated":

@@ -1,3 +1,1378 @@
+## B15.4 bounded closure and B15.5 candidate
+
+**2026-12-16. Branch-local review on feature/timeline-temporal-operational,
+from `104bbfcb92e1e8b2c11f0b4408753a78b191b2f6`.** The owner approved
+security and dependency work, candidate preparation and non-browser tests.
+Stop before any browser group or E2E performance analysis. No change to
+Grafana configuration, no deployment, PR or integration into protected main.
+
+### Security review
+
+Keep the [Timeline reliability evidence](#b154-timeline-reliability) and
+the [audit dispositions](timeline-temporal-operational-b15-audit-register.md).
+A06–A08 and A29 retain the Session, series retry and focus regressions.
+A14 retains owner checks and receipt isolation. A15 retains explicit logout
+cleanup. Account replacement, missed logout signals and expiry remain
+with Access. A23 keeps the existing static and logging checks. The owner
+defers Grafana and live alert delivery. A26 requires checking disposable
+PostgreSQL resources around this run. Hosted CI and a recovery drill with
+a populated backup remain separate from this local review.
+
+- The GitHub default-branch inventory had 120 open alerts at inspection,
+  including two critical. This is separate from the feature lockfiles and
+  does not measure exploitability. The candidate started with 16 Python
+  audit entries across six packages (including duplicate advisory sources)
+  and 111 pnpm findings, including two critical entries.
+- Update the Python locks and constraints for certifi, dnspython, joserfc,
+  Mako, OpenTelemetry and urllib3. Keep the SDK and OTLP components aligned.
+  `uv audit --locked` found no known vulnerabilities in 85 packages.
+- Update Vite, Vitest, Zod and affected transitive dependencies. Keep
+  Expo on SDK 57, with its compatible React Native patch. Preserve
+  the 24-hour minimum release age and build permissions. The frozen
+  install, Expo compatibility check and Android Hermes bundle passed.
+  The [known workspace peer diagnostic](../development/frontend-local-development.md#15-known-workspace-peer-diagnostic)
+  remains for mobile React versus web React DOM. No device claim.
+- The [workspace overrides](../../pnpm-workspace.yaml) include minimatch
+  11 for affected 10.x tooling and a fixed URI decoder for query-string.
+  Before the [compatibility patch](../../patches/query-string@7.1.3.patch),
+  a real Expo Router query parse threw TypeError because the new decoder
+  has an ESM default export. The [mobile bundle check](../../tooling/check-mobile-bundle.mjs)
+  now exercises the parser resolved from Router with UTF-8, repeated keys,
+  literal percent, malformed input, time zones and round trips. Retire
+  the patch when the upstream parser handles the fixed decoder directly.
+  `pnpm audit` found no known vulnerabilities after the fixes.
+- Gitleaks 8.30.1, release archive checked against GitHub SHA-256,
+  with output redacted. The working snapshot had 12 generic-key matches
+  across synthetic passkey data, World Focus fixture references, a Git
+  revision and prose. The committed range from the verified main tip to
+  the starting branch tip had one match in the same timezone prose.
+  No credential identified in this review. Keep raw logs out of Git.
+  The review excludes ignored local data and external secret stores.
+
+### Qualification boundary
+
+Use the [normal test inventory](../../tooling/verify-all-current-tests-local.sh)
+on a clean, pinned feature commit. Select the first 24 groups verbatim
+and record each exit, elapsed time, commit and source stability under
+ignored `temp/b155-normal-*`. Include the real PostgreSQL harness,
+catalog, ACL and forward upgrade checks at single head `20261216_199`
+and regenerate the typed client from source. The preparatory generated
+drift check verified 604 files. Keep both forward revisions and the new
+generated query model. Do not mix earlier browser evidence into this gate.
+
+**B15.5 stays open.** WEB_BROWSER_FIXTURE, WEB_BROWSER_NONAUTH and
+WEB_BROWSER_REAL_STACK are NOT_RUN by owner direction on this candidate.
+Plan their order and action timings with the owner before starting.
+Recheck the [last performance review](#activity-edit-and-populated-calendars),
+including separate Event Edit measurements, initial Firefox scroll and
+the WebKit return. A complete gate and owner review still precede B15.6.
+
+## Activity Edit and populated calendars
+
+**2026-12-16. Sixth and final performance pass before B15.5 on
+feature/timeline-temporal-operational, base `104bbfcb92e1e8b2c11f0b4408753a78b191b2f6`.**
+Local candidate after [Continuous Timeline and Day](#continuous-timeline-and-day).
+No new route, DB change, persisted cache, change to writes or new UI.
+Continuous Timeline and Day remain the scope. Week remains deferred.
+
+### Read boundaries
+
+- [Activity Inspector](../../apps/web/src/features/home/ui/timeline/activity-inspector-actions.tsx)
+  retains a known Occurrence reference from the card or the verified
+  membership of this Activity and displayed profile revision. A failed
+  lookup still withholds the Vault action. On Edit, read a new profile
+  and current origin. With a known key, the
+  [recurring reader](../../apps/web/src/features/temporal/remote-recurring-profile-edit.ts)
+  starts new state and protection reads alongside the origin check.
+  Only use them if that origin matches. For a changed origin, read the
+  correct pair. For a one-off, discard the pair. An origin failure
+  rejects the operation. Without a hint, read the origin first.
+  Preserve the existing revision and protection checks and fresh
+  editor, preview and save boundaries.
+- [Timed Activity cards](../../apps/web/src/features/home/ui/timeline/timeline-day-stream.tsx)
+  request an initial edit snapshot for Area and Objective projections.
+  Use its main non-performance mark in
+  [Session controls](../../apps/web/src/features/temporal/activity-session-card-controls.tsx)
+  in the same commit, using the existing per-Timeline sibling read
+  keyed by Activity and generation. Both backend readers use
+  `list_self_session_not_performed`. Only a null planned Schedule
+  identifies the main mark. Missing data or a failed snapshot falls
+  back to a dedicated read. Session changes always get an independent
+  fresh read. A cancelled reader cannot publish the prior mark.
+  Keep capability checks and Inspector reads independent. Planned
+  counts retain their own read because the placement-history filters
+  in children and edit snapshots differ.
+- Reuse the localized planned interval for unchanged planned day,
+  endpoints and locale. Keep day labels keyed by date and language
+  and the open-Activity set by displayed days. No reuse across mounts.
+  Keep all prior organization invalidations and checkpoint reads,
+  including assignment and color revisions after materialization.
+
+### Six Chromium journeys
+
+Run `python3 tooling/testing/run_timeline_baseline.py`. Reports under
+`temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`. Controls
+`xp4sl74t` and `pfdtdu54` have localDelta
+`84aae0af143c1d45262336cd54540c61890c0ffc485a7984fdcc59d19b5cc93e`.
+Candidates `_rkxx_dx` and `8dqr7w8d` have localDelta
+`9c0cbf89f024bf49e19fb150b53fe4707e15d06d351d4eb003eaf6fc335ba910`.
+All four had stable before/after inputs, six browser cases passed
+per run and zero retries. The wrapper returned nonzero with the sole
+gap `Mixed or modified sources` each time. Diagnostic evidence only.
+
+UI values use DOM measurements. Count · median / maximum in ms,
+nearest-rank Home p95, GET starts including missing durations.
+Both candidates captured 83/85 Home visits, missing two in P2-E01.
+Frame coverage for Home was 28/30 in P2-A01 and 27 then 28 of 32 in
+P2-E01. Create close frames captured 2/13 in sessions-100 and missed
+OBJ-08 in the first candidate. One Session command per action per
+run gives little evidence about tails.
+
+| Measurement | Previous | Previous repeat | Candidate | Candidate repeat |
+| --- | ---: | ---: | ---: | ---: |
+| P2-A01 Edit DOM | 5 · 247.1 / 334.5 | 5 · 230.7 / 318.3 | 5 · 156.2 / 219.5 | 5 · 152.7 / 255.7 |
+| P2-A01 first step DOM | 5 · 154.5 / 200.4 | 5 · 127.2 / 180.6 | 5 · 86.5 / 106.6 | 5 · 80.9 / 160.4 |
+| P2-A01 series-edit HTTP | 3 · 299.8 / 310.9 | 3 · 283.8 / 298.7 | 3 · 293.1 / 308.0 | 3 · 285.4 / 297.4 |
+| P2-E01 Edit DOM | 5 · 119.5 / 219.7 | 5 · 151.1 / 180.8 | 5 · 136.0 / 164.9 | 5 · 171.5 / 399.3 |
+| P2-E01 first step DOM | 5 · 61.2 / 85.3 | 5 · 53.7 / 71.5 | 5 · 55.0 / 73.5 | 5 · 59.7 / 243.7 |
+| P2-E01 series-edit HTTP | 3 · 300.8 / 308.9 | 3 · 300.7 / 310.6 | 3 · 301.4 / 321.5 | 3 · 305.7 / 310.0 |
+| timeline-ready | 83 · 193.0 / 497.3 | 83 · 202.7 / 495.8 | 83 · 199.1 / 525.6 | 83 · 195.1 / 533.2 |
+| Home p95 | 271.6 | 312.7 | 306.9 | 295.7 |
+| day-select | 4 · 22.2 / 27.3 | 4 · 22.8 / 26.6 | 4 · 20.6 / 25.1 | 4 · 22.1 / 27.7 |
+| long-task | 7 · 78.0 / 83.0 | 14 · 58.0 / 115.0 | 10 · 77.5 / 83.0 | 11 · 74.0 / 82.0 |
+| edit | 10 · 201.4 / 334.5 | 10 · 188.3 / 318.3 | 10 · 150.1 / 219.5 | 10 · 162.1 / 399.3 |
+| create-close | 17 · 101.3 / 351.4 | 17 · 103.3 / 372.6 | 17 · 99.9 / 445.8 | 17 · 102.6 / 346.2 |
+| inspector | 17 · 23.2 / 28.9 | 17 · 23.0 / 41.6 | 17 · 23.4 / 29.6 | 17 · 23.7 / 30.6 |
+| objective | 6 · 124.5 / 134.0 | 6 · 124.5 / 130.2 | 6 · 131.3 / 139.0 | 6 · 115.5 / 131.1 |
+| session-Avvia | 1 · 61.9 / 61.9 | 1 · 59.4 / 59.4 | 1 · 62.3 / 62.3 | 1 · 60.8 / 60.8 |
+| session-Pausa | 1 · 74.6 / 74.6 | 1 · 74.0 / 74.0 | 1 · 72.8 / 72.8 | 1 · 71.3 / 71.3 |
+| session-Riprendi | 1 · 74.8 / 74.8 | 1 · 85.0 / 85.0 | 1 · 73.1 / 73.1 | 1 · 72.2 / 72.2 |
+| Non-performance GETs / missing | 231 / 44 | 231 / 44 | 26 / 3 | 26 / 3 |
+| Origin GETs / missing | 27 / 0 | 27 / 0 | 27 / 0 | 27 / 0 |
+| State GETs / missing | 20 / 0 | 20 / 0 | 20 / 0 | 20 / 0 |
+| Protection GETs / missing | 10 / 0 | 10 / 0 | 10 / 0 | 10 / 0 |
+| Edit snapshot GETs / missing | 335 / 133 | 335 / 133 | 336 / 133 | 335 / 138 |
+| Areas GETs / missing | 348 / 52 | 349 / 53 | 350 / 51 | 349 / 56 |
+| Tags GETs / missing | 281 / 46 | 284 / 46 | 285 / 47 | 283 / 48 |
+| Occurrence objectives GETs / missing | 148 / 53 | 149 / 51 | 150 / 51 | 149 / 51 |
+| Children GETs / missing | 446 / 74 | 446 / 71 | 459 / 78 | 460 / 71 |
+| Window GET HTTP | 163 · 61.2 / 381.3 | 165 · 62.2 / 375.4 | 164 · 64.8 / 408.7 | 160 · 62.9 / 412.7 |
+| Temporal starts / missing durations | 4894 / 901 | 4921 / 913 | 4743 / 882 | 4726 / 899 |
+
+Activity Edit opened sooner in both runs. The first step also improved.
+The journeys measure these changes together. They cannot isolate the
+effect of a known origin from reduced contention or rendering work.
+Dedicated non-performance GETs fell by 205 each time. Overall Temporal
+starts fell by 151 and 195. Activity snapshot, Area, Tag and Occurrence
+Objective counts did not improve consistently. These span different
+subjects, documents and invalidations. Keep the existing freshness
+rules. Home and Inspector remain near the previous range.
+
+For each of five openings per subject and run, match UI samples by
+document origin. The gap between `edit-first-step` completion and the
+next `edit-title-*` input includes Playwright choosing the scope.
+Subtract this interval per observation before taking the median.
+This estimates the two app waits through editor container visibility,
+not time to a usable title or Save.
+
+| Median ms | Previous | Previous repeat | Candidate | Candidate repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Activity without choice gap | 194.8 | 167.4 | 120.7 | 114.4 |
+| Event without choice gap | 69.1 | 79.8 | 81.9 | 101.4 |
+| Event choice gap | 49.4 | 69.6 | 64.0 | 90.6 |
+| Event choice to enabled title | 47.8 | 48.7 | 49.2 | 51.0 |
+
+Event Edit rose in both comparisons. The scripted gap explains only
+part of the increase. Keep the 399.3 ms outlier on the repeat and
+recheck Event opening during qualification. The Event reader and
+editor were unchanged in this pass.
+
+A third candidate run `u1_tiueh` investigated the Event result on
+the same localDelta. Again 6/6 completed, stable inputs and the same
+nonzero wrapper gap. Home captured 83/85 DOM visits (P2-E01 30/32),
+29 P2-A01 and 27 P2-E01 frames, and 2/13 sessions-100 Create close frames.
+Home median 204.8 ms, p95 337.6 ms. Activity Edit rose to 233.3 ms
+(first step 141.0 ms, without choice gap 168.5 ms). Event Edit reached
+168.7 ms (first step 46.1 ms, without choice gap 115.8 ms, title 56.5 ms).
+Do not claim a stable reduction in opening times. The request reduction
+persisted with 26 dedicated mark GETs, 336 snapshots and 4,746 total
+Temporal starts, 889 without durations.
+
+### Scrolling with eight series
+
+Expand the [two-view journey](../../apps/web/e2e/auth/temporal-home-read-consistency.spec.ts)
+to four recurring Activities, four recurring Events and one single
+Activity with an Objective. Assert 33 mounted cards over the continuous
+window. Check each series and its Area color on both dates, Avvia and
+the single-day Objective. Keep the same 60-frame movement and thresholds
+for diagnostics only. Control runs used this enlarged fixture before
+application changes. The smaller fifth-pass fixture is a different load.
+Cells show p95 ms / maximum ms / intervals over 50 ms / Temporal GET
+starts. The scroll covers 2,788–2,790 px in continuous mode and 960 px in Day
+before returning. No WebKit control. The repeat follows the test fixture
+correction below. Static checks and Vitest also ran during parts of the
+browser suite. Use these synthetic movements to detect issues, without
+inferring device frame rate or parity with other calendars.
+
+| Browser and run | Timeline | Day | Return to Timeline |
+| --- | ---: | ---: | ---: |
+| chromium control | 33.3 / 33.4 / 0 / 10 | 16.7 / 16.8 / 0 / 0 | 16.7 / 16.8 / 0 / 2 |
+| firefox control | 49.4 / 50.3 / 3 / 2 | 33.2 / 34.2 / 0 / 0 | 34.2 / 66.8 / 2 / 2 |
+| chromium candidate | 16.7 / 16.8 / 0 / 2 | 16.8 / 16.8 / 0 / 0 | 16.7 / 16.8 / 0 / 2 |
+| firefox candidate | 50.3 / 50.3 / 4 / 2 | 33.2 / 50.3 / 1 / 0 | 33.3 / 34.2 / 0 / 2 |
+| webkit candidate | 27.0 / 29.0 / 0 / 9 | 24.0 / 26.0 / 0 / 0 | 25.0 / 26.0 / 0 / 2 |
+| chromium repeat | 33.4 / 50.1 / 1 / 10 | 16.8 / 16.8 / 0 / 0 | 16.7 / 16.7 / 0 / 2 |
+| firefox repeat | 49.4 / 50.3 / 3 / 2 | 34.1 / 49.3 / 0 / 0 | 33.2 / 34.2 / 0 / 2 |
+| webkit repeat | 50.0 / 109.0 / 2 / 2 | 42.0 / 48.0 / 0 / 0 | 42.0 / 47.0 / 0 / 2 |
+| chromium isolated | 16.7 / 16.8 / 0 / 2 | 16.7 / 16.8 / 0 / 0 | 16.7 / 16.8 / 0 / 2 |
+| firefox isolated | 50.3 / 50.4 / 5 / 2 | 34.2 / 49.3 / 0 / 0 | 33.2 / 34.2 / 0 / 2 |
+| webkit isolated | 26.0 / 30.0 / 0 / 2 | 25.0 / 25.0 / 0 / 0 | 36.0 / 61.0 / 1 / 2 |
+
+The final isolated selection passed 3/3 on the final fixture with no
+other checks running. No scroll sample started an Activity snapshot or
+Objective GET. Initial loads can overlap the measurement. Day recorded
+no Temporal GET starts in any sample. Chromium held near 16.7 ms in
+isolation. Firefox still exceeded 50 ms during the first scroll.
+WebKit reached 109 ms on the repeat and 61 ms on the isolated return.
+There is no consistent cross-browser frame gain. Keep these outliers
+for real-device verification before release.
+
+### Scope and reproducibility
+
+Same local branch base as above. Track the application and registry
+diff by `git diff -- apps/ infra/ tooling/ packages/ docs/development/test-case-registry.json docs/database/dictionary/ | sha256sum`.
+Include the outstanding untracked files from prior passes.
+
+- Four initial regression failures and 134 other passes in the focused
+  selection. Before implementation the first mark issued another GET
+  and all three known-origin cases started only one read before origin
+  delivery. After implementation 138/138, then 141/141 with additional
+  denial, fallback and localized year-boundary cases. Final wider web
+  Vitest PASS, 1,291 tests in 161 files. TypeScript, scoped ESLint,
+  architecture, registry, filename, formatting, diff and updated link
+  checks passed. Registry review is outstanding for 486 entries.
+- Initial Playwright selection at diff
+  `0efc0f9e71e02235ea2f7db923026d778654a06fe4fb8c210a696411c305fb5e`
+  had 37 passes and one FAIL out of 38. WebKit could not click the
+  hidden Sessione input during creation for the main non-performance
+  reopening test. The browser never reached that test's recording flow.
+  The three six-journey reports above also precede the fixture fix.
+- Extract the existing label click and checked-state assertion in
+  [recording support](../../apps/web/e2e/auth/temporal-session-recording-support.ts).
+  Use it at the five identical input-only setup sites in the
+  [recording editor suite](../../apps/web/e2e/auth/temporal-session-recording-editor.spec.ts).
+  Preserve the checked state, creation data, test deadlines,
+  correction, cancellation and server readback assertions. No
+  application code changed after the initial Playwright selection.
+- Final diff `4f52400f0f768b46af558bb39374a376fe2348c8142769ba72f30803f3073bce`.
+  Playwright PASS for all five affected setups and the populated calendar
+  in Chromium, Firefox and WebKit, 18/18 with zero retries, including
+  the prior failure. Counts overlap. The original 38 were not rerun
+  together on this final test-only change. The full pre-main gate is
+  pending. Preserve the earlier B15.4 findings for review.
+
+```sh
+pnpm --filter @dante/web exec vitest run src/features/access/ src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+pnpm --filter @dante/web exec eslint src/features/temporal/activity-card-reads.ts src/features/temporal/activity-session-card-controls.tsx src/features/temporal/remote-recurring-profile-edit.ts src/features/temporal/remote-recurring-profile-edit.test.ts src/features/home/ui/timeline/activity-inspector-actions.tsx src/features/home/ui/timeline/activity-inspector-actions.test.tsx src/features/home/ui/timeline/timeline-day-stream.tsx src/features/home/ui/timeline/timeline-session-reality.test.ts e2e/auth/temporal-home-read-consistency.spec.ts e2e/auth/temporal-session-recording-support.ts e2e/auth/temporal-session-recording-editor.spec.ts && pnpm --filter @dante/web typecheck
+pnpm architecture:check && python3 tooling/testing/verify_test_integrity.py && python3 tooling/check-test-file-names.py
+pnpm format:check && git diff --check
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/dense6-pre --project chromium --project firefox --grep "Timeline and Giorno"
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/views6-final --grep "Timeline and Giorno|Pause uses the accepted Start|Inspector reopens a saved non-performed main|Activity Edit keeps Timeline|Switching Inspector|recurring Activity: instance-only|recurring Event: instance-only|V2-OBJ-08 |^(chromium|firefox) .*Temporal Create Life Area golden gate|^chromium .*(Main recording survives correction|Review groups unresolved Sessions|Recurring instance recording, correction|V2-OBJ-20 |V2-OBJ-01 |V2-OBJ-02 |V2-OBJ-12 |Live main on a past plan|Lost series confirmation|standalone Activity and Event: Edit)"
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/views6-fix --grep "Timeline and Giorno|Inspector configures main and named child|Inspector distributes one child Session|Inspector preserves editable child clock|Inspector reopens a saved non-performed main|Review groups unresolved Sessions"
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/views6-isolated --grep "Timeline and Giorno"
+```
+
+## Continuous Timeline and Day
+
+**2026-12-16. Fifth performance pass on feature/timeline-temporal-operational,
+base `104bbfcb92e1e8b2c11f0b4408753a78b191b2f6`.** Local worktree on
+top of [the fourth pass](#calendar-windows-and-life-area-colors).
+Two supported views in this check. Week development remains deferred.
+No new migration, endpoint, persistent cache, product flow or write change.
+
+### Calendar projection and cancellation
+
+- [Continuous Timeline](../../apps/web/src/features/home/ui/timeline/timeline-surface.tsx)
+  builds its mounted dates from the window anchor. Changing the header
+  date alone no longer rebuilds the five base days. Keep the viewed date
+  for Session panel reads, and actual Session data and the live clock for
+  projecting reality. Day still projects into one visible day.
+- [Day projection](../../apps/web/src/features/home/ui/timeline/timeline-viewport-runtime.ts)
+  groups valid main Session starts by Activity before looking up plans.
+  A start on the selected day can bring in a plan from elsewhere. A plan
+  on the selected day can move to another day. Retain all matching dates,
+  ignore malformed starts and planned parts, and skip the additional
+  source scan when no eligible main Session started in the rendered days.
+- [Event cards](../../apps/web/src/features/home/ui/timeline/timeline-card-details.ts)
+  pass the same abort signal to Agenda and
+  [Objective reads](../../apps/web/src/features/temporal/remote-reality-objective-data-source.ts).
+  A discarded card or superseded read can release its pending GET.
+  Keep independent fresh reads for Inspector and Edit. Aborting does
+  not imply the server skipped an already started query.
+
+### Browser exercise
+
+The [authenticated exercise](../../apps/web/e2e/auth/temporal-home-read-consistency.spec.ts)
+uses isolated users 549–551. Create a recurring Activity with live
+controls and a recurring Event in the same colored Life Area plus a
+single Activity with an Objective. Check one card per expected instance,
+the assigned color, Avvia availability and the Objective indicator.
+Scroll across a day boundary and back, switch to Giorno, scroll inside
+that day, step forward and back, return to Timeline and repeat the scroll.
+Check five mounted days versus one. Measure 60 animation frame intervals
+per scroll and require actual travel. GET starts may include outstanding
+setup or view changes. These synthetic scrolls on a small calendar cannot
+measure input latency or sustained scrolling with a dense calendar on
+a physical device. No frame threshold controls the test result.
+
+Cells show p95 ms / maximum ms / intervals over 50 ms / Temporal GET
+starts. No Activity edit snapshot or Objective GET started during any
+sample. Initial Timeline and return traveled 1,768 px each way, Day 522 px.
+
+| Browser and run | Timeline | Day | Return to Timeline |
+| --- | ---: | ---: | ---: |
+| chromium control | 16.8 / 16.8 / 0 / 10 | 16.8 / 16.8 / 0 / 0 | 16.7 / 16.8 / 0 / 2 |
+| chromium control repeat | 16.7 / 16.8 / 0 / 10 | 16.7 / 16.8 / 0 / 0 | 16.7 / 16.8 / 0 / 2 |
+| chromium candidate | 16.8 / 16.8 / 0 / 10 | 16.8 / 16.8 / 0 / 0 | 16.7 / 16.7 / 0 / 2 |
+| firefox candidate | 50.3 / 50.3 / 9 / 9 | 33.2 / 50.3 / 1 / 0 | 33.2 / 33.2 / 0 / 2 |
+| webkit candidate | 22.0 / 25.0 / 0 / 9 | 18.0 / 20.0 / 0 / 0 | 21.0 / 22.0 / 0 / 2 |
+| chromium isolated repeat | 16.7 / 33.3 / 0 / 10 | 16.7 / 16.8 / 0 / 0 | 16.8 / 16.8 / 0 / 2 |
+| firefox isolated repeat | 50.3 / 50.5 / 8 / 2 | 33.2 / 34.2 / 0 / 0 | 33.3 / 34.2 / 0 / 2 |
+
+Chromium p95 was already near 16.7 ms. Firefox still exceeded 50 ms on
+the first continuous scroll in isolation. No Firefox or WebKit control
+was taken before this pass. Recheck first scroll and frame delivery on
+representative hardware before drawing a cross-browser conclusion.
+
+### Matched journey comparison
+
+Read `temp/timeline-baseline.<id>/TIMELINE_BASELINE.json` in WSL.
+Controls `dtnzvzek` and `48xrd5ia` share localDelta
+`0616cf293f0f7182af23c642d773f1c5689fd63f10115f5eef50510756923232`.
+Candidates `xp4sl74t` and `pfdtdu54` share localDelta
+`84aae0af143c1d45262336cd54540c61890c0ffc485a7984fdcc59d19b5cc93e`.
+Each ran six Chromium journeys successfully without retries. Sources
+were stable within each run. Each wrapper returned nonzero with the
+sole gap `Mixed or modified sources`. Diagnostic evidence only.
+
+Count · median / maximum in ms, nearest-rank Home p95, GET starts
+including those missing durations. Cumulative SQL overlaps. Use DOM
+observations for UI. Both candidates captured 83/85 Home visits, with
+two missing in P2-E01 and two further missing frames there on repeat.
+Create close frames covered 2/13 in sessions-100 and were absent in
+OBJ-12 on the first run and OBJ-08 on repeat.
+
+| Measurement | Previous | Previous repeat | Candidate | Candidate repeat |
+| --- | ---: | ---: | ---: | ---: |
+| P2-A01 Edit DOM | 5 · 196.3 / 410.5 | 5 · 257.6 / 293.1 | 5 · 247.1 / 334.5 | 5 · 230.7 / 318.3 |
+| P2-A01 series-edit HTTP | 3 · 288.7 / 292.8 | 3 · 297.7 / 302.2 | 3 · 299.8 / 310.9 | 3 · 283.8 / 298.7 |
+| P2-E01 Edit DOM | 5 · 97.7 / 268.6 | 5 · 141.6 / 201.7 | 5 · 119.5 / 219.7 | 5 · 151.1 / 180.8 |
+| P2-E01 series-edit HTTP | 3 · 307.1 / 308.1 | 3 · 298.4 / 322.0 | 3 · 300.8 / 308.9 | 3 · 300.7 / 310.6 |
+| timeline-ready | 83 · 189.7 / 530.6 | 83 · 199.8 / 500.7 | 83 · 193.0 / 497.3 | 83 · 202.7 / 495.8 |
+| Home p95 | 263.1 | 311.8 | 271.6 | 312.7 |
+| day-select | 4 · 23.4 / 25.8 | 4 · 23.7 / 29.4 | 4 · 22.2 / 27.3 | 4 · 22.8 / 26.6 |
+| long-task | 11 · 74.0 / 83.0 | 13 · 71.0 / 82.0 | 7 · 78.0 / 83.0 | 14 · 58.0 / 115.0 |
+| edit | 10 · 186.8 / 410.5 | 10 · 197.2 / 293.1 | 10 · 201.4 / 334.5 | 10 · 188.3 / 318.3 |
+| edit-first-step | 10 · 61.3 / 250.0 | 10 · 86.1 / 209.5 | 10 · 100.2 / 200.4 | 10 · 85.8 / 180.6 |
+| create-close | 17 · 102.8 / 371.6 | 17 · 114.4 / 346.2 | 17 · 101.3 / 351.4 | 17 · 103.3 / 372.6 |
+| inspector | 17 · 24.7 / 30.6 | 17 · 24.0 / 29.1 | 17 · 23.2 / 28.9 | 17 · 23.0 / 41.6 |
+| objective | 6 · 130.6 / 152.5 | 6 · 119.5 / 129.3 | 6 · 124.5 / 134.0 | 6 · 124.5 / 130.2 |
+| session-Avvia | 1 · 64.5 / 64.5 | 1 · 61.3 / 61.3 | 1 · 61.9 / 61.9 | 1 · 59.4 / 59.4 |
+| session-Pausa | 1 · 90.2 / 90.2 | 1 · 71.9 / 71.9 | 1 · 74.6 / 74.6 | 1 · 74.0 / 74.0 |
+| session-Riprendi | 1 · 79.5 / 79.5 | 1 · 83.9 / 83.9 | 1 · 74.8 / 74.8 | 1 · 85.0 / 85.0 |
+| Edit snapshot GETs / missing | 335 / 136 | 335 / 134 | 335 / 133 | 335 / 133 |
+| Areas GETs / missing | 350 / 50 | 347 / 59 | 348 / 52 | 349 / 53 |
+| Tags GETs / missing | 284 / 45 | 283 / 50 | 281 / 46 | 284 / 46 |
+| Occurrence objectives GETs / missing | 150 / 51 | 145 / 48 | 148 / 53 | 149 / 51 |
+| Children GETs / missing | 444 / 69 | 459 / 76 | 446 / 74 | 446 / 71 |
+| Window GET HTTP | 164 · 62.7 / 395.0 | 163 · 65.4 / 383.5 | 163 · 61.2 / 381.3 | 165 · 62.2 / 375.4 |
+| Temporal starts / missing durations | 4918 / 898 | 4912 / 944 | 4894 / 901 | 4921 / 913 |
+
+Home medians rose about 3 ms relative to each control. Day selection
+and Inspector medians fell slightly. The combined Edit median moved in
+opposite directions. Five openings per subject per run limit inference.
+Activity Edit was slower than Event Edit in both runs, including the
+first step. Compare the Activity profile and recurrence reads through
+the scope choice and the subsequent editor reads separately.
+
+Request volume remains similar. Both runs started 185 Activity snapshot
+GETs in sessions-100 and 139 in P2-A01, out of 335. Counts span different
+subjects, visits, mutations and invalidations. They do not establish
+how many reads can safely be shared. Isolate same-subject overlap within
+one authorization and invalidation boundary before changing freshness.
+Keep the full pre-main gate and the remaining B15.4 review separate.
+
+### Regression evidence
+
+- Three focused failures before implementation (85 other tests passed).
+  Fifty matching-day main Sessions for other Activities caused 100
+  canonical basis property accesses on one unrelated plan. Day now
+  visits it once, the test permits at most two accesses, and an empty
+  source lookup reads none. The Event card and transport checks lacked
+  cancellation. After the fixes 88/88 focused tests passed. The wider
+  final Vitest selection passed 1,284 tests in 161 files after correcting
+  the test fixture's optional field type and the mock abort error.
+- 28/28 authenticated Playwright cases passed without retries. The
+  [fourth pass](#calendar-windows-and-life-area-colors) selection plus
+  the two-view exercise on Chromium, Firefox and WebKit. Two further
+  isolated checks repeat cases already counted. TypeScript, scoped
+  ESLint and Ruff, architecture, registry, naming, formatting, updated
+  document links and diff checks passed. Registry review remains open
+  for 486 entries. Full pre-main qualification remains pending.
+- Tracked implementation and registry diff SHA-256
+  `e01a61f7130f086ece5d2a938fa4ab909adda29a5e757e675b318a7e258dcab8`
+  using `git diff -- apps/ infra/ tooling/ packages/ docs/development/test-case-registry.json docs/database/dictionary/ | sha256sum`.
+  Include the previous local untracked files when reproducing this work.
+  The worktree also contains forward migrations 198 and 199.
+
+```sh
+pnpm --filter @dante/web exec vitest run src/features/access/ src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+pnpm --filter @dante/web exec eslint src/features/home/ui/timeline/timeline-viewport-runtime.ts src/features/home/ui/timeline/timeline-surface.tsx src/features/home/ui/timeline/timeline-card-details.ts src/features/home/ui/timeline/timeline-session-reality.test.ts src/features/home/ui/timeline/event-inspector-actions.test.tsx src/features/temporal/remote-reality-objective-data-source.ts src/features/temporal/remote-reality-objective-corrections.test.ts e2e/auth/temporal-home-read-consistency.spec.ts && pnpm --filter @dante/web typecheck
+(cd apps/backend && uv run --locked ruff check ../../tooling/run-access-auth-stack.py)
+pnpm architecture:check && python3 tooling/testing/verify_test_integrity.py && python3 tooling/check-test-file-names.py
+pnpm format:check && git diff --check
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/views5-final --grep "Timeline and Giorno|Activity Edit keeps Timeline|Switching Inspector|recurring Activity: instance-only|recurring Event: instance-only|V2-OBJ-08 |^(chromium|firefox) .*Temporal Create Life Area golden gate|^chromium .*(V2-OBJ-01 |V2-OBJ-02 |V2-OBJ-12 |Live main on a past plan|Lost series confirmation|standalone Activity and Event: Edit)"
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/views5-after --project chromium --grep "Timeline and Giorno"
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/views5-fox --project firefox --grep "Timeline and Giorno"
+python3 tooling/testing/run_timeline_baseline.py
+```
+
+## Calendar windows and Life Area colors
+
+**2026-12-16. Fourth performance pass on feature/timeline-temporal-operational,
+base `104bbfcb92e1e8b2c11f0b4408753a78b191b2f6`.** Local worktree on
+top of the previous passes, database revision 199. No new migration,
+endpoint, persistent cache or change to editing and recording flows.
+
+### Read boundaries
+
+- The [scheduled query](../../apps/backend/src/dante/modules/temporal/application.py)
+  applies the same five overlap predicates to current placements before
+  resolving profiles. Resolve each distinct in-window owned Activity
+  origin once. Read all roles for those Activities in one self-scoped
+  call, including intervals outside the window that suppress envelopes.
+  Keep planned slices off the card list, the original first Schedule
+  selection for Occurrences, subject ownership, supersession, exceptions,
+  display-zone ordering and the independent expected Occurrence query.
+  Restrict the Occurrence lookup to the corresponding native family.
+  The converted Event lookup has at most one result by
+  [seed uniqueness](../database/dictionary/tables/event_recurring_seed.json)
+  and [policy revision identity](../database/dictionary/tables/recurring_structure_policy_revision.json).
+  Make this bound visible to the planner. The prototype without that
+  bound estimated billions of result rows. Estimates can still be low.
+- The [Create Life Area picker](../../apps/web/src/features/temporal-create/ui/temporal-create-life-area-field.tsx)
+  needs names, colors, revisions, order and availability. Its
+  [fresh read](../../apps/web/src/features/temporal/remote-organization.ts)
+  requests only Life Areas and aborts on cleanup. An obsolete response
+  cannot replace the catalog. Keep full organization loads for Home
+  including assignments, unassigned colors, tags, tag edges and Routines.
+  No previous color is treated as an accepted new revision.
+- The [shared Home provider](../../apps/web/src/features/home/ui/timeline/timeline-organization.tsx)
+  compares the fresh organization result with the last accepted snapshot
+  in this mount. TanStack's existing replaceEqualDeep utility detects
+  identical values. Keep the previous reference only in that case, so
+  Timeline and Cronologia can retain their derived data. Any difference
+  publishes the full decoded result. No QueryClient or sharing between
+  accounts, tabs or mounts. Retain all invalidations and denial cleanup.
+
+### Dense calendar comparison
+
+Local WSL, disposable PostgreSQL 18.6. In `temp/compare4.py` alternate
+the previous scheduled SQL and candidate with JIT locally off in both,
+ABBA three times per size and window. Drop the first block, four timed
+observations per variant. Create 1, 100 and 1,000 Activities with hourly
+absolute placements spread over 62 days ending 2026-10-25 in Rome,
+each with a planned part. Assert identical ordered rows on every read.
+Times cover the scheduled SQL call only. The first pair also used
+EXPLAIN ANALYZE with buffers, outside the timed samples.
+
+| Activities | Days | Returned | Previous median ms | Candidate median ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 1 | 3.45 | 3.66 |
+| 1 | 7 | 1 | 2.49 | 2.75 |
+| 1 | 62 | 1 | 2.37 | 0.79 |
+| 100 | 1 | 2 | 10.09 | 1.07 |
+| 100 | 7 | 14 | 10.12 | 1.58 |
+| 100 | 62 | 100 | 10.50 | 5.17 |
+| 1,000 | 1 | 17 | 268.78 | 7.24 |
+| 1,000 | 7 | 119 | 265.95 | 28.53 |
+| 1,000 | 62 | 1,000 | 275.92 | 210.74 |
+
+At 1,000 Activities the one-day read fell from 126,688 shared hits
+to 15,477. The full 62-day read still had 95,802. Some work still
+scales with the total number of placements. The browser comparison
+below uses different journeys and includes the expected read and
+other traffic. It does not time rendering 1,000 simultaneous cards.
+
+### Browser comparison
+
+Run `python3 tooling/testing/run_timeline_baseline.py` from the root.
+Compare the same six Chromium journeys in
+`temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`. Both intermediate
+runs after narrowing the picker and scheduled query, before the Home
+identity change (`mk8b0eqs` and `jczeipsf`, localDelta
+`84725bcf1df7d6122019bdaa011c4eb7de712a6938e90c8c9e14de34bd6fe0f7`),
+finished 6/6. Requests fell to 4,977 and 4,944, but Home medians rose to
+209.1 and 221.6 ms and Activity series saves to 327.6 and 327.4 ms.
+Combined Edit medians were 167.8 and 259.5 ms. Long tasks rose from
+13 / 10 to 17 / 18. Retain these observations separately from the
+final comparison. No general latency improvement follows from a lower
+request count.
+
+- Controls `7tmvtpy9` and `p0mcnib5` share localDelta
+  `e449d8873865393436e628f82063136958fe6a288a4bd8a08a3f9c8ffcd669bf`.
+- Final reports `dtnzvzek` and `48xrd5ia` share localDelta
+  `0616cf293f0f7182af23c642d773f1c5689fd63f10115f5eef50510756923232`.
+
+Each completed six Chromium journeys with stable before/after inputs,
+zero retries and the sole wrapper gap `Mixed or modified sources`
+(nonzero exit). Diagnostic measurements before qualification. 83 of 85
+Home DOM observations, with two missing from P2-E01 in each run.
+Only two of thirteen Create closes in sessions-100 have frame timing.
+The final repeat also lacks Create frames in OBJ-08 and P2-E01.
+Use DOM timings, count · median / maximum in ms, nearest-rank Home p95.
+GET counts include starts missing durations. Cumulative SQL includes
+overlapping work.
+
+| Measurement | Previous | Previous repeat | Final | Final repeat |
+| --- | ---: | ---: | ---: | ---: |
+| `activities/:id/sessions` POST | 1 · 23.4 / 23.4 | 1 · 20.9 / 20.9 | 1 · 23.4 / 23.4 | 1 · 21.0 / 21.0 |
+| `sessions/:id/pause` POST | 1 · 27.1 / 27.1 | 1 · 22.7 / 22.7 | 1 · 24.9 / 24.9 | 1 · 22.3 / 22.3 |
+| `sessions/:id/resume` POST | 1 · 22.0 / 22.0 | 1 · 20.7 / 20.7 | 1 · 21.2 / 21.2 | 1 · 25.9 / 25.9 |
+| `sessions/:id/end` POST | 1 · 17.6 / 17.6 | 1 · 21.2 / 21.2 | 1 · 22.8 / 22.8 | 1 · 34.3 / 34.3 |
+| P2-A01 series-edit-preview HTTP | 3 · 50.5 / 57.1 | 3 · 53.6 / 65.4 | 3 · 49.1 / 59.3 | 3 · 57.4 / 59.1 |
+| P2-A01 series-edit HTTP | 3 · 299.0 / 305.6 | 3 · 289.6 / 311.5 | 3 · 288.7 / 292.8 | 3 · 297.7 / 302.2 |
+| P2-E01 series-edit-preview HTTP | 3 · 58.1 / 60.9 | 3 · 63.7 / 66.7 | 3 · 59.3 / 62.1 | 3 · 60.9 / 72.1 |
+| P2-E01 series-edit HTTP | 3 · 309.8 / 311.4 | 3 · 306.8 / 319.2 | 3 · 307.1 / 308.1 | 3 · 298.4 / 322.0 |
+| timeline-ready | 83 · 206.3 / 533.9 | 83 · 207.5 / 530.3 | 83 · 189.7 / 530.6 | 83 · 199.8 / 500.7 |
+| Home p95 | 336.6 | 327.9 | 263.1 | 311.8 |
+| day-select | 4 · 23.9 / 29.1 | 4 · 24.3 / 31.7 | 4 · 23.4 / 25.8 | 4 · 23.7 / 29.4 |
+| long-task | 13 · 67.0 / 83.0 | 10 · 77.5 / 83.0 | 11 · 74.0 / 83.0 | 13 · 71.0 / 82.0 |
+| edit | 10 · 184.4 / 366.3 | 10 · 198.7 / 305.9 | 10 · 186.8 / 410.5 | 10 · 197.2 / 293.1 |
+| edit-first-step | 10 · 85.6 / 220.0 | 10 · 83.2 / 215.1 | 10 · 61.3 / 250.0 | 10 · 86.1 / 209.5 |
+| create-close | 17 · 102.1 / 426.0 | 17 · 101.0 / 391.5 | 17 · 102.8 / 371.6 | 17 · 114.4 / 346.2 |
+| inspector | 17 · 22.8 / 30.2 | 17 · 22.9 / 29.9 | 17 · 24.7 / 30.6 | 17 · 24.0 / 29.1 |
+| objective | 6 · 121.2 / 135.8 | 6 · 126.5 / 132.4 | 6 · 130.6 / 152.5 | 6 · 119.5 / 129.3 |
+| session-Avvia | 1 · 62.8 / 62.8 | 1 · 61.0 / 61.0 | 1 · 64.5 / 64.5 | 1 · 61.3 / 61.3 |
+| session-Pausa | 1 · 90.5 / 90.5 | 1 · 75.3 / 75.3 | 1 · 90.2 / 90.2 | 1 · 71.9 / 71.9 |
+| session-Riprendi | 1 · 82.8 / 82.8 | 1 · 78.9 / 78.9 | 1 · 79.5 / 79.5 | 1 · 83.9 / 83.9 |
+| Session lists GETs / missing | 169 / 22 | 170 / 24 | 169 / 23 | 168 / 23 |
+| Edit snapshot GETs / missing | 335 / 134 | 336 / 133 | 335 / 136 | 335 / 134 |
+| Areas GETs / missing | 379 / 44 | 381 / 52 | 350 / 50 | 347 / 59 |
+| Tags GETs / missing | 369 / 45 | 371 / 52 | 284 / 45 | 283 / 50 |
+| Assignments GETs / missing | 373 / 45 | 375 / 51 | 288 / 44 | 287 / 50 |
+| Unassigned GETs / missing | 369 / 46 | 371 / 50 | 284 / 45 | 283 / 50 |
+| Routines GETs / missing | 369 / 46 | 371 / 52 | 284 / 44 | 283 / 50 |
+| Tag edges GETs / missing | 369 / 45 | 371 / 52 | 284 / 45 | 283 / 50 |
+| Occurrence objectives GETs / missing | 147 / 51 | 147 / 50 | 150 / 51 | 145 / 48 |
+| Review GETs / missing | 159 / 40 | 159 / 41 | 159 / 40 | 160 / 41 |
+| Session panel GETs / missing | 158 / 30 | 155 / 31 | 157 / 29 | 157 / 27 |
+| Objective work GETs / missing | 157 / 34 | 157 / 33 | 157 / 34 | 158 / 33 |
+| Children GETs / missing | 460 / 69 | 447 / 69 | 444 / 69 | 459 / 76 |
+| Window GET HTTP | 162 · 63.4 / 402.8 | 164 · 66.0 / 402.7 | 164 · 62.7 / 395.0 | 163 · 65.4 / 383.5 |
+| window-scheduled calls / cumulative ms | 234 / 1982.9 | 233 / 1996.5 | 235 / 1162.7 | 230 / 1114.2 |
+| window-expected calls / cumulative ms | 234 / 1773.7 | 233 / 1754.6 | 235 / 1099.3 | 230 / 1806.2 |
+| Temporal starts / missing durations | 5379 / 903 | 5381 / 934 | 4918 / 898 | 4912 / 944 |
+| SQL cumulative seconds | 47.37 | 48.68 | 43.04 | 46.94 |
+
+### What still needs measurement
+
+Scheduled SQL time fell in both repeats and the six journeys started
+461 and 469 fewer Temporal requests. Home medians and p95 fell.
+Day selection stayed near 24 ms across four observations per run.
+Inspector medians rose by 1–2 ms. Create close and Stop HTTP medians
+also rose. One Session command per action per run limits interpretation.
+Edit and Objective times varied. Series acceptance remained near 300 ms.
+Recheck creation to visible card, cold and warm navigation and dropped
+frames under sustained use on representative devices. Dense SQL and
+local browser evidence do not establish parity with any other product.
+
+### Regression checks
+
+The [PostgreSQL regression](../../apps/backend/tests/integration/temporal/test_home_read_transactions.py)
+counted eight origin calls before the change instead of two. It now
+requires two owned in-window origin reads and one grouped role call,
+with earlier, later and foreign placements present. The
+[web regression](../../apps/web/src/features/temporal/remote-organization.test.ts)
+initially failed because the narrower read was absent. It checks request
+paths, signal propagation, a changed color and revision, and denial.
+The [Home test](../../apps/web/src/features/home/ui/timeline/timeline-organization.test.tsx)
+initially received a new object for identical data. It requires the
+same snapshot after recovery from a transient failure and a different
+one for a revision-only change. Four complete reads still run.
+
+- 46 PostgreSQL cases passed. During test-only typing cleanup a direct
+  cursor passed to dict.update caused TypeError. Collect the typed tuples
+  before updating. Both Home tests passed again on the final test file.
+  Web Vitest passed 1,282 tests across 161 files. TypeScript, scoped
+  ESLint and Ruff, mypy (517 files), architecture, registry and naming
+  checks passed. The registry still has 486 UNREVIEWED entries.
+- Authenticated Playwright passed 25/25 without retry. Chromium,
+  Firefox and WebKit covered color cancellation, stale Save and
+  reassignment, pending reads while switching Inspector, OBJ-08 live
+  Session measures and recurring Activity and Event editing and deletion.
+  The two Life Area golden journeys ran on Chromium and Firefox.
+  Additional Chromium cases covered OBJ-01/02/12, a Session cascade,
+  standalone Edit and lost series confirmation. The same selection
+  passed 25/25 before the identity change. Counts overlap. In the golden
+  journeys, the first recurring Activity reached visible color in 692
+  and 797 ms before the identity change and in 1,134 and 844 ms after
+  it (Chromium then Firefox). One observation per engine per run,
+  with concurrent checks. Investigate this separately from Create close.
+- Source digest `54df7f1e2d29821b1a66c165020adf83e97f81d80ee3ee74b5ee64b95c17ded6`
+  via `git diff -- apps/ infra/ tooling/ packages/ docs/development/test-case-registry.json docs/database/dictionary/ | sha256sum`.
+  Untracked source digests as in the preceding pass. Focused runs only.
+  No protected-main integration or full qualification.
+
+```sh
+(cd apps/backend && uv run --locked pytest --no-cov -q --tb=short tests/integration/temporal/test_home_read_transactions.py tests/integration/temporal/test_schedule_forms_precision_dst.py tests/integration/temporal/test_schedule_create.py tests/integration/temporal/test_schedule_place.py tests/integration/temporal/test_schedule_revision.py tests/integration/temporal/test_schedule_unschedule_undo.py tests/integration/temporal/test_occurrence_schedule.py tests/integration/temporal/test_recurring_event_create.py tests/integration/temporal/test_recurring_profile_scoped_edit.py tests/integration/temporal/test_recurring_series_bounded_event_acceptance.py tests/integration/temporal/test_recurring_series_life_area.py tests/integration/temporal/test_existing_activity_recurrence.py tests/integration/temporal/test_objective_recurring_instance_scope.py tests/integration/temporal/test_single_activity_profile_edit_guard.py)
+(cd apps/backend && uv run --locked ruff check src/dante/modules/temporal/application.py tests/integration/temporal/test_home_read_transactions.py && uv run --locked ruff format --check src/dante/modules/temporal/application.py tests/integration/temporal/test_home_read_transactions.py && uv run --locked mypy src tests && uv run --locked pytest --no-cov -q --tb=short tests/integration/temporal/test_home_read_transactions.py)
+pnpm --filter @dante/web exec vitest run src/features/access/ src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+pnpm --filter @dante/web exec eslint src/features/home/ui/timeline/timeline-organization.tsx src/features/home/ui/timeline/timeline-organization.test.tsx src/features/temporal/remote-organization.ts src/features/temporal/remote-organization.test.ts src/features/temporal-create/ui/temporal-create-life-area-field.tsx && pnpm --filter @dante/web typecheck
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/window-stable-catalog --grep "Activity Edit keeps Timeline|Switching Inspector|recurring Activity: instance-only|recurring Event: instance-only|V2-OBJ-08 |^(chromium|firefox) .*Temporal Create Life Area golden gate|^chromium .*(V2-OBJ-01 |V2-OBJ-02 |V2-OBJ-12 |Live main on a past plan|Lost series confirmation|standalone Activity and Event: Edit)"
+```
+
+## Series saves and Session controls
+
+**2026-12-16. Third performance pass on feature/timeline-temporal-operational,
+base `104bbfcb92e1e8b2c11f0b4408753a78b191b2f6`.** Local candidate on
+top of the previous passes. No UI, API or product rule changes.
+
+### Series inventory
+
+- On the five-instance bounded Event test, SQLAlchemy timings showed
+  source lock acquisition under 1 ms, about 28 ms for profile preview
+  and 56 ms for previewed acceptance. Disabling JIT in the diagnostic
+  left about 26 and 53 ms. No evidence there for changing lock ordering
+  or JIT. Busy concurrent sources still require separate investigation.
+- The coordinate resolver checks the timezone catalog on every call.
+  [Revision 199](../database/timeline-temporal-operational.md#2026-12-16--candidate-199-recurring-profile-inventory)
+  uses an instant from the same authoritative inventory row after the
+  selected anchor validates the zone. Keep the full path for unresolved
+  coordinates, civil time and independent supersession. Repeat all checks
+  in the original transaction. No preview reuse across requests.
+- Local SQL experiment at 198 (`temp/compare3.py`): daily Event at
+  02:30 Europe/Rome starting 2030-10-05 with the later fold selected.
+  Alternate original and replacement bodies ABBA four times. Discard
+  block one, six observations per variant. Roll back each serializable
+  transaction and compare the entire preview, ordered accepted targets
+  and revision. For five instances, median preview / direct profile
+  acceptance fell from 26.53 / 27.00 to 8.35 / 8.75 ms. For 40, from
+  194.36 / 193.64 to 17.59 / 18.71 ms. These two calls omit structural
+  replacement, supersession, commit and HTTP.
+- The [populated upgrade regression](../../apps/backend/tests/integration/temporal/test_recurring_profile_scoped_edit.py)
+  first counted ten coordinate resolutions instead of two on 198.
+  The same five resolved instances at 199 need two. Preserve the full
+  preview including fingerprint, accepted targets, invalid zone refusal,
+  prior receipt replay and foreign-owner refusal. All-day, protected
+  local changes and the serialization retry retain separate tests.
+
+### Session action ordering and web cache scope
+
+- In the last control OBJ-08 run, Resume took 22 ms on the wire and
+  108 ms to the next control. Multiple panels were queuing reads after
+  the action. The [initiating control](../../apps/web/src/features/temporal/use-subject-session-list.ts)
+  starts its authoritative read before sending the same synchronous
+  notification. Only its own listener skips that exact event. Preserve
+  peer reads, superseded-response guards, command receipts, readback
+  failure recovery and current timing tokens. The [two-control test](../../apps/web/src/features/temporal/session-subject-controls-card.test.tsx)
+  first saw just the two initial reads at notification. Now it sees
+  the third read and the peer makes exactly one more.
+- The [research dossier](../architecture/engineering-research/DANTE-Engineering-Research.md)
+  distinguishes Notion's explicit offline coverage from Linear's
+  metadata-first selection and authoritative tail. Neither is a general
+  client cache for Dante. The [Activity capability cache](../../apps/web/src/features/temporal/activity-session-capability-cache.ts)
+  shares a permission read while consumers are mounted. The
+  [time zone menu](../../apps/web/src/features/temporal-create/ui/temporal-time-zone-control.tsx)
+  retains offsets for two dates. Session list batching does not persist
+  data across requests. Keep persistent Timeline storage, conditional
+  reads and speculative prefetch deferred pending measurable benefit,
+  coverage and account isolation. See [the supplement](../architecture/engineering-research/timeline-supplement-2026-12-16.md)
+  and A15 in the [register](timeline-temporal-operational-b15-audit-register.md).
+
+### Occupied calendars and long histories
+
+- The local density diagnostic (`temp/dense3.py`, before the metrics
+  adjustment) created 100 then 1,000 Activities spread over 62 days,
+  each with an absolute placement and a planned part. Five reads with
+  local JIT off per case, same rows within a case. At 1,000, median
+  scheduled query time was 281.41 ms for one day (17 rows) and
+  274.10 ms for all 62 days (1,000 rows). Both plans showed 126,688
+  shared hits and up to 1,000 loops. The Session panel input took
+  128.71 ms, unstarted review 143.76 ms and the single edit snapshot
+  3.34 ms. These are isolated reads. Examine filtering before repeated
+  per-item work on dense windows. Preserve overnight items, ownership,
+  local dates and the distinct panel and review rules.
+- With 24 subjects and 1, 5 and 10 attempts per subject, the intermediate
+  grouped read took 5.10, 21.19 and 151.17 ms versus 67.08, 70.97 and
+  86.29 ms for individual reads in series. `temp/hist3probe.py`
+  alternated JIT on and off for just the metrics read. At 240 attempts
+  estimated cost was 728,119 and EXPLAIN ANALYZE gave 171.16 ms
+  including 156.56 ms of JIT. With local JIT off it took 12.89 ms.
+  No JIT time at 24. At 120 the measured JIT cost was 9.34 ms.
+- The [Session runtime](../../apps/backend/src/dante/modules/temporal/session_runtime.py)
+  now uses `SET LOCAL jit = off` inside the metrics transaction for
+  multiple attempts. No change for empty or single attempts, the write
+  transaction or server settings. The [linked Session regression](../../apps/backend/tests/integration/temporal/test_planned_session_execution_link.py)
+  first observed JIT on during the grouped read. It checks one metrics
+  statement with JIT off, the same backend with JIT back on during a
+  single read, the shared clock, identity, order and Schedule links.
+- Final diagnostic `temp/hist3.py` on a fresh database. Use 24 live
+  Activities with a soft minimum, pause and end each attempt and
+  compare every field except evaluation time. Run ABBA four times per
+  size, discard block one. Six observations per variant. For 24, 120
+  and 240 attempts, medians for the group were 5.19, 15.58 and 21.78 ms
+  versus 57.63, 102.13 and 84.71 ms for serial individual calls.
+  Excludes HTTP, browser parallelism and the one-time setup.
+
+### Browser measurements at 198 and 199
+
+From the repository root run `python3 tooling/testing/run_timeline_baseline.py`.
+Reports are local under `temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`.
+Both intermediate runs `nl_6z890` and `gsz8g07v` at 199 before the
+multi-attempt adjustment completed 6/6. Their common localDelta was
+`c9ae88939bab5c85c2faeacd8627fce5c4c14c84bef800edd14ff2687bcff0c8`.
+HTTP series acceptance medians were 301.7 / 280.0 ms for Activity and
+308.9 / 335.7 ms for Event. They are excluded from the final comparison.
+
+- Controls at 198: `hglmzhui`, `j2094y0j`, localDelta
+  `236b0c8ac9689a101a63a9d1f02099f968e8424c2428162346d5e78f8780e13f`.
+- Final at 199: `7tmvtpy9`, `p0mcnib5`, localDelta
+  `e449d8873865393436e628f82063136958fe6a288a4bd8a08a3f9c8ffcd669bf`.
+
+Each run completed six Chromium journeys, zero retries and identical
+before/after fingerprints within that run. Each wrapper returned
+nonzero with the sole gap `Mixed or modified sources`. Local diagnostics
+only. Two of 32 P2-E01 visits lack Home DOM timing. Only 2/13 Create
+closes in sessions-100 have frame timing. Use the same DOM definitions
+as the preceding comparison. Times in ms, count · median / maximum,
+nearest rank for Home p95. Traffic includes starts with missing durations.
+SQL seconds sum byQueryId counters including overlapping work.
+
+| Measurement | 198 first | 198 repeat | 199 first | 199 repeat |
+| --- | ---: | ---: | ---: | ---: |
+| `activities/:id/sessions` POST | 1 · 21.1 / 21.1 | 1 · 24.3 / 24.3 | 1 · 23.4 / 23.4 | 1 · 20.9 / 20.9 |
+| `sessions/:id/pause` POST | 1 · 17.7 / 17.7 | 1 · 20.5 / 20.5 | 1 · 27.1 / 27.1 | 1 · 22.7 / 22.7 |
+| `sessions/:id/resume` POST | 1 · 25.4 / 25.4 | 1 · 22.2 / 22.2 | 1 · 22.0 / 22.0 | 1 · 20.7 / 20.7 |
+| `sessions/:id/end` POST | 1 · 25.2 / 25.2 | 1 · 26.0 / 26.0 | 1 · 17.6 / 17.6 | 1 · 21.2 / 21.2 |
+| P2-A01 series-edit-preview HTTP | 3 · 205.3 / 223.7 | 3 · 212.7 / 218.9 | 3 · 50.5 / 57.1 | 3 · 53.6 / 65.4 |
+| P2-A01 series-edit HTTP | 3 · 742.4 / 764.1 | 3 · 743.2 / 762.9 | 3 · 299.0 / 305.6 | 3 · 289.6 / 311.5 |
+| P2-E01 series-edit-preview HTTP | 3 · 215.5 / 233.5 | 3 · 222.0 / 301.0 | 3 · 58.1 / 60.9 | 3 · 63.7 / 66.7 |
+| P2-E01 series-edit HTTP | 3 · 762.9 / 781.6 | 3 · 773.8 / 775.8 | 3 · 309.8 / 311.4 | 3 · 306.8 / 319.2 |
+| timeline-ready | 83 · 199.8 / 517.7 | 83 · 199.4 / 555.2 | 83 · 206.3 / 533.9 | 83 · 207.5 / 530.3 |
+| Home p95 | 332 | 332.6 | 336.6 | 327.9 |
+| edit | 10 · 162.0 / 318.3 | 10 · 154.8 / 387.1 | 10 · 184.4 / 366.3 | 10 · 198.7 / 305.9 |
+| edit-first-step | 10 · 59.8 / 194.2 | 10 · 69.7 / 213.0 | 10 · 85.6 / 220.0 | 10 · 83.2 / 215.1 |
+| create-close | 17 · 103.1 / 441.1 | 17 · 101.5 / 437.6 | 17 · 102.1 / 426.0 | 17 · 101.0 / 391.5 |
+| inspector | 17 · 23.5 / 28.4 | 17 · 24.3 / 30.5 | 17 · 22.8 / 30.2 | 17 · 22.9 / 29.9 |
+| objective | 6 · 112.7 / 143.7 | 6 · 114.3 / 147.9 | 6 · 121.2 / 135.8 | 6 · 126.5 / 132.4 |
+| session-Avvia | 1 · 61.5 / 61.5 | 1 · 66.3 / 66.3 | 1 · 62.8 / 62.8 | 1 · 61.0 / 61.0 |
+| session-Pausa | 1 · 95.7 / 95.7 | 1 · 100.2 / 100.2 | 1 · 90.5 / 90.5 | 1 · 75.3 / 75.3 |
+| session-Riprendi | 1 · 157.3 / 157.3 | 1 · 108.5 / 108.5 | 1 · 82.8 / 82.8 | 1 · 78.9 / 78.9 |
+| Session lists GETs / missing | 170 / 21 | 169 / 23 | 169 / 22 | 170 / 24 |
+| Edit snapshot GETs / missing | 335 / 133 | 336 / 135 | 335 / 134 | 336 / 133 |
+| Areas GETs / missing | 381 / 50 | 383 / 51 | 379 / 44 | 381 / 52 |
+| Tags GETs / missing | 371 / 50 | 373 / 51 | 369 / 45 | 371 / 52 |
+| Occurrence objectives GETs / missing | 150 / 53 | 151 / 54 | 147 / 51 | 147 / 50 |
+| Review GETs / missing | 160 / 41 | 160 / 42 | 159 / 40 | 159 / 41 |
+| Session panel GETs / missing | 160 / 30 | 157 / 31 | 158 / 30 | 155 / 31 |
+| Objective work GETs / missing | 158 / 29 | 158 / 36 | 157 / 34 | 157 / 33 |
+| Children GETs / missing | 460 / 69 | 461 / 90 | 460 / 69 | 447 / 69 |
+| Temporal starts / missing durations | 5412 / 925 | 5420 / 980 | 5379 / 903 | 5381 / 934 |
+| SQL cumulative seconds | 48.34 | 47.8 | 47.37 | 48.68 |
+
+### Remaining work before B15.5
+
+- HTTP series acceptance medians fell by about 60% in both journeys.
+  Three samples per type per run. Pause and Resume reached the next
+  control earlier despite variable POST times. One sample per action
+  per run. Stop has HTTP timing only.
+- Home median rose 7–8 ms. Its p95 moved in both directions. Objective
+  and combined Edit medians rose. Rounded Activity Edit medians went
+  from 205 / 261 to 203 / 270 ms, Event from 103 / 135 to 139 / 154 ms.
+  On the last Event run the median profile preview request took 39 ms
+  versus 20 ms on both controls. Time to scope rose to 67 ms from
+  43 / 44 ms. Five Edit actions per journey include scripted choice.
+  Attribution is open. Investigate work pending at click time before
+  changing freshness policy.
+- Inspector was near 23 ms. Review, Objective work and Session panel
+  GET counts were broadly stable. Many edit snapshot requests still
+  lack durations. Assess repeated organization and child reads within
+  one owner and one invalidation before considering a longer cache.
+  No claim of a general reduction in requests or cumulative SQL time.
+
+### Regression checks
+
+Local WSL, disposable PostgreSQL 18.6. Before the final multi-attempt
+change, 37 migration and catalog cases passed, 1,280 web tests passed
+across 161 files and 17 authenticated Playwright cases passed. The four
+shared browser cases covered recurring Activity and Event editing, lost
+confirmation and OBJ-08 on Chromium, Firefox and WebKit. After the last
+backend change, 38 Session cases, 16 recurrence cases, four Dictionary
+scope cases and 11 selected authenticated Playwright cases passed. The
+last browser group includes OBJ-08 and the parent/child Session journey
+on all three engines. Separate runs overlap. No full qualification.
+
+Web typecheck, scoped ESLint, scoped Ruff and format, mypy on src and
+tests (517 files), architecture, registry (552/552, 486 UNREVIEWED)
+and filename checks (550) passed. Local source digest
+`5ec874886e578de32816910962886bb4bcdd406afe4218605ea046067b03afae` using
+`git diff -- apps/ infra/ tooling/ packages/ docs/development/test-case-registry.json docs/database/dictionary/ | sha256sum`.
+Untracked 199 SHA-256
+`9eaa15f53e4509f974a659cb3e9d2395349c0395f7bc2e455518923f6e41b97b`.
+The previous untracked migration, logout notification and generated
+model retain their earlier digests. Commands from the repository root:
+
+```sh
+(cd apps/backend && uv run --locked pytest --no-cov -q --tb=short tests/integration/database/test_migrations.py tests/integration/database/test_absolute_window_catalog.py tests/integration/database/test_current_catalog.py tests/integration/database/test_database_current_catalog.py tests/integration/database/test_recurrence_reminder_catalog.py tests/integration/database/test_session_catalog.py tests/integration/database/test_temporal_constraint_catalog.py)
+pnpm --filter @dante/web exec vitest run src/features/access/ src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/series-inventory-priority --grep "Lost series confirmation|recurring Activity: instance-only|recurring Event: instance-only|V2-OBJ-08 |^chromium .*(V2-OBJ-12 |Live main on a past plan|Two tabs cannot overwrite|V2-RT-02 |Switching Inspector)"
+(cd apps/backend && uv run --locked pytest --no-cov -q --tb=short tests/integration/temporal/test_recurring_profile_scoped_edit.py tests/integration/temporal/test_recurring_profile_edit_inventory.py tests/integration/temporal/test_recurring_series_bounded_event_acceptance.py tests/integration/temporal/test_recurring_series_life_area.py tests/integration/temporal/test_recurring_instance_edit_scope_boundary.py)
+(cd apps/backend && uv run --locked pytest --no-cov -q --tb=short tests/integration/temporal/test_activity_session_execution_policy.py tests/integration/temporal/test_session_workflow.py tests/integration/temporal/test_planned_session_execution_link.py tests/integration/temporal/test_session_panel.py tests/integration/temporal/test_session_recording_editor.py tests/integration/temporal/test_session_runtime.py tests/integration/temporal/test_session_minimum_duration.py tests/integration/temporal/test_session_pause_resume.py tests/integration/temporal/test_session_hierarchy.py tests/integration/temporal/test_retrospective_session_entry.py tests/integration/temporal/test_session_actual_outcome_confirmation_reconciliation_journey.py tests/integration/temporal/test_recurring_untimed_planned_session.py tests/integration/temporal/test_life_area_and_planned_session_edit.py)
+(cd apps/backend && uv run --locked pytest --no-cov -q --tb=short tests/test_database_dictionary_scope.py)
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/series-history-controls --grep "V2-OBJ-08 |Live main on a past plan|^chromium .*(Inspector distributes one child|V2-OBJ-12 |Two tabs cannot overwrite|V2-RT-02 |Switching Inspector)"
+```
+
+## Edit and Session lists
+
+**2026-12-16. Second performance pass on feature/timeline-temporal-operational,
+base `104bbfcb92e1e8b2c11f0b4408753a78b191b2f6`.** Local candidate on
+top of the work below. No new UI, write contract, migration or cache.
+
+- [Scope choice](../../apps/web/src/features/temporal/remote-recurring-profile-edit.ts)
+  starts the two read-only state and preview requests together after
+  identifying the Occurrence. The Activity profile loads independently.
+  Require matching source, edit revision and recurrence state. Retain the
+  selected Activity origin, Event source check, protection, fingerprint,
+  independent editor reads and existing admission checks for Save.
+  A known [Event occurrence](../../apps/web/src/features/home/ui/timeline/event-inspector-actions.tsx)
+  can perform those requests alongside the Event recurrence GET. Still
+  require its source to match. A standalone physical Event retains its
+  original separate first-occurrence check.
+- [Activity Edit](../../apps/web/src/features/home/ui/timeline/activity-edit-panel.tsx)
+  ignores named notifications for other subjects. Named updates for this
+  Activity and general invalidation supersede the prior read. Ignore
+  replies even if the transport ignores cancellation. The regression
+  enters a title while waiting, observes a current failure, releases
+  the obsolete success and then recovers via full refresh.
+- [Timed and all-day projections](../../apps/web/src/features/home/ui/timeline/use-timeline-session-lists.ts)
+  send at most 24 subject references per GET. This keeps UUID queries
+  short and limits the scope of a missing subject. A single target keeps
+  its original GET. One notification can retire a subject while the rest
+  of the group is in flight. A 404 triggers individual reads for current
+  members. Revocation and retirement do not. Keep failures unavailable,
+  distinct from successful empty arrays.
+  Refresh on each new window snapshot. Inspector mounts and edit forms
+  still issue their own requests.
+- The [GET](../../apps/backend/src/dante/modules/temporal/session_api.py)
+  `/api/v1/temporal/subject-session-lists` accepts repeated `subject_ref`
+  parameters, requires authenticated context and responds with no-store.
+  [Session runtime](../../apps/backend/src/dante/modules/temporal/session_runtime.py)
+  deduplicates before querying each subject with the existing PostgreSQL
+  capability in one statement. Preserve subject order, then start time
+  and Session ID, planned links and duration rules. List reads evaluate
+  all returned attempts with one ordered metrics statement, binding the
+  original Session, timing revision and subject together. Preserve multiple constraint rows
+  per attempt and fail if any attempt lacks metrics. Single reads and
+  command responses use the same decoder.
+  Empty subjects contribute no rows. A foreign subject rejects the
+  group. OpenAPI now has 212 Temporal operations. The B15.4 inventory
+  below describes the earlier revision.
+
+### Paired runs after separating the Edit phases
+
+From the root run `python3 tooling/testing/run_timeline_baseline.py`.
+Read `temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`.
+- Control — `rs32mo46`, localDelta `6fc3af35b6f098646651d7cb69fe927fe83a6b3bc85c805f0929a69a8b1492dc`.
+- First — `hglmzhui`, localDelta `236b0c8ac9689a101a63a9d1f02099f968e8424c2428162346d5e78f8780e13f`.
+- Repeat — `j2094y0j`, localDelta `236b0c8ac9689a101a63a9d1f02099f968e8424c2428162346d5e78f8780e13f`.
+
+All three runs used the same markers, each with a stable
+before/after fingerprint and six completed Chromium journeys.
+The wrapper returned nonzero with `Mixed or modified sources` on each
+local worktree. No retries. These are measurements before qualification.
+
+The first step ends when the scope prompt or direct editor appears.
+For the recurring personas it measures time to scope. Title measures
+from choosing scope to a visible enabled title input. The original Edit
+marker includes scripted choice time and stops at the editor container.
+It does not establish that Save is ready. Times in ms, count · median /
+maximum except nearest-rank Home p95.
+
+| Timing | Control | First | Repeat |
+| --- | ---: | ---: | ---: |
+| P2-A01 edit | 5 · 316.2 / 381.8 | 5 · 204.8 / 318.3 | 5 · 261.2 / 387.1 |
+| P2-A01 edit-first-step | 5 · 206.0 / 243.0 | 5 · 122.1 / 194.2 | 5 · 130.5 / 213.0 |
+| P2-A01 edit-title-instance | 2 · 12.0 / 12.8 | 2 · 12.8 / 13.7 | 2 · 14.9 / 16.7 |
+| P2-A01 edit-title-series | 3 · 72.2 / 75.4 | 3 · 63.1 / 67.5 | 3 · 73.6 / 90.6 |
+| P2-A01 timeline-ready | 30 · 212.7 / 458.0 | 30 · 211.7 / 411.4 | 30 · 214.5 / 356.2 |
+| P2-A01 series-edit HTTP | 3 · 750.2 / 787.9 | 3 · 742.4 / 764.1 | 3 · 743.2 / 762.9 |
+| P2-E01 edit | 5 · 150.9 / 191.3 | 5 · 102.9 / 182.3 | 5 · 135.2 / 157.1 |
+| P2-E01 edit-first-step | 5 · 58.2 / 97.4 | 5 · 43.2 / 51.7 | 5 · 44.1 / 91.4 |
+| P2-E01 edit-title-instance | 2 · 66.2 / 67.3 | 2 · 66.0 / 66.5 | 2 · 62.9 / 67.5 |
+| P2-E01 edit-title-series | 3 · 44.3 / 50.5 | 3 · 57.7 / 61.0 | 3 · 41.6 / 51.5 |
+| P2-E01 timeline-ready | 30 · 176.6 / 316.0 | 30 · 188.8 / 288.7 | 30 · 189.9 / 335.9 |
+| P2-E01 series-edit HTTP | 3 · 786.3 / 880.3 | 3 · 762.9 / 781.6 | 3 · 773.8 / 775.8 |
+| timeline-ready | 83 · 194.5 / 662.2 | 83 · 199.8 / 517.7 | 83 · 199.4 / 555.2 |
+| Home p95 | 321.5 | 332 | 332.6 |
+| edit | 10 · 242.2 / 381.8 | 10 · 162.0 / 318.3 | 10 · 154.8 / 387.1 |
+| edit-first-step | 10 · 134.1 / 243.0 | 10 · 59.8 / 194.2 | 10 · 69.7 / 213.0 |
+| edit-title-instance | 4 · 38.9 / 67.3 | 4 · 39.6 / 66.5 | 4 · 37.5 / 67.5 |
+| edit-title-series | 6 · 55.0 / 75.4 | 6 · 59.3 / 67.5 | 6 · 54.9 / 90.6 |
+| create-close | 17 · 99.8 / 452.9 | 17 · 103.1 / 441.1 | 17 · 101.5 / 437.6 |
+| inspector | 17 · 23.3 / 30.6 | 17 · 23.5 / 28.4 | 17 · 24.3 / 30.5 |
+| objective | 6 · 106.7 / 130.6 | 6 · 112.7 / 143.7 | 6 · 114.3 / 147.9 |
+| move | 1 · 413.4 / 413.4 | 1 · 251.6 / 251.6 | 1 · 242.7 / 242.7 |
+| session-Avvia | 1 · 65.9 / 65.9 | 1 · 61.5 / 61.5 | 1 · 66.3 / 66.3 |
+| session-Pausa | 1 · 94.2 / 94.2 | 1 · 95.7 / 95.7 | 1 · 100.2 / 100.2 |
+| session-Riprendi | 1 · 97.1 / 97.1 | 1 · 157.3 / 157.3 | 1 · 108.5 / 108.5 |
+
+| Traffic | Control | First | Repeat |
+| --- | ---: | ---: | ---: |
+| move Session list GETs | 5 | 5 | 5 |
+| OBJ-08 Session list GETs | 32 | 34 | 34 |
+| OBJ-12 Session list GETs | 26 | 26 | 26 |
+| sessions-100 Session list GETs | 249 | 45 | 43 |
+| P2-A01 Session list GETs | 563 | 60 | 61 |
+| P2-A01 scope GETs | 18 | 18 | 18 |
+| P2-E01 Session list GETs | 0 | 0 | 0 |
+| P2-E01 scope GETs | 12 | 12 | 12 |
+| Session list GETs | 875 | 170 | 169 |
+| Session missing durations | 169 | 21 | 23 |
+| Grouped starts / 200 / errors / missing | 0 / 0 / 0 / 0 | 70 / 58 / 0 / 12 | 71 / 57 / 0 / 14 |
+| Temporal starts / missing durations | 6081 / 1079 | 5412 / 925 | 5420 / 980 |
+| SQL cumulative seconds | 49.65 | 48.34 | 47.8 |
+
+Session list GETs count request starts for individual Activity lists and grouped reads.
+Scope GETs include profile-edit-state and profile-edit-preview across
+the entire journey. SQL time sums byQueryId counters and includes
+overlapping work. Do not equate it with user-visible latency.
+
+### What remains before qualification
+
+The final runs started 80.6% and 80.7% fewer Session list requests,
+mostly in sessions-100 and P2-A01. OBJ-08 started two more. The scope
+prompt arrived sooner in both recurring journeys with unchanged scope
+request counts. Time to editor varied more, including a slower Activity
+maximum on repeat. There is no consistent improvement in title readiness
+after scope choice. Series writes still took around 0.75 seconds.
+
+Recheck Home (median up about 5 ms, p95 up 11 ms), especially P2-E01,
+plus Objective, Pause and Resume on a clean candidate with more samples.
+Resume increased from 97.1 to 157.3 and 108.5 ms. These individual
+observations cannot establish a change in command latency. Repeat with
+occupied windows and longer Session histories before generalizing.
+
+### Early failures and limitations
+
+Intermediate diagnostic `olnhccgt` completed 5/6. OBJ-12 timed out
+waiting for the next numeric confirmation after a boolean correction.
+The request log showed a draft PUT, no confirmation POST and no
+grouped Session request in this journey. The correction control alone
+could reappear before the corrected value. The [journey](../../apps/web/e2e/auth/temporal-objective-recording.spec.ts)
+now verifies the displayed No before entering the next value. The same
+timeout, explicit click, accepted response and final count checks remain.
+No Objective application change. The precise cause of the missed click
+is unproven. Exclude that partial run. The control predates this extra
+assertion, so the Objective timings are contextual only.
+
+Before the focus fix, `b0yans6p` passed 6/6 but the repeat
+`azfyms86` completed 5/6. OBJ-12 lost the minute field during duration
+entry. A component reproducer confirmed that refreshing an open dialog
+with a new close handler moved focus back to Close, which can trigger a
+draft on blur. The [Inspector](../../apps/web/src/features/home/ui/timeline/timeline-overlays.tsx)
+now separates initial focus from key listener updates. The regression
+first received Close instead of the active Session control. It now
+requires no blur on refresh, Escape with the latest handler and initial
+focus when changing subjects. Neither intermediate run counts as a final
+repeat. No timeout increases or bypassed assertions.
+
+With the focus fix in place, two intermediate runs (`jo_weg0o`,
+`73_6invs`, both localDelta
+`3cc59a47df1b38b95fc6c35b3df384d97e7f8a575a8c1ad339a7d0a64ca3c9b8`)
+completed 6/6 each, with the same modified-source restriction. Activity
+Edit medians were 214.2 and 211.5 ms. Session list GETs fell to 171 and
+169. Event scope medians rose to 66.9 and 72.0 ms versus 58.2 ms.
+The requests for a known instance were still waiting for the Event
+recurrence read. The new delayed-recurrence test first failed on that
+dependency. The adjusted version checks the supplied Occurrence in
+parallel, with a rejection test for a mismatched source.
+
+For each run, 2/32 P2-E01 visits lack a Home DOM measurement.
+Only 2/13 Create closes in sessions-100 produced frame measurements.
+Small per-scope samples, cancelled requests, checkpoints in flight
+and one action each for Start, Pause and Resume limit comparisons.
+
+### Regression evidence
+
+Run from the root, using WSL and disposable PostgreSQL 18.6. Local test
+results describe the indicated boundaries as the work progressed.
+
+- Four initial web checks failed without grouped reads. The missing
+  endpoint returned 404 in the owner case. The new mixed-subject case
+  requires 404 even when the first subject is owned. The published path
+  inventory initially rejected the extra route and now checks its method,
+  ID and limit. Generated artifacts came from `pnpm api:generate`.
+- Two linked attempts originally caused two metrics statements. The
+  [linked Session test](../../apps/backend/tests/integration/temporal/test_planned_session_execution_link.py)
+  now sees one evaluation instant, matching identities, order and links.
+  A direct diagnostic (`temp/sessionFinal.py`, local only) compared 24
+  individual reads in series with one group, alternating ABBA four times,
+  discarding warmup block one. Six observations per variant. With 0, 6
+  and 24 stopped attempts after a pause and a soft minimum duration rule,
+  medians went from 24.32, 35.25, 61.11 ms to 1.47, 3.68, 4.95 ms.
+  Compared every field except evaluation time. Excludes HTTP and browser
+  parallelism. At 24 attempts a separate prototype comparing grouped
+  lists with and without grouped metrics measured 5.08 vs 34.02 ms.
+- The initial parallel choice test lacked the new read. The new Activity
+  Edit regression got two requests instead of one before the guard.
+  Web Vitest passed 1,279 cases across 161 files. Backend integration
+  38/38 and contract 11/11. API client 11/11. Generated check passed
+  across 604 files. API and web typecheck, scoped ESLint and Ruff,
+  mypy (524 files), architecture, formatting, registry (552/552,
+  486 UNREVIEWED) and names (550) passed. Before the final Event adjustment,
+  authenticated Playwright passed 24/24. OBJ-12, Inspector switching with delayed
+  responses, lost review response and explicit logout ran on Chromium,
+  Firefox and WebKit. Other selected
+  cases ran on Chromium. After the Event adjustment, 6/6 selected
+  cases passed including recurring Event Edit on all three engines.
+
+```sh
+pnpm --filter @dante/web exec vitest run src/features/access/ src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+(cd apps/backend && uv run --locked pytest --no-cov -q --tb=short tests/integration/temporal/test_activity_session_execution_policy.py tests/integration/temporal/test_session_workflow.py tests/integration/temporal/test_planned_session_execution_link.py tests/integration/temporal/test_session_panel.py tests/integration/temporal/test_session_recording_editor.py tests/integration/temporal/test_session_runtime.py tests/integration/temporal/test_session_minimum_duration.py tests/integration/temporal/test_session_pause_resume.py tests/integration/temporal/test_session_hierarchy.py tests/integration/temporal/test_retrospective_session_entry.py tests/integration/temporal/test_session_actual_outcome_confirmation_reconciliation_journey.py tests/integration/temporal/test_recurring_untimed_planned_session.py tests/integration/temporal/test_life_area_and_planned_session_edit.py)
+(cd apps/backend && uv run --locked pytest --no-cov -q --tb=short tests/test_temporal_openapi_inventory.py tests/test_session_authority_freeze.py)
+pnpm generated:check && pnpm --filter @dante/api-client typecheck && pnpm --filter @dante/api-client test
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/edit-session-focus --grep "Logout in another tab|Lost series confirmation|Switching Inspector|V2-OBJ-12 |^chromium .*(standalone Activity and Event: Edit|temporal-home-read-consistency|Invalid recording never writes|Two tabs cannot overwrite|recurring Activity: instance-only|recurring Event: instance-only|Main recording survives correction|Cancelling Activity hard deletion|V2-OBJ-19 |signs in through real HTTPS)"
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/edit-session-event --grep "recurring Event: instance-only|^chromium .*(standalone Activity and Event: Edit|V2-OBJ-19 |V2-OBJ-12 )"
+```
+
+Source diff from
+`git diff -- apps/ infra/ tooling/ packages/ docs/development/test-case-registry.json docs/database/dictionary/ | sha256sum`
+is `33d6ae0c70f14354295f965c88ae4c6671ede3c9e6c3c672a3a70fc5dce43577`.
+Untracked generated query parameters SHA-256
+`e6adb1615284b522b14e25887ab3f1b7599948a7e804b2e5f7b8090e63945f2b`.
+Untracked migration and logout notification retain the hashes below.
+Full qualification, hosted CI and protected-main integration remain open.
+
+## Second performance pass
+
+**2026-12-16 on feature/timeline-temporal-operational.** Local changes on
+`104bbfcb92e1e8b2c11f0b4408753a78b191b2f6` including the B15.4 work below.
+The [owner's plan](timeline-temporal-operational-roadmap.md#second-performance-pass-before-b155)
+uses the [research supplement](../architecture/engineering-research/timeline-supplement-2026-12-16.md).
+This is a worktree comparison before qualification. No hosted CI or deploy.
+
+### Changes and isolated measurements
+
+- [Occurrence checkpoints](../../apps/backend/src/dante/modules/temporal/occurrence.py)
+  send at most 64 ordered candidate calls per driver execution, in the
+  same transaction with the same final receipt read. The new 129-candidate
+  Event test saw 258 single calls over rollback and fresh acceptance before
+  the fix. It now sees 64, 64, 1 twice and none on replay. This reduces
+  driver round trips. It retains one database capability call per candidate.
+- On disposable PostgreSQL 18.6 at 197, compare an adapter executing each
+  parameter separately with the grouped driver. Daily Routine at 10:00 in
+  Rome, alternate ABBA four times, discard the first block, roll back each
+  attempt. Six samples per variant. Median ms inside the checkpoint for
+  1/7/31/62 new dates went from 8.48/11.87/27.61/47.52 to
+  8.14/9.32/15.14/22.93. Existing dates went from
+  7.91/11.50/23.10/41.02 to 7.91/8.93/11.75/17.87. Excludes HTTP,
+  commit and additional policy writes.
+- On 40 daily Activity instances with an untimed planned part, a scoped
+  title change triggered 234 coordinate calls in three Session reads.
+  The [198 change](../database/timeline-temporal-operational.md#2026-12-16--candidate-198-recurring-profile-reads)
+  reuses already resolved instants. For the SQL prototype at 197, alternate
+  original and replacement bodies ABBA, three reads per block, JIT off,
+  before and after the edit. Compare every row. Edited median ms for
+  Session inputs fell from 316.4 to 3.85 and unstarted review inputs from
+  315.05 to 4.2. Unedited reads stayed around 5 ms. These are isolated
+  SQL measurements. Session and review still use independent policies.
+- [Activity Inspector](../../apps/web/src/features/home/ui/timeline/activity-inspector-actions.tsx)
+  checks only origin for Draft visibility. Reject inconsistent identity
+  and malformed origin. Fetch fresh context when needed by an action.
+  No new cache. [Session impact](../../apps/backend/src/dante/modules/temporal/activity_inspector_api.py)
+  uses the existing transaction-local read policy. On a planned Activity
+  with no attempts, EXPLAIN measured 20.2 and 20.7 ms compilation for
+  the row query. Warm executions could also be sub-ms with JIT enabled.
+  No fixed saving per click is assumed. The connection test failed with
+  JIT on, then verified off during the read, foreign 404 and restoration.
+
+### Six-journey comparison
+
+Run `python3 tooling/testing/run_timeline_baseline.py` from the root.
+Local reports in `temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`.
+IDs and localDelta in execution order follow.
+
+- Control — `zzyqb8gg`, `66d810da2e21e43dd397f7dbde3ac3facd8a0d4e18da5924664f37afc0b39b73`.
+- First — `o_7whvv5`, `a250dfc77f65679c77d08c79ccd550a1cb15f4ad882b5bb893d98da3e9e6fe7f`.
+- Repeat — `playcwtd`, `e345a9f08e5f08fb1c50b3c469044d76a70cd6c355a67c03b96b2cb56f1b175b`.
+- Final — `qn850c0o`, `e345a9f08e5f08fb1c50b3c469044d76a70cd6c355a67c03b96b2cb56f1b175b`.
+
+Each Chromium run completed 6/6 journeys with matching before and after
+fingerprints. Each wrapper returned nonzero with only
+`Mixed or modified sources` because the branch had local edits. These
+are diagnostics. The control includes local B15.4 work and sampling.
+The first candidate preceded the Session impact setting and overlapped
+other checks. The last two ran in series with no concurrent test suite.
+
+DOM observations in ms, count · median / maximum. Home p95 uses the
+nearest rank. Edit stops at the visible editor container and includes
+the scripted scope choice. It does not measure readiness to type.
+
+| Action | Control | First | Repeat | Final |
+| --- | ---: | ---: | ---: | ---: |
+| timeline-ready | 83 · 231.7 / 1102.5 | 83 · 200.5 / 638.1 | 83 · 198.8 / 526.9 | 83 · 199.6 / 504.5 |
+| Home p95 | 827.3 | 403.2 | 324.4 | 330.6 |
+| timeline-ready-frame | 81 · 248.0 / 1129.9 | 80 · 222.2 / 646.6 | 81 · 214.6 / 535.0 | 81 · 217.0 / 527.2 |
+| inspector | 17 · 24.3 / 33.6 | 17 · 23.1 / 32.0 | 17 · 23.0 / 27.7 | 17 · 22.7 / 27.4 |
+| inspector-rail | 3 · 41.9 / 43.7 | 3 · 41.8 / 43.9 | 3 · 42.4 / 52.3 | 3 · 41.7 / 52.1 |
+| create-close | 17 · 103.9 / 579.6 | 17 · 100.6 / 594.0 | 17 · 103.3 / 430.3 | 17 · 101.5 / 388.0 |
+| edit | 10 · 204.3 / 887.3 | 10 · 281.8 / 410.5 | 10 · 242.0 / 866.1 | 10 · 262.6 / 886.1 |
+| move | 1 · 473.7 / 473.7 | 1 · 285.8 / 285.8 | 1 · 288.8 / 288.8 | 1 · 277.1 / 277.1 |
+| objective | 6 · 137.0 / 200.7 | 6 · 124.5 / 159.2 | 6 · 122.5 / 151.7 | 6 · 118.8 / 143.5 |
+| objective-correction | 1 · 58.2 / 58.2 | 1 · 63.5 / 63.5 | 1 · 56.5 / 56.5 | 1 · 55.1 / 55.1 |
+| recordings | 1 · 10.9 / 10.9 | 1 · 10.8 / 10.8 | 1 · 11.1 / 11.1 | 1 · 11.1 / 11.1 |
+| session-Avvia | 1 · 68.5 / 68.5 | 1 · 69.5 / 69.5 | 1 · 67.1 / 67.1 | 1 · 60.9 / 60.9 |
+| session-Pausa | 1 · 102.4 / 102.4 | 1 · 109.8 / 109.8 | 1 · 101.2 / 101.2 | 1 · 101.5 / 101.5 |
+| session-Riprendi | 1 · 122.8 / 122.8 | 1 · 106.3 / 106.3 | 1 · 96.0 / 96.0 | 1 · 104.6 / 104.6 |
+| tab-select | 2 · 2.7 / 3.5 | 2 · 2.8 / 3.8 | 2 · 2.7 / 3.2 | 2 · 2.8 / 3.7 |
+| day-select | 4 · 23.7 / 27.9 | 4 · 25.6 / 26.4 | 4 · 24.1 / 28.6 | 4 · 24.2 / 28.7 |
+| P2-A01 Edit | 5 · 392.4 / 887.3 | 5 · 288.5 / 394.7 | 5 · 379.8 / 866.1 | 5 · 373.6 / 886.1 |
+| P2-E01 Edit | 5 · 132.8 / 207.1 | 5 · 164.7 / 410.5 | 5 · 180.4 / 220.0 | 5 · 137.6 / 252.1 |
+
+HTTP observations by recurring persona, starts / timed successful
+200 responses · median / maximum in ms.
+
+| Route | Control | First | Repeat | Final |
+| --- | ---: | ---: | ---: | ---: |
+| P2-A01 series-edit | 3 / 3 · 790.2 / 844.7 | 3 / 3 · 759.7 / 761.0 | 3 / 3 · 767.5 / 770.0 | 3 / 3 · 776.1 / 779.3 |
+| P2-A01 profile-edit-state | 20 / 20 · 19.9 / 33.1 | 13 / 13 · 13.0 / 59.0 | 13 / 13 · 15.7 / 80.4 | 13 / 13 · 15.2 / 19.5 |
+| P2-A01 recurrence-origin | 20 / 20 · 22.4 / 213.3 | 20 / 20 · 17.8 / 168.7 | 20 / 20 · 18.8 / 262.2 | 20 / 20 · 14.9 / 231.4 |
+| P2-A01 session-panel | 38 / 22 · 70.7 / 1884.8 | 38 / 34 · 80.6 / 302.7 | 38 / 33 · 79.3 / 245.8 | 38 / 34 · 77.8 / 259.9 |
+| P2-A01 resolution-queue | 45 / 21 · 85.2 / 1885.3 | 45 / 33 · 97.6 / 309.1 | 45 / 33 · 91.1 / 263.6 | 45 / 33 · 92.3 / 275.2 |
+| P2-A01 checkpoint | 47 / 23 · 170.5 / 1768.9 | 44 / 23 · 70.8 / 1712.1 | 44 / 23 · 82.6 / 1601.0 | 44 / 22 · 91.5 / 1725.7 |
+| P2-E01 series-edit | 3 / 3 · 815.8 / 987.1 | 3 / 3 · 749.3 / 784.3 | 3 / 3 · 778.0 / 863.4 | 3 / 3 · 777.5 / 892.2 |
+| P2-E01 profile-edit-state | 7 / 7 · 17.0 / 21.7 | 7 / 7 · 13.6 / 24.0 | 7 / 7 · 14.0 / 18.5 | 7 / 7 · 15.5 / 18.8 |
+| P2-E01 session-panel | 40 / 36 · 65.0 / 114.5 | 39 / 36 · 60.3 / 109.7 | 40 / 36 · 62.0 / 145.7 | 40 / 36 · 64.6 / 115.9 |
+| P2-E01 resolution-queue | 40 / 36 · 74.1 / 128.1 | 39 / 36 · 73.7 / 118.4 | 40 / 35 · 73.6 / 150.8 | 40 / 36 · 74.1 / 135.8 |
+| P2-E01 checkpoint | 49 / 31 · 161.1 / 861.4 | 45 / 28 · 169.4 / 914.8 | 45 / 31 · 169.1 / 801.4 | 45 / 29 · 171.6 / 807.2 |
+
+| HTTP coverage | Control | First | Repeat | Final |
+| --- | ---: | ---: | ---: | ---: |
+| HTTP total / no duration | 6158 / 1131 | 6044 / 1077 | 6157 / 1080 | 6126 / 1067 |
+| Activity DELETE instance / series ms | 145 / 2333 | 111 / 909 | 114 / 892 | 126 / 888 |
+| Event DELETE instance / series ms | 57 / 232 | 48 / 208 | 50 / 246 | 50 / 246 |
+
+PostgreSQL byQueryId, calls / cumulative execution seconds across cases.
+The lock row follows local query ID 5293927807625851446 from the
+supplement. Counters can overlap and include waits. Never add these
+seconds to client timings or treat them as one user's latency.
+
+| SQL family | Control | First | Repeat | Final |
+| --- | ---: | ---: | ---: | ---: |
+| all | 106634 / 125.57 | 103585 / 51.36 | 104763 / 51.01 | 104487 / 51.05 |
+| lock | 96 / 24.77 | 88 / 13.66 | 89 / 14.66 | 89 / 14.65 |
+| window-scheduled | 238 / 16.6 | 235 / 1.92 | 239 / 2.04 | 236 / 1.99 |
+| session-inputs | 159 / 19.91 | 158 / 0.95 | 159 / 0.99 | 162 / 0.97 |
+| queue-unstarted | 159 / 20.56 | 158 / 0.98 | 161 / 1.02 | 159 / 0.99 |
+
+### Findings and next checks
+
+Across the two isolated repeats Home was faster, especially at the slow
+end. The Activity panel and review HTTP maxima fell while their medians
+rose slightly. More requests finished. Keep the changed denominators.
+For Home, two P2-E01 visits lack DOM timing in each run. Only 6/17 Create
+closes have a frame. Avoid extrapolating from one Move or Session action.
+
+Server logs for whole Activity series deletion show ms / deleted rows
+of 2325/8693, 901/8576, 885/8613 and 879/8516. Event equivalents were
+223/2670, 201/2504, 237/2506 and 237/2512. These are different row
+counts. The writer was unchanged during this pass. Repeat with frozen
+inputs before attributing the difference to any specific optimization.
+
+Keep Edit open. The combined median worsened in all three trials.
+Each persona has just five samples. The slowest Activity edit was still
+886 ms. In the first isolated repeat, its 866 ms outlier included a
+284 ms profile read and a gap of about 464 ms from preview completion
+to the next origin request. The script includes choosing scope.
+Separate time until scope, first editable field, ready Session inputs
+and valid submission. Control for outstanding checkpoint work. Check
+that early typing survives late reads and revalidate after choosing scope.
+
+The two isolated P2-A01 runs made 585 and 569 Activity Session GETs
+for 421 and 412 distinct document/resource pairs. In sessions-100 both
+had 249 for 94 pairs. These counts include refreshes. Trace initiators
+and intervening writes before considering shared work. Keep owner and
+document boundaries, freshness and the single final read. Attribute lock
+waits with one and two tabs before changing transaction lifetimes.
+
+### Local verification
+
+From apps/backend use `uv run --locked pytest --no-cov -q --tb=short`.
+Use the following file groups separately, with the test_ prefix and .py
+extension. The first combined invocation passed 60 cases but pytest
+could not find migrated_database for the remaining 41 after the two
+top-level suites. The integration-only rerun passed 41/41.
+
+- tests/integration/temporal — occurrence_checkpoint,
+  existing_activity_recurrence, recurring_event_create,
+  recurring_untimed_planned_session, recurring_series_life_area,
+  recurring_profile_scoped_edit, temporal_hard_deletion,
+  recurring_instance_edit_scope_boundary,
+  recurring_series_bounded_event_acceptance, objective_verification_recurring
+  and objective_recurring_instance_scope. Then tests/occurrence_schedule_api
+  and tests/routine_occurrence_untimed_template with the same naming rule.
+- tests/integration/temporal — home_read_transactions, home_resolution_queue,
+  session_panel, activity_inspector, session_recording_editor,
+  recurring_profile_edit_inventory, occurrence_schedule,
+  recurring_admission_guard, atomic_recurring_source_authoring and
+  single_activity_profile_edit_guard.
+- tests/integration/database — current_catalog, database_current_catalog,
+  temporal_constraint_catalog, recurrence_reminder_catalog,
+  absolute_window_catalog, session_catalog and migrations passed 36/36.
+  Corrected the expected new head refusal and retained a check at 197.
+
+Web Vitest 1,273/1,273 in 161 files. Authenticated Playwright 18/18,
+including lost-confirmation and logout on Chromium, Firefox and WebKit.
+Other selected journeys ran on Chromium. Reproduce from the root.
+
+```sh
+pnpm --filter @dante/web exec vitest run src/features/access/ src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --workers 1 --retries 0 --output ../../temp/b154-auth-cycle2 --grep "Logout in another tab|Lost series confirmation|^chromium .*(temporal-home-read-consistency|Invalid recording never writes|Two tabs cannot overwrite|recurring Activity: instance-only|recurring Event: instance-only|Main recording survives correction|Cancelling Activity hard deletion|V2-OBJ-19 |signs in through real HTTPS)"
+```
+
+Local checks included web typecheck and scoped ESLint, architecture,
+formatting, Ruff lint and format for 13 Python files, mypy for 524 source
+files, registry 552/552 with 486 still UNREVIEWED and 550 filenames.
+The test groups ran as changes progressed. Full B15.5 evidence remains
+NOT_RUN. Final local source and Dictionary diff SHA-256 from
+`git diff -- apps/ infra/ tooling/ docs/development/test-case-registry.json docs/database/dictionary/ | sha256sum`
+is `38f8f93078238d1d8f531e5efb892d536d32ad305fbb70574c3e335cb260be01`.
+Additional untracked migration 198 SHA-256
+`7a7f8f1ae81dc36919670cc82e85a08c551d8611ce7a03486aa06a3993d93059`.
+Logout notification hash remains as below.
+
+## B15.4 Timeline reliability
+
+**2026-12-16. Local work on `feature/timeline-temporal-operational` from
+`104bbfcb92e1e8b2c11f0b4408753a78b191b2f6`.** The owner chose Timeline
+first, including manual recovery in the open series review. Broader Access
+and profile work follows separately. No migration or generated API change.
+Source and registry SHA-256 from
+`git diff -- apps/ infra/ tooling/ docs/development/test-case-registry.json | sha256sum`
+is `d99479d7d49a048afa8f92533f65e87ef3c5e2ee0f47cd8a7890885ea80ace7f`.
+Additional [logout notification](../../apps/web/src/platform/auth/logout-notice.ts)
+SHA-256 `0e752daaed8714ab5794853b81762b20af9b0020343ca947ecea56344a8a86ad`.
+Results cover the indicated files as work progressed. B15.5 full qualification
+on one committed candidate remains NOT_RUN.
+
+### Findings and evidence
+
+- **A08, high reliability risk.** A POST committed, then delivery failed.
+  The editor discarded review. A new command against the replaced instance
+  could return 500. The [editor](../../apps/web/src/features/home/ui/timeline/recurring-series-editor.tsx)
+  now holds the reviewed intent and inventory lease on transport failure,
+  unreadable success or server error. The owner can retry manually. A new
+  preview gets a new operation ID. A missing current inventory during
+  [preparation](../../apps/backend/src/dante/modules/temporal/recurring_series_edit.py)
+  now gives the existing stale conflict. Receipt lookup still comes first.
+  No automatic resend or persisted draft recovery after dismissal or reload.
+- **A08 / A29, PASS locally.** In [Home browser coverage](../../apps/web/e2e/auth/temporal-home-read-consistency.spec.ts)
+  open independent reviews on the same four-day Activity series. Check
+  Tab, Shift+Tab, Escape and focus return. Lose delivery after a real 200.
+  The warning and explicit retry return an identical request body and the
+  original receipt marked replayed. A changed payload reusing the ID and
+  the other tab's confirmation both return 409. Reload and read the server
+  window independently. One revised card per day and four distinct Schedule
+  refs remain. Chromium, Firefox and WebKit. PostgreSQL covers earlier and
+  later Event replacement, owner-only replay and stale preview rejection.
+- **A07 / A06, PASS in targeted Chromium.** Invalid Session clocks send no
+  write. Interrupt a real 201, read the single committed fact, retry with
+  the same payload and check the pending sibling. A second tab cannot
+  overwrite a newer correction. Retain Inspector switching, delayed Pause,
+  checkpoint, Area, correction, cancellation, deletion, stale Objective and
+  recurring Activity and Event lifecycle cases.
+- **A15, high privacy risk.** Before correction, logging out in another tab
+  yielded 401 while the old Home and Inspector still showed personal data.
+  After successful logout a same-origin channel publishes only a fixed
+  signal. The mounted shell leaves for Access. PASS on all three engines.
+  Missed signals, browser support, account replacement, session expiry and
+  late replies during identity changes need separate Access work.
+- **A29, medium.** At 390 × 844 the top bar intercepted the Draft close
+  control. Anchor the mobile tray to actual bar height and constrain its
+  viewport. Check a real click. Reconcile stale shared typography, color
+  and unsupported Create assertions against existing controls. Preserve
+  the entered name. No product typography or validation copy change.
+
+### Operational checks
+
+[CI on the base](https://github.com/MattiaRubino/dante/actions/runs/49799352306)
+failed PostgreSQL startup, formatting and five fixture cases. High impact on
+qualification. Pin the PostGIS script package to the same 3.6.4 build as
+the binary instead of resolving 3.7.0 scripts. Verify the install file in
+the [Dockerfile](../../infra/local/postgres/Dockerfile). Fresh isolated
+`dante-postgres-local:b154-104bbfcb9` build, migration, stop and restart
+PASS at `20261216_197`, PostGIS 3.6.4 and vector 0.8.6. Removed its
+disposable database and volume. Reformat the recording editor. Local
+checks below cover the earlier failures. Fresh hosted CI remains NOT_RUN.
+
+- **A14.** Inspect dependency trees for 211 Temporal method/path pairs.
+  83 GET and three read-only POSTs (replan preview, step assessment and
+  constraint evaluation) use read context. The other 125 use mutating
+  context. This inventory supplements targeted owner and CSRF tests.
+  It cannot certify every ACL. Review wider access paths separately.
+- **A23.** Six conflict log events retained request, trace, span and error
+  type without payloads or titles. Observability validation, seven tooling
+  cases and 61 context, lifecycle, recovery and observability unit cases
+  PASS. 23 bootstrap cases PASS separately. No live alert delivery drill,
+  complete secret scan or data-bearing restore. Leave external configuration
+  and recovery exercises for separate review.
+- **Dependencies, high priority.** [Default-branch alerts](https://github.com/MattiaRubino/dante/security/dependabot)
+  at review time numbered 120 open, including two critical, 57 high,
+  46 medium and 15 low. The candidate locks also contain `certifi`
+  2026.7.22 and `shell-quote` 1.10.0 from the critical reports. Check
+  applicability and upgrade paths separately. No dependency change or
+  claim of exploitability. Backend lock consistency PASS.
+- **Cleanup, medium.** One first-run disposable stack remained after test
+  exit. Removed only that run's database. Older exited containers left
+  untouched. Playwright allowed 10 s for a shutdown sequence with up to
+  22 s of explicit waits before database removal. Allow 30 s. The exact
+  cause of the earlier leftover remains unproven. Keep fixture and
+  authenticated builds serial because both write `apps/web/dist`.
+  Discarded an overlapping run and repeated the suites separately.
+
+### Local validation
+
+- PASS 18/18 authenticated Playwright cases, one worker, zero retries,
+  including the new cross-engine checks and Chromium cases above.
+  Separate overlapping run PASS 10/10 after increasing the shutdown
+  allowance. Both lost-response cases passed on all three engines.
+  Chromium also exercised 100 configured parts, recurring Session
+  correction, replan and recorded series deletion. After exit, Docker
+  listed zero containers for that run's unique control label.
+  PASS 25/25 browser fixture cases across `draft-vault-new-stress`,
+  `temporal-create-unified-ui` and `temporal-create`. The fixture server
+  logs refused requests to the absent backend. Real writes are covered
+  separately by the authenticated suite.
+- PASS 32/32 PostgreSQL tests in recurring Event Create, series Life Area,
+  scoped profile edits, existing Activity recurrence, Session runtime
+  and Event profile editing. Earlier auth lifecycle, account context and
+  recurring Event / Area integration run PASS 23/23 with overlapping tests.
+- PASS 1271/1271 Vitest cases in Access, Home, Temporal and Temporal Create.
+  Scoped Ruff, mypy (524 files), scoped ESLint, web typecheck, formatting,
+  architecture, test naming and registry integrity PASS. 552 registered
+  and discovered files, 486 still UNREVIEWED. These are structural checks.
+
+### B15.3 bounded closure
+
+The owner moved on after the clean repeat at `104bbfcb9`. Six journeys
+PASS. Home readiness median 231.5 ms, p95 799 ms over 83/85 visits.
+Two Event visits remain unmeasured. Whole Activity series DELETE HTTP
+2399 ms. Preserve the observed limits. Revisit Activity Edit (359.4 ms
+median, five observations, three recurrence-origin calls per edit),
+Move (453 ms including 243 ms Session impact), complex series, dense
+calendars and longer runs when reviewing further techniques.
+
 ## B15.3.3 Activity series deletion
 
 **2026-12-16, A16 / F04. Keep the bounded change for review.** On

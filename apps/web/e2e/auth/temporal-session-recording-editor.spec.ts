@@ -28,6 +28,7 @@ import {
   runtimeRows,
   saveRecording,
   selectRecordingOccurrence,
+  setMainSession,
   setRecordingClock as setClock,
   stageRemoval,
   activityEdit,
@@ -181,9 +182,7 @@ test('Inspector configures main and named child together with one atomic save an
       clock: '09:00',
       plannedSession: 'Lettura',
     });
-    await composer
-      .getByRole('checkbox', { name: 'Sessione', exact: true })
-      .check();
+    await setMainSession(composer, true);
     const item = await submitCreate(page, composer, {
       kind: 'activity',
       title,
@@ -442,9 +441,7 @@ test('Inspector distributes one child Session across two main intervals, pauses 
       clock: '09:00',
       plannedSession: 'Lettura',
     });
-    await composer
-      .getByRole('checkbox', { name: 'Sessione', exact: true })
-      .check();
+    await setMainSession(composer, true);
     const item = await submitCreate(page, composer, {
       kind: 'activity',
       title,
@@ -625,9 +622,7 @@ test('Inspector preserves editable child clock and parent placement across inval
       clock: '09:00',
       plannedSession: 'Lettura',
     });
-    await composer
-      .getByRole('checkbox', { name: 'Sessione', exact: true })
-      .check();
+    await setMainSession(composer, true);
     const item = await submitCreate(page, composer, {
       kind: 'activity',
       title,
@@ -917,9 +912,7 @@ test('Inspector reopens a saved non-performed main and later records it without 
       clock: '09:00',
       plannedSession: 'Lettura',
     });
-    await composer
-      .getByRole('checkbox', { name: 'Sessione', exact: true })
-      .check();
+    await setMainSession(composer, true);
     const item = await submitCreate(page, composer, {
       kind: 'activity',
       title,
@@ -1195,9 +1188,7 @@ test('Review groups unresolved Sessions, opens the shared editor from card and r
         .last()
         .fill(name);
     }
-    await composer
-      .getByRole('checkbox', { name: 'Sessione', exact: true })
-      .check();
+    await setMainSession(composer, true);
     const item = await submitCreate(page, composer, {
       kind: 'activity',
       title,

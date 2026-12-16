@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+import psycopg
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi import Request, Response
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -110,6 +115,127 @@ async def _patch(runtime: Any, actor: UUID, selected: UUID) -> dict[str, object]
             {"actor": actor, "selected": selected},
         )
         return dict(result)
+
+
+def _measure_following_edit(
+    database: Any, actor: UUID, selected: UUID, state: UUID
+) -> tuple[Any, Any, int]:
+    # Only the disposable connection enables counters. Run the operations
+    # as runtime and roll them back so both revisions see identical rows.
+    with psycopg.connect(
+        **database.connection_kwargs("postgres", database.cluster.admin_password)
+    ) as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+        conn.execute("SET LOCAL track_functions = 'all'")
+        conn.execute("SET LOCAL ROLE dante_runtime")
+        preview = conn.execute(
+            "SELECT * FROM dante.get_self_occurrence_profile_edit_preview("
+            "%s,%s,'this_and_following',%s)",
+            (actor, selected, ZONE),
+        ).fetchone()
+        accepted = conn.execute(
+            "SELECT revision,target_occurrence_refs,replayed "
+            "FROM dante.accept_self_occurrence_profile_edit("
+            "%s,%s,'instant:probe',1,%s,'this_and_following',%s,%s::jsonb)",
+            (actor, selected, state, ZONE, json.dumps({"title": "Revisione"})),
+        ).fetchone()
+        counts = conn.execute(
+            "SELECT calls FROM pg_stat_xact_user_functions "
+            "WHERE schemaname='dante' AND funcname='occurrence_edit_coordinate_instant'"
+        ).fetchone()
+        conn.rollback()
+    assert preview is not None
+    assert accepted is not None
+    assert counts is not None
+    assert accepted[0] == 2
+    assert selected in accepted[1]
+    assert accepted[2] is False
+    return preview, accepted, counts[0]
+
+
+@pytest.mark.asyncio
+async def test_profile_instant_upgrade_preserves_owned_series_across_clock_change(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    await asyncio.to_thread(command.upgrade, alembic_config, "20261216_197")
+    actor = _seed_self(provisioned_database)
+    stranger = _seed_self(provisioned_database)
+    runtime = create_database_runtime(provisioned_database.runtime_settings())
+    factory = runtime.session_factory
+    try:
+        start = date(2030, 10, 25)
+        area = (
+            await LifeAreaApplication(factory).create(
+                self_person_ref=actor, operation_id="instant:area", name="Studio"
+            )
+        ).area
+        event = (
+            await TemporalEventApplication(factory).create_event(
+                self_person_ref=actor,
+                operation_id="instant:event",
+                title="Corso",
+                life_area_ref=area.life_area_ref,
+            )
+        ).event
+        recurrence = replace(
+            _daily(start),
+            wall_times=(time(2, 30),),
+            clock_basis_code="named_zone",
+            zone_id=ZONE,
+            nonexistent_local_time_policy="skip_civil_candidate",
+            ambiguous_local_time_policy="later",
+        )
+        result = await RecurrenceApplication(factory).replace(
+            owner="event",
+            self_person_ref=actor,
+            owner_ref=event.event_ref,
+            operation_id="instant:daily",
+            expected_material_state_ref=None,
+            recurrence=recurrence,
+        )
+        checkpoint = await OccurrenceApplication(factory).checkpoint(
+            owner="event",
+            self_person_ref=actor,
+            source_ref=event.event_ref,
+            operation_id="instant:window",
+            start_date=start,
+            end_date_exclusive=start + timedelta(days=5),
+            effective_zone_id=ZONE,
+        )
+        refs = [row.occurrence_ref for row in checkpoint.occurrences]
+        assert len(refs) == 5
+        state = result.recurrence.material_state_ref
+        patch: dict[str, object] = {"title": "Lezione"}
+        await _edit(runtime, actor, refs[1], state, "this_and_following", patch, "instant:edit")
+        before = [await _patch(runtime, actor, ref) for ref in refs]
+        assert before[0] == {}
+        assert before[1] == patch
+        await asyncio.to_thread(command.upgrade, alembic_config, "20261216_198")
+        assert [await _patch(runtime, actor, ref) for ref in refs] == before
+        original = _measure_following_edit(provisioned_database, actor, refs[0], state)
+        assert original[2] == 2 * len(refs)
+        await asyncio.to_thread(command.upgrade, alembic_config, "20261216_199")
+        upgraded = _measure_following_edit(provisioned_database, actor, refs[0], state)
+        assert upgraded[:2] == original[:2]
+        assert upgraded[2] == 2  # One validated anchor for preview and one for accept.
+        with pytest.raises(DBAPIError, match="Invalid effective timezone"):
+            async with factory() as session, session.begin():
+                await session.execute(
+                    text(
+                        "SELECT * FROM dante.get_self_occurrence_profile_edit_preview("
+                        ":actor,:selected,'from_next','Invalid/Nowhere')"
+                    ),
+                    {"actor": actor, "selected": refs[0]},
+                )
+        assert [await _patch(runtime, actor, ref) for ref in refs] == before
+        with pytest.raises(DBAPIError):
+            await _patch(runtime, stranger, refs[2])
+        replay = await _edit(
+            runtime, actor, refs[1], state, "this_and_following", patch, "instant:edit"
+        )
+        assert replay["replayed"]
+    finally:
+        await runtime.dispose()
 
 
 @pytest.mark.asyncio

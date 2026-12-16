@@ -1,3 +1,44 @@
+## 2026-12-16 — Candidate 199 recurring profile inventory
+
+[Forward revision 199](../../apps/backend/migrations/versions/20261216_199_recurring_profile_inventory.py)
+changes the generated-candidate loop in
+[preview](dictionary/routines/get_self_occurrence_profile_edit_preview.json)
+and [acceptance](dictionary/routines/accept_self_occurrence_profile_edit.json).
+Both functions validate the selected anchor's zone before reading the
+self-scoped inventory. Prefer its resolved instant, then its expected
+instant, then the full resolver. Keep civil-time and missing-instant
+checks, explicit extras, exceptions, ordering, original source locks,
+revision checks and receipt replay. The authoritative inventory is
+read again during acceptance. No sharing between requests. The change
+retains function signatures, roles, search paths, ACLs and object counts.
+
+The [populated upgrade test](../../apps/backend/tests/integration/temporal/test_recurring_profile_scoped_edit.py)
+compares the complete preview and acceptance targets under the runtime
+role on either side of the upgrade. Two calls to the coordinate resolver
+remain for five resolved instances, down from ten. Invalid zones still
+fail. 199 and its predecessors refuse downgrade. Use a forward correction.
+See the [local comparison](../workstreams/timeline-temporal-operational-map.md#series-saves-and-session-controls).
+
+## 2026-12-16 — Candidate 198 recurring profile reads
+
+[Forward revision 198](../../apps/backend/migrations/versions/20261216_198_occurrence_profile_instant.py)
+replaces the body of [get_self_occurrence_profile_patch](dictionary/routines/get_self_occurrence_profile_patch.json).
+It takes the source and instant from the same self-scoped Occurrence.
+For accepted edits on non-extra instances with an instant, prefer
+`resolved_at` then `expected_at` as in 186. Keep the coordinate resolver
+for explicit extras and missing instants. Keep each edit's accepted
+zone for local days, ordering by revision, exclusions and scope rules.
+No writer, role, grant, signature, search path, table or index changes.
+
+The shortcut relies on accepted zone IDs remaining valid. Absolute
+comparisons no longer enumerate the timezone catalog on every read.
+Review stored zones when changing timezone data. No global setting
+changes. Fresh catalogs and upgrades ran only on disposable PostgreSQL.
+The [populated upgrade](../../apps/backend/tests/integration/temporal/test_recurring_profile_scoped_edit.py)
+compares five Event occurrences across the Rome autumn clock change at
+197 and 198, then checks isolation and replay. Both revisions refuse
+downgrade. Use a forward correction if needed. See the [measurements](../workstreams/timeline-temporal-operational-map.md#second-performance-pass).
+
 ## 2026-12-16 — Candidate 197 Activity series deletion
 
 Forward revision `20261216_197` replaces two function bodies after

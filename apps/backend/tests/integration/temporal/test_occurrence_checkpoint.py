@@ -10,7 +10,9 @@ from typing import Any
 
 import psycopg
 import pytest
+from sqlalchemy import event as sql_event
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.integration.temporal.test_primary_life_area_assignment import _seed_self
 
 from dante.modules.temporal.event import TemporalEventApplication
@@ -735,6 +737,80 @@ def test_occurrence_runtime_surface_is_execute_only(migrated_database: Any) -> N
             "has_function_privilege('dante_runtime','dante.materialize_self_event_occurrence_candidate(uuid,text,uuid,uuid,text,date,time,text,text,timestamptz,timestamptz,date,date,text,text,integer)','EXECUTE'),"
             "has_function_privilege('dante_runtime','dante.skip_self_occurrence(uuid,text,text,uuid,text)','EXECUTE')"
         ).fetchone() == (False, False, False, False, False, True, True, True)
+
+
+@pytest.mark.asyncio
+async def test_checkpoint_batches_keep_order_and_share_one_rollback(migrated_database: Any) -> None:
+    actor = _seed_self(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    occurrences = OccurrenceApplication(runtime.session_factory)
+    start = date(2026, 10, 1)
+    batches: list[int] = []
+
+    def observe(
+        conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+    ) -> None:
+        if "dante.materialize_self_event_occurrence_candidate(" in statement:
+            batches.append(len(parameters) if executemany else 1)
+
+    try:
+        area = (
+            await LifeAreaApplication(runtime.session_factory).create(
+                self_person_ref=actor, operation_id="batch:area", name="Studio"
+            )
+        ).area
+        event = (
+            await TemporalEventApplication(runtime.session_factory).create_event(
+                self_person_ref=actor,
+                operation_id="batch:event",
+                title="Corso",
+                life_area_ref=area.life_area_ref,
+            )
+        ).event
+        await RecurrenceApplication(runtime.session_factory).replace(
+            owner="event",
+            self_person_ref=actor,
+            owner_ref=event.event_ref,
+            operation_id="batch:recurrence",
+            expected_material_state_ref=None,
+            recurrence=replace(
+                _daily(starts_on=start, wall_time=time(9)), wall_times=(time(9), time(14), time(18))
+            ),
+        )
+
+        async def checkpoint(session: AsyncSession | None = None) -> OccurrenceCheckpoint:
+            return await occurrences.checkpoint(
+                owner="event",
+                self_person_ref=actor,
+                source_ref=event.event_ref,
+                operation_id="batch:window",
+                start_date=start,
+                end_date_exclusive=start + timedelta(days=43),
+                effective_zone_id="Europe/Rome",
+                session=session,
+            )
+
+        sql_event.listen(runtime.engine.sync_engine, "before_cursor_execute", observe)
+        async with runtime.session_factory() as session:
+            await session.begin()
+            provisional = await checkpoint(session)
+            await session.rollback()
+        committed = await checkpoint()
+        assert not provisional.replayed
+        assert not committed.replayed
+        expected = [(start + timedelta(days=i), time(h)) for i in range(43) for h in (9, 14, 18)]
+        for result in (provisional, committed):
+            assert [
+                (item.coordinate.generated_date, item.coordinate.generated_wall_time)
+                for item in result.occurrences
+                if isinstance(item.coordinate, CalendarCoordinate)
+            ] == expected
+        replay = await checkpoint()
+        assert replay.replayed
+        assert replay.occurrences == committed.occurrences
+        assert batches == [64, 64, 1] * 2
+    finally:
+        await runtime.dispose()
 
 
 @pytest.mark.asyncio

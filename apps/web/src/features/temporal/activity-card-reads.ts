@@ -12,7 +12,7 @@ type Read<T> = (
 type CardReads = {
   snapshot: Read<ActivityEditSettings>;
   structure: Read<unknown>;
-  marks: Read<unknown>;
+  marks: Read<boolean | null>;
 };
 
 // Only sibling interval cards in the same Timeline commit share work.

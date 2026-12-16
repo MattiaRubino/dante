@@ -41,7 +41,10 @@ from dante.modules.temporal.recurring_authoring import (
     EventAuthoringPolicy,
     RecurringAuthoringApplication,
 )
-from dante.modules.temporal.recurring_series_edit import RecurringSeriesEditApplication
+from dante.modules.temporal.recurring_series_edit import (
+    RecurringSeriesEditApplication,
+    RecurringSeriesEditConflictError,
+)
 from dante.modules.temporal.recurring_structure_policy import RecurringStructurePolicyApplication
 from dante.modules.temporal.responsibility_participation import (
     ResponsibilityParticipationApplication,
@@ -446,6 +449,35 @@ async def test_series_accept_replaces_one_clean_future_event_without_duplicate(
         )
         assert replay.replayed
         assert replay.recurrence_state_ref == accepted.recurrence_state_ref
+        # An identical request from another owner cannot recover Alice's receipt.
+        stranger = _seed_self(migrated_database)
+        with pytest.raises(RecurringSeriesEditConflictError):
+            await series.accept(
+                self_person_ref=stranger,
+                selected_occurrence_ref=old_items[0].occurrence_ref,
+                requested_scope="this_and_following",
+                expected_revision=0,
+                expected_state_ref=created.recurrence_material_state_ref,
+                effective_zone_id="Europe/Rome",
+                proposed_recurrence=proposed,
+                proposed_structure=structure,
+                profile_patch={"title": "Lezione della serie aggiornata"},
+                expected_fingerprint=preview.fingerprint,
+                operation_id="structure:accept:operation",
+            )
+        # A fresh preview on the replaced Occurrence cannot reuse the receipt.
+        with pytest.raises(RecurringSeriesEditConflictError):
+            await series.preview(
+                self_person_ref=alice,
+                selected_occurrence_ref=old_items[0].occurrence_ref,
+                requested_scope="this_and_following",
+                expected_revision=0,
+                expected_state_ref=created.recurrence_material_state_ref,
+                effective_zone_id="Europe/Rome",
+                proposed_recurrence=proposed,
+                proposed_structure=structure,
+                profile_patch={"title": "Modifica concorrente"},
+            )
         await materializer.checkpoint_window(
             self_person_ref=alice,
             operation_id="structure:accept:new",

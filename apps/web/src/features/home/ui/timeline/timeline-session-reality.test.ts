@@ -78,6 +78,15 @@ const ended = {
 } as const;
 
 describe('one-card Activity actual Session projection', () => {
+  it('keeps the planned interval label correct across midnight, locale and date changes', () => {
+    expect(
+      timelineCardPlannedIntervalLabel('2026-12-31', 1425, 1455, 'it'),
+    ).toBe('23:45 (31 Dic) – 00:15 (1 Gen)');
+    expect(
+      timelineCardPlannedIntervalLabel('2027-01-01', 15, 60, 'en-GB'),
+    ).toBe('00:15 – 01:00 (1 Jan)');
+  });
+
   it('keeps one factual card across the repeated hour', () => {
     const planned = activity('autumn-slot', 150, 180);
     const fallDay = {
@@ -579,6 +588,44 @@ describe('one-card Activity actual Session projection', () => {
     );
   });
 
+  it('scans unrelated plans at most once across main Sessions and skips empty source lookups', () => {
+    let reads = 0;
+    const plan = activity('offscreen', 15, 45);
+    const unrelated = {
+      ...plan,
+      get canonicalBasis() {
+        reads++;
+        return plan.canonicalBasis!;
+      },
+    };
+    const inputs = {
+      eventsByDate: { '2026-10-11': [unrelated] },
+      groups,
+      zoom,
+      expandedEventIds: expanded,
+    };
+    const visuals = Array.from({ length: 50 }, (_, i) => ({
+      ...ended,
+      activity_ref: `unrelated-${i}`,
+      session_ref: `session-${i}`,
+    }));
+    const days = buildTimelineDayProjectionDays(
+      day().date,
+      inputs,
+      [
+        ...visuals,
+        { ...ended, planned_schedule_ref: 'offscreen' },
+        { ...ended, started_at: 'invalid' },
+      ],
+      'UTC',
+    );
+    expect(days.map((d) => d.dateKey)).toEqual(['2026-10-10']);
+    expect(reads).toBeLessThanOrEqual(2);
+    reads = 0;
+    expect(buildTimelineSessionSourceDays(days, inputs, [], 'UTC')).toEqual([]);
+    expect(reads).toBe(0);
+  });
+
   it('does not leave the planned card in day view after execution moved to yesterday', () => {
     const selected = Temporal.PlainDate.from('2026-10-11');
     const plan = activity('tomorrow-plan', 15, 45);
@@ -980,19 +1027,29 @@ describe('Session lists for timed and all-day projections', () => {
     );
     await act(async () => {});
     expect(result.current.size).toBe(100);
-    expect(fetcher).toHaveBeenCalledTimes(100);
+    expect(fetcher).toHaveBeenCalledTimes(5);
+    const groups = fetcher.mock.calls.map(([url]) => {
+      const request = new URL(
+        url instanceof Request ? url.url : url,
+        'https://example.test',
+      );
+      expect(request.pathname).toBe('/api/v1/temporal/subject-session-lists');
+      return request.searchParams.getAll('subject_ref');
+    });
+    expect(groups.map((group) => group.length)).toEqual([24, 24, 24, 24, 4]);
+    expect(groups.flat()).toEqual(refs);
     const other = result.current.get('002');
     rerender({ refs: [...refs], snapshot });
     await act(async () => {
       notify('offscreen');
       await Promise.resolve();
     });
-    expect(fetcher).toHaveBeenCalledTimes(100);
+    expect(fetcher).toHaveBeenCalledTimes(5);
     await act(async () => {
       notify('001');
       await Promise.resolve();
     });
-    expect(fetcher).toHaveBeenCalledTimes(101);
+    expect(fetcher).toHaveBeenCalledTimes(6);
     expect(fetcher.mock.calls.at(-1)?.[0]).toBe(
       '/api/v1/temporal/activities/001/sessions',
     );
@@ -1001,27 +1058,20 @@ describe('Session lists for timed and all-day projections', () => {
       notify();
       await Promise.resolve();
     });
-    expect(fetcher).toHaveBeenCalledTimes(201);
+    expect(fetcher).toHaveBeenCalledTimes(11);
     rerender({ refs, snapshot: { ...snapshot } });
     await act(async () => {});
-    expect(fetcher).toHaveBeenCalledTimes(301);
+    expect(fetcher).toHaveBeenCalledTimes(16);
   });
 
   it('lets a newer result win while a slow sibling is pending and isolates a failed refresh', async () => {
     let finish!: (value: Response) => void;
-    let sibling!: (value: Response) => void;
     const fetcher = vi
       .fn<typeof fetch>(() => Promise.resolve(Response.json([])))
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             finish = resolve;
-          }),
-      )
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            sibling = resolve;
           }),
       );
     vi.stubGlobal('fetch', fetcher);
@@ -1035,11 +1085,13 @@ describe('Session lists for timed and all-day projections', () => {
     });
     const first = result.current.get('a');
     expect(first).toEqual([]);
-    expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
-    expect(fetcher.mock.calls[1]?.[1]?.signal?.aborted).toBe(false);
+    // The targeted refresh retires A without cancelling B's shared transport.
+    expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
+    expect(fetcher.mock.calls[1]?.[0]).toBe(
+      '/api/v1/temporal/activities/a/sessions',
+    );
     await act(async () => {
-      finish(Response.json({}));
-      sibling(Response.json([]));
+      finish(Response.json([]));
       await Promise.resolve();
     });
     expect(result.current.get('a')).toBe(first);
@@ -1055,6 +1107,33 @@ describe('Session lists for timed and all-day projections', () => {
       await Promise.resolve();
     });
     expect(result.current.size).toBe(2);
+  });
+
+  it('isolates a vanished subject and never retries a refused identity or retired batch', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>(() => Promise.resolve(Response.json([])))
+      .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({}, { status: 404 }));
+    vi.stubGlobal('fetch', fetcher);
+    const { result, unmount } = renderHook(() =>
+      useTimelineSessionLists(['a', 'b'], snapshot),
+    );
+    await act(async () => {});
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect([...result.current.keys()]).toEqual(['b']);
+    fetcher.mockResolvedValueOnce(Response.json({}, { status: 401 }));
+    await act(async () => {
+      notify();
+      await Promise.resolve();
+    });
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(result.current.size).toBe(0);
+    fetcher.mockResolvedValueOnce(Response.json({}, { status: 404 }));
+    notify();
+    unmount();
+    await act(async () => {});
+    expect(fetcher.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(5);
   });
 
   it('retires old reads on empty coverage, return and unmount even when transport ignores abort', async () => {

@@ -41327,6 +41327,57 @@
         "tags": ["temporal"]
       }
     },
+    "/api/v1/temporal/subject-session-lists": {
+      "get": {
+        "description": "Ordered sessions for distinct owned subjects. Empty lists contribute no rows.",
+        "operationId": "temporal_list_subject_sessions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject_ref",
+            "required": true,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 24,
+              "minItems": 1,
+              "title": "Subject Ref",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionResponse"
+                  },
+                  "title": "Response Temporal List Subject Sessions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Subject Sessions",
+        "tags": ["temporal"]
+      }
+    },
     "/api/v1/temporal/tags": {
       "get": {
         "operationId": "temporal_list_product_tags",

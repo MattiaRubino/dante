@@ -433,6 +433,45 @@ describe('Home organization reads', () => {
     },
   );
 
+  it('keeps an identical catalog stable after a fresh read but publishes a revision-only change', async () => {
+    const { fetcher } = catalog();
+    const view = renderHook(useReaders, {
+      wrapper: TimelineOrganizationProvider,
+    });
+    await waitFor(() => expect(view.result.current[0].snapshot).not.toBeNull());
+    const original = view.result.current[0].snapshot;
+    // Error recovery proves the identical read has finished.
+    fetcher.mockResolvedValueOnce(
+      Response.json({ detail: 'retry' }, { status: 503 }),
+    );
+    act(() => invalidateTemporalTimelineRead());
+    await waitFor(() => expect(view.result.current[0].error).toBe('retry'));
+    act(() => view.result.current[1].refresh());
+    await waitFor(() => expect(view.result.current[0].error).toBeNull());
+    expect(fetcher).toHaveBeenCalledTimes(18);
+    expect(view.result.current[0].snapshot).toBe(original);
+    fetcher.mockResolvedValueOnce(
+      Response.json([
+        {
+          life_area_ref: AREA_REF,
+          name: 'Lavoro',
+          revision: 2,
+          sort_order: 0,
+          archived: false,
+          hidden: false,
+          icon_code: null,
+          color_code: '#F4C95D',
+        },
+      ]),
+    );
+    act(() => invalidateTemporalTimelineRead());
+    await waitFor(() =>
+      expect(view.result.current[1].snapshot?.areas[0]?.revision).toBe(2),
+    );
+    expect(view.result.current[0].snapshot).not.toBe(original);
+    expect(fetcher).toHaveBeenCalledTimes(24);
+  });
+
   it('retries a failed generation, retains colors on transient failure and drops them on access denial', async () => {
     const { fetcher } = catalog();
     function fail(status: number) {

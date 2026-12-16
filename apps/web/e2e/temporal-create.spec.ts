@@ -211,8 +211,13 @@ test('Advanced planned Session is retained and never silently dropped by the in-
   // actual atomic Activity + Session persistence is a real-stack contract.
   await dialog.getByRole('button', { name: 'Aggiungi', exact: true }).click();
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('non possono ancora essere combinate');
+  await expect(dialog).toContainText(
+    'Una configurazione avanzata non è supportata dal Create attuale.',
+  );
   await expect(dialog.locator('[data-create-planned-session]')).toHaveCount(1);
+  await expect(
+    planned.getByRole('textbox', { name: 'Nome Sessione' }),
+  ).toHaveValue('Montaggio');
   await expect(
     page
       .locator('.timeline-event-card')

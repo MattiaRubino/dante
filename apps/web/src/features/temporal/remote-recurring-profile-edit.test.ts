@@ -280,6 +280,113 @@ describe('Recurring Activity metadata edit remote contract', () => {
     },
   );
 
+  it.each([occurrenceRef, null, 'changed'])(
+    'verifies a speculative Activity scope against the current origin %s',
+    async (origin) => {
+      let finish!: (value: Response) => void;
+      const fetcher = vi.fn<typeof fetch>((input) => {
+        const path = input instanceof Request ? input.url : input.toString();
+        if (path.endsWith('/recurrence-origin'))
+          return new Promise((resolve) => {
+            finish = resolve;
+          });
+        const selected = path.includes('/changed/') ? 'changed' : occurrenceRef;
+        const state = {
+          selected_occurrence_ref: selected,
+          source_native_ref: sourceRef,
+          edit_revision: 4,
+          recurrence_state_ref: recurrenceStateRef,
+        };
+        return Promise.resolve(
+          response(
+            path.endsWith('/profile-edit-state')
+              ? state
+              : {
+                  ...state,
+                  selected_protection:
+                    selected === occurrenceRef ? 'registration' : null,
+                  target_occurrence_refs: [selected],
+                  protected_occurrences: [],
+                  fingerprint: 'a'.repeat(32),
+                },
+          ),
+        );
+      });
+      const remote = createRemoteRecurringProfileEdit(fetcher);
+      const choice = remote.loadActivityChoice(activityRef, occurrenceRef);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      finish(response({ activity_ref: activityRef, occurrence_ref: origin }));
+      if (origin === null) await expect(choice).resolves.toBeNull();
+      else
+        await expect(choice).resolves.toMatchObject({
+          context: { occurrenceRef: origin },
+          selectedProtection: origin === occurrenceRef ? 'registration' : null,
+        });
+      expect(fetcher).toHaveBeenCalledTimes(origin === 'changed' ? 5 : 3);
+    },
+  );
+
+  it('refuses a denied origin even if the hinted reads also fail', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response({}, 403))
+      .mockRejectedValueOnce(new Error('stale hint'))
+      .mockRejectedValueOnce(new Error('stale preview'));
+    await expect(
+      createRemoteRecurringProfileEdit(fetcher).loadActivityChoice(
+        activityRef,
+        occurrenceRef,
+      ),
+    ).rejects.toThrow('Impossibile verificare la ricorrenza');
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('starts both scope reads before either finishes and rejects a concurrent revision', async () => {
+    let finish!: (value: Response) => void;
+    const state = {
+      selected_occurrence_ref: occurrenceRef,
+      source_native_ref: sourceRef,
+      edit_revision: 4,
+      recurrence_state_ref: recurrenceStateRef,
+    };
+    const preview = {
+      ...state,
+      selected_protection: 'registration',
+      target_occurrence_refs: [occurrenceRef],
+      protected_occurrences: [],
+      fingerprint: 'a'.repeat(32),
+    };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(response(preview))
+      .mockResolvedValueOnce(
+        response({ activity_ref: activityRef, occurrence_ref: occurrenceRef }),
+      )
+      .mockResolvedValueOnce(response(state))
+      .mockResolvedValueOnce(response({ ...preview, edit_revision: 5 }));
+    const remote = createRemoteRecurringProfileEdit(fetcher);
+    const choice = remote.loadOccurrenceChoice(occurrenceRef);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    expect(fetcher.mock.calls[1]?.[0]).toBe(
+      `/api/v1/temporal/occurrences/${occurrenceRef}/profile-edit-preview?scope_code=only_this`,
+    );
+    finish(response(state));
+    await expect(choice).resolves.toMatchObject({
+      context: { occurrenceRef, sourceRef },
+      selectedProtection: 'registration',
+    });
+    await expect(remote.loadActivityChoice(activityRef)).rejects.toThrow(
+      'Anteprima ricorrenza cambiata',
+    );
+    expect(fetcher).toHaveBeenCalledTimes(5);
+  });
+
   it('uses canonical origin/state and a single idempotent scoped POST', async () => {
     const requests: Record<string, unknown>[] = [];
     const fetchFn = vi.fn(
@@ -398,6 +505,41 @@ describe('Recurring Activity metadata edit remote contract', () => {
       },
     ]);
     expect(fetchFn).toHaveBeenCalledTimes(6);
+  });
+
+  it('verifies Vault membership without fetching edit state or caching the origin for Edit', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        response({ activity_ref: activityRef, occurrence_ref: occurrenceRef }),
+      )
+      .mockResolvedValueOnce(
+        response({ activity_ref: activityRef, occurrence_ref: null }),
+      );
+    const remote = createRemoteRecurringProfileEdit(fetchFn);
+    expect(await remote.loadActivityOrigin(activityRef)).toBe(occurrenceRef);
+    expect(await remote.loadActivityContext(activityRef)).toBeNull();
+    expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(
+      Array(2).fill(
+        `/api/v1/temporal/activities/${activityRef}/recurrence-origin`,
+      ),
+    );
+  });
+
+  it('rejects unknown membership and mismatched Activity identities', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ activity_ref: activityRef }))
+      .mockResolvedValueOnce(
+        response({ activity_ref: sourceRef, occurrence_ref: null }),
+      );
+    const remote = createRemoteRecurringProfileEdit(fetchFn);
+    await expect(remote.loadActivityOrigin(activityRef)).rejects.toThrow(
+      'Origine ricorrente non valida',
+    );
+    await expect(remote.loadActivityOrigin(activityRef)).rejects.toThrow(
+      'Identità dell’attività non coerente',
+    );
   });
 
   it('does not present a recurrence scope for a one-off Activity', async () => {

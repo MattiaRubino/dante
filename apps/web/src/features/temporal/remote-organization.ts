@@ -258,12 +258,18 @@ export function createRemoteTemporalOrganizationDataSource(
     });
   }
 
+  async function loadAreas(signal?: AbortSignal): Promise<readonly LifeArea[]> {
+    const init = signal ? { signal } : undefined;
+    return list(await request('/api/v1/temporal/life-areas', init), area);
+  }
+
   return Object.freeze({
+    loadAreas,
     async load(signal?: AbortSignal): Promise<OrganizationSnapshot> {
       const init = signal ? { signal } : undefined;
       const [areas, assignments, unassignedItems, tags, edges, routines] =
         await Promise.all([
-          request('/api/v1/temporal/life-areas', init),
+          loadAreas(signal),
           request('/api/v1/temporal/life-area-assignments', init),
           request('/api/v1/temporal/life-area-assignments/unassigned', init),
           request('/api/v1/temporal/tags', init),
@@ -272,7 +278,7 @@ export function createRemoteTemporalOrganizationDataSource(
         ]);
       const routineRows = list(routines, routineOrganization);
       return Object.freeze({
-        areas: list(areas, area),
+        areas,
         assignments: Object.freeze([
           ...list(assignments, assignment),
           ...routineRows.flatMap((item) =>

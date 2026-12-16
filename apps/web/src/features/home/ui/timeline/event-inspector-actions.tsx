@@ -419,20 +419,23 @@ export function EventInspectorActions({
     setBusy(true);
     setError('');
     try {
-      const recurring = await recurrenceGuard.isRecurring(eventRef);
-      if (!recurring) {
+      // Only a known Occurrence can start its own self-scoped reads now.
+      // The physical Event may still need the separate first-instance path.
+      const [recurrence, selection] = await Promise.allSettled([
+        recurrenceGuard.isRecurring(eventRef),
+        occurrenceRef
+          ? recurringSource.loadOccurrenceChoice(occurrenceRef)
+          : null,
+      ]);
+      if (recurrence.status === 'rejected') throw recurrence.reason;
+      if (!recurrence.value) {
         // The physical Event is standalone, but its saved schedule can also
         // be the canonical first generated Occurrence of a second source.
         const first = await existingRecurrence.eventFirstOccurrence(eventRef);
         if (first !== null) {
-          const context = await recurringSource.loadOccurrenceContext(first);
-          const preview = await recurringSource.loadPreview(
-            context,
-            'only_this',
-          );
+          const choice = await recurringSource.loadOccurrenceChoice(first);
           setEditChoice({
-            context,
-            selectedProtection: preview.selectedProtection,
+            ...choice,
             firstExistingEvent: true,
           });
           return;
@@ -440,23 +443,19 @@ export function EventInspectorActions({
         await openProfileEditor();
         return;
       }
-      if (!occurrenceRef) {
+      if (selection.status === 'rejected') throw selection.reason;
+      const choice = selection.value;
+      if (!choice) {
         throw new Error(
           'Apri un’istanza della ricorrenza per scegliere l’ambito della modifica.',
         );
       }
-      const context =
-        await recurringSource.loadOccurrenceContext(occurrenceRef);
-      if (context.sourceRef !== eventRef) {
+      if (choice.context.sourceRef !== eventRef) {
         throw new Error(
           'Questa istanza non appartiene all’Evento selezionato.',
         );
       }
-      const preview = await recurringSource.loadPreview(context, 'only_this');
-      setEditChoice({
-        context,
-        selectedProtection: preview.selectedProtection,
-      });
+      setEditChoice(choice);
     } catch (reason) {
       setError(
         reason instanceof Error

@@ -21,6 +21,39 @@ function response(body: unknown, status = 200): Response {
 }
 
 describe('remote temporal organization data source', () => {
+  it('reads only Life Areas for the picker, refreshing colors and revisions on every load', async () => {
+    const row = {
+      life_area_ref: AREA_REF,
+      name: 'Lavoro',
+      revision: 2,
+      sort_order: 0,
+      archived: false,
+      hidden: false,
+      icon_code: null,
+      color_code: '#A142F4',
+    };
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(response([row]))
+      .mockResolvedValueOnce(
+        response([{ ...row, color_code: '#EA5C12', revision: 3 }]),
+      )
+      .mockResolvedValueOnce(response({ detail: 'Denied' }, 403));
+    const source = createRemoteTemporalOrganizationDataSource(fetchFn);
+    const { signal } = new AbortController();
+    expect(await source.loadAreas(signal)).toMatchObject([
+      { ref: AREA_REF, colorCode: '#A142F4', revision: 2 },
+    ]);
+    expect(fetchFn.mock.calls[0]?.[1]?.signal).toBe(signal);
+    expect(await source.loadAreas()).toMatchObject([
+      { ref: AREA_REF, colorCode: '#EA5C12', revision: 3 },
+    ]);
+    await expect(source.loadAreas()).rejects.toMatchObject({ status: 403 });
+    expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(
+      Array(3).fill('/api/v1/temporal/life-areas'),
+    );
+  });
+
   it('reads Life Areas after a versioned unassignment, retaining the standalone item color', async () => {
     const fetchFn = vi.fn<typeof globalThis.fetch>((input, init) => {
       expect(new Headers(init?.headers).get('X-Dante-Client')).toBe('web');

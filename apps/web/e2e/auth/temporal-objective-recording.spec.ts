@@ -626,6 +626,9 @@ test('V2-OBJ-12 Home updates a single Activity card from five to three to zero, 
   await expect(tile).not.toContainText('Studio');
   await tile.click();
   await correct(page, 'Completato', 'false');
+  // The correction button can return before the updated observation has
+  // replaced the previous row. Verify readback before editing its sibling.
+  await expect(row(page, 'Completato')).toContainText('Valore confermato · No');
   await confirm(page, 'Pagine', '40');
   await confirm(page, 'Frequenza', '103');
   await confirm(page, 'Qualità', 'partial');

@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
@@ -165,7 +166,12 @@ function useOrganizationState(enabled: boolean) {
     void source.load(signal).then(
       (result) => {
         if (signal.aborted) return;
-        setSnapshot(result);
+        // A checkpoint can refresh all six resources without changing any
+        // value. Keep the existing projections in that case, and the full
+        // decoded response (including revisions) for every actual change.
+        setSnapshot((previous) =>
+          replaceEqualDeep(previous, result) === previous ? previous : result,
+        );
         setError(null);
       },
       (reason: unknown) => {

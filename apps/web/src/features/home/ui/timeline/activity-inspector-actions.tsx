@@ -80,7 +80,7 @@ export function ActivityInspectorActions({
   const [verifiedOrigin, setVerifiedOrigin] = useState<{
     activityRef: string;
     profileRevision: number;
-    recurring: boolean;
+    occurrenceRef: string | null | undefined;
   } | null>(null);
   const vaultEligible =
     recurringOccurrenceRef === null &&
@@ -88,7 +88,7 @@ export function ActivityInspectorActions({
     profile.activityRef === activityRef &&
     verifiedOrigin?.activityRef === activityRef &&
     verifiedOrigin.profileRevision === profile.revision &&
-    !verifiedOrigin.recurring;
+    verifiedOrigin.occurrenceRef === null;
   const [editChoice, setEditChoice] = useState<{
     profile: ActivityProfile;
     selectedProtection: RecurringProfileEditPreview['selectedProtection'];
@@ -168,21 +168,27 @@ export function ActivityInspectorActions({
     }
     const profileRevision = profile.revision;
     let active = true;
+    // Vault visibility only needs membership. Edit and destructive actions
+    // still load their own current revision and protection state.
     void recurringSource
-      .loadActivityContext(activityRef)
-      .then((context) => {
+      .loadActivityOrigin(activityRef)
+      .then((occurrenceRef) => {
         if (active) {
           setVerifiedOrigin({
             activityRef,
             profileRevision,
-            recurring: context !== null,
+            occurrenceRef,
           });
         }
       })
       .catch(() => {
         // Unknown ownership fails closed; a Vault action must not reappear.
         if (active) {
-          setVerifiedOrigin({ activityRef, profileRevision, recurring: true });
+          setVerifiedOrigin({
+            activityRef,
+            profileRevision,
+            occurrenceRef: undefined,
+          });
         }
       });
     return () => {
@@ -231,19 +237,22 @@ export function ActivityInspectorActions({
           void action(async () => {
             const [loaded, recurring] = await Promise.all([
               source.get(activityRef),
-              recurringSource.loadActivityContext(activityRef),
+              recurringSource.loadActivityChoice(
+                activityRef,
+                recurringOccurrenceRef ??
+                  (verifiedOrigin?.activityRef === activityRef &&
+                  verifiedOrigin.profileRevision === profile?.revision
+                    ? verifiedOrigin.occurrenceRef
+                    : null),
+              ),
             ]);
             if (!recurring) {
               onEdit(loaded, 'only_this');
               return;
             }
-            const preview = await recurringSource.loadPreview(
-              recurring,
-              'only_this',
-            );
             setEditChoice({
               profile: loaded,
-              selectedProtection: preview.selectedProtection,
+              selectedProtection: recurring.selectedProtection,
             });
           })
         }

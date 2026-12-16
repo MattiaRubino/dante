@@ -349,6 +349,7 @@ export function createRemoteRealityObjectiveDataSource(
     path: string,
     method: 'GET' | 'POST' | 'PUT',
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<unknown> {
     const headers = new Headers();
     if (method !== 'GET') {
@@ -358,6 +359,7 @@ export function createRemoteRealityObjectiveDataSource(
     const response = await webFetch(path, {
       method,
       headers,
+      ...(signal ? { signal } : {}),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const payload: unknown = await response.json();
@@ -565,10 +567,13 @@ export function createRemoteRealityObjectiveDataSource(
     async listObjectives(
       kind: RealitySubjectKind,
       subjectRef: string,
+      signal?: AbortSignal,
     ): Promise<readonly ObjectiveView[]> {
       const payload = await send(
         `/api/v1/temporal/${collection(kind)}/${encodeURIComponent(subjectRef)}/objectives`,
         'GET',
+        undefined,
+        signal,
       );
       if (!Array.isArray(payload))
         throw new Error('Objectives must be a list.');

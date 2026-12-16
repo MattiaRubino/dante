@@ -214,6 +214,56 @@ describe('compact Session runtime on created cards', () => {
     fireEvent.click(parent.querySelector('button[aria-label="Avvia"]')!);
     await waitFor(() => expect(source.start).toHaveBeenCalledTimes(1));
   });
+  it('starts the initiating read before notifying other surfaces and refreshes each peer once', async () => {
+    const active = {
+      sessionRef: 'session-ref',
+      timingMaterialStateRef: 'v1',
+      open: true,
+      paused: false,
+    };
+    const paused = { ...active, paused: true, timingMaterialStateRef: 'v2' };
+    source.list
+      .mockResolvedValueOnce([active])
+      .mockResolvedValueOnce([active])
+      .mockResolvedValue([paused]);
+    source.pause.mockResolvedValue({});
+    const callsAtNotification: number[] = [];
+    const observe = () =>
+      callsAtNotification.push(source.list.mock.calls.length);
+    window.addEventListener('dante:session-changed', observe);
+    try {
+      render(
+        <>
+          <SessionSubjectControls
+            kind="activity"
+            subjectRef="activity-ref"
+            label="First"
+            variant="card"
+          />
+          <SessionSubjectControls
+            kind="activity"
+            subjectRef="activity-ref"
+            label="Second"
+            variant="card"
+          />
+        </>,
+      );
+      const buttons = await screen.findAllByRole('button', { name: 'Pausa' });
+      expect(buttons).toHaveLength(2);
+      await act(async () => {
+        fireEvent.click(buttons[1]!);
+        await Promise.resolve();
+      });
+      expect(callsAtNotification).toEqual([3]);
+      expect(source.list).toHaveBeenCalledTimes(4);
+      expect(screen.getAllByRole('button', { name: 'Riprendi' })).toHaveLength(
+        2,
+      );
+    } finally {
+      window.removeEventListener('dante:session-changed', observe);
+    }
+  });
+
   it('awaits one canonical read after each Pause, Resume and Stop and retries a refused command from fresh data', async () => {
     const running = {
       sessionRef: 'session-ref',

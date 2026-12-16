@@ -724,7 +724,7 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "migrations py",
-      "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head and its forward-only downgrade refusal.",
+      "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head. Retain the refusal to downgrade recurring profile inventory, profile projection and Activity series deletion.",
       "invariant": "Accepted historical rows survive forward convergence and a refused downgrade leaves the current revision intact.",
       "status": "UNREVIEWED",
       "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
@@ -1044,8 +1044,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T07",
       "candidate_behavior": "activity session execution policy py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise Activity Session policy, capture and replay plus authenticated grouped Session reads with empty, duplicate, foreign and mixed subjects.",
+      "invariant": "Each subject requires ownership. The group is bounded to 24 inputs, returns a single copy of each attempt with the original timing token, and exposes no partial data across owners.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -1254,8 +1254,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "Transaction-local planning for Home projections",
-      "purpose": "Inspect live PostgreSQL settings during scheduled and expected reads, Session panel, review and Activity snapshot on a reused runtime connection, including a foreign owner and rollback.",
-      "invariant": "The four reads run without JIT. Commit and rollback restore the original setting on the same connection. A different owner sees no placement and cannot read the Activity snapshot.",
+      "purpose": "Inspect PostgreSQL settings during scheduled and expected reads, Session panel, review, Activity snapshot and Session impact. Count ownership-scoped function calls for visible Activities among earlier, later and foreign placements.",
+      "invariant": "All five reads run without JIT. Commit and rollback restore the original setting on the same connection. A different owner sees no placement and cannot read the Activity snapshot or Session impact. Resolve origins only for the two visible owned Activities and fetch their roles together.",
       "status": "QUALIFIED",
       "audit_note": "Real disposable PostgreSQL under the application role. Timing and density measurements are separate from the assertions."
     },
@@ -1373,9 +1373,9 @@
       "path": "apps/backend/tests/integration/temporal/test_occurrence_checkpoint.py",
       "suite": "temporal-postgresql-integration",
       "contract_id": "T05",
-      "candidate_behavior": "occurrence checkpoint py",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "Canonical routine and Event checkpoints",
+      "purpose": "Exercise calendar, elapsed, cyclic and quota generation, allowances, replay and concurrent reuse. Roll back and repeat 129 Event coordinates across bounded driver batches.",
+      "invariant": "Ordered candidate groups share one transaction and one receipt. Rollback leaves no accepted receipt. Replay returns identical occurrences without rematerializing. Preserve owner scope, skips and exclusions.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -1504,8 +1504,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T07",
       "candidate_behavior": "planned session execution link py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Compare grouped and individual Session reads for a live Activity and a linked planned attempt, including the number of runtime metric statements and the evaluation instant.",
+      "invariant": "Preserve order, identity and planned Schedule links for main and secondary Sessions. Repeated subjects cannot duplicate a row. One metrics statement evaluates the entire group at a common instant. Disable JIT locally for multiple attempts and restore the original setting for a single attempt on the same connection.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -1562,9 +1562,9 @@
       "path": "apps/backend/tests/integration/temporal/test_recurring_event_create.py",
       "suite": "temporal-postgresql-integration",
       "contract_id": "T05",
-      "candidate_behavior": "recurring event create py",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "Recurring Event creation and replacement",
+      "purpose": "Verify real Event authoring, checkpoint and replacement, including an earlier or later selected time and receipt replay.",
+      "invariant": "Only the original owner can replay the acceptance. A new review of a superseded occurrence conflicts without duplicating or overwriting its replacement.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -1592,9 +1592,9 @@
       "path": "apps/backend/tests/integration/temporal/test_recurring_profile_scoped_edit.py",
       "suite": "temporal-postgresql-integration",
       "contract_id": "T05",
-      "candidate_behavior": "recurring profile scoped edit py",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "Scoped profile edits on recurring sources",
+      "purpose": "Exercise ownership, historical boundaries, protected instances and profile projection. Compare populated upgrades from 197 through 199 across the Europe/Rome repeated hour.",
+      "invariant": "The original edit receipt replays and all owned occurrence patches match. A stranger cannot read them. Preserve edit scopes and invalid zone refusal. Preview and acceptance retain targets and fingerprint with one validated anchor per operation on a fully resolved inventory.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2423,8 +2423,8 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "T07",
       "candidate_behavior": "session authority freeze py",
-      "purpose": "Verify canonical Session identity/timing mappings, exact accepted Session HTTP paths including grouped recording and explicit absence reads, stable operation IDs and duration response fields.",
-      "invariant": "New accepted Session capabilities must be explicitly reconciled into the complete path inventory; legacy routes, duration fields, strict UUID/input validation and precise rejection messages remain protected.",
+      "purpose": "Verify canonical Session identity/timing mappings, exact accepted Session HTTP paths including grouped recording and explicit absence reads, stable operation IDs and duration response fields. Include the bounded read-only subject list path and operation ID.",
+      "invariant": "New accepted Session capabilities must be explicitly reconciled into the complete path inventory; legacy routes, duration fields, strict UUID/input validation and precise rejection messages remain protected. The grouped Session lookup accepts GET only and at most 24 subject references.",
       "status": "UNREVIEWED",
       "audit_note": "Owner e07c1a27f, 2026-12-13: 80 PASS / 1 FAIL in 12.82s in the selected backend suite. This file's exact route set omitted two already-materialized Session routes. Candidate reconciles those paths and pins POST batch / GET not-performed operation IDs; original set equality and duration checks retained. Corrected execution NOT_RUN; UNREVIEWED qualification retained. Shell stopped before Web typecheck/Vitest."
     },
@@ -2503,7 +2503,7 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
       "candidate_behavior": "temporal openapi inventory py",
-      "purpose": "Freeze the complete Temporal operation inventory, retaining published IDs and explicitly naming the existing non-performance read exposed by the reconciled client.",
+      "purpose": "Freeze the complete Temporal operation inventory, retaining published IDs and explicitly naming the existing non-performance read exposed by the reconciled client. Include the published subject Session list read.",
       "invariant": "Actual and published OpenAPI operations are equal and unique; accepted pre-B04 IDs remain frozen and later routes use stable semantic names.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
@@ -3043,8 +3043,8 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Activity and Event Inspector Session header layout",
-      "purpose": "Verify main Activity Session controls and recorded duration precede intervals while Event omits Activity execution controls.",
-      "invariant": "Main Session status is visually grouped with the Activity title, ahead of subordinate intervals, without leaking into Event Inspector.",
+      "purpose": "Verify main Activity Session controls and recorded duration precede intervals while Event omits Activity execution controls. Refresh the same Inspector with a new close callback and switch subjects.",
+      "invariant": "Main Session status stays with the Activity title without leaking into Event Inspector. Updating the Escape handler cannot blur a focused control. Opening a different subject focuses Close.",
       "status": "QUALIFIED",
       "audit_note": "Reviewed mocked boundary and rendered header assertions 2026-11-23; runtime verification pending."
     },
@@ -3153,8 +3153,8 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "temporal create",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise Create in the browser fixture, including an advanced planned Session and returning from the basic form.",
+      "invariant": "Unsupported fixture persistence must keep the Session name and input, report incompatibility and never publish a card.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3166,7 +3166,7 @@
       "purpose": "Verify shared timing controls and title-header geometry in a real browser fixture, Advanced Create interval-1 removal and timezone draft Cancel. Exercise the Duration control in Advanced Create. Exercise a rejected pair and immediate keyboard replacement.",
       "invariant": "An empty-title validation error cannot stretch the Advanced title row or displace its header actions. Advanced Create exposes removal of interval 1 only when a second interval exists, and cancelling dual timezone intent never changes the accepted form. Clock digits occupy 20px between 8px arrows without inner borders. Duration seconds carry into minutes above 24 hours. No per-objective prompt remains. 99 seconds cannot displace a valid value. Corrected digits work immediately and arrow keys carry to minutes.",
       "status": "QUALIFIED",
-      "audit_note": "Covers the browser geometry boundary for the unified Create/Edit authoring surface. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision."
+      "audit_note": "Covers shared Create/Edit geometry, approved typography, separate selector and popup colors, and time input regression cases. B15.4 fixture evidence is in the Timeline ledger."
     },
     {
       "path": "apps/web/e2e/timeline-controls.spec.ts",
@@ -3523,8 +3523,8 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "activity inspector actions",
-      "purpose": "Verify Activity Edit registration guards and staged deletion submission through the owning atomic Save, including explicit non-performance and all established Inspector actions. Copy objective definitions without legacy prompts. Exercise Objective recording changes in Activity Edit with an incomplete sibling and a failed Save. Check display of the accepted Area color in two mounted readers before the next catalog response. Check sibling snapshot sharing, error recovery and a new profile revision on Edit.",
-      "invariant": "Real and Non svolta deletion confirmation changes only the draft; the atomic edit request owns persistence and generic capture unlock follows the intended retained records. Copies have no independent recorded observations or automatic review. Cancel writes nothing. Save submits corrections and removals with their expected evaluations. Restore preserves other drafts. Editing the current Area color leaves the assignment intact. The saved color appears in both readers after acceptance. A shared display read cannot authorize writing a stale profile.",
+      "purpose": "Verify Activity Edit registration guards and staged deletion submission through the owning atomic Save, including explicit non-performance and all established Inspector actions. Copy objective definitions without legacy prompts. Exercise Objective recording changes in Activity Edit with an incomplete sibling and a failed Save. Check display of the accepted Area color in two mounted readers before the next catalog response. Check sibling snapshot sharing, error recovery and a new profile revision on Edit. Check that Vault suppression only needs recurring membership. Exercise early typing with unrelated, targeted and broad Session notifications and an out-of-order response. Share the initial main mark with the card snapshot, recover from missing data and renew it after Session changes.",
+      "invariant": "Real and Non svolta deletion confirmation changes only the draft; the atomic edit request owns persistence and generic capture unlock follows the intended retained records. Copies have no independent recorded observations or automatic review. Cancel writes nothing. Save submits corrections and removals with their expected evaluations. Restore preserves other drafts. Editing the current Area color leaves the assignment intact. The saved color appears in both readers after acceptance. A shared display read cannot authorize writing a stale profile. A superseded response cannot re-enable Save after a failed current read. A full refresh recovers without discarding the edited title.",
       "status": "UNREVIEWED",
       "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN."
     },
@@ -3533,7 +3533,7 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "event inspector actions",
-      "purpose": "Event Edit recorded Objective regression and independent draft isolation Copy objective definitions without legacy prompts. Check pending corrections and deletions in Event Edit. Exercise both discard and Save after confirming an Event result deletion.",
+      "purpose": "Check independent Event drafts, copying Objective definitions, pending corrections and deletions, discard and Save. Start the known Occurrence lookup while the Event recurrence read is pending. Reject an unrelated source before presenting the scope choice. Verify card cleanup aborts the selected Occurrence Objective read.",
       "invariant": "Unchanged Event Edit has no mutation. Copies have no independent recorded observations or automatic review. Only the atomic Save can change the stored value. A false result remains distinct from deletion. Discard sends neither an immediate deletion nor an atomic edit. Correction submits the expected evaluation revision on Save.",
       "status": "UNREVIEWED",
       "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Objective unit regression expansion NOT_RUN."
@@ -3802,7 +3802,7 @@
       "contract_id": "P-OTHER",
       "candidate_behavior": "timeline organization",
       "purpose": "Check shared Home organization reads, invalidation, retry, color projection and independent mount lifetimes.",
-      "invariant": "Two enabled readers share one six-resource load per generation. Superseded completions cannot publish. Accepted colors match the edited version and yield to readback. Explicit denial drops data. Homes do not share snapshots.",
+      "invariant": "Two enabled readers share one six-resource load per generation. Identical readback preserves the snapshot identity and a revision-only change replaces it. Superseded completions cannot publish. Accepted colors match the edited version and yield to readback. Explicit denial drops data. Homes do not share snapshots.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3831,7 +3831,7 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "timeline schedule revision",
-      "purpose": "Verify the typed Activity replan call and its undo. Count rail notifications on accepted replan and Undo.",
+      "purpose": "Verify the typed Activity replan call and its undo. Count rail notifications on accepted replan and Undo. Keep Inspector membership reads separate from the replan command. Keep the grouped scope choice separate from Move checks.",
       "invariant": "The first move sends exactly the four replan arguments. Undo uses the saved placement state. Each accepted write triggers one rail refresh.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Normal gate repair. Revised cases NOT_RUN on this revision."
@@ -3861,8 +3861,8 @@
       "suite": "web-unit-component",
       "contract_id": "T07",
       "candidate_behavior": "timeline session reality",
-      "purpose": "Verify factual Session projection onto one Activity card, including a Session spanning both passages through an autumn repeated hour. Exercise projection changes and overlapping Session reads for timed and all-day subjects.",
-      "invariant": "Factual start and end instants and one card survive clock fallback without duplicating the Activity. Stable refs in one window avoid repeated reads, a named change reloads its subject, and retired or failed reads cannot erase current siblings.",
+      "purpose": "Verify factual Session projection onto one Activity card, including a Session spanning both passages through an autumn repeated hour. Exercise projection changes and overlapping Session reads for timed and all-day subjects. Verify bounded requests for 100 Activities and recovery from missing subjects. Bound Day plan inspections across main Sessions and skip source scans without eligible Sessions. Check localized interval labels across midnight and year boundaries.",
+      "invariant": "Factual start and end instants and one card survive clock fallback without duplicating the Activity. Stable refs in one window avoid repeated reads, a named change reloads its subject, and retired or failed reads cannot erase current siblings. Groups protect newer individual results. A missing subject permits isolated reads, while a revoked or retired request does not retry.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -4501,8 +4501,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "remote organization",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify actor-local organization decoding, assignment removal and CSRF on mutation. Check Life Area picker request scope, cancellation signal, current color, revision and access denial.",
+      "invariant": "A picker read uses only the Life Area endpoint, returns the latest color and revision and propagates refusal. Preserve standalone colors after unassignment, reject malformed identities and authenticate mutations.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -4541,7 +4541,7 @@
       "suite": "web-unit-component",
       "contract_id": "T09",
       "candidate_behavior": "remote reality objective corrections",
-      "purpose": "Objective definition-before-result, factual correction and permanent deletion API contract",
+      "purpose": "Objective definition-before-result, factual correction and permanent deletion API contract. Cancel an obsolete card GET and allow a fresh Objective read.",
       "invariant": "Prove legal definition→record→correction order, result delete CAS stale refusal and successful timeline invalidation, and malformed successful deletions are never misreported as accepted.",
       "status": "UNREVIEWED",
       "audit_note": "Behavior and assertions reviewed against 2026-11-09 recorded-Objective contract; new fixes await focused Vitest/real-stack proof. Retains UNREVIEWED until execution and whole-file semantic qualification."
@@ -4550,9 +4550,9 @@
       "path": "apps/web/src/features/temporal/remote-recurring-profile-edit.test.ts",
       "suite": "web-unit-component",
       "contract_id": "T05",
-      "candidate_behavior": "remote recurring profile edit",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "Recurring profile origin, scope and structural review",
+      "purpose": "Verify identity checks, independent Activity membership reads, scope preview, structural acceptance and stale refusals. Check concurrent loading of edit state and scope protection. Verify the current origin before accepting a hinted scope, including a changed, absent or denied origin.",
+      "invariant": "A membership read cannot supply a revision for a later edit. Missing or mismatched origins fail closed. Only matching previews and acknowledged commands can publish changes. A concurrent change of revision prevents the two reads from forming a scope choice.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -4601,8 +4601,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "remote session data source",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise authenticated Session commands, grouped subject reads, planned links, canonical timing and duration decoding and remote failures.",
+      "invariant": "Grouped lists retain distinct empty subjects and reject rows from outside the request. Command tokens, links and conflict codes stay intact.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -4641,10 +4641,10 @@
       "suite": "web-unit-component",
       "contract_id": "T05",
       "candidate_behavior": "recurring review and Timeline checkpoint admission order",
-      "purpose": "Exercise checkpoint/series-preview queue ordering, preview-to-accept lease, cancellation, rejected preview and rejected acceptance.",
-      "invariant": "Only one inventory-changing operation admits at a time; a stale acceptance is rejected and every failure or cancellation releases the lease.",
+      "purpose": "Exercise checkpoint and series ordering, cancellation, rejected preview, stale acceptance, unauthenticated preflight and manual receipt recovery after transport failure, truncated JSON or gateway error.",
+      "invariant": "A pending review holds the inventory through uncertain delivery. Only an explicit retry resends identical intent. Rejection, cancellation and completed review release queued work.",
       "status": "QUALIFIED",
-      "audit_note": "Reviewed assertions and refusal paths; focused Vitest 7/7 passed locally on the current candidate. Real PostgreSQL acceptance remains separate."
+      "audit_note": "Client ordering and response classification only. Real acceptance and cross-tab conflicts have dedicated PostgreSQL and browser coverage."
     },
     {
       "path": "apps/web/src/features/temporal/responsibility-controls.test.tsx",
@@ -4671,7 +4671,7 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "session subject controls card",
-      "purpose": "Exercise live card and Inspector actions across Activity switches, planned rows and concluded attempts. Count the initiating control’s readbacks through Pause, Resume, rejected Stop and retry.",
+      "purpose": "Exercise live card and Inspector actions across Activity switches, planned rows and concluded attempts. Count readbacks through Pause, Resume, rejected Stop and retry. The initiating control starts its read before notification and a peer still reads once.",
       "invariant": "After A → B → A, neither prior A nor a late live B may enable Start. Disabled stays unavailable until a new live answer and its Session list enable Play. Planned and main commands keep their own subjects. Each successful action reads back once under normal conditions. Pause waits for an eligible live attempt. A failed readback retries the GET without resubmitting Pause. Stop after a conflict uses the latest timing state for its intended Session. A fresh acknowledged Start exposes Pause before the GET finishes. That late GET cannot undo a subsequent Pause. A replay keeps Start disabled until the current attempt arrives.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
@@ -5730,9 +5730,9 @@
       "path": "apps/web/e2e/auth/temporal-home-read-consistency.spec.ts",
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
-      "candidate_behavior": "Home Session commands, checkpoint ordering, Area synchronization and Inspector lifetime",
-      "purpose": "Delay real Session and policy replies in isolated browser accounts. Check Pause before list delivery, both recurrence checkpoint paths and shared colors through conflicting edits, removal and reorder. Hold a real second-tab reorder until the competing write commits.",
-      "invariant": "Late reads cannot restore superseded controls. Only accepted changes propagate to the correct cards, History and linked measures. A source-free preview still requires the final window read.",
+      "candidate_behavior": "Home Session commands, checkpoint ordering, Area synchronization, Inspector lifetime and series confirmation",
+      "purpose": "Delay real Session and policy replies in isolated browser accounts. Check Pause before list delivery, both recurrence checkpoint paths and shared colors through conflicting edits, removal and reorder. Hold a real second-tab reorder until the competing write commits. Scroll Timeline and Giorno, navigate dates and return with the same recurring Activity and Event colors, Session action and Objective counts. Exercise eight daily series and 33 mounted cards.",
+      "invariant": "Late reads cannot restore superseded controls. Only accepted changes propagate to the correct cards, History and linked measures. A source-free preview still requires the final window read. Logout in another tab revokes server access and clears visible Home and Inspector data. Series review traps focus and releases on Escape. Lost delivery keeps review open and warns before an explicit byte-identical retry. Changed intent and another tab's stale review conflict. Exactly one scheduled Activity per day survives.",
       "status": "QUALIFIED"
     },
     {
@@ -5740,7 +5740,7 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T09",
       "candidate_behavior": "Objective recording, Session measurements and pending work in Home",
-      "purpose": "Use the real authenticated UI and independent canonical reads for twenty distinct Activity and Event scenarios. Exercise the five manual inputs, local start and end placement, agenda, Life Area, Session evidence, paging, search, recurring scope, duplication, deletion, stale writes and atomic Edit. Cover mixed and expired Routines and a local agenda edit followed by a future Event revision.",
+      "purpose": "Use the real authenticated UI and independent canonical reads for twenty distinct Activity and Event scenarios. Exercise the five manual inputs, local start and end placement, agenda, Life Area, Session evidence, paging, search, recurring scope, duplication, deletion, stale writes and atomic Edit. Cover mixed and expired Routines and a local agenda edit followed by a future Event revision. Verify the corrected boolean value before confirming a sibling numeric result.",
       "invariant": "Manual results require explicit confirmation. Session measures use only their selected evidence. Home lists outstanding manual results after the last interval and opens the correct owner. Cancellation, stale writes, duplicates and scoped edits preserve unrelated observations and Session facts. A checkpoint preserves past Activity identities without creating another placement or extending the series. Only the selected Event receives the local agenda. Future manual goals stay out of pending work.",
       "status": "QUALIFIED",
       "audit_note": "2026-12-15 Owner Chromium run on 28e6908da passed V2-OBJ-01 through V2-OBJ-20 together, including both revised journeys. See the operational map for separate P2 failures and evidence scope."
@@ -5950,7 +5950,7 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T06",
       "candidate_behavior": "Twenty real-stack Session recording, live lifecycle, Review, Edit and cleanup journeys; existing seven expanded plus thirteen new cases.",
-      "purpose": "Exercise live and retroactive main/named/mixed Session journeys through Inspector, Activity Edit and Review, correction, deletion, non-performance, reopening, DST, replan, 100 parts, lost-response retry, two-tab CAS and hard deletion. Verify one physical interval on the requested recurrence date after the actual priority checkpoint. Check the Da registrare label and Session surface.",
+      "purpose": "Exercise live and retroactive main/named/mixed Session journeys through Inspector, Activity Edit and Review, correction, deletion, non-performance, reopening, DST, replan, 100 parts, lost-response retry, two-tab CAS and hard deletion. Verify one physical interval on the requested recurrence date after the actual priority checkpoint. Check the Da registrare label and Session surface. Verify the main Session checkbox state through the visible Create label before submission.",
       "invariant": "Explicit Save alone persists editor changes; cancelled/stale work cannot rewrite facts. Only the resolved target leaves Session review, dependency locks hold, operation identity survives retry, and Activity/series deletion cleans its graph without changing unrelated subjects or shared Areas. The dedicated Session queue remains independent of Objective work.",
       "status": "QUALIFIED",
       "audit_note": "Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence. Expansion 2026-12-13: retain all original assertions, extend seven journeys and add thirteen (20 per browser). Adjacent runtime/geometry/compatibility owners remain active; no skips or deprecations. Static discovery/type/lint only; updated 20-case execution NOT_RUN, reserved for the owner. Prior 7/7 proof does not qualify expanded execution. Matrix: docs/frontend/home/timeline-session-recording-editor.md. Owner 9d5641698, Markdown incollato(20261213-173418).md: Web typecheck PASS, 8/20 Chromium PASS and 12 FAIL in 6.8m; no acceptance. Correct candidate-relative heading filters, date-lane Inspector entry, and distinguish unchanged canonical Schedule from retired rendered card. Keep 20 cases and all downstream obligations. Corrected runtime NOT_RUN; next owner launch uses existing real-stack diagnostic runner with explicit Chromium and filename grep (temp archive). Owner diagnostic archive E2E_DIAGNOSTICS.tar(20261213-175342).gz: 20 discovered/recorded, 16 PASS, 3 failures plus 1 error, 0 skipped, 377.65s; follows 9e6142214 but archive does not pin SHA. Correct missing timezone context in negative reads, focus/blur order for DST choice and real final-outcome readback defect for main absence recreating staged child absences. Twenty scenarios retained. Corrected runtime NOT_RUN. Owner archive E2E_DIAGNOSTICS.tar(20261214-081918).gz: 20/20 Chromium PASS on disposable PostgreSQL 18.6 in 456.45s overall, zero skips or Playwright retries. Inventory, JUnit and progress agree. Names and lines match 7ee5c3f57, archive does not pin Git SHA. Scope limited to this spec. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
@@ -5971,7 +5971,7 @@
       "contract_id": "T02",
       "candidate_behavior": "Draft Vault search, capacity and long-list interactions.",
       "purpose": "Draft Vault search, capacity and long-list interactions.",
-      "invariant": "Verify bounded scrolling and persistence of controls through a large fixture list.",
+      "invariant": "Verify bounded scrolling and persistence of controls through a large fixture list. On mobile the tray stays below the app header and its close control remains clickable.",
       "status": "QUALIFIED",
       "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending."
     },

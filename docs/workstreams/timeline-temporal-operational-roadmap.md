@@ -3,8 +3,8 @@
 ## B15 execution plan
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
-B15.3.2 closed in bounded scope. [B15.3.3](#b1533--backend-postgresql-and-end-to-end-performance)
-has measured results for owner review.**
+B15.4 closed in bounded scope. [B15.5](#b155--qualify-one-final-candidate)
+open for non-browser checks as of 2026-12-16.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -489,15 +489,23 @@ runners and unreviewed changes to generated files.
 
 ### B15.4 — Review security, operations and reliability
 
+**Owner direction, 2026-12-16.** Prioritize the existing Timeline workflows.
+Keep series confirmation open on uncertain delivery, explain the uncertainty
+and allow an explicit retry of the same reviewed command. Never automatically
+submit a changed draft. Preserve the explicit logout return to Access.
+Defer the broader login, profile, account replacement and expiry work to
+Access. Keep those risks visible. Review further performance techniques
+after this pass. See [local evidence](timeline-temporal-operational-map.md#b154-timeline-reliability).
+
 Review authorization, owner isolation, error handling, dependencies, secrets
 and supply-chain risks. Verify Docker cleanup, CI and test stability,
 recovery, tracing, metrics and actionable Grafana alerts. Prioritize issues
 by severity, verify fixes and record unresolved risks. Discuss external
 services and configuration changes separately with the owner.
 
-Carry A06–A08, A14–A15, A23, A26 and A29 forward. Exercise identity
-changes in a second tab while Home stays mounted, expiry during in-flight
-reads, modal focus and dismissal conflicts, and write responses lost
+Carry A06–A08, A14–A15, A23, A26 and A29 forward. Exercise explicit
+logout in a second tab while Home stays mounted, modal focus and
+dismissal conflicts, and write responses lost
 after commit. For series acceptance compare retry of unchanged intent,
 a changed draft and a concurrent edit. Verify owner isolation, receipts,
 revision checks, recovery and redacted diagnostics independently. Preserve
@@ -505,7 +513,76 @@ the distinction between pending presentation and an accepted write.
 Record the reproducer, risk, remediation, verification and outstanding
 decision for each confirmed issue before qualification.
 
+### Second performance pass before B15.5
+
+The owner asked for another optimization cycle on existing Timeline
+workflows before qualification. Use the original six journeys, the
+[supplement](../architecture/engineering-research/timeline-supplement-2026-12-16.md)
+and [local evidence](timeline-temporal-operational-map.md#second-performance-pass).
+Judge changes by user-visible latency, requests, database work and
+correctness on equivalent data. Preserve current UI and domain contracts.
+The [Edit and Session comparison](timeline-temporal-operational-map.md#edit-and-session-lists)
+adds a bounded authenticated read. Preserve the existing single reads for
+Inspector and Edit. Keep both generated operations and coverage of the
+shared Session response in the full qualification inventory.
+
+1. Reduce repeated work in the Inspector, Session reads, review queue
+   and recurring checkpoints. Check rollback, replay, ownership, local
+   dates and both Activity and Event scopes.
+2. Measure remaining slow Edit, Create, confirmation and deletion paths
+   separately. Identify the lock holder and time spent inside the
+   transaction before changing scheduling. Retain serial admission.
+3. Repeat with comparable source counts and occupied windows. Check
+   large calendars and long sessions, distinguish missing frames from
+   measured latency and report regressions alongside improvements.
+   Revisit open B15.4 findings before qualification.
+
+### Third performance pass before B15.5
+
+The owner requested another pass on series saves, Session controls,
+Home, Inspector and review traffic. Compare with the last two reports at
+198 and retain the [local measurements](timeline-temporal-operational-map.md#series-saves-and-session-controls).
+Check replay, protected exceptions and the fully resolved and civil-time
+paths. Preserve a fresh read per mounted control. Separate command HTTP
+latency from the wait for the next available control. Check long Session
+histories and occupied calendars before expanding any cache lifetime.
+Keep B15.5 and the full pre-main gate separate.
+
+### Fourth performance pass before B15.5
+
+The owner prioritizes responsive calendar cards, Session controls,
+edits, Objectives and Life Area colors. Other products illustrate the
+desired experience. Compare Dante with its own previous measurements.
+Check both the cost of the scheduled read on dense windows and the
+browser journeys. Preserve same-day and overnight items, all five
+placement forms, recurring exceptions, multi-interval Activities, panel
+links and current color revisions. Keep the full organization read for
+Home. See [measurements and remaining checks](timeline-temporal-operational-map.md#calendar-windows-and-life-area-colors).
+
+### Fifth performance pass before B15.5
+
+The owner prioritizes continuous Timeline and Day. Week stays deferred.
+Exercise both with the same recurring Activity, Event, Life Area color,
+main Session control and single-day Objective. Bound repeated plan scans
+and cancel discarded Event card reads. Compare scrolling separately from
+the six journeys. Separate Activity and Event Edit, and keep fresh reads
+for edits and authorization. See [measurements and remaining checks](timeline-temporal-operational-map.md#continuous-timeline-and-day).
+
+### Sixth performance pass before B15.5
+
+The final optimization cycle covers Activity Edit, redundant card reads
+and scrolling on a populated Timeline and Day. Check origin changes,
+denial, main versus planned non-performance, current Session commands,
+Area colors, Objectives, date transitions and recurring edits. Keep
+separate Activity and Event measurements and retain slow observations.
+See [local results](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars).
+Review the remaining B15.4 findings before the full qualification gate.
+
 ### B15.5 — Qualify one final candidate
+
+**Owner sequence, 2026-12-16.** Run the 24 non-browser groups first.
+Wait for owner direction before any E2E tests or performance analysis.
+Defer Grafana. See [dependency review and candidate scope](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
 
 Reconcile documentation, migrations and catalog. Regenerate OpenAPI and
 the typed client from source, verify determinism and include any required

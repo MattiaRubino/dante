@@ -92,6 +92,21 @@ vi.mock('../../../temporal/remote-activity-inspector', () => ({
 }));
 vi.mock('../../../temporal/remote-recurring-profile-edit', () => ({
   createRemoteRecurringProfileEdit: () => ({
+    loadActivityOrigin: async () => {
+      const context = (await remote.loadRecurring()) as {
+        occurrenceRef: string;
+      } | null;
+      return context?.occurrenceRef ?? null;
+    },
+    loadActivityChoice: async (ref: string) => {
+      const context: unknown = await remote.loadRecurring(ref);
+      if (!context) return null;
+      const preview = (await remote.loadRecurringPreview(
+        context,
+        'only_this',
+      )) as { selectedProtection: string | null };
+      return { context, selectedProtection: preview.selectedProtection };
+    },
     loadActivityContext: remote.loadRecurring,
     loadPreview: remote.loadRecurringPreview,
   }),

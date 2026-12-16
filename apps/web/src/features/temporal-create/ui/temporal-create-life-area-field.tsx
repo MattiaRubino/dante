@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { createRemoteTemporalOrganizationDataSource } from '../../temporal/remote-organization';
+import {
+  createRemoteTemporalOrganizationDataSource,
+  type LifeArea,
+} from '../../temporal/remote-organization';
 import type {
   TemporalCreateU2AuthoringDraft,
   TemporalCreateU2LifeAreaDraft,
@@ -64,11 +67,7 @@ function selectedColor(draft: TemporalCreateU2AuthoringDraft): string {
 
 function canonicalOptions(
   contexts: readonly TemporalCreateContextOption[],
-  areas: Awaited<
-    ReturnType<
-      ReturnType<typeof createRemoteTemporalOrganizationDataSource>['load']
-    >
-  >['areas'],
+  areas: readonly LifeArea[],
 ): readonly TemporalCreateContextOption[] {
   const byRef = new Map(
     authorableContexts(contexts).map((context) => [context.id, context]),
@@ -127,21 +126,19 @@ export function TemporalCreateLifeAreaField({
   useEffect(() => {
     if (import.meta.env.MODE === 'test') return;
     sourceRef.current ??= createRemoteTemporalOrganizationDataSource();
-    let cancelled = false;
-    void sourceRef.current.load().then(
-      (snapshot) => {
-        if (!cancelled) {
+    const controller = new AbortController();
+    void sourceRef.current.loadAreas(controller.signal).then(
+      (areas) => {
+        if (!controller.signal.aborted) {
           setCanonical({
             origin: contexts,
-            options: canonicalOptions(contexts, snapshot.areas),
+            options: canonicalOptions(contexts, areas),
           });
         }
       },
       () => undefined,
     );
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [contexts]);
 
   const choose = (choice: TemporalLifeAreaOption) => {

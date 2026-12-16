@@ -4,9 +4,19 @@
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
-**2026-12-16. Review the B15.3.3 [read results](workstreams/timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
-and [Activity series deletion](workstreams/timeline-temporal-operational-map.md#b1533-activity-series-deletion)
-before closing B15.3.** Median Home readiness fell from 1045 ms to
+**2026-12-16. B15.3 and B15.4 closed in bounded scope.
+[B15.5](workstreams/timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate)
+starts with non-browser checks. Grafana deferred. Stop before browser tests.
+The [sixth performance pass](workstreams/timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
+covers Activity Edit, shared card reads and 33 mounted cards before B15.5.
+Week remains deferred.**
+Keep the [fifth pass](workstreams/timeline-temporal-operational-map.md#continuous-timeline-and-day)
+on continuous scrolling and Day.
+Retain the [fourth pass](workstreams/timeline-temporal-operational-map.md#calendar-windows-and-life-area-colors)
+on calendar windows and Life Area colors.
+Keep the [read results](workstreams/timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
+and [Activity series deletion](workstreams/timeline-temporal-operational-map.md#b1533-activity-series-deletion).
+Median Home readiness fell from 1045 ms to
 225 and 228 ms in two runs. Entry from Objectives fell from 656 ms to
 about 41 ms. Keep the existing transaction and ownership boundaries.
 The whole Activity series DELETE took 2.24 s versus 12.63 s in the
@@ -73,13 +83,19 @@ open to measurement.
 
 ### From performance to protected main
 
-**B15.4 — Security, operations and reliability.** Reproduce the remaining
-risks in their owning systems. Include a still-open Home after a change of
-account, late responses, loss of a write response after commit, retries,
-conflicting series edits, failure recovery and coordination between dialogs.
-Review server authorization, dependencies, operational cleanup, observability
-and actionable alerts. Record severity, proof of correction and residual
-risk. Enforce data isolation during performance work as well.
+**B15.4 — Security, operations and reliability.** Keep Timeline first.
+Preserve the manual retry of an identical reviewed series edit, conflict
+checks, Session receipts, focus and explicit logout cleanup. Keep broader
+account switching, expiry and profile UX for the later Access review.
+Retain the server authorization, dependency and cleanup review. Keep
+Grafana configuration and live alerts for later. Enforce data isolation
+during performance work as well.
+
+**Before B15.5** measure and improve existing interactions again.
+Check recurring Activity and Event edits, Session and review reads,
+checkpoint work, lock waits and slow actions. Preserve all write and
+ownership guarantees. See the [plan](workstreams/timeline-temporal-operational-roadmap.md#second-performance-pass-before-b155)
+and [Edit and Session evidence](workstreams/timeline-temporal-operational-map.md#edit-and-session-lists).
 
 **B15.5 — Qualify one candidate.** Reconcile current documentation,
 migrations, database catalog and Dictionary. Regenerate OpenAPI and the typed
@@ -844,9 +860,9 @@ obligation, not a new feature or an implicitly green test. In particular:
   limitation in [the current time contract](product/temporal/timezone-and-time-editing.md)
   under A09/A11/A12 as applicable. Verify current source and reproduce before
   fixing; it is not an optional feature or a proven current failure.
-- B15.4: reproduce mounted Auth owner-change, ambiguous/unknown-commit
-  series acceptance, and shared UI coordination risks with the A01–A30
-  disposition. Correct confirmed defects within their owning scope.
+- B15.4 tracks residual risks in the [register](workstreams/timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases).
+  Retain cross-tab and lost-response checks. Resume wider Auth coverage
+  with Access, including expiry during in-flight requests.
 - B15.5: reconcile supported Activity/Event fields across Create/Edit,
   selected-only and following scopes, duplicate/Move, effective
   materialization and reload; include participants, Località, Agenda, Life

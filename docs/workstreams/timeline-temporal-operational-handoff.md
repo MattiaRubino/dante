@@ -1,8 +1,45 @@
-## Resume here — B15.3.3 results for review, 2026-12-16
+## Resume here — B15.5 non-browser qualification, 2026-12-16
 
-**Review [Activity series deletion](timeline-temporal-operational-map.md#b1533-activity-series-deletion)
-and [the measured read change](timeline-temporal-operational-map.md#b1533-postgresql-read-comparison)
-with the owner before closing B15.3.** Two clean repeats at
+Read [B15.4 bounded closure and B15.5 candidate](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
+Keep Grafana for later. The owner will decide how to run browser tests
+and E2E performance analysis. Stop before those groups. Verify the
+candidate SHA and the local non-browser report before continuing.
+
+Start with [Activity Edit and populated calendars](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
+and the [active plan](timeline-temporal-operational-roadmap.md#sixth-performance-pass-before-b155).
+Preserve current origin verification before using any hinted Occurrence,
+independent execution capability checks, and the fresh main mark on
+every Session notification. Recheck Event Edit separately during
+qualification. Retain the [two-view comparison](timeline-temporal-operational-map.md#continuous-timeline-and-day).
+Keep the continuous window anchored while the viewed date drives Session
+reads. Preserve cross-day main Session placement, color revisions and
+fresh Inspector and Edit reads. Week remains deferred. Recheck Firefox
+scrolling on a representative device and separate Activity from Event
+Edit measurements. Keep the earlier
+[Calendar windows and Life Area colors](timeline-temporal-operational-map.md#calendar-windows-and-life-area-colors).
+Keep full interval roles for visible Activities, including intervals
+outside the requested dates. The Create field needs current areas only.
+Home still reads assignments, unassigned items, tags and Routine metadata.
+Retain [Series saves and Session controls](timeline-temporal-operational-map.md#series-saves-and-session-controls).
+Candidate 199 reuses resolved inventory instants after anchor validation.
+Keep the initiating Session read ahead of peer notifications. Preserve
+independent reads, the single retry on readback failure and the
+[previous grouped reader](timeline-temporal-operational-map.md#edit-and-session-lists).
+Keep the bounded read, matching state and preview, focus retention
+and superseded-read guards. Regenerate the API from source. Check the
+untracked query model alongside the earlier migration and logout notice.
+The [first comparison](timeline-temporal-operational-map.md#second-performance-pass)
+predates the grouped Session reader.
+Include both local forward revisions 198 and 199 after 197.
+Preserve bounded checkpoint batches and the Inspector's membership-only
+read for Draft visibility. Check the actual worktree including untracked
+files. No full qualification or protected-main integration yet.
+
+**B15.3 closed in bounded scope.** Read [B15.4 evidence and residual risks](timeline-temporal-operational-map.md#b154-timeline-reliability).
+Preserve identical manual series retry, two-tab conflict handling, Session
+receipts, mobile Draft dismissal and explicit logout cleanup. Keep broader
+Auth and profile work for later. Earlier performance reference follows.
+Two clean repeats at
 `4df4af835` reduced median Home readiness to 225 and 228 ms from
 1045 ms at `1e3fb75ce`. Later test synchronization at `722427801`
 preserves real checkpoint, one-interval and stale-write assertions.
@@ -12,21 +49,26 @@ The benchmark and regression suites have distinct evidence boundaries.
    `feature/timeline-temporal-operational`. Inspect the current branch,
    status, diff and intervening commits before editing. Preserve newer
    work. Check `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
-   [execution plan](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance),
+   [execution plan](timeline-temporal-operational-roadmap.md#b154--review-security-operations-and-reliability),
    [dispositions](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases),
    [testing standard](../development/testing-standard.md), relevant Domain
    concepts, [Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md),
    [database reference](../database/README.md), Dictionary, source and tests.
-2. Keep the four local read settings and existing ownership boundaries.
+2. Keep JIT changes local to the five earlier reads including Session
+   impact and to the metrics read when returning multiple Session attempts.
+   Preserve existing ownership boundaries.
    Preserve the [frontend changes](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement),
    real delayed-read checks, accepted Start token, 390 px controls and
    same-mounted A → B → A coverage. Avoid cross-owner or cross-tab reuse.
-3. Keep candidate `20261216_197` at `4cb74dbeb` for A16. Browser
+3. Keep the `20261216_197` change at `4cb74dbeb` for A16. Browser
    Activity series DELETE took 2241 ms versus 12625 ms. Preserve
    the serializable owner and freshness checks and single traversal
    only for independent unrecorded roots. Real attempts and decomposition
    retain ordered tree deletion and its cost. See the [database record](../database/timeline-temporal-operational.md).
-4. Review slower Edit and Create tails and Pause/Resume observations.
+4. Keep separate measurements for scope choice and the enabled title
+   field. Retain the actual save and readback journeys. Check outstanding
+   window and recurrence work at Edit time, remaining series confirmation
+   costs, lock waits, Create tails and Pause/Resume observations.
    Retain missing samples and the varying numbers of checkpoints and
    deleted rows. The [six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
    remain the comparator. Continue large-calendar and longevity work as
@@ -35,7 +77,7 @@ The benchmark and regression suites have distinct evidence boundaries.
 
 ### What follows and what stays closed
 
-After owner review, the next package is B15.4. Keep full same-candidate
+Keep full same-candidate
 qualification and API regeneration in B15.5, protected-main integration
 in B15.6. Maintain the [single deferred list](../ROADMAP.md#deferred-work).
 Record each meaningful result in the ledger and refresh this resume point.

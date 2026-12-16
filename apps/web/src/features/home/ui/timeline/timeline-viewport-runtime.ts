@@ -233,6 +233,10 @@ export function buildTimelineDayProjectionDays(
 ): readonly TimelineRenderedDay[] {
   const selectedKey = timelineDateKey(selected);
   const dateKeys = new Set([selectedKey]);
+  // Only Sessions starting on the selected day need a search across plans.
+  // For starts elsewhere, only a plan on the selected day can matter.
+  const startedHere = new Set<string>();
+  const startedElsewhere = new Map<string, Set<string>>();
   for (const visual of visuals) {
     if (visual.planned_schedule_ref !== null) continue;
     let actualKey: string;
@@ -244,18 +248,36 @@ export function buildTimelineDayProjectionDays(
     } catch {
       continue;
     }
-    for (const [plannedKey, events] of Object.entries(inputs.eventsByDate)) {
-      if (plannedKey !== selectedKey && actualKey !== selectedKey) continue;
+    if (actualKey === selectedKey) {
+      startedHere.add(visual.activity_ref);
+    } else {
+      const dates =
+        startedElsewhere.get(visual.activity_ref) ?? new Set<string>();
+      dates.add(actualKey);
+      startedElsewhere.set(visual.activity_ref, dates);
+    }
+  }
+  if (startedElsewhere.size) {
+    for (const { canonicalBasis: basis } of inputs.eventsByDate[selectedKey] ??
+      []) {
+      if (basis?.kind !== 'scheduled-activity') continue;
+      const dates = startedElsewhere.get(basis.activityRef);
+      if (!dates) continue;
+      for (const key of dates) dateKeys.add(key);
+      startedElsewhere.delete(basis.activityRef);
+    }
+  }
+  if (startedHere.size) {
+    for (const [key, events] of Object.entries(inputs.eventsByDate)) {
       if (
+        key !== selectedKey &&
         events.some(
-          (event) =>
-            event.canonicalBasis?.kind === 'scheduled-activity' &&
-            event.canonicalBasis.activityRef === visual.activity_ref,
+          ({ canonicalBasis: basis }) =>
+            basis?.kind === 'scheduled-activity' &&
+            startedHere.has(basis.activityRef),
         )
-      ) {
-        dateKeys.add(plannedKey);
-        dateKeys.add(actualKey);
-      }
+      )
+        dateKeys.add(key);
     }
   }
   let offsetTop = 0;
@@ -296,6 +318,7 @@ export function buildTimelineSessionSourceDays(
       // A malformed visual cannot provide a date for a source lookup.
     }
   }
+  if (!activityRefs.size) return [];
   return Object.entries(inputs.eventsByDate)
     .filter(
       ([key, events]) =>

@@ -789,9 +789,7 @@ async function saveEditorGroup(
   }));
   const intent = {
     commands,
-    ...(deletions
-      ? { deletions: serializeRecordingDeletions(deletions) }
-      : {}),
+    ...(deletions ? { deletions: serializeRecordingDeletions(deletions) } : {}),
     not_performed: notPerformed,
     reopen_not_performed: reopenNotPerformed,
   };

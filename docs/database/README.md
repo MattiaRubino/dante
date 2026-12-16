@@ -1,12 +1,12 @@
 # DANTE Database System of Record
 
 - **Status:** CURRENT / AUTHORITATIVE DATABASE REFERENCE
-- **Last reconciled:** 2026-12-16 (candidate 197, protected-main baseline unchanged)
+- **Last reconciled:** 2026-12-16 (candidate 198, protected-main baseline unchanged)
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20260906_18`
 - **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
 - **Timeline candidate branch:** `feature/timeline-temporal-operational`
-- **Timeline candidate Alembic head:** `20261216_197` — independent Activity series deletion. Candidate topology stays `249|5|280|111|506|450|621`. See [the database record](timeline-temporal-operational.md) for this change and earlier recording evidence.
+- **Timeline candidate Alembic head:** `20261216_199` — recurring profile inventory after recurring profile reads. Candidate topology stays `249|5|280|111|506|450|621`. See [the database record](timeline-temporal-operational.md) for this change and earlier recording evidence.
 - **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; historical `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
 - **Timeline candidate DB overlay:** `timeline-temporal-operational.md`
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`

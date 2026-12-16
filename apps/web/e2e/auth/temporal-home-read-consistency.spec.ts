@@ -21,14 +21,190 @@ import {
 } from './temporal-session-recording-support';
 import { seedExistingArea } from './temporal-stateful-journey-support';
 import {
+  create,
   dateAfter,
   openHome,
   openInspector,
   scenarioDate,
+  serverRead,
   uniqueTitle,
 } from './temporal-user-journey-support';
 
 test.use({ actionTimeout: 15_000, navigationTimeout: 15_000 });
+
+test('Lost series confirmation replays once and rejects changed or competing intent', async ({
+  browser,
+}, info) => {
+  test.setTimeout(120_000);
+  const index = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+  if (index < 0) throw new Error('Unallocated series account');
+  const user = await isolatedTemporalAccount(browser, info, 546 + index);
+  const { page } = user;
+  try {
+    const date = scenarioDate(6);
+    const item = await authorRecording(page, {
+      date,
+      main: true,
+      recurrence: true,
+    });
+    async function prepareReview(target: Page, title: string) {
+      await openHome(target, date);
+      const inspector = await openInspector(target, item);
+      await button(inspector, 'Modifica').click();
+      const scope = target.getByRole('dialog', { name: 'Modifica ricorrenza' });
+      await button(scope, 'Questa e le successive').click();
+      await inspector
+        .getByRole('textbox', { name: 'Titolo', exact: true })
+        .fill(title);
+      await button(inspector, 'Salva modifiche').click();
+      const review = target.getByRole('dialog', {
+        name: 'Controlla prima di salvare',
+      });
+      await expect(review).toBeVisible();
+      return { inspector, review };
+    }
+    const revised = uniqueTitle('Serie confermata');
+    const { inspector, review } = await prepareReview(page, revised);
+    const back = button(review, 'Torna alla modifica');
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(button(review, 'Conferma salvataggio')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(review).toHaveCount(0);
+    await expect(button(inspector, 'Salva modifiche')).toBeFocused();
+    await button(inspector, 'Salva modifiche').click();
+    await expect(review).toBeVisible();
+    const other = await page.context().newPage();
+    const competing = await prepareReview(other, uniqueTitle('Altra scheda'));
+    await page.bringToFront();
+
+    // Only interrupt delivery after the real backend accepted the command.
+    const endpoint = '**/api/v1/temporal/occurrences/*/series-edit';
+    const failed = page.waitForEvent('requestfailed', {
+      predicate: (r) => r.url().endsWith('/series-edit'),
+    });
+    let accepted: Record<string, unknown> | undefined;
+    await page.route(
+      endpoint,
+      async (route) => {
+        try {
+          const response = await route.fetch();
+          expect(response.status()).toBe(200);
+          accepted = (await response.json()) as Record<string, unknown>;
+        } finally {
+          await route.abort('failed');
+        }
+      },
+      { times: 1 },
+    );
+    await button(review, 'Conferma salvataggio').click();
+    const request = await failed;
+    expect(accepted).toMatchObject({ replayed: false });
+
+    await expect(review.getByRole('alert')).toContainText(
+      'La serie potrebbe essere già salvata',
+    );
+    await expect(back).toBeFocused();
+    const retry = page.waitForResponse((r) => r.url() === request.url());
+    await button(review, 'Riprova salvataggio').click();
+    const replay = await retry;
+    expect(replay.request().postData()).toBe(request.postData());
+    expect(replay.status()).toBe(200);
+    expect(await replay.json()).toEqual({ ...accepted, replayed: true });
+    await expect(review).toHaveCount(0);
+    const body = request.postDataJSON() as {
+      profile_patch: Record<string, unknown>;
+    };
+    const changed = {
+      ...body,
+      profile_patch: { ...body.profile_patch, title: revised + ' diversa' },
+    };
+    const reused = await page.request.fetch(request, { data: changed });
+    expect(reused.status()).toBe(409);
+    expect(await reused.json()).toMatchObject({
+      code: 'temporal.recurring_series.stale',
+    });
+    await other.bringToFront();
+    const conflict = other.waitForResponse((r) => r.url() === request.url());
+    await button(competing.review, 'Conferma salvataggio').click();
+    const stale = await conflict;
+    expect(stale.status()).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      code: 'temporal.recurring_series.stale',
+    });
+    await expect(competing.review).toHaveCount(0);
+    await expect(competing.inspector.getByRole('alert')).toContainText(
+      'Riapri Modifica',
+    );
+    await other.close();
+    await openHome(page, date);
+    // The fixture is a four-day series. Require one card per day, then
+    // check the physical schedule identities outside the rendered window.
+    for (let offset = 0; offset < 4; offset++) {
+      const day = dateAfter(date, offset);
+      const cards = page.locator(
+        `[data-timeline-event][data-planned-date="${day}"]`,
+      );
+      await expect(cards.filter({ hasText: revised })).toHaveCount(1);
+      await expect(cards.filter({ hasText: item.title })).toHaveCount(0);
+    }
+    const window = (await serverRead(
+      page,
+      `/api/v1/temporal/timeline/window?start_date=${date}&end_date_exclusive=${dateAfter(date, 4)}`,
+    )) as { items: { kind: string; title: string; schedule_ref: string }[] };
+    const rows = window.items.filter(
+      (row) => row.kind === 'scheduled_activity',
+    );
+    expect(rows.map((row) => row.title)).toEqual([
+      revised,
+      revised,
+      revised,
+      revised,
+    ]);
+    expect(new Set(rows.map((row) => row.schedule_ref)).size).toBe(4);
+  } finally {
+    await user.close();
+  }
+});
+
+test('Logout in another tab clears mounted Home and its open Inspector', async ({
+  browser,
+}, info) => {
+  const index = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+  if (index < 0) throw new Error('Unallocated logout account');
+  const user = await isolatedTemporalAccount(browser, info, 543 + index);
+  const { page } = user;
+  try {
+    const date = scenarioDate(1);
+    const item = await authorRecording(page, { date, main: false });
+    await openHome(page, date);
+    const inspector = await openInspector(page, item);
+    await expect(inspector).toContainText(item.title);
+    const access = await page.context().newPage();
+    await access.goto('/');
+    const logout = access.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/v1/auth/session') &&
+        r.request().method() === 'DELETE',
+    );
+    await access.getByRole('button', { name: 'Esci', exact: true }).click();
+    expect((await logout).status()).toBe(204);
+    const denied = await page.request.get(
+      '/api/v1/temporal/activities/' + item.sourceRef + '/edit-snapshot',
+      { headers: { 'X-Dante-Client': 'web' } },
+    );
+    expect(denied.status()).toBe(401);
+    await expect(
+      page.getByRole('heading', { name: 'Accedi a DANTE' }),
+    ).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(item.title);
+    await expect(inspector).toHaveCount(0);
+  } finally {
+    await user.close();
+  }
+});
 
 function journey(
   slot: 1 | 2 | 3 | 4,
@@ -472,3 +648,181 @@ journey(
     ]);
   },
 );
+
+test('Timeline and Giorno preserve calendar cards and colors through scrolling and date changes', async ({
+  browser,
+}, info) => {
+  test.setTimeout(120_000);
+  const index = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+  if (index < 0) throw new Error('Unallocated calendar account');
+  const user = await isolatedTemporalAccount(browser, info, 549 + index);
+  const { page } = user;
+  try {
+    const date = scenarioDate(0);
+    const next = dateAfter(date, 1);
+    const lifeArea = uniqueTitle('Colore');
+    await seedExistingArea(page, lifeArea, '#A142F4');
+    const activityItem = await authorRecording(page, {
+      date,
+      main: true,
+      recurrence: true,
+      lifeArea,
+      clock: '09:00',
+    });
+    const eventItem = await create(page, {
+      kind: 'event',
+      date,
+      title: uniqueTitle('Evento'),
+      clock: '14:00',
+      recurrence: 'daily',
+      repeatCount: 4,
+      lifeArea,
+    });
+    const goal = await authorRecording(page, {
+      date,
+      main: false,
+      objective: uniqueTitle('Obiettivo'),
+      clock: '11:00',
+    });
+    const seriesTitles = [activityItem.title, eventItem.title];
+    // Keep eight series visible across the four populated days, including
+    // both kinds at different hours. The single Objective stays on today.
+    for (const [activityTime, eventTime] of [
+      ['07:00', '08:00'],
+      ['12:00', '13:00'],
+      ['16:00', '17:00'],
+    ] as const) {
+      const live = await authorRecording(page, {
+        date,
+        main: true,
+        recurrence: true,
+        lifeArea,
+        clock: activityTime,
+      });
+      const meeting = await create(page, {
+        kind: 'event',
+        date,
+        title: uniqueTitle('Incontro'),
+        clock: eventTime,
+        recurrence: 'daily',
+        repeatCount: 4,
+        lifeArea,
+      });
+      seriesTitles.push(live.title, meeting.title);
+    }
+    await openHome(page, date);
+    const grid = page.locator('.timeline-grid');
+    const days = grid.locator('[data-timeline-date]');
+    const day = (key: string) => grid.locator(`[data-timeline-date="${key}"]`);
+    const card = (key: string, title: string) =>
+      day(key).locator('[data-timeline-event]').filter({ hasText: title });
+    const verify = async (key: string) => {
+      for (const title of seriesTitles) {
+        const item = card(key, title);
+        await expect(item).toHaveCount(1);
+        await expect(item).toHaveCSS('--timeline-group-color', '#A142F4');
+      }
+      await expect(
+        button(
+          liveButtons(card(key, activityItem.title), activityItem.title),
+          'Avvia',
+        ),
+      ).toBeEnabled();
+      await expect(card(key, goal.title)).toHaveCount(key === date ? 1 : 0);
+      if (key === date)
+        await expect(
+          card(date, goal.title).locator(
+            '[aria-label="1 obiettivi impostati"]',
+          ),
+        ).toHaveCount(1);
+    };
+    const mode = async (name: 'Timeline' | 'Giorno') => {
+      await button(page, 'Scegli vista Timeline').click();
+      await page.getByRole('menuitemradio', { name, exact: true }).click();
+      await expect(days).toHaveCount(name === 'Giorno' ? 1 : 5);
+      await verify(date);
+    };
+    const traffic: string[] = [];
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (req.method() === 'GET' && path.includes('/api/v1/temporal/'))
+        traffic.push(path.split('/').at(-1)!);
+    });
+    // Drive the same number of animation frames in both views. Timings
+    // are diagnostics only. Assert actual travel and the resulting cards.
+    const scroll = async (label: string, endDay: string) => {
+      const startRequests = traffic.length;
+      const sample = await grid.evaluate(
+        async (element, keys) => {
+          const position = (key: string, fraction: number) => {
+            const section = element.querySelector<HTMLElement>(
+              `[data-timeline-date="${key}"]`,
+            )!;
+            return (
+              section.getBoundingClientRect().top -
+              element.getBoundingClientRect().top +
+              element.scrollTop +
+              fraction * (section.offsetHeight - element.clientHeight)
+            );
+          };
+          const first = position(keys.start, 0.1);
+          const last = position(keys.end, 0.85);
+          const frame = () =>
+            new Promise<number>((resolve) => requestAnimationFrame(resolve));
+          element.scrollTop = first;
+          await frame();
+          let previous = await frame();
+          const times: number[] = [];
+          const origin = element.scrollTop;
+          let traveled = 0;
+          for (let i = 1; i <= 60; i++) {
+            element.scrollTop =
+              first + (last - first) * (1 - Math.abs(30 - i) / 30);
+            const now = await frame();
+            traveled = Math.max(traveled, element.scrollTop - origin);
+            times.push(now - previous);
+            previous = now;
+          }
+          times.sort((a, b) => a - b);
+          return {
+            traveled,
+            p95: times[56],
+            max: times[59],
+            over50: times.filter((t) => t > 50).length,
+          };
+        },
+        { start: date, end: endDay },
+      );
+      expect(sample.traveled).toBeGreaterThan(0);
+      await verify(date);
+      const paths = traffic.slice(startRequests);
+      console.log(
+        'CALENDAR_SCROLL',
+        JSON.stringify({
+          label,
+          ...sample,
+          gets: paths.length,
+          snapshots: paths.filter((path) => path === 'edit-snapshot').length,
+          objectives: paths.filter((path) => path === 'objectives').length,
+        }),
+      );
+    };
+    await verify(date);
+    await verify(next);
+    await expect(grid.locator('[data-timeline-event]')).toHaveCount(33);
+    await scroll('timeline', next);
+    await mode('Giorno');
+    await scroll('day', date);
+    const steps = page.locator('.dante-timeline-week-step');
+    await steps.last().click();
+    await verify(next);
+    await expect(day(date)).toHaveCount(0);
+    await steps.first().click();
+    await verify(date);
+    await mode('Timeline');
+    await verify(next);
+    await scroll('timeline-return', next);
+  } finally {
+    await user.close();
+  }
+});

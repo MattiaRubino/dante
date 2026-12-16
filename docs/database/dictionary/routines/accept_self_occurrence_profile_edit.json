@@ -113,10 +113,11 @@
       "Actual history is never overwritten",
       "Correct effective zone/DST handling and bounded candidate scan",
       "Stable replay, stale CAS and immutable protected future exclusions",
-      "Routine/Event source parity"
+      "Routine/Event source parity",
+      "Validate the selected anchor zone before reusing self-scoped resolved or expected instants. Retain civil-time resolution for missing instants and protection checks for every eligible target."
     ],
     "test_refs": [
-      "apps/backend/tests/integration/temporal/test_b14_m1_scoped_profile_edit.py",
+      "apps/backend/tests/integration/temporal/test_recurring_profile_scoped_edit.py",
       "apps/backend/tests/integration/database/test_current_catalog.py",
       "apps/backend/tests/integration/database/test_database_current_catalog.py"
     ],
