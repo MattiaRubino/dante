@@ -265,7 +265,32 @@ export async function materializedItem(
   title: string,
   date: string,
 ): Promise<CreatedItem> {
-  await openHome(page, date);
+  // The early window can be ready before this day's occurrences exist.
+  // Observe the new document's own priority checkpoint, then verify the
+  // physical rows independently. Never issue a checkpoint from the test.
+  await page.goto('about:blank');
+  const [checkpoint] = await Promise.all([
+    page.waitForResponse((response) => {
+      const request = response.request();
+      if (
+        request.method() !== 'POST' ||
+        !response.url().endsWith('/temporal/occurrences/checkpoint')
+      )
+        return false;
+      const range = request.postDataJSON() as {
+        start_date: string;
+        end_date_exclusive: string;
+      };
+      return (
+        range.start_date === dateAfter(date, -1) &&
+        range.end_date_exclusive === dateAfter(date, 4)
+      );
+    }),
+    openHome(page, date),
+  ]);
+  expect(checkpoint.ok(), 'priority checkpoint for the requested day').toBe(
+    true,
+  );
   const window = (await serverRead(
     page,
     `/api/v1/temporal/timeline/window?start_date=${date}&end_date_exclusive=${dateAfter(date, 1)}`,

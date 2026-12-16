@@ -349,18 +349,38 @@ journey(
     await openHome(staleOrder, date);
     const oldChip = staleOrder.locator(`[data-group-id="${area}"]`);
     await expect(oldChip).toBeVisible();
-    const order = page.waitForResponse((response) =>
-      response.url().endsWith('/life-areas/order'),
+    // Let both tabs submit the same revision. Hold only the second tab's
+    // outgoing PUT so a late Home refresh cannot silently update its intent.
+    const orderPath = '**/life-areas/order';
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await staleOrder.route(
+      orderPath,
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+      { times: 1 },
     );
-    await original.press('Alt+ArrowRight');
-    expect((await order).ok()).toBe(true);
-    await expect(chips.first()).toContainText(newName);
-    await checkColor('#8E24AA');
-    const refusal = staleOrder.waitForResponse((response) =>
-      response.url().endsWith('/life-areas/order'),
-    );
-    await oldChip.press('Alt+ArrowRight');
-    expect((await refusal).status()).toBe(409);
+    const [pending] = await Promise.all([
+      staleOrder.waitForRequest(orderPath),
+      oldChip.press('Alt+ArrowRight'),
+    ]);
+    try {
+      expect(pending.method()).toBe('PUT');
+      const [accepted] = await Promise.all([
+        page.waitForResponse(orderPath),
+        original.press('Alt+ArrowRight'),
+      ]);
+      expect(accepted.ok()).toBe(true);
+      await expect(chips.first()).toContainText(newName);
+      await checkColor('#8E24AA');
+    } finally {
+      release();
+    }
+    expect((await pending.response())?.status()).toBe(409);
     await expect(
       staleOrder.locator('.dante-timeline-group-chip').first(),
     ).toContainText(newName);
