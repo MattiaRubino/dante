@@ -44,7 +44,21 @@ function supportedTimeZones(): readonly string[] {
 }
 
 const TIME_ZONES = supportedTimeZones();
-const offsetCache = new Map<string, string>();
+// The two endpoints can show menus for different dates. Keep at most two
+// menus, regardless of how many dates the user visits in a long-lived tab.
+const offsetCache = new Map<string, Map<string, string>>();
+
+function rememberOffset(day: string, zone: string, label: string) {
+  let menu = offsetCache.get(day);
+  if (!menu) {
+    const oldest = offsetCache.keys().next();
+    if (offsetCache.size >= 2 && !oldest.done) offsetCache.delete(oldest.value);
+    menu = new Map();
+    offsetCache.set(day, menu);
+  }
+  if (menu.size < TIME_ZONES.length) menu.set(zone, label);
+  return label;
+}
 
 export function localTimeZone(): string {
   try {
@@ -58,8 +72,7 @@ export function timeZoneGmtOffset(zoneId: string, day: string): string {
   // Offset is computed for the event's date, not the current system date.
   // In particular, Europe/Rome changes between GMT+01 and GMT+02.
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '2026-01-01';
-  const key = zoneId + '|' + validDate;
-  const saved = offsetCache.get(key);
+  const saved = offsetCache.get(validDate)?.get(zoneId);
   if (saved) return saved;
   try {
     const parts = new Intl.DateTimeFormat('en-US', {
@@ -68,8 +81,7 @@ export function timeZoneGmtOffset(zoneId: string, day: string): string {
     }).formatToParts(new Date(validDate + 'T12:00:00Z'));
     const raw = parts.find((part) => part.type === 'timeZoneName')?.value ?? '';
     if (raw === 'GMT' || raw === 'UTC') {
-      offsetCache.set(key, 'GMT+00:00');
-      return 'GMT+00:00';
+      return rememberOffset(validDate, zoneId, 'GMT+00:00');
     }
     const match = /^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(raw);
     if (match) {
@@ -79,8 +91,7 @@ export function timeZoneGmtOffset(zoneId: string, day: string): string {
         String(match[2]).padStart(2, '0') +
         ':' +
         (match[3] ?? '00');
-      offsetCache.set(key, formatted);
-      return formatted;
+      return rememberOffset(validDate, zoneId, formatted);
     }
   } catch {
     // Keep a stable label even when a runtime lacks shortOffset support.

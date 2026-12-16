@@ -15,6 +15,44 @@ import type { TimelineEvent, TimelineGroup } from './timeline-types';
 const events = TIMELINE_PROTOTYPE_EVENTS['2026-08-04'] ?? [];
 
 describe('timeline layout engine', () => {
+  it('reuses a touching lane within a dense cluster while respecting group boundaries', () => {
+    const card = (
+      id: string,
+      groupId: string,
+      startMinute: number,
+      endMinute: number,
+    ): TimelineEvent => ({ id, title: id, groupId, startMinute, endMinute });
+    const dense = Array.from({ length: 150 }, (_, i) =>
+      card('a' + String(i).padStart(3, '0'), 'focus', 30, 60),
+    );
+    const cards = [
+      ...dense,
+      card('bridge', 'focus', 45, 80),
+      card('next', 'focus', 60, 90),
+      card('later', 'personal', 50, 70),
+      card('unknown', 'other', 65, 75),
+      card('separate', 'other', 90, 100),
+    ];
+    const groups: TimelineGroup[] = [
+      { id: 'focus', label: 'Focus', tone: 'focus' },
+      { id: 'personal', label: 'Personal', tone: 'personal' },
+    ];
+    const slots = computeTimelineOverlapLayout(cards, groups);
+    expect([
+      ...computeTimelineOverlapLayout([...cards].reverse(), groups),
+    ]).toEqual([...slots]);
+    expect([...slots.values()].map(({ lane }) => lane)).toEqual([
+      ...dense.map((_, i) => i),
+      150,
+      151,
+      0,
+      152,
+      0,
+    ]);
+    expect(slots.get('next')?.laneCount).toBe(153);
+    expect(slots.get('separate')?.laneCount).toBe(1);
+  });
+
   it('assigns separate lanes to overlapping events and reuses lanes afterwards', () => {
     const overlap = computeTimelineOverlapLayout(events, TIMELINE_GROUPS);
     const study = overlap.get('7');

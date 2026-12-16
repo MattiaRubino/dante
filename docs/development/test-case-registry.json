@@ -3063,8 +3063,8 @@
       "suite": "web-unit-component",
       "contract_id": "T03",
       "candidate_behavior": "shared temporal timezone dialog and offset display",
-      "purpose": "Verify GMT offsets across DST/fractional zones, cancel isolation, atomic two-zone commit and single-zone refusal.",
-      "invariant": "The dialog does not persist drafts on cancel; supported start/end zones commit together and unsupported distinct-zone selection stays unavailable.",
+      "purpose": "Verify GMT offsets across DST and fractional zones, reuse and eviction of endpoint dates, cancel isolation, atomic two-zone commit and single-zone refusal.",
+      "invariant": "Offsets remain date-specific after eviction across both Rome transitions. Cancel discards drafts, supported start/end zones commit together and unsupported distinct-zone selection stays unavailable.",
       "status": "QUALIFIED",
       "audit_note": "Reviewed positive and refusal UI assertions 2026-11-23; runtime verification pending."
     },
@@ -3641,8 +3641,8 @@
       "suite": "web-unit-component",
       "contract_id": "T11",
       "candidate_behavior": "timeline layout",
-      "purpose": "Verify overlapping event lanes and deterministic grouped/compact card geometry after retiring optional free-time margin labels.",
-      "invariant": "Event placement geometry remains stable without the removed optional free-time gap display.",
+      "purpose": "Verify dense and sparse overlaps, group ordering, touching boundaries and deterministic grouped/compact geometry after retiring optional free-time margin labels.",
+      "invariant": "Overlapping cards respect visible group order. Touching cards can reuse lanes, a bridge preserves cluster width and a disjoint cluster starts afresh regardless of input order.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },

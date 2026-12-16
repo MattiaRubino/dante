@@ -19,6 +19,26 @@ afterEach(() => {
 });
 
 describe('shared temporal timezone configuration dialog', () => {
+  it('reuses two endpoint dates and recomputes an evicted offset across both Rome transitions', () => {
+    const format = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+    try {
+      const rome = (day: string) => timeZoneGmtOffset('Europe/Rome', day);
+      expect(rome('2026-03-28')).toBe('GMT+01:00');
+      expect(rome('2026-03-29')).toBe('GMT+02:00');
+      format.mockClear();
+      expect(rome('2026-03-28')).toBe('GMT+01:00');
+      expect(rome('2026-03-29')).toBe('GMT+02:00');
+      expect(format).not.toHaveBeenCalled();
+      expect(rome('2026-10-24')).toBe('GMT+02:00');
+      expect(rome('2026-10-25')).toBe('GMT+01:00');
+      format.mockClear();
+      expect(rome('2026-03-29')).toBe('GMT+02:00');
+      expect(format).toHaveBeenCalledTimes(1);
+    } finally {
+      format.mockRestore();
+    }
+  });
+
   it('computes the GMT offset for the selected date, including DST and fractional offsets', () => {
     expect(timeZoneGmtOffset('Europe/Rome', '2026-01-15')).toBe('GMT+01:00');
     expect(timeZoneGmtOffset('Europe/Rome', '2026-07-15')).toBe('GMT+02:00');

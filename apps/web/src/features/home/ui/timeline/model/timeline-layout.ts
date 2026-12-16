@@ -9,12 +9,12 @@ import type {
   TimelineTimeMapper,
 } from './timeline-types';
 
-function groupOrderIndex(
-  groupId: string,
-  groups: readonly TimelineGroup[],
-): number {
-  const index = groups.findIndex((group) => group.id === groupId);
-  return index < 0 ? groups.length : index;
+function groupOrderIndex(groups: readonly TimelineGroup[]) {
+  const ranks = new Map<string, number>();
+  groups.forEach(({ id }, index) => {
+    if (!ranks.has(id)) ranks.set(id, index);
+  });
+  return (id: string) => ranks.get(id) ?? groups.length;
 }
 
 function timelineEventsOverlap(
@@ -30,12 +30,12 @@ export function computeTimelineOverlapLayout(
   events: readonly TimelineEvent[],
   groups: readonly TimelineGroup[] = [],
 ): ReadonlyMap<TimelineEventId, TimelineOverlapSlot> {
+  const rank = groupOrderIndex(groups);
   const chronological = [...events].sort((left, right) => {
     return (
       left.startMinute - right.startMinute ||
       left.endMinute - right.endMinute ||
-      groupOrderIndex(left.groupId, groups) -
-        groupOrderIndex(right.groupId, groups) ||
+      rank(left.groupId) - rank(right.groupId) ||
       left.id.localeCompare(right.id)
     );
   });
@@ -67,42 +67,36 @@ export function computeTimelineOverlapLayout(
      */
     const semanticOrder = [...cluster].sort((left, right) => {
       return (
-        groupOrderIndex(left.groupId, groups) -
-          groupOrderIndex(right.groupId, groups) ||
+        rank(left.groupId) - rank(right.groupId) ||
         left.startMinute - right.startMinute ||
         left.endMinute - right.endMinute ||
         left.id.localeCompare(right.id)
       );
     });
     const laneByEvent = new Map<TimelineEventId, number>();
-    const assigned: TimelineEvent[] = [];
+    const assigned: { event: TimelineEvent; rank: number; lane: number }[] = [];
+    // Stamp occupied lanes for this card during the same overlap scan that
+    // finds its group boundary. No per-lane rescan or clearing between cards.
+    const occupiedBy: number[] = [];
     let maxLane = 0;
 
     for (const event of semanticOrder) {
-      const eventGroupIndex = groupOrderIndex(event.groupId, groups);
+      const eventGroupIndex = rank(event.groupId);
+      const stamp = assigned.length + 1;
       let lane = 0;
 
       for (const previous of assigned) {
-        if (
-          timelineEventsOverlap(previous, event) &&
-          groupOrderIndex(previous.groupId, groups) < eventGroupIndex
-        ) {
-          lane = Math.max(lane, (laneByEvent.get(previous.id) ?? 0) + 1);
+        if (!timelineEventsOverlap(previous.event, event)) continue;
+        occupiedBy[previous.lane] = stamp;
+        if (previous.rank < eventGroupIndex) {
+          lane = Math.max(lane, previous.lane + 1);
         }
       }
 
-      while (
-        assigned.some(
-          (previous) =>
-            laneByEvent.get(previous.id) === lane &&
-            timelineEventsOverlap(previous, event),
-        )
-      ) {
-        lane += 1;
-      }
+      while (occupiedBy[lane] === stamp) lane += 1;
 
       laneByEvent.set(event.id, lane);
-      assigned.push(event);
+      assigned.push({ event, rank: eventGroupIndex, lane });
       maxLane = Math.max(maxLane, lane);
     }
 
