@@ -17,6 +17,7 @@ from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context, require_mutating_dante_context
 from dante.modules.temporal.activity_inspector_api import ActivityProfileResponse
 from dante.modules.temporal.decomposition_api import ActivityScheduleResponse
+from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.modules.temporal.reality_objective_api import ObjectiveResponse, RealityPolicyResponse
 from dante.platform.http.problem import ProblemError
 
@@ -234,6 +235,7 @@ async def get_activity_edit_snapshot(
     response.headers["Cache-Control"] = "no-store"
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
+            await prepare_home_read(session)
             payload: dict[str, Any] | None = await session.scalar(
                 _SNAPSHOT,
                 {"actor": context.self_person_ref, "activity": activity_ref},

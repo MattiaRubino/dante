@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context
 from dante.modules.temporal.decomposition_api import ActivityScheduleResponse
+from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.platform.http.problem import ProblemError
 
 router = APIRouter(prefix="/api/v1/temporal", tags=["temporal"])
@@ -328,6 +329,7 @@ async def get_session_panel(
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
             await session.execute(text("SET LOCAL statement_timeout = '8s'"))
+            await prepare_home_read(session)
             records = (
                 (await session.execute(_READ, {"actor": context.self_person_ref})).mappings().all()
             )

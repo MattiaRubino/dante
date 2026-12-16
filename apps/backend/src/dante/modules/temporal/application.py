@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.contracts import TimelineWindowQuery
+from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.modules.temporal.occurrence import (
     CalendarCoordinate,
     CyclicCoordinate,
@@ -989,6 +990,7 @@ class TemporalTimelineApplication:
 
         try:
             async with self._session_factory() as database_session, database_session.begin():
+                await prepare_home_read(database_session)
                 rows = (
                     (
                         await database_session.execute(

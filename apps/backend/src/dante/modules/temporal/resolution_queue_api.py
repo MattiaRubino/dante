@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context
 from dante.modules.temporal.decomposition_api import ActivityScheduleResponse
+from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.modules.temporal.objective_windows import PLACED
 from dante.modules.temporal.session_panel_api import _bounds
 from dante.platform.http.problem import ProblemError
@@ -193,6 +194,7 @@ async def list_resolution_queue(request: Request, context: Context) -> Resolutio
             request.app.state.database_runtime.session_factory() as session,
             session.begin(),
         ):
+            await prepare_home_read(session)
             rows = (
                 (
                     await session.execute(

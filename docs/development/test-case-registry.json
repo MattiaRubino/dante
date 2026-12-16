@@ -1250,6 +1250,16 @@
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
     {
+      "path": "apps/backend/tests/integration/temporal/test_home_read_transactions.py",
+      "suite": "temporal-postgresql-integration",
+      "contract_id": "P-DATABASE",
+      "candidate_behavior": "Transaction-local planning for Home projections",
+      "purpose": "Inspect live PostgreSQL settings during scheduled and expected reads, Session panel, review and Activity snapshot on a reused runtime connection, including a foreign owner and rollback.",
+      "invariant": "The four reads run without JIT. Commit and rollback restore the original setting on the same connection. A different owner sees no placement and cannot read the Activity snapshot.",
+      "status": "QUALIFIED",
+      "audit_note": "Real disposable PostgreSQL under the application role. Timing and density measurements are separate from the assertions."
+    },
+    {
       "path": "apps/backend/tests/integration/temporal/test_home_resolution_queue.py",
       "suite": "temporal-postgresql-integration",
       "contract_id": "T10",
