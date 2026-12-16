@@ -1,8 +1,11 @@
 # Timeline / Temporal — B15 audit register
 
 **Status:** ACTIVE branch-local working register, 2026-12-16. **B15.1,
-B15.2 and B15.3.1 closed in bounded scope.
-[B15.3.2](timeline-temporal-operational-roadmap.md#b1532--frontend-and-responsiveness) is next.**
+B15.2, B15.3.1 and B15.3.2 closed in bounded scope.
+[B15.3.3](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance) is next.**
+See the [frontend comparison](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
+for the later A03/A04/A11/A12 changes. The initial findings below
+describe the reviewed revision.
 **Reviewed source:** `9ce7407439c3af5643098e503fd5ff72d919dbd1` on
 `feature/timeline-temporal-operational`. This register indexes findings,
 not new product decisions, architecture approvals or release qualification.
@@ -735,16 +738,16 @@ current plan for interventions and verification.
 | --- | --- | --- |
 | A01 | SHARED HOME READS VERIFIED | Six paths once per initial burst. Retain color, conflict, reorder, recurring assignment and override tests. Refresh after checkpoints. |
 | A02 | CHECKPOINT PATHS VERIFIED | Two matching window starts without sources, three with a source outside priority. Retain final read and failure handling. |
-| A03 | BOUNDED REUSE VERIFIED | Retain grouped Inspector list and delayed Pause regression. Keep editor and occurrence contracts separate. |
-| A04 | BOUNDED REFRESH VERIFIED | Retain mixed timed and all-day isolation, named refresh and complete checkpoint coverage. |
+| A03 | BOUNDED REUSE VERIFIED | Retain grouped Inspector list, displayed profile and same-generation sibling reads. Keep editor and occurrence contracts separate. Profile remaining reads in B15.3.3. |
+| A04 | BOUNDED REFRESH VERIFIED | One rail invalidation per accepted replan. Retain delayed Pause, mixed timed and all-day isolation, named refresh and complete checkpoints. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
 | A06 | COMPONENT AND BROWSER CHECKED | Inspector remounts in the tested path. Keep same-mounted identity tests. A15 covers mounted Auth changes. |
 | A07 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.4 ambiguous outcomes; B15.5 real proof. |
 | A08 | OPEN RISK | B15.2 triage; B15.4 reproduce unknown-commit series recovery. |
 | A09 | RETAIN DISTINCT CONTRACTS | B15.2 review genuine shared-control defects, B15.5 cross-editor time proof. |
 | A10 | RETAIN DISTINCT CONTRACTS | B15.5 existing PG/browser recurrence proof; no allowance redesign. |
-| A11 | DEFER IMPLEMENTATION | B15.3 timezone cache/resource profile. |
-| A12 | DEFER IMPLEMENTATION | B15.3 layout/render/measurement profile. |
+| A11 | BOUNDED OFFSET RETENTION | Two dates with a per-menu cap. Recheck fractional zones and transition dates after eviction. No heap-size claim. |
+| A12 | DENSE PLACEMENT VERIFIED | Group ranks and one collision scan per card. Retain browser geometry checks. Exact repeated-hour geometry and per-component costs remain open. |
 | A13 | CLOSED | Orphan retired; 2cb793fb6 focused PASS. |
 | A14 | RETAIN AUTHORITY | B15.4 server/Auth/ACL/CSRF audit. |
 | A15 | OPEN HIGH-PRIORITY RISK | B15.4 mounted owner-change reproduction and appropriate shared lifecycle. |
@@ -760,7 +763,7 @@ current plan for interventions and verification.
 | A25 | OPEN GATE INVARIANT | B15.5 exact case/skip coverage proof. |
 | A26 | EXISTING OWNERS RETAINED / GAPS OPEN | B15.2/B15.4 triage targeted gaps; B15.5 same-candidate execution. |
 | A27 | CLOSED BOUNDED NAVIGATION | Checked paths/anchors; pre-main historical compaction remains separate. |
-| A28 | DEFER IMPLEMENTATION | B15.2 ownership triage; B15.3 measured CSS/render changes. |
+| A28 | MOBILE HEADER CORRECTED | Narrow header overflow reproduced and fixed. Retain center hit tests. Other CSS changes require separate evidence. |
 | A29 | OPEN COMPONENT COORDINATION RISK | B15.2 triage; B15.4 reliability/accessibility lifecycle reproduction. |
 | A30 | OWNERS RETAINED / PROOF OPEN | B15.2 identify required fixes, B15.5 browser and real-stack validation. |
 

@@ -4,13 +4,14 @@
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
-**B15.3.1 closed for the selected reads on 2026-12-16. B15.3.2 is next.**
-The [paired measurements and browser checks](workstreams/timeline-temporal-operational-map.md#b1531-verification-after-the-start-change)
-show Pausa after the accepted Start and before list completion in both
-samples. Activity Session list starts were 56.8% below the two pre-reader
-controls. Home readiness stayed near one second. Profile Activity Edit,
-direct and side-panel Inspector entry and confirmed movement separately.
-Keep all six journeys and verify useful content and placement after reload.
+**B15.3.2 closed for the measured frontend paths on 2026-12-16.
+B15.3.3 is next.** The [browser comparison](workstreams/timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
+shows fewer duplicate Activity reads and faster Edit entry on the
+two-interval series. Overall Home readiness remained near 1.05 seconds.
+After a confirmed keyboard move, the fresh window arrived about 13 ms
+before placement. Trace window and Session query costs, pool waits and
+whole-series deletion with the same six journeys. Preserve the
+[Start and ordering checks](workstreams/timeline-temporal-operational-map.md#home-regression-evidence).
 [Project status](PROJECT-STATUS.md)
 continues to describe protected `main`.
 
@@ -45,14 +46,12 @@ documentation and cleanup are part of each package.
    [ordering and isolation regressions](workstreams/timeline-temporal-operational-map.md#home-regression-evidence)
    and the separate B15.4 check for a change of signed-in owner.
 2. **[B15.3.2 — Frontend and responsiveness](workstreams/timeline-temporal-operational-roadmap.md#b1532--frontend-and-responsiveness).**
-   Follow the user from entering Home through navigation, inspecting a card,
-   managing Sessions and Objectives, then editing, moving or deleting an
-   item. Compare direct and side-panel entry. Measure the first usable
-   content, successive frames and the confirmed result. Investigate browser
-   work, component updates, scroll, layout, memory and bundle loading.
-   Keep the same facts, interaction rules and recovery paths across all
-   entry points. Introduce provisional visual feedback only when a refusal
-   or uncertain outcome can be reconciled safely.
+   Sibling Activity cards share simultaneous reads and the Inspector
+   reuses the displayed profile. Edit still reads a fresh revision.
+   The rail verifies the intended subject and accepted replans send one
+   refresh. Dense placement needs fewer scans and offset labels are
+   bounded to two dates. Retain the browser checks and measure remaining
+   waits against the same content, confirmations and reloads.
 3. **[B15.3.3 — Backend, PostgreSQL and end-to-end performance](workstreams/timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance).**
    Separate request queueing, connection waits, SQL, serialization and
    browser costs. Prioritize the scheduled window, unstarted Session queue,

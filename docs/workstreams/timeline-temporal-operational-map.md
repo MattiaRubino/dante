@@ -1,3 +1,221 @@
+## B15.3.2 browser work and confirmed placement
+
+2026-12-16 on `feature/timeline-temporal-operational`. Clean control
+`c45e2efe5458f08eddb19825b8131e9bdc82e4cd` (tree
+`fad7944785f711bbadfde303785e1f5e60d9204c`), card and Inspector reads
+`b338b710d21055074c1ba0100231dce684e2a00d` (tree
+`66815f3f41840a8c1aa88661e9bf0e3264a5f3a8`), then layout and offsets
+`21aa0b1715a8a344a75c1acf4b5d8f19ccfc8b52` (tree
+`461001c14d1027b21cfb2dbfc94b7429ca8f04a7`). Same clean tree before
+and after each run. Ran `python3 tooling/testing/run_timeline_baseline.py`
+from the root for each revision. Same [six journeys and fixtures](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
+and schema 2 observer as the [previous verification](#b1531-verification-after-the-start-change).
+WSL2, Docker 29.8.2, disposable PostgreSQL 18.6, production Vite, Node
+24.19.0, pnpm 11.22.0, Playwright 1.62.1, Chromium, Europe/Rome, one
+worker, no retries. Each run passed 6/6. Local reports are ignored under
+`temp/timeline-baseline.<id>/TIMELINE_BASELINE.json`.
+
+| Run | ID | Seconds | Report SHA-256 |
+| --- | --- | ---: | --- |
+| Control | `4lpkojrl` | 216.81 | `6364ef2140ab4468c7ade476b15bae922bcf70cc6286ce1fc17fad0e03abc7da` |
+| Reads | `x0f9q7s0` | 212.54 | `c5e7a2526faebf73761ef374cc27a5f2f17bb28d6148342f831e4e1234a5010a` |
+| Reads + layout | `ad_ummdz` | 213.30 | `ee676b396c32df409bfdc5f8180fed677b4b8cc40c52c191dcb4e382dbcddffd` |
+
+### Work and user-visible waits
+
+Milliseconds from input to the existing DOM marker and subsequent frame
+estimate, medians unless indicated. Home covers 85 documents, including
+two without a ready marker. First and subsequent visits are per case.
+A header selection alone cannot certify complete day content.
+
+| Observation | Control | Reads | Reads + layout |
+| --- | ---: | ---: | ---: |
+| First contentful paint median / p95 (83) | 152 / 228 | 156 / 220 | 160 / 220 |
+| Home ready median / p95 (83) | 1049.2 / 1563.8 | 1056.1 / 1571.1 | 1051.7 / 1623.9 |
+| First (6) / subsequent (77) ready | 872.1 / 1063.5 | 854.9 / 1062.8 | 872.7 / 1067.8 |
+| Home frame count, median / p95 | 80, 1050.8 / 1580.4 | 82, 1076.2 / 1597.3 | 81, 1065 / 1647 |
+| Day header (4), DOM / frame | 27.5 / 46.5 | 28.6 / 46 | 30.1 / 46.4 |
+| Direct Inspector (17), DOM / frame | 23.9 / 31.5 | 24 / 31.9 | 23.6 / 30.5 |
+| Objectives Inspector (3), DOM / frame | 690.5 / 695.3 | 670 / 682.1 | 692.2 / 698.3 |
+| Activity Edit (5), DOM / frame | 844.1 / 863.3 | 373.2 / 404.4 | 383.5 / 413 |
+| Event Edit (5), DOM / frame | 144.5 / 167.7 | 135.8 / 155.1 | 154.3 / 181 |
+| Confirm Objective (6), HTTP 200 / DOM / frame | 73 / 120.9 / 147.4 | 71.4 / 110.5 / 137.4 | 73.3 / 115.4 / 139.2 |
+| Start (1), HTTP 201 / DOM | 43.4 / 73.8 | 44.8 / 68 | 40.7 / 66.3 |
+| Pause / Resume (1 each), DOM | 90 / 87.3 | 93.9 / 83.7 | 95.5 / 84 |
+| Move (1), HTTP 200 / window complete / DOM / frame | 221.4 / 960.1 / 972.9 / 990.6 | 192.6 / 874.2 / 886.6 / 905.9 | 201.5 / 904.3 / 916.9 / 934 |
+| Activity / Event series DELETE (1 each), HTTP | 12792 / 241 | 12571 / 248 | 13262 / 256 |
+| Long tasks, count / p95 ms | 22 / 126 | 19 / 87 | 22 / 83 |
+| Temporal attempts / failed or unfinished / explicitly failed | 6493 / 1523 / 109 | 6097 / 1371 / 115 | 6143 / 1376 / 119 |
+| Observed bytes / measured responses | 9270052 / 4969 | 8735188 / 4726 | 8800187 / 4767 |
+| P2-A01 attempts / Session list starts | 2911 / 973 | 2491 / 973 | 2491 / 972 |
+| P2-A01 snapshots / children / absence / profile starts | 302 / 314 / 243 / 21 | 154 / 166 / 126 / 14 | 154 / 166 / 126 / 14 |
+| Move queue / Objective work starts | 5 / 5 | 4 / 4 | 4 / 4 |
+| PostgreSQL calls / cumulative execution seconds | 113188 / 414.5 | 110709 / 413.5 | 111446 / 415.3 |
+
+The two missed ready observations were in P2-E01 each time. Create-close
+had 17 DOM observations per run and only 5, 6 and 5 frames respectively.
+Interrupted samples remain missing. Failed or unfinished includes explicit
+failures. Each run recorded 24 HTTP 404 responses. Window failures were
+76, 76 and 74. Do not equate transport interruptions with HTTP refusals
+or assume successful completion. SQL seconds include concurrent work,
+setup and verification. The final P2-E01 document showed more nodes
+(14,008 → 23,916) and sampled JS heap (61.2 → 87.2 MB) than control.
+These end snapshots lack a common garbage collection point. Recheck
+retention across repeated visits before drawing conclusions about leaks.
+
+The Activity Edit marker fell on both candidates, with 364.8, 389.6,
+383.5, 346.5 and 388.8 ms on the last run. One intermediate open still
+took 844.1 ms. The final five fresh profiles took 213–249 ms and
+occurrence previews took 16–20 ms. No long task started inside the
+measured Edit intervals. A DOM marker cannot certify every secondary
+field has loaded. Event Edit varied in the other direction. Home and
+rail show no consistent latency gain. In the last run the rail window
+alone took 611–754 ms. The first successful window request per document
+had a median duration of 784.9, 800.7 and 802.4 ms (83 each), excluding
+time before the request. The series deletion remains expensive.
+
+### Which work changed
+
+- **A03, A04, F02 NET-03.** In P2-A01 two interval cards for one
+  recurring Activity started the same reads together. On control, 150
+  snapshot, 157 child, 117 absence and 7 profile GETs followed the same
+  resource in the same document within 30 ms. Both later runs
+  recorded 2, 9, 0 and 0. This threshold diagnoses overlap only. The
+  [card reader](../../apps/web/src/features/temporal/activity-card-reads.ts)
+  shares only a resource, Activity and generation within one stream until
+  the next microtask. Loss of the last reader aborts the request. Each
+  subsequent invalidation can read again. Keep separate editor revisions,
+  occurrence previews, policies, Session lists and checkpoints. Avoid a
+  longer-lived cache or background prefetch (NET-07/08) with A15 open.
+  A summary endpoint needs API and authorization evidence in B15.3.3.
+- **Inspector, F02 NET-04.** The action toolbar supplies the display
+  profile. Read-only entry keeps its own read and Edit rereads current
+  values. A direct click already has its card. The Objectives rail uses
+  the final occupied view date to read one day first, checking Schedule,
+  subject kind and reference. A miss can still use the original 62-day
+  range, at the cost of a second lookup. Abort and detached-opener checks
+  guard both reads. Each successful OBJ-12 window returned 797 observed
+  bytes even on control. The smaller requested range bounds unrelated
+  dates on a hit. It does not establish a smaller payload or faster query
+  on this single-item fixture. Keep fresh authorization and lookup.
+- **Move, F02 NET-02.** Accepted replan already invalidates the rail.
+  Removing the second notification reduced refreshes for move plus Undo
+  from four to two in the regression. Both checkpoints and the canonical
+  window remain. Keep confirmation and refusal semantics. No optimistic
+  placement, new retry identity or visual change. The wait after the PUT
+  tracks window completion much more closely than paint work. Separate
+  server execution, queueing and transport in B15.3.3.
+- **Live updates, F05 FE-05.** The running Inspector summary ticks
+  locally each second and stops on pause. Session Objective time has
+  a separate live-attempt subscriber. The surface updates its reality
+  clock every 15 s with open visuals and 60 s otherwise. Commands refresh
+  the Session list and dependent controls, and confirming an Objective
+  triggers draft, confirm and reconciliation reads. Those paths have
+  different ownership. No evidence here supports merging timers, moving
+  work to a worker, changing CSS containment or widening virtualization.
+  The observer has no per-React-commit timings or precise paint timestamp.
+
+### Dense layout and date labels
+
+Compared the exported functions in headless Playwright Chromium on
+`b338b710d` and the working sources committed as `21aa0b171`. Loaded the
+same TypeScript functions with types stripped in an isolated page.
+These are synthetic function timings, separate from authenticated visits.
+
+- **A12, F05 FE-01.** Pre-index first group ranks and stamp occupied
+  lanes during the scan for the group boundary. This removes a scan per
+  attempted lane. One dense cluster still takes quadratic work. With
+  string IDs 0–299, one group and intervals [30, 90), the median of 11
+  calls after two warmups fell from 13.3 to 0.3 ms. With eight groups
+  (index modulo 8), starts at twice the index modulo 100 and duration
+  60, it fell from 4.0 to 0.4 ms. Disjoint two-minute cards three minutes
+  apart were below timer resolution. Ordered maps matched on 500 additional
+  seeded cases (23,992 cards, seed 1532), including ties, missing groups
+  and duplicate group ranks. The committed test guards a 150-card cluster,
+  a bridging card, endpoint reuse, order reversal and a new cluster.
+- **A11, F05 FE-10.** Walk all 420 browser zones for each date from
+  2026-03-01 through 03-16. Retained labels fell from 6,720 to 840 with
+  identical output (SHA-256 of pipe-joined labels
+  `3f5e12c6453ef0b40d5a8b961d68b69e1000854ace448926e899056d5b1c561f`).
+  Retain two dates in insertion order, each capped at the menu length.
+  A third date can require recomputation. Avoid retaining one formatter
+  per zone. This bounds entries, without claiming a heap or CPU gain.
+  Noon-UTC display labels preserve fractional offsets and both Rome
+  transitions. The [time contract](../product/temporal/timezone-and-time-editing.md)
+  still distinguishes instants from labels. Spring gaps and autumn folds
+  have editor coverage. Exact 23/25-hour ruler geometry and separate
+  repeated-hour lanes remain open.
+
+### B15.3.2 regression evidence
+
+On the measured sources, Web typecheck, scoped ESLint and Prettier,
+architecture (1,390 modules, 4,168 dependencies), filename check (549)
+and registry integrity (551/551, 486 still UNREVIEWED) passed. The
+first timezone test wrapped the native constructor and triggered its
+fallback. Observing `formatToParts` instead preserved real offsets.
+The rerun of Home, Temporal and Temporal Create passed 1,214 tests in
+148 files. Coverage includes failure, unmount, new invalidation, stale
+subject rejection, independent Edit revision and move/Undo notification
+counts. Registry purpose and invariant updates keep existing statuses.
+
+On `21aa0b171` the Chromium production build passed 19/19 selected
+authenticated regressions with disposable PostgreSQL in 4.9 minutes.
+These include delayed reads, stale concurrent corrections, lost-response
+retry, same-title Activity and Event, Objective confirmation and deletion,
+100 parts, running and paused clocks, repeated Rome hour, staged removal,
+recurring edits, replan and reload. Keep these separate from timed runs.
+
+**A28/A30, mobile header.** Initially the Timeline fixture passed 33/34.
+The original header case also failed on an isolated Web export of
+`c45e2efe5`. At 390 × 900 the header was below the fold. After scrolling
+to the row the primary track had zero width. The current-time and view
+buttons failed center hit testing and the planning control extended to
+x=420. The strengthened test failed on those three controls before CSS
+changes. It now scrolls vertically to the entire header, verifies complete
+visibility of both 44 px targets with 21 px icons, and checks horizontal
+bounds and center hits without panning to individual actions.
+
+At `a629131bdc66fac9c6a7bb424802f156d67f7890` the existing mobile rule lets
+the same control groups wrap at their intrinsic widths. The week stays
+below them. Chromium passed 34/34 Timeline fixtures including the bundle
+check, drag, Undo, keyboard, focus, group alignment, scrolling, multi-zone
+ruler and Inspector overflow. The Session panel passed 4/4 at 390 and
+1440 px. The strengthened header case separately passed in Chromium,
+Firefox and WebKit at both widths. The standalone Timeline fixture logged refused local API proxy
+connections on port 8000. Use the authenticated run for persistence.
+Typecheck, scoped lint, formatting, naming and integrity passed again.
+The header correction is separate from the timed and authenticated runs
+at 1280 px, outside the mobile rule. No claim of full resize, browser
+or breakpoint coverage. Revert the isolated CSS if needed while retaining
+the hit-test regression.
+
+To reproduce from the repository root in WSL with Docker, run one
+Playwright command at a time. The Timeline fixture also checks the test
+bundle. The panel fixture uses its own development server.
+
+```sh
+pnpm --filter @dante/web exec vitest run src/features/home/ src/features/temporal/ src/features/temporal-create/ --maxWorkers=4
+pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts --project chromium --workers 1 --retries 0 --output ../../temp/frontend-auth --grep "temporal-home-read-consistency|V2-OBJ-09 |V2-OBJ-12 |V2-OBJ-13 |Activity card move uses coordinated replan|All-day independent recordings|One hundred real configured parts|Invalid recording never writes|Main recording survives correction|Live main on a past plan|Two tabs cannot overwrite|Recurring instance recording|recurring Event: instance-only|recurring Activity: instance-only|unschedule → Undo|Live main keeps Review empty"
+pnpm --filter @dante/web exec playwright test --config playwright.config.ts --workers 1 --retries 0 --output ../../temp/frontend-layout-reflow timeline-controls.spec.ts timeline-hardening.spec.ts timeline-interactions.spec.ts
+pnpm --filter @dante/web exec playwright test --config playwright.session-panel.config.ts --output ../../temp/frontend-panel-reflow
+pnpm --filter @dante/web exec playwright test --config playwright.config.ts --workers 1 --retries 0 --output ../../temp/frontend-header-browsers --browser all timeline-controls.spec.ts:195
+```
+
+**Decision and reversal.** Keep the demonstrated reductions in card
+requests, lane scans and retained labels. Keep the typed rail guard.
+Revisit the narrow lookup on dense calendars and moved work in B15.3.3.
+If misses outweigh avoided reads, restore the single wider request
+while retaining the typed guard. The independent layout and read commits
+can be reversed separately with their registry changes, then retest
+the same journeys. No migration, API change or new dependency is involved.
+
+**Next.** B15.3.2 closes for these measured paths. Attribute the
+remaining scheduled-window, Session and deletion costs in
+[B15.3.3](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance).
+Keep A15 and unknown-commit recovery in B15.4. The full 27-group gate,
+broader browser matrix and same-candidate qualification remain in B15.5.
+No protected-main integration or release claim.
+
 ## B15.3.1 verification after the Start change
 
 2026-12-16 · `feature/timeline-temporal-operational`. Two independent WSL2

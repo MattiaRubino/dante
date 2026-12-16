@@ -2,8 +2,8 @@
 
 ## B15 execution plan
 
-**Approved 2026-12-15. B15.0 closed with sampling limits. B15.1, B15.2
-and B15.3.1 closed in bounded scope. [B15.3.2](#b1532--frontend-and-responsiveness)
+**Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
+B15.3.2 closed in bounded scope. [B15.3.3](#b1533--backend-postgresql-and-end-to-end-performance)
 is next.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
@@ -360,6 +360,14 @@ remaining browser and server waits for the next packages. An unresolved
 isolation risk blocks expanding the affected cache.
 
 #### B15.3.2 — Frontend and responsiveness
+
+**Measured scope closed 2026-12-16.** The [control and two candidates](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
+cover sibling card reads, Activity profile reuse, Objective lookup,
+accepted movement, dense lane scans and date-label retention. A separate
+mobile header fix restores unobstructed controls at 390 px. Carry the
+remaining window, Edit, Session and deletion costs into B15.3.3.
+The targets above remain proposals. Preserve explicit limits on
+long-lived memory, rendering attribution and repeated-hour geometry.
 
 **Purpose.** Reduce the wait to use the intended content and the work
 the browser repeats while the user interacts. Follow A03–A05, A09–A12

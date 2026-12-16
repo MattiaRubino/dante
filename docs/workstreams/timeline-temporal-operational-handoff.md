@@ -1,54 +1,50 @@
-## Resume here — B15.3.2 next, 2026-12-16
+## Resume here — B15.3.3 next, 2026-12-16
 
-**Start with frontend profiling.** Read the
-[B15.3.1 measurements and test boundaries](timeline-temporal-operational-map.md#b1531-verification-after-the-start-change)
-and the [B15.3.2 plan](timeline-temporal-operational-roadmap.md#b1532--frontend-and-responsiveness).
-B15.3.1 closed for the selected reads. No product, API, schema or
-cross-account cache change was part of its final verification.
+**Attribute the remaining server waits.** Start with the
+[B15.3.2 browser comparison](timeline-temporal-operational-map.md#b1532-browser-work-and-confirmed-placement)
+and the [backend and PostgreSQL plan](timeline-temporal-operational-roadmap.md#b1533--backend-postgresql-and-end-to-end-performance).
+The measured frontend scope is complete. Home and rail waits persist.
+A confirmed keyboard replan took 201.5 ms from input. The window
+completed at 904.3 ms and placement appeared at 916.9 ms in one run.
 
 1. Check the actual tip of `MattiaRubino/dante` on GitHub, branch
    `feature/timeline-temporal-operational`. Inspect the current branch,
    status, diff and intervening commits before editing. Preserve newer
-   work. The last timed product revision is `922af95a1`. The additional
-   real-stack regressions and test accounts are at `e6b99b72a`.
+   work. Last timed sources are `21aa0b171` after the read changes
+   at `b338b710d`. The matched control is `c45e2efe5`. Retain the
+   later mobile header fix and cross-browser check at `a629131bd`.
 2. Read `AGENTS.md`, the [general sequence](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure),
    [execution plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance),
    [audit dispositions](timeline-temporal-operational-b15-audit-register.md#8-final-disposition-and-handoff-to-intervention-phases),
    [testing standard](../development/testing-standard.md), relevant Domain
    concepts, [Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md),
-   implementation and owning tests. For database work also read the
-   [database reference](../database/README.md) and relevant Dictionary entries.
-3. Reproduce opening Activity Edit in P2-A01. Trace input, requests,
-   React updates, layout and the first usable editor. Its two medians
-   were 876.2 and 881.4 ms after the reader work. Keep P2-E01 Event
-   opens separate. Compare direct Inspector with the Objective entry
-   from the rail, including lookup and detail loading. Then trace the
-   keyboard move through acceptance, visible placement, Undo and reload.
-   Profile before selecting a change. Discuss new visible behavior with
-   the owner. Obtain a fresh write scope before editing.
-4. Use the [same six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
-   in WSL with Docker. Establish a fresh control for any new probe or
-   altered fixture. Keep delayed deliveries out of the timed workload.
-   Retain `bd3515e9f` as the UI reference, `d49f057df` as supporting
-   evidence and all missing observations. The new browser tests cover
-   delayed reads and rejected writes separately. See the
-   [commands and limits](timeline-temporal-operational-map.md#home-regression-evidence).
-5. Preserve the accepted Start token, delayed-read ordering, scoped
-   Session refresh, checkpoint coverage and shared Area colors in
-   Timeline and Cronologia. Inspector navigation remounts controls.
-   Keep the same-mounted A → B → A component tests. Do not extend
-   reuse across owners, tabs or Home lifetimes with A15 open. Keep
-   SQL, pool waits and series deletion in A16. Keep the three packages
-   and the [single deferred list](../ROADMAP.md#deferred-work) intact.
+   [database reference](../database/README.md), applicable Dictionary
+   entries, implementation and owning tests. Check research F03, F04,
+   F06 and F07 against current code before choosing an intervention.
+3. Reproduce the [same six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements)
+   in WSL with Docker. Use a fresh matched control for changed probes.
+   Separate acquisition, queue, SQL, locks, serialization and transfer
+   for a scheduled window. Compare one-day and wider reads on sparse and
+   dense calendars with identical access rules. Then profile unstarted
+   Session work, Session inputs and whole Activity series deletion.
+   Keep the historical UI control `bd3515e9f`, the supporting report
+   `d49f057df` and missing observations explicit.
+4. Preserve same-generation card reads, separate Edit revisions,
+   typed Objective identity, checkpoint coverage and the one replan
+   notification. Keep the [delayed-read and refusal cases](timeline-temporal-operational-map.md#home-regression-evidence)
+   outside the benchmark. Retain the accepted Start token, scoped Session
+   refresh, shared Area colors and same-mounted A → B → A tests. Keep
+   A15 open and avoid cross-owner, cross-tab or cross-Home caching.
+
 
 ### What follows and what stays closed
 
-B15.3.2 covers browser journeys and rendering. B15.3.3 covers backend,
-PostgreSQL, stress and the final matched comparison. Keep security and
-recovery review in B15.4, full same-candidate qualification and API
-regeneration in B15.5, protected-main integration in B15.6. Document
-each meaningful result in the ledger and replace this resume point with
-the next unfinished action, outstanding evidence and owner decisions.
+B15.3.3 owns backend, PostgreSQL, stress and the final matched comparison.
+Keep security and recovery review in B15.4, full same-candidate
+qualification and API regeneration in B15.5, protected-main integration
+in B15.6. Maintain the [single deferred list](../ROADMAP.md#deferred-work).
+Record each meaningful result in the ledger and refresh this resume point.
+
 
 B15.0 closed with sampling limits. The six-journey baseline was
 `bd3515e9f` with 82 completed Home observations. The initial move setup visit was
