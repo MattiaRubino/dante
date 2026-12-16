@@ -733,8 +733,8 @@ current plan for interventions and verification.
 | --- | --- | --- |
 | A01 | INITIAL BURST VERIFIED | Six paths × one on 83 measured navigations. Check edits, reorder, overrides and checkpoint changes. |
 | A02 | WSL COMPARISON RECORDED | Distinguish readiness from usable content, full placements, interrupted attempts and server work. |
-| A03 | WEB CHANGE / COMPARISON | Inspector list shared across named rows. Keep editor and occurrence contracts separate. |
-| A04 | WEB CHANGE / COMPARISON | Named Activity refresh and single command readback. Keep full coverage after checkpoints. |
+| A03 | WSL COMPARISON RECORDED | Inspector list shared across named rows. Keep editor and occurrence contracts separate. |
+| A04 | WSL COMPARISON RECORDED | Named Activity refresh and single command readback. Keep full coverage after checkpoints. |
 | A05 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.5 same-candidate qualification. |
 | A06 | COMPONENT FIX / BROWSER CHECK OPEN | Retain lifetime and rapid subject-switch coverage. Check browser reuse. A15 covers mounted Auth changes. |
 | A07 | RETAIN VERIFIED FIX | 9ce740743 Web PASS; B15.4 ambiguous outcomes; B15.5 real proof. |
@@ -764,7 +764,9 @@ current plan for interventions and verification.
 
 The owner completed the [B15.2 reconciliation](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations).
 Follow the [three-package plan](timeline-temporal-operational-roadmap.md#b153--improve-and-verify-performance).
-Compare the Session readers against the owner run at `e9a269a20`. Match each selected intervention to the contract,
+Use the [Session comparison](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
+at `be1e93196` for reader counts. Keep the subsequent Start fix separate.
+Match each selected intervention to the contract,
 the affected journey and its controls. Preserve the reference workload,
 refusal and replay tests. Recheck dated research findings before changing
 code. Keep new features frozen.

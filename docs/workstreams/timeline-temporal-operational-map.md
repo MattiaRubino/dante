@@ -1,3 +1,140 @@
+## B15.3.1 repeatability and Session verification
+
+2026-12-16 · `feature/timeline-temporal-operational`. The two independent
+owner reports numbered (2) and (3) both identify a clean `e9a269a20`
+before and after the six journeys. Both reports predate the Session reader changes. The SHA-256 of
+`TIMELINE_BASELINE(3).json` is
+`cd2dc6327e1b7640828769a7ce9247ea72642e2422b0d73a4b1ef84499aca499`.
+
+### Same code, two observations
+
+Use the [same definitions](#b1531-owner-comparison). Preserve both reports,
+including incomplete frames. Do not select only the faster run.
+
+| Observation | First control | Repeat control |
+| --- | ---: | ---: |
+| Ready observations / documents | 83 / 85 | 83 / 85 |
+| Ready median / p95, ms | 1,076.1 / 1,759.7 | 1,026.3 / 1,620.2 |
+| Next frame count | 83 | 80 |
+| First window success median / p95, ms | 1,022 / 1,688 | 1,002 / 1,557 |
+| Initial six organization paths once, documents with traffic | 83 / 83 | 84 / 84 |
+| Temporal HTTP attempts | 8,077 | 8,129 |
+| Failed or unfinished | 2,084 | 2,094 |
+| Window starts | 249 | 249 |
+| Activity Session list starts | 2,771 | 2,780 |
+| Overlapping adjacent list starts | 158 | 165 |
+| With a checkpoint start between them | 29 | 20 |
+| P2-A01 list starts | 2,238 | 2,234 |
+| sessions-100 list starts | 458 | 469 |
+| Activity Edit median, five samples, ms | 887 | 885 |
+| Event Edit median, five samples, ms | 165 | 139 |
+| Activity keyboard move, one sample, ms | 985 | 900 |
+| PostgreSQL calls | 125,713 | 126,284 |
+| Cumulative statement execution, s | 440.08 | 424.21 |
+
+Both controls recorded 24 timed HTTP 404 responses. The repeat also had
+two untimed children GETs with HTTP 404. Repeated Activity Edit opens
+remained slow. On the repeat the last two took 887 and 885 ms. The
+scheduled window, unstarted queue and Session input families accounted
+for about 208, 70 and 63 cumulative seconds. Pool checkout events in
+[database instrumentation](../../apps/backend/src/dante/platform/observability/database.py)
+and idle/used counters in [metrics](../../apps/backend/src/dante/platform/observability/metrics.py)
+do not establish time queued before acquisition. Measure this separately
+from execution and transaction time before changing pool size.
+
+### Web verification scope
+
+The Session code is at `be1e93196`. The following commit `f5fab2bb8`
+changed only documentation. At the reader
+revision, the Web typecheck, ESLint on changed sources,
+registry and filename checks, architecture check (2,006 modules and 5,375
+dependencies), production build and bundle check passed. The bundle
+check measured 294,103 bytes for entry and 203,818 for lazy Faro. Vite
+still flags a large Home chunk (929.21 kB before gzip). Keep that
+investigation in B15.3.2.
+
+The owner's clean WSL checkout at `be1e93196` passed 1,204 tests in
+148 files across Home, Temporal and Temporal Create (19.66 s). Two earlier
+broad runs here had timeouts and sequencing failures. A serial retry
+passed 197/198. One test could click a rendered but still disabled control.
+The card tests now distinguish the initial read from authorization to
+click, including A → B → A. Keep the same timeouts and real assertions.
+
+### Session readers on the real stack
+
+`TIMELINE_BASELINE(4).json` has SHA-256
+`bf8ba0101a6a3f881c8962f97b1a54724c5501d24e821cfc40198a75f3e39666`.
+The same six schema 2 journeys passed in 225.93 s, without retries,
+on clean `be1e93196f305c521642be9de0c0a7c8bfe33772` before and after.
+Use the paired controls above for this change and `bd3515e9f` for the
+overall comparison. The following measurements precede the Start fix.
+
+| Activity Session list starts | First control | Repeat control | With both readers |
+| --- | ---: | ---: | ---: |
+| P2-A01 | 2,238 | 2,234 | 971 |
+| sessions-100 | 458 | 469 | 184 |
+| Move | 10 | 10 | 4 |
+| OBJ08 | 35 | 35 | 28 |
+| OBJ12 | 30 | 32 | 11 |
+| P2-E01 | 0 | 0 | 0 |
+| Total | 2,771 | 2,780 | 1,198 |
+
+The reduction is 56.8–56.9%. Adjacent overlapping starts fell to 35.
+Seven had an intervening checkpoint start. The other 28 still need proof
+of equivalent coverage and revision before reuse. The grouped Inspector
+test measures one list instead of 101 for 100 independent planned rows.
+The real sessions-100 journey exercises a different mixture of readers.
+
+- Temporal attempts fell to 6,527, about 19% fewer. Of those, 1,548
+  failed or were unfinished, including 113 explicit failures. Count
+  HTTP statuses separately. There were 23 timed 404s and one untimed
+  404 (22 reminder and two policy responses in total). A passing
+  journey does not establish that all requests succeeded.
+- All 84 documents with organization traffic issued the six initial
+  paths once. Organization GETs totaled 1,820. Ready markers covered
+  83/85 visits (P2-E01 30/32), with 82 next frames (P2-A01 29/30).
+  Ready median/p95 was 1,050.4/1,691.4 ms. First successful window was
+  1,035/1,638 ms. These observations show no reliable opening speedup.
+- Activity Edit took 355, 907, 899, 445 and 905 ms rounded, median
+  899.3 ms. Concurrent list starts in those intervals fell from
+  39/39/38/41/38 and 39/39/38/40/40 to 1/0/0/1/0. Those reads alone
+  cannot explain the remaining delay. Event Edit median was 142.7 ms.
+  The combined 277.4 ms median across ten opens hides this difference.
+- One keyboard move took 930.4 ms. Direct Inspector opens had a median
+  of 26.2 ms (17), compared with 671 ms from the rail (3). In B15.3.2
+  separate event handling, server acknowledgement, subsequent reads
+  and first visible feedback. Verify placement after Undo and reload.
+- PostgreSQL executed 113,696 calls. Subject Session queries fell from
+  2,505/2,551 to 1,207 and their cumulative execution to 1.10 s. Total
+  cumulative execution was still 443.12 s. Scheduled window reads
+  (213.57 s / 259), queue (73.21 s / 150) and Session inputs (67.07 s /
+  138) remain B15.3.3 priorities. Cumulative SQL time can exceed wall
+  time. Investigate the 12,919 ms whole-series Activity deletion there.
+
+### Start feedback and verification boundary
+
+Start to Pause took 71.5/100.8 ms in the controls and 191.9 ms in the
+candidate, one sample each. The server acknowledged Start after 53 ms.
+Pause and Resume on the candidate took 87.4 and 89 ms. The delayed-list
+regression test reproduced the Start dependency independently of network
+timing. It failed before the change because Pause was absent.
+
+The initiating control now shows a fresh, open, matching Start receipt
+with its server timing token while the existing list read continues.
+It never predicts acceptance. A replay, duplicate attempt or intervening
+observation cannot replace newer state. A replay keeps Start unavailable
+until the canonical answer arrives. A later Pause supersedes a slow
+Start read. The tests verify command counts and token use. If ordering
+regresses, revert immediate receipt display, retain the shared readback
+and rerun the delayed-response tests before expanding reuse.
+
+After the fix, the five focused files passed all 66 tests. Test names,
+registry integrity, scoped ESLint, Web typecheck, production build and
+bundle check passed. Vite still warns about large chunks. The owner's
+broad run and timings predate this change.
+Use the next matched browser run for those measurements. Do not repeat
+either earlier revision solely to replenish missing samples.
+
 ## B15.3.1 owner comparison
 
 2026-12-15 · WSL schema 2 comparison on `feature/timeline-temporal-operational`.

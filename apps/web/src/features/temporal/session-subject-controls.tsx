@@ -147,7 +147,8 @@ function SubjectSessionRuntime({
 }: SessionSubjectProps & { sessionList: SubjectSessionList }) {
   const { source, rows, failed, receivedAt } = sessionList;
   const interactive = enabled && !failed && (rows !== null || !allowLive);
-  const [pending, setPending] = useState(false);
+  const [commandPending, setPending] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualStart, setManualStart] = useState('');
@@ -172,6 +173,9 @@ function SubjectSessionRuntime({
   };
 
   const openSession = sessions.find((session) => session.open) ?? null;
+  // A replay or a superseded receipt cannot authorize another Start. Once
+  // the attempt is visible, Pause and Stop own their own pending state.
+  const pending = commandPending || (starting && openSession === null);
   const stopped =
     openSession === null && sessions.some((session) => !session.open);
   const durationSession = openSession ?? sessions[sessions.length - 1] ?? null;
@@ -197,8 +201,8 @@ function SubjectSessionRuntime({
       .then(() => setMessage(rejectionMessage(fallback, error)));
 
   const start = () => {
-    if (!interactive || !playEnabled || stopped) return;
-    setPending(true);
+    if (!interactive || !playEnabled || stopped || starting) return;
+    setStarting(true);
     const command =
       plannedScheduleRef === null
         ? source.start(kind, subjectRef, operationId())
@@ -206,17 +210,17 @@ function SubjectSessionRuntime({
     void command
       .then((saved) => {
         setLocalSessionRef(saved.sessionRef);
-        const readback = sessionList.changed();
+        const readback = sessionList.changed(saved);
         window.dispatchEvent(
           new CustomEvent('dante:session-started', { detail: subjectRef }),
         );
+        setMessage(`Sessione avviata · ${label}`);
         return readback.catch(() => undefined);
       })
-      .then(() => setMessage(`Sessione avviata · ${label}`))
       .catch((error: unknown) =>
         recoverAfterRejection('Avvio sessione rifiutato.', error),
       )
-      .finally(() => setPending(false));
+      .finally(() => setStarting(false));
   };
 
   const end = () => {

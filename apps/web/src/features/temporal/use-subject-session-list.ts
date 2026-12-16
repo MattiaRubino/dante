@@ -61,9 +61,29 @@ export function useSubjectSessionList(
     };
   }, [enabled, kind, subjectRef, source, visibleSessionKey]);
 
-  const changed = () => {
-    // dispatchEvent runs listeners synchronously. Await the read that the
-    // notification already started, including for the initiating row.
+  const changed = (started?: TemporalSessionView) => {
+    // An accepted Start already carries the timing token for Pause. A replay
+    // or a newer observation must instead wait for authoritative readback.
+    if (
+      started?.open &&
+      !started.replayed &&
+      started.subjectNativeRef === subjectRef
+    ) {
+      const receivedAt = Date.now();
+      setState((previous) => {
+        if (
+          previous !== state ||
+          !previous.rows ||
+          previous.failed ||
+          previous.rows.some((row) => row.sessionRef === started.sessionRef)
+        ) {
+          return previous;
+        }
+        return { rows: [...previous.rows, started], failed: false, receivedAt };
+      });
+    }
+    // dispatchEvent runs listeners synchronously. Return the read already
+    // started by the notification, including for the initiating row.
     window.dispatchEvent(
       new CustomEvent('dante:session-changed', { detail: subjectRef }),
     );

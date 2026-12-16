@@ -323,8 +323,13 @@ Stop, conflict, failed readback, manual entry and non-performance checks.
 Do not infer a 100-request saving on every opening. A count-only card and
 a dependent child with a stopped parent have different workloads.
 
-**Owner measurements.** Compare `bd3515e9f`, `e9a269a20` and the Session
-candidate separately using the [ledger method](timeline-temporal-operational-map.md#b1531-owner-comparison).
+**Owner measurements.** Retain `bd3515e9f` as the overall reference.
+The [two control runs and the reader candidate](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
+show 2,771/2,780 Session list starts at `e9a269a20` and 1,198 at
+`be1e93196`. The latter passed all six journeys and the 1,204-test Web
+selection. The subsequent Start fix uses a fresh server receipt before
+list readback. Measure it with the next candidate. Preserve the same
+runner and separate Start feedback from the later confirmed projection.
 Inspect P2-A01 Activity edits separately from P2-E01 Event edits. Keep
 the five observations of each, including late and interrupted requests.
 Trace the real first card and the confirmed placement after move, Undo

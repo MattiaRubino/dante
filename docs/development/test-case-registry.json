@@ -4662,7 +4662,7 @@
       "contract_id": "T06",
       "candidate_behavior": "session subject controls card",
       "purpose": "Exercise live card and Inspector actions across Activity switches, planned rows and concluded attempts. Count the initiating control’s readbacks through Pause, Resume, rejected Stop and retry.",
-      "invariant": "After A → B → A, neither prior A nor a late live B may enable Start. Disabled stays unavailable until a new live answer. Planned and main commands keep their own subjects. Each action reloads once and reuses the latest timing state only for its intended Session.",
+      "invariant": "After A → B → A, neither prior A nor a late live B may enable Start. Disabled stays unavailable until a new live answer and its Session list enable Play. Planned and main commands keep their own subjects. Each successful action reads back once under normal conditions. Pause waits for an eligible live attempt. A failed readback retries the GET without resubmitting Pause. Stop after a conflict uses the latest timing state for its intended Session. A fresh acknowledged Start exposes Pause before the GET finishes. That late GET cannot undo a subsequent Pause. A replay keeps Start disabled until the current attempt arrives.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },

@@ -8,9 +8,12 @@
 The [first real-stack comparison](workstreams/timeline-temporal-operational-map.md#b1531-owner-comparison)
 at `e9a269a20` confirms six initial organization reads per measured
 navigation and earlier Timeline availability. It also exposes a slower
-combined Edit sample and persistent PostgreSQL work. The next comparison
-isolates [Session projection](workstreams/timeline-temporal-operational-map.md#b1531-session-projection-ownership)
-and [Inspector reads](workstreams/timeline-temporal-operational-map.md#b1531-inspector-and-live-controls).
+combined Edit sample and persistent PostgreSQL work. The
+[Session comparison](workstreams/timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification)
+at `be1e93196` reduced Session list starts by about 57% across six
+journeys. Median Home readiness stayed near 1.05 s. The next matched
+candidate should verify the subsequent Start feedback change, Activity
+Edit, movement and opening the Inspector from the rail.
 Keep the same six journeys. Check first useful content and authoritative
 placement independently. A faster preview alone cannot close this work.
 [Project status](PROJECT-STATUS.md)

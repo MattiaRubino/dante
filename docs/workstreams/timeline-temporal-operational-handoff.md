@@ -1,4 +1,4 @@
-## Resume here — B15.3.1 in progress, 2026-12-15
+## Resume here — B15.3.1 in progress, 2026-12-16
 
 **Continue B15.3.1.** Read the [owner comparison](timeline-temporal-operational-map.md#b1531-owner-comparison),
 [Inspector changes](timeline-temporal-operational-map.md#b1531-inspector-and-live-controls)
@@ -19,16 +19,14 @@ Keep the three packages and the single deferred list intact.
    and the owning code and tests before editing. For database work also
    read the [database reference](../database/README.md) and relevant
    Dictionary entries. The owner runs real-stack checks on WSL.
-3. **Compare the Session readers.** Keep the same schema 2 runner on a
-   clean candidate containing both changes. Use `e9a269a20` to isolate
-   Session work. Keep `bd3515e9f` for the overall comparison. Inspect
-   Session GETs, unfinished and failed reads, overlapping starts and
-   checkpoint writes in P2-A01 and sessions-100. Compare single Activity
-   changes, 100 independent rows, commands and broad invalidations.
-   Recheck Edit split by Activity and Event. Record the last two Activity
-   opens, movement after the write, early and final windows, the three
-   expensive SQL families and all missing DOM markers. Do not equate
-   100 independent Inspector controls with 100 queue rows.
+3. **Use the [completed Session comparison](timeline-temporal-operational-map.md#b1531-repeatability-and-session-verification).**
+   Both controls are at `e9a269a20`. The WSL run at `be1e93196` includes
+   both readers. All six journeys and 1,204 Web tests passed. Session
+   list starts fell to 1,198 from 2,771/2,780. Activity Edit still takes
+   about 900 ms. The subsequent Start change has focused test evidence.
+   On the next matched candidate check Start to Pause against the server
+   response, then Pause before the first list returns. Keep old results
+   separate. No further run on those historical revisions is needed.
 4. **Verify visible behavior.** With an Activity already in an Area, change
    its color in Edit, cancel once and save once. Check the card and History
    without a manual refresh and again after reload. Try a conflicting save,
@@ -84,7 +82,7 @@ including failed or pending checks. For comparable owner measurements use
 the [existing runner and six journeys](timeline-temporal-operational-roadmap.md#reproduce-the-timeline-measurements).
 Keep `bd3515e9f` as the UI reference and `d49f057df` as supporting evidence.
 The first Move visit is missing only from the schema 2 control. Two
-P2-E01 visits are unmeasured on both that control and `e9a269a20`.
+P2-E01 visits are unmeasured on that control and both Web revisions.
 Keep samples for each revision separate. The [research](../architecture/engineering-research/README.md)
 is a source of alternatives. Recheck old findings at the current revision.
 

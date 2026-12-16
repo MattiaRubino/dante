@@ -69,8 +69,15 @@ describe('compact Session runtime on created cards', () => {
         />
       );
       const play = () => screen.queryByRole('button', { name: 'Avvia' });
+      const expectReadyPlay = () => {
+        expect(
+          screen.getByRole<HTMLButtonElement>('button', { name: 'Avvia' })
+            .disabled,
+        ).toBe(false);
+      };
       const view = render(controls('A'));
-      await screen.findByRole('button', { name: 'Avvia' });
+      await act(async () => {});
+      expectReadyPlay();
       view.rerender(controls('B'));
       expect(play()).toBeNull();
       view.rerender(controls('A'));
@@ -88,14 +95,15 @@ describe('compact Session runtime on created cards', () => {
       expect(play()).toBeNull();
       expect(source.list).toHaveBeenCalledTimes(1);
 
-      act(() => {
+      await act(async () => {
         window.dispatchEvent(
           new CustomEvent('dante:activity-session-capability-changed', {
             detail: 'A',
           }),
         );
+        await Promise.resolve();
       });
-      await screen.findByRole('button', { name: 'Avvia' });
+      expectReadyPlay();
       expect(source.list).toHaveBeenCalledTimes(2);
       expect(source.start).not.toHaveBeenCalled();
     },
@@ -128,7 +136,8 @@ describe('compact Session runtime on created cards', () => {
         />
       </>,
     );
-    await waitFor(() => expect(source.list).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(source.list).toHaveBeenCalledTimes(2);
     expect(screen.queryByLabelText('Sessione · Intervallo passato')).toBeNull();
     expect(
       screen
@@ -148,7 +157,12 @@ describe('compact Session runtime on created cards', () => {
         variant="card"
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Avvia' }));
+    await act(async () => {});
+    const start = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Avvia',
+    });
+    expect(start.disabled).toBe(false);
+    fireEvent.click(start);
     await waitFor(() => expect(source.startPlanned).toHaveBeenCalledTimes(1));
     expect(source.startPlanned.mock.calls[0]?.slice(0, 2)).toEqual([
       'activity-ref',
@@ -187,7 +201,8 @@ describe('compact Session runtime on created cards', () => {
         />
       </>,
     );
-    await waitFor(() => expect(source.list).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(source.list).toHaveBeenCalledTimes(2);
     const parent = screen.getByLabelText('Sessione · Attività');
     const planned = screen.getByLabelText('Sessione · Piano');
     expect(parent.querySelector('button[aria-label="Avvia"]')).toBeTruthy();
@@ -247,6 +262,127 @@ describe('compact Session runtime on created cards', () => {
     expect(screen.queryByRole('button', { name: 'Termina' })).toBeNull();
   });
 
+  it('shows an acknowledged Start before list readback and keeps a newer Pause when that list arrives late', async () => {
+    const running = {
+      sessionRef: 'new-attempt',
+      replayed: false,
+      subjectNativeRef: 'activity-ref',
+      timingMaterialStateRef: 'running-token',
+      plannedScheduleRef: null,
+      open: true,
+      paused: false,
+    };
+    let acceptStart!: (row: typeof running) => void;
+    const receipt = new Promise<typeof running>((resolve) => {
+      acceptStart = resolve;
+    });
+    let finishRead!: (rows: (typeof running)[]) => void;
+    const slowList = new Promise<(typeof running)[]>((resolve) => {
+      finishRead = resolve;
+    });
+    source.start.mockReturnValueOnce(receipt);
+    source.pause.mockResolvedValueOnce({});
+    source.list
+      .mockResolvedValueOnce([])
+      .mockReturnValueOnce(slowList)
+      .mockResolvedValueOnce([
+        { ...running, paused: true, timingMaterialStateRef: 'paused-token' },
+      ]);
+    render(
+      <SessionSubjectControls
+        kind="activity"
+        subjectRef="activity-ref"
+        label="Focus"
+        variant="card"
+        compactRuntime
+        visibleSessionRefs={[]}
+      />,
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Avvia' }));
+    expect(screen.queryByRole('button', { name: 'Pausa' })).toBeNull();
+    await act(async () => {
+      acceptStart(running);
+      await receipt;
+    });
+    expect(source.list).toHaveBeenCalledTimes(2);
+    const pause = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Pausa',
+    });
+    expect(pause.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(pause);
+      await Promise.resolve();
+    });
+    expect(source.pause.mock.calls[0]?.slice(0, 2)).toEqual([
+      'new-attempt',
+      'running-token',
+    ]);
+    expect(source.list).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      finishRead([running]);
+      await slowList;
+    });
+    expect(screen.getByRole('button', { name: 'Riprendi' })).toBeTruthy();
+    expect(source.start).toHaveBeenCalledTimes(1);
+    expect(source.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Start disabled after a replay until the current attempt is known', async () => {
+    const row = {
+      sessionRef: 'prior-attempt',
+      subjectNativeRef: 'activity-ref',
+      timingMaterialStateRef: 'prior-token',
+      open: true,
+      paused: false,
+      replayed: true,
+    };
+    let finish!: (rows: (typeof row)[]) => void;
+    const readback = new Promise<(typeof row)[]>((resolve) => {
+      finish = resolve;
+    });
+    source.list.mockResolvedValueOnce([]).mockReturnValueOnce(readback);
+    source.start.mockResolvedValueOnce(row);
+    render(
+      <SessionSubjectControls
+        kind="activity"
+        subjectRef="activity-ref"
+        label="Focus"
+        variant="card"
+        compactRuntime
+      />,
+    );
+    await act(async () => {});
+    const start = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Avvia',
+    });
+    expect(start.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(start);
+      await Promise.resolve();
+    });
+    expect(source.list).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Pausa' })).toBeNull();
+    expect(start.disabled).toBe(true);
+    fireEvent.click(start);
+    expect(source.start).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish([
+        {
+          ...row,
+          replayed: false,
+          paused: true,
+          timingMaterialStateRef: 'current-token',
+        },
+      ]);
+      await readback;
+    });
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Riprendi' })
+        .disabled,
+    ).toBe(false);
+  });
+
   it('recovers a failed read after accepted Pause without submitting that command again', async () => {
     const running = {
       sessionRef: 'session-ref',
@@ -255,8 +391,12 @@ describe('compact Session runtime on created cards', () => {
       open: true,
       paused: false,
     };
+    let acceptInitial!: (rows: (typeof running)[]) => void;
+    const initial = new Promise<(typeof running)[]>((resolve) => {
+      acceptInitial = resolve;
+    });
     source.list
-      .mockResolvedValueOnce([running])
+      .mockReturnValueOnce(initial)
       .mockRejectedValueOnce(new Error('readback unavailable'))
       .mockResolvedValueOnce([
         { ...running, paused: true, timingMaterialStateRef: 'v2' },
@@ -270,10 +410,24 @@ describe('compact Session runtime on created cards', () => {
         variant="card"
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Pausa' }));
+    // Pause exists even before the initial list can authorize it.
+    const pause = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Pausa',
+    });
+    expect(pause.disabled).toBe(true);
+    await act(async () => {
+      acceptInitial([running]);
+      await initial;
+    });
+    expect(pause.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(pause);
+      await Promise.resolve();
+    });
     expect(
-      await screen.findByRole('button', { name: 'Riprendi' }),
-    ).toBeTruthy();
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Riprendi' })
+        .disabled,
+    ).toBe(false);
     expect(source.pause).toHaveBeenCalledTimes(1);
     expect(source.list).toHaveBeenCalledTimes(3);
     expect(screen.queryByText(/rifiutata/)).toBeNull();
@@ -315,9 +469,10 @@ describe('compact Session runtime on created cards', () => {
       />,
     );
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Pausa' })).toBeTruthy(),
-    );
+    await act(async () => {});
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Pausa' }).disabled,
+    ).toBe(false);
     expect(screen.getByRole('button', { name: 'Termina' })).toBeTruthy();
     expect(screen.queryByLabelText('Durata sessione')).toBeNull();
     expect(
@@ -338,7 +493,8 @@ describe('compact Session runtime on created cards', () => {
       />,
     );
 
-    const start = await screen.findByRole('button', { name: 'Avvia' });
+    await act(async () => {});
+    const start = screen.getByRole('button', { name: 'Avvia' });
     expect(start.hasAttribute('disabled')).toBe(true);
     expect(start.tabIndex).toBe(-1);
   });
@@ -361,7 +517,8 @@ describe('compact Session runtime on created cards', () => {
         variant="card"
       />,
     );
-    await waitFor(() => expect(source.list).toHaveBeenCalledOnce());
+    await act(async () => {});
+    expect(source.list).toHaveBeenCalledOnce();
     expect(screen.queryByText('Sessione conclusa')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Avvia' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Termina' })).toBeNull();
