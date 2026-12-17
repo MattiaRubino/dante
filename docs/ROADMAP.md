@@ -6,14 +6,19 @@
 `feature/timeline-temporal-operational` before expanding its product scope.
 **2026-12-17. B15.3 and B15.4 closed in bounded scope.
 [B15.5](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-remains open after block 8. The first eight blocks cover 226 of 561 Timeline
+remains open after block 9. The first nine blocks cover 258 of 561 Timeline
 browser executions. Three cover the renewal UI with controlled responses.
 The [Session recording editor](workstreams/timeline-temporal-operational-map.md#b155-session-recording-editor)
 passed 60/60. [Objective recording](workstreams/timeline-temporal-operational-map.md#b155-objective-recording)
 passed 60/60 after fixing successive edits against an old result revision.
-User lifecycle and stateful runtime are next.
+[User lifecycle and stateful runtime](workstreams/timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
+passed 32/32. The first 20 Chromium cases of block 10 also passed,
+bringing ordinary coverage to 278/561. Finish V2-P1-A on Firefox and
+WebKit and measure all three engines.
 The owner deferred optional performance improvements until the final review.
-The desktop Firefox scrolling check is still deferred. Run local browser tests one block at a time. Investigate and
+The desktop Firefox scrolling check is still deferred. Review one block
+at a time. A separate local stack may start the next ordinary pass
+when resources permit. Keep timing runs isolated. Investigate and
 correct confirmed problems in each block before moving on. Grafana deferred.
 The [sixth performance pass](workstreams/timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
 covers Activity Edit, shared card reads and 33 mounted cards before B15.5.

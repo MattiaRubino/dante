@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 8, 2026-12-17
+## Resume here — B15.5 after block 9, 2026-12-17
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -8,7 +8,7 @@ changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
 Update the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-after every block. The first eight cover 226 of 561 authenticated executions
+after every block. The first nine cover 258 of 561 authenticated executions
 introduced on the Timeline branch. [Block 6](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 includes three renewal UI checks with controlled responses. Do not use
 them as evidence of server-side renewal. Keep fixture suites and diagnostic
@@ -25,10 +25,22 @@ passed 60/60 on accounts 471–530. After a successful manual result write,
 keep that row locked until the refreshed revision replaces it. Preserve
 sibling input and allow another attempt when the server refuses a write.
 
-Next is block 9, `temporal-user-lifecycle.spec.ts` and
-`temporal-stateful-runtime.spec.ts` (32 executions). Exclude V2-RT-02
-only on Chromium because block 1 already covers it. Resolve confirmed
-defects in each block.
+[Block 9](timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
+passed 32/32. Keep accounts 617–622 for the daily series smoke cases.
+Require the original card to disappear and the copy to remain on a ready
+Timeline before reloading after one-off deletion. Await the atomic
+Activity edit and the refreshed cards on recurring Event deletion.
+On whole Event series removal skip the removed Event's readers for the
+acceptance notification only. Keep the independent 404 assertion.
+
+Block 10 is in progress. The ordinary Chromium project passed 20/20 on
+the initial block 9 build. Continue `temporal-stateful-personas.spec.ts`
+with `--grep V2-P1-A` on Firefox and WebKit (40 cases). Measure all
+three engines separately. The ledger includes the early 20 once, for
+278/561 ordinary executions. Repeat affected cases if shared code changes.
+A separate local stack may pre-run part of the next ordinary block if
+resources allow. Keep performance samples isolated. Resolve confirmed
+defects before closing each block.
 Collect optional optimizations for the final review at the owner's request.
 
 [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)

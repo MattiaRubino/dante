@@ -40,7 +40,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 566-586: all-day and renewal scenarios, seven accounts per browser.
 # 587-595: runtime foundation, three accounts per browser.
 # 596-616: original Session editor and review journeys, seven per browser.
-_E2E_ACCOUNT_COUNT = 616
+# 617-622: daily series smoke, separate from the frequency matrix in each browser.
+_E2E_ACCOUNT_COUNT = 622
 
 
 def _load_core() -> ModuleType:

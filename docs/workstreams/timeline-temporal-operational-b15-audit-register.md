@@ -23,8 +23,14 @@ after confirmed instance and series deletion.
 [Objective recording](timeline-temporal-operational-map.md#b155-objective-recording)
 prevents a second action against a stale result after an accepted write.
 All three browsers passed the delayed-read probe and the full block.
+[User lifecycle and stateful runtime](timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
+passed 32/32 after separating the daily series accounts and waiting for
+the surviving copy before an independent reload after deletion.
+An accepted Event series deletion no longer refreshes the removed
+Event's readers. A single occurrence deletion still refreshes the Event.
 The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-records 226/561 authenticated executions through block 8. Resolve confirmed
+records 258 through block 9 and 20 early Chromium executions of block 10,
+278/561 in total. Resolve confirmed
 defects in each block and review optional performance improvements at the end.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.

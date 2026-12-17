@@ -13,7 +13,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ActivityDuplicateSeed } from '../../../temporal-create/application/activity-duplicate-seed';
 import type { DraftVaultSnapshot } from '../../../temporal-create/application/remote-draft-vault';
-import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
+import {
+  invalidateDeletedTemporalSubject,
+  invalidateTemporalTimelineRead,
+} from '../../../temporal/timeline-invalidation';
 import { EventInspectorActions } from './event-inspector-actions';
 import { withTemporalOccurrenceInventoryFence } from '../../../temporal/temporal-occurrence-inventory-fence';
 import { RecurringSeriesEditor } from './recurring-series-editor';
@@ -487,6 +490,20 @@ describe('Event Inspector actions', () => {
     render(<CardDetailsProbe />);
     expect(await screen.findByText('Scaletta 2')).toBeTruthy();
     expect(loadEvent).toHaveBeenCalledWith(eventRef, expect.any(AbortSignal));
+    // While React still displays the old window, a deleted series must
+    // not refresh its occurrences or fall back to a removed source.
+    loadOccurrenceEvent.mockClear();
+    loadEvent.mockClear();
+    listObjectives.mockClear();
+    act(() => invalidateDeletedTemporalSubject('event', eventRef));
+    expect(loadOccurrenceEvent).not.toHaveBeenCalled();
+    expect(listObjectives).not.toHaveBeenCalled();
+    expect(loadEvent).not.toHaveBeenCalled();
+    // The filter applies only to that notification, never to future reads.
+    act(() => invalidateTemporalTimelineRead());
+    await waitFor(() => expect(loadEvent).toHaveBeenCalledOnce());
+    expect(loadOccurrenceEvent).toHaveBeenCalledOnce();
+    expect(listObjectives).toHaveBeenCalledOnce();
   });
 
   it('refreshes Event agenda and objectives together after an accepted edit', async () => {

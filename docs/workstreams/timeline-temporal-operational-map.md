@@ -21,21 +21,144 @@ candidate. Full qualification on one revision remains open.
 | 6 | [All-day, Home and runtime](#b155-all-day-home-and-runtime) | 48 / 48 | PASS, includes 3 renewal UI probes |
 | 7 | [Session recording editor](#b155-session-recording-editor) | 60 / 60 | PASS |
 | 8 | [Objective recording](#b155-objective-recording) | 60 / 60 | PASS |
-| 9 | User lifecycle and stateful runtime excluding V2-RT-02 Chromium | 0 / 32 | NOT_RUN |
-| 10 | Stateful personas V2-P1-A | 0 / 60 | NOT_RUN |
+| 9 | [User lifecycle and stateful runtime](#b155-user-lifecycle-and-stateful-runtime) excluding V2-RT-02 Chromium | 32 / 32 | PASS |
+| 10 | [Stateful personas V2-P1-A](#b155-early-block-10-chromium) | 20 / 60 | PASS Chromium only, Firefox and WebKit NOT_RUN |
 | 11 | Stateful personas V2-P1-E | 0 / 60 | NOT_RUN |
 | 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **226 / 561** | **335 remaining** |
+| **Total** | **Three engines** | **278 / 561** | **283 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Next select `temporal-user-lifecycle.spec.ts` and
-`temporal-stateful-runtime.spec.ts` for block 9, excluding V2-RT-02
-on Chromium only (already covered in block 1).
+Next select `temporal-stateful-personas.spec.ts --grep V2-P1-A` for
+Firefox and WebKit. Include Chromium in the separate timing replay.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 User lifecycle and stateful runtime
+
+**2026-12-17. Local block 9 on `feature/timeline-temporal-operational`,
+base `657e19d6c19bbbc690e8881cdbc8fbb0bee407e2` plus the test and account
+changes below.** In `apps/web` run
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-user-lifecycle.spec.ts temporal-stateful-runtime.spec.ts`
+with one project per stack. Add `--grep-invert V2-RT-02` on Chromium
+only because block 1 already covers that execution. Each stack uses
+a separate HTTPS port and disposable PostgreSQL 18.6, one Playwright
+worker and the same prebuilt frontend. No hosted CI.
+
+| Selection | Executions | Checks |
+| --- | ---: | --- |
+| [Runtime guards](../../apps/web/e2e/auth/temporal-stateful-runtime.spec.ts) | 5 | Confirmed Event Objective through Edit, live Activity Session, replan refusal, Timeline timezone change, pause and end |
+| [Daily series and frequency matrix](../../apps/web/e2e/auth/temporal-user-lifecycle.spec.ts) | 12 | Activity and Event creation, policies, next occurrence and reload |
+| One-off Activity and Event | 6 | Edit, duplicate, cancel deletion, delete, preserve the copy and independently read back |
+| Conversion and recurring edits | 9 | First identity, local exceptions, following edits, Area changes and deletion scopes |
+
+### Block 9 findings and corrections
+
+- The initial ordinary run passed 32/32 but the two daily smoke tests
+  shared slots 3 and 4 with the frequency matrix. A new check for
+  pre-existing timed cards on the planned date failed on Chromium
+  with one Activity left over. The [journey helper](../../apps/web/e2e/auth/temporal-user-journey-support.ts)
+  and [local seeder](../../tooling/run-access-auth-stack.py) now reserve
+  617–622 for the six daily journeys. Slots 81–101 and runtime accounts
+  402–407 remain unchanged.
+- The next ordinary run passed 31/32. Firefox interrupted the test's
+  navigation after Event deletion. Two Home document requests were
+  203 ms apart. The [Event action](../../apps/web/src/features/home/ui/timeline/event-inspector-actions.tsx)
+  reloads when no deletion callback is supplied. Closing the dialogs
+  alone does not establish a ready Timeline. Both one-off tests now
+  check that the original is gone, the Timeline is ready and the copy
+  remains before navigating again for the independent readback.
+- All 32 ordinary executions then passed. A separate Chromium replay
+  found an immediate navigation after saving one recurring Activity
+  instance. No atomic PUT was observed before navigation and the
+  revised title was missing. The journey now requires the PUT to
+  return 200 and the Inspector to close before reloading. The checks
+  for the changed day and the untouched following dates remain in place.
+- A WebKit diagnostic also showed a date change interrupted by an
+  Event series deletion reload. The same journey now checks the
+  affected card disappears and Home is ready before changing dates
+  after either single occurrence or whole-series deletion.
+- The Firefox replay observed four 404s from the page reading the
+  removed Event after the series DELETE returned 200. The
+  [client regression](../../apps/web/src/features/temporal/remote-temporal-hard-deletion.test.ts)
+  reproduced both reader notifications before the fix. The
+  [client](../../apps/web/src/features/temporal/remote-temporal-hard-deletion.ts)
+  now excludes the selected Event from that notification for a
+  confirmed whole-series deletion as it already does for one-off
+  removal. The Inspector sends the Event reference for a series and
+  an Occurrence reference for a single instance. Removing one
+  Occurrence still refreshes the shared Event. Later notifications,
+  peers, global panels, deletion scope, UI and persistence are unchanged.
+  The page guard starts at DELETE acceptance. A separate API read
+  must still return 404. All 63 client and Event Inspector tests passed.
+
+  The first client fix passed its unit test but Firefox still sent
+  four requests. The [occurrence cards](../../apps/web/src/features/home/ui/timeline/timeline-card-details.ts)
+  subscribed without the source Event key and could fall back to its
+  deleted agenda. The [card regression](../../apps/web/src/features/home/ui/timeline/event-inspector-actions.test.tsx)
+  failed before the key was supplied. The fallback stays available
+  for temporary errors and the next refresh still reaches the card.
+  Both test files then passed in full (63 tests).
+
+### Block 9 local measurements
+
+The final ordinary run passed 32/32 with no retries or skips. The full
+instrumented replay ran one engine at a time. After the Event refresh
+fix the affected recurring Event journey ran again on all three engines,
+3/3 with no page reads of the removed Event. Those samples replace the
+earlier three in the measurements. The replay adds 650 ms before context
+close, with no delay between actions. No speedup is inferred.
+
+| Engine | Ordinary (s) | Home | Create open | Add to close | Card to Inspector | Direct Edit | Command TTFB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 121.2 | 190 / 313 | 14 / 25 | 103 / 223 | 20 / 25 | 74 / 111 | 48 / 350 |
+| Firefox | 169.7 | 277 / 344 | 25 / 72 | 105 / 201 | 25 / 63 | 93 / 159 | 41 / 293 |
+| WebKit | 165.4 | 308 / 581 | 32 / 108 | 99 / 277 | 31 / 52 | 80 / 170 | 52 / 381 |
+
+Times are median / nearest-rank p95 in ms. Home ends at the first
+ready frame. Other UI samples observe clicks to visible state changes,
+including disappearance of the composer on Add. Direct Edit excludes
+the recurrence scope choice and has only 8–10 samples per browser.
+TTFB covers successful non-checkpoint Temporal commands with a measured
+first byte. Keep the 594 ms local Event edit on Chromium, 626 ms
+Activity deletion on WebKit, repeated reads and isolated long card
+samples in the live Session case for final review.
+
+All 834 observed browser Temporal writes used HTTPS and a CSRF header.
+All 203 user commands received responses. Of 631 automatic checkpoints,
+174 lacked an observed reply. The only Temporal HTTP errors in the
+final sample were unavailable Schedule reminder reads. No off-origin
+HTTP requests or 5xx responses were observed. WebKit logged 169 fetch
+errors within 30 ms of navigation, document commit or closure. A separate
+probe of the two daily journeys and one-off Activity with 650 ms before
+leaving Home saw none. This probe overlapped ordinary work and supplies
+no timing comparison. The observations cover the exercised paths only.
+
+Build, architecture, targeted formatting, lint, web typecheck, registry
+and filename checks passed. Docker container and volume inventories
+matched their starting lists. Per-case report in `temp/b155-lifecycle-657e19d6c/REPORT.md`.
+Full qualification on one revision remains open.
+
+## B15.5 Early block 10 Chromium
+
+The owner allowed overlapping ordinary checks on 2026-12-17. The initial
+block 9 run and [V2-P1-A](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+used four separate stacks on WSL with 20 logical CPUs and about 14 GiB
+of memory initially available. Samples under load showed roughly 7–8 GiB
+available and no swap use. Keep the extra stack out of timing runs.
+
+The fourth stack ran `pnpm exec playwright test --config playwright.auth.config.ts temporal-stateful-personas.spec.ts --grep V2-P1-A --project=chromium`
+from `apps/web`. It completed A01–A20 in 425.2 s, 20/20 without retries
+or skips. It used the initial build and already seeded accounts at
+`657e19d6c19bbbc690e8881cdbc8fbb0bee407e2`. Block 9 changed other account
+slots, lifecycle assertions and Event series invalidation. The
+Activity-only P1-A journeys do not delete Event series. Count this
+ordinary pass once. Firefox,
+WebKit and the isolated three-browser replay remain open. No speedup is
+inferred from overlapping elapsed times. Local result in
+`temp/b155-lifecycle-657e19d6c/early10/chromium.json`.
 
 ## B15.5 Objective recording
 

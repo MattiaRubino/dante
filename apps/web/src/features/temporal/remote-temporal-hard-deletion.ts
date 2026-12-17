@@ -145,7 +145,12 @@ export function createRemoteTemporalHardDeletion(
             'Conferma eliminazione non coerente con la selezione.',
           );
         }
-        if (preview.scope === 'event_once') {
+        // The Inspector targets the Event for a whole series. Removing
+        // just one occurrence must still refresh the shared Event.
+        if (
+          preview.scope === 'event_once' ||
+          preview.scope === 'event_series'
+        ) {
           invalidateDeletedTemporalSubject('event', preview.requestedRef);
         } else if (preview.scope === 'activity_series') {
           invalidateDeletedActivitySeries();

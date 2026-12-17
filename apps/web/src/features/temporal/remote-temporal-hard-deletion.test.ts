@@ -80,7 +80,7 @@ describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
   it.each([
     ['event_once', 'event', 0],
     ['event_instance', 'event', 2],
-    ['event_series', 'event', 2],
+    ['event_series', 'event', 0],
     ['activity_instance', 'activity', 0],
     ['activity_series', 'activity', 0],
   ] as const)(

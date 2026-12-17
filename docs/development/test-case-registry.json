@@ -3086,10 +3086,10 @@
       "suite": "web-browser-real-stack",
       "contract_id": "T05",
       "candidate_behavior": "authenticated Activity/Event user lifecycle matrix",
-      "purpose": "Exercise seven real user journeys and 12 recurring Create configurations across Edit, conversion, duplication, scoped deletion and canonical reload.",
+      "purpose": "Exercise nine real user journeys with separate daily series smoke accounts and 12 recurring Create configurations across Edit, conversion, duplication, scoped deletion and canonical reload.",
       "invariant": "Real authenticated UI/HTTP/PostgreSQL, stable one-off and first-recurring identity across day checkpoints, local edit isolation and no resurrection after scoped delete, alongside independent duplicate persistence.",
       "status": "QUALIFIED",
-      "audit_note": "Two owner Chromium runs on 122c6a42 and cea61d37 were RED: the latter includes multi-day Timeline viewport expectations, interval selector semantics and conversion timeout. Tests now check data-planned-date, reuse portal confirmation and allow only scoped parallel mode with --workers=2. New SHA NOT RUN."
+      "audit_note": "Two owner Chromium runs on 122c6a42 and cea61d37 were RED: the latter includes multi-day Timeline viewport expectations, interval selector semantics and conversion timeout. Tests now check data-planned-date, reuse portal confirmation and allow only scoped parallel mode with --workers=2. B15.5 block 9: both frequency journeys check the initial day for leftover timed cards. Chromium reproduced a previous daily series on shared slot 3. Daily smoke accounts now use 617-622. After one-off deletion, require the refreshed Timeline, absent original and surviving copy before the independent reload. The local Activity edit must finish its atomic PUT and close before navigation. After recurring Event deletion require the affected card to disappear and Home to be ready before changing dates. Guard against page reads of the deleted Event after series acceptance and verify its absence independently."
     },
     {
       "path": "apps/web/e2e/home-structure.spec.ts",
@@ -3529,7 +3529,7 @@
       "purpose": "Check independent Event drafts, copying Objective definitions, pending corrections and deletions, discard and Save. Start the known Occurrence lookup while the Event recurrence read is pending. Reject an unrelated source before presenting the scope choice. Verify card cleanup aborts the selected Occurrence Objective read.",
       "invariant": "Unchanged Event Edit has no mutation. Copies have no independent recorded observations or automatic review. Only the atomic Save can change the stored value. A false result remains distinct from deletion. Discard sends neither an immediate deletion nor an atomic edit. Correction submits the expected evaluation revision on Save.",
       "status": "UNREVIEWED",
-      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Objective unit regression expansion NOT_RUN."
+      "audit_note": "2026-11-09 source audit: compact + Obiettivo button, registrered rows immutable, true unrecorded undo case, independent deleted-result and incomplete draft coverage; fresh runtime result pending. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision. 2026-12-14 Inspector and staged Objective recording regressions NOT_RUN. 2026-12-14 Objective unit regression expansion NOT_RUN. B15.5 block 9: an occurrence card skips the removed Event on series deletion, including inherited agenda fallback, and accepts a later refresh."
     },
     {
       "path": "apps/web/src/features/home/ui/timeline/event-schedule-editor.test.ts",
@@ -4627,7 +4627,7 @@
       "purpose": "Exercise concurrent Timeline checkpoint and confirmed recurring hard deletion, including a preview held across human confirmation and rejected DELETE cleanup.",
       "invariant": "Deletion and checkpoint do not overtake one another; HTTP 409 is propagated and releases queued checkpoint work without a false acceptance.",
       "status": "QUALIFIED",
-      "audit_note": "One-off Event and single Activity instance removal skip only the deleted identity. Whole-series Activity removal refreshes global readers first, then Activity readers still present in the new window. Later notifications and recurring Event refreshes remain active. Real PostgreSQL acceptance remains separate."
+      "audit_note": "One-off Event, whole Event series and single Activity instance removal skip the deleted identity for the acceptance notification. Removing one Event occurrence still refreshes the shared Event. Whole-series Activity removal refreshes global readers first, then Activity readers still present in the new window. Later notifications remain active. Real PostgreSQL acceptance remains separate."
     },
     {
       "path": "apps/web/src/features/temporal/temporal-occurrence-inventory-fence.test.ts",

@@ -57,7 +57,7 @@ async function boundedJsonResponse(
 }
 
 test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
-  // Seven independent seeded users: allow this suite (and only this suite)
+  // Nine independent seeded users: allow this suite (and only this suite)
   // to run concurrently when Playwright is invoked with --workers=2.
   test.describe.configure({ mode: 'parallel', timeout: 300_000 });
 
@@ -79,11 +79,9 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
         ' creates a daily series from UI and reloads next occurrence',
       async ({ browser }, testInfo) => {
         test.setTimeout(120_000);
-        const user = await signedInPage(
-          browser,
-          testInfo,
-          kind === 'activity' ? 3 : 4,
-        );
+        const user = await signedInPage(browser, testInfo, {
+          dailySeries: kind,
+        });
         const { page } = user;
         const apiResponses: Array<{
           method: string;
@@ -284,7 +282,11 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
     return duplicated;
   }
 
-  async function deleteOneOff(page: Page, item: CreatedItem): Promise<void> {
+  async function deleteOneOff(
+    page: Page,
+    item: CreatedItem,
+    copy: CreatedItem,
+  ): Promise<void> {
     const inspector = await openInspector(page, item);
     await inspector
       .getByRole('button', {
@@ -336,9 +338,19 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
     // response body unavailable in Playwright even after a successful 200.
     // Assert status here and verify persistence through the fresh read below.
     expect(accepted.status(), `${item.kind} destructive command`).toBe(200);
-    // Finish the UI's onDeleted transition before a new page navigation.
+    // Event deletion reloads Home. The dialogs can disappear before the
+    // new document mounts, so wait for the surviving card before navigating.
     await expect(deletion).toHaveCount(0);
     await expect(inspector).toHaveCount(0);
+    await expect(
+      page.locator(`[data-timeline-event="${item.scheduleRef}"]`),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-temporal-read-state="ready"]'),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.locator(`[data-timeline-event="${copy.scheduleRef}"]`),
+    ).toHaveCount(1);
   }
 
   for (const [slot, kind] of [
@@ -395,7 +407,7 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
           );
           await openHome(page, day);
           await assertPersistedTitle(page, duplicate, copiedTitle);
-          await deleteOneOff(page, edited);
+          await deleteOneOff(page, edited, duplicate);
 
           await openHome(page, day);
           await expect(
@@ -506,7 +518,7 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
             expect(planned(richBefore)).toContain(sessionName);
             expect(planned(richAfter)).toEqual(planned(richBefore));
           }
-          await deleteOneOff(page, richEdited);
+          await deleteOneOff(page, richEdited, richCopy);
           await openHome(page, day);
           await expect(
             page.locator('[data-timeline-event="' + rich.scheduleRef + '"]'),
@@ -566,6 +578,10 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
           const { page } = user;
           const day = scenarioDate();
           await openHome(page, day);
+          await expect(
+            page.locator(`[data-timeline-event][data-planned-date="${day}"]`),
+            'The frequency matrix must start without another journey’s series',
+          ).toHaveCount(0);
           const created: CreatedItem[] = [];
           let dailyLifeArea: string | null = null;
           for (const [index, variant] of variants.entries()) {
@@ -1043,7 +1059,18 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
       await expect(local).toBeVisible();
       const changedTitle = title + ' locale';
       await local.fill(changedTitle);
-      await inspector.getByRole('button', { name: 'Salva modifiche' }).click();
+      // Reloading on the click alone can cancel the edit before it is sent.
+      const [localEdit] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            response.url().includes('/api/v1/temporal/activities/') &&
+            response.url().endsWith('/atomic-edit'),
+        ),
+        inspector.getByRole('button', { name: 'Salva modifiche' }).click(),
+      ]);
+      expect(localEdit.status(), 'Activity instance edit').toBe(200);
+      await expect(inspector).toHaveCount(0);
 
       await openHome(page, day);
       await expect(onDay(page, day, changedTitle)).toHaveCount(1);
@@ -1511,6 +1538,11 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
       expect((await instanceDelete).status()).toBe(200);
       await expect(deletion).toHaveCount(0);
       await expect(inspector).toHaveCount(0);
+      // Let the Event deletion reload finish before driving another date.
+      await expect(current).toHaveCount(0);
+      await expect(
+        page.locator('[data-temporal-read-state="ready"]'),
+      ).toBeVisible({ timeout: 15_000 });
       await openHome(page, dateAfter(day, 1));
       await expect(onDay(page, dateAfter(day, 1), seriesTitle)).toHaveCount(0);
       await openHome(page, dateAfter(day, 2));
@@ -1527,19 +1559,47 @@ test.describe('Timeline — real user Activity/Event lifecycle matrix', () => {
         .click();
       inspector = page.locator('.timeline-event-modal[role="dialog"]');
       await inspector.getByRole('button', { name: 'Elimina Event' }).click();
-      const seriesDelete = page.waitForResponse(
-        (response) =>
-          response.url().includes('/api/v1/temporal/hard-deletion/') &&
-          response.request().method() === 'DELETE',
-      );
+      // The series command targets the native Event. Watch the page from
+      // acceptance, separately from the independent API absence check.
+      const staleReads: string[] = [];
+      const seriesDelete = page
+        .waitForResponse(
+          (response) =>
+            response.url().includes('/api/v1/temporal/hard-deletion/') &&
+            response.request().method() === 'DELETE',
+        )
+        .then((response) => {
+          const eventPath = new URL(response.url()).pathname.replace(
+            '/hard-deletion/',
+            '/events/',
+          );
+          page.on('request', (request) => {
+            if (
+              request.method() === 'GET' &&
+              new URL(request.url()).pathname === eventPath
+            )
+              staleReads.push(eventPath);
+          });
+          return { response, eventPath };
+        });
       await deletion.getByRole('button', { name: 'Tutta la serie' }).click();
-      expect((await seriesDelete).status()).toBe(200);
+      const { response, eventPath } = await seriesDelete;
+      expect(response.status()).toBe(200);
       await expect(deletion).toHaveCount(0);
       await expect(inspector).toHaveCount(0);
+      await expect(future).toHaveCount(0);
+      await expect(
+        page.locator('[data-temporal-read-state="ready"]'),
+      ).toBeVisible({ timeout: 15_000 });
       await openHome(page, dateAfter(day, 3));
       await expect(
         page.locator('[data-timeline-event]').filter({ hasText: seriesTitle }),
       ).toHaveCount(0);
+      const absent = await page.request.get(eventPath, {
+        headers: { 'X-Dante-Time-Zone': 'Europe/Rome' },
+      });
+      expect(absent.status()).toBe(404);
+      expect(staleReads, 'page reads after Event series deletion').toEqual([]);
     } finally {
       await user.close();
     }

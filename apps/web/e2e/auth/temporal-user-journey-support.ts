@@ -15,11 +15,19 @@ import {
  * Each scenario uses a dedicated seeded account; mutations are never shared.
  */
 const ACCOUNT_BASE: Readonly<
-  Record<string, { lifecycle: number; create: number; recording: number }>
+  Record<
+    string,
+    {
+      lifecycle: number;
+      create: number;
+      recording: number;
+      dailySeries: number;
+    }
+  >
 > = {
-  chromium: { lifecycle: 80, create: 553, recording: 595 },
-  firefox: { lifecycle: 87, create: 557, recording: 602 },
-  webkit: { lifecycle: 94, create: 561, recording: 609 },
+  chromium: { lifecycle: 80, create: 553, recording: 595, dailySeries: 616 },
+  firefox: { lifecycle: 87, create: 557, recording: 602, dailySeries: 618 },
+  webkit: { lifecycle: 94, create: 561, recording: 609, dailySeries: 620 },
 };
 const CREATE_SLOTS = {
   'area-single': 1,
@@ -29,7 +37,10 @@ const CREATE_SLOTS = {
 } as const;
 type BrowserSlot = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 type JourneySlot =
-  BrowserSlot | keyof typeof CREATE_SLOTS | { recording: BrowserSlot };
+  | BrowserSlot
+  | keyof typeof CREATE_SLOTS
+  | { recording: BrowserSlot }
+  | { dailySeries: Subject };
 const PASSWORD = 'correct horse battery staple';
 const REQUEST_TIMEOUT = 25_000;
 
@@ -74,6 +85,8 @@ export function scenarioEmail(info: TestInfo, slot: JourneySlot): string {
   let account: number;
   if (typeof slot === 'number') account = base.lifecycle + slot;
   else if (typeof slot === 'string') account = base.create + CREATE_SLOTS[slot];
+  else if ('dailySeries' in slot)
+    account = base.dailySeries + (slot.dailySeries === 'activity' ? 1 : 2);
   else account = base.recording + slot.recording;
   return 'synthetic.user+e2e-' + String(account) + '@example.com';
 }

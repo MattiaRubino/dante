@@ -44,7 +44,7 @@ export function useTimelineCardDetails(
         () => setRevision((n) => n + 1),
         kind === 'scheduled-activity'
           ? `activity:${subjectRef}`
-          : kind === 'scheduled-event'
+          : subjectRef
             ? `event:${subjectRef}`
             : undefined,
       ),
