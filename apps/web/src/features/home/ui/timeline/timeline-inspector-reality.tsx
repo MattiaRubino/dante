@@ -11,9 +11,11 @@ import { useTimelineSnapshot } from '../../../temporal/use-timeline-snapshot';
 export function TimelineInspectorReality({
   kind,
   subjectRef,
+  eventRef,
 }: Readonly<{
   kind: RealitySubjectKind;
   subjectRef: string;
+  eventRef?: string | undefined;
 }>) {
   const load = useCallback(
     () =>
@@ -23,7 +25,13 @@ export function TimelineInspectorReality({
       ),
     [kind, subjectRef],
   );
-  const snapshot = useTimelineSnapshot(`${kind}:${subjectRef}`, load);
+  const parentKey =
+    kind === 'occurrence' && eventRef ? `event:${eventRef}` : undefined;
+  const snapshot = useTimelineSnapshot(
+    `${kind}:${subjectRef}`,
+    load,
+    parentKey,
+  );
   const failed = snapshot?.failed ?? false;
   const mode = failed ? null : snapshot?.value;
 
@@ -48,6 +56,7 @@ export function TimelineInspectorReality({
       <ObjectiveControls
         kind={kind}
         subjectRef={subjectRef}
+        parentKey={parentKey}
         validateOnConfirm
       />
     </>

@@ -42,6 +42,7 @@ const loadProfile = vi.fn();
 const reviseProfile = vi.fn();
 const reviseAtomic = vi.fn();
 const listObjectives = vi.fn().mockResolvedValue([]);
+const getRealityMode = vi.fn().mockResolvedValue('manual');
 const getRealityPolicy = vi
   .fn()
   .mockResolvedValue({ mode: 'manual', stateRef: null });
@@ -171,6 +172,8 @@ vi.mock(
       ...actual,
       createRemoteRealityObjectiveDataSource: () => ({
         listObjectives,
+        listObjectiveInputDrafts: vi.fn().mockResolvedValue([]),
+        getRealityMode,
         getDefinition,
         getRealityPolicy,
         correctResult,
@@ -496,6 +499,7 @@ describe('Event Inspector actions', () => {
     loadEvent.mockClear();
     listObjectives.mockClear();
     act(() => invalidateDeletedTemporalSubject('event', eventRef));
+    act(() => invalidateDeletedTemporalSubject('occurrence', occurrenceRef));
     expect(loadOccurrenceEvent).not.toHaveBeenCalled();
     expect(listObjectives).not.toHaveBeenCalled();
     expect(loadEvent).not.toHaveBeenCalled();
@@ -504,6 +508,56 @@ describe('Event Inspector actions', () => {
     await waitFor(() => expect(loadEvent).toHaveBeenCalledOnce());
     expect(loadOccurrenceEvent).toHaveBeenCalledOnce();
     expect(listObjectives).toHaveBeenCalledOnce();
+  });
+
+  it('skips occurrence Inspector reads only for its deleted Event series', async () => {
+    const occurrenceRef = '0199a555-5555-7555-8555-555555555555';
+    loadOccurrenceEvent.mockResolvedValue({
+      eventRef,
+      agendaParts: ['Apertura'],
+      lifeAreaRef: null,
+    });
+    render(
+      <EventDetailDialog
+        detail={{
+          title: 'Conferenza',
+          startMinute: 540,
+          endMinute: 630,
+          groupLabel: 'Lavoro',
+          ownerKind: 'event',
+          eventRef,
+          occurrenceRef,
+          realitySubject: { kind: 'occurrence', ref: occurrenceRef },
+        }}
+        opener={null}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByText('Apertura');
+    const readers = [
+      loadOccurrenceEvent,
+      listOccurrenceExpectedParticipation,
+      getRealityMode,
+      listObjectives,
+    ];
+    expect(getRealityMode).toHaveBeenCalledWith('occurrence', occurrenceRef);
+    expect(listObjectives).toHaveBeenCalledWith('occurrence', occurrenceRef);
+    for (const read of readers) {
+      expect(read).toHaveBeenCalledOnce();
+      read.mockClear();
+    }
+    act(() => invalidateDeletedTemporalSubject('event', eventRef));
+    act(() => invalidateDeletedTemporalSubject('occurrence', occurrenceRef));
+    expect(readers.map((read) => read.mock.calls.length)).toEqual([0, 0, 0, 0]);
+
+    act(() => invalidateDeletedTemporalSubject('event', convertedSourceRef));
+    for (const read of readers) expect(read).toHaveBeenCalledOnce();
+    act(() => invalidateDeletedTemporalSubject('occurrence', 'peer'));
+    for (const read of readers) expect(read).toHaveBeenCalledTimes(2);
+    act(() => invalidateTemporalTimelineRead());
+    await waitFor(() => {
+      for (const read of readers) expect(read).toHaveBeenCalledTimes(3);
+    });
   });
 
   it('refreshes Event agenda and objectives together after an accepted edit', async () => {

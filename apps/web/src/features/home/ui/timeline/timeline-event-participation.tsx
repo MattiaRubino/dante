@@ -41,8 +41,9 @@ export function TimelineEventParticipation({
     });
   }, [eventRef, occurrenceRef]);
   const snapshot = useTimelineSnapshot(
-    occurrenceRef ? `${eventRef}:${occurrenceRef}` : `event:${eventRef}`,
+    occurrenceRef ? `occurrence:${occurrenceRef}` : `event:${eventRef}`,
     load,
+    occurrenceRef ? `event:${eventRef}` : undefined,
   );
   const participants = snapshot?.value ?? [];
   const failed = snapshot?.failed ?? false;

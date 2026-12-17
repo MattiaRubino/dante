@@ -305,12 +305,38 @@ async function clickCard(card: Locator, title: string): Promise<void> {
   }
 }
 
-async function waitForRecurringControls(
-  inspector: Locator,
-  kind: PersonaCase['kind'],
-): Promise<void> {
-  // All recurring personas have Objectives. Planned Sessions on Activities
-  // and the objective list can move the toolbar after a pointer check.
+async function inspectCard(
+  page: Page,
+  day: string,
+  title: string,
+  kind?: PersonaCase['kind'],
+): Promise<Locator> {
+  const card = await assertCard(page, day, title);
+  if (kind) {
+    // Timed Activity cards grow as their counters arrive. Let the grid
+    // finish positioning the title before Playwright targets it.
+    if (
+      kind === 'activity' &&
+      (await card.getAttribute('data-timeline-event'))
+    ) {
+      await expect(
+        card.locator('[data-activity-planned-sessions]'),
+      ).toHaveCount(1);
+      await expect(
+        card.locator('[aria-label$=" obiettivi impostati"]'),
+      ).toHaveCount(1);
+    }
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toBeInViewport();
+  }
+  await clickCard(card, title);
+  const inspector = page.locator('.timeline-event-modal[role="dialog"]');
+  await expect(inspector).toBeVisible();
+  if (!kind) return inspector;
+
+  await expect(inspector.getByRole('heading', { name: title })).toBeVisible();
+  // Conversion and recurring personas have Objectives. Planned Sessions
+  // on Activities and the objective list can move the toolbar after a pointer check.
   if (kind === 'activity') {
     await expect(
       inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }),
@@ -319,19 +345,16 @@ async function waitForRecurringControls(
   await expect(
     inspector.getByRole('group', { name: 'Elenco obiettivi' }),
   ).toBeVisible();
+  return inspector;
 }
 
 async function openEdit(
   page: Page,
   day: string,
   title: string,
-  recurringKind?: PersonaCase['kind'],
+  kind?: PersonaCase['kind'],
 ): Promise<Locator> {
-  const card = await assertCard(page, day, title);
-  await clickCard(card, title);
-  const inspector = page.locator('.timeline-event-modal[role="dialog"]');
-  await expect(inspector).toBeVisible();
-  if (recurringKind) await waitForRecurringControls(inspector, recurringKind);
+  const inspector = await inspectCard(page, day, title, kind);
   await inspector
     .getByRole('button', { name: 'Modifica', exact: true })
     .click();
@@ -413,13 +436,13 @@ async function saveOneOffEditor(
   }
 }
 
-async function fillFirstOneOffField(
+async function fillFirstEditorField(
   editor: Locator,
-  item: CreatedItem,
+  kind: PersonaCase['kind'],
   name: string,
   value: string,
 ): Promise<void> {
-  if (item.kind === 'event') {
+  if (kind === 'event') {
     // The fields mount before the Inspector switches modes and restores
     // focus. A WebKit fill can otherwise lose focus mid-input.
     await expect(editor).toHaveClass(/timeline-event-modal--event-edit/);
@@ -429,7 +452,7 @@ async function fillFirstOneOffField(
   }
   const field = editor.getByRole('textbox', { name });
   await field.fill(value);
-  if (item.kind === 'event') await expect(field).toHaveValue(value);
+  if (kind === 'event') await expect(field).toHaveValue(value);
 }
 
 async function editOneOff(
@@ -466,9 +489,9 @@ async function editOneOff(
     truth.description === null
       ? newTitle + ' descrizione aggiunta'
       : truth.description + ' modificata';
-  await fillFirstOneOffField(
+  await fillFirstEditorField(
     editor,
-    item,
+    item.kind,
     item.kind === 'event' ? 'Titolo Event' : 'Titolo',
     newTitle,
   );
@@ -628,9 +651,9 @@ async function reassignAreaAndCancel(
   const { item, truth } = authored;
   const editor = await openEdit(page, day, truth.title);
   const nextArea = uniqueTitle('nuova area dopo modifica');
-  await fillFirstOneOffField(
+  await fillFirstEditorField(
     editor,
-    item,
+    item.kind,
     item.kind === 'event' ? 'Area (opzionale)' : 'Area assegnata',
     nextArea,
   );
@@ -667,9 +690,9 @@ async function reassignAreaAndCancel(
   await assertOneOffTruth(page, updated);
 
   const cancelEditor = await openEdit(page, day, truth.title);
-  await fillFirstOneOffField(
+  await fillFirstEditorField(
     cancelEditor,
-    item,
+    item.kind,
     item.kind === 'event' ? 'Titolo Event' : 'Titolo',
     truth.title + ' NON SALVATO',
   );
@@ -1439,11 +1462,12 @@ async function localRevision(
   const inspector = await openEdit(page, day, title, kind);
   const scope = page.getByRole('dialog', { name: 'Modifica ricorrenza' });
   await scope.getByRole('button', { name: 'Solo questa istanza' }).click();
-  await inspector
-    .getByRole('textbox', {
-      name: kind === 'event' ? 'Titolo Event' : 'Titolo',
-    })
-    .fill(changedTitle);
+  await fillFirstEditorField(
+    inspector,
+    kind,
+    kind === 'event' ? 'Titolo Event' : 'Titolo',
+    changedTitle,
+  );
   // Observe the write before navigating. A transient notice is unmounted
   // when the Timeline closes the Inspector after a successful Event save.
   if (kind === 'event') {
@@ -1563,12 +1587,7 @@ async function deleteRecurringAndProveNoResurrection(
   kind: PersonaCase['kind'],
   laterTitle = currentTitle,
 ): Promise<void> {
-  const inspector = page.locator('.timeline-event-modal[role="dialog"]');
-  async function inspectForDeletion(day: string, title: string) {
-    const card = await assertCard(page, day, title);
-    await clickCard(card, title);
-    await waitForRecurringControls(inspector, kind);
-  }
+  const inspector = await inspectCard(page, selectedDay, currentTitle, kind);
   async function expectEventRefresh(day: string, title: string) {
     // Deleting an Event reloads Home. The dialog alone can disappear
     // before navigation commits, so verify the refreshed day first.
@@ -1578,7 +1597,6 @@ async function deleteRecurringAndProveNoResurrection(
       page.locator('[data-temporal-read-state="ready"]'),
     ).toBeVisible({ timeout: 15_000 });
   }
-  await inspectForDeletion(selectedDay, currentTitle);
   const deletionButton = kind === 'event' ? 'Elimina Event' : 'Elimina';
   await inspector
     .getByRole('button', { name: deletionButton, exact: true })
@@ -1616,7 +1634,7 @@ async function deleteRecurringAndProveNoResurrection(
   await openHome(page, selectedDay);
   await expect(onDay(page, selectedDay, currentTitle)).toHaveCount(0);
 
-  await inspectForDeletion(laterDay, laterTitle);
+  await inspectCard(page, laterDay, laterTitle, kind);
   await inspector
     .getByRole('button', { name: deletionButton, exact: true })
     .click();
@@ -2155,7 +2173,7 @@ test.describe('Temporal v2 — real stateful user personas', () => {
           await test.step(
             persona.id + '/3 Convert through real Edit',
             async () => {
-              const editor = await openEdit(page, day, title);
+              const editor = await openEdit(page, day, title, persona.kind);
               const recurrence = editor.getByRole('region', {
                 name: 'Ripetizione',
                 exact: true,
@@ -2335,7 +2353,7 @@ test.describe('Temporal v2 — real stateful user personas', () => {
     try {
       await openHome(page, day);
       const authored = await authorPersona(page, persona, title, day);
-      const editor = await openEdit(page, day, title);
+      const editor = await openEdit(page, day, title, persona.kind);
       await editor
         .getByRole('region', { name: 'Ripetizione', exact: true })
         .getByRole('combobox', { name: 'Ripeti' })
@@ -2361,7 +2379,7 @@ test.describe('Temporal v2 — real stateful user personas', () => {
       await assertDayHasNoDuplicatePlacements(page, day, title, title, persona);
       await assertCard(page, nextDay, title);
 
-      const firstEditor = await openEdit(page, day, title);
+      const firstEditor = await openEdit(page, day, title, persona.kind);
       await page
         .getByRole('dialog', { name: 'Modifica ricorrenza' })
         .getByRole('button', { name: 'Questa e le successive' })
@@ -2468,7 +2486,7 @@ test.describe('Temporal v2 — real stateful user personas', () => {
       // the next generated Event or creating a second first-day card.
       const localTitle = editedTitle + ' solo questa';
       const localAgenda = title + ' scaletta solo questa';
-      const localEditor = await openEdit(page, day, editedTitle);
+      const localEditor = await openEdit(page, day, editedTitle, persona.kind);
       await page
         .getByRole('dialog', { name: 'Modifica ricorrenza' })
         .getByRole('button', { name: 'Solo questa' })

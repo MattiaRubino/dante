@@ -8,9 +8,12 @@ function subscribe(
   group: Set<Listener>,
   listener: () => void,
   subjectKey?: string,
+  parentKey?: string,
 ) {
   const notify: Listener = (include) => {
-    if (!include || include(subjectKey)) listener();
+    // A series and an individual occurrence have different deletion receipts.
+    if (!include || (include(subjectKey) && (!parentKey || include(parentKey))))
+      listener();
   };
   group.add(notify);
   return () => {
@@ -31,8 +34,9 @@ export function invalidateTemporalTimelineRead(): void {
 export function subscribeTemporalTimelineInvalidation(
   listener: TemporalTimelineInvalidationListener,
   subjectKey?: string,
+  parentKey?: string,
 ): () => void {
-  return subscribe(listeners, listener, subjectKey);
+  return subscribe(listeners, listener, subjectKey, parentKey);
 }
 
 export type TemporalPlanningInvalidationListener = () => void;
@@ -55,7 +59,7 @@ export function subscribeTemporalPlanningInvalidation(
 // A confirmed deletion can notify readers before React unmounts the card
 // and Inspector. Skip only that subject for this notification, never cache it.
 export function invalidateDeletedTemporalSubject(
-  kind: 'activity' | 'event',
+  kind: 'activity' | 'event' | 'occurrence',
   ref: string,
 ): void {
   const key = `${kind}:${ref}`;

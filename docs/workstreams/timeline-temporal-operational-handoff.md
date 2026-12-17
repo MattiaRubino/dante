@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 13, 2026-12-17
+## Resume here — B15.5 after block 14, 2026-12-17
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -7,8 +7,8 @@ The [Session block](timeline-temporal-operational-map.md#b155-session-panel-and-
 changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
-Update the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-after every block. The first thirteen cover 498 of 561 authenticated executions
+The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+covers all 561 authenticated browser executions
 introduced on the Timeline branch. [Block 6](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 includes three renewal UI checks with controlled responses. Do not use
 them as evidence of server-side renewal. Keep fixture suites and diagnostic
@@ -48,13 +48,14 @@ for Objective list, batch readback and Home Objective work.
 passed 60/60. Before recurring Event edits and deletions, wait for
 Objectives. After either deletion, verify the refreshed Home before
 navigating independently. Keep the two response checks.
-Block 14 (V2-P3 including EFIRST, 63 executions) remains NOT_RUN.
-The owner ended the overlap
-experiment on 2026-12-17. Resume one block at a time and do not
-start the following block early.
-Keep performance samples isolated and resolve confirmed defects before
-closing each block.
-Collect optional optimizations for the final review at the owner's request.
+[Block 14](timeline-temporal-operational-map.md#b155-converted-series)
+passed 63/63 including EFIRST. Keep the viewport, Inspector title and
+local Event input checks. Preserve the original Schedule and the separate
+identity of the recurring Event source. Keep deletion filtering scoped
+to the confirmed Event or Occurrence and the current notification.
+Next, review the performance and stability findings across the blocks
+with the owner, including repeated reads and slow series operations.
+Keep full qualification on one revision and the real-app review open.
 
 [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
 fixed post-move reads for multi-interval Activities and Events. Keep the

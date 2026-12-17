@@ -5,7 +5,13 @@ type Snapshot<T> = Readonly<{ key: string; value: T | null; failed: boolean }>;
 
 /** Keep the last accepted value only for the same subject. A superseded
  * read cannot publish either its value or its failure after invalidation. */
-export function useTimelineSnapshot<T>(key: string, load: () => Promise<T>) {
+export function useTimelineSnapshot<T>(
+  key: string,
+  load: () => Promise<T>,
+  // Occurrences keep distinct snapshots but share their source Event's
+  // deletion notification filter while the Inspector is still mounted.
+  parentKey?: string,
+) {
   const [snapshot, setSnapshot] = useState<Snapshot<T> | null>(null);
   useEffect(() => {
     let generation = 0;
@@ -26,12 +32,16 @@ export function useTimelineSnapshot<T>(key: string, load: () => Promise<T>) {
         },
       );
     };
-    const unsubscribe = subscribeTemporalTimelineInvalidation(read, key);
+    const unsubscribe = subscribeTemporalTimelineInvalidation(
+      read,
+      key,
+      parentKey,
+    );
     read();
     return () => {
       ++generation;
       unsubscribe();
     };
-  }, [key, load]);
+  }, [key, load, parentKey]);
   return snapshot?.key === key ? snapshot : null;
 }

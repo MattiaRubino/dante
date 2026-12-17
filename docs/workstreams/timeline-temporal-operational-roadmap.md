@@ -605,8 +605,10 @@ completes block 8 after fixing rapid edits against an outdated result.
 complete block 9. [Activity personas](timeline-temporal-operational-map.md#b155-activity-personas)
 complete block 10. [Event personas](timeline-temporal-operational-map.md#b155-event-personas)
 complete block 12. [Recurring Events](timeline-temporal-operational-map.md#b155-recurring-events)
-complete block 13. After 498 ordinary executions, 63 remain in block 14.
-Converted series have not started.
+complete block 13. [Converted series](timeline-temporal-operational-map.md#b155-converted-series)
+complete block 14. The local browser review covered 561/561 ordinary
+executions across multiple revisions. Review the remaining performance
+and stability findings before the final candidate gate.
 The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the

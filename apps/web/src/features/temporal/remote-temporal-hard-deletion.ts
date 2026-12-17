@@ -6,8 +6,6 @@ import {
 import {
   invalidateDeletedActivitySeries,
   invalidateDeletedTemporalSubject,
-  invalidateTemporalPlanningRead,
-  invalidateTemporalTimelineRead,
 } from './timeline-invalidation';
 
 export type TemporalHardDeletionScope =
@@ -158,8 +156,7 @@ export function createRemoteTemporalHardDeletion(
           // A materialized Activity has its own identity, unlike a shared Event.
           invalidateDeletedTemporalSubject('activity', preview.requestedRef);
         } else {
-          invalidateTemporalTimelineRead();
-          invalidateTemporalPlanningRead();
+          invalidateDeletedTemporalSubject('occurrence', preview.requestedRef);
         }
       };
       return lease

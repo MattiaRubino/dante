@@ -87,9 +87,14 @@ describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
     'refreshes peers without rereading a removed native subject for %s',
     async (scope, kind, first) => {
       const current = vi.fn();
+      const occurrence = vi.fn();
       const peer = vi.fn();
       const other = kind === 'activity' ? 'event' : 'activity';
       const unsubscribers = [
+        subscribeTemporalTimelineInvalidation(
+          occurrence,
+          `occurrence:${ACTIVITY}`,
+        ),
         subscribeTemporalTimelineInvalidation(current, `${kind}:${ACTIVITY}`),
         subscribeTemporalPlanningInvalidation(current, `${kind}:${ACTIVITY}`),
         subscribeTemporalTimelineInvalidation(peer, `${other}:${ACTIVITY}`),
@@ -111,6 +116,9 @@ describe('atomic recurring hard deletion versus Timeline checkpoint', () => {
           expect(peer).toHaveBeenCalledTimes(3);
           refreshRetainedActivityReaders(new Set(['another']));
         }
+        expect(occurrence).toHaveBeenCalledTimes(
+          scope === 'event_instance' ? 0 : 1,
+        );
         expect(current).toHaveBeenCalledTimes(first);
         expect(peer).toHaveBeenCalledTimes(4);
         invalidateTemporalTimelineRead();

@@ -47,8 +47,9 @@ export function useTimelineCardDetails(
           : subjectRef
             ? `event:${subjectRef}`
             : undefined,
+        occurrenceRef ? `occurrence:${occurrenceRef}` : undefined,
       ),
-    [kind, subjectRef],
+    [kind, subjectRef, occurrenceRef],
   );
 
   useEffect(() => {

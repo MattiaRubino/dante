@@ -515,10 +515,12 @@ export function ObjectiveControls({
   kind,
   subjectRef,
   onRecorded,
+  parentKey,
   validateOnConfirm = false,
 }: Readonly<{
   kind: RealitySubjectKind;
   subjectRef: string;
+  parentKey?: string | undefined;
   onRecorded?: () => void;
   validateOnConfirm?: boolean;
 }>) {
@@ -533,7 +535,11 @@ export function ObjectiveControls({
     ]);
     return { objectives, drafts };
   }, [kind, source, subjectRef]);
-  const snapshot = useTimelineSnapshot(`${kind}:${subjectRef}`, load);
+  const snapshot = useTimelineSnapshot(
+    `${kind}:${subjectRef}`,
+    load,
+    parentKey,
+  );
   const objectives = snapshot?.value?.objectives ?? [];
   const drafts = snapshot?.value?.drafts ?? [];
   const message = snapshot?.failed ? 'Obiettivi non disponibili.' : null;

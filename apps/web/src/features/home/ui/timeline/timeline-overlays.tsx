@@ -1250,6 +1250,7 @@ function OpenEventDetailDialog({
               <TimelineInspectorReality
                 kind={detail.realitySubject.kind}
                 subjectRef={detail.realitySubject.ref}
+                eventRef={detail.eventRef}
               />
             )}
             {detail.ownerKind === 'event' && detail.eventRef ? (

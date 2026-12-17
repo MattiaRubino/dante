@@ -26,14 +26,126 @@ candidate. Full qualification on one revision remains open.
 | 11 | [Stateful personas V2-P1-E](#b155-event-personas) | 60 / 60 | PASS |
 | 12 | [Stateful personas V2-P2-A](#b155-recurring-activities) | 60 / 60 | PASS |
 | 13 | [Stateful personas V2-P2-E](#b155-recurring-events) | 60 / 60 | PASS |
-| 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **498 / 561** | **63 remaining** |
+| 14 | [Converted series V2-P3-A and V2-P3-E including EFIRST](#b155-converted-series) | 63 / 63 | PASS |
+| **Total** | **Three engines** | **561 / 561** | **0 remaining** |
 
-Update the row, total, remaining count and evidence link at each block.
-Block 13 is complete. Converted series (block 14) remain NOT_RUN.
+All 14 blocks have completed their focused browser checks. The results
+span multiple candidate revisions. Qualification on one revision remains open.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Converted series
+
+**2026-12-17. Local block 14 on `feature/timeline-temporal-operational`,
+base `4ff65c7fed38f64fefb5aa5f7c94ccfc6a65530f` plus the changes below.**
+From `apps/web` run
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-stateful-personas.spec.ts --grep V2-P3-`.
+The [journeys](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+use [synthetic accounts](../../apps/web/e2e/auth/temporal-stateful-journey-support.ts)
+182–201, 282–301 and 382–401 on Chromium, Firefox and WebKit respectively,
+plus 408, 409 and 410 for EFIRST. Each project uses one worker on a
+separate HTTPS stack with disposable PostgreSQL 18.6.
+
+The first ten Events and ten Activities in the
+[matrix](../../apps/web/e2e/auth/temporal-stateful-case-matrix.ts)
+start as one-offs and become daily series through Edit. Verify the
+original Schedule, the distinct Event seed, independent local edits
+on the first and next day, a future revision, placement counts across
+five days and the effect of deleting one generated instance and the
+series. EFIRST edits this and following from the original Event, then
+only that Event. Verify one first-day card, effective title and agenda
+and an unchanged next day. EFIRST does not delete the series.
+
+### Block 14 findings and corrections
+
+The first ordinary run passed 63/63. The first replay missed Firefox
+A03's card before deletion. A later trace on Firefox A01 showed the
+timed Activity counters arriving during the click and the grid moving.
+The test now waits for those counters, checks the viewport and requires
+the selected Inspector heading. Firefox E08 clicked Edit as Objectives
+arrived. Conversion now uses the same toolbar readiness checks as
+recurring edits. On WebKit E10 the local editor closed without issuing
+a write. Reuse the Event focus and entered-value checks before Save.
+The missing write is consistent with the unchanged-draft path. The
+first input loss was not directly observed. Keep the response assertions.
+
+Under three concurrent stacks Firefox A07 had a pending Objective GET
+when the five-second UI assertion expired. All 21 Firefox tests passed
+in isolation without changing the timeout. The cause remains open.
+Keep the card shift and concurrent-load signal for review.
+
+The pre-fix replay passed 63/63 but exposed 120 redundant page GETs
+after 30 confirmed whole Event series deletions. The Inspector requested
+agenda, participation, reality mode and Objectives for the removed
+Occurrence. Firefox returned two 409s and one 404 for those reads.
+After filtering the source Event, Firefox E02 still returned a 409
+after deleting just one Occurrence. The
+[Inspector](../../apps/web/src/features/home/ui/timeline/event-inspector-actions.test.tsx)
+and [client](../../apps/web/src/features/temporal/remote-temporal-hard-deletion.test.ts)
+regressions failed before their respective corrections.
+
+The [notification filter](../../apps/web/src/features/temporal/timeline-invalidation.ts)
+now checks both identities for Event Occurrence readers. A confirmed
+single deletion excludes that Occurrence while keeping its source and
+siblings live. A series deletion excludes its Event and linked readers.
+The filter is scoped to one notification. Card and Inspector reads
+remain specific to each Occurrence. Global readers and later refreshes
+still run. No change to HTTP contracts, persistence or UI behavior.
+All 145 tests in seven focused Web files passed, as did ESLint,
+Prettier, typecheck and the Web build. The build still reports a
+minified chunk over 500 kB.
+
+### Block 14 measurements and review
+
+The final ordinary tests and the isolated measured replays each passed
+63/63 with matching code fingerprints, no skips and no retries.
+Chromium and WebKit ran concurrently for the ordinary tests, followed
+by Firefox alone. The replays used one engine at a time and allowed
+650 ms only at context close. The 30 whole Event series deletions
+produced zero subsequent Event or Occurrence detail reads. After the
+30 single deletions, per-context identifiers confirmed zero GETs for
+the removed Occurrences and 1102 GETs for other Occurrences before
+the subsequent series deletion.
+
+Values below are median / nearest-rank p95 in ms. Conversion runs
+from Save click to HTTP response headers for all 21 cases per engine.
+Home ends at the first observed ready frame. Other actions end at
+panel display or dismissal. Total seconds include setup and teardown.
+
+| Engine | Ordinary / replay (s) | Home | Inspector | Conversion | Local Save | Series preview | Confirm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 523.2 / 380.9 | 209 / 383 | 23 / 28 | 123 / 149 | 122 / 566 | 96 / 378 | 389 / 923 |
+| Firefox | 519.4 / 502.2 | 316 / 547 | 29 / 55 | 113 / 161 | 111 / 260 | 129 / 247 | 411 / 879 |
+| WebKit | 604.8 / 523.2 | 363 / 742 | 36 / 56 | 121 / 166 | 144 / 431 | 123 / 330 | 503 / 1364 |
+
+Each engine provided 41 local saves, 21 previews and 21 series commits.
+WebKit missed one confirmation dismissal and nine conversion dismissal
+frames. Its A10 conversion took 966 ms to headers. Reload interrupted
+the Event deletion frames. From click through the refreshed Home checks,
+whole Event series deletion had medians of 456, 627 and 822 ms.
+Opening the Activity deletion dialog took up to 3128 ms in A10 on
+Chromium. Whole Activity series deletion reached 1352 ms on the server
+in A06 on WebKit. Review these tails and repeated reads, including
+1678–1738 Life Area GETs per engine.
+
+All 807 observed user commands succeeded (588 HTTP 200, 219 HTTP 201).
+All 120 deletion receipts were logged on attempt one. All 3464 observed
+Temporal writes used HTTPS and a CSRF header. No off-origin HTTP request,
+409 or 5xx was observed. The 366 reminder 404s were unavailable schedules.
+Direct test API reads are separate. Of 64,152 GETs, 13,004 lacked an
+observed reply. All 876 of 2657 automatic checkpoints lacking one were
+interrupted or open within 150 ms of navigation, document commit or
+closure. WebKit emitted 486 fetch errors within 3–60 ms of these
+boundaries. On A01 and A02, allowing 650 ms before leaving Home reduced
+99 to zero. Both diagnostic cases passed. No delay was added to the
+tracked test.
+
+Docker container and volume inventories matched the baseline.
+Local evidence in `temp/b155-p3-4ff65c7fe/REPORT.md`,
+`conversion.csv`, `refresh.csv` and `commands.csv` in the same folder.
+The 14-block review is complete. Keep B15.5 open for the outstanding
+performance review, single-revision gate and owner acceptance.
 
 ## B15.5 Recurring Events
 
@@ -131,7 +243,7 @@ two. Both cases passed. No delay was added to the tracked journeys.
 Docker container and volume inventories matched the baseline. Local
 evidence in `temp/b155-p2e-4ff3f243c/REPORT.md` and
 `temp/b155-p2e-4ff3f243c/refresh.csv`. Full qualification on one revision
-remains open. Block 14 has not started.
+remains open. Block 14 was pending at this checkpoint.
 
 ## B15.5 Recurring Activities
 

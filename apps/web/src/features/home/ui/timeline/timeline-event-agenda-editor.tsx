@@ -110,7 +110,8 @@ function TimelineEventAgendaEditorInstance({
     let active = true;
     const unsubscribe = subscribeTemporalTimelineInvalidation(
       () => void load(),
-      occurrenceRef ? undefined : `event:${eventRef}`,
+      `event:${eventRef}`,
+      occurrenceRef ? `occurrence:${occurrenceRef}` : undefined,
     );
     void Promise.resolve().then(() => {
       if (active) return load();
