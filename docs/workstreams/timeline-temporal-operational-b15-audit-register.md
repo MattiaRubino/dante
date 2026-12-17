@@ -35,8 +35,10 @@ passed 60/60 with separate checks for Agenda, Objectives and duplication.
 [Recurring Activities](timeline-temporal-operational-map.md#b155-recurring-activities)
 passed 60/60 after stabilizing Inspector actions and limiting compilation
 costs in Objective queries. Keep the first A19 protection signal on watch.
-The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-records 438/561 through block 12. Run each remaining block separately.
+[Recurring Events](timeline-temporal-operational-map.md#b155-recurring-events)
+passed 60/60 after synchronizing Inspector actions and the post-delete
+Timeline check. The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+records 498/561 through block 13. Block 14 remains open.
 Resolve confirmed defects in each block and review optional performance
 improvements at the end.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.

@@ -305,12 +305,17 @@ async function clickCard(card: Locator, title: string): Promise<void> {
   }
 }
 
-async function waitForActivityControls(inspector: Locator): Promise<void> {
-  // Recurring Activity personas all have planned Sessions and Objectives.
-  // Both arrive asynchronously and can move the toolbar after a pointer check.
-  await expect(
-    inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }),
-  ).toBeVisible();
+async function waitForRecurringControls(
+  inspector: Locator,
+  kind: PersonaCase['kind'],
+): Promise<void> {
+  // All recurring personas have Objectives. Planned Sessions on Activities
+  // and the objective list can move the toolbar after a pointer check.
+  if (kind === 'activity') {
+    await expect(
+      inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }),
+    ).toBeVisible();
+  }
   await expect(
     inspector.getByRole('group', { name: 'Elenco obiettivi' }),
   ).toBeVisible();
@@ -326,7 +331,7 @@ async function openEdit(
   await clickCard(card, title);
   const inspector = page.locator('.timeline-event-modal[role="dialog"]');
   await expect(inspector).toBeVisible();
-  if (recurringKind === 'activity') await waitForActivityControls(inspector);
+  if (recurringKind) await waitForRecurringControls(inspector, recurringKind);
   await inspector
     .getByRole('button', { name: 'Modifica', exact: true })
     .click();
@@ -1262,16 +1267,23 @@ async function seriesRevision(
       .getByRole('button', { name: 'Rimuovi punto' })
       .click();
     agenda.pop();
+    // Removing and adding agenda items schedule focus on subsequent frames.
+    // Finish each transition before typing into the next field.
+    const agendaInputs = inspector.locator(
+      '[data-temporal-create-agenda-input]',
+    );
+    if (agenda.length) await expect(agendaInputs.last()).toBeFocused();
     await inspector
       .getByRole('button', { name: 'Aggiungi punto alla scaletta' })
       .click();
     const appended = nextTitle + ' scaletta nuova';
-    await inspector
-      .getByRole('textbox', {
-        name: 'Punto scaletta ' + (agenda.length + 1),
-        exact: true,
-      })
-      .fill(appended);
+    const newPart = inspector.getByRole('textbox', {
+      name: 'Punto scaletta ' + (agenda.length + 1),
+      exact: true,
+    });
+    await expect(newPart).toBeFocused();
+    await newPart.fill(appended);
+    await expect(newPart).toHaveValue(appended);
     agenda.push(appended);
   } else {
     const revised = sessions[0]! + ' serie';
@@ -1555,7 +1567,16 @@ async function deleteRecurringAndProveNoResurrection(
   async function inspectForDeletion(day: string, title: string) {
     const card = await assertCard(page, day, title);
     await clickCard(card, title);
-    if (kind === 'activity') await waitForActivityControls(inspector);
+    await waitForRecurringControls(inspector, kind);
+  }
+  async function expectEventRefresh(day: string, title: string) {
+    // Deleting an Event reloads Home. The dialog alone can disappear
+    // before navigation commits, so verify the refreshed day first.
+    await expect(inspector).toHaveCount(0);
+    await expect(onDay(page, day, title)).toHaveCount(0);
+    await expect(
+      page.locator('[data-temporal-read-state="ready"]'),
+    ).toBeVisible({ timeout: 15_000 });
   }
   await inspectForDeletion(selectedDay, currentTitle);
   const deletionButton = kind === 'event' ? 'Elimina Event' : 'Elimina';
@@ -1588,6 +1609,7 @@ async function deleteRecurringAndProveNoResurrection(
   await dialog.getByRole('button', { name: 'Solo questa istanza' }).click();
   expect((await removed).status()).toBe(200);
   await expect(dialog).toHaveCount(0);
+  if (kind === 'event') await expectEventRefresh(selectedDay, currentTitle);
   await openHome(page, selectedDay);
   await expect(onDay(page, selectedDay, currentTitle)).toHaveCount(0);
   await assertCard(page, laterDay, laterTitle);
@@ -1627,6 +1649,7 @@ async function deleteRecurringAndProveNoResurrection(
     `Whole-series DELETE returned HTTP ${seriesResponse.status()}: ${failureBody}`,
   ).toBe(200);
   await expect(dialog).toHaveCount(0);
+  if (kind === 'event') await expectEventRefresh(laterDay, laterTitle);
   await openHome(page, laterDay);
   await expect(onDay(page, laterDay, laterTitle)).toHaveCount(0);
   await expect(onDay(page, laterDay, currentTitle)).toHaveCount(0);

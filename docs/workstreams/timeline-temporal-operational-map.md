@@ -25,16 +25,113 @@ candidate. Full qualification on one revision remains open.
 | 10 | [Stateful personas V2-P1-A](#b155-activity-personas) | 60 / 60 | PASS |
 | 11 | [Stateful personas V2-P1-E](#b155-event-personas) | 60 / 60 | PASS |
 | 12 | [Stateful personas V2-P2-A](#b155-recurring-activities) | 60 / 60 | PASS |
-| 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
+| 13 | [Stateful personas V2-P2-E](#b155-recurring-events) | 60 / 60 | PASS |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **438 / 561** | **123 remaining** |
+| **Total** | **Three engines** | **498 / 561** | **63 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Block 12 is complete. V2-P2-E remains NOT_RUN. Keep the final two
-blocks separate.
+Block 13 is complete. Converted series (block 14) remain NOT_RUN.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Recurring Events
+
+**2026-12-17. Local block 13 on `feature/timeline-temporal-operational`,
+base `4ff3f243c1955cf953fc1427c6c1ca5973ecfc64`.** From `apps/web` run
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-stateful-personas.spec.ts --grep V2-P2-E`.
+The [matrix](../../apps/web/e2e/auth/temporal-stateful-case-matrix.ts)
+selects E01–E20 on Chromium, Firefox and WebKit. Each uses one worker,
+a separate local HTTPS stack with disposable PostgreSQL 18.6 and
+[synthetic accounts](../../apps/web/e2e/auth/temporal-stateful-journey-support.ts)
+142–161, 242–261 or 342–361 respectively.
+
+The [journeys](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+cover daily, weekly, monthly, custom and yearly series, six all-day
+Events per engine, up to ten agenda entries and five Objectives.
+They check local exceptions, changes from this instance or the next,
+single and whole-series deletion and absence after reload. Nine cases
+per engine recolor an existing Life Area. Five check that the fifth
+instance survives as an exception and that no sixth instance appears.
+
+### Block 13 investigation and correction
+
+The first ordinary run passed 51/60. All nine WebKit failures
+(E03, E05, E06, E08–E10, E17, E19 and E20) had both DELETE responses
+with HTTP 200. The independent navigation overlapped the reload
+triggered by whole-series deletion. After each recurring Event deletion
+the test now checks that the Inspector and removed card are gone and
+the Timeline is ready before navigating again.
+
+The next run passed 58/60. Firefox E11 missed the whole-series dialog
+and E14 missed the local edit scope dialog. The Inspector toolbar can
+shift while Objectives arrive. The shared helper now waits for the
+objective list before recurring Event edits and deletions. Recurring
+Activities still require the Session control as well. Both response
+checks and independent absence assertions remain in place.
+
+The first measured replay passed 59/60. Chromium E04 found an empty
+Life Area input after appending an agenda item, before preview. The
+[agenda](../../apps/web/src/features/temporal-create/ui/temporal-create-event-agenda.tsx)
+schedules focus after removal and addition. The test now verifies
+focus after each applicable transition and checks the appended text
+before filling the area. Keep the full area name assertion. The exact
+cause of the first empty value is unconfirmed. No fixed wait, retry
+or product change was added.
+
+### Block 13 measurements and review
+
+The final ordinary tests and sequential measured replays each passed
+60/60 with matching fingerprints, no skips and no retries. Ordinary
+projects ran in parallel. The observer allowed 650 ms at context close
+only. Times are median / nearest-rank p95 in ms. Home ends at the
+first ready frame. Other interactions run from click to panel display
+or dismissal. Durations in seconds include setup and teardown.
+
+| Engine | Ordinary / replay (s) | Home | Inspector | Local Save | Series preview | Confirm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 735.2 / 431.3 | 160 / 230 | 18 / 24 | 66 / 531 | 80 / 574 | 172 / 1348 |
+| Firefox | 882.9 / 602.7 | 264 / 344 | 25 / 75 | 86 / 318 | 248 / 531 | 418 / 1349 |
+| WebKit | 863.3 / 540.0 | 305 / 667 | 29 / 48 | 87 / 345 | 104 / 572 | 191 / 1267 |
+
+Each engine supplied 45 local saves, 49 previews and 49 confirmations.
+Firefox missed two creation dismissal frames. Reload interrupted all
+deletion dismissal samples. For each of the 120 deletions use the
+interval from click to the next independent navigation after checking
+HTTP 200, reload, card absence and Timeline readiness. This includes
+Playwright polling. Server times come from the deletion logs. All
+deletions succeeded on the first attempt.
+
+| Engine | Single through checks | Series through checks | Single server | Series server |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium | 288 / 440 | 436 / 711 | 42 / 51 | 146 / 382 |
+| Firefox | 419 / 3703 | 568 / 715 | 39 / 69 | 162 / 327 |
+| WebKit | 430 / 581 | 568 / 833 | 59 / 82 | 228 / 471 |
+
+Keep the reload tail for review. Firefox E06 and E14 took 4432 and
+3703 ms respectively through the single deletion checks.
+E06 received HTTP 200 after 92 ms and the window response after
+4395 ms. The earlier Firefox replay peaked at 1117 ms. Chromium E03
+reached the first ready frame at 1488 ms but a second window request
+completed at 3642 ms before the next navigation at 3692 ms.
+Repeated reads also remain a review item, including 1998–2061 Life
+Area requests per engine across the journeys.
+
+All 609 observed user commands returned 200, including 147 series
+commits. All 3853 Temporal writes used HTTPS and a CSRF header. No
+off-origin HTTP request or 5xx was observed. Direct test API reads
+are separate. The 372 reminder 404s were unavailable schedules.
+8493 of 63,011 GETs and 1292 of 3244 automatic checkpoints lacked an
+observed reply. All 1292 checkpoints were interrupted or still open
+within 150 ms of navigation, document commit or closure. WebKit had
+244 fetch errors within 3–42 ms of these boundaries. On E01 and E04
+a diagnostic allowing 650 ms before leaving Home reduced 77 errors to
+two. Both cases passed. No delay was added to the tracked journeys.
+
+Docker container and volume inventories matched the baseline. Local
+evidence in `temp/b155-p2e-4ff3f243c/REPORT.md` and
+`temp/b155-p2e-4ff3f243c/refresh.csv`. Full qualification on one revision
+remains open. Block 14 has not started.
 
 ## B15.5 Recurring Activities
 
@@ -156,7 +253,7 @@ After removing only the labelled test container and its anonymous
 volume, both Docker inventories matched the baseline. Local report
 and comparison in `temp/b155-p2a-d34fb91c6/REPORT.md` and
 `temp/b155-p2a-d34fb91c6/comparison.log`. Full qualification
-on one revision remains open. Block 13 has not started.
+on one revision remains open. Block 13 was still pending at this checkpoint.
 
 ## B15.5 Event personas
 

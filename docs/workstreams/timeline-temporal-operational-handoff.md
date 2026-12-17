@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 12, 2026-12-17
+## Resume here — B15.5 after block 13, 2026-12-17
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -8,7 +8,7 @@ changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
 Update the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-after every block. The first twelve cover 438 of 561 authenticated executions
+after every block. The first thirteen cover 498 of 561 authenticated executions
 introduced on the Timeline branch. [Block 6](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 includes three renewal UI checks with controlled responses. Do not use
 them as evidence of server-side renewal. Keep fixture suites and diagnostic
@@ -44,7 +44,12 @@ passed 60/60. Wait for Sessions and Objectives before recurring Activity
 toolbar actions. Keep the full scope assertions on A19 and investigate
 any new unexpected local protection. Preserve transaction-local planning
 for Objective list, batch readback and Home Objective work.
-Block 13 (V2-P2-E) remains NOT_RUN. The owner ended the overlap
+[Block 13](timeline-temporal-operational-map.md#b155-recurring-events)
+passed 60/60. Before recurring Event edits and deletions, wait for
+Objectives. After either deletion, verify the refreshed Home before
+navigating independently. Keep the two response checks.
+Block 14 (V2-P3 including EFIRST, 63 executions) remains NOT_RUN.
+The owner ended the overlap
 experiment on 2026-12-17. Resume one block at a time and do not
 start the following block early.
 Keep performance samples isolated and resolve confirmed defects before
