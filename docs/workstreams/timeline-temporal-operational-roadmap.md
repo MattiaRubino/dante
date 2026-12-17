@@ -596,8 +596,11 @@ to track the 187 scenarios introduced on this branch across three engines.
 completes block 5. [All-day, Home and runtime](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 completes block 6, including a UI-only renewal check per engine.
 [Session recording and review](timeline-temporal-operational-map.md#b155-session-recording-editor)
-complete block 7. After 166 executions, 395 remain in blocks 8–14.
-Next are 60 executions covering Objective recording.
+complete block 7. [Objective recording](timeline-temporal-operational-map.md#b155-objective-recording)
+completes block 8 after fixing rapid edits against an outdated result.
+After 226 executions, 335 remain in blocks 9–14. Next are 32 executions
+covering user lifecycle and stateful runtime. Count V2-RT-02 only on
+Firefox and WebKit in this block.
 The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the

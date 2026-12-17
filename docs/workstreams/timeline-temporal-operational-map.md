@@ -20,20 +20,109 @@ candidate. Full qualification on one revision remains open.
 | 5 | [Draft Vault real lifecycle](#b155-draft-vault-lifecycle) | 21 / 21 | PASS |
 | 6 | [All-day, Home and runtime](#b155-all-day-home-and-runtime) | 48 / 48 | PASS, includes 3 renewal UI probes |
 | 7 | [Session recording editor](#b155-session-recording-editor) | 60 / 60 | PASS |
-| 8 | Objective recording | 0 / 60 | NOT_RUN |
+| 8 | [Objective recording](#b155-objective-recording) | 60 / 60 | PASS |
 | 9 | User lifecycle and stateful runtime excluding V2-RT-02 Chromium | 0 / 32 | NOT_RUN |
 | 10 | Stateful personas V2-P1-A | 0 / 60 | NOT_RUN |
 | 11 | Stateful personas V2-P1-E | 0 / 60 | NOT_RUN |
 | 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **166 / 561** | **395 remaining** |
+| **Total** | **Three engines** | **226 / 561** | **335 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Next select only `temporal-objective-recording.spec.ts` for block 8.
+Next select `temporal-user-lifecycle.spec.ts` and
+`temporal-stateful-runtime.spec.ts` for block 9, excluding V2-RT-02
+on Chromium only (already covered in block 1).
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Objective recording
+
+**2026-12-17. Local block 8 on `feature/timeline-temporal-operational`,
+base `963a528efe8f34606bc359d07f6d07c538a8cecc` plus the row lock and
+regression tests below.** From `apps/web` run
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-objective-recording.spec.ts`
+with `--project=chromium`, `--project=firefox` and `--project=webkit` on
+separate HTTPS stacks, one worker each, with disposable PostgreSQL 18.6.
+The [20 journeys](../../apps/web/e2e/auth/temporal-objective-recording.spec.ts)
+use [accounts 471–530](../../apps/web/e2e/auth/temporal-objective-support.ts)
+and exercise [Objective editing and recurring protection](../domain/decisions/confirmed-objective-edit-and-recurring-protection-v1.md).
+
+| Cases | Executions | Checks |
+| --- | ---: | --- |
+| 01–04 | 12 | Five manual result types, correction and removal, blank vs zero, range and duration boundaries, draft retention and explicit confirmation |
+| 05–07 | 9 | Real clock eligibility, multiple intervals, all-day dates and local midnight |
+| 08–11 | 12 | Live Session measures, independent recordings, non-performance, correction, reopening and replacement |
+| 12–14 | 9 | Pending count, same-title owners, search, 43 Objectives across the 40-result page boundary and scrolling |
+| 15–16 | 6 | Recurring Activity and Event, protected history and Agenda |
+| 17–20 | 12 | Duplication, deletion, two-tab conflict and atomic Activity Edit |
+
+### Block 8 finding and correction
+
+The initial ordinary pass completed 60/60. In the separate Chromium
+replay, case 03 entered 121 after saving 120. Both 90 and 120 satisfied
+the range, so the existing outcome was already visible. The refreshed
+row replaced the second edit before it could submit. Delaying the real
+Objectives GET by 450 ms after a correction on the original build
+exposed the other outcome. The first POST succeeded and the next one
+sent the previous revision. The server correctly returned 409
+(`temporal.objective_result.conflict`).
+
+[Objective controls](../../apps/web/src/features/temporal/objective-controls.tsx)
+now keep only the accepted row busy until a new evaluation or observation
+replaces it. A refused write releases the row with its input intact.
+The [component regressions](../../apps/web/src/features/temporal/objective-controls.test.tsx)
+cover double confirmation, another edit or deletion while refreshing,
+independent sibling input, rejection and recovery after a failed read.
+The correction and deletion regressions failed on the original implementation. All 31 component
+tests and seven Objective correction client tests passed after the fix.
+No E2E assertion, delay, API or schema change was needed.
+
+The delayed case 03 then passed on all three engines. Each observed
+three delayed GETs and three successful correction POSTs. The full
+ordinary pass on the corrected build completed 60/60 without retries
+or skips. Count only those 60 executions in the ledger.
+
+### Block 8 local measurements
+
+The corrected build also passed 60/60 in a separate replay, one engine
+at a time. Ordinary projects ran concurrently. Case 05 waits for actual
+Rome time. The observer adds 650 ms before context close only. Report
+median / nearest-rank p95 in ms. Home ends at the first ready frame
+(98, 98 and 96 samples). Open measures a click in the Objectives panel
+to Inspector rows (11 per engine). Confirm and correct end at the
+updated observation with correction enabled (45 and five samples per
+engine). TTFB covers positive confirmation responses. Small samples and
+parallel load limit comparisons. These runs establish no speedup.
+
+| Engine | Ordinary (s) | Home | Open | Confirm | Correct | Confirm TTFB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 270.8 | 185 / 287 | 97 / 100 | 147 / 197 | 97 / 129 | 21 / 40 |
+| Firefox | 333.4 | 276 / 327 | 139 / 201 | 155 / 203 | 92 / 111 | 19 / 36 |
+| WebKit | 313.4 | 310 / 721 | 200 / 298 | 156 / 199 | 104 / 122 | 24 / 37 |
+
+Case 14 opened the Inspector in 99 / 129 / 191 ms respectively.
+Across all journeys, each browser issued 684–716 Life Area reads
+and 562–569 tag reads. These counts include setup, navigation and
+different subjects. Review repeated reads and WebKit Home latency
+at the end. WebKit reported 17 fetch errors 3–61 ms after navigation
+started. Cases 08, 15 and 16 accounted for 11. A separate local
+probe of those three allowed 650 ms before leaving Home and saw
+none. It overlapped the ordinary pass and provides no timing comparison.
+
+All 1,884 observed Temporal writes from the browser carried HTTPS and
+a CSRF header. All 783 user commands received responses. Of 1,101
+automatic occurrence checkpoints, 40 had no observed reply around
+navigation or closure. No off-origin HTTP request or 5xx was observed.
+Each engine saw 68 reminder 404s for unavailable schedules, the expected
+422 for the ended series in case 15 and the expected 409 for stale
+deletion in case 19. These observations cover the exercised paths only.
+
+Local per-case evidence in `temp/b155-objectives-963a528ef/REPORT.md`.
+One disposable database from the initial delayed reproduction required
+manual cleanup. Container and volume inventories matched the baseline
+after cleanup. Full branch qualification remains open.
 
 ## B15.5 Session recording editor
 

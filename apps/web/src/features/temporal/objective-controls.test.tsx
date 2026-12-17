@@ -173,6 +173,140 @@ it('persists a provisional value, confirms explicitly, and never records on mere
   expect(screen.getByRole('region', { name: 'Obiettivi' })).toBeTruthy();
 });
 
+it('allows only one explicit confirmation while the accepted observation is being read back', async () => {
+  let finish!: (rows: ObjectiveView[]) => void;
+  const pending = new Promise<ObjectiveView[]>((resolve) => {
+    finish = resolve;
+  });
+  source.listObjectives
+    .mockResolvedValueOnce([quantity])
+    .mockReturnValueOnce(pending);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  source.stageObjectiveInput.mockResolvedValueOnce({
+    objectiveRef: quantity.objectiveRef,
+    revision: 1,
+    payload: { observed_numeric: 0 },
+    confirmedAt: null,
+  });
+  source.confirmObjectiveInput.mockResolvedValueOnce(undefined);
+  render(<ObjectiveControls kind="event" subjectRef="event-1" />);
+  const field = await screen.findByRole('spinbutton');
+  fireEvent.change(field, { target: { value: '0' } });
+  const confirm = screen.getByRole('button', { name: /Conferma obiettivo/ });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(source.listObjectives).toHaveBeenCalledTimes(2));
+  expect(field).toHaveProperty('disabled', true);
+  expect(confirm).toHaveProperty('disabled', true);
+  fireEvent.click(confirm);
+  expect(source.confirmObjectiveInput).toHaveBeenCalledOnce();
+  await act(async () => {
+    finish([
+      {
+        ...quantity,
+        observationRef: 'zero',
+        observedNumeric: 0,
+        evaluationStateRef: 'revision-zero',
+      },
+    ]);
+    await pending;
+  });
+  expect(screen.getByText('Valore confermato · 0 km')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Correggi risultato' }),
+  ).toHaveProperty('disabled', false);
+});
+
+it('waits for the accepted revision before another correction or deletion on that row', async () => {
+  const first = {
+    ...quantity,
+    observationRef: 'observation-8',
+    evaluationStateRef: 'revision-8',
+    observedNumeric: 8,
+  };
+  const sibling = { ...quantity, objectiveRef: 'other', label: 'Pagine' };
+  let finish!: (rows: ObjectiveView[]) => void;
+  const pending = new Promise<ObjectiveView[]>((resolve) => {
+    finish = resolve;
+  });
+  source.listObjectives
+    .mockResolvedValueOnce([first, sibling])
+    .mockReturnValueOnce(pending);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  source.correctResult.mockResolvedValueOnce(undefined);
+  render(<ObjectiveControls kind="activity" subjectRef="activity-1" />);
+  const correct = () =>
+    screen.getByRole('button', { name: 'Correggi risultato' });
+  await screen.findByText('Valore confermato · 8 km');
+  fireEvent.click(correct());
+  const field = () =>
+    screen.getByRole('spinbutton', { name: /Quanti chilometri/ });
+  fireEvent.change(field(), { target: { value: '12' } });
+  fireEvent.click(screen.getByRole('button', { name: /Salva correzione/ }));
+  await waitFor(() => expect(source.listObjectives).toHaveBeenCalledTimes(2));
+  expect(correct()).toHaveProperty('disabled', true);
+  expect(
+    screen.getByRole('button', { name: 'Elimina registrazione' }),
+  ).toHaveProperty('disabled', true);
+  const other = screen.getByRole('spinbutton', { name: /Pagine/ });
+  expect(other).toHaveProperty('disabled', false);
+  fireEvent.change(other, { target: { value: '15' } });
+  await act(async () => {
+    finish([
+      { ...first, observedNumeric: 12, evaluationStateRef: 'revision-12' },
+      sibling,
+    ]);
+    await pending;
+  });
+  expect(other).toHaveProperty('value', '15');
+  fireEvent.click(correct());
+  expect(field()).toHaveProperty('value', '12');
+  fireEvent.change(field(), { target: { value: '13' } });
+  source.correctResult.mockRejectedValueOnce(new Error('Revisione superata'));
+  fireEvent.click(screen.getByRole('button', { name: /Salva correzione/ }));
+  await screen.findByText('Revisione superata');
+  expect(source.correctResult).toHaveBeenLastCalledWith(
+    quantity.objectiveRef,
+    expect.objectContaining({
+      expectedEvaluationStateRef: 'revision-12',
+      observedNumeric: 13,
+    }),
+  );
+  expect(field()).toHaveProperty('value', '13');
+  expect(field()).toHaveProperty('disabled', false);
+});
+
+it('does not reuse a deleted result when the first readback fails and recovers on refresh', async () => {
+  source.listObjectives
+    .mockResolvedValueOnce([
+      {
+        ...quantity,
+        observationRef: 'old',
+        evaluationStateRef: 'rev',
+        observedNumeric: 8,
+      },
+    ])
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([quantity]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  source.deleteRecordedResult.mockResolvedValueOnce(1);
+  render(<ObjectiveControls kind="event" subjectRef="event-1" />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Elimina registrazione' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina' }));
+  await screen.findByText('Obiettivi non disponibili.');
+  expect(
+    screen.getByRole('button', { name: 'Correggi risultato' }),
+  ).toHaveProperty('disabled', true);
+  act(() => invalidateTemporalTimelineRead());
+  expect(await screen.findByRole('spinbutton')).toHaveProperty(
+    'disabled',
+    false,
+  );
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(source.deleteRecordedResult).toHaveBeenCalledOnce();
+});
+
 it('keeps direct Inspector deletion explicit and refreshes the same card after acceptance', async () => {
   source.listObjectives
     .mockResolvedValueOnce([

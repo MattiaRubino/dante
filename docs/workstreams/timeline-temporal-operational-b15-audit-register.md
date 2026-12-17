@@ -1,6 +1,6 @@
 # Timeline / Temporal — B15 audit register
 
-**Status:** ACTIVE branch-local working register, 2026-12-16. **B15.1,
+**Status:** ACTIVE branch-local working register, 2026-12-17. **B15.1,
 B15.2, B15.3 and B15.4 closed in bounded scope.
 [B15.5 local checks](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed for all 24 non-browser groups. B15.5 remains open. Grafana deferred.
@@ -20,8 +20,11 @@ Account overlap and WebKit setup were corrected.
 isolates editor accounts from lifecycle and matrix accounts, checks the
 visible control in the interval case and prevents stale Activity reads
 after confirmed instance and series deletion.
+[Objective recording](timeline-temporal-operational-map.md#b155-objective-recording)
+prevents a second action against a stale result after an accepted write.
+All three browsers passed the delayed-read probe and the full block.
 The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-records 166/561 authenticated executions through block 7. Resolve confirmed
+records 226/561 authenticated executions through block 8. Resolve confirmed
 defects in each block and review optional performance improvements at the end.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.

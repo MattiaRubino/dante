@@ -222,6 +222,14 @@ function ObjectiveInputRow({
     }
   };
 
+  // The POST acknowledges the write before the Inspector has its next
+  // revision. Keep this row locked until the keyed readback replaces it.
+  // A refused write keeps its draft editable on the current revision.
+  const releaseRejectedWrite = () => {
+    lock.current = false;
+    setBusy(null);
+  };
+
   const confirm = async () => {
     if (lock.current || future || confirmed || busy !== null) return;
     if (!validPayload) {
@@ -258,9 +266,7 @@ function ObjectiveInputRow({
       setError(
         cause instanceof Error ? cause.message : 'Conferma non riuscita.',
       );
-    } finally {
-      lock.current = false;
-      setBusy(null);
+      releaseRejectedWrite();
     }
   };
 
@@ -435,15 +441,14 @@ function ObjectiveInputRow({
                           setEntry('');
                           onConfirmed();
                         })
-                        .catch(() =>
+                        .catch(() => {
+                          releaseRejectedWrite();
                           setError(
                             'Eliminazione non riuscita. Aggiorna la scheda.',
-                          ),
-                        )
+                          );
+                        })
                         .finally(() => {
-                          lock.current = false;
                           setDeleting(false);
-                          setBusy(null);
                         });
                     }}
                   />
@@ -576,7 +581,9 @@ export function ObjectiveControls({
                 key={
                   objective.objectiveRef +
                   '-' +
-                  (objective.evaluationStateRef ?? 'new')
+                  (objective.evaluationStateRef ??
+                    objective.observationRef ??
+                    'new')
                 }
                 objective={objective}
                 initialDraft={drafts.find(
