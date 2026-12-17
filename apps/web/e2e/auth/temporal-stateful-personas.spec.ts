@@ -305,15 +305,28 @@ async function clickCard(card: Locator, title: string): Promise<void> {
   }
 }
 
+async function waitForActivityControls(inspector: Locator): Promise<void> {
+  // Recurring Activity personas all have planned Sessions and Objectives.
+  // Both arrive asynchronously and can move the toolbar after a pointer check.
+  await expect(
+    inspector.getByRole('button', { name: 'Registrazioni delle Sessioni' }),
+  ).toBeVisible();
+  await expect(
+    inspector.getByRole('group', { name: 'Elenco obiettivi' }),
+  ).toBeVisible();
+}
+
 async function openEdit(
   page: Page,
   day: string,
   title: string,
+  recurringKind?: PersonaCase['kind'],
 ): Promise<Locator> {
   const card = await assertCard(page, day, title);
   await clickCard(card, title);
   const inspector = page.locator('.timeline-event-modal[role="dialog"]');
   await expect(inspector).toBeVisible();
+  if (recurringKind === 'activity') await waitForActivityControls(inspector);
   await inspector
     .getByRole('button', { name: 'Modifica', exact: true })
     .click();
@@ -1173,7 +1186,7 @@ async function seriesRevision(
   originalTruth: PersonaTruth,
   fromNext = false,
 ): Promise<PersonaTruth> {
-  const inspector = await openEdit(page, day, originalTitle);
+  const inspector = await openEdit(page, day, originalTitle, persona.kind);
   const scope = page.getByRole('dialog', { name: 'Modifica ricorrenza' });
   await scope
     .getByRole('button', {
@@ -1337,6 +1350,7 @@ async function recolorExistingSeriesArea(
   page: Page,
   day: string,
   title: string,
+  kind: PersonaCase['kind'],
   truth: PersonaTruth,
 ): Promise<void> {
   expect(truth.areaRef, 'precondition: assigned existing Life Area').toEqual(
@@ -1358,7 +1372,7 @@ async function recolorExistingSeriesArea(
   const newColor = originalColor === '#FFD600' ? '#4285F4' : '#FFD600';
   const newColorName = newColor === '#4285F4' ? 'Blu' : 'Giallo';
   expect(newColor).not.toBe(originalColor);
-  const editor = await openEdit(page, day, title);
+  const editor = await openEdit(page, day, title, kind);
   await page
     .getByRole('dialog', { name: 'Modifica ricorrenza' })
     .getByRole('button', { name: 'Questa e le successive' })
@@ -1410,7 +1424,7 @@ async function localRevision(
   kind: PersonaCase['kind'],
   changedTitle: string,
 ): Promise<void> {
-  const inspector = await openEdit(page, day, title);
+  const inspector = await openEdit(page, day, title, kind);
   const scope = page.getByRole('dialog', { name: 'Modifica ricorrenza' });
   await scope.getByRole('button', { name: 'Solo questa istanza' }).click();
   await inspector
@@ -1537,9 +1551,13 @@ async function deleteRecurringAndProveNoResurrection(
   kind: PersonaCase['kind'],
   laterTitle = currentTitle,
 ): Promise<void> {
-  const card = await assertCard(page, selectedDay, currentTitle);
-  await clickCard(card, currentTitle);
   const inspector = page.locator('.timeline-event-modal[role="dialog"]');
+  async function inspectForDeletion(day: string, title: string) {
+    const card = await assertCard(page, day, title);
+    await clickCard(card, title);
+    if (kind === 'activity') await waitForActivityControls(inspector);
+  }
+  await inspectForDeletion(selectedDay, currentTitle);
   const deletionButton = kind === 'event' ? 'Elimina Event' : 'Elimina';
   await inspector
     .getByRole('button', { name: deletionButton, exact: true })
@@ -1576,8 +1594,7 @@ async function deleteRecurringAndProveNoResurrection(
   await openHome(page, selectedDay);
   await expect(onDay(page, selectedDay, currentTitle)).toHaveCount(0);
 
-  const future = await assertCard(page, laterDay, laterTitle);
-  await clickCard(future, laterTitle);
+  await inspectForDeletion(laterDay, laterTitle);
   await inspector
     .getByRole('button', { name: deletionButton, exact: true })
     .click();
@@ -1876,6 +1893,7 @@ test.describe('Temporal v2 — real stateful user personas', () => {
                   page,
                   future,
                   title,
+                  persona.kind,
                   authored.truth,
                 );
                 await assertCard(page, day, localTitle);

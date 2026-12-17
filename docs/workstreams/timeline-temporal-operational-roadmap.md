@@ -604,8 +604,9 @@ completes block 8 after fixing rapid edits against an outdated result.
 [User lifecycle and stateful runtime](timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
 complete block 9. [Activity personas](timeline-temporal-operational-map.md#b155-activity-personas)
 complete block 10. [Event personas](timeline-temporal-operational-map.md#b155-event-personas)
-complete block 11. After 378 ordinary executions, 183 remain in blocks
-12–14. Block 12 has not started.
+complete block 11. [Recurring Activities](timeline-temporal-operational-map.md#b155-recurring-activities)
+complete block 12. After 438 ordinary executions, 123 remain in blocks
+13–14. Block 13 has not started.
 The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the

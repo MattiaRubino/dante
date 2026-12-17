@@ -6,7 +6,7 @@
 `feature/timeline-temporal-operational` before expanding its product scope.
 **2026-12-17. B15.3 and B15.4 closed in bounded scope.
 [B15.5](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-remains open after block 11. The first eleven blocks cover 378 of 561 Timeline
+remains open after block 12. The first twelve blocks cover 438 of 561 Timeline
 browser executions. Three cover the renewal UI with controlled responses.
 The [Session recording editor](workstreams/timeline-temporal-operational-map.md#b155-session-recording-editor)
 passed 60/60. [Objective recording](workstreams/timeline-temporal-operational-map.md#b155-objective-recording)
@@ -14,8 +14,9 @@ passed 60/60 after fixing successive edits against an old result revision.
 [User lifecycle and stateful runtime](workstreams/timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
 passed 32/32. [Activity personas](workstreams/timeline-temporal-operational-map.md#b155-activity-personas)
 passed 60/60. [Event personas](workstreams/timeline-temporal-operational-map.md#b155-event-personas)
-passed 60/60. The remaining three blocks have 183 ordinary executions.
-Block 12 has not started.
+passed 60/60. [Recurring Activities](workstreams/timeline-temporal-operational-map.md#b155-recurring-activities)
+passed 60/60. The two remaining blocks have 123 ordinary executions.
+Block 13 has not started.
 The owner deferred optional performance improvements until the final review.
 The desktop Firefox scrolling check is still deferred. Review one block
 at a time. The owner ended the overlap experiment after the early

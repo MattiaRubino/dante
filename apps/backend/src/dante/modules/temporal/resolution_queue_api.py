@@ -490,6 +490,7 @@ async def list_home_objective_work(
         )
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
+            await prepare_home_read(session)
             rows = (
                 (
                     await session.execute(

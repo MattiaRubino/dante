@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context, require_mutating_dante_context
+from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.modules.temporal.objective_measurements import (
     DURATION_UNIT,
     SESSION_MEASURE,
@@ -846,6 +847,7 @@ async def _list_objectives(
             request.app.state.database_runtime.session_factory() as session,
             session.begin(),
         ):
+            await prepare_home_read(session)
             rows = (
                 (
                     await session.execute(
@@ -1245,6 +1247,9 @@ async def _apply_objective_edits_in_session(
                 verification_mode=addition.verification_mode,
                 expected_revision=0,
             )
+    # Use the same plan as the Inspector for the batch readback. The caller
+    # retains its transaction and the setting expires at commit or rollback.
+    await prepare_home_read(session)
     rows = (
         (
             await session.execute(

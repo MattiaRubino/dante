@@ -28,6 +28,7 @@ from dante.modules.temporal.activity_edit_snapshot_api import (
 )
 from dante.modules.temporal.authoring import planned_session_name
 from dante.modules.temporal.decomposition_api import ActivityScheduleResponse
+from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.modules.temporal.life_area import _fingerprint as life_area_fingerprint
 from dante.modules.temporal.life_area_assignment import _fingerprint as assignment_fingerprint
 from dante.modules.temporal.reality_objective_api import (
@@ -1351,6 +1352,9 @@ async def _commit_activity_atomic_edit_once(
         # A single edit can enable the main Session and link an Objective to it.
         if body.replan is not None or body.core is not None or body.objectives is not None:
             await validate_session_sources(session, actor, activity_ref)
+        # A profile-only edit also reads verification for every Objective
+        # in the returned snapshot, even when there was no Objective batch.
+        await prepare_home_read(session)
         response = ActivityAtomicEditResponse(
             snapshot=await _read(session, actor, activity_ref),
             objectives=objectives,

@@ -24,17 +24,139 @@ candidate. Full qualification on one revision remains open.
 | 9 | [User lifecycle and stateful runtime](#b155-user-lifecycle-and-stateful-runtime) excluding V2-RT-02 Chromium | 32 / 32 | PASS |
 | 10 | [Stateful personas V2-P1-A](#b155-activity-personas) | 60 / 60 | PASS |
 | 11 | [Stateful personas V2-P1-E](#b155-event-personas) | 60 / 60 | PASS |
-| 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
+| 12 | [Stateful personas V2-P2-A](#b155-recurring-activities) | 60 / 60 | PASS |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **378 / 561** | **183 remaining** |
+| **Total** | **Three engines** | **438 / 561** | **123 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Stop after block 11. V2-P2-A remains NOT_RUN. Keep the one-block-at-a-time
-sequence for the remaining three blocks.
+Block 12 is complete. V2-P2-E remains NOT_RUN. Keep the final two
+blocks separate.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Recurring Activities
+
+**2026-12-17. Local block 12 on `feature/timeline-temporal-operational`,
+base `d34fb91c6a5fb504c1fab32950ffd9e0d3a45de9`.** From `apps/web` run
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-stateful-personas.spec.ts --grep V2-P2-A`.
+The [matrix](../../apps/web/e2e/auth/temporal-stateful-case-matrix.ts)
+selects A01–A20 on Chromium, Firefox and WebKit. Each uses one worker,
+a separate local HTTPS stack with disposable PostgreSQL 18.6 and
+[synthetic accounts](../../apps/web/e2e/auth/temporal-stateful-journey-support.ts)
+162–181, 262–281 or 362–381 respectively.
+
+The [journeys](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+exercise daily, weekly, monthly, custom and yearly series, including
+two all-day Activities per engine. They check the first and middle
+exceptions, edits from the selected instance and from the next one,
+planned Sessions, Objectives, and single then whole-series deletion.
+Five finite series per engine preserve the fifth instance and exclude
+a sixth. Nine cases per engine recolor an existing Life Area.
+
+### Block 12 investigation and correction
+
+The first ordinary run passed 58/60. Firefox A04 clicked Delete while
+Sessions and Objectives were shifting the toolbar. Its trace shows no
+delete preflight. Chromium A19 reached the edit dialog on a different
+Occurrence from the local edit but received `selected_protection=local_change`
+instead of the expected unprotected scope. Keep this as an unexplained
+signal. The intermediate ordinary run passed 60/60 including A19.
+Read-only sampling of the disposable databases did not show an inverted
+timestamp for objectives, schedules or policies created in the binding
+transaction. The sampling cannot exclude other causes.
+
+The diagnostic replay passed 59/60. Chromium A19 timed out waiting for
+the Edit button to stabilize. The Activity objective read took 2.38 s.
+This failure preceded the scope choice. The test now waits for the
+session control and objective list before recurring Activity toolbar
+actions. It still requires the exact scope, two successful deletions
+and absence of the deleted items after checkpoint and reload.
+
+On a repeatable-read snapshot as `dante_runtime`, the five-objective
+verification query returned identical results with PostgreSQL JIT on,
+off, off and on. Durations were 2311, 3.3, 2.5 and 2286 ms. A separate
+three-objective snapshot gave 59, 13, 15 and 50 ms for Objective work.
+A 100-Activity control showed no meaningful Objective work gain. Query
+planning costs vary with the data and planner statistics.
+
+Reuse the [local read setting](../../apps/backend/src/dante/modules/temporal/home_read_plan.py)
+for [Objective list and batch readback](../../apps/backend/src/dante/modules/temporal/reality_objective_api.py)
+and [Home Objective work](../../apps/backend/src/dante/modules/temporal/resolution_queue_api.py).
+The batch setting lasts from its final projection to the end of the
+enclosing transaction. No query filters, permissions, server defaults,
+schema or mutation semantics changed. The [runtime-role regression](../../apps/backend/tests/integration/temporal/test_home_read_transactions.py)
+first observed JIT on in the readback. It verifies JIT off, correct
+values, foreign isolation and restoration on the same connection at
+commit and rollback. The first 35 targeted PostgreSQL tests passed. Ruff,
+mypy, Web typecheck, targeted ESLint and Prettier passed.
+
+A second replay isolated a remaining cost in the final Activity
+snapshot, even for an occurrence-profile change without an Objective
+batch. The same four-objective snapshot in the runtime role took
+1735, 6, 5 and 2077 ms with JIT on, off, off and on. Results matched.
+[Atomic Activity Save](../../apps/backend/src/dante/modules/temporal/activity_replan_api.py)
+now applies the local read policy before returning this snapshot.
+The regression failed before that call and passed after it, including
+a planned Session rename that retains the Objective. The expanded
+PostgreSQL selection passed 53 tests, including Activity replan.
+
+### Block 12 measurements and review
+
+The final ordinary tests and isolated replays each passed 60/60
+without skips or retries. Ordinary projects ran in parallel. For the
+measurements, WebKit started after the final backend change and before
+the last ordinary run. Chromium and Firefox ran after that run.
+Fingerprints matched. The observer waited 650 ms only at context
+close. Times show median / nearest-rank p95 in ms from click to a
+visible panel or dismissal. Home ends at the first ready frame.
+Durations in seconds include stack startup and teardown.
+
+| Engine | Ordinary / replay (s) | Home | Inspector | Local Save | Series preview | Confirm | Delete series |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 875.6 / 508.4 | 165 / 266 | 20 / 27 | 281 / 585 | 313 / 1130 | 540 / 1293 | 289 / 1256 |
+| Firefox | 985.4 / 607.3 | 267 / 350 | 27 / 84 | 103 / 356 | 162 / 582 | 314 / 1217 | 316 / 1279 |
+| WebKit | 928.6 / 663.1 | 319 / 657 | 34 / 60 | 125 / 440 | 359 / 829 | 465 / 1479 | 480 / 2077 |
+
+Each engine supplied 45 local saves, 49 previews and 20 whole-series
+deletions. Chromium missed one confirmation frame. All 147 series
+commits succeeded. Keep the cost of large open-series previews and
+deletions for review. A06 on WebKit took 3329 ms on the server for
+7056 deleted rows. The five bounded series took at most 453 ms there.
+
+The following comparison uses successful page requests from the same
+19 cases per engine, excluding A19 on both sides because of its
+incomplete first replay. Values are median / p95 time to first byte
+in ms. Runs used independent local databases and loads varied.
+
+| Engine | Objectives before | After | Atomic Save before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium | 109 / 2441 | 68 / 101 | 91 / 2678 | 105 / 528 |
+| Firefox | 302 / 2246 | 62 / 84 | 100 / 2370 | 40 / 278 |
+| WebKit | 76 / 2689 | 68 / 108 | 95 / 2838 | 48 / 368 |
+
+The tails improved on all engines. Chromium's median atomic response
+increased by 14 ms. Retain repeated reads for review. There were
+1742–1784 tag reads per engine across the journeys.
+
+All 609 user commands returned 200. All 3507 observed Temporal writes
+used HTTPS and a CSRF header. No off-origin HTTP request or 5xx was
+observed. Direct test API reads are separate. Each browser saw 120
+reminder 404s for unavailable schedules. Of 65,732 GETs, 10,078
+lacked an observed reply. Of 2898 automatic checkpoints, 1182 lacked
+one, including 1181 interrupted near navigation or closure. WebKit
+reported 338 fetch errors within 2–35 ms of a navigation, document
+commit or closure. On A01 and A11 a diagnostic allowing 650 ms before
+leaving Home reduced the error count from 105 to one, 12 ms from
+navigation. Both passed. No wait was added to the tracked journeys.
+
+The intermediate WebKit harness left one disposable database behind.
+After removing only the labelled test container and its anonymous
+volume, both Docker inventories matched the baseline. Local report
+and comparison in `temp/b155-p2a-d34fb91c6/REPORT.md` and
+`temp/b155-p2a-d34fb91c6/comparison.log`. Full qualification
+on one revision remains open. Block 13 has not started.
 
 ## B15.5 Event personas
 

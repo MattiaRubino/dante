@@ -13,10 +13,24 @@ from tests.integration.temporal.test_session_panel import _fake_request
 
 from dante.modules.temporal.activity_edit_snapshot_api import get_activity_edit_snapshot
 from dante.modules.temporal.activity_inspector_api import get_self_activity_session_impact
+from dante.modules.temporal.activity_replan_api import (
+    ActivityAtomicEditCommand,
+    AtomicPlannedName,
+    apply_activity_atomic_edit,
+)
 from dante.modules.temporal.application import TemporalTimelineApplication, TimelinePersistenceError
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.contracts import TimelineWindowQuery
-from dante.modules.temporal.resolution_queue_api import list_resolution_queue
+from dante.modules.temporal.reality_objective_api import (
+    ActivityObjectiveBatchCommand,
+    ObjectiveCreateCommand,
+    apply_activity_objective_edits_in_session,
+    list_activity_objectives,
+)
+from dante.modules.temporal.resolution_queue_api import (
+    list_home_objective_work,
+    list_resolution_queue,
+)
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.temporal.session_panel_api import get_session_panel
 from dante.platform.database.runtime import create_database_runtime
@@ -100,6 +114,113 @@ async def test_home_projection_jit_is_local_to_each_read(migrated_database: Any)
         with pytest.raises(TimelinePersistenceError):
             await timeline.read_window(query=query, context=context)
         await check_restored()
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.postgres
+@pytest.mark.asyncio
+async def test_objective_read_plans_restore_jit_after_commit_and_rollback(
+    migrated_database: Any,
+) -> None:
+    actor = _seed_self_person(migrated_database)
+    other = _seed_self_person(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    request = _fake_request(runtime)
+    context = _context(actor)
+    probe = "SELECT pg_backend_pid(), current_setting('jit')"
+    observed: list[tuple[int, str]] = []
+
+    def observe(conn: Connection, _cursor: Any, statement: str, *_args: Any) -> None:
+        # Watch the projections themselves, including the readback inside a write.
+        if (
+            "dante.get_self_objective_verification" in statement
+            or "WITH self_subject AS" in statement
+        ):
+            pid, setting = conn.exec_driver_sql(probe).one()
+            observed.append((pid, setting))
+
+    async def check_restored(count: int) -> None:
+        assert observed == [(backend, "off")] * count
+        observed.clear()
+        async with runtime.session_factory.begin() as session:
+            assert (await session.execute(text(probe))).one() == (backend, "on")
+
+    try:
+        start = datetime(2020, 1, 2, 9, tzinfo=UTC)
+        created = await TemporalAuthoringApplication(runtime.session_factory).create_activity(
+            self_person_ref=actor,
+            operation_id="objective:activity",
+            title="Studio",
+            placement=AbsoluteIntervalPlacement(
+                starts_at=start, ends_at=datetime(2020, 1, 2, 10, tzinfo=UTC)
+            ),
+            planned_slices=(None,),
+            planned_slice_names=("Prima",),
+        )
+        ref = created.item.subject_native_ref
+        objective = ObjectiveCreateCommand(
+            operation_id="objective:readback",
+            label="Lettura",
+            result_kind="boolean",
+            presentation_order=1,
+        )
+        async with runtime.session_factory.begin() as session:
+            await session.execute(text("SET jit = on"))
+            backend = await session.scalar(text("SELECT pg_backend_pid()"))
+        event.listen(runtime.engine.sync_engine, "before_cursor_execute", observe)
+        async with runtime.session_factory.begin() as session:
+            saved = await apply_activity_objective_edits_in_session(
+                session,
+                actor=actor,
+                subject_ref=ref,
+                payload=ActivityObjectiveBatchCommand(add=[objective]),
+                effective_zone_id=context.effective_zone_id,
+            )
+        assert [row.label for row in saved] == ["Lettura"]
+        await check_restored(1)
+        listed = await list_activity_objectives(ref, context, request)
+        assert [row.objective_ref for row in listed] == [saved[0].objective_ref]
+        assert listed[0].input_opens_at == start
+        await check_restored(2)
+        initial = await get_activity_edit_snapshot(ref, context, request, Response())
+        await check_restored(1)
+        planned = next(row for row in initial.schedules if row.role_code == "planned")
+        # No Objective batch runs on this path. The final snapshot still resolves
+        # verification for each existing Objective and needs its own read policy.
+        result = await apply_activity_atomic_edit(
+            ref,
+            ActivityAtomicEditCommand(
+                planned_names=[
+                    AtomicPlannedName(
+                        schedule_ref=planned.schedule_ref,
+                        expected_name="Prima",
+                        name="Seconda",
+                    )
+                ]
+            ),
+            context,
+            request,
+            Response(),
+        )
+        assert [row.objective_ref for row in result.snapshot.objectives] == [saved[0].objective_ref]
+        assert any(row.display_name == "Seconda" for row in result.snapshot.schedules)
+        await check_restored(1)
+        work = await list_home_objective_work(request, context, Response())
+        assert [row.objective_ref for row in work] == [saved[0].objective_ref]
+        await check_restored(1)
+        assert not await list_home_objective_work(request, _context(other), Response())
+        await check_restored(1)
+        async with runtime.session_factory.begin() as session:
+            await apply_activity_objective_edits_in_session(
+                session,
+                actor=actor,
+                subject_ref=ref,
+                payload=ActivityObjectiveBatchCommand(),
+                effective_zone_id=context.effective_zone_id,
+            )
+            await session.rollback()
+        await check_restored(1)
     finally:
         await runtime.dispose()
 
