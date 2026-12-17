@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 14, 2026-12-17
+## Resume here — B15.5 after targeted review phase 1, 2026-12-17
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -53,9 +53,14 @@ passed 63/63 including EFIRST. Keep the viewport, Inspector title and
 local Event input checks. Preserve the original Schedule and the separate
 identity of the recurring Event source. Keep deletion filtering scoped
 to the confirmed Event or Occurrence and the current notification.
-Next, review the performance and stability findings across the blocks
-with the owner, including repeated reads and slow series operations.
-Keep full qualification on one revision and the real-app review open.
+The owner closed the E2E campaign and excluded rerunning the suite.
+[Phase 1](timeline-temporal-operational-map.md#b155-targeted-review)
+passed 16 isolated persona runs and six selected temporal unit cases.
+The separate Rome browser diagnostic confirmed the repeated-hour
+layout limitation. Keep the Firefox card shift, Inspector double reads,
+serial creation commands and slow large-series deletion visible.
+No product change or later phase in this review. Full qualification on
+one revision and the owner's real-app review remain open.
 
 [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
 fixed post-move reads for multi-interval Activities and Events. Keep the

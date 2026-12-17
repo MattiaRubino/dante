@@ -43,8 +43,9 @@ Deletion notifications now exclude the removed Event or Occurrence
 while retaining refreshes for surviving readers.
 The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
 records 561/561 across 14 blocks. Qualification on one revision remains open.
-Resolve confirmed defects in each block and review optional performance
-improvements at the end.
+The [targeted review](timeline-temporal-operational-map.md#b155-targeted-review)
+isolates the remaining costs and display limitations. Keep the 16
+persona repeats and separate Rome DST diagnostic outside the ledger.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
 Keep the [fifth pass](timeline-temporal-operational-map.md#continuous-timeline-and-day) on continuous Timeline and Day.
 Retain the [fourth performance pass](timeline-temporal-operational-map.md#calendar-windows-and-life-area-colors).

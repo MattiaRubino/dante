@@ -35,6 +35,74 @@ The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
 
+## B15.5 Targeted review
+
+**2026-12-17. Phase 1 on `a7a0464b5752466e09e189f67dc6083d0d89649a`.**
+The owner closed the block campaign and excluded a full E2E rerun.
+These diagnostics leave the 561 total unchanged. They do not establish
+qualification on a single revision. No product, schema or test changes.
+
+From `apps/web`, select one case in
+[the persona spec](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+with `--grep 'V2-P2-A19 ' --project=chromium` or the matching case and
+engine below. The local observer imported the original spec. Each run
+used its own HTTPS stack, synthetic accounts, fresh PostgreSQL, the
+same production build, one worker and zero retries. All 16 runs passed.
+
+| Engine | One run each | Two runs each |
+| --- | --- | --- |
+| Chromium | P1-A01, P1-A19, P1-E20, P3-A10 | P2-A19, P2-E04 |
+| Firefox | P3-A03, P2-E06 | P3-A01, P3-A07 |
+| WebKit | — | P2-A06 |
+
+- **Stability.** No unexpected local protection in P2-A19 or missing area
+  in P2-E04. On Firefox P3-A07 the slowest Activity Objective response
+  started at 76 and 75 ms across six reads per run. The earlier timeout
+  did not recur. Parallelism remains an unproven cause.
+- **Card movement.** During one Firefox P3-A01 observation the title
+  center moved from y=361.71 to 377.83 CSS pixels in 81 ms as both
+  counters appeared. Ancestor scroll positions stayed fixed. The previous
+  center was outside the new button. Keep the existing readiness and
+  heading checks. Layout stability remains open.
+- **Inspector.** In each Chromium P2-A19 run, seven pairs of Session GETs
+  and seven pairs of children GETs overlapped and returned 200 twice.
+  Match exact URL before the first response and reset on navigation or
+  write start/response, including checkpoints.
+  [Editor eligibility](../../apps/web/src/features/home/ui/timeline/activity-session-recording-editor.tsx)
+  and [planned detail](../../apps/web/src/features/temporal/activity-planned-sessions-card-detail.tsx)
+  both request these resources. Review sharing within one Inspector open
+  with independent failure handling and fresh reads after writes.
+- **Creation.** Chromium P1-A01, A19 and E20 made 3, 22 and 6 sequential
+  commands respectively. Submit to last response took 273, 779 and 374 ms
+  on creation and 245, 719 and 314 ms on duplication. Preserve the ordering
+  and partial failure contract in any future batching work.
+- **Deletion.** On isolated WebKit P2-A06 the six deletion preview GETs
+  took 1972–2169 ms to first byte. Whole-series confirmation to dialog
+  dismissal took 3054 and 3058 ms. The server logged 2980 and 2985 ms
+  on attempt one for 7459 and 7485 rows. This cost persists without other
+  stacks. P3-A10 Chromium and P2-E06 Firefox logged 670 and 202 ms for
+  different series shapes. These are individual samples across different
+  data sets. Preserve fingerprint and serializable deletion checks.
+- **Network.** All 238 page Temporal commands excluding checkpoints
+  received 2xx. All 1004 observed Temporal writes including checkpoints
+  used HTTPS and carried the CSRF header. No off-origin HTTP requests
+  observed. The only HTTP errors were 93 unavailable reminders. WebKit
+  emitted 14 fetch errors within 12 ms of navigation or commit. They
+  could not be tied individually to cancelled requests. This observation
+  does not qualify security or establish a cause.
+- **Rome DST.** A separate Chromium diagnostic authored five 30-minute
+  Events through the real API and checked returned UTC endpoints and
+  Home cards. On 29 March 2026 the crossing read 01:45–03:15. On
+  25 October 2026 the 00:15 and 01:15 UTC Events both read 02:15–02:45
+  at the same vertical offset in separate columns. The
+  [TMP-VIEW-017 limitation](../product/temporal/timezone-and-time-editing.md)
+  remains. Six selected Vitest cases passed across Event editing,
+  canonical drag revision and Session reality. The filter excluded 40.
+
+Local evidence in `temp/b155-residui-a7a0464b5/REPORT.md` includes
+commands, timings, network summaries and the geometry probes. Treat the
+remaining items as scoped follow-ups. No later phase ran in this review.
+
 ## B15.5 Converted series
 
 **2026-12-17. Local block 14 on `feature/timeline-temporal-operational`,

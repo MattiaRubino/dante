@@ -4,7 +4,7 @@
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
 B15.4 closed in bounded scope. [B15.5](#b155--qualify-one-final-candidate)
-in local browser qualification by block as of 2026-12-16.**
+remains open after targeted review phase 1 on 2026-12-17.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -604,15 +604,14 @@ completes block 8 after fixing rapid edits against an outdated result.
 [User lifecycle and stateful runtime](timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
 complete block 9. [Activity personas](timeline-temporal-operational-map.md#b155-activity-personas)
 complete block 10. [Event personas](timeline-temporal-operational-map.md#b155-event-personas)
+complete block 11. [Recurring Activities](timeline-temporal-operational-map.md#b155-recurring-activities)
 complete block 12. [Recurring Events](timeline-temporal-operational-map.md#b155-recurring-events)
 complete block 13. [Converted series](timeline-temporal-operational-map.md#b155-converted-series)
 complete block 14. The local browser review covered 561/561 ordinary
-executions across multiple revisions. Review the remaining performance
-and stability findings before the final candidate gate.
-The owner deferred optional optimization work to the final review.
-Measure each journey, investigate anomalies and correct confirmed issues
-before repeating that block. Check any claimed deprecation against the
-current product contract. A failed assertion alone cannot establish one.
+executions across multiple revisions. The owner closed this campaign
+and excluded another full E2E run. The [targeted review](timeline-temporal-operational-map.md#b155-targeted-review)
+completed phase 1 in isolation. Keep these diagnostics separate from
+the ledger. The full qualification reference below remains unfulfilled.
 Defer Grafana. See [dependency review and candidate scope](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
 
 Reconcile documentation, migrations and catalog. Regenerate OpenAPI and

@@ -18,11 +18,11 @@ passed 60/60. [Recurring Activities](workstreams/timeline-temporal-operational-m
 and [Recurring Events](workstreams/timeline-temporal-operational-map.md#b155-recurring-events)
 each passed 60/60. [Converted series](workstreams/timeline-temporal-operational-map.md#b155-converted-series)
 passed 63/63. All counts are per block. Qualification on one revision remains open.
-The owner deferred optional performance improvements until the final review.
-The desktop Firefox scrolling check is still deferred. Review one block
-at a time. The owner ended the overlap experiment after the early
-Chromium run of block 10. Keep timing runs isolated. Investigate and
-correct confirmed problems in each block before moving on. Grafana deferred.
+The owner closed the E2E campaign and excluded a full rerun.
+[Targeted review](workstreams/timeline-temporal-operational-map.md#b155-targeted-review)
+completed phase 1 with 16 isolated persona passes. Large-series latency,
+Inspector reads, creation writes, card movement and repeated-hour layout
+remain follow-ups. Desktop Firefox scrolling and Grafana remain deferred.
 The [sixth performance pass](workstreams/timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
 covers Activity Edit, shared card reads and 33 mounted cards before B15.5.
 Week remains deferred.**
