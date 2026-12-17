@@ -603,8 +603,9 @@ complete block 7. [Objective recording](timeline-temporal-operational-map.md#b15
 completes block 8 after fixing rapid edits against an outdated result.
 [User lifecycle and stateful runtime](timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
 complete block 9. [Activity personas](timeline-temporal-operational-map.md#b155-activity-personas)
-complete block 10. After 318 ordinary executions, 243 remain in blocks
-11–14. The owner stopped the current run before block 11.
+complete block 10. [Event personas](timeline-temporal-operational-map.md#b155-event-personas)
+complete block 11. After 378 ordinary executions, 183 remain in blocks
+12–14. Block 12 has not started.
 The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the

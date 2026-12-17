@@ -23,18 +23,117 @@ candidate. Full qualification on one revision remains open.
 | 8 | [Objective recording](#b155-objective-recording) | 60 / 60 | PASS |
 | 9 | [User lifecycle and stateful runtime](#b155-user-lifecycle-and-stateful-runtime) excluding V2-RT-02 Chromium | 32 / 32 | PASS |
 | 10 | [Stateful personas V2-P1-A](#b155-activity-personas) | 60 / 60 | PASS |
-| 11 | Stateful personas V2-P1-E | 0 / 60 | NOT_RUN |
+| 11 | [Stateful personas V2-P1-E](#b155-event-personas) | 60 / 60 | PASS |
 | 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **318 / 561** | **243 remaining** |
+| **Total** | **Three engines** | **378 / 561** | **183 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Stop after block 10. V2-P1-E remains NOT_RUN. The owner restored the
-one-block-at-a-time sequence for the remaining four blocks.
+Stop after block 11. V2-P2-A remains NOT_RUN. Keep the one-block-at-a-time
+sequence for the remaining three blocks.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Event personas
+
+**2026-12-17. Local block 11 on `feature/timeline-temporal-operational`,
+base `28ce63547846627e1df5cb27887e3542f8bd0129`.** Run
+`pnpm exec playwright test --config playwright.auth.config.ts temporal-stateful-personas.spec.ts --grep V2-P1-E`
+from `apps/web`. The [Event matrix](../../apps/web/e2e/auth/temporal-stateful-case-matrix.ts)
+selects E01–E20 on Chromium, Firefox and WebKit. Each project uses
+one worker, a separate local HTTPS stack with disposable PostgreSQL
+18.6 and [synthetic accounts](../../apps/web/e2e/auth/temporal-stateful-journey-support.ts)
+102–121, 202–221 or 302–321 respectively. The ordinary projects
+ran concurrently on one prebuilt frontend and passed 60/60 with
+no retries or skips.
+
+The [journeys](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+create timed and all-day Events with up to ten Agenda entries and
+five Objectives. They edit nested data, reassign the Life Area,
+cancel an unsaved edit and duplicate the final state. They cancel
+and then confirm deletion of the original, check its absence by API
+and read the surviving copy. Each engine also checks Draft Vault
+in five cases and timezone behavior in six.
+
+### Block 11 WebKit investigation
+
+The original ordinary run passed 60/60. Its first measured WebKit
+replay passed 16/20. E11 missed the discard prompt, E12 could not
+find the renamed card and E14 and E16 missed the new area color
+control. In each case the failing assertion depended on the first
+field changed in that edit. A four-case diagnostic reached duplication in E12
+but recorded no Duplicate click at the document and no composer.
+Keep the failed runs separate from the final samples.
+
+In 80 targeted WebKit openings, isolated fills retained their values.
+A separate probe focused the title as soon as the field mounted.
+The [Event editor](../../apps/web/src/features/home/ui/timeline/event-inspector-actions.tsx)
+mounts the fields before the [Inspector](../../apps/web/src/features/home/ui/timeline/timeline-overlays.tsx)
+switches modes and focuses its close button. The probe saw focus
+move from the field to that button 15–44 ms later in three captured
+transitions. This establishes a timing window. The first run did
+not record focus and cannot prove the cause of each failure.
+
+P1 Event now waits for the editor mode and close-button focus,
+asserts the first field value and waits for the objective list before
+clicking Duplicate. The original placement, discard, color, copy and
+server assertions remain. No production change, artificial delay or
+retry was added. The new ordinary run passed 60/60 with no retries
+or skips. Web typecheck, targeted ESLint and Prettier checks passed.
+
+### Block 11 measurements and review
+
+The final isolated replay passed 60/60 with no retries or skips.
+One engine ran at a time on the same frontend build. The local
+observer allowed 650 ms before context close and added no waits
+between actions. Durations include setup and teardown under different
+loads. Action times are median / nearest-rank p95 in milliseconds.
+Home ends at the first ready frame. Add and Save end when the form
+or editor disappears. Inspector, Edit and Duplicate end when the
+target becomes visible. The observer stops after five seconds.
+
+| Engine | Ordinary / replay (s) | Home | Add | Inspector | Edit | Save | Duplicate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 350.8 / 247.4 | 162 / 232 | 250 / 323 | 18 / 24 | 80 / 114 | 170 / 202 | 76 / 98 |
+| Firefox | 461.5 / 377.2 | 259 / 1111 | 286 / 553 | 27 / 82 | 89 / 376 | 142 / 219 | 94 / 167 |
+| WebKit | 426.9 / 288.8 | 308 / 666 | 384 / 532 | 31 / 53 | 108 / 171 | 148 / 175 | 206 / 260 |
+
+Each engine supplied 136 Inspector, 71 Edit, 41 Save and 20 Duplicate
+samples. Chromium and WebKit supplied 40 Add samples each. Firefox
+supplied 38 because navigation preceded the closing frame on E17
+and E20. All 120 creations, including copies, returned 201.
+All 19 Firefox Home samples above 650 ms came from E01 and E02.
+A separate replay of those two passed with Home at 259 / 352 ms
+across 28 samples. The table retains the original spike.
+
+All 120 submissions issued sequential writes for the Event and
+its Objectives. Median Add with one or two Objectives was 203 / 215 /
+229 ms across Chromium, Firefox and WebKit. With five it was 296 /
+330 / 455 ms. The cases differ in other fields too. Retain the
+write sequence and repeated Life Area and tag reads for final review.
+Each engine requested Life Areas 1,301–1,333 times and tags 1,051–1,083
+times across the journeys, including repeated Home navigation.
+
+All 726 user commands returned 200 or 201, including 123 atomic edits
+and 60 deletions. The median time to first byte for atomic edits was
+29 / 31 / 33 ms. The 2,961 observed Temporal writes used HTTPS and
+had a CSRF header. No off-origin HTTP request, 5xx or subsequent
+page GET of the deleted Event was observed. Direct API checks were
+separate. Each browser saw 168 reminder 404s for unavailable schedules.
+Of 39,334 GETs, 2,688 lacked an observed reply. All 55 automatic
+checkpoints without an observed reply out of 2,235 were interrupted
+near navigation or closure. WebKit emitted 141 fetch errors within
+3–25 ms of navigation, document commit or closure. A separate local
+control allowed 650 ms before leaving Home on E08 and E11. Both
+passed and their combined error count fell from 38 to zero.
+
+Docker container and volume inventories matched their starting lists.
+The per-case report and submission details are local in
+`temp/b155-p1e-28ce63547/REPORT.md` and
+`temp/b155-p1e-28ce63547/submit.csv`. Full qualification on
+one revision remains open. Block 12 has not started.
 
 ## B15.5 Activity personas
 

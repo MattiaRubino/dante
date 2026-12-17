@@ -395,6 +395,25 @@ async function saveOneOffEditor(
   }
 }
 
+async function fillFirstOneOffField(
+  editor: Locator,
+  item: CreatedItem,
+  name: string,
+  value: string,
+): Promise<void> {
+  if (item.kind === 'event') {
+    // The fields mount before the Inspector switches modes and restores
+    // focus. A WebKit fill can otherwise lose focus mid-input.
+    await expect(editor).toHaveClass(/timeline-event-modal--event-edit/);
+    await expect(
+      editor.getByRole('button', { name: 'Chiudi Inspector', exact: true }),
+    ).toBeFocused();
+  }
+  const field = editor.getByRole('textbox', { name });
+  await field.fill(value);
+  if (item.kind === 'event') await expect(field).toHaveValue(value);
+}
+
 async function editOneOff(
   page: Page,
   day: string,
@@ -429,11 +448,12 @@ async function editOneOff(
     truth.description === null
       ? newTitle + ' descrizione aggiunta'
       : truth.description + ' modificata';
-  await editor
-    .getByRole('textbox', {
-      name: item.kind === 'event' ? 'Titolo Event' : 'Titolo',
-    })
-    .fill(newTitle);
+  await fillFirstOneOffField(
+    editor,
+    item,
+    item.kind === 'event' ? 'Titolo Event' : 'Titolo',
+    newTitle,
+  );
   await editor
     .getByRole('textbox', { name: 'Descrizione' })
     .fill(newDescription);
@@ -590,11 +610,12 @@ async function reassignAreaAndCancel(
   const { item, truth } = authored;
   const editor = await openEdit(page, day, truth.title);
   const nextArea = uniqueTitle('nuova area dopo modifica');
-  await editor
-    .getByRole('textbox', {
-      name: item.kind === 'event' ? 'Area (opzionale)' : 'Area assegnata',
-    })
-    .fill(nextArea);
+  await fillFirstOneOffField(
+    editor,
+    item,
+    item.kind === 'event' ? 'Area (opzionale)' : 'Area assegnata',
+    nextArea,
+  );
   await editor
     .getByRole('button', {
       name:
@@ -628,11 +649,12 @@ async function reassignAreaAndCancel(
   await assertOneOffTruth(page, updated);
 
   const cancelEditor = await openEdit(page, day, truth.title);
-  await cancelEditor
-    .getByRole('textbox', {
-      name: item.kind === 'event' ? 'Titolo Event' : 'Titolo',
-    })
-    .fill(truth.title + ' NON SALVATO');
+  await fillFirstOneOffField(
+    cancelEditor,
+    item,
+    item.kind === 'event' ? 'Titolo Event' : 'Titolo',
+    truth.title + ' NON SALVATO',
+  );
   await cancelEditor.getByRole('button', { name: 'Annulla' }).click();
   const discard = page.getByRole('alertdialog', {
     name: 'Modifiche non salvate',
@@ -667,6 +689,12 @@ async function duplicateAndCompare(
   const card = await assertCard(page, day, truth.title);
   await clickCard(card, truth.title);
   const inspector = page.locator('.timeline-event-modal[role="dialog"]');
+  if (item.kind === 'event') {
+    // The Inspector can reposition as its objective list arrives.
+    await expect(
+      inspector.getByRole('group', { name: 'Elenco obiettivi' }),
+    ).toBeVisible();
+  }
   await inspector.getByRole('button', { name: 'Duplica' }).click();
   const composer = page.locator('[data-temporal-create="composer"]');
   await expect(composer).toBeVisible();

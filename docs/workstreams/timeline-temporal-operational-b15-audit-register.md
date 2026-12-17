@@ -30,8 +30,10 @@ An accepted Event series deletion no longer refreshes the removed
 Event's readers. A single occurrence deletion still refreshes the Event.
 [Activity personas](timeline-temporal-operational-map.md#b155-activity-personas)
 passed 60/60, including the early Chromium project counted once.
+[Event personas](timeline-temporal-operational-map.md#b155-event-personas)
+passed 60/60 with separate checks for Agenda, Objectives and duplication.
 The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-records 318/561 through block 10. Run each remaining block separately.
+records 378/561 through block 11. Run each remaining block separately.
 Resolve confirmed defects in each block and review optional performance
 improvements at the end.
 [Sixth performance pass](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars) covers Activity Edit, main marks and scrolling with 33 cards before B15.5.
