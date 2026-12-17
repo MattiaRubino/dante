@@ -409,6 +409,25 @@ it('keeps a long name readable without overlapping the numeric target and omits 
   expect(screen.queryByText('Sì / No')).toBeNull();
 });
 
+it('skips the obsolete Inspector read when the same save closes it', async () => {
+  source.listObjectives.mockResolvedValue([quantity]);
+  source.listObjectiveInputDrafts.mockResolvedValue([]);
+  const view = render(
+    <ObjectiveControls
+      kind="occurrence"
+      subjectRef="first"
+      parentKey="event:source"
+    />,
+  );
+  await screen.findByText(quantity.label);
+  act(() => {
+    invalidateTemporalTimelineRead();
+    view.rerender(<></>);
+  });
+  expect(source.listObjectives).toHaveBeenCalledOnce();
+  expect(source.listObjectiveInputDrafts).toHaveBeenCalledOnce();
+});
+
 it('refreshes mounted Event objectives after an atomic editor save', async () => {
   source.listObjectives
     .mockResolvedValueOnce([])

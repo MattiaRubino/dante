@@ -1,4 +1,4 @@
-## Resume here — B15.5 after focused corrections, 2026-12-17
+## Resume here — B15.5 residual review complete, 2026-12-17
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -59,10 +59,13 @@ passed 16 isolated persona runs and six selected temporal unit cases.
 [Phase 2](timeline-temporal-operational-map.md#b155-focused-corrections)
 reduced duplicate initial reads and large Activity series deletion cost.
 Keep measurements stable through a card press and refresh on release.
-The repeated-hour layout, serial creation, pre-press movement, other
-read overlaps and residual series latency remain follow-ups.
-Full qualification on one revision and the owner's real-app review
-remain open. No main integration or further phase ran.
+The [residual review](timeline-temporal-operational-map.md#b155-residual-review-closure)
+closed individual checks. Preserve paired rail refreshes and avoid reads
+from an Inspector closing on save. Headed Firefox in WSLg still shows
+frame pacing cost. WebKit errors cluster around navigation. The repeated
+hour produces one card per Event. No display change approved.
+Retain serial creation and the phase 2 limits. Full qualification on one
+revision and the owner's real-app review remain open. No main integration.
 
 [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
 fixed post-move reads for multi-interval Activities and Events. Keep the

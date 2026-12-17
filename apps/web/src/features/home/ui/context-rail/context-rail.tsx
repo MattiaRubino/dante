@@ -264,16 +264,32 @@ export function ContextRail() {
     [workSource],
   );
 
+  // A single save can notify the Timeline and then the rail from the
+  // Inspector's promise continuation. Invalidate old responses immediately
+  // and start one fresh pair after those notifications have settled.
+  const scheduledRead = useRef<number | null>(null);
   const ownerRecorded = useCallback(() => {
-    refresh();
-    refreshWork();
+    if (scheduledRead.current !== null) return;
+    ++requestEpoch.current;
+    ++workEpoch.current;
+    scheduledRead.current = window.setTimeout(() => {
+      scheduledRead.current = null;
+      refresh();
+      refreshWork();
+    }, 0);
   }, [refresh, refreshWork]);
 
   useEffect(() => {
     const controller = new AbortController();
     refresh(controller.signal);
     refreshWork(controller.signal);
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (scheduledRead.current !== null) {
+        window.clearTimeout(scheduledRead.current);
+        scheduledRead.current = null;
+      }
+    };
   }, [refresh, refreshWork]);
 
   useEffect(
@@ -398,8 +414,7 @@ export function ContextRail() {
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        refresh();
-        refreshWork();
+        ownerRecorded();
         setPastRevision((value) => value + 1);
       }
     };
@@ -415,7 +430,7 @@ export function ContextRail() {
       document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(interval);
     };
-  }, [refresh, refreshWork]);
+  }, [ownerRecorded]);
   return (
     <aside
       className="home-context-rail"

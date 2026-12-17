@@ -1035,6 +1035,40 @@ it('searches past placed cards across cursor pages and refreshes the fixed list'
   ).toBeTruthy();
 });
 
+it('reads each rail once for paired save notifications and again for a later change', async () => {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const uri = input instanceof Request ? input.url : String(input);
+      const work = uri.includes('/objective-work');
+      if (work || uri.includes('/resolution-queue'))
+        calls.push(work ? 'objectives' : 'queue');
+      return Promise.resolve(
+        Response.json(work ? [] : { items: [], count: 0 }),
+      );
+    }),
+  );
+  const view = render(<ContextRail />);
+  await screen.findByText('Niente da registrare per ora.');
+  calls.length = 0;
+  // The write invalidates the Timeline before the Inspector's continuation.
+  await act(async () => {
+    invalidateTemporalTimelineRead();
+    await Promise.resolve();
+    window.dispatchEvent(new Event(REVIEW_QUEUE_INVALIDATED));
+  });
+  await waitFor(() => expect(calls).toEqual(['queue', 'objectives']));
+  fireEvent(window, new Event(REVIEW_QUEUE_INVALIDATED));
+  await waitFor(() =>
+    expect(calls).toEqual(['queue', 'objectives', 'queue', 'objectives']),
+  );
+  act(() => invalidateTemporalTimelineRead());
+  view.unmount();
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  expect(calls).toHaveLength(4);
+});
+
 it('refreshes only the outstanding Objective rows after Inspector writes, including a deletion that brings the card back', async () => {
   const sibling = {
     ...objectiveItem,

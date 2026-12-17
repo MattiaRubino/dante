@@ -4,7 +4,7 @@
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
 B15.4 closed in bounded scope. [B15.5](#b155--qualify-one-final-candidate)
-remains open after focused corrections on 2026-12-17.**
+remains open after the residual review on 2026-12-17.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -612,8 +612,10 @@ executions across multiple revisions. The owner closed this campaign
 and excluded another full E2E run. The [targeted review](timeline-temporal-operational-map.md#b155-targeted-review)
 completed phase 1 in isolation. [Focused corrections](timeline-temporal-operational-map.md#b155-focused-corrections)
 cover Inspector reads, press stability and series deletion in phase 2.
-Keep these diagnostics separate from the ledger. The full qualification
-reference below remains unfulfilled.
+The [residual review](timeline-temporal-operational-map.md#b155-residual-review-closure)
+closed individual checks and reduced reads in the review rail and closing
+Inspector. Keep diagnostics separate from the ledger. The full
+qualification reference below remains unfulfilled.
 Defer Grafana. See [dependency review and candidate scope](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
 
 Reconcile documentation, migrations and catalog. Regenerate OpenAPI and

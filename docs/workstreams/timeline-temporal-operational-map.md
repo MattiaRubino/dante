@@ -35,6 +35,63 @@ The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
 
+## B15.5 Residual review closure
+
+**2026-12-17. Local review on `9effc43a70089c9beb08a20a2cf7af3e154b297e` plus the
+changes below.** This closes the individual follow-ups to the 14 blocks.
+The owner excluded a full E2E rerun. Keep the 561 results across
+revisions separate from release qualification and the real-app review.
+
+- [Context Rail](../../apps/web/src/features/home/ui/context-rail/context-rail.tsx)
+  invalidates old results immediately and combines paired Timeline and
+  review notifications for a save into one fresh read per list. Cancel
+  pending work on unmount. An independent later change still refreshes
+  both. The regression initially saw four calls instead of two. Chromium
+  P2-A19 went from two overlapping objective-work reads to zero.
+- [Inspector snapshots](../../apps/web/src/features/temporal/use-timeline-snapshot.ts)
+  discard superseded results immediately. Refresh on React commit if the
+  subject is still mounted. An Inspector closing on save used to start a
+  second Objective read in the regression. Firefox P2-E14 went from four
+  successful overlapping Objective GETs to zero. Retain the mounted refresh,
+  error recovery, stale response and deletion identity checks.
+- **Reload.** From single deletion click to first window reply, P2-E14
+  Firefox took 386 and 363 ms and P2-E03 Chromium 295 ms. The earlier
+  isolated P2-E06 Firefox trace measured 884 ms. The multi-second tails
+  did not recur here. No established cause or timeout increase.
+- **WebKit.** With both fixes, P2-A06 showed ten Fetch errors within
+  30 ms of navigation or document commit and zero in a separate probe
+  waiting for network idle before navigation. Neither observed an
+  unhandled rejection. The earlier rail-only run saw eight Fetch errors.
+  Leave the production and test navigation timing unchanged. No error
+  suppression, security relaxation or automatic replay.
+- **Firefox scrolling.** The 33-card Timeline and Giorno journey passed
+  twice in headed WSLg. Default and process-only D3D12 selection both
+  yielded about 50 ms p95 on each leg. No GETs during Giorno scrolling.
+  WebGL reported llvmpipe or similar by default and a generic renderer
+  with the override. The about:support probe timed out. Native Windows
+  GPU performance is unverified. Keep existing graphics.
+- **Repeated hour.** Separate real-stack Chromium check on 25 October 2026,
+  Europe/Rome. Reselect the date in Giorno because a view switch returns
+  to today. One authored Event yielded one card in both views. Adding
+  a second Event an hour later yielded two separately identified cards.
+  Each opened its own Inspector. Both read 02:15 local. No duplicate
+  from one Event. Offset labels and a 25-hour grid remain unapproved.
+- Retain the [phase 2](#b155-focused-corrections) decisions on the 22
+  ordered creation commands, large-series cost and movement before a
+  press. No outstanding failed functional assertion in these samples.
+
+**Evidence.** Seven isolated persona executions passed on local HTTPS
+and disposable PostgreSQL 18.6. Chromium P2-A19 and P2-E03, Firefox
+P2-E14 and WebKit P2-A06 after the rail fix, then Firefox P2-E14 and two
+WebKit P2-A06 probes after the Inspector fix. All 77 observed Temporal
+page commands excluding checkpoints returned 2xx. All 504 Temporal
+writes including checkpoints carried CSRF over HTTPS. No off-origin HTTP
+observed. The two headed runs and DST diagnostic are separate. Vitest
+passed 126 cases in six files. Web build, typecheck, targeted lint and
+formatting, architecture, registration and filename checks passed.
+Local commands, logs, screenshots and measurements in
+`temp/b155-closure-9effc43a7/REPORT.md`. Docker inventories matched.
+
 ## B15.5 Focused corrections
 
 **2026-12-17. Phase 2 on `233b9686e279447a5686fb0aeb97469a9a66553f`
