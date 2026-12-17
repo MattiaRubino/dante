@@ -22,19 +22,89 @@ candidate. Full qualification on one revision remains open.
 | 7 | [Session recording editor](#b155-session-recording-editor) | 60 / 60 | PASS |
 | 8 | [Objective recording](#b155-objective-recording) | 60 / 60 | PASS |
 | 9 | [User lifecycle and stateful runtime](#b155-user-lifecycle-and-stateful-runtime) excluding V2-RT-02 Chromium | 32 / 32 | PASS |
-| 10 | [Stateful personas V2-P1-A](#b155-early-block-10-chromium) | 20 / 60 | PASS Chromium only, Firefox and WebKit NOT_RUN |
+| 10 | [Stateful personas V2-P1-A](#b155-activity-personas) | 60 / 60 | PASS |
 | 11 | Stateful personas V2-P1-E | 0 / 60 | NOT_RUN |
 | 12 | Stateful personas V2-P2-A | 0 / 60 | NOT_RUN |
 | 13 | Stateful personas V2-P2-E | 0 / 60 | NOT_RUN |
 | 14 | Converted series V2-P3-A and V2-P3-E including EFIRST | 0 / 63 | NOT_RUN |
-| **Total** | **Three engines** | **278 / 561** | **283 remaining** |
+| **Total** | **Three engines** | **318 / 561** | **243 remaining** |
 
 Update the row, total, remaining count and evidence link at each block.
-Next select `temporal-stateful-personas.spec.ts --grep V2-P1-A` for
-Firefox and WebKit. Include Chromium in the separate timing replay.
+Stop after block 10. V2-P1-E remains NOT_RUN. The owner restored the
+one-block-at-a-time sequence for the remaining four blocks.
 The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
+
+## B15.5 Activity personas
+
+**2026-12-17. Local block 10 on `feature/timeline-temporal-operational`.**
+The [Activity matrix](../../apps/web/e2e/auth/temporal-stateful-case-matrix.ts)
+covers A01–A20. The [journeys](../../apps/web/e2e/auth/temporal-stateful-personas.spec.ts)
+use separate synthetic accounts 122–141, 222–241 and 322–341.
+Run `pnpm exec playwright test --config playwright.auth.config.ts temporal-stateful-personas.spec.ts --grep V2-P1-A`
+from `apps/web` with one worker per project on separate local HTTPS
+stacks with disposable PostgreSQL 18.6. Browser sign-in uses the real
+HTTP endpoint in each isolated context.
+
+All 60 ordinary cases passed without retries or skips. Count
+[early Chromium](#b155-early-block-10-chromium) once. Firefox and WebKit
+ran concurrently at `570e6738baa4f4c9c152b4f45e994b6683847483`.
+The Activity cases cover up to seven intervals, ten planned Sessions
+and five Objectives, including two all-day cases per engine. They
+verify nested edits, Life Area reassignment, discarded edits, duplication
+of the final state, original deletion and independent copy readback.
+Five cases per engine also check Draft Vault and four check timezones.
+
+### Block 10 measurements and review
+
+The isolated replay at `570e6738baa4f4c9c152b4f45e994b6683847483`
+also passed 60/60 without retries or skips, one browser at a time.
+The local observer allowed 650 ms before context close and added no
+wait between actions. Times below are median / nearest-rank p95 in
+milliseconds. Home measures the first ready frame. Add and Save measure
+click to form or editor disappearance. Inspector, Edit and Duplicate
+measure click to visible panel or form. The observer stops after five
+seconds. Direct API checks are separate. Ordinary and replay totals
+include setup and teardown under different loads.
+
+| Engine | Ordinary / replay (s) | Home | Add | Inspector | Edit | Save | Duplicate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 425.2 / 236.8 | 158 / 237 | 535 / 709 | 20 / 27 | 29 / 44 | 176 / 211 | 62 / 74 |
+| Firefox | 442.7 / 368.5 | 252 / 309 | 594 / 765 | 26 / 66 | 18 / 66 | 171 / 241 | 102 / 121 |
+| WebKit | 380.1 / 328.5 | 292 / 659 | 762 / 1123 | 29 / 46 | 27 / 47 | 151 / 247 | 199 / 240 |
+
+Each engine supplied 40 Add, 133 Inspector, 68 Edit and 20 Duplicate
+samples. WebKit supplied 39 Save samples because two navigations
+interrupted frame sampling. All 41 atomic edits per engine succeeded.
+
+Keep creation with many protected placements for the final review.
+The [post-create finalizer](../../apps/web/src/features/temporal-create/application/temporal-create-reality-finalizer.ts)
+applies objectives and placement policies in sequence. A19 and A20
+reached 22 writes per submission, including the initial creation,
+five objectives and two writes for each of eight placements. All 119
+submissions matched to complete request sequences were serial. One
+Firefox A04 sample crossed a navigation boundary. With 13 or more
+writes (24 samples per engine), median Add reached 613 / 667 / 929 ms
+respectively. This is an association across different configurations.
+Retain repeated Life Area and tag reads for review. Each browser saw
+1,319–1,335 Life Area reads and 1,078–1,080 tag reads across the journeys,
+including repeated Home navigation.
+
+All 1,818 browser Temporal commands returned 200 or 201. All 3,895
+observed Temporal writes carried HTTPS and a CSRF header. Of 2,077
+automatic checkpoints, 19 lacked an observed reply near navigation or
+closure. Each browser saw 125 reminder 404s for unavailable schedules.
+No off-origin HTTP request or 5xx was observed. WebKit reported 25
+fetch errors within 4–18 ms of navigation, document commit or closure.
+A separate A09 and A13 diagnostic allowed 650 ms before leaving Home
+and saw zero errors compared with eight. No tracked wait was added.
+
+Docker container and volume inventories matched their starting lists.
+No confirmed application or test defect required a change. The local
+per-case report and submission details are in `temp/b155-p1a-570e6738b/REPORT.md`
+and `temp/b155-p1a-570e6738b/submit.csv`. Full qualification on one revision remains
+open. Block 11 was not started.
 
 ## B15.5 User lifecycle and stateful runtime
 
@@ -155,8 +225,8 @@ or skips. It used the initial build and already seeded accounts at
 `657e19d6c19bbbc690e8881cdbc8fbb0bee407e2`. Block 9 changed other account
 slots, lifecycle assertions and Event series invalidation. The
 Activity-only P1-A journeys do not delete Event series. Count this
-ordinary pass once. Firefox,
-WebKit and the isolated three-browser replay remain open. No speedup is
+ordinary pass once. See [block 10](#b155-activity-personas) for the
+remaining projects and separate timing replay. No speedup is
 inferred from overlapping elapsed times. Local result in
 `temp/b155-lifecycle-657e19d6c/early10/chromium.json`.
 

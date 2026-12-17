@@ -583,8 +583,9 @@ Review the remaining B15.4 findings before the full qualification gate.
 **Owner sequence, 2026-12-16.** The [24 non-browser groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed locally. Do not start GitHub Actions or hosted CI.
 Review one block at a time, starting with the [Session panel](timeline-temporal-operational-map.md#b155-session-panel-and-first-home).
-On 2026-12-17 the owner allowed an early ordinary run of the next block
-on a separate local stack when capacity permits. Isolate measurements.
+On 2026-12-17 the owner tried an early Chromium run of block 10,
+then restored the one-block-at-a-time sequence. Do not start the
+next block early. Keep measurements isolated.
 The [Timeline interaction block](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling)
 covers controls, hardening, interactions and the authenticated 33-card
 calendar in Chromium, Firefox and WebKit. The owner deferred the Firefox
@@ -601,9 +602,9 @@ completes block 6, including a UI-only renewal check per engine.
 complete block 7. [Objective recording](timeline-temporal-operational-map.md#b155-objective-recording)
 completes block 8 after fixing rapid edits against an outdated result.
 [User lifecycle and stateful runtime](timeline-temporal-operational-map.md#b155-user-lifecycle-and-stateful-runtime)
-complete block 9. Block 10 has passed the ordinary Chromium project for
-V2-P1-A. After 278 ordinary executions, 283 remain in blocks 10–14.
-Next are 40 Firefox and WebKit executions and the three-engine replay.
+complete block 9. [Activity personas](timeline-temporal-operational-map.md#b155-activity-personas)
+complete block 10. After 318 ordinary executions, 243 remain in blocks
+11–14. The owner stopped the current run before block 11.
 The owner deferred optional optimization work to the final review.
 Measure each journey, investigate anomalies and correct confirmed issues
 before repeating that block. Check any claimed deprecation against the

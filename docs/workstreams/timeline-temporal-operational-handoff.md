@@ -1,4 +1,4 @@
-## Resume here — B15.5 after block 9, 2026-12-17
+## Resume here — B15.5 after block 10, 2026-12-17
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -8,7 +8,7 @@ changes runtime code and tests. Full qualification on one revision remains
 open. Leave the B02 manual trigger unused and check triggers before pushing.
 
 Update the [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-after every block. The first nine cover 258 of 561 authenticated executions
+after every block. The first ten cover 318 of 561 authenticated executions
 introduced on the Timeline branch. [Block 6](timeline-temporal-operational-map.md#b155-all-day-home-and-runtime)
 includes three renewal UI checks with controlled responses. Do not use
 them as evidence of server-side renewal. Keep fixture suites and diagnostic
@@ -33,14 +33,13 @@ Activity edit and the refreshed cards on recurring Event deletion.
 On whole Event series removal skip the removed Event's readers for the
 acceptance notification only. Keep the independent 404 assertion.
 
-Block 10 is in progress. The ordinary Chromium project passed 20/20 on
-the initial block 9 build. Continue `temporal-stateful-personas.spec.ts`
-with `--grep V2-P1-A` on Firefox and WebKit (40 cases). Measure all
-three engines separately. The ledger includes the early 20 once, for
-278/561 ordinary executions. Repeat affected cases if shared code changes.
-A separate local stack may pre-run part of the next ordinary block if
-resources allow. Keep performance samples isolated. Resolve confirmed
-defects before closing each block.
+[Block 10](timeline-temporal-operational-map.md#b155-activity-personas)
+passed 60/60. Count the early V2-P1-A Chromium run once.
+The owner ended the overlap experiment on 2026-12-17. Stop after
+block 10. Block 11 (V2-P1-E) remains NOT_RUN. When the owner resumes,
+run one block at a time without starting the following block early.
+Keep performance samples isolated and resolve confirmed defects before
+closing each block.
 Collect optional optimizations for the final review at the owner's request.
 
 [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
