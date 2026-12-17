@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { InspectorSessionReads } from '../../../temporal/activity-card-reads';
 
 import {
   createRemoteActivityInspector,
@@ -39,6 +40,7 @@ import { TemporalDeleteDialog } from './temporal-delete-dialog';
 import { VaultMoveConfirmation } from './vault-move-confirmation';
 
 export function ActivityInspectorActions({
+  inspectorReads,
   activityRef,
   onProfileLoaded,
   subitemsCount = 0,
@@ -56,6 +58,7 @@ export function ActivityInspectorActions({
   timeZone,
 }: Readonly<{
   activityRef: string;
+  inspectorReads?: InspectorSessionReads;
   onProfileLoaded?: (profile: ActivityProfile) => void;
   subitemsCount?: number;
   recurringOccurrenceRef?: string | null;
@@ -124,18 +127,20 @@ export function ActivityInspectorActions({
   const sessionEditorButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    let active = true;
-    void activityHasSessionRecordings(activityRef)
+    const controller = new AbortController();
+    void activityHasSessionRecordings(
+      activityRef,
+      inspectorReads,
+      controller.signal,
+    )
       .then((eligible) => {
-        if (active) setSessionEditorEligible(eligible);
+        if (!controller.signal.aborted) setSessionEditorEligible(eligible);
       })
       .catch(() => {
-        if (active) setSessionEditorEligible(false);
+        if (!controller.signal.aborted) setSessionEditorEligible(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [activityRef]);
+    return () => controller.abort();
+  }, [activityRef, inspectorReads]);
 
   useEffect(() => {
     let active = true;

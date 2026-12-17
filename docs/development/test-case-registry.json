@@ -1887,7 +1887,7 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T03",
       "candidate_behavior": "one-off Event hard delete; recurring Activity and Event single-instance/whole-series guarded deletion",
-      "purpose": "Validate Activity/Event scope, preview, stale and foreign refusal, concurrent checkpoints and explicit deletion with an open Session. Compare identical populated series across the deletion upgrade, including a subtree, Objectives and Reality policy.",
+      "purpose": "Validate Activity/Event scope, preview, stale and foreign refusal, concurrent checkpoints and explicit deletion with an open Session. Compare identical populated series across the deletion upgrade, including a subtree, Objectives and Reality policy. Check transaction-local JIT on the same connection for instance preview, series preview, stale refusal and confirmed series removal.",
       "invariant": "Preview leaves a running Session intact. Instance confirmation removes its graph while retaining the skip and sibling. Series confirmation preserves unrelated rows, matches the previous deletion count and retained rows, traverses independent unrecorded leaves once and prevents resurrection after replay or checkpoint.",
       "status": "QUALIFIED",
       "audit_note": "User clarified 2026-11-08 that confirmed deletion is allowed with a live Session. Previous expectation of HTTP 409 was invalid and replaced with positive atomically cascading deletion assertion. PostgreSQL rerun pending on current SHA."
@@ -3744,7 +3744,7 @@
       "suite": "web-unit-component",
       "contract_id": "T02",
       "candidate_behavior": "Timeline drag geometry during elastic density changes",
-      "purpose": "Verify that dragging preserves its initial geometry while live density updates and restores the mapper after drop.",
+      "purpose": "Verify that dragging preserves its initial geometry while live density updates and restores the mapper after drop. Check that counter measurements from another card wait for release or cancellation and retain only the latest height.",
       "invariant": "A live density update cannot make an in-progress drag jump to a different time coordinate.",
       "status": "QUALIFIED",
       "audit_note": "Covers the interaction boundary between drag state and elastic Timeline geometry."
@@ -5924,7 +5924,7 @@
       "suite": "web-unit-component",
       "contract_id": "T06",
       "candidate_behavior": "Session recording editor normalizes confirmed min/max time fields and preserves parent-scoped historical Session identity",
-      "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules. Include Cancel/X/Escape with Continue/discard, staged child-plus-main one-batch removal and unchanged-intent retry after refusal, and fresh operation identity when a drafted absence is canceled. Check invalid minute pairs in filled and empty recording boundaries.",
+      "purpose": "Verify local confirmation, Save-only real/Non svolta deletion, whole-draft Cancel/discard, stale/conflict retention and child-first prerequisites alongside factual timing rules. Include Cancel/X/Escape with Continue/discard, staged child-plus-main one-batch removal and unchanged-intent retry after refusal, and fresh operation identity when a drafted absence is canceled. Check invalid minute pairs in filled and empty recording boundaries. Verify one initial children and Session list request per Inspector opening and fresh reads after a Session notification or reopening.",
       "invariant": "Confirmation sends no mutation; Cancel preserves real records and declarations; one Save batches deletions with other pending timing/outcome changes. A new main non-performance may recreate staged named absences through its accepted cascade; deletion without replacement still requires their canonical disappearance. The last valid clock and unresolved blank boundary survive invalid input. A changed serialized Save intent cannot reuse the previous request identity; an unchanged retry keeps it.",
       "status": "QUALIFIED",
       "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun. 2026-12-13 diagnostic rerun exposes false final-state readback refusal in the real editor. Add three focused component regressions for absent/mixed child replacement by new main cascade and retained absence without replacement. Updated execution NOT_RUN, reserved for owner; prior component results remain historical. Shared time input regression coverage updated 2026-12-14. Suite NOT_RUN on this revision. 2026-12-15 B15.1: two new changed-intent retry regressions NOT_RUN; preserve the earlier evidence without combining revisions. Owner WSL 2026-12-15 on 9ce740743, Markdown incollato(20261215-155121).md: 66/66 cases PASS, including 2 new B15.1 regressions, in the 1169/1169 Home/Temporal/Temporal Create run. This does not qualify every existing assertion or the full release gate."

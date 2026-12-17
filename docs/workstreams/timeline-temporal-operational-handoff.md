@@ -1,4 +1,4 @@
-## Resume here — B15.5 after targeted review phase 1, 2026-12-17
+## Resume here — B15.5 after focused corrections, 2026-12-17
 
 **Local checks only. Do not launch GitHub Actions or hosted CI.**
 The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
@@ -56,11 +56,13 @@ to the confirmed Event or Occurrence and the current notification.
 The owner closed the E2E campaign and excluded rerunning the suite.
 [Phase 1](timeline-temporal-operational-map.md#b155-targeted-review)
 passed 16 isolated persona runs and six selected temporal unit cases.
-The separate Rome browser diagnostic confirmed the repeated-hour
-layout limitation. Keep the Firefox card shift, Inspector double reads,
-serial creation commands and slow large-series deletion visible.
-No product change or later phase in this review. Full qualification on
-one revision and the owner's real-app review remain open.
+[Phase 2](timeline-temporal-operational-map.md#b155-focused-corrections)
+reduced duplicate initial reads and large Activity series deletion cost.
+Keep measurements stable through a card press and refresh on release.
+The repeated-hour layout, serial creation, pre-press movement, other
+read overlaps and residual series latency remain follow-ups.
+Full qualification on one revision and the owner's real-app review
+remain open. No main integration or further phase ran.
 
 [Block 5](timeline-temporal-operational-map.md#b155-draft-vault-lifecycle)
 fixed post-move reads for multi-interval Activities and Events. Keep the

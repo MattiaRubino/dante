@@ -179,6 +179,16 @@ function view(value: unknown): TemporalSessionView {
   });
 }
 
+export function parseSessionList(value: unknown): TemporalSessionView[] {
+  if (!Array.isArray(value)) {
+    throw new TemporalSessionRemoteError(
+      'protocol',
+      'Session list must be an array.',
+    );
+  }
+  return value.map(view);
+}
+
 export function createRemoteTemporalSessionDataSource(
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
 ) {
@@ -277,13 +287,7 @@ export function createRemoteTemporalSessionDataSource(
           ? `/api/v1/temporal/activities/${encodeURIComponent(subjectRef)}/sessions`
           : `/api/v1/temporal/occurrences/${encodeURIComponent(subjectRef)}/sessions`;
       const value = await send(path, 'GET', undefined, signal);
-      if (!Array.isArray(value)) {
-        throw new TemporalSessionRemoteError(
-          'protocol',
-          'Session list must be an array.',
-        );
-      }
-      return value.map(view);
+      return parseSessionList(value);
     },
     async start(
       kind: SessionSubjectKind,

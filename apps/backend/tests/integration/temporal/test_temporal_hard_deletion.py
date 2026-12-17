@@ -14,7 +14,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import Request, Response
-from sqlalchemy import text
+from sqlalchemy import event, text
+from sqlalchemy.engine import Connection
 from tests.integration.temporal.test_activity_child_relation_and_schedule_containment import (
     _mutate as _link_child,
 )
@@ -443,6 +444,76 @@ async def test_recurring_activity_instance_skip_and_whole_series_no_regeneration
                 (first_activity, second_activity),
             ).fetchone() == (0,)
     finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_activity_series_plan_is_local_to_preview_and_confirmation(
+    migrated_database: Any,
+) -> None:
+    actor = _seed_self(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    probe = "SELECT pg_backend_pid(), current_setting('jit')"
+    settings: list[tuple[int, str]] = []
+
+    def observe(conn: Connection, _cursor: Any, statement: str, *_args: Any) -> None:
+        if "dante.get_self_temporal_hard_delete_fingerprint(" in statement or (
+            "dante.delete_self_temporal_hard(" in statement
+        ):
+            pid, jit = conn.exec_driver_sql(probe).one()
+            settings.append((pid, jit))
+
+    async def check_local(expected: str) -> None:
+        assert settings == [(backend, expected)]
+        settings.clear()
+        async with factory.begin() as session:
+            assert (await session.execute(text(probe))).one() == (backend, "on")
+
+    try:
+        routine = await RecurringAuthoringApplication(factory).create_routine(
+            self_person_ref=actor,
+            operation_id="hard:plan:routine",
+            title="Studio",
+            life_area_intent=None,
+            recurrence=_daily_named_zone(),
+        )
+        await RoutineOccurrencePolicyApplication(factory).set(
+            self_person_ref=actor,
+            routine_ref=routine.source_ref,
+            duration_minutes=45,
+            reminder_lead_minutes=None,
+            activity_template={"version": 1},
+        )
+        await RoutineOccurrenceMaterializationApplication(factory).checkpoint_window(
+            self_person_ref=actor,
+            operation_id="hard:plan:window",
+            start_date=date(2026, 10, 6),
+            end_date_exclusive=date(2026, 10, 8),
+            effective_zone_id="Europe/Rome",
+        )
+        first, _ = _occurrences(migrated_database, routine.source_ref)
+        activity = await _activity_for(runtime, actor, first)
+        # Discard the fixture's parallel authoring connections before checking reuse.
+        await runtime.engine.dispose()
+        async with factory.begin() as session:
+            await session.execute(text("SET jit = on"))
+            backend = await session.scalar(text("SELECT pg_backend_pid()"))
+        event.listen(runtime.engine.sync_engine, "before_cursor_execute", observe)
+        await _preview(runtime, actor, activity, "activity_instance")
+        await check_local("on")
+        stamp = await _preview(runtime, actor, activity, "activity_series")
+        await check_local("off")
+        with pytest.raises(ProblemError) as stale:
+            await _delete(runtime, actor, activity, "activity_series", "0" * 64)
+        assert stale.value.status == 409
+        await check_local("off")
+        await _delete(runtime, actor, activity, "activity_series", stamp)
+        await check_local("off")
+        assert _occurrences(migrated_database, routine.source_ref) == []
+    finally:
+        if event.contains(runtime.engine.sync_engine, "before_cursor_execute", observe):
+            event.remove(runtime.engine.sync_engine, "before_cursor_execute", observe)
         await runtime.dispose()
 
 

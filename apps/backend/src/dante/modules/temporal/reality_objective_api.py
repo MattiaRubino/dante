@@ -2224,6 +2224,9 @@ async def preview_temporal_hard_deletion(
     response.headers["Cache-Control"] = "no-store"
     try:
         async with request.app.state.database_runtime.session_factory() as session, session.begin():
+            # Whole Activity series compile a costly graph fingerprint on every preview.
+            if scope == "activity_series":
+                await session.execute(text("SET LOCAL jit = off"))
             fingerprint = await session.scalar(
                 text(
                     "SELECT dante.get_self_temporal_hard_delete_fingerprint("
@@ -2281,6 +2284,9 @@ async def apply_temporal_hard_deletion(
                     session.begin(),
                 ):
                     await session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+                    # Recompute the same fingerprint inside every serializable attempt.
+                    if body.scope == "activity_series":
+                        await session.execute(text("SET LOCAL jit = off"))
                     deleted_rows = await session.scalar(
                         text(
                             "SELECT dante.delete_self_temporal_hard("

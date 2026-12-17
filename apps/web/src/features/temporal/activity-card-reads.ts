@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { createWebFetch } from '../../platform/api/web-fetch';
 
 import type { ActivityEditSettings } from './remote-activity-edit-settings';
 
@@ -56,6 +57,29 @@ function siblingRead<T>(): Read<T> {
     );
   };
 }
+
+// A single open Inspector owns these two lookups. Share only raw JSON
+// during sibling mount effects. Eligibility and display parse independently.
+export function createInspectorSessionReads() {
+  const resource = (suffix: 'children' | 'sessions') => {
+    const share = siblingRead<unknown>();
+    return (ref: string, signal: AbortSignal) =>
+      share(ref, 'mount', signal, async (sharedSignal) => {
+        const response = await createWebFetch(globalThis.fetch)(
+          `/api/v1/temporal/activities/${encodeURIComponent(ref)}/${suffix}`,
+          { signal: sharedSignal, cache: 'no-store' },
+        );
+        if (!response.ok)
+          throw new Error(`Activity read rejected (${response.status}).`);
+        return response.json() as Promise<unknown>;
+      });
+  };
+  return { structure: resource('children'), sessions: resource('sessions') };
+}
+
+export type InspectorSessionReads = ReturnType<
+  typeof createInspectorSessionReads
+>;
 
 export function createActivityCardReads(): CardReads {
   return {

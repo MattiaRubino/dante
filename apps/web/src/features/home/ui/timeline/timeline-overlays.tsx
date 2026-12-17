@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import { formatDateWithCapitalizedMonth } from '../../../../platform/format-localized-date';
 
+import { createInspectorSessionReads } from '../../../temporal/activity-card-reads';
 import { ResponsibilityControls } from '../../../temporal/responsibility-controls';
 import { ActivitySessionCardControls } from '../../../temporal/activity-session-card-controls';
 import {
@@ -723,6 +724,7 @@ function OpenEventDetailDialog({
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const editCloseRequestRef = useRef<(() => void) | null>(null);
   const eventEditCloseRequestRef = useRef<(() => void) | null>(null);
+  const [inspectorReads] = useState(createInspectorSessionReads);
   const [editingProfile, setEditingProfile] = useState<ActivityProfile | null>(
     null,
   );
@@ -1130,6 +1132,7 @@ function OpenEventDetailDialog({
             onActivitySaved &&
             onActivityDeleted ? (
               <ActivityInspectorActions
+                inspectorReads={inspectorReads}
                 onProfileLoaded={showActivityProfile}
                 toolbarTarget={toolbarTarget}
                 onVaultReviewChange={setVaultReviewActive}
@@ -1155,6 +1158,7 @@ function OpenEventDetailDialog({
             ) : null}
             {sessionSubject?.kind === 'activity' ? (
               <ActivityPlannedSessionsCardDetail
+                inspectorReads={inspectorReads}
                 activityRef={sessionSubject.ref}
                 visible
                 locale={locale}

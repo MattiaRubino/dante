@@ -18,6 +18,94 @@ beforeAll(async () => {
 afterEach(cleanup);
 
 describe('Timeline pointer drag geometry stability', () => {
+  it.each(['pointerup', 'pointercancel'])(
+    'holds the latest counter height until %s on a title',
+    async (end) => {
+      const state = createInitialTimelineState();
+      const days = buildTimelineRenderedDays(TIMELINE_PROTOTYPE_TODAY, 0, 0, {
+        eventsByDate: state.eventsByDate,
+        groups: state.groups,
+        zoom: state.zoom,
+        expandedEventIds: state.expandedEventIds,
+      });
+      const measures = new Map<Element, () => void>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private measure: () => void) {}
+          observe(element: Element) {
+            measures.set(element, this.measure);
+          }
+          disconnect() {}
+        },
+      );
+      try {
+        const resize = vi.fn();
+        const open = vi.fn();
+        const { container } = render(
+          <TimelineDayStream
+            view="day"
+            nowMinute={840}
+            today={TIMELINE_PROTOTYPE_TODAY}
+            state={state}
+            days={days}
+            expanded={false}
+            gridRef={createRef<HTMLDivElement>()}
+            onScroll={vi.fn()}
+            onZoomAt={vi.fn()}
+            onFocusEvent={vi.fn()}
+            onToggleSubitems={vi.fn()}
+            onOpenEventDetail={open}
+            onOpenSubitemDetail={vi.fn()}
+            onMoveEvent={vi.fn()}
+            onMoveFeedback={vi.fn()}
+            onCardContentHeight={resize}
+          />,
+        );
+        const title = container.querySelector<HTMLButtonElement>(
+          '.timeline-event-card__title',
+        )!;
+        const footer = container.querySelectorAll<HTMLElement>(
+          '.timeline-event-card__indicators',
+        )[1]!;
+        const id = footer
+          .closest('[data-timeline-event]')!
+          .getAttribute('data-timeline-event');
+        const measure = measures.get(footer)!;
+        const pointer = (type: string) => {
+          const event = new MouseEvent(type, { bubbles: true, button: 0 });
+          Object.defineProperties(event, {
+            pointerType: { value: 'mouse' },
+            pointerId: { value: 1 },
+          });
+          fireEvent(title, event);
+        };
+        resize.mockClear();
+        pointer('pointerdown');
+        let height = 130;
+        vi.spyOn(footer, 'getBoundingClientRect').mockImplementation(
+          () => new DOMRect(0, 0, 80, height),
+        );
+        measure();
+        height = 150;
+        measure();
+        expect(resize).not.toHaveBeenCalled();
+        pointer(end);
+        if (end === 'pointerup') {
+          fireEvent.click(title);
+          expect(open).toHaveBeenCalledOnce();
+        }
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+        expect(resize).toHaveBeenCalledOnce();
+        expect(resize).toHaveBeenCalledWith(id, 158);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('keeps the original elastic mapper while real-time geometry changes and restores it after drop', () => {
     const state = createInitialTimelineState();
     const original = buildTimelineRenderedDays(TIMELINE_PROTOTYPE_TODAY, 0, 0, {

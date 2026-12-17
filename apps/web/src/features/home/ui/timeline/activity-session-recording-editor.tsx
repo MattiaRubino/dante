@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { createWebFetch } from '../../../../platform/api/web-fetch';
+import { createInspectorSessionReads } from '../../../temporal/activity-card-reads';
 import { createRemoteActivityInspector } from '../../../temporal/remote-activity-inspector';
 import { SessionAttemptDeleteDialog } from './session-attempt-delete-dialog';
 import { TimeControl } from '../../../temporal-create/ui/temporal-create-core-u2';
@@ -722,11 +723,12 @@ async function readJson(path: string): Promise<unknown> {
 
 export async function activityHasSessionRecordings(
   activityRef: string,
+  reads = createInspectorSessionReads(),
+  signal = new AbortController().signal,
 ): Promise<boolean> {
-  const base = `/api/v1/temporal/activities/${encodeURIComponent(activityRef)}`;
   const [structureResult, attemptsResult] = await Promise.allSettled([
-    readJson(`${base}/children`),
-    readJson(`${base}/sessions`),
+    reads.structure(activityRef, signal),
+    reads.sessions(activityRef, signal),
   ]);
   if (structureResult.status === 'fulfilled') {
     const structure = parsePlannedSessions(structureResult.value, activityRef);

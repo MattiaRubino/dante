@@ -1,5 +1,8 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityCardReadsContext } from './activity-card-reads';
+import {
+  ActivityCardReadsContext,
+  type InspectorSessionReads,
+} from './activity-card-reads';
 
 import { createWebFetch } from '../../platform/api/web-fetch';
 import { subscribeTemporalPlanningInvalidation } from './timeline-invalidation';
@@ -133,6 +136,7 @@ export function parsePlannedSessions(
 type PlannedSessionCardProps = Readonly<{
   activityRef: string;
   visible: boolean;
+  inspectorReads?: InspectorSessionReads;
   variant?: 'detail' | 'indicator';
   locale?: string;
   timeZone?: string;
@@ -163,6 +167,7 @@ function PlannedSessionCardContent({
   locale,
   timeZone,
   renderInspectorLeading,
+  inspectorReads,
 }: PlannedSessionCardProps) {
   const [structure, setStructure] = useState<PlannedSessionStructure | null>(
     null,
@@ -171,6 +176,8 @@ function PlannedSessionCardContent({
     'activity',
     activityRef,
     variant !== 'indicator',
+    undefined,
+    inspectorReads?.sessions,
   );
   const { bySchedule } = sessionList;
   const [revision, setRevision] = useState(0);
@@ -199,22 +206,27 @@ function PlannedSessionCardContent({
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    void reads
-      .structure(
-        activityRef,
-        `${revision}:${sessionRevision}`,
-        controller.signal,
-        async (signal) => {
-          const response = await createWebFetch(globalThis.fetch)(
-            `/api/v1/temporal/activities/${encodeURIComponent(activityRef)}/children`,
-            { signal },
+    const request =
+      inspectorReads && revision === 0 && sessionRevision === 0
+        ? inspectorReads.structure(activityRef, controller.signal)
+        : reads.structure(
+            activityRef,
+            `${revision}:${sessionRevision}`,
+            controller.signal,
+            async (signal) => {
+              const response = await createWebFetch(globalThis.fetch)(
+                `/api/v1/temporal/activities/${encodeURIComponent(activityRef)}/children`,
+                { signal },
+              );
+              if (!response.ok) {
+                throw new Error(
+                  `Activity detail rejected (${response.status}).`,
+                );
+              }
+              return response.json() as Promise<unknown>;
+            },
           );
-          if (!response.ok) {
-            throw new Error(`Activity detail rejected (${response.status}).`);
-          }
-          return response.json() as Promise<unknown>;
-        },
-      )
+    void request
       .then((result) => {
         if (!cancelled) {
           setStructure(parsePlannedSessions(result, activityRef));
@@ -228,7 +240,7 @@ function PlannedSessionCardContent({
       cancelled = true;
       controller.abort();
     };
-  }, [activityRef, visible, revision, sessionRevision, reads]);
+  }, [activityRef, visible, revision, sessionRevision, reads, inspectorReads]);
 
   if (!visible) return null;
   const inspectorLeading = renderInspectorLeading?.(structure?.intervals ?? []);

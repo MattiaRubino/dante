@@ -781,6 +781,36 @@ export function TimelineDayStream({
   const [cardReads] = useState(createActivityCardReads);
   const rulerStreamRef = useRef<HTMLDivElement | null>(null);
   const runtimeRef = useRef<DragRuntime | null>(null);
+  // Counter reads can resize a different card and move the pressed title
+  // before the browser delivers click. Keep the last measurement per card
+  // and let the existing drag snapshot own the geometry once dragging.
+  const heldHeights = useRef(new Map<string, number>());
+  const heightFrame = useRef<number | null>(null);
+  const measureHeight = useCallback(
+    (id: string, height: number) => {
+      if (
+        (runtimeRef.current && !runtimeRef.current.dragging) ||
+        heightFrame.current !== null
+      ) {
+        heldHeights.current.set(id, height);
+        return;
+      }
+      onCardContentHeight?.(id, height);
+    },
+    [onCardContentHeight],
+  );
+
+  const releaseHeights = () => {
+    if (!heldHeights.current.size || heightFrame.current !== null) return;
+    heightFrame.current = requestAnimationFrame(() => {
+      heightFrame.current = null;
+      if (runtimeRef.current && !runtimeRef.current.dragging) return;
+      const measurements = heldHeights.current;
+      heldHeights.current = new Map();
+      for (const [id, height] of measurements)
+        onCardContentHeight?.(id, height);
+    });
+  };
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const scrubberThumbRef = useRef<HTMLSpanElement | null>(null);
   const scrubberRuntimeRef = useRef<TemporalScrubberRuntime | null>(null);
@@ -1103,6 +1133,7 @@ export function TimelineDayStream({
     onDragActiveChange?.(true);
     setDragGeometry({ days: daysRef.current, nowMinute });
     runtime.dragging = true;
+    releaseHeights();
     runtime.lastAutoFrame = performance.now();
     runtime.card.classList.add('is-drag-source');
     updateOverlay();
@@ -1132,6 +1163,7 @@ export function TimelineDayStream({
     dragCleanupRef.current?.();
     dragCleanupRef.current = null;
     runtimeRef.current = null;
+    releaseHeights();
   };
 
   const commitDrag = (clientX: number, clientY: number) => {
@@ -1263,6 +1295,7 @@ export function TimelineDayStream({
       dragCleanupRef.current?.();
       dragCleanupRef.current = null;
       runtimeRef.current = null;
+      releaseHeights();
     };
     const cancel = (eventCancel: PointerEvent) => {
       if (runtimeRef.current?.pointerId === eventCancel.pointerId) {
@@ -1370,6 +1403,8 @@ export function TimelineDayStream({
   useEffect(() => {
     return () => {
       dragCleanupRef.current?.();
+      if (heightFrame.current !== null)
+        cancelAnimationFrame(heightFrame.current);
       if (autoScrollFrameRef.current !== null) {
         cancelAnimationFrame(autoScrollFrameRef.current);
       }
@@ -1748,7 +1783,7 @@ export function TimelineDayStream({
                 openActivityRefs={openActivityRefs}
                 {...(view === 'week' || !onCardContentHeight
                   ? {}
-                  : { onCardContentHeight })}
+                  : { onCardContentHeight: measureHeight })}
               />
             ))}
           </ActivityCardReadsContext.Provider>

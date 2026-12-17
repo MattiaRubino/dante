@@ -16,6 +16,8 @@ import {
   ActivitySessionRecordingEditor,
 } from './activity-session-recording-editor';
 
+import { EventDetailDialog } from './timeline-overlays';
+
 const ACTIVITY = '019b0000-0000-7000-8000-000000000001';
 const MAIN = '019b0000-0000-7000-8000-000000000002';
 
@@ -284,6 +286,62 @@ function outcomeFixture({
 }
 
 describe('Activity Session recording editor', () => {
+  it('shares initial reads in one Inspector and refreshes after a Session change or reopen', async () => {
+    const fetcher = vi.fn((input: RequestInfo | URL) => {
+      const path = fetchPath(input);
+      if (path.endsWith('/children'))
+        return mockResponse({
+          parent_activity_ref: ACTIVITY,
+          session_capture_mode: 'record',
+          schedules: [],
+        });
+      if (path.endsWith('/sessions')) return mockResponse([]);
+      return mockResponse({ detail: 'Unavailable' }, { status: 503 });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const counts = () =>
+      ['/children', '/sessions'].map(
+        (suffix) =>
+          fetcher.mock.calls.filter(([url]) =>
+            fetchPath(url).endsWith('/' + ACTIVITY + suffix),
+          ).length,
+      );
+    const open = async () => {
+      const view = render(
+        <EventDetailDialog
+          detail={{
+            title: 'Allenamento',
+            dateKey: '2026-11-20',
+            startMinute: 900,
+            endMinute: 930,
+            groupLabel: 'Salute',
+            ownerKind: 'activity',
+          }}
+          sessionSubject={{ kind: 'activity', ref: ACTIVITY }}
+          opener={null}
+          onClose={vi.fn()}
+          onActivitySaved={vi.fn()}
+          onActivityDeleted={vi.fn()}
+        />,
+      );
+      await screen.findByRole('button', {
+        name: 'Registrazioni delle Sessioni',
+      });
+      return view;
+    };
+    const first = await open();
+    expect(counts()).toEqual([1, 1]);
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('dante:session-changed', { detail: ACTIVITY }),
+      );
+    });
+    await waitFor(() => expect(counts()).toEqual([2, 2]));
+    first.unmount();
+    await open();
+    expect(counts()).toEqual([3, 3]);
+  });
+
   it('does not expose the action without a configured or historical Session', async () => {
     vi.stubGlobal(
       'fetch',

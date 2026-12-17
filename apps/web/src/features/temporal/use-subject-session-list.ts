@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   createRemoteTemporalSessionDataSource,
+  parseSessionList,
   type SessionSubjectKind,
   type TemporalSessionView,
 } from './remote-session-data-source';
@@ -19,6 +20,7 @@ export function useSubjectSessionList(
   subjectRef: string,
   enabled: boolean,
   visibleSessionKey?: string,
+  initialRead?: (ref: string, signal: AbortSignal) => Promise<unknown>,
 ) {
   const [source] = useState(createRemoteTemporalSessionDataSource);
   const [state, setState] = useState<ListState>({
@@ -36,10 +38,14 @@ export function useSubjectSessionList(
   useEffect(() => {
     if (!enabled) return;
     let generation = 0;
+    const mount = initialRead ? new AbortController() : null;
     const read = async () => {
       const current = ++generation;
       try {
-        const rows = await source.list(kind, subjectRef);
+        const rows =
+          current === 1 && initialRead && mount
+            ? parseSessionList(await initialRead(subjectRef, mount.signal))
+            : await source.list(kind, subjectRef);
         if (current === generation)
           setState({ rows, failed: false, receivedAt: Date.now() });
       } catch (error) {
@@ -62,10 +68,11 @@ export function useSubjectSessionList(
     void read().catch(() => undefined);
     return () => {
       ++generation;
+      mount?.abort();
       active.current = null;
       window.removeEventListener('dante:session-changed', refresh);
     };
-  }, [enabled, kind, subjectRef, source, visibleSessionKey]);
+  }, [enabled, kind, subjectRef, source, visibleSessionKey, initialRead]);
 
   const changed = (started?: TemporalSessionView) => {
     // An accepted Start already carries the timing token for Pause. A replay

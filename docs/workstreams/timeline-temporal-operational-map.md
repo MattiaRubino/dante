@@ -35,6 +35,71 @@ The four panel fixture cases, 34 Timeline interaction cases and earlier
 historical runs do not reduce this count.
 
 
+## B15.5 Focused corrections
+
+**2026-12-17. Phase 2 on `233b9686e279447a5686fb0aeb97469a9a66553f`
+plus the changes below. Local WSL, production Web build, HTTPS,
+synthetic users, disposable PostgreSQL 18.6.** The owner excluded the
+full E2E rerun. Keep the 561 block results and the
+[phase 1 measurements](#b155-targeted-review) separate from this work.
+
+- **Inspector.** [Eligibility and planned detail](../../apps/web/src/features/temporal/activity-card-reads.ts)
+  share only initial children and Session list JSON for the same Activity
+  within one Inspector mount. Drop lookup entries at the microtask
+  boundary. Keep independent parsing, cancellation, notification readback
+  and separate editor reads. Before the fix the component regression saw
+  two requests per resource. Now it sees one each and verifies fresh
+  reads after a change and reopening. In both Chromium P2-A19 runs all
+  seven openings issued one GET per resource. The 14 successful overlaps
+  per run disappeared. Two Home objective-work overlaps remain.
+- **Card press.** [Timeline and Day](../../apps/web/src/features/home/ui/timeline/timeline-day-stream.tsx)
+  defer measured heights during a pending press. Keep the latest per card
+  and flush after release, cancellation or handoff to the drag snapshot.
+  Both release and cancellation tests previously received two premature
+  measurements. In Firefox P3-A01 the extra synthetic press held the title
+  center at 361.71 CSS pixels as both counters arrived. After cancellation
+  it moved to 366.94. The second probe delayed the next navigation to
+  observe this. Movement before a press remains possible. Layout sizes
+  and readiness assertions are unchanged.
+- **Whole Activity series.** [Preview and confirmation](../../apps/backend/src/dante/modules/temporal/reality_objective_api.py)
+  use `SET LOCAL jit = off` inside the series transaction, including each
+  serializable retry. No change to SQL functions, fingerprints, checks or
+  schema. The [database regression](../../apps/backend/tests/integration/temporal/test_temporal_hard_deletion.py)
+  first needed to discard fixture pool connections, then observed JIT on
+  during preview before the fix. On one backend it now observes off only
+  during the series operations and restoration after success and rejection.
+
+| WebKit P2-A06 | Phase 1 | Phase 2 |
+| --- | ---: | ---: |
+| Series preview first byte, range over six requests (ms) | 1972–2169 | 1445–1602 |
+| Whole-series server attempt one (ms / rows) | 2980 / 7459, 2985 / 7485 | 2319 / 7410, 2388 / 7379 |
+| Whole-series click to dialog close (ms) | 3054, 3058 | 2382, 2459 |
+
+These are small, unmatched samples. Large series still have a visible
+cost. Chromium P1-A19 authored and duplicated in 802 and 785 ms through
+the final response. The 22 ordered commands comprise authoring, five
+Objectives and eight pairs of Movement Policy and placement lock writes.
+Keep the existing stop-on-refusal, operation IDs and per-command CSRF
+checks. Batching needs a failure and retry contract. The repeated Rome
+hour still needs a layout decision under TMP-VIEW-017.
+
+**Focused evidence.** Seven single-worker persona runs passed. The
+first Chromium P2-A19 and Firefox P3-A01 checked incremental changes.
+WebKit P2-A06 ran twice after the database change. The final Firefox
+P3-A01, Chromium P2-A19 and Chromium P1-A19 used the same application
+code. Subsequent lint cleanup changed only a Vitest assertion wait.
+All 111 Temporal page commands excluding checkpoints returned 2xx.
+All 452 observed Temporal writes including checkpoints carried CSRF
+over HTTPS. Eight WebKit fetch errors within 24 ms of navigation or
+commit in the first A06 run, none in the repeat. Cause unresolved.
+
+Web typecheck, targeted ESLint, production bundle check, Ruff, mypy,
+filename and registry checks passed. Vitest passed 243 cases across
+11 targeted files. PostgreSQL passed all 15 cases in the deletion
+module, including stale, foreign, concurrent and open Session paths.
+Local commands, logs and fingerprints in `temp/b155-fix-233b9686e/REPORT.md`.
+Full qualification and owner real-app review remain open.
+
 ## B15.5 Targeted review
 
 **2026-12-17. Phase 1 on `a7a0464b5752466e09e189f67dc6083d0d89649a`.**
