@@ -4,7 +4,7 @@
 - **Status:** CLOSED / focused local automated proof 2026-09-28
 - **Migration source head:** `20260928_89`
 - **Prior proven persistence frontier:** B11-C / `20260927_86`
-- **Closure evidence:** `timeline-temporal-operational-b13-a-closure-2026-09-28.md`
+- **Closure evidence:** `timeline-temporal-operational-validation.md#b13-a`
 
 ## Discovery decisions
 

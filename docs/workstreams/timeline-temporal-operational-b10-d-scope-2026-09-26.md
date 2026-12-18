@@ -4,7 +4,7 @@ Status: **CLOSED / PROVEN — 2026-09-26**.
 
 This document freezes the B10-D modification contract that was implemented and proven. It extends the proven Actual → Outcome → Confirmation chain without introducing a generic ontology-level `Resolution` or a second truth model.
 
-Closure evidence: `docs/workstreams/timeline-temporal-operational-b10-d-closure-2026-09-26.md`.
+Closure evidence: `docs/workstreams/timeline-temporal-operational-validation.md#b10-d`.
 
 ## 1. Semantic purpose
 

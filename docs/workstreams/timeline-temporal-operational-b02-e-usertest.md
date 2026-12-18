@@ -4,7 +4,7 @@
 - **Reconciled:** 2026-09-16
 - **Branch:** `feature/timeline-temporal-operational`
 - **B02 final status:** ✅ CLOSED / PROVEN
-- **Closure authority:** `docs/workstreams/timeline-temporal-operational-b02-closure-2026-09-16.md`
+- **Closure authority:** `docs/workstreams/timeline-temporal-operational-validation.md#b02`
 - **Original unexecuted protocol snapshot:** `docs/workstreams/archive/timeline-temporal-operational-b02-e-usertest-protocol-unexecuted.md`
 
 This protocol was prepared as a possible B02-E manual acceptance extension but was **not executed** and must never be cited as an executed PASS.
@@ -54,8 +54,8 @@ For current status and future work use:
 ```text
 docs/workstreams/timeline-temporal-operational-map.md
 docs/workstreams/timeline-temporal-operational-roadmap.md
-docs/workstreams/timeline-temporal-operational-handoff.md
-docs/workstreams/timeline-temporal-operational-b02-closure-2026-09-16.md
+docs/workstreams/timeline-temporal-operational-validation.md
+docs/workstreams/timeline-temporal-operational-validation.md#b02
 ```
 
 The original detailed manual steps remain in the archive only as historical protocol evidence. They are not an open gate and do not block B03 planning.

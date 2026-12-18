@@ -54,7 +54,7 @@ UPDATE
 apps/backend/tests/test_b13_a_openapi_contract.py
 docs/workstreams/timeline-temporal-operational-roadmap.md
 docs/workstreams/timeline-temporal-operational-map.md
-docs/workstreams/timeline-temporal-operational-handoff.md
+docs/workstreams/timeline-temporal-operational-validation.md
 DELETE
 none
 PURPOSE

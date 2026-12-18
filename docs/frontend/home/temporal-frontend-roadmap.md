@@ -29,7 +29,7 @@ For current Timeline/Temporal truth read, in order:
 1. `../../workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md`;
 2. `../../workstreams/timeline-temporal-operational-roadmap.md`;
 3. `../../workstreams/timeline-temporal-operational-map.md`;
-4. `../../workstreams/timeline-temporal-operational-handoff.md`;
+4. [Component behavior](timeline.md) and [Temporal operations](../../architecture/temporal-api.md).
 5. `../../database/timeline-temporal-operational.md`;
 6. executable code/tests/current OpenAPI/generated client.
 
@@ -37,8 +37,9 @@ Current frontier is:
 
 ```text
 B00–B06 ✅ CLOSED / PROVEN
-B08 Session Runtime ← NEXT
-B07 UI/UX Consolidation ⏸ DEFERRED until after B12
+B08–B14 See current execution plan and subsystem contracts
+B15.5 Local checks complete within stated limits
+B15.6 Documentation and cleanup, integration pending
 ```
 
 The former B13 provider/offline block and B14 broad analytics block are outside the active `+`/Timeline vertical.

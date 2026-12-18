@@ -6,8 +6,8 @@
 `feature/timeline-temporal-operational` before expanding its product scope.
 **2026-12-18. B15.3 through [B15.5](workstreams/timeline-temporal-operational-map.md#b155-local-closure)
 closed in bounded local scope. All 24 non-browser groups passed on
-`556e8a8d1` after the Vite security update. Pause here. B15.6 has
-not started. The [browser ledger](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+`556e8a8d1` after the Vite security update. B15.6 covers [documentation and cleanup](workstreams/timeline-temporal-operational-map.md#b156-documentation-and-cleanup).
+Integration remains pending. The [browser ledger](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
 covers 14 blocks across revisions and 561 of 561 Timeline
 browser executions. Three cover the renewal UI with controlled responses.
 The [Session recording editor](workstreams/timeline-temporal-operational-map.md#b155-session-recording-editor)
@@ -130,7 +130,11 @@ real-application checks. Compare performance and stability again. Account
 for missing, skipped and failed cases. Requalify after changes. Keep earlier
 focused results attached to their own revisions.
 
-**B15.6 — Integrate and verify.** Resolve remaining release blockers,
+**B15.6 — Integrate and verify.** The [functional guide](frontend/home/timeline.md)
+and [API catalog](architecture/temporal-api.md) cover the candidate. Stop
+before integration. The remaining procedure follows.
+
+Resolve remaining release blockers,
 preserve unique decisions and evidence, and retire temporary branch handoffs
 under the [documentation lifecycle policy](development/documentation-lifecycle-policy.md).
 Reconcile against the current protected branch. Follow the
@@ -756,7 +760,7 @@ historical identity and visibility. Source:
 
 The owner explicitly recalled Località and possible related notifications
 during B15.2 review and confirmed retaining this future topic. Località is
-not an absent field. The [B14-U2 closure](workstreams/timeline-temporal-operational-b14-u2-closure-2026-10-01.md)
+not an absent field. The [B14-U2 closure](workstreams/timeline-temporal-operational-validation.md#b14-u2)
 established optional canonical location metadata for Activity and Event
 (`20260930_94`, with later ACL repair); the current
 [Create field](../apps/web/src/features/temporal-create/ui/temporal-create-core-u2.tsx)
@@ -786,7 +790,7 @@ a proposed travel time.
 
 The owner explicitly recalled people-related fields and confirmed retaining
 their further evolution. The existing
-[B09-D closure](workstreams/timeline-temporal-operational-b09-d-closure-2026-09-25.md)
+[B09-D closure](workstreams/timeline-temporal-operational-validation.md#b09-d)
 already describes owner-scoped Person referents (including people without
 an Account), label revision, one current responsible Person on an Activity
 or Event and required/optional expected Event participation. Current
@@ -920,13 +924,13 @@ describe earlier milestones. Use the current sequence above for scheduling.
 - **Temporal roadmap:** `workstreams/timeline-temporal-operational-roadmap.md`
 - **Temporal live map/ledger:** `workstreams/timeline-temporal-operational-map.md`
 - **Post-B06 scope/sequencing decision:** `workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md`
-- **Whole-B06 closure:** `workstreams/timeline-temporal-operational-b06-e-closure-2026-09-23.md`
+- **Whole-B06 closure:** `workstreams/timeline-temporal-operational-validation.md#b06-e`
 
 `protected-main baseline` and `candidate branch truth` remain deliberately separate. The candidate branch is not protected-main integration until the repository integration gate actually completes.
 
 ## B14 snapshot (2026-10-11)
 
-Technical schema/runtime and exact Dictionary/catalog gate through Alembic `_141`: **GREEN, cumulative user-local evidence**; 14 generated API artifacts pushed at `a9a8353a`. Real-app UI acceptance is **OPEN** for independent planned Session controls, main-cascade, three Home panels and persistent staged Objective value/confirmation. B15 remains open. Current detailed sequencing is governed by `workstreams/timeline-temporal-operational-roadmap.md`, `workstreams/timeline-temporal-operational-map.md` and `workstreams/timeline-temporal-operational-handoff.md`. Logical and Physical additive overlays are `logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` and `physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
+Technical schema/runtime and exact Dictionary/catalog gate through Alembic `_141`: **GREEN, cumulative user-local evidence**; 14 generated API artifacts pushed at `a9a8353a`. Real-app UI acceptance is **OPEN** for independent planned Session controls, main-cascade, three Home panels and persistent staged Objective value/confirmation. B15 remains open. Current detailed sequencing is governed by `workstreams/timeline-temporal-operational-roadmap.md`, `workstreams/timeline-temporal-operational-map.md` and `workstreams/timeline-temporal-operational-validation.md`. Logical and Physical additive overlays are `logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` and `physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
 
 ## 1. Historical 2026-09-23 sequence (not current block status)
 

@@ -7,7 +7,7 @@
 - **Proven topology:** `145|5|87|92|285|223|408|0|0|0`
 - **CI / Actions:** not authorized; proof is user-run against PostgreSQL 18.6
 
-This record freezes the proven B06-C surface. Closure evidence is recorded in `timeline-temporal-operational-b06-c-closure-2026-09-22.md`.
+This record freezes the proven B06-C surface. Closure evidence is recorded in `timeline-temporal-operational-validation.md#b06-c`.
 
 ## 1. Delivered boundary
 

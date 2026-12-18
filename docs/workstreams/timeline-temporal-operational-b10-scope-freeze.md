@@ -87,7 +87,7 @@ dante.actual_realization_operation
 facet: actual.realization
 ```
 
-Closure evidence: `timeline-temporal-operational-b10-a-closure-2026-09-25.md`.
+Closure evidence: `timeline-temporal-operational-validation.md#b10-a`.
 
 ## 4. B10-B — Outcome disposition — CLOSED / PROVEN
 
@@ -117,7 +117,7 @@ dante.outcome_disposition_operation
 facet: outcome.disposition
 ```
 
-Closure evidence: `timeline-temporal-operational-b10-b-closure-2026-09-25.md`.
+Closure evidence: `timeline-temporal-operational-validation.md#b10-b`.
 
 ## 5. B10-C — Confirmation — CLOSED / PROVEN
 
@@ -157,7 +157,7 @@ GET  /api/v1/temporal/confirmations/{confirmation_ref}/history
 
 The B10-C post-closure public-contract hardening is closed. Runtime/OpenAPI/generated truth includes `201` creation, `200` idempotent replay and bounded ProblemDetails failures.
 
-Closure evidence: `timeline-temporal-operational-b10-c-closure-2026-09-26.md`.
+Closure evidence: `timeline-temporal-operational-validation.md#b10-c`.
 
 ## 6. B10-D — Reconciliation / resolution workflow — CLOSED / PROVEN
 
@@ -251,7 +251,7 @@ Earlier PostgreSQL/runtime/API + direct B10-C regression proof:
 ```
 
 Scope authority: `timeline-temporal-operational-b10-d-scope-2026-09-26.md`.
-Closure evidence: `timeline-temporal-operational-b10-d-closure-2026-09-26.md`.
+Closure evidence: `timeline-temporal-operational-validation.md#b10-d`.
 
 ## 7. B10-E — Final integration / acceptance — CLOSED / USER-REPORTED ACCEPTANCE
 
@@ -283,7 +283,7 @@ apps/web/src/features/temporal/timeline-truth-inspector.test.tsx
 
 The truth inspector is mounted from the canonical Home timeline runtime. The user performed the integrated real-app walkthrough on 2026-09-26 and reported the flow working, including correction/no-transfer behavior and reload persistence.
 
-The B10-E-specific automated tests were not separately reported as user-run at closure time; do not relabel them as locally proven. Closure evidence: `timeline-temporal-operational-b10-e-closure-2026-09-26.md`.
+The B10-E-specific automated tests were not separately reported as user-run at closure time; do not relabel them as locally proven. Closure evidence: `timeline-temporal-operational-validation.md#b10-e`.
 
 Whole B10 is CLOSED. The next implementation block is B11.
 

@@ -1,7 +1,7 @@
 # B12-B — bounded candidate search — implementation checkpoint
 
 - **Status:** implementation checkpoint superseded by the proven B12-B closure
-- **Closure evidence:** `timeline-temporal-operational-b12-b-closure-2026-09-29.md`
+- **Closure evidence:** `timeline-temporal-operational-validation.md#b12-b`
 - **Scope:** `timeline-temporal-operational-b12-b-scope-2026-09-29.md`
 - **DB head:** `20260929_92`; no migration
 - **Acceptance cadence:** automated B12-B proof here; integrated real-app walkthrough in B12-D

@@ -268,7 +268,7 @@ The implementing chat/agent MUST first:
 2. read current:
    - `timeline-temporal-operational-roadmap.md`;
    - `timeline-temporal-operational-map.md`;
-   - `timeline-temporal-operational-handoff.md`;
+   - `timeline-temporal-operational-validation.md`;
    - B14 consolidation ledger;
    - this gate and U5 freeze;
    - Domain/Logical/Physical/Database authority listed above;

@@ -16,7 +16,7 @@
   },
   "semantic_traceability": {
     "authority_sources": [
-      "docs/workstreams/timeline-temporal-operational-handoff.md",
+      "docs/database/timeline-temporal-operational.md",
       "docs/workstreams/timeline-temporal-operational-map.md",
       "docs/domain/concepts/person.md"
     ],

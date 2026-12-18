@@ -3,8 +3,8 @@
 ## B15 execution plan
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
-B15.5 closed in bounded scope. Stop at the [local closure](timeline-temporal-operational-map.md#b155-local-closure)
-of 2026-12-18. B15.6 has not started.**
+B15.5 closed in bounded scope. See the [local closure](timeline-temporal-operational-map.md#b155-local-closure)
+of 2026-12-18. B15.6 is limited to documentation and cleanup.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -148,7 +148,7 @@ Preparation belongs to the first package and the final comparison to the third.
 The [general roadmap](../ROADMAP.md#current-sequence--timeline-consolidation-and-closure)
 owns the sequence and the [deferred list](../ROADMAP.md#deferred-work).
 See the [Home comparison](timeline-temporal-operational-map.md#b1531-first-web-results),
-[window comparison](timeline-temporal-operational-map.md#b1531-window-reads) and [next steps](timeline-temporal-operational-handoff.md) before choosing another intervention.
+[window comparison](timeline-temporal-operational-map.md#b1531-window-reads) and [validation evidence](timeline-temporal-operational-validation.md) before choosing another intervention.
 
 Use the current regression suites alongside the baseline. The [observer](../../apps/web/e2e/auth/temporal-baseline.ts)
 instruments journeys in [schedule placement](../../apps/web/e2e/auth/schedule-placement-forms.spec.ts),
@@ -584,7 +584,7 @@ Review the remaining B15.4 findings before the full qualification gate.
 verified all 24 non-browser groups on `556e8a8d1`. The 14 browser blocks
 and focused corrections retain their original evidence. No new browser
 run, full field audit or owner acceptance. Keep the full qualification
-criteria below as the reference. Pause before B15.6.
+criteria below as the reference. Integration remains pending.
 
 **Historical sequence, 2026-12-16.** The [24 non-browser groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed locally. Do not start GitHub Actions or hosted CI.
@@ -644,6 +644,12 @@ lists protected cases. Record open defects and coverage gaps before any
 release decision.
 
 ### B15.6 — Close and integrate
+
+**Documentation and cleanup only, 2026-12-18.** The [current ledger](timeline-temporal-operational-map.md#b156-documentation-and-cleanup)
+links component behavior, all 212 Temporal operations, validation evidence
+and residual limits. Pause before synchronization, PR or integration.
+The remaining procedure below is conditional on the owner resolving
+local-only execution versus required hosted checks.
 
 Resolve release blockers with the owner. Preserve durable evidence, retire
 temporary handoffs from active navigation and reconcile the branch against
@@ -778,32 +784,32 @@ User pulled `63400e9b` and ran `tooling/verify-b14-session-home-workspace-local.
 - **B14/B07 working ledger:** `docs/workstreams/timeline-temporal-operational-b14-ui-consolidation-2026-09-30.md`
 - **B12 block scope:** `docs/workstreams/timeline-temporal-operational-b12-scope-2026-09-29.md`
 - **B12-A scope proposal:** `docs/workstreams/timeline-temporal-operational-b12-a-scope-2026-09-29.md`
-- **B12-A closure:** `docs/workstreams/timeline-temporal-operational-b12-a-closure-2026-09-29.md`
+- **B12-A closure:** `docs/workstreams/timeline-temporal-operational-validation.md#b12-a`
 - **B12-B scope proposal:** `docs/workstreams/timeline-temporal-operational-b12-b-scope-2026-09-29.md`
-- **B12-B closure:** `docs/workstreams/timeline-temporal-operational-b12-b-closure-2026-09-29.md`
+- **B12-B closure:** `docs/workstreams/timeline-temporal-operational-validation.md#b12-b`
 - **B12-C approved scope:** `docs/workstreams/timeline-temporal-operational-b12-c-scope-2026-09-29.md`
-- **B12-C closure evidence:** `docs/workstreams/timeline-temporal-operational-b12-c-closure-2026-09-29.md`
+- **B12-C closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b12-c`
 - **B12-D approved scope:** `docs/workstreams/timeline-temporal-operational-b12-d-scope-2026-09-29.md`
 - **B12-D implementation checkpoint:** `docs/workstreams/timeline-temporal-operational-b12-d-implementation-2026-09-29.md`
 - **B12-D local gate:** `docs/workstreams/timeline-temporal-operational-b12-d-gate-2026-09-29.md`
-- **B12 closure:** `docs/workstreams/timeline-temporal-operational-b12-closure-2026-09-30.md`
+- **B12 closure:** `docs/workstreams/timeline-temporal-operational-validation.md#b12`
 - **B13-D scope authority:** `docs/workstreams/timeline-temporal-operational-b13-d-scope-2026-09-29.md`
 - **B13-D candidate gate:** `docs/workstreams/timeline-temporal-operational-b13-d-gate-2026-09-29.md`
-- **B13-D closure evidence:** `docs/workstreams/timeline-temporal-operational-b13-d-closure-2026-09-29.md`
+- **B13-D closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b13-d`
 - **B13-C scope authority:** `docs/workstreams/timeline-temporal-operational-b13-c-scope-2026-09-29.md`
-- **B13-C closure evidence:** `docs/workstreams/timeline-temporal-operational-b13-c-closure-2026-09-29.md`
+- **B13-C closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b13-c`
 - **B13-B scope authority:** `docs/workstreams/timeline-temporal-operational-b13-b-scope-2026-09-28.md`
-- **B13-B closure evidence:** `docs/workstreams/timeline-temporal-operational-b13-b-closure-2026-09-29.md`
+- **B13-B closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b13-b`
 - **B13-A scope authority:** `docs/workstreams/timeline-temporal-operational-b13-a-scope-2026-09-28.md`
-- **B13-A closure evidence:** `docs/workstreams/timeline-temporal-operational-b13-a-closure-2026-09-28.md`
+- **B13-A closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b13-a`
 - **Current persistence source frontier:** B12-C / Alembic `20260929_93` (focused local proof)
 - **Reported current catalog topology:** `_93` / `196|5|155|100|397|344|497|0|0|0` (focused local gate)
-- **B10-D closure evidence:** `docs/workstreams/timeline-temporal-operational-b10-d-closure-2026-09-26.md`
-- **B10-E closure evidence:** `docs/workstreams/timeline-temporal-operational-b10-e-closure-2026-09-26.md`
-- **B11 closure evidence:** `docs/workstreams/timeline-temporal-operational-b11-closure-2026-09-28.md`
+- **B10-D closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b10-d`
+- **B10-E closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b10-e`
+- **B11 closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b11`
 - **UI consolidation:** B07 runs within the active B14 user-guided cycle
 - **Live execution ledger:** `docs/workstreams/timeline-temporal-operational-map.md`
-- **Continuation handoff:** `docs/workstreams/timeline-temporal-operational-handoff.md`
+- **Validation evidence:** `docs/workstreams/timeline-temporal-operational-validation.md`
 
 This document is the sequencing authority for the remaining Timeline / Temporal-Operational work.
 
@@ -952,7 +958,7 @@ no Actual != known non-realization/failure
 
 ## B10-A — Actual / realization core — CLOSED / PROVEN
 
-Closure evidence: `docs/workstreams/timeline-temporal-operational-b10-a-closure-2026-09-25.md`.
+Closure evidence: `docs/workstreams/timeline-temporal-operational-validation.md#b10-a`.
 
 ```text
 Alembic  20260925_74
@@ -969,7 +975,7 @@ current accepted realization != latest row
 
 ## B10-B — Outcome — CLOSED / PROVEN
 
-Closure evidence: `docs/workstreams/timeline-temporal-operational-b10-b-closure-2026-09-25.md`.
+Closure evidence: `docs/workstreams/timeline-temporal-operational-validation.md#b10-b`.
 
 ```text
 Alembic  20260925_78
@@ -987,7 +993,7 @@ The temporary `_75` vocabulary/result identity model is superseded and must not 
 
 ## B10-C — Confirmation — CLOSED / PROVEN
 
-Closure evidence: `docs/workstreams/timeline-temporal-operational-b10-c-closure-2026-09-26.md`.
+Closure evidence: `docs/workstreams/timeline-temporal-operational-validation.md#b10-c`.
 
 ```text
 Alembic  20260925_79
@@ -1007,7 +1013,7 @@ The post-closure public-contract hardening is closed: OpenAPI/generated truth in
 ## B10-D — Reconciliation / resolution workflow — CLOSED / PROVEN
 
 Scope: `docs/workstreams/timeline-temporal-operational-b10-d-scope-2026-09-26.md`.
-Closure evidence: `docs/workstreams/timeline-temporal-operational-b10-d-closure-2026-09-26.md`.
+Closure evidence: `docs/workstreams/timeline-temporal-operational-validation.md#b10-d`.
 
 Persistence frontier:
 
@@ -1073,7 +1079,7 @@ No CI/GitHub Actions were used.
 
 ## B10-E — Final integration + acceptance — CLOSED / USER-REPORTED ACCEPTANCE
 
-Closure evidence: `docs/workstreams/timeline-temporal-operational-b10-e-closure-2026-09-26.md`.
+Closure evidence: `docs/workstreams/timeline-temporal-operational-validation.md#b10-e`.
 
 B10-E integrated the chain:
 
@@ -1112,13 +1118,13 @@ B11-A extends the B06 elapsed recurrence baseline with completion-relative and a
 
 The local PostgreSQL probe measured `_86` at `184|5|144|100|370|323|480|0|0|0`. Dictionary entries and catalog tests target `_86`. The first exact gate passed 8 tests and failed 2 on CHECK names; after their repair, both tests exposed five unregistered B10-D mappings. Commit `3fe447af` registered them, and the user-run rerun passed both exact tests. B11-B is `CLOSED / PROVEN`; see its proof checkpoint and the B11-C closure record.
 
-B11-C is a narrow self-personal Reminder configuration on an accepted Schedule with an exact start instant; see `timeline-temporal-operational-b11-c-scope-2026-09-27.md`. `_86` persistence/backend/API was published at `9878b441`; existing-Schedule and Create web checkpoints at `9d806355` and `e9a0f760`; generated client at `d0378e17`. The focused local gate passed backend 5 and web 16 tests, generation and client/web typechecks. The `_86` probe and both exact catalog tests passed; B11-C is `CLOSED / PROVEN` with evidence in `timeline-temporal-operational-b11-c-closure-2026-09-27.md`. Integrated real-app acceptance remains the whole-B11 gate. Delivery and generic automation remain excluded.
+B11-C is a narrow self-personal Reminder configuration on an accepted Schedule with an exact start instant; see `timeline-temporal-operational-b11-c-scope-2026-09-27.md`. `_86` persistence/backend/API was published at `9878b441`; existing-Schedule and Create web checkpoints at `9d806355` and `e9a0f760`; generated client at `d0378e17`. The focused local gate passed backend 5 and web 16 tests, generation and client/web typechecks. The `_86` probe and both exact catalog tests passed; B11-C is `CLOSED / PROVEN` with evidence in `timeline-temporal-operational-validation.md#b11-c`. Integrated real-app acceptance remains the whole-B11 gate. Delivery and generic automation remain excluded.
 
-B11-D is the closed whole-block automated integration gate; scope is `timeline-temporal-operational-b11-d-scope-2026-09-27.md`, with closure evidence in `timeline-temporal-operational-b11-d-closure-2026-09-27.md`. It verifies A/B/C together on one canonical chain and then runs focused regressions. The integrated real-app walkthrough is performed after D, immediately before whole-B11 closure.
+B11-D is the closed whole-block automated integration gate; scope is `timeline-temporal-operational-b11-d-scope-2026-09-27.md`, with closure evidence in `timeline-temporal-operational-validation.md#b11-d`. It verifies A/B/C together on one canonical chain and then runs focused regressions. The integrated real-app walkthrough is performed after D, immediately before whole-B11 closure.
 
 The B11-D backend integration test passed its first isolated local run (`1 passed in 7.20s`); the complete gate is recorded in `timeline-temporal-operational-b11-d-gate-2026-09-27.md`. The Timeline inspector routes Routine/Event Recurrence through the selected Occurrence's source while Actual/Condition remain on the Occurrence, and Reminder retry uses its existing canonical operation contract.
 
-The user-run full gate passed OpenAPI 7, PostgreSQL 14, deterministic generation 364, both typechecks and web 24. Ruff found one import-order error in the new B11-D test, corrected at `c685d519`; the user pulled `37ce469a` and reported the Ruff rerun passing. The first B11 real-app attempt on 2026-09-28 exposed two product defects: recurring Create allowed `Senza Life Area` through to a generic failure, and Advanced Recurrence read failed with `autobegin=False`. Both repairs were published; the final isolated B11-D PostgreSQL rerun passed (`1 passed in 6.81s`) and the user reported the restarted integrated real-app walkthrough working. B11 is CLOSED / USER-REPORTED ACCEPTANCE; see `timeline-temporal-operational-b11-closure-2026-09-28.md`.
+The user-run full gate passed OpenAPI 7, PostgreSQL 14, deterministic generation 364, both typechecks and web 24. Ruff found one import-order error in the new B11-D test, corrected at `c685d519`; the user pulled `37ce469a` and reported the Ruff rerun passing. The first B11 real-app attempt on 2026-09-28 exposed two product defects: recurring Create allowed `Senza Life Area` through to a generic failure, and Advanced Recurrence read failed with `autobegin=False`. Both repairs were published; the final isolated B11-D PostgreSQL rerun passed (`1 passed in 6.81s`) and the user reported the restarted integrated real-app walkthrough working. B11 is CLOSED / USER-REPORTED ACCEPTANCE; see `timeline-temporal-operational-validation.md#b11`.
 
 ---
 
@@ -1161,19 +1167,19 @@ maximum Session / merge / spacing / preparation / recovery constraints
 promotion of Step to universal root identity without model authority
 ```
 
-The discovery checkpoint selected flat `Plan -> Step`, normalized immutable structure revisions and explicit position. Existing Plan identity is reused; optional Activity references are same-self validated without identity collapse. OpenAPI, web/API typechecks, generated client and UI test passed locally. `_88` repaired replay and catalog naming; forward `_89` qualified the accepted-current update. The final user-run focused PostgreSQL/catalog suite passed **9 tests in 24.09s** at `_89`. See `timeline-temporal-operational-b13-a-closure-2026-09-28.md`.
+The discovery checkpoint selected flat `Plan -> Step`, normalized immutable structure revisions and explicit position. Existing Plan identity is reused; optional Activity references are same-self validated without identity collapse. OpenAPI, web/API typechecks, generated client and UI test passed locally. `_88` repaired replay and catalog naming; forward `_89` qualified the accepted-current update. The final user-run focused PostgreSQL/catalog suite passed **9 tests in 24.09s** at `_89`. See `timeline-temporal-operational-validation.md#b13-a`.
 
 ## B13-B — Qualified Dependencies — CLOSED / PROVEN 2026-09-29
 
-Scope authority: `timeline-temporal-operational-b13-b-scope-2026-09-28.md`. Forward-only `_90` implements Plan-scoped typed Actual/Outcome prerequisites, immutable qualifier history, current binding, replay/CAS receipts and bounded cycle diagnostics. The user-run focused PostgreSQL/catalog suite passed **11 tests in 41.75s**. The earlier focused web gate passed **6 tests** and both web/API-client typechecks. Dependency remains separate from containment and Step ordering; B13-D retains the whole-block real-app acceptance. See `timeline-temporal-operational-b13-b-closure-2026-09-29.md`.
+Scope authority: `timeline-temporal-operational-b13-b-scope-2026-09-28.md`. Forward-only `_90` implements Plan-scoped typed Actual/Outcome prerequisites, immutable qualifier history, current binding, replay/CAS receipts and bounded cycle diagnostics. The user-run focused PostgreSQL/catalog suite passed **11 tests in 41.75s**. The earlier focused web gate passed **6 tests** and both web/API-client typechecks. Dependency remains separate from containment and Step ordering; B13-D retains the whole-block real-app acceptance. See `timeline-temporal-operational-validation.md#b13-b`.
 
 ## B13-C — Execution Structure Constraints
 
-Closed / focused proof at `_92`. The supported Plan-contextual Step policy governs proposed planning-slice count and compatible union assessment, using the existing Activity Temporal Constraint evaluator. Spacing, preparation and recovery remain unsupported and not editable. The user-run B13-A/B/C and exact catalog suite passed **13 tests in 29.16s**; focused web, generated-client and typecheck gates passed on the published implementation. See `timeline-temporal-operational-b13-c-closure-2026-09-29.md`. Whole-B13 real-app acceptance remains B13-D.
+Closed / focused proof at `_92`. The supported Plan-contextual Step policy governs proposed planning-slice count and compatible union assessment, using the existing Activity Temporal Constraint evaluator. Spacing, preparation and recovery remain unsupported and not editable. The user-run B13-A/B/C and exact catalog suite passed **13 tests in 29.16s**; focused web, generated-client and typecheck gates passed on the published implementation. See `timeline-temporal-operational-validation.md#b13-c`. Whole-B13 real-app acceptance remains B13-D.
 
 ## B13-D — Whole-block Integration / Proof / Acceptance
 
-Scope and gate: `timeline-temporal-operational-b13-d-scope-2026-09-29.md` and `timeline-temporal-operational-b13-d-gate-2026-09-29.md`. The new whole-block PostgreSQL test and Home panel integration test bring A/B/C into one Plan chain. The initial user-run local gate passed: generated check (383 files), both typechecks, web **12**, backend contract/unit **3**, PostgreSQL **14**, and Ruff. Acceptance preparation then exposed the UUID copy/paste Activity-link flow. The direct Activity-to-linked-Step repair was used in the real app. Screenshots confirmed linked Record/Mix Steps and an `Actual avvenuto` Record → Mix Dependency evaluated as `sconosciuta`; the user then reported “ok va chiudiamo” after receiving the full walkthrough. This is user-reported acceptance, not itemized proof of every remaining manual check. The post-repair seven-file web rerun (expected 16 tests) has not been reported; do not claim it passed. See `docs/workstreams/timeline-temporal-operational-b13-d-closure-2026-09-29.md`. B13 is closed on that qualified evidence, and B12 is next for a separately approved scope gate.
+Scope and gate: `timeline-temporal-operational-b13-d-scope-2026-09-29.md` and `timeline-temporal-operational-b13-d-gate-2026-09-29.md`. The new whole-block PostgreSQL test and Home panel integration test bring A/B/C into one Plan chain. The initial user-run local gate passed: generated check (383 files), both typechecks, web **12**, backend contract/unit **3**, PostgreSQL **14**, and Ruff. Acceptance preparation then exposed the UUID copy/paste Activity-link flow. The direct Activity-to-linked-Step repair was used in the real app. Screenshots confirmed linked Record/Mix Steps and an `Actual avvenuto` Record → Mix Dependency evaluated as `sconosciuta`; the user then reported “ok va chiudiamo” after receiving the full walkthrough. This is user-reported acceptance, not itemized proof of every remaining manual check. The post-repair seven-file web rerun (expected 16 tests) has not been reported; do not claim it passed. See `docs/workstreams/timeline-temporal-operational-validation.md#b13-d`. B13 is closed on that qualified evidence, and B12 is next for a separately approved scope gate.
 
 ---
 
@@ -1198,7 +1204,7 @@ solver UNKNOWN != INFEASIBLE
 AI != scheduling authority
 ```
 
-B12 may not invent work structure, dependency truth or B13 execution constraints. The block scope is `timeline-temporal-operational-b12-scope-2026-09-29.md`: B12-A current-truth diagnosis → B12-B bounded solver candidates → B12-C governed admission → B12-D whole-block acceptance. B12-A is closed / proven on the user's focused automated gate: generated 389, both typechecks, web 4, contract 1, Ruff and PostgreSQL/catalog 11 passed. See `timeline-temporal-operational-b12-a-closure-2026-09-29.md`. The whole-chain real-app walkthrough is B12-D, before closing B12. B12-B is closed / proven on the user-run focused local gate: generated 393, both typechecks, web 3, backend 8, Ruff and PostgreSQL/catalog 11 passed in 24.63s; see `timeline-temporal-operational-b12-b-closure-2026-09-29.md`. B12-C is closed on the reported focused local gate: generated 397, both typechecks, web 4, Ruff, backend 9 and PostgreSQL 19 passed. See `timeline-temporal-operational-b12-c-closure-2026-09-29.md`. B12-D scope was approved; the original user-run gate passed on `75891447` (web 11, backend 9, PostgreSQL/catalog 20, generated 397, both typechecks and Ruff). The user accepted closure without an itemized post-repair real-app report; the affected automated rerun is also unreported. The qualified closure is in `timeline-temporal-operational-b12-closure-2026-09-30.md`; proof and commands are in `timeline-temporal-operational-b12-d-implementation-2026-09-29.md` and `timeline-temporal-operational-b12-d-gate-2026-09-29.md`.
+B12 may not invent work structure, dependency truth or B13 execution constraints. The block scope is `timeline-temporal-operational-b12-scope-2026-09-29.md`: B12-A current-truth diagnosis → B12-B bounded solver candidates → B12-C governed admission → B12-D whole-block acceptance. B12-A is closed / proven on the user's focused automated gate: generated 389, both typechecks, web 4, contract 1, Ruff and PostgreSQL/catalog 11 passed. See `timeline-temporal-operational-validation.md#b12-a`. The whole-chain real-app walkthrough is B12-D, before closing B12. B12-B is closed / proven on the user-run focused local gate: generated 393, both typechecks, web 3, backend 8, Ruff and PostgreSQL/catalog 11 passed in 24.63s; see `timeline-temporal-operational-validation.md#b12-b`. B12-C is closed on the reported focused local gate: generated 397, both typechecks, web 4, Ruff, backend 9 and PostgreSQL 19 passed. See `timeline-temporal-operational-validation.md#b12-c`. B12-D scope was approved; the original user-run gate passed on `75891447` (web 11, backend 9, PostgreSQL/catalog 20, generated 397, both typechecks and Ruff). The user accepted closure without an itemized post-repair real-app report; the affected automated rerun is also unreported. The qualified closure is in `timeline-temporal-operational-validation.md#b12`; proof and commands are in `timeline-temporal-operational-b12-d-implementation-2026-09-29.md` and `timeline-temporal-operational-b12-d-gate-2026-09-29.md`.
 
 ---
 

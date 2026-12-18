@@ -49,7 +49,7 @@ One complete candidate implementing and testing the right-hand Session desk with
 - `docs/domain/decisions/activity-planned-session-reschedule-product-v1.md`
 - `docs/frontend/home/timeline-session-panel.md`
 - `docs/workstreams/timeline-session-panel-scope.md`
-- `docs/workstreams/timeline-temporal-operational-handoff.md`
+- `docs/workstreams/timeline-temporal-operational-validation.md`
 - `docs/workstreams/timeline-temporal-operational-map.md`
 - `docs/workstreams/timeline-temporal-operational-roadmap.md`
 

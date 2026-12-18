@@ -1,7 +1,7 @@
 # DANTE — Frontend Documentation Entry Map
 
 **Status:** CURRENT FRONTEND DOCUMENTATION ENTRY POINT  
-**Navigation reconciled:** 2026-12-15
+**Navigation reconciled:** 2026-12-18
 
 This directory contains durable product, architecture, contract and production-readiness documentation for the materialized frontend. Current code/tests plus active workstream authority outrank historical branch notes and dated evidence.
 
@@ -26,7 +26,7 @@ The former `feature/home-timeline` C1/T1 frontend roadmap is **historical pre-ve
 
 1. [B15 execution plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan);
 2. [Live execution ledger](../workstreams/timeline-temporal-operational-map.md);
-3. [Current handoff](../workstreams/timeline-temporal-operational-handoff.md);
+3. [Timeline guide](home/timeline.md) and [API catalog](../architecture/temporal-api.md);
 4. [B15 audit register](../workstreams/timeline-temporal-operational-b15-audit-register.md).
 
 The September post-B06 decision is historical scope evidence, not the next-task authority.
@@ -43,8 +43,8 @@ Life Area / Tags                                    ✅ canonical backend-backed
 Routine / Recurrence / Occurrence                  ✅ canonical backend-backed
 Expected/scheduled recurring Timeline              ✅ real backend-backed
 Activity Session runtime / recording / review       materialized branch candidate
-B15 audit / cleanup / documentation                 ACTIVE
-B15.2–B15.6                                        pending per current plan
+B15.1–B15.5                                        bounded local scope closed
+B15.6                                              documentation and cleanup, integration pending
 ```
 
 The old `C1 OPEN / C2 BLOCKED` labels no longer govern current Timeline sequencing. They describe the earlier frontend-only phase before the real product vertical replaced its local/mock assumptions with canonical backend/persistence behavior.

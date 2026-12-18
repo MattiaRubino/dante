@@ -6,7 +6,7 @@
 - **Branch:** `feature/timeline-temporal-operational`
 - **Scope:** B03-A through B03-D product acceptance for B03-E closure
 - **CI:** not required by this protocol
-- **Closure:** `timeline-temporal-operational-b03-e-closure-2026-09-18.md`
+- **Closure:** `timeline-temporal-operational-validation.md#b03-e`
 
 This is the executed manual product acceptance record for B03 Event Core.
 

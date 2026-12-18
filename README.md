@@ -11,7 +11,7 @@ DANTE is a personal operating system designed to help people understand, organiz
 - **Current technical test architecture:** [docs/development/dante-verification-architecture.md](docs/development/dante-verification-architecture.md).
 - **Structural integrity check:** `python3 tooling/testing/verify_test_integrity.py`. **Full local gate:** `bash tooling/verify-all-current-tests-local.sh` (requires the prepared WSL/test environment).
 
-A passing structural test registry is not a substitute for checking real behavior. Follow the active branch workstream and currently accepted contracts for implementation status; historical snapshots below do not override the live handoff.
+A passing structural test registry is not a substitute for checking real behavior. Follow the active branch workstream and currently accepted contracts for implementation status; historical snapshots below do not override the current implementation ledger.
 
 ## Current repository state
 
@@ -34,26 +34,16 @@ PROTECTED MAIN AT TEMPORAL SELECTION
 
 ACTIVE TIMELINE CANDIDATE
   branch                                  feature/timeline-temporal-operational
-  Alembic                                 20260923_57
-  DB topology                             145|5|88|92|285|223|408|0|0|0
-  B00–B06                                 CLOSED / PROVEN
-  B08 Session Runtime                     NEXT
-  B07 UI/UX Consolidation                 DEFERRED until after B12
+  Alembic                                 20261216_199
+  DB topology                             249|5|280|111|506|450|621
+  B15.5                                   local scope complete
+  B15.6                                   documentation and cleanup, integration pending
 ```
 
-The current Timeline/Temporal workstream is the bounded **Home `+` → canonical truth → Timeline → required lifecycle** vertical. It is not an all-DANTE roadmap.
-
-Active sequence:
-
-```text
-B08 Session Runtime
-→ B09 Responsibility / Participation
-→ B10 Actual / Outcome / Confirmation / Resolution
-→ B11 Advanced Recurrence / Conditional / Reminder
-→ B12 Replanning / Conflict / Solver
-→ B07 UI/UX Consolidation v1
-→ B15 Whole Vertical Closure
-```
+See the [Timeline guide](docs/frontend/home/timeline.md), [Temporal API catalog](docs/architecture/temporal-api.md)
+and [qualification evidence](docs/workstreams/timeline-temporal-operational-map.md#b155-local-closure).
+The current [plan](docs/workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan)
+covers the Home, Timeline and lifecycle vertical.
 
 External provider integration, native/offline/multi-device, account-to-account collaboration and broad analytics are future work outside this vertical.
 
@@ -88,7 +78,7 @@ For Timeline/Temporal work:
 3. `docs/workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md`
 4. `docs/workstreams/timeline-temporal-operational-roadmap.md`
 5. `docs/workstreams/timeline-temporal-operational-map.md`
-6. `docs/workstreams/timeline-temporal-operational-handoff.md`
+6. `docs/workstreams/timeline-temporal-operational-validation.md`
 7. `docs/database/README.md`
 8. `docs/database/dictionary/README.md`
 9. exact current Git/source/tests

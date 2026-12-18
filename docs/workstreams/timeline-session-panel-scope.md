@@ -44,7 +44,7 @@ UPDATE:
 - `docs/database/dictionary/routines/start_self_planned_activity_session.json`
 - `docs/database/dictionary/scope.json`
 - `docs/database/timeline-temporal-operational.md`
-- `docs/workstreams/timeline-temporal-operational-handoff.md`
+- `docs/workstreams/timeline-temporal-operational-validation.md`
 - `docs/workstreams/timeline-temporal-operational-map.md`
 - `docs/workstreams/timeline-temporal-operational-roadmap.md`
 - `packages/api-client/openapi/dante-v1.openapi.json`

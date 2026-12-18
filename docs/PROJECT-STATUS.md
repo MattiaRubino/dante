@@ -44,7 +44,11 @@ production/cloud recovery                    NOT CLAIMED
 
 ## 2. Active branch candidate
 
-**Current candidate:** `20261013_145` / `238|5|228|103|486|421|596|0|0|0` (structural object counts expected unchanged after replacing two indexes; **new-head proof pending**). The user-run full parallel gate on `cdad6bb2` reported 27/27 groups, 19 PASS / 8 FAIL, with non-PostgreSQL and generated drift PASS, PostgreSQL migration drift/relative-anchor failures plus Docker cluster failures, and browser/quality failures. `_145` is unverified on real PostgreSQL. Current implementation and remaining UI acceptance are in `workstreams/timeline-temporal-operational-map.md` and `workstreams/timeline-temporal-operational-handoff.md`; Domain/Logical/Physical current overlays are in `domain/decisions/activity-session-live-timeline-v1.md`, `logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` and `physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
+The unmerged [Timeline candidate](workstreams/timeline-temporal-operational-map.md#b156-documentation-and-cleanup)
+uses the [current database record](database/README.md). Local evidence and
+browser coverage have separate boundaries. Protected-main status is unchanged.
+
+**Historical candidate, October 2026.** `20261013_145` / `238|5|228|103|486|421|596|0|0|0` (structural object counts expected unchanged after replacing two indexes; **new-head proof pending**). The user-run full parallel gate on `cdad6bb2` reported 27/27 groups, 19 PASS / 8 FAIL, with non-PostgreSQL and generated drift PASS, PostgreSQL migration drift/relative-anchor failures plus Docker cluster failures, and browser/quality failures. `_145` is unverified on real PostgreSQL. Related candidate records are in `workstreams/timeline-temporal-operational-map.md` and `workstreams/timeline-temporal-operational-validation.md`; Domain/Logical/Physical current overlays are in `domain/decisions/activity-session-live-timeline-v1.md`, `logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` and `physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
 
 **Historical candidate snapshot (2026-09-23; do not treat its NEXT or catalog as current):**
 
@@ -103,7 +107,7 @@ Current authority:
 - `workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md`
 - `workstreams/timeline-temporal-operational-roadmap.md`
 - `workstreams/timeline-temporal-operational-map.md`
-- `workstreams/timeline-temporal-operational-handoff.md`
+- `workstreams/timeline-temporal-operational-validation.md`
 - `database/timeline-temporal-operational.md`
 
 ## 4. Permanent distinctions

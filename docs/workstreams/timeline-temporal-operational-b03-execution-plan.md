@@ -9,11 +9,11 @@
 - **Detailed semantic freeze:** `docs/workstreams/archive/timeline-temporal-operational-map-ledger-snapshot-2026-09-15.md`
 - **Live work map:** `docs/workstreams/timeline-temporal-operational-map.md`
 - **Roadmap:** `docs/workstreams/timeline-temporal-operational-roadmap.md`
-- **B03-A closure:** `timeline-temporal-operational-b03-a-closure-2026-09-16.md`
-- **B03-B closure:** `timeline-temporal-operational-b03-b-closure-2026-09-17.md`
-- **B03-C closure:** `timeline-temporal-operational-b03-c-closure-2026-09-17.md`
-- **B03-D closure:** `timeline-temporal-operational-b03-d-closure-2026-09-17.md`
-- **B03-E / whole-B03 closure:** `timeline-temporal-operational-b03-e-closure-2026-09-18.md`
+- **B03-A closure:** `timeline-temporal-operational-validation.md#b03-a`
+- **B03-B closure:** `timeline-temporal-operational-validation.md#b03-b`
+- **B03-C closure:** `timeline-temporal-operational-validation.md#b03-c`
+- **B03-D closure:** `timeline-temporal-operational-validation.md#b03-d`
+- **B03-E / whole-B03 closure:** `timeline-temporal-operational-validation.md#b03-e`
 - **Manual acceptance:** `timeline-temporal-operational-b03-usertest.md` ✅ PASS
 - **Next implementation gate:** `APPROVE B04`
 - **CI:** no CI launch was required for B03 closure
@@ -76,7 +76,7 @@ GET  /api/v1/temporal/events/{event_ref}
 
 Proved stable Event identity, explicit self-Person scope, canonical title data, idempotent replay, changed-intent conflict and guarded migration behavior.
 
-Closure: `timeline-temporal-operational-b03-a-closure-2026-09-16.md`.
+Closure: `timeline-temporal-operational-validation.md#b03-a`.
 
 ---
 
@@ -101,7 +101,7 @@ scheduled_activity | scheduled_event
 
 Named-zone source wall-clock intent remains distinct from resolved instants; all-day Event does not fabricate clock time.
 
-Closure: `timeline-temporal-operational-b03-b-closure-2026-09-17.md`.
+Closure: `timeline-temporal-operational-validation.md#b03-b`.
 
 ---
 
@@ -120,7 +120,7 @@ Proven behavior includes reschedule, postponed/TBD with no current placement, st
 
 Postponed/TBD remains distinct from an Activity Planning Tray item.
 
-Closure: `timeline-temporal-operational-b03-c-closure-2026-09-17.md`.
+Closure: `timeline-temporal-operational-validation.md#b03-c`.
 
 ---
 
@@ -140,7 +140,7 @@ The canonical mutation boundary is aggregate whole-list replacement with EventRe
 
 Agenda parts do not receive NativeRef, ScheduleRef, Session identity or Actual identity merely because they are editable or ordered.
 
-Closure: `timeline-temporal-operational-b03-d-closure-2026-09-17.md`.
+Closure: `timeline-temporal-operational-validation.md#b03-d`.
 
 ---
 
@@ -163,7 +163,7 @@ The generated OpenAPI/client mismatch was reconciled through the canonical gener
 
 The manual test exposed and closed the Agenda rename UX defect with explicit **Salva / Annulla**, retaining Enter/Escape behavior and proving cancel causes no backend mutation.
 
-Closure: `timeline-temporal-operational-b03-e-closure-2026-09-18.md`.
+Closure: `timeline-temporal-operational-validation.md#b03-e`.
 Manual acceptance: `timeline-temporal-operational-b03-usertest.md`.
 
 ---

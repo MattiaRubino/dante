@@ -103,7 +103,7 @@ B09-C / 20260925_69
   owner-local Person referent catalog and create/rename receipts, three bounded capabilities and widened guarded Person admissibility; user-run PostgreSQL/catalog proof passed 2026-09-25
 ```
 
-B06-E whole-block closure required no new migration. The local `_86` probe measured B10-D Reconciliation `_80`, B11-A advanced Recurrence `_81`, B11-B conditional temporal `_82`–`_85`, and B11-C personal Schedule Reminder `_86`. Their 17 additional table and 21 routine entries are materialized. The first exact catalog gate exposed five CHECK-name mismatches (repaired at `a332a592`); its rerun then exposed five unregistered B10-D SQLAlchemy mappings (registered at `3fe447af`). The user-run rerun of both exact catalog tests passed on 2026-09-27; see `../timeline-temporal-operational.md` and `../../workstreams/timeline-temporal-operational-handoff.md`.
+B06-E whole-block closure required no new migration. The local `_86` probe measured B10-D Reconciliation `_80`, B11-A advanced Recurrence `_81`, B11-B conditional temporal `_82`–`_85`, and B11-C personal Schedule Reminder `_86`. Their 17 additional table and 21 routine entries are materialized. The first exact catalog gate exposed five CHECK-name mismatches (repaired at `a332a592`); its rerun then exposed five unregistered B10-D SQLAlchemy mappings (registered at `3fe447af`). The user-run rerun of both exact catalog tests passed on 2026-09-27; see `../timeline-temporal-operational.md` and `../../workstreams/timeline-temporal-operational-validation.md`.
 
 The object tree and `scope.json` describe the directly measured `_86` topology. Exact names, ACLs and mapping membership passed the local catalog gate.
 
@@ -188,7 +188,7 @@ B09-B                                CLOSED / PROVEN `_68`
 B09-C                                CLOSED / PROVEN `_69` — user-run local gate 2026-09-25
 ```
 
-Final B06 closure evidence is owned by `../../workstreams/timeline-temporal-operational-b06-e-closure-2026-09-23.md`. Whole-B06 closure did not change the catalog after `_57`.
+Final B06 closure evidence is owned by `../../workstreams/timeline-temporal-operational-validation.md#b06-e`. Whole-B06 closure did not change the catalog after `_57`.
 
 ## 7. Object contract
 

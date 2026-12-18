@@ -1,7 +1,7 @@
 # DANTE — Home / Frontend Current Checkpoint
 
 **Status:** CURRENT FRONTEND CHECKPOINT — TEMPORAL CANDIDATE RECONCILED  
-**Navigation reconciled:** 2026-12-15  
+**Navigation reconciled:** 2026-12-18\
 **Protected-main baseline at temporal selection:** Alembic `20260906_18`  
 **Active candidate:** `feature/timeline-temporal-operational` — see the [database reference](../../database/README.md) for current Alembic and catalog evidence
 
@@ -28,8 +28,8 @@ Responsibility / Participation                   materialized candidate boundari
 Actual / Outcome / Confirmation                  materialized candidate boundaries
 Advanced recurrence / reminders / replanning     implemented bounded capabilities; deferred scope separate
 B15.0 baseline                                   closed with sampling limits
-B15.1 audit / cleanup / documentation            ACTIVE
-B15.2–B15.6                                      pending per current plan
+B15.1–B15.5                                        bounded local scope closed
+B15.6                                              documentation and cleanup, integration pending
 ```
 
 The old frontend-only labels:
@@ -48,7 +48,7 @@ For present Timeline work read:
 
 1. [B15 execution plan](../../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan);
 2. [Live ledger](../../workstreams/timeline-temporal-operational-map.md);
-3. [Handoff](../../workstreams/timeline-temporal-operational-handoff.md);
+3. [Feature guide](timeline.md) and [API catalog](../../architecture/temporal-api.md);
 4. [Audit register](../../workstreams/timeline-temporal-operational-b15-audit-register.md);
 5. [Database overlay](../../database/timeline-temporal-operational.md);
 6. [Current product contracts](../../product/README.md#current-temporal-product-behavior).
@@ -79,7 +79,7 @@ broad analytics/statistics/signals
 
 ## 5. Presentation and feature freeze
 
-The historical B07 deferral is not a current instruction to redesign the UI. Retain the approved [Inspector/all-day presentation](../../product/temporal/inspector-presentation.md), [date/time rules](../../product/temporal/timezone-and-time-editing.md) and [Session lifecycle](../../domain/decisions/activity-session-operational-lifecycle-v2.md). Keep temporary or disabled controls truthful: no fake persistence/provider/runtime success. New features remain frozen during B15; reconcile deferred work in B15.2.
+The historical B07 deferral is not a current instruction to redesign the UI. Retain the approved [Inspector/all-day presentation](../../product/temporal/inspector-presentation.md), [date/time rules](../../product/temporal/timezone-and-time-editing.md) and [Session lifecycle](../../domain/decisions/activity-session-operational-lifecycle-v2.md). Keep temporary or disabled controls truthful: no fake persistence/provider/runtime success. New features remain frozen during B15; keep the reconciled backlog in the roadmap.
 
 ## 6. Permanent temporal distinctions
 
@@ -104,4 +104,4 @@ World Focus remains a separate subsystem. Its historical/current contracts are n
 
 ## 8. Next product gate
 
-The active gate is **B15.1 audit, safe cleanup and documentation**. Follow the [live plan](../../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan) and [handoff](../../workstreams/timeline-temporal-operational-handoff.md), not the September `_57` frontier. The Web PASS on `9ce740743` is focused evidence only. Do not start provider integration, native app, collaboration, broad analytics or speculative schema changes.
+The current scope is **B15.6 documentation and cleanup**. Follow the [live plan](../../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan) and [validation evidence](../../workstreams/timeline-temporal-operational-validation.md), not the September `_57` frontier. The Web PASS on `9ce740743` is focused evidence only. Do not start provider integration, native app, collaboration, broad analytics or speculative schema changes.

@@ -84,8 +84,8 @@ qualifies one candidate; B15.6 integrates protected main.
 
 - [B15 plan](timeline-temporal-operational-roadmap.md#b15-execution-plan)
   owns sequence; [ledger](timeline-temporal-operational-map.md) owns
-  dated execution evidence; [handoff](timeline-temporal-operational-handoff.md)
-  owns the next checkpoint.
+  dated execution evidence. The [validation dossier](timeline-temporal-operational-validation.md)
+  preserves historical records.
 - [Engineering research v0.7](../architecture/engineering-research/README.md)
   and its [102-candidate register](../architecture/engineering-research/candidate-register-v0.7.csv)
   contain wider alternatives, experiments and source limitations. Do not copy

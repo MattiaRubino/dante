@@ -8,7 +8,7 @@
 - **Frontiera persistence corrente:** `20261001_95`
 - **Frontiera catalogo provata:** `_95` / `196|5|157|100|397|344|503|0|0|0`
 - **Gate U2:** `docs/workstreams/timeline-temporal-operational-b14-u2-gate-2026-09-30.md`
-- **Chiusura U2:** `docs/workstreams/timeline-temporal-operational-b14-u2-closure-2026-10-01.md`
+- **Chiusura U2:** `docs/workstreams/timeline-temporal-operational-validation.md#b14-u2`
 - **Generated U2:** `dd94c6ee876bf5e671a516898b064c37e2d90741`
 - **U3 handoff corrente:** `docs/workstreams/timeline-temporal-operational-b14-u3-handoff-2026-10-01.md`
 - **Ultimo gate web locale completamente verde:** `779fa723` — typecheck PASS + 17/17 focused PASS
@@ -146,7 +146,7 @@ Dictionary e test di catalogo descrivono la stessa topologia. Le due nuove routi
 
 Chiusura dettagliata:
 
-`docs/workstreams/timeline-temporal-operational-b14-u2-closure-2026-10-01.md`
+`docs/workstreams/timeline-temporal-operational-validation.md#b14-u2`
 
 Evidenza locale riportata:
 

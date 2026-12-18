@@ -4,7 +4,7 @@ Status: **CLOSED / PROVEN — 2026-09-25**
 
 This checkpoint records the canonical B10-B state after reconciling the branch against the published Alembic chain, repairing the first user-local acceptance failures, completing the user-local PostgreSQL re-proof, and committing deterministic generated API artifacts.
 
-Closure evidence: `docs/workstreams/timeline-temporal-operational-b10-b-closure-2026-09-25.md`.
+Closure evidence: `docs/workstreams/timeline-temporal-operational-validation.md#b10-b`.
 
 ## Canonical persistence frontier
 

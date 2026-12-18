@@ -64,4 +64,4 @@ Web focused gate                             6 files, 24 passed
 Ruff B11-D test                               PASS after I001 import-order repair
 ```
 
-The sole initial Ruff finding was I001 import order in the B11-D test. Its repair was published at `c685d519`; the user pulled branch head `37ce469a` and reported `All checks passed!` for the exact Ruff command on 2026-09-27. The preceding PostgreSQL/OpenAPI/web/client results were not rerun for that import-order-only edit. The `react-i18next` warning was non-failing. Closure evidence: `timeline-temporal-operational-b11-d-closure-2026-09-27.md`.
+The sole initial Ruff finding was I001 import order in the B11-D test. Its repair was published at `c685d519`; the user pulled branch head `37ce469a` and reported `All checks passed!` for the exact Ruff command on 2026-09-27. The preceding PostgreSQL/OpenAPI/web/client results were not rerun for that import-order-only edit. The `react-i18next` warning was non-failing. Closure evidence: `timeline-temporal-operational-validation.md#b11-d`.

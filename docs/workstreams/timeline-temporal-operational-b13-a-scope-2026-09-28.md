@@ -8,8 +8,8 @@
 - **Persistence source frontier entering gate:** B11-C / Alembic `20260927_86`
 - **Roadmap authority:** `docs/workstreams/timeline-temporal-operational-roadmap.md`
 - **Live ledger:** `docs/workstreams/timeline-temporal-operational-map.md`
-- **Continuation handoff:** `docs/workstreams/timeline-temporal-operational-handoff.md`
-- **Closure evidence:** `docs/workstreams/timeline-temporal-operational-b13-a-closure-2026-09-28.md`
+- **Validation evidence:** `docs/workstreams/timeline-temporal-operational-validation.md`
+- **Closure evidence:** `docs/workstreams/timeline-temporal-operational-validation.md#b13-a`
 - **CI:** not authorized; user runs local tests
 
 This document freezes the semantic and delivery boundary for B13-A before persistence or application implementation begins.

@@ -57,4 +57,4 @@ The user pulled the published `_91` candidate (`a4e3c2deac0eb8aa29ff002eb29be847
 
 The `_91` migration had already been applied and stays immutable. Forward-only `_92` renames that CHECK to the canonical identifier, without changing its expression or topology. All three current-head catalog assertions expect `_92`; the exact cross-representation test also updates its B13-C stage and 497-CHECK assertions to match the current Dictionary.
 
-After pulling `9acc87b6d6db320bf66fa0f0e7f8ac496fbc507e`, the user reran the complete command above: **13 passed in 29.16s**. The exact catalog tests assert the live `_92` schema and `196|5|152|100|397|344|497|0|0|0` target. B13-C closes on this focused proof; see `timeline-temporal-operational-b13-c-closure-2026-09-29.md`. Whole-B13 real-app acceptance remains B13-D.
+After pulling `9acc87b6d6db320bf66fa0f0e7f8ac496fbc507e`, the user reran the complete command above: **13 passed in 29.16s**. The exact catalog tests assert the live `_92` schema and `196|5|152|100|397|344|497|0|0|0` target. B13-C closes on this focused proof; see `timeline-temporal-operational-validation.md#b13-c`. Whole-B13 real-app acceptance remains B13-D.

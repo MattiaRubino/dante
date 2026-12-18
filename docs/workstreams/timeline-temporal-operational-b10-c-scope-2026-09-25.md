@@ -1,6 +1,6 @@
 # Timeline / Temporal-Operational — B10-C Confirmation scope
 
-Status: **APPROVED / CLOSED / PROVEN 2026-09-26** — closure evidence: `timeline-temporal-operational-b10-c-closure-2026-09-26.md`.
+Status: **APPROVED / CLOSED / PROVEN 2026-09-26** — closure evidence: `timeline-temporal-operational-validation.md#b10-c`.
 
 Post-closure note: the 2026-09-26 review found an OpenAPI response-description gap only. Confirmation semantics/persistence remain proven at `_79`; source + regression test now document `201` creation, `200` idempotent replay and bounded ProblemDetails failures. Generated OpenAPI/Orval artifacts must be refreshed through repository tooling before B10-D starts.
 

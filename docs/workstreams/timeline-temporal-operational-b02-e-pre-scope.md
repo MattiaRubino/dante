@@ -515,7 +515,7 @@ docs/physical-model/mappings/postgresql-18.4-v1.md
 docs/workstreams/timeline-temporal-operational-b02-execution-plan.md
 docs/workstreams/timeline-temporal-operational-map.md
 docs/workstreams/timeline-temporal-operational-roadmap.md
-docs/workstreams/timeline-temporal-operational-handoff.md
+docs/workstreams/timeline-temporal-operational-validation.md
 ```
 
 Only dictionary/topology entries actually changed by migration `20260915_25` are rewritten. Existing generated dictionary workflow is preferred over manual drift.

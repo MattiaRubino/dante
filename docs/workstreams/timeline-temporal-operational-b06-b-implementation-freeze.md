@@ -130,4 +130,4 @@ User-run proof:
 
 The earlier Pydantic API-contract proof passed `2` tests and API-client
 typecheck passed. No CI/Actions were launched. Closure authority:
-`timeline-temporal-operational-b06-b-closure-2026-09-22.md`.
+`timeline-temporal-operational-validation.md#b06-b`.

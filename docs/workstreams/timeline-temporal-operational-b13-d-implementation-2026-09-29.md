@@ -21,4 +21,4 @@ The user subsequently ran the published `c7e29838` gate locally: deterministic g
 
 ## Closure note — 2026-09-29
 
-The user's real-app screenshots confirmed the direct Activity-to-existing-Step flow and Record → Mix `Actual avvenuto` Dependency evaluated as `sconosciuta`; after receiving the complete manual walkthrough the user reported “ok va chiudiamo”. The final seven-file post-repair web rerun is unreported, and no individual observations for the remaining manual checks were supplied. See `docs/workstreams/timeline-temporal-operational-b13-d-closure-2026-09-29.md` for qualified closure evidence. No CI was used.
+The user's real-app screenshots confirmed the direct Activity-to-existing-Step flow and Record → Mix `Actual avvenuto` Dependency evaluated as `sconosciuta`; after receiving the complete manual walkthrough the user reported “ok va chiudiamo”. The final seven-file post-repair web rerun is unreported, and no individual observations for the remaining manual checks were supplied. See `docs/workstreams/timeline-temporal-operational-validation.md#b13-d` for qualified closure evidence. No CI was used.

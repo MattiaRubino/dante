@@ -243,7 +243,7 @@ B10-B `_75`–`_78` Outcome            ✅ CLOSED / PROVEN 2026-09-25
 B10-C `_79` Confirmation             ✅ CLOSED / PROVEN 2026-09-26
 ```
 
-B10-A closure evidence is recorded in `../workstreams/timeline-temporal-operational-b10-a-closure-2026-09-25.md`. B10-B closure evidence is recorded in `../workstreams/timeline-temporal-operational-b10-b-closure-2026-09-25.md`. B10-C closure evidence is recorded in `../workstreams/timeline-temporal-operational-b10-c-closure-2026-09-26.md`. The integrated B10 real-app walkthrough remains deferred until B10-E.
+B10-A closure evidence is recorded in `../workstreams/timeline-temporal-operational-validation.md#b10-a`. B10-B closure evidence is recorded in `../workstreams/timeline-temporal-operational-validation.md#b10-b`. B10-C closure evidence is recorded in `../workstreams/timeline-temporal-operational-validation.md#b10-c`. The integrated B10 real-app walkthrough remains deferred until B10-E.
 
 ## 7. Current database cursor
 

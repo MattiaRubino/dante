@@ -4,7 +4,7 @@
 - **Reconciled:** 2026-09-16
 - **Branch:** `feature/timeline-temporal-operational`
 - **Roadmap block:** B02 — Schedule Core
-- **Final closure record:** `docs/workstreams/timeline-temporal-operational-b02-closure-2026-09-16.md`
+- **Final closure record:** `docs/workstreams/timeline-temporal-operational-validation.md#b02`
 - **Current live ledger:** `docs/workstreams/timeline-temporal-operational-map.md`
 - **Current roadmap:** `docs/workstreams/timeline-temporal-operational-roadmap.md`
 - **Pre-closure full execution-plan snapshot:** `docs/workstreams/archive/timeline-temporal-operational-b02-execution-plan-pre-closure.md`

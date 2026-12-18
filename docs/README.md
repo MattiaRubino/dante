@@ -5,7 +5,7 @@
 - **Protected-main baseline at temporal selection:** PostgreSQL 18.6 / Alembic `20260906_18` / topology `89|5|18|77|173|91|272|0|0|0`
 - **Active candidate workstream:** `feature/timeline-temporal-operational`
 - **Candidate temporal DB authority:** [Database reference](database/README.md) and [Dictionary current_materialization](database/dictionary/scope.json)
-- **Current Timeline work:** [Consolidation and closure](ROADMAP.md#current-sequence--timeline-consolidation-and-closure) and [active handoff](workstreams/timeline-temporal-operational-handoff.md)
+- **Current Timeline work:** [Consolidation and closure](ROADMAP.md#current-sequence--timeline-consolidation-and-closure) and [component guide](frontend/home/timeline.md)
 
 ## Authority order
 
@@ -69,7 +69,7 @@ Current authority:
 1. `workstreams/timeline-temporal-operational-post-b06-scope-decision-2026-09-23.md` — accepted vertical boundary and sequencing;
 2. `workstreams/timeline-temporal-operational-roadmap.md` — current execution roadmap;
 3. `workstreams/timeline-temporal-operational-map.md` — live semantic/proof ledger;
-4. [Timeline handoff](workstreams/timeline-temporal-operational-handoff.md) — resume from the current checkpoint.
+4. [Timeline behavior](frontend/home/timeline.md) and [Temporal API catalog](architecture/temporal-api.md).
 5. `database/timeline-temporal-operational.md` — candidate DB overlay;
 6. `database/README.md` + `database/dictionary/` — current persistence authority;
 7. B04/B05/B06 execution/closure records — durable evidence.
