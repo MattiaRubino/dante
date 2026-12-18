@@ -38,7 +38,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [02-models.md](02-models.md) | Model families, capabilities, constraints, candidacy and benchmark evidence | Comparative first pass |
 | [03-agents-and-assistants.md](03-agents-and-assistants.md) | Agent runtimes, tool orchestration, assistant patterns, proactivity | Comparative first pass |
 | [04-memory-and-knowledge.md](04-memory-and-knowledge.md) | Context, memory, knowledge retrieval, provenance, privacy and data lifecycle | Comparative first pass |
-| `05-voice-and-interaction.md` | Voice pipeline, realtime, assistant interaction/UI patterns | Planned |
+| [05-voice-and-interaction.md](05-voice-and-interaction.md) | Voice pipeline, realtime, assistant interaction/UI patterns | Comparative first pass |
 | `06-infrastructure-and-costs.md` | Deployment options, local/VPS/API cost and performance assumptions | Planned |
 | `07-ai-architecture-proposals.md` | Comparative candidate architecture, trade-offs, sequencing, open decisions | Planned |
 | `08-experimentation-plan.md` | Reproducible, time/cost-bounded evaluation protocol and promotion gates | Planned |
@@ -62,7 +62,7 @@ The README is the research index/checkpoint, not another copy of the technical a
 3. Synthesize concepts into a small number of architecture options — retain DANTE ownership and a provider-neutral interface; no new dependencies just because a project is popular.
 4. Design an experiment matrix and an economical execution sequence. Review candidates and costs with the owner before running anything or starting code work.
 
-**Current checkpoint (2026-12-18):** targeted DANTE baseline (01), model landscape (02), agent/assistant comparison (03), and in-depth context/memory/knowledge comparison (04) completed. The latter rechecks the accepted AI-03A/B/C contracts and pinned PostgreSQL version, external memory-framework revisions, structured/lexical/vector/graph retrieval, embedding candidates, resource arithmetic, admission, user controls, correction/deletion/recovery and evaluation scenarios. No runtime tests, paid calls, model/store/framework selection, or private-data eligibility claim. Next: voice and interaction (05), then infrastructure/cost (06), synthesis (07) and experimental plan (08).
+**Current checkpoint (2026-12-18):** targeted DANTE baseline (01), model landscape (02), agent/assistant comparison (03), context/memory/knowledge comparison (04), and voice/realtime/assistant interaction comparison (05) completed. The latter rechecks main's accepted context/runtime and World Focus boundaries, compares pinned Italian STT/TTS candidates and realtime/duplex provider protocols, distinguishes persistent availability from capture/inference, documents new pricing and deprecations, proposes local hardware profiles, privacy/interaction and interruption/effect gates, and specifies 28 synthetic voice scenarios. No runtime tests, paid calls, private-data eligibility claim or provider/model/framework selection. Next: infrastructure and costs (06), synthesis (07) and experimental plan (08).
 
 ## 6. Source of authority
 
