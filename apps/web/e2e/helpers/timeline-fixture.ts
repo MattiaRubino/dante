@@ -24,6 +24,8 @@ export const test = base.extend({
         origin === new URL(baseURL).origin &&
         request.method() === 'GET'
       ) {
+        if (pathname === '/api/v1/auth/session')
+          return route.fulfill({ json: { authenticated: false } });
         if (emptyLists.has(pathname)) return route.fulfill({ json: [] });
         if (pathname === '/api/v1/temporal/resolution-queue')
           return route.fulfill({ json: { items: [], count: 0 } });
