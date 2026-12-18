@@ -22,6 +22,10 @@ _HTTP_METHODS = frozenset({"get", "post", "put", "patch", "delete", "options", "
 _PROBLEM_SCHEMA_REF = "#/components/schemas/ProblemDetails"
 _FIRST_PARTY_BROWSER_MUTATIONS = (
     ("/api/v1/auth/signin", "post"),
+    ("/api/v1/auth/profile/offer", "post"),
+    ("/api/v1/auth/profile/save", "post"),
+    ("/api/v1/auth/preferences", "post"),
+    ("/api/v1/auth/sessions/revoke-others", "post"),
     ("/api/v1/auth/signup", "post"),
     ("/api/v1/auth/signup/verify", "post"),
     ("/api/v1/auth/signup/resend", "post"),
@@ -50,6 +54,13 @@ _FIRST_PARTY_BROWSER_MUTATIONS = (
     ("/api/v1/auth/passkeys/{passkey_credential_ref}", "delete"),
 )
 _AUTHENTICATED_OPERATIONS = (
+    ("/api/v1/auth/profile/current", "get"),
+    ("/api/v1/auth/settings", "get"),
+    ("/api/v1/auth/sessions", "get"),
+    ("/api/v1/auth/profile/offer", "post"),
+    ("/api/v1/auth/profile/save", "post"),
+    ("/api/v1/auth/preferences", "post"),
+    ("/api/v1/auth/sessions/revoke-others", "post"),
     ("/api/v1/auth/methods", "get"),
     ("/api/v1/auth/reauthenticate", "post"),
     ("/api/v1/auth/password/establish", "post"),

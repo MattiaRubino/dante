@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -160,9 +160,8 @@ async function signIn(
 }
 
 async function expectAuthenticated(page: Page) {
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Accesso confermato' }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/home(?:\?|$)/);
+  await expect(page.locator('.home-shell')).toBeVisible();
 }
 
 async function expectUnauthenticated(page: Page) {
@@ -200,6 +199,10 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
     expect(setCookie).not.toContain('Domain=');
 
     await expectAuthenticated(page);
+    const dialog = page.getByRole('dialog', { name: 'Completa il profilo' });
+    await dialog.getByLabel('Nome', { exact: true }).fill('Non salvato');
+    await dialog.getByRole('button', { name: 'Chiudi' }).click();
+    await expect(dialog).toHaveCount(0);
 
     const cookie = await sessionCookie(context);
     expect(cookie).toBeDefined();
@@ -237,17 +240,217 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
       page.locator('#access-authenticated-return-title'),
     ).toHaveCount(0);
 
+    await expect(page.locator('.home-shell')).toHaveCount(0);
+    const nextOffer = page.waitForResponse('**/api/v1/auth/profile/offer');
     releaseSession();
     await reloadPromise;
     await expectAuthenticated(page);
+    expect(await (await nextOffer).json()).toMatchObject({
+      show: false,
+      given_name: null,
+      family_name: null,
+    });
+    await expect(dialog).toHaveCount(0);
     await page.unroute(sessionRoute);
+    await test.step('edits private settings through Home and reads them back after reload', async () => {
+      const originalSize = page.viewportSize();
+      await page.setViewportSize({ width: 1550, height: 1030 });
+      const trigger = page.locator('.app-topbar-account');
+      await trigger.click();
+      const menu = page.getByRole('menu', { name: 'Menu account' });
+      await expect(menu.getByText(emailFor(testInfo, 1))).toBeVisible();
+      await menu.getByRole('menuitem', { name: 'Modifica profilo' }).click();
+      const panel = page.getByRole('dialog', { name: 'Impostazioni' });
+      await expect(panel.getByLabel('Nome', { exact: true })).toHaveValue('');
+      await panel.getByLabel('Nome', { exact: true }).fill('Ada');
+      await panel.getByLabel('Alias', { exact: true }).fill('Luna');
+      await page.screenshot({
+        path: testInfo.outputPath('settings-profile.png'),
+      });
+      await expect(panel.locator('summary')).toHaveCount(0);
+      await panel.getByLabel('Città').fill('Torino');
+      await expect(panel.getByLabel('Città')).toBeInViewport({ ratio: 0.98 });
+      await panel.getByRole('button', { name: 'Salva' }).click();
+      await expect(panel.getByRole('status')).toHaveText('Modifiche salvate');
+      await expect(panel.locator('.settings-owner')).toContainText('Luna');
+      await page.screenshot({
+        path: testInfo.outputPath('settings-saved.png'),
+      });
+      await panel.getByRole('button', { name: 'Account', exact: true }).click();
+      await expect(
+        panel.locator('.settings-body').getByText(emailFor(testInfo, 1)),
+      ).toBeVisible();
+      await expect(panel.getByText('Password', { exact: true })).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('settings-account.png'),
+      });
+      await panel.getByRole('button', { name: 'Gestisci sicurezza' }).click();
+      await expect(panel.getByText('Sessione corrente')).toBeVisible();
+      await expect(
+        panel.locator('.access-security-card').first(),
+      ).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('settings-security.png'),
+      });
+      await panel
+        .locator('nav')
+        .getByRole('button', { name: /Dove hai effettuato/ })
+        .click();
+      await expect(panel.getByText('Ultima attività')).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('settings-sessions.png'),
+      });
+      await panel.getByRole('button', { name: 'App collegate' }).click();
+      await expect(
+        panel.locator('.access-security-card').first(),
+      ).toBeVisible();
+      await panel.getByRole('button', { name: 'Privacy e dati' }).click();
+      const pending = page.waitForEvent('download');
+      await panel
+        .getByRole('button', { name: 'Scarica profilo e preferenze' })
+        .click();
+      const download = await pending;
+      expect(download.suggestedFilename()).toBe('dante-profile.json');
+      const payload: unknown = JSON.parse(
+        readFileSync(await download.path(), 'utf8'),
+      );
+      expect(payload).toEqual({
+        preferences: expect.any(Object),
+        profile: expect.objectContaining({ alias: 'Luna' }),
+      });
+      const search = panel.getByRole('searchbox');
+      await search.fill('promemoria');
+      await panel.getByRole('button', { name: 'Notifiche' }).click();
+      await expect(panel.getByText('Anteprima', { exact: true })).toBeVisible();
+      await panel
+        .getByRole('combobox', { name: 'Promemoria', exact: true })
+        .selectOption('Email');
+      await page.screenshot({
+        path: testInfo.outputPath('settings-notifications.png'),
+      });
+      const directory = panel.locator('.settings-index');
+      await expect(directory.getByRole('button')).toHaveCount(26);
+      for (const label of [
+        'Controlli dei dati',
+        'Gestione account',
+        'Piano e fatturazione',
+        'Integrazioni e sincronizzazione',
+        'Memoria e assistente AI',
+        'Spazio di archiviazione',
+        'Cronologia e attività',
+        'Benessere digitale',
+        'Famiglia e controlli parentali',
+        'Persone e condivisione',
+        'Home e Mondi',
+        'Calendario e Timeline',
+        'Voce e contenuti multimediali',
+        'Personalizzazione',
+        'Accessibilità',
+        'Notifiche',
+        'Aspetto',
+      ]) {
+        await directory
+          .getByRole('button', { name: label, exact: true })
+          .click();
+        await expect(panel.locator('.settings-caption h2')).toHaveText(label);
+        await expect(panel.locator('.settings-preview')).toBeVisible();
+        const rows = panel.locator(
+          '.settings-edit label, .settings-edit summary',
+        );
+        expect(await rows.count()).toBeGreaterThan(3);
+      }
+      await directory.getByRole('button', { name: 'Notifiche' }).click();
+      await expect(
+        panel.getByRole('combobox', { name: 'Promemoria', exact: true }),
+      ).toHaveValue('');
+      await directory
+        .getByRole('button', { name: 'Memoria e assistente AI' })
+        .click();
+      await panel
+        .getByText('Autorizzazioni per Mondo', { exact: true })
+        .click();
+      await expect(panel.locator('details[open] p')).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('settings-ai.png') });
+      await directory
+        .getByRole('button', { name: 'Assistenza e supporto' })
+        .click();
+      await expect(panel.locator('summary')).toHaveCount(3);
+      await directory
+        .getByRole('button', { name: 'Scorciatoie da tastiera' })
+        .click();
+      await expect(panel.locator('kbd')).toHaveCount(4);
+      await panel
+        .getByRole('button', { name: 'Lingua e area geografica' })
+        .click();
+      await panel.getByLabel('Fuso orario').selectOption('Europe/Rome');
+      page.once('dialog', (confirmation) => void confirmation.dismiss());
+      await page.keyboard.press('Escape');
+      await expect(panel.getByLabel('Fuso orario')).toHaveValue('Europe/Rome');
+      await panel.getByLabel('Formato data').selectOption('iso');
+      await panel.getByLabel('Formato ora').selectOption('h12');
+      await page.screenshot({
+        path: testInfo.outputPath('settings-general.png'),
+      });
+      await panel.getByLabel('Lingua').selectOption('en');
+      await panel.getByRole('button', { name: 'Salva' }).click();
+      const en = page.getByRole('dialog', { name: 'Settings' });
+      await expect(en.getByRole('status')).toHaveText('Changes saved');
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+      await expect(page.locator('.day-context-strip').first()).toContainText(
+        /\d{4}-\d{2}-\d{2}/,
+      );
+      await page.reload();
+      await expectAuthenticated(page);
+      await trigger.click();
+      await expect(page.getByRole('menu').getByText('Luna')).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('settings-menu.png') });
+      await page.getByRole('menuitem', { name: 'Settings' }).click();
+      await expect(en.getByLabel('Time zone')).toHaveValue('Europe/Rome');
+      await expect(en.getByLabel('Time format')).toHaveValue('h12');
+      await expect(en.getByLabel('Date format')).toHaveValue('iso');
+      const original = originalSize;
+      await page.setViewportSize({ width: 375, height: 720 });
+      await en.locator('.settings-mobile').selectOption('profile');
+      await expect(en.getByLabel('Alias', { exact: true })).toHaveValue('Luna');
+      await page.screenshot({
+        path: testInfo.outputPath('settings-mobile.png'),
+      });
+
+      await expect(en.locator('input[name=city]')).toHaveValue('Torino');
+      expect(
+        await en.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            [...el.querySelectorAll('input,select,button')].every(
+              (c) =>
+                c.getBoundingClientRect().right <=
+                el.getBoundingClientRect().right + 1,
+            ),
+        ),
+      ).toBe(true);
+      await en.locator('.settings-mobile').selectOption('general');
+      await en.getByLabel('Language').selectOption('it');
+      await en.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(panel.getByRole('status')).toHaveText('Modifiche salvate');
+      await panel.getByRole('button', { name: 'Chiudi' }).click();
+      await page.setViewportSize({ width: 1550, height: 1030 });
+      await trigger.click();
+      await expect(page.getByRole('menu').getByText('Luna')).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('settings-menu-it.png'),
+      });
+      await trigger.click();
+      if (original) await page.setViewportSize(original);
+    });
 
     const logoutPromise = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/v1/auth/session') &&
         response.request().method() === 'DELETE',
     );
-    await page.getByRole('button', { name: 'Esci' }).click();
+    await page.locator('.app-topbar-account').click();
+    await page.getByRole('menuitem', { name: 'Esci' }).click();
     const logout = await logoutPromise;
     expect(logout.status()).toBe(204);
     expect(await logout.headerValue('cache-control')).toBe('no-store');
@@ -293,9 +496,15 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
       await useItalianLocale(pageB);
 
       expect((await signIn(pageA, email)).status()).toBe(200);
+      await pageA
+        .getByRole('dialog', { name: 'Completa il profilo' })
+        .getByRole('button', { name: 'Chiudi' })
+        .click();
+      const offerB = pageB.waitForResponse('**/api/v1/auth/profile/offer');
       expect((await signIn(pageB, email)).status()).toBe(200);
       await expectAuthenticated(pageA);
       await expectAuthenticated(pageB);
+      expect(await (await offerB).json()).toMatchObject({ show: false });
 
       const cookieA = await sessionCookie(contextA);
       const cookieB = await sessionCookie(contextB);
@@ -308,7 +517,8 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
           response.url().endsWith('/api/v1/auth/session') &&
           response.request().method() === 'DELETE',
       );
-      await pageA.getByRole('button', { name: 'Esci' }).click();
+      await pageA.locator('.app-topbar-account').click();
+      await pageA.getByRole('menuitem', { name: 'Esci' }).click();
       expect((await logoutPromise).status()).toBe(204);
       await expectUnauthenticated(pageA);
 
@@ -463,9 +673,19 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
       outcome: 'authenticated',
     });
 
-    await expect(
-      page.getByRole('heading', { name: 'Come vuoi che DANTE ti chiami?' }),
-    ).toBeVisible();
+    await expectAuthenticated(page);
+    const dialog = page.getByRole('dialog', { name: 'Completa il profilo' });
+    await expect(dialog.getByLabel('Nome', { exact: true })).toHaveValue('');
+    await expect(dialog.getByLabel('Cognome')).toHaveValue('');
+    await dialog.getByLabel('Nome', { exact: true }).fill('Ada');
+    const save = page.waitForResponse('**/api/v1/auth/profile/save');
+    await dialog.getByRole('button', { name: 'Salva' }).click();
+    expect((await save).status()).toBe(204);
+    await expect(dialog).toHaveCount(0);
+    const repeat = page.waitForResponse('**/api/v1/auth/profile/offer');
+    await page.reload();
+    await expectAuthenticated(page);
+    expect(await (await repeat).json()).toMatchObject({ show: false });
     expect(await sessionCookie(context)).toBeDefined();
   });
 

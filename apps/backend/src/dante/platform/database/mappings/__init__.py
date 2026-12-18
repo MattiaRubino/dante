@@ -292,6 +292,7 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
         auth.AppleAuthGrantRow.__table__,
         auth.ExternalLinkChallengeRow.__table__,
         auth.ExternalSignupChallengeRow.__table__,
+        auth.AccountProfileRow.__table__,
         auth.AccountProfileBootstrapRow.__table__,
         auth.WebAuthnAccountRow.__table__,
         auth.PasskeyCredentialRow.__table__,

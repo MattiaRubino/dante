@@ -1,3 +1,4 @@
+import { Navigate } from '@tanstack/react-router';
 import {
   useCallback,
   useEffect,
@@ -656,6 +657,15 @@ export function AccessPage({
     linkPasskeyMutation.isPending;
   const providerEntryPending =
     completeGoogleMutation.isPending || appleMutation.isPending;
+
+  if (
+    flow.screen.id === 'AUTHENTICATED_RETURN' &&
+    sessionQuery.data?.authenticated === true &&
+    recoveryEntryState === 'none' &&
+    providerContinuation.kind === 'none'
+  ) {
+    return <Navigate to="/home" replace />;
+  }
 
   return (
     <div className="access-shell">

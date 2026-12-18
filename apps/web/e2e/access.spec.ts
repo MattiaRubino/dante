@@ -399,11 +399,17 @@ test.describe('DANTE Access', () => {
     await expect(
       page.getByRole('heading', { name: 'Controlla la tua email' }),
     ).toBeVisible();
+    await page.route('**/api/v1/auth/profile/offer', async (route) => {
+      await route.fulfill({
+        headers: governedHeaders(),
+        json: { show: true, given_name: null, family_name: null },
+      });
+    });
     await page.getByLabel('Codice di verifica').fill('654321');
     await page.getByRole('button', { name: 'Verifica e continua' }).click();
 
     await expect(
-      page.getByRole('heading', { name: 'Come vuoi che DANTE ti chiami?' }),
+      page.getByRole('dialog', { name: 'Completa il profilo' }),
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Accesso confermato' }),

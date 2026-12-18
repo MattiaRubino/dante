@@ -1,3 +1,5 @@
+import { catalogue as enSettings } from './resources/en/settings-catalogue';
+import { catalogue as itSettings } from './resources/it/settings-catalogue';
 import type { InitOptions } from 'i18next';
 
 import { common as enCommon } from './resources/en/common';
@@ -51,3 +53,17 @@ declare module 'i18next' {
     enableSelector: 'strict';
   }
 }
+
+export const settingsCatalogue = {
+  it: itSettings,
+  en: enSettings,
+} satisfies Record<
+  SupportedLocale,
+  Record<
+    keyof typeof itSettings,
+    {
+      title: string;
+      items: { label: string; options: string[]; detail: string | null }[];
+    }
+  >
+>;

@@ -50,6 +50,7 @@ from dante.auth.email_delivery import (
     ProviderEnrollmentVerificationEmail,
 )
 from dante.auth.email_outbox import DurableEmailOutbox
+from dante.auth.first_profile import import_google_profile
 from dante.auth.google import (
     GoogleIdentityEvidence,
     GoogleProofError,
@@ -1581,9 +1582,13 @@ class ProviderFlowService:
             ]
         )
         await database_session.flush()
-        bootstrap = self._profile_bootstrap_row(account_ref=account_ref, evidence=evidence, now=now)
-        if bootstrap is not None:
-            database_session.add(bootstrap)
+        await import_google_profile(
+            database_session,
+            account_ref=account_ref,
+            given_name=evidence.given_name,
+            family_name=evidence.family_name,
+            picture_url=evidence.picture_url,
+        )
 
     async def _stage_account_from_enrollment(
         self,
@@ -1642,6 +1647,15 @@ class ProviderFlowService:
             ]
         )
         await database_session.flush()
+        if snapshot.provider_code == "google":
+            await import_google_profile(
+                database_session,
+                account_ref=account_ref,
+                given_name=snapshot.bootstrap_given_name,
+                family_name=snapshot.bootstrap_family_name,
+                picture_url=snapshot.bootstrap_picture_url,
+            )
+            return
         bootstrap = self._profile_bootstrap_from_snapshot(
             account_ref=account_ref,
             snapshot=snapshot,
@@ -2287,35 +2301,6 @@ class ProviderFlowService:
                 auth_session_ref=auth_session_ref,
                 secret_verifier=secret_verifier,
             ),
-        )
-
-    @staticmethod
-    def _profile_bootstrap_row(
-        *,
-        account_ref: UUID,
-        evidence: GoogleIdentityEvidence,
-        now: datetime,
-    ) -> AccountProfileBootstrapRow | None:
-        values = (
-            evidence.display_name,
-            evidence.given_name,
-            evidence.family_name,
-            evidence.picture_url,
-            evidence.locale,
-        )
-        if not any(value is not None for value in values):
-            return None
-        return AccountProfileBootstrapRow(
-            account_ref=account_ref,
-            source_provider_code="google",
-            source_issuer=evidence.issuer,
-            display_name=evidence.display_name,
-            given_name=evidence.given_name,
-            family_name=evidence.family_name,
-            picture_url=evidence.picture_url,
-            locale=evidence.locale,
-            created_at=now,
-            expires_at=now + _PROFILE_BOOTSTRAP_TTL,
         )
 
     @staticmethod

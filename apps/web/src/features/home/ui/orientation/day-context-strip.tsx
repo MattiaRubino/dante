@@ -1,7 +1,11 @@
 import { Temporal } from '@dante/time';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import {
+  DisplayContext,
+  displayZone,
+} from '../../../../platform/display-preferences';
 import { formatDateWithCapitalizedMonth } from '../../../../platform/format-localized-date';
 
 import {
@@ -106,7 +110,8 @@ function OrientationWeatherMark({
 export function DayContextStrip({ preferredName }: DayContextStripProps) {
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.resolvedLanguage);
-  const timeZone = useMemo(() => getBrowserTimeZone(), []);
+  const prefs = useContext(DisplayContext);
+  const timeZone = displayZone(prefs?.fixed_zone_id) ?? getBrowserTimeZone();
   const now = useMinuteClock(timeZone);
   const snapshot = useMemo(
     () => createDayContextSnapshot(undefined, now),
@@ -173,11 +178,26 @@ export function DayContextStrip({ preferredName }: DayContextStripProps) {
   const greetingAccessibleLabel = displayName
     ? `${greetingLabel}, ${displayName}.`
     : `${greetingLabel}.`;
-  const dayTitle = `${t(($) => $.common.home.orientation.dayKicker)} · ${formatLongDate(
-    snapshot.today,
-    locale,
-  )}`;
-  const nowLabel = formatTime(now);
+  const civil = snapshot.today;
+  const dd = String(civil.day).padStart(2, '0'),
+    mm = String(civil.month).padStart(2, '0');
+  const dayText =
+    prefs?.date_style === 'iso'
+      ? civil.toString()
+      : prefs?.date_style === 'dmy'
+        ? [dd, mm, civil.year].join('/')
+        : prefs?.date_style === 'mdy'
+          ? [mm, dd, civil.year].join('/')
+          : formatLongDate(civil, locale);
+  const dayTitle = `${t(($) => $.common.home.orientation.dayKicker)} · ${dayText}`;
+  const nowLabel =
+    prefs?.hour_cycle === 'h12'
+      ? now.toLocaleString(locale, {
+          hour: 'numeric',
+          minute: '2-digit',
+          hourCycle: 'h12',
+        })
+      : formatTime(now);
   const longGreeting =
     greetingPeriod === 'afternoon' || (displayName?.length ?? 0) > 12;
 

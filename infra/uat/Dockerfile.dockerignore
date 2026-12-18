@@ -1,0 +1,7 @@
+**
+!apps/backend/pyproject.toml
+!apps/backend/uv.lock
+!apps/backend/src/**/*.py
+!apps/backend/migrations/**/*.py
+!apps/backend/config/**/*.json
+!infra/uat/runtime.py

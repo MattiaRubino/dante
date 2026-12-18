@@ -1,21 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
-
-import { AppPlaceholderPage } from '../app-shell';
-
+import { createFileRoute, redirect } from '@tanstack/react-router';
 export const Route = createFileRoute('/_app/settings')({
-  component: SettingsPage,
+  beforeLoad: () => {
+    return redirect({
+      to: '/home',
+      search: { settings: 'general' },
+      replace: true,
+    });
+  },
 });
-
-function SettingsPage() {
-  const { t } = useTranslation('common');
-
-  return (
-    <AppPlaceholderPage
-      eyebrow={t(($) => $.common.shell.placeholder.eyebrow)}
-      title={t(($) => $.common.shell.destinations.settings.label)}
-      description={t(($) => $.common.shell.placeholder.settings)}
-      status={t(($) => $.common.shell.placeholder.status)}
-    />
-  );
-}

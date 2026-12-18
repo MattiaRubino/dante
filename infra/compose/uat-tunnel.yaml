@@ -1,0 +1,18 @@
+name: dante-uat-tunnel
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    user: "${DANTE_UAT_UID:-1000}:${DANTE_UAT_GID:-1000}"
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/tunnel-token"]
+    read_only: true
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: ${HOME:?WSL home required}/.config/dante/secrets/uat/cloudflare-tunnel.token
+        target: /run/secrets/tunnel-token
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,3 +1,5 @@
+import { downloadGoogleReport } from './google-uat-report';
+
 const GOOGLE_IDENTITY_SCRIPT_ID = 'dante-google-identity-services';
 const GOOGLE_IDENTITY_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 const APPLE_AUTHORIZATION_HOST = 'appleid.apple.com';
@@ -22,8 +24,8 @@ type GoogleButtonConfiguration = Readonly<{
   theme: 'outline';
   size: 'large';
   text: 'continue_with';
-  shape: 'rectangular';
-  logo_alignment: 'left';
+  shape: 'rectangular' | 'pill';
+  logo_alignment: 'left' | 'center';
   width?: number;
 }>;
 
@@ -160,6 +162,8 @@ export function passkeyAuthenticationEnabledFromBuild(): boolean {
 }
 
 export async function renderGoogleIdentityButton({
+  pill = false,
+  signal,
   container,
   clientId,
   nonce,
@@ -167,6 +171,8 @@ export async function renderGoogleIdentityButton({
   onError,
 }: Readonly<{
   container: HTMLElement;
+  pill?: boolean;
+  signal?: AbortSignal;
   clientId: string;
   nonce: string;
   onCredential: (credential: string) => void;
@@ -184,7 +190,7 @@ export async function renderGoogleIdentityButton({
   }
 
   const google = await loadGoogleIdentityServices();
-  container.replaceChildren();
+  if (signal?.aborted) return;
   google.initialize({
     client_id: clientId,
     nonce,
@@ -202,19 +208,47 @@ export async function renderGoogleIdentityButton({
         );
         return;
       }
+      if (
+        import.meta.env.MODE === 'uat' &&
+        import.meta.env.VITE_DANTE_ENV === 'uat' &&
+        !signal?.aborted
+      ) {
+        try {
+          downloadGoogleReport(response);
+        } catch {
+          // A blocked download must never interrupt sign-in or log provider data.
+        }
+      }
       onCredential(credential);
     },
   });
-  const width = Math.floor(container.getBoundingClientRect().width);
-  google.renderButton(container, {
-    type: 'standard',
-    theme: 'outline',
-    size: 'large',
-    text: 'continue_with',
-    shape: 'rectangular',
-    logo_alignment: 'left',
-    ...(width > 0 ? { width } : {}),
-  });
+  let previousWidth = -1;
+  const render = () => {
+    const width = Math.min(
+      400,
+      Math.floor(container.getBoundingClientRect().width),
+    );
+    if (width === previousWidth) return;
+    previousWidth = width;
+    container.replaceChildren();
+    google.renderButton(container, {
+      type: 'standard',
+      theme: 'outline',
+      size: 'large',
+      text: 'continue_with',
+      shape: pill ? 'pill' : 'rectangular',
+      logo_alignment: pill ? 'center' : 'left',
+      ...(width > 0 ? { width } : {}),
+    });
+  };
+  render();
+  if (signal && typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(render);
+    observer.observe(container);
+    signal.addEventListener('abort', () => observer.disconnect(), {
+      once: true,
+    });
+  }
 }
 
 export function redirectToAppleAuthorization(

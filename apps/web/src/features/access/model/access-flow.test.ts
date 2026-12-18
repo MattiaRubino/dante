@@ -161,29 +161,12 @@ describe('accessFlowReducer', () => {
     });
   });
 
-  it('materializes the approved post-verification setup graph', () => {
-    const setupName = accessFlowReducer(initialAccessFlowState, {
-      type: 'SERVER_EMAIL_VERIFIED',
-    });
-    expect(setupName.screen.id).toBe('SETUP_NAME');
-
-    const setupLocale = accessFlowReducer(setupName, {
-      type: 'SETUP_NAME_ACCEPTED',
-      preferredName: 'Mattia',
-    });
-    expect(setupLocale.screen.id).toBe('SETUP_LOCALE');
-
-    const setupStart = accessFlowReducer(setupLocale, {
-      type: 'SETUP_LOCALE_ACCEPTED',
-    });
-    expect(setupStart.screen.id).toBe('SETUP_START');
-
+  it('enters the authenticated return directly after verification', () => {
     expect(
-      accessFlowReducer(setupStart, {
-        type: 'SETUP_START_CHOICE',
-        choice: 'demo',
+      accessFlowReducer(initialAccessFlowState, {
+        type: 'SERVER_EMAIL_VERIFIED',
       }).screen.id,
-    ).toBe('DEMO');
+    ).toBe('AUTHENTICATED_RETURN');
   });
 });
 

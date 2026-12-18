@@ -1,0 +1,9 @@
+# Only enabled for releases built with a Google Web client ID.
+services:
+  api:
+    environment:
+      UAT_GOOGLE_CLIENT_ID: ${UAT_GOOGLE_CLIENT_ID:?Missing release client ID}
+    networks: [google-egress]
+
+networks:
+  google-egress: {}

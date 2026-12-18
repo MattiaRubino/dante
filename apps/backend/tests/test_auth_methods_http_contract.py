@@ -8,8 +8,9 @@ from uuid import UUID
 
 import pytest
 from fastapi import Request, Response
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
+from dante.auth.account_settings import DisplayPreferences
 from dante.auth.contracts import (
     AdmittedSession,
     AuthenticationMethods,
@@ -19,11 +20,19 @@ from dante.auth.contracts import (
     PasskeyMethod,
     Principal,
 )
+from dante.auth.first_profile import ProfileUpdate
 from dante.auth.m5_api import (
     PasswordEstablishRequest,
+    current_profile,
     establish_password,
     get_authentication_methods,
+    list_sessions,
+    offer_profile,
+    read_settings,
     remove_password,
+    revoke_others,
+    save_preferences,
+    save_profile,
 )
 from dante.auth.provider_flow_runtime import ProviderFlowRuntime
 from dante.platform.http.problem import ProblemError
@@ -311,3 +320,107 @@ async def test_password_removal_maps_anti_lockout_to_stable_conflict() -> None:
     assert error.value.status == 409
     assert error.value.code == "auth.authenticator_removal_blocked"
     assert lifecycle.remove_calls == [(_ACCOUNT_REF, _SESSION_SECRET)]
+
+
+def _profile_input() -> dict[str, object]:
+    return {
+        "given_name": "Ada",
+        "family_name": None,
+        "alias": None,
+        "birth_date": None,
+        "sex": None,
+        "nationality": None,
+        "residence_country": None,
+        "city": None,
+        "occupation": None,
+        "languages": None,
+        "height_cm": None,
+        "weight_kg": None,
+        "revision": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("given_name", "  "),
+        ("given_name", "Ada\x00C"),
+        ("family_name", "a" * 129),
+        ("birth_date", "2025-02-29"),
+        ("birth_date", "9999-12-30"),
+        ("birth_date", 0),
+        ("sex", "unknown"),
+        ("height_cm", -1),
+        ("weight_kg", 0),
+        ("weight_kg", 12.345),
+        ("height_cm", True),
+        ("revision", -1),
+        ("account_ref", "another-account"),
+        ("picture_url", "https://example.org/a.png"),
+    ],
+)
+def test_profile_rejects_malformed_or_noneditable_fields(field: str, value: object) -> None:
+    with pytest.raises(ValidationError) as error:
+        ProfileUpdate.model_validate({**_profile_input(), field: value})
+    assert error.value.errors()[0]["loc"] == (field,)
+
+
+@pytest.mark.asyncio
+async def test_profile_requires_session_for_reads_and_csrf_for_both_writes() -> None:
+    with pytest.raises(ProblemError) as unauthorized:
+        await current_profile(_request(), Response(), _AuthService())
+    assert unauthorized.value.status == 401
+    service = _AuthService(_admitted())
+    with pytest.raises(ProblemError) as claim:
+        await offer_profile(_request(), Response(), service)
+    assert claim.value.code == "security.csrf_failed"
+    with pytest.raises(ProblemError) as update:
+        await save_profile(
+            ProfileUpdate.model_validate(_profile_input()), _request(), Response(), service
+        )
+    assert update.value.code == "security.csrf_failed"
+
+
+@pytest.mark.asyncio
+async def test_preferences_require_authenticated_owner_and_csrf() -> None:
+    with pytest.raises(ProblemError) as unauthorized:
+        await read_settings(_request(), Response(), _AuthService())
+    assert unauthorized.value.status == 401
+    with pytest.raises(ProblemError) as sessions_denied:
+        await list_sessions(_request(), Response(), _AuthService())
+    assert sessions_denied.value.status == 401
+    with pytest.raises(ProblemError) as logout_denied:
+        await revoke_others(_request(), Response(), _AuthService(_admitted()))
+    assert logout_denied.value.code == "security.csrf_failed"
+    payload = DisplayPreferences(
+        revision=0, ui_locale="it", fixed_zone_id=None, hour_cycle="h23", date_style="long"
+    )
+    with pytest.raises(ProblemError) as denied:
+        await save_preferences(payload, _request(), Response(), _AuthService(_admitted()))
+    assert denied.value.code == "security.csrf_failed"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("account_ref", "foreign"),
+        ("ui_locale", "fr"),
+        ("revision", -1),
+        ("hour_cycle", "no"),
+        ("fixed_zone_id", "+02:00"),
+        ("fixed_zone_id", "Fake/Zone"),
+        ("date_style", "z"),
+    ],
+)
+def test_preferences_refuse_unsupported_values_and_foreign_owner(field: str, value: object) -> None:
+    with pytest.raises(ValidationError):
+        DisplayPreferences.model_validate(
+            {
+                "revision": 0,
+                "ui_locale": "it",
+                "fixed_zone_id": None,
+                "hour_cycle": "h23",
+                "date_style": "long",
+                field: value,
+            }
+        )

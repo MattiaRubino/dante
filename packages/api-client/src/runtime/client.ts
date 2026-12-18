@@ -15,6 +15,13 @@ import {
   authGetProviderEnrollment as generatedAuthGetProviderEnrollment,
   authGetProviderLink as generatedAuthGetProviderLink,
   authGetSession as generatedAuthGetSession,
+  authGetProfile,
+  authGetSettings,
+  authListSessions,
+  authRevokeOthers,
+  authSavePreferences,
+  authOfferProfile,
+  authSaveProfile,
   authLogOut as generatedAuthLogOut,
   authReauthenticate as generatedAuthReauthenticate,
   authRemovePasskey as generatedAuthRemovePasskey,
@@ -82,6 +89,12 @@ import {
   type SignupResendRequest,
   type SignupVerificationRequest,
   type UnauthenticatedSessionResponseOutput,
+  SessionInventory,
+  AccountSettingsView,
+  type DisplayPreferences,
+  CurrentProfile,
+  FirstProfileOffer,
+  type ProfileUpdate,
 } from '../generated/model';
 
 const JSON_MEDIA_TYPE = 'application/json';
@@ -708,6 +721,21 @@ export type DanteApiClient = {
   removePassword(
     options?: RequestInit,
   ): Promise<RemoteResult<AuthenticatedSession>>;
+  listSessions(options?: RequestInit): Promise<RemoteResult<SessionInventory>>;
+  revokeOthers(options?: RequestInit): Promise<RemoteResult<void>>;
+  getSettings(
+    options?: RequestInit,
+  ): Promise<RemoteResult<AccountSettingsView>>;
+  savePreferences(
+    data: DisplayPreferences,
+    options?: RequestInit,
+  ): Promise<RemoteResult<void>>;
+  getProfile(options?: RequestInit): Promise<RemoteResult<CurrentProfile>>;
+  offerProfile(options?: RequestInit): Promise<RemoteResult<FirstProfileOffer>>;
+  saveProfile(
+    names: ProfileUpdate,
+    options?: RequestInit,
+  ): Promise<RemoteResult<void>>;
   logOut(options?: RequestInit): Promise<RemoteResult<void>>;
   beginSignup(
     request: SignupRequest,
@@ -873,6 +901,92 @@ export function createDanteApiClient(
       }
     },
 
+    async listSessions(options) {
+      try {
+        const wire: WireResponse = await authListSessions(options, fetchFn);
+        return expectedResult(wire, 200, (response) =>
+          parseJsonSchema(
+            response,
+            new Set(Object.keys(SessionInventory.shape)),
+            SessionInventory,
+          ),
+        );
+      } catch (error) {
+        return fromThrown(error);
+      }
+    },
+    async revokeOthers(options) {
+      try {
+        return expectedVoidResult(
+          await authRevokeOthers(options, fetchFn),
+          204,
+        );
+      } catch (error) {
+        return fromThrown(error);
+      }
+    },
+    async getSettings(options) {
+      try {
+        const wire: WireResponse = await authGetSettings(options, fetchFn);
+        return expectedResult(wire, 200, (response) =>
+          parseJsonSchema(
+            response,
+            new Set(Object.keys(AccountSettingsView.shape)),
+            AccountSettingsView,
+          ),
+        );
+      } catch (error) {
+        return fromThrown(error);
+      }
+    },
+    async savePreferences(names, options) {
+      try {
+        return expectedVoidResult(
+          await authSavePreferences(names, options, fetchFn),
+          204,
+        );
+      } catch (error) {
+        return fromThrown(error);
+      }
+    },
+    async getProfile(options) {
+      try {
+        const wire: WireResponse = await authGetProfile(options, fetchFn);
+        return expectedResult(wire, 200, (response) =>
+          parseJsonSchema(
+            response,
+            new Set(Object.keys(CurrentProfile.shape)),
+            CurrentProfile,
+          ),
+        );
+      } catch (error) {
+        return fromThrown(error);
+      }
+    },
+    async offerProfile(options) {
+      try {
+        const wire: WireResponse = await authOfferProfile(options, fetchFn);
+        return expectedResult(wire, 200, (response) =>
+          parseJsonSchema(
+            response,
+            new Set(Object.keys(FirstProfileOffer.shape)),
+            FirstProfileOffer,
+          ),
+        );
+      } catch (error) {
+        return fromThrown(error);
+      }
+    },
+    async saveProfile(names, options) {
+      try {
+        return expectedVoidResult(
+          await authSaveProfile(names, options, fetchFn),
+          204,
+        );
+      } catch (error) {
+        return fromThrown(error);
+      }
+    },
     async logOut(requestOptions) {
       try {
         const wire: WireResponse = await generatedAuthLogOut(

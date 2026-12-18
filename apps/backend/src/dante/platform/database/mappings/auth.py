@@ -1,17 +1,20 @@
 """SQLAlchemy row mappings for DANTE Access/Auth persistence."""
 
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     Text,
     UniqueConstraint,
 )
@@ -873,6 +876,70 @@ class ExternalSignupChallengeRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AccountProfileRow(Base):
+    """Private current profile with an independent, once-only Home prompt."""
+
+    __tablename__ = "account_profile"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref"],
+            ["dante.account.account_ref"],
+            name="fk_account_profile_account_ref_account",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+        CheckConstraint(
+            "(given_name IS NULL OR (given_name=btrim(given_name) AND char_length(given_name) BETWEEN 1 AND 128)) AND (family_name IS NULL OR (family_name=btrim(family_name) AND char_length(family_name) BETWEEN 1 AND 128))",
+            name="names",
+        ),
+        CheckConstraint(
+            "isfinite(offered_at) AND (saved_at IS NULL OR (isfinite(saved_at) AND saved_at>=offered_at))",
+            name="timeline",
+        ),
+        CheckConstraint(
+            "(alias IS NULL OR (alias=btrim(alias) AND char_length(alias) BETWEEN 1 AND 128 AND alias !~ '[[:cntrl:]]')) AND (nationality IS NULL OR (nationality=btrim(nationality) AND char_length(nationality) BETWEEN 1 AND 128 AND nationality !~ '[[:cntrl:]]')) AND (residence_country IS NULL OR (residence_country=btrim(residence_country) AND char_length(residence_country) BETWEEN 1 AND 128 AND residence_country !~ '[[:cntrl:]]')) AND (city IS NULL OR (city=btrim(city) AND char_length(city) BETWEEN 1 AND 128 AND city !~ '[[:cntrl:]]')) AND (occupation IS NULL OR (occupation=btrim(occupation) AND char_length(occupation) BETWEEN 1 AND 128 AND occupation !~ '[[:cntrl:]]')) AND (languages IS NULL OR (languages=btrim(languages) AND char_length(languages) BETWEEN 1 AND 256 AND languages !~ '[[:cntrl:]]')) AND (sex IS NULL OR (sex=btrim(sex) AND char_length(sex) BETWEEN 1 AND 128 AND sex !~ '[[:cntrl:]]'))",
+            name="details",
+        ),
+        CheckConstraint(
+            "(birth_date IS NULL OR birth_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31') AND (saved_at IS NULL OR offered_at IS NOT NULL)",
+            name="dates",
+        ),
+        CheckConstraint(
+            "revision>=0 AND (revision=0 OR (given_name IS NOT NULL AND saved_at IS NOT NULL))",
+            name="revision",
+        ),
+        CheckConstraint(
+            "picture_url IS NULL OR (char_length(picture_url)<=2048 AND picture_url ~ '^https://lh[0-9]+[.]googleusercontent[.]com/[^[:space:][:cntrl:]]+$')",
+            name="photo",
+        ),
+        CheckConstraint(
+            "((height_cm IS NULL AND height_reported_at IS NULL) OR (height_cm IS NOT NULL AND height_cm>0 AND height_cm<10000 AND height_reported_at IS NOT NULL AND isfinite(height_reported_at))) AND ((weight_kg IS NULL AND weight_reported_at IS NULL) OR (weight_kg IS NOT NULL AND weight_kg>0 AND weight_kg<10000 AND weight_reported_at IS NOT NULL AND isfinite(weight_reported_at)))",
+            name="measures",
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    offered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    given_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    family_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    picture_url: Mapped[str | None] = mapped_column(Text)
+    alias: Mapped[str | None] = mapped_column(Text)
+    birth_date: Mapped[date | None] = mapped_column(Date)
+    sex: Mapped[str | None] = mapped_column(Text)
+    nationality: Mapped[str | None] = mapped_column(Text)
+    residence_country: Mapped[str | None] = mapped_column(Text)
+    city: Mapped[str | None] = mapped_column(Text)
+    occupation: Mapped[str | None] = mapped_column(Text)
+    languages: Mapped[str | None] = mapped_column(Text)
+    height_cm: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    height_reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    weight_reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revision: Mapped[int] = mapped_column(Integer)
 
 
 class AccountProfileBootstrapRow(Base):

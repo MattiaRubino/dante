@@ -1,5 +1,7 @@
 import {
   createDanteApiClient,
+  type ProfileUpdate,
+  type DisplayPreferences,
   type AppleAuthenticationBegun,
   type AuthenticatedSession,
   type AuthenticationMethods,
@@ -41,6 +43,7 @@ import {
 
 import { createWebFetch } from '../api/web-fetch';
 
+export { ProfileUpdate } from '@dante/api-client';
 export { createWebFetch } from '../api/web-fetch';
 
 const CSRF_HEADER_NAME = 'X-Dante-CSRF';
@@ -196,6 +199,47 @@ export function createWebAuthRemote(
       );
     },
 
+    async listSessions(signal?: AbortSignal) {
+      return unwrapRemoteResult(
+        await client.listSessions(requestOptions(signal)),
+      );
+    },
+    async revokeOthers(csrfToken: string) {
+      return unwrapRemoteResult(
+        await client.revokeOthers(csrfRequestOptions(csrfToken)),
+      );
+    },
+    async getSettings(signal?: AbortSignal) {
+      return unwrapRemoteResult(
+        await client.getSettings(requestOptions(signal)),
+      );
+    },
+    async savePreferences(csrfToken: string, preferences: DisplayPreferences) {
+      return unwrapRemoteResult(
+        await client.savePreferences(
+          preferences,
+          csrfRequestOptions(csrfToken),
+        ),
+      );
+    },
+    async getProfile(signal?: AbortSignal) {
+      return unwrapRemoteResult(
+        await client.getProfile(requestOptions(signal)),
+      );
+    },
+    async offerProfile(csrfToken: string) {
+      const options = csrfRequestOptions(csrfToken);
+      const headers = new Headers(options.headers);
+      headers.set('Content-Type', 'application/json');
+      return unwrapRemoteResult(
+        await client.offerProfile({ ...options, headers, body: '{}' }),
+      );
+    },
+    async saveProfile(csrfToken: string, names: ProfileUpdate) {
+      return unwrapRemoteResult(
+        await client.saveProfile(names, csrfRequestOptions(csrfToken)),
+      );
+    },
     async logOut(csrfToken: string, signal?: AbortSignal): Promise<void> {
       return unwrapRemoteResult(
         await client.logOut(csrfRequestOptions(csrfToken, signal)),

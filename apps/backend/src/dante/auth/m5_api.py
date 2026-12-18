@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from dante.auth.account_settings import AccountSettingsView, DisplayPreferences, SessionInventory
 from dante.auth.api import AuthenticatedSessionResponse
 from dante.auth.authenticator_lifecycle import (
     AuthenticatorLifecycleService,
@@ -21,19 +22,143 @@ from dante.auth.dependencies import (
     get_auth_service,
     get_authenticator_lifecycle_service,
 )
+from dante.auth.first_profile import CurrentProfile, FirstProfileOffer, ProfileUpdate
 from dante.auth.m5_http import (
     COMMON_M5_PROBLEM_RESPONSES,
     authenticated_response,
+    authentication_required,
     required_session,
     set_session_cookie,
     translate_m5_auth_error,
 )
 from dante.auth.provider_flow_runtime import ProviderFlowRuntime
 from dante.auth.service import AuthService
+from dante.platform.http.problem import ProblemError
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 AuthServiceDependency = Annotated[AuthService, Depends(get_auth_service)]
+
+
+@router.get(
+    "/profile/current", operation_id="auth_get_profile", responses=COMMON_M5_PROBLEM_RESPONSES
+)
+async def current_profile(
+    request: Request, response: Response, service: AuthServiceDependency
+) -> CurrentProfile:
+    admitted, _ = await required_session(
+        request=request, response=response, auth_service=service, require_csrf=False
+    )
+    profile = await service.profile.current_profile(admitted.principal)
+    if profile is None:
+        raise profile_conflict()
+    return profile
+
+
+def profile_conflict() -> ProblemError:
+    return ProblemError(
+        status=409,
+        code="auth.profile_conflict",
+        category="conflict",
+        title="Profile unavailable or changed",
+        detail="Read the current profile before editing.",
+    )
+
+
+@router.post(
+    "/profile/offer", operation_id="auth_offer_profile", responses=COMMON_M5_PROBLEM_RESPONSES
+)
+async def offer_profile(
+    request: Request, response: Response, service: AuthServiceDependency
+) -> FirstProfileOffer:
+    admitted, _ = await required_session(
+        request=request, response=response, auth_service=service, require_csrf=True
+    )
+    return await service.profile.offer_profile(admitted.principal)
+
+
+@router.post(
+    "/profile/save",
+    operation_id="auth_save_profile",
+    status_code=204,
+    response_model=None,
+    responses=COMMON_M5_PROBLEM_RESPONSES,
+)
+async def save_profile(
+    payload: ProfileUpdate, request: Request, response: Response, service: AuthServiceDependency
+) -> None:
+    admitted, _ = await required_session(
+        request=request, response=response, auth_service=service, require_csrf=True
+    )
+    if not await service.profile.save_profile(admitted.principal, payload):
+        raise profile_conflict()
+
+
+@router.get("/sessions", operation_id="auth_list_sessions", responses=COMMON_M5_PROBLEM_RESPONSES)
+async def list_sessions(
+    request: Request, response: Response, service: AuthServiceDependency
+) -> SessionInventory:
+    admitted, _ = await required_session(
+        request=request, response=response, auth_service=service, require_csrf=False
+    )
+    return await service.account_settings.sessions(admitted.principal, service.session_idle_seconds)
+
+
+@router.post(
+    "/sessions/revoke-others",
+    operation_id="auth_revoke_others",
+    status_code=204,
+    response_model=None,
+    responses=COMMON_M5_PROBLEM_RESPONSES,
+)
+async def revoke_others(
+    request: Request, response: Response, service: AuthServiceDependency
+) -> None:
+    admitted, _ = await required_session(
+        request=request, response=response, auth_service=service, require_csrf=True
+    )
+    if not await service.account_settings.revoke_others(
+        admitted.principal, service.session_idle_seconds
+    ):
+        raise authentication_required()
+
+
+@router.get("/settings", operation_id="auth_get_settings", responses=COMMON_M5_PROBLEM_RESPONSES)
+async def read_settings(
+    request: Request, response: Response, service: AuthServiceDependency
+) -> AccountSettingsView:
+    admitted, _ = await required_session(
+        request=request, response=response, auth_service=service, require_csrf=False
+    )
+    return await service.account_settings.read(admitted.principal)
+
+
+@router.post(
+    "/preferences",
+    operation_id="auth_save_preferences",
+    status_code=204,
+    response_model=None,
+    responses=COMMON_M5_PROBLEM_RESPONSES,
+)
+async def save_preferences(
+    payload: DisplayPreferences,
+    request: Request,
+    response: Response,
+    service: AuthServiceDependency,
+) -> None:
+    admitted, _ = await required_session(
+        request=request, response=response, auth_service=service, require_csrf=True
+    )
+    if not await service.account_settings.save(admitted.principal, payload):
+        raise ProblemError(
+            status=409,
+            code="auth.preferences_conflict",
+            category="conflict",
+            title="Preferences changed",
+            detail="Reload your preferences before saving.",
+        )
+
+
 MultiAuthenticatorLifecycleDependency = Annotated[
     MultiAuthenticatorLifecycleService,
     Depends(get_auth_lifecycle_service),

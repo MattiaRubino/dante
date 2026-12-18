@@ -1,0 +1,20 @@
+# Optional service identity. Never share the host developer AWS profile.
+services:
+  api:
+    environment:
+      UAT_SES_ENABLED: "1"
+      AWS_CONFIG_FILE: /run/secrets/ses-config
+      AWS_EC2_METADATA_DISABLED: "true"
+    networks: [ses-egress]
+    secrets: [ses-config, ses-key, ses-cert, ses-payload, ses-sender, ses-helper]
+
+networks:
+  ses-egress: {}
+
+secrets:
+  ses-config: {file: "${HOME}/.config/dante/secrets/uat/ses/config"}
+  ses-key: {file: "${HOME}/.config/dante/secrets/uat/ses/key.pem"}
+  ses-cert: {file: "${HOME}/.config/dante/secrets/uat/ses/cert.pem"}
+  ses-payload: {file: "${HOME}/.config/dante/secrets/uat/ses/payload"}
+  ses-sender: {file: "${HOME}/.config/dante/secrets/uat/ses/sender"}
+  ses-helper: {file: "${HOME}/.config/dante/secrets/uat/ses/aws_signing_helper"}

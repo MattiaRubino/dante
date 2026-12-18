@@ -53,9 +53,8 @@ async function signIn(page: Page, email: string): Promise<void> {
   );
   await page.getByRole('button', { name: 'Accedi', exact: true }).click();
   expect((await responsePromise).status()).toBe(200);
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Accesso confermato' }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/home(?:\?|$)/);
+  await expect(page.locator('.home-shell')).toBeVisible();
 }
 
 function waitForTimelineRead(page: Page) {

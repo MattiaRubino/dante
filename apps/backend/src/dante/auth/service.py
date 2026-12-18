@@ -20,6 +20,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from dante.auth.account_settings import AccountSettingsService
 from dante.auth.apple_crypto import AppleGrantCipher
 from dante.auth.contracts import (
     AccountUnavailableError,
@@ -34,6 +35,7 @@ from dante.auth.contracts import (
     SigninRateLimitedError,
 )
 from dante.auth.email import EmailNormalizationError, NormalizedEmail, normalize_email
+from dante.auth.first_profile import FirstProfileService
 from dante.auth.passwords import (
     BreachCheckUnavailableError,
     HibpPasswordChecker,
@@ -134,12 +136,18 @@ class AuthService:
         telemetry: AuthTelemetry | None = None,
     ) -> None:
         self._session_factory = session_factory
+        self.profile = FirstProfileService(session_factory)
+        self.account_settings = AccountSettingsService(session_factory)
         self._settings = settings
         self._password_kdf = password_kdf
         self._breach_checker = breach_checker
         self._signin_limiter = signin_limiter
         self._telemetry = telemetry
         self._csrf_key = settings.csrf_key_bytes
+
+    @property
+    def session_idle_seconds(self) -> int:
+        return self._settings.session_idle_timeout_seconds
 
     @property
     def session_cookie_max_age_seconds(self) -> int:

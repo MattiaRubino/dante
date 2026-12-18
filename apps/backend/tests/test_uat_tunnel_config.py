@@ -1,0 +1,352 @@
+"""Check the WSL connector's credential boundary without any real provider."""
+
+import base64
+import hashlib
+import runpy
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml  # type: ignore[import-untyped]  # PyYAML ships without type stubs.
+
+from dante.auth.contracts import SigninRateLimitedError
+from dante.auth.service import SigninAttemptLimiter
+
+ROOT = Path(__file__).resolve().parents[3]
+HELPER = runpy.run_path(str(ROOT / "tooling/save-uat-tunnel-token.py"))
+AUDIT = runpy.run_path(str(ROOT / "infra/uat/check_runtime.py"))
+SES = runpy.run_path(str(ROOT / "infra/uat/check_ses.py"))
+
+
+def test_ses_service_identity_is_opt_in_and_rejects_modified_credentials(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    overlay = yaml.safe_load((ROOT / "infra/compose/uat-ses.yaml").read_text())
+    assert set(overlay["services"]) == {"api"}
+    api = overlay["services"]["api"]
+    assert api["networks"] == ["ses-egress"]
+    assert set(api["secrets"]) == set(overlay["secrets"])
+    assert all("/secrets/uat/ses/" in item["file"] for item in overlay["secrets"].values())
+    verify = SES["verify"]
+    monkeypatch.setitem(verify.__globals__, "HELPER_SHA256", hashlib.sha256(b"test").hexdigest())
+    tmp_path.chmod(0o700)
+    for name in (
+        "config",
+        "sender",
+        "key.pem",
+        "cert.pem",
+        "payload",
+        "enabled",
+        "aws_signing_helper",
+    ):
+        path = tmp_path / name
+        path.write_text("test")
+        path.chmod(0o500 if name == "aws_signing_helper" else 0o600)
+    with pytest.raises(ValueError, match="activation"):
+        verify(tmp_path)
+    (tmp_path / "enabled").write_text("verified-free-plan")
+    arn = "arn:aws:rolesanywhere:eu-west-3:123456789012"
+    ref = "00000000-0000-4000-8000-000000000001"
+    config = tmp_path / "config"
+    config.write_text(
+        "[default]\nregion = eu-west-3\n"
+        "credential_process = /run/secrets/ses-helper credential-process "
+        "--certificate /run/secrets/ses-cert --private-key /run/secrets/ses-key "
+        f"--trust-anchor-arn {arn}:trust-anchor/{ref} --profile-arn {arn}:profile/{ref} "
+        "--role-arn arn:aws:iam::123456789012:role/DanteUatSes\n"
+    )
+    verify(tmp_path)
+    (tmp_path / "key.pem").chmod(0o644)
+    with pytest.raises(ValueError, match="Unsafe"):
+        verify(tmp_path)
+    (tmp_path / "key.pem").chmod(0o600)
+    config.write_text(config.read_text() + "credential_process = unexpected")
+    with pytest.raises(ValueError, match="credential process"):
+        verify(tmp_path)
+
+
+def test_uat_mail_defaults_off_and_uses_dedicated_payload_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pydantic import SecretStr
+
+    from dante.platform.config.auth import EmailTransport
+
+    mail = runpy.run_path(str(ROOT / "infra/uat/runtime.py"))["mail_settings"]
+    monkeypatch.delenv("UAT_SES_ENABLED", raising=False)
+    assert mail() == {"email_platform_enabled": False}
+    monkeypatch.setenv("UAT_SES_ENABLED", "1")
+
+    def fake_read(path: Path, *, encoding: str) -> str:
+        return {"ses-sender": "test@example.org", "ses-payload": "x" * 43}[path.name]
+
+    monkeypatch.setattr(Path, "read_text", fake_read)
+    settings = mail()
+    assert settings["email_transport"] == EmailTransport.SES
+    assert settings["ses_region"] == "eu-west-3"
+    assert settings["email_payload_keys"] == {"uat-mail-v1": SecretStr("x" * 43)}
+
+
+@pytest.mark.asyncio
+async def test_signin_burst_is_bounded_per_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    now = 100.0
+    monkeypatch.setattr("dante.auth.service.time", SimpleNamespace(monotonic=lambda: now))
+    limiter = SigninAttemptLimiter(capacity=10, window_seconds=60, max_keys=100)
+    for _ in range(10):
+        await limiter.consume("first")
+    with pytest.raises(SigninRateLimitedError) as error:
+        await limiter.consume("first")
+    assert error.value.retry_after_seconds == 6
+    await limiter.consume("second")
+    now += 6
+    await limiter.consume("first")
+
+
+def test_ses_preflight_requires_workload_and_verified_sender(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import Mock
+
+    check = runpy.run_path(str(ROOT / "infra/uat/runtime.py"))["check_ses"]
+    monkeypatch.setitem(
+        check.__globals__,
+        "mail_settings",
+        lambda: {"ses_region": "eu-west-3", "email_from_address": "example@example.org"},
+    )
+    sdk = Mock()
+    monkeypatch.setitem(check.__globals__, "boto3", sdk)
+    session = sdk.Session.return_value
+    credentials = session.get_credentials.return_value
+    credentials.method = "login"
+    with pytest.raises(RuntimeError, match="workload"):
+        check()
+    session.client.assert_not_called()
+    credentials.method = "custom-process"
+    client = session.client.return_value
+    client.get_email_identity.return_value = {"VerifiedForSendingStatus": False}
+    with pytest.raises(RuntimeError, match="not verified"):
+        check()
+    client.get_email_identity.return_value = {"VerifiedForSendingStatus": True}
+    check()
+    client.get_email_identity.assert_called_with(EmailIdentity="example@example.org")
+    client.send_email.assert_not_called()
+
+
+def test_ses_session_limits_mounts_and_rejects_another_process(tmp_path: Path) -> None:
+    overlay = yaml.safe_load((ROOT / "infra/compose/uat-ses-session.yaml").read_text())
+    assert set(overlay["services"]) == {"api"}
+    api = overlay["services"]["api"]
+    assert api["volumes"] == [
+        {
+            "type": "bind",
+            "source": "/run/user/${DANTE_UAT_UID}/dante-uat-mail",
+            "target": "/run/uat-mail",
+            "read_only": True,
+            "bind": {"create_host_path": False},
+        }
+    ]
+    assert set(api["secrets"]) == {"ses-config", "ses-payload", "ses-sender"}
+    tmp_path.chmod(0o700)
+    for name in ("session-enabled", "session-config", "sender", "payload"):
+        path = tmp_path / name
+        path.write_text("test")
+        path.chmod(0o600)
+    with pytest.raises(ValueError, match="credential process"):
+        SES["verify"](tmp_path, session=True)
+    (tmp_path / "session-config").write_text(
+        "[default]\nregion = eu-west-3\ncredential_process = /bin/cat /run/uat-mail/current\n"
+    )
+    SES["verify"](tmp_path, session=True)
+
+
+def test_connector_audit_rejects_runtime_drift() -> None:
+    config = {
+        "Privileged": False,
+        "PortBindings": {},
+        "ReadonlyRootfs": True,
+        "CapDrop": ["ALL"],
+        "SecurityOpt": ["no-new-privileges:true"],
+    }
+    container = {
+        "HostConfig": config,
+        "State": {"Running": True},
+        "NetworkSettings": {"Networks": {"dante-uat-tunnel_default": {}}},
+        "Mounts": [{"Destination": "/run/secrets/tunnel-token", "RW": False}],
+    }
+    verify = AUDIT["verify"]
+    verify("cloudflared", container)
+    changes: list[dict[str, object]] = [
+        {"HostConfig": {**config, "PortBindings": {"80/tcp": [{}]}}},
+        {"HostConfig": {**config, "ReadonlyRootfs": False}},
+        {"NetworkSettings": {"Networks": {"dante-uat-tunnel_storage": {}}}},
+        {"Mounts": [{"Destination": "/run/secrets/tunnel-token", "RW": True}]},
+    ]
+    for change in changes:
+        with pytest.raises(RuntimeError, match="Unexpected"):
+            verify("cloudflared", {**container, **change})
+
+
+def test_google_release_checks_client_and_api_network_together() -> None:
+    overlay = yaml.safe_load((ROOT / "infra/compose/uat-google.yaml").read_text())
+    assert set(overlay["services"]) == {"api"}
+    assert overlay["services"]["api"]["networks"] == ["google-egress"]
+    client = "123456789-test.apps.googleusercontent.com"
+    container = {
+        "Config": {"Env": [f"UAT_GOOGLE_CLIENT_ID={client}"]},
+        "HostConfig": {
+            "Privileged": False,
+            "PortBindings": {},
+            "ReadonlyRootfs": True,
+            "CapDrop": ["ALL"],
+            "SecurityOpt": ["no-new-privileges:true"],
+        },
+        "State": {"Running": True, "Health": {"Status": "healthy"}},
+        "NetworkSettings": {
+            "Networks": {
+                f"dante-uat-tunnel_{name}": {} for name in ("backend", "storage", "google-egress")
+            }
+        },
+        "Mounts": [
+            {"Destination": f"/run/secrets/{key}", "RW": False}
+            for key in ("runtime", "csrf", "otp", "pepper")
+        ],
+    }
+    verify = AUDIT["verify"]
+    verify("api", container, client)
+    with pytest.raises(RuntimeError, match="Google client"):
+        verify("api", container, "other")
+    with pytest.raises(RuntimeError, match="network"):
+        verify("api", {**container, "Config": {"Env": []}})
+
+
+def test_invalid_google_release_metadata_stops_before_docker(tmp_path: Path) -> None:
+    state = tmp_path / ".local/share/dante/uat"
+    state.mkdir(parents=True)
+    (state / "current.meta").write_text("revision\nbuild\nweb\ninvalid-secret\n")
+    result = run_launcher(tmp_path, "start")
+    assert result.returncode != 0
+    assert "Expected a Google Web client ID" in result.stderr
+    assert "invalid-secret" not in result.stderr
+
+
+def test_uat_services_keep_admin_keys_and_database_off_the_tunnel_network() -> None:
+    compose = ROOT / "infra/compose"
+    stack = yaml.safe_load((compose / "uat.yaml").read_text())
+    tunnel = yaml.safe_load((compose / "uat-tunnel.yaml").read_text())
+    assert stack["name"] == tunnel["name"] != "dante-local"
+    services = stack["services"]
+    assert services["uat-db"]["networks"] == ["storage"]
+    assert services["uat-db"]["volumes"] == ["uat-pg:/var/lib/postgresql"]
+    assert stack["volumes"]["uat-pg"] == {
+        "external": True,
+        "name": "dante-uat-tunnel_uat-pg",
+    }
+    assert set(services["api"]["networks"]) == {"backend", "storage"}
+    assert set(services["gateway"]["networks"]) == {"backend", "default"}
+    assert all(stack["networks"][name]["internal"] for name in ("backend", "storage"))
+    assert services["provision"]["profiles"] == ["maintenance"]
+    assert set(services["api"]["secrets"]) == {"runtime", "pepper", "otp", "csrf"}
+    assert all(
+        "ports" not in service and "network_mode" not in service
+        for service in [*services.values(), *tunnel["services"].values()]
+    )
+
+
+@pytest.mark.parametrize("action", ["start", "update"])
+def test_missing_volume_never_creates_a_replacement(tmp_path: Path, action: str) -> None:
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/bash\necho "$*" >> "$HOME/calls"\nexit 1\n')
+    docker.chmod(0o700)
+    result = run_launcher(tmp_path, action)
+    assert result.returncode != 0
+    assert "UAT volume missing" in result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == [
+        "volume inspect dante-uat-tunnel_uat-pg"
+    ]
+
+
+def run_launcher(home: Path, action: str) -> subprocess.CompletedProcess[str]:
+    # Resolve only the synthetic Docker executable. Never contact a host daemon.
+    commands = home / "bin"
+    commands.mkdir()
+    for name in ("id", "dirname", "mkdir", "flock", "stat", "mktemp", "unlink", "ln"):
+        (commands / name).symlink_to(Path("/usr/bin") / name)
+    return subprocess.run(  # noqa: S603
+        ["/bin/bash", str(ROOT / "tooling/uat.sh"), action],
+        capture_output=True,
+        text=True,
+        env={"HOME": str(home), "PATH": f"{home}:{commands}"},
+        timeout=10,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("failure", ["wrong-cluster", "dump", "verify", "none"])
+def test_backup_publishes_only_verified_archives(tmp_path: Path, failure: str) -> None:
+    state = tmp_path / ".local/share/dante/uat"
+    state.mkdir(parents=True)
+    (state / "cluster-id").write_text("123\n")
+    docker = tmp_path / "docker"
+    docker.write_text(
+        """#!/bin/bash
+case "$*" in
+    "inspect "*) echo dante-uat-tunnel_uat-pg ;;
+    *" ps -q uat-db") echo db ;;
+    *pg_control_system*) echo 123 ;;
+    *pg_dump*) echo archive; [[ MODE != dump ]] ;;
+    *pg_restore*) read -r data; [[ $data == archive && MODE != verify ]] ;;
+    *) exit 2 ;;
+esac
+""".replace("MODE", failure).replace(
+            "echo 123", "echo 456" if failure == "wrong-cluster" else "echo 123"
+        )
+    )
+    docker.chmod(0o700)
+    result = run_launcher(tmp_path, "backup")
+    files = list((state / "backups").glob("*"))
+    if failure == "none":
+        assert result.returncode == 0, result.stderr
+        assert len(files) == 1
+        assert files[0].suffix == ".dump"
+        assert files[0].stat().st_mode & 0o777 == 0o600
+        assert files[0].read_text() == "archive\n"
+    else:
+        assert result.returncode != 0
+        assert files == []
+
+
+def test_dashboard_text_stores_only_a_private_token_once(tmp_path: Path) -> None:
+    raw = b'{"a":"test","t":"00000000-0000-4000-8000-000000000001","s":"fake"}'
+    token = base64.b64encode(raw).decode()
+    parsed = HELPER["extract_token"](f"docker run example tunnel run --token {token}")
+    assert parsed == token
+    HELPER["store"](tmp_path, parsed)
+    path = tmp_path / ".config/dante/secrets/uat/cloudflare-tunnel.token"
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+    assert path.stat().st_mode & 0o777 == 0o600
+    with pytest.raises(FileExistsError):
+        HELPER["store"](tmp_path, "replacement")
+    assert path.read_text() == token
+
+
+def test_invalid_or_injected_dashboard_text_is_rejected() -> None:
+    for text in ("", "docker run example --token truncated...", "e30=", "e30=; echo test"):
+        with pytest.raises(ValueError, match="Invalid tunnel credential"):
+            HELPER["extract_token"](text)
+
+
+def test_redirected_or_shared_secret_directory_is_rejected(tmp_path: Path) -> None:
+    directory = tmp_path / ".config/dante/secrets/uat"
+    directory.parent.mkdir(parents=True)
+    directory.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(ValueError, match="Unsafe secret path"):
+        HELPER["store"](tmp_path, "fake")
+    directory.unlink()
+    directory.mkdir()
+    directory.chmod(0o755)
+    with pytest.raises(PermissionError):
+        HELPER["store"](tmp_path, "fake")
+    assert not list(directory.iterdir())

@@ -4,6 +4,10 @@
 - **Last reconciled:** 2026-12-18
 - **Rule:** current subsystem/workstream files describe present truth; Git/PR/archive preserve chronology
 
+## Phase 1 — Personal access, profile and settings
+
+- [Implementation map, 1.0 inventory and proposed sequence](phase-1-access-settings.md)
+
 ## 1. Current project state
 
 ```text

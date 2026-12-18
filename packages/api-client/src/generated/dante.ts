@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AccountSettingsView,
   ActivityAtomicEditCommand,
   ActivityAtomicEditResponse,
   ActivityChildrenResponse,
@@ -68,10 +69,12 @@ import type {
   CreateScheduledEventRequest,
   CreateTemporalConstraintRequest,
   CreatedTemporalConstraintResponse,
+  CurrentProfile,
   DecompositionCommand,
   DecompositionPolicyCommand,
   DecompositionPolicyResponse,
   DecompositionResponse,
+  DisplayPreferences,
   DraftVaultMoveRequest,
   DraftVaultResponse,
   DraftVaultSaveRequest,
@@ -91,6 +94,7 @@ import type {
   ExpectedParticipationResponse,
   ExplicitExtraOccurrenceRequest,
   FinishedWorkItem,
+  FirstProfileOffer,
   GetTimelineWindowApiV1TemporalTimelineWindowGetParams,
   GoogleAuthenticationBegunResponse,
   GoogleAuthenticationCompleteRequest,
@@ -161,6 +165,7 @@ import type {
   ProductTagEffectResponse,
   ProductTagMutationResponse,
   ProductTagResponse,
+  ProfileUpdate,
   ProviderAuthenticatedResponse,
   ProviderBeginRequest,
   ProviderEnrollmentEmailRequest,
@@ -244,6 +249,7 @@ import type {
   SessionEditorBatchCommand,
   SessionEditorCommand,
   SessionEndCommand,
+  SessionInventory,
   SessionManualCommand,
   SessionNotPerformedResponse,
   SessionPanelResponse,
@@ -2104,6 +2110,423 @@ export const authEstablishPassword = async (
   } as authEstablishPasswordResponse;
 };
 
+export type authSavePreferencesResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type authSavePreferencesResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type authSavePreferencesResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type authSavePreferencesResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type authSavePreferencesResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type authSavePreferencesResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type authSavePreferencesResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type authSavePreferencesResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type authSavePreferencesResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type authSavePreferencesResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type authSavePreferencesResponseSuccess =
+  authSavePreferencesResponse204 & {
+    headers: Headers;
+  };
+export type authSavePreferencesResponseError = (
+  | authSavePreferencesResponse400
+  | authSavePreferencesResponse401
+  | authSavePreferencesResponse403
+  | authSavePreferencesResponse404
+  | authSavePreferencesResponse409
+  | authSavePreferencesResponse422
+  | authSavePreferencesResponse429
+  | authSavePreferencesResponse500
+  | authSavePreferencesResponse503
+) & {
+  headers: Headers;
+};
+
+export type authSavePreferencesResponse =
+  authSavePreferencesResponseSuccess | authSavePreferencesResponseError;
+
+export const getAuthSavePreferencesUrl = () => {
+  return `/api/v1/auth/preferences`;
+};
+
+/**
+ * @summary Save Preferences
+ */
+export const authSavePreferences = async (
+  displayPreferences: DisplayPreferences,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<authSavePreferencesResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getAuthSavePreferencesUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(displayPreferences),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: authSavePreferencesResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as authSavePreferencesResponse;
+};
+
+export type authGetProfileResponse200 = {
+  data: CurrentProfile;
+  status: 200;
+};
+
+export type authGetProfileResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type authGetProfileResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type authGetProfileResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type authGetProfileResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type authGetProfileResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type authGetProfileResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type authGetProfileResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type authGetProfileResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type authGetProfileResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type authGetProfileResponseSuccess = authGetProfileResponse200 & {
+  headers: Headers;
+};
+export type authGetProfileResponseError = (
+  | authGetProfileResponse400
+  | authGetProfileResponse401
+  | authGetProfileResponse403
+  | authGetProfileResponse404
+  | authGetProfileResponse409
+  | authGetProfileResponse422
+  | authGetProfileResponse429
+  | authGetProfileResponse500
+  | authGetProfileResponse503
+) & {
+  headers: Headers;
+};
+
+export type authGetProfileResponse =
+  authGetProfileResponseSuccess | authGetProfileResponseError;
+
+export const getAuthGetProfileUrl = () => {
+  return `/api/v1/auth/profile/current`;
+};
+
+/**
+ * @summary Current Profile
+ */
+export const authGetProfile = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<authGetProfileResponse> => {
+  const res = await (fetchFn ?? fetch)(getAuthGetProfileUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: authGetProfileResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as authGetProfileResponse;
+};
+
+export type authOfferProfileResponse200 = {
+  data: FirstProfileOffer;
+  status: 200;
+};
+
+export type authOfferProfileResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type authOfferProfileResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type authOfferProfileResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type authOfferProfileResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type authOfferProfileResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type authOfferProfileResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type authOfferProfileResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type authOfferProfileResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type authOfferProfileResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type authOfferProfileResponseSuccess = authOfferProfileResponse200 & {
+  headers: Headers;
+};
+export type authOfferProfileResponseError = (
+  | authOfferProfileResponse400
+  | authOfferProfileResponse401
+  | authOfferProfileResponse403
+  | authOfferProfileResponse404
+  | authOfferProfileResponse409
+  | authOfferProfileResponse422
+  | authOfferProfileResponse429
+  | authOfferProfileResponse500
+  | authOfferProfileResponse503
+) & {
+  headers: Headers;
+};
+
+export type authOfferProfileResponse =
+  authOfferProfileResponseSuccess | authOfferProfileResponseError;
+
+export const getAuthOfferProfileUrl = () => {
+  return `/api/v1/auth/profile/offer`;
+};
+
+/**
+ * @summary Offer Profile
+ */
+export const authOfferProfile = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<authOfferProfileResponse> => {
+  const res = await (fetchFn ?? fetch)(getAuthOfferProfileUrl(), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: authOfferProfileResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as authOfferProfileResponse;
+};
+
+export type authSaveProfileResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type authSaveProfileResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type authSaveProfileResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type authSaveProfileResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type authSaveProfileResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type authSaveProfileResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type authSaveProfileResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type authSaveProfileResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type authSaveProfileResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type authSaveProfileResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type authSaveProfileResponseSuccess = authSaveProfileResponse204 & {
+  headers: Headers;
+};
+export type authSaveProfileResponseError = (
+  | authSaveProfileResponse400
+  | authSaveProfileResponse401
+  | authSaveProfileResponse403
+  | authSaveProfileResponse404
+  | authSaveProfileResponse409
+  | authSaveProfileResponse422
+  | authSaveProfileResponse429
+  | authSaveProfileResponse500
+  | authSaveProfileResponse503
+) & {
+  headers: Headers;
+};
+
+export type authSaveProfileResponse =
+  authSaveProfileResponseSuccess | authSaveProfileResponseError;
+
+export const getAuthSaveProfileUrl = () => {
+  return `/api/v1/auth/profile/save`;
+};
+
+/**
+ * @summary Save Profile
+ */
+export const authSaveProfile = async (
+  profileUpdate: ProfileUpdate,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<authSaveProfileResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getAuthSaveProfileUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(profileUpdate),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: authSaveProfileResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as authSaveProfileResponse;
+};
+
 export type authGetProviderEnrollmentResponse200 = {
   data: ProviderEnrollmentRequiredResponse;
   status: 200;
@@ -3380,6 +3803,296 @@ export const authGetSession = async (
     status: res.status,
     headers: res.headers,
   } as authGetSessionResponse;
+};
+
+export type authListSessionsResponse200 = {
+  data: SessionInventory;
+  status: 200;
+};
+
+export type authListSessionsResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type authListSessionsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type authListSessionsResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type authListSessionsResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type authListSessionsResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type authListSessionsResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type authListSessionsResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type authListSessionsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type authListSessionsResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type authListSessionsResponseSuccess = authListSessionsResponse200 & {
+  headers: Headers;
+};
+export type authListSessionsResponseError = (
+  | authListSessionsResponse400
+  | authListSessionsResponse401
+  | authListSessionsResponse403
+  | authListSessionsResponse404
+  | authListSessionsResponse409
+  | authListSessionsResponse422
+  | authListSessionsResponse429
+  | authListSessionsResponse500
+  | authListSessionsResponse503
+) & {
+  headers: Headers;
+};
+
+export type authListSessionsResponse =
+  authListSessionsResponseSuccess | authListSessionsResponseError;
+
+export const getAuthListSessionsUrl = () => {
+  return `/api/v1/auth/sessions`;
+};
+
+/**
+ * @summary List Sessions
+ */
+export const authListSessions = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<authListSessionsResponse> => {
+  const res = await (fetchFn ?? fetch)(getAuthListSessionsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: authListSessionsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as authListSessionsResponse;
+};
+
+export type authRevokeOthersResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type authRevokeOthersResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type authRevokeOthersResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type authRevokeOthersResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type authRevokeOthersResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type authRevokeOthersResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type authRevokeOthersResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type authRevokeOthersResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type authRevokeOthersResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type authRevokeOthersResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type authRevokeOthersResponseSuccess = authRevokeOthersResponse204 & {
+  headers: Headers;
+};
+export type authRevokeOthersResponseError = (
+  | authRevokeOthersResponse400
+  | authRevokeOthersResponse401
+  | authRevokeOthersResponse403
+  | authRevokeOthersResponse404
+  | authRevokeOthersResponse409
+  | authRevokeOthersResponse422
+  | authRevokeOthersResponse429
+  | authRevokeOthersResponse500
+  | authRevokeOthersResponse503
+) & {
+  headers: Headers;
+};
+
+export type authRevokeOthersResponse =
+  authRevokeOthersResponseSuccess | authRevokeOthersResponseError;
+
+export const getAuthRevokeOthersUrl = () => {
+  return `/api/v1/auth/sessions/revoke-others`;
+};
+
+/**
+ * @summary Revoke Others
+ */
+export const authRevokeOthers = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<authRevokeOthersResponse> => {
+  const res = await (fetchFn ?? fetch)(getAuthRevokeOthersUrl(), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: authRevokeOthersResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as authRevokeOthersResponse;
+};
+
+export type authGetSettingsResponse200 = {
+  data: AccountSettingsView;
+  status: 200;
+};
+
+export type authGetSettingsResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type authGetSettingsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type authGetSettingsResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type authGetSettingsResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type authGetSettingsResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type authGetSettingsResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type authGetSettingsResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type authGetSettingsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type authGetSettingsResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type authGetSettingsResponseSuccess = authGetSettingsResponse200 & {
+  headers: Headers;
+};
+export type authGetSettingsResponseError = (
+  | authGetSettingsResponse400
+  | authGetSettingsResponse401
+  | authGetSettingsResponse403
+  | authGetSettingsResponse404
+  | authGetSettingsResponse409
+  | authGetSettingsResponse422
+  | authGetSettingsResponse429
+  | authGetSettingsResponse500
+  | authGetSettingsResponse503
+) & {
+  headers: Headers;
+};
+
+export type authGetSettingsResponse =
+  authGetSettingsResponseSuccess | authGetSettingsResponseError;
+
+export const getAuthGetSettingsUrl = () => {
+  return `/api/v1/auth/settings`;
+};
+
+/**
+ * @summary Read Settings
+ */
+export const authGetSettings = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<authGetSettingsResponse> => {
+  const res = await (fetchFn ?? fetch)(getAuthGetSettingsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: authGetSettingsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as authGetSettingsResponse;
 };
 
 export type authSignInResponse200 = {
