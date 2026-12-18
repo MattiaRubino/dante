@@ -1,6 +1,34 @@
+## B15.6 Integration
+
+**2026-12-18.** [PR #92](https://github.com/MattiaRubino/dante/pull/92) merged the Timeline into protected main.
+GitHub reported the PR merged. The local fast-forward matched its result.
+
+| Verified object | Git identity |
+| --- | --- |
+| Merge | `ff1376fc27daa9db6fde4a87f34be678da5d978c` |
+| First parent, prior main | `981f6cf9ad985d0b811bc4172c12a7529fbc9b15` |
+| Second parent, reviewed Timeline tip | `ca9d369def5962fa3d4044027f6e622388b3d944` |
+| Identical tree on PR tip and merge | `7b4601f22bc0e5210a965e5d01e5d39501911627` |
+
+The PR head contained the current base, had no unresolved threads and
+was merged with an expected-head guard. GitHub removed the remote source
+branch automatically. The application, packages, tooling, workflows and
+infrastructure matched the [24-group local run](#b155-local-closure).
+A later document check passed 26 targeted tests. The stricter optional
+TypeScript unused-parameter diagnostic still flags a World Focus test.
+The browser campaign spans revisions. Full single-revision qualification
+and owner real-app acceptance remain separate.
+
+The owner adopted [local verification](../development/branching-and-environments.md#local-verification-policy).
+Backend CI, Frontend CI and Dependency Review stayed disabled. A separate
+automatic Dependabot uv graph update on the merge was
+[cancelled](https://github.com/MattiaRubino/dante/actions/runs/50265907700).
+Dependabot alerts and graph freshness are independent of local audit results.
+Earlier checkpoints below retain their original scope, dates and limitations.
+
 ## B15.6 Documentation and cleanup
 
-**2026-12-18 · Local candidate only. Pause before integration.** Start with
+**2026-12-18 · Pre-merge documentation checkpoint.** Start with
 [Timeline behavior](../frontend/home/timeline.md), the [Temporal API catalog](../architecture/temporal-api.md)
 and the [database record](../database/timeline-temporal-operational.md).
 The [execution plan](timeline-temporal-operational-roadmap.md#b156--close-and-integrate)
@@ -34,11 +62,8 @@ still apply. No new browser result, AI tool authorization or integration claim.
 
 ### Acceptance boundary
 
-Local results remain attached to their own sources. Do not start hosted CI,
-open a PR or change protection in this phase. The effective branch rules
-require a current protected base, a PR, resolved threads and the three
-GitHub checks listed in [branching](../development/branching-and-environments.md#4-protected-main-integration).
-The local-only constraint leaves that integration step pending.
+The local checkpoint predates the integration decision. See the
+[merge record](#b156-integration) for the subsequent policy and result.
 
 ## B15.5 Local closure
 

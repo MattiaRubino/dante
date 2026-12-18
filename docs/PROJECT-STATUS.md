@@ -1,19 +1,13 @@
 # DANTE — Project Status
 
-- **Status:** CURRENT PROTECTED-MAIN TRUTH + ACTIVE CANDIDATE POINTER
-- **Last reconciled:** 2026-10-13 (candidate pointer; protected-main still `981f6cf9`)
-- **Current protected-main HEAD:** `981f6cf9ad985d0b811bc4172c12a7529fbc9b15` via PR #67 post-merge documentation reconciliation
-- **Pre-vertical implementation integration merge:** `1ecd58145860aebfaaa3dc1bd356b90f7a8eb19b` via PR #66
-- **AI protected-main merge:** `431fb34029baeacc9ef9f721e9626b39ca10dd39` via PR #63
-- **Home/World Focus protected-main merge:** `5258452d7bd4e7a2797922b00035a9068ba41167` via PR #65
-- **Protected-main Alembic:** `20260906_18`
-- **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
-- **Active candidate workstream:** `feature/timeline-temporal-operational`
-- **Candidate Alembic:** `20261013_145` (relative elapsed Recurrence anchor and occurrence-policy index correction; new-head verification pending)
-- **Candidate topology:** `238|5|228|103|486|421|596|0|0|0`
-- **Candidate frontier:** Last complete 27-group gate on `3ed9c682` had 19 PASS / 8 FAIL; PostgreSQL 370 PASS / 1 FAIL (Alembic metadata drift); new `_144` migration and ORM reconciliation not yet WSL-verified. B15 and real-app acceptance OPEN.
+- **Status:** CURRENT PROTECTED-MAIN INTEGRATION RECORD
+- **Last reconciled:** 2026-12-18
+- **Timeline integration anchor:** [PR #92](https://github.com/MattiaRubino/dante/pull/92) · `ff1376fc27daa9db6fde4a87f34be678da5d978c`
+- **PostgreSQL source:** 18.6 · Alembic `20261216_199` · `249|5|280|111|506|450|621`
+- **Verification policy:** [Local checks and protected PRs](development/branching-and-environments.md#local-verification-policy)
 
-Protected `main` remains integration authority. Candidate truth below is explicitly branch-local and must not be relabeled as protected-main truth before integration.
+Read the live default branch to identify its latest commit. The integration
+anchor records the source merge before this documentation update.
 
 ## 1. Protected-main state
 
@@ -32,9 +26,9 @@ Home / World Focus reconciliation            CLOSED / INTEGRATED VIA PR #65
 Pre-vertical foundation                      CLOSED / INTEGRATED VIA PR #66
 Post-merge documentation reconciliation      CLOSED / INTEGRATED VIA PR #67
 
-Protected-main HEAD                          981f6cf9ad985d0b811bc4172c12a7529fbc9b15
-Protected-main Alembic                       20260906_18
-Protected-main topology                      89|5|18|77|173|91|272|0|0|0
+Timeline and Temporal lifecycle              INTEGRATED VIA PR #92
+Protected-main Alembic                       20261216_199
+Protected-main topology                      249|5|280|111|506|450|621
 
 AI production/private-data qualification     NOT CLAIMED
 Apple registered-domain real UAT             BOUNDED DEFERRED / NON-BLOCKING
@@ -42,44 +36,18 @@ remote backup provider                       NOT ACTIVATED
 production/cloud recovery                    NOT CLAIMED
 ```
 
-## 2. Active branch candidate
+## 2. Timeline integration
 
-The unmerged [Timeline candidate](workstreams/timeline-temporal-operational-map.md#b156-documentation-and-cleanup)
-uses the [current database record](database/README.md). Local evidence and
-browser coverage have separate boundaries. Protected-main status is unchanged.
+The [merge record](workstreams/timeline-temporal-operational-map.md#b156-integration)
+records the two parents, exact tree match, local verification and limits.
+Consult [component behavior](frontend/home/timeline.md), the [Temporal API catalog](architecture/temporal-api.md)
+and [database reference](database/README.md) directly. Previous candidate
+cursors are preserved in [the pre-merge status](https://github.com/MattiaRubino/dante/blob/ca9d369def5962fa3d4044027f6e622388b3d944/docs/PROJECT-STATUS.md).
+Source integration does not deploy services or advance an existing database.
 
-**Historical candidate, October 2026.** `20261013_145` / `238|5|228|103|486|421|596|0|0|0` (structural object counts expected unchanged after replacing two indexes; **new-head proof pending**). The user-run full parallel gate on `cdad6bb2` reported 27/27 groups, 19 PASS / 8 FAIL, with non-PostgreSQL and generated drift PASS, PostgreSQL migration drift/relative-anchor failures plus Docker cluster failures, and browser/quality failures. `_145` is unverified on real PostgreSQL. Related candidate records are in `workstreams/timeline-temporal-operational-map.md` and `workstreams/timeline-temporal-operational-validation.md`; Domain/Logical/Physical current overlays are in `domain/decisions/activity-session-live-timeline-v1.md`, `logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md` and `physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
+## 3. Integrated vertical boundary
 
-**Historical candidate snapshot (2026-09-23; do not treat its NEXT or catalog as current):**
-
-```text
-Branch                                       feature/timeline-temporal-operational
-PostgreSQL                                   18.6
-Alembic                                      20260923_57
-Topology                                     145|5|88|92|285|223|408|0|0|0
-
-B00 Real Data Spine                          ✅ CLOSED / PROVEN
-B01 Activity Core                            ✅ CLOSED / PROVEN
-B02 Schedule Core                            ✅ CLOSED / PROVEN
-B03 Event Core                               ✅ CLOSED / PROVEN
-B04 Constraints + Movement Policy            ✅ CLOSED / PROVEN
-B05 Product Organization                     ✅ CLOSED / PROVEN
-B06 Routine / Recurrence / Occurrence        ✅ CLOSED / PROVEN
-
-B08 Session Runtime                          ← NEXT
-B09 Responsibility / Participation           ⬜
-B10 Actual / Outcome / Confirmation          ⬜
-B11 Advanced Recurrence / Reminder           ⬜
-B12 Replanning / Conflict / Solver           ⬜
-B07 UI/UX Consolidation                      ⏸ DEFERRED
-B15 Whole Vertical Closure                   ⬜
-```
-
-Former B13 provider/offline/multi-device and B14 broad analytics are outside the active `+`/Timeline vertical and remain future backlog work.
-
-## 3. Active vertical boundary
-
-Current candidate work is deliberately bounded to:
+The Timeline scope covers:
 
 ```text
 Home `+`
@@ -89,7 +57,7 @@ Home `+`
 → Responsibility/Participation roles
 → advanced recurrence/reminders
 → replanning/conflict/solver proposals
-→ final deferred UI/UX consolidation
+→ Timeline and Day interaction surfaces
 ```
 
 Not current vertical scope:
@@ -146,7 +114,7 @@ remote backup provider                       NOT ACTIVATED
 production/cloud recovery                    NOT CLAIMED
 ```
 
-Candidate Timeline migrations are forward-only descendants of the protected-main baseline; no accepted migration history is rewritten.
+Integrated Timeline migrations are forward-only descendants of the protected-main baseline; no accepted migration history is rewritten.
 
 ## 7. Documentation lifecycle
 
@@ -155,16 +123,17 @@ Durable current references include:
 - `README.md`
 - `ROADMAP.md`
 - `database/README.md`
-- active Timeline workstream authority listed above
+- Timeline contracts and evidence listed above
 - executable source, migrations, tests and tooling
 
 Dated closure/evidence and archived records preserve phase-time truth. They must not override current authority when their `NEXT` or status prose is older.
 
 ## 8. Next development boundary
 
-The active candidate's next gate is **B14 real-app acceptance** for independent internal Sessions, cascading control, the three Home views and staged/confirmed Objectives. B08 and B10 technical implementation were completed along the Timeline branch; the older instruction to start B08 from `_57` was a 2026-09-23 historical checkpoint.
-
-No migration, generic runtime framework, Actual semantics, collaboration system, provider sync or broad analytics is pre-authorized by that label.
+The Timeline branch is integrated. Start new work from verified protected
+main with a fresh bounded scope. The [deferred work](ROADMAP.md#deferred-work)
+remains separate from the prior merge. Full single-revision qualification
+and owner real-app acceptance remain unverified.
 
 ## 9. Permanent safety rules
 

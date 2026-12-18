@@ -1,9 +1,9 @@
 # DANTE — Home / Frontend Current Checkpoint
 
-**Status:** CURRENT FRONTEND CHECKPOINT — TEMPORAL CANDIDATE RECONCILED  
+**Status:** CURRENT FRONTEND CHECKPOINT — TEMPORAL INTEGRATED
 **Navigation reconciled:** 2026-12-18\
 **Protected-main baseline at temporal selection:** Alembic `20260906_18`  
-**Active candidate:** `feature/timeline-temporal-operational` — see the [database reference](../../database/README.md) for current Alembic and catalog evidence
+**Integrated via PR #92** — see the [database reference](../../database/README.md) for current Alembic and catalog evidence
 
 This is the current navigation checkpoint for Home/AppShell/Timeline/Temporal frontend work. Current code/tests and the active Timeline workstream outrank historical frontend-only C1/T1 labels.
 
@@ -23,13 +23,13 @@ Temporal Constraints + Movement Policy          ✅ B04 CLOSED / PROVEN
 Life Area / Tags                                ✅ B05 CLOSED / PROVEN
 Routine / Recurrence / Occurrence               ✅ B06 CLOSED / PROVEN
 
-Session Runtime / recording / review             materialized candidate
-Responsibility / Participation                   materialized candidate boundaries
-Actual / Outcome / Confirmation                  materialized candidate boundaries
+Session Runtime / recording / review             integrated
+Responsibility / Participation                   integrated boundaries
+Actual / Outcome / Confirmation                  integrated boundaries
 Advanced recurrence / reminders / replanning     implemented bounded capabilities; deferred scope separate
 B15.0 baseline                                   closed with sampling limits
 B15.1–B15.5                                        bounded local scope closed
-B15.6                                              documentation and cleanup, integration pending
+B15.6                                              integrated through PR #92
 ```
 
 The old frontend-only labels:
@@ -104,4 +104,4 @@ World Focus remains a separate subsystem. Its historical/current contracts are n
 
 ## 8. Next product gate
 
-The current scope is **B15.6 documentation and cleanup**. Follow the [live plan](../../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan) and [validation evidence](../../workstreams/timeline-temporal-operational-validation.md), not the September `_57` frontier. The Web PASS on `9ce740743` is focused evidence only. Do not start provider integration, native app, collaboration, broad analytics or speculative schema changes.
+B15.6 was integrated through PR #92. Follow the [live plan](../../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan) and [validation evidence](../../workstreams/timeline-temporal-operational-validation.md), not the September `_57` frontier. The Web PASS on `9ce740743` is focused evidence only. Do not start provider integration, native app, collaboration, broad analytics or speculative schema changes.

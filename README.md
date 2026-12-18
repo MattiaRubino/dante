@@ -15,7 +15,7 @@ A passing structural test registry is not a substitute for checking real behavio
 
 ## Current repository state
 
-Protected `main` remains the single integrated authority. The active unmerged candidate is `feature/timeline-temporal-operational`; its branch-local truth is explicitly separate from protected-main truth until integration.
+Protected `main` remains the single integrated authority. The Timeline vertical was integrated through [PR #92](https://github.com/MattiaRubino/dante/pull/92). See [project status](docs/PROJECT-STATUS.md) for the verification boundary.
 
 ```text
 PRODUCT / DOMAIN / LOGICAL / PHYSICAL      CLOSED / CURRENT
@@ -32,12 +32,12 @@ PROTECTED MAIN AT TEMPORAL SELECTION
   Alembic                                 20260906_18
   DB topology                             89|5|18|77|173|91|272|0|0|0
 
-ACTIVE TIMELINE CANDIDATE
-  branch                                  feature/timeline-temporal-operational
+INTEGRATED TIMELINE
+  integration merge                       ff1376fc27daa9db6fde4a87f34be678da5d978c
   Alembic                                 20261216_199
   DB topology                             249|5|280|111|506|450|621
   B15.5                                   local scope complete
-  B15.6                                   documentation and cleanup, integration pending
+  B15.6                                   integrated via PR #92
 ```
 
 See the [Timeline guide](docs/frontend/home/timeline.md), [Temporal API catalog](docs/architecture/temporal-api.md)

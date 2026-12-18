@@ -39,7 +39,7 @@ Current frontier is:
 B00–B06 ✅ CLOSED / PROVEN
 B08–B14 See current execution plan and subsystem contracts
 B15.5 Local checks complete within stated limits
-B15.6 Documentation and cleanup, integration pending
+B15.6 Integrated through PR #92
 ```
 
 The former B13 provider/offline block and B14 broad analytics block are outside the active `+`/Timeline vertical.
