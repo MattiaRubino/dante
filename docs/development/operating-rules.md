@@ -194,7 +194,7 @@ Normal flow:
 bounded branch
 → reviewed/validated commits
 → PR
-→ required checks
+→ local evidence and manual comparison with live main
 → protected-main integration
 ```
 
@@ -202,11 +202,8 @@ Effective live ruleset `lifeos-main-safety` currently requires:
 
 ```text
 merge commit only
-branch current with main
 review threads resolved
-Backend CI Gate
-Dependency Review
-Frontend CI Gate
+no required status checks
 no bypass actors
 non-fast-forward protection
 deletion protection
@@ -288,13 +285,11 @@ workflow/job exists
 
 This applies equally to backend and frontend workflows.
 
-Current exact required contexts are remotely verified as:
-
-```text
-Backend CI Gate
-Dependency Review
-Frontend CI Gate
-```
+**2026-12-18.** The current ruleset has no required status checks.
+Backend CI, Frontend CI and Dependency Review are disabled. Keep verification
+local and check base ancestry manually on every PR. Follow the
+[local verification policy](branching-and-environments.md#local-verification-policy).
+The promotion procedure above applies only to a separately approved future change.
 
 ## 11. Documentation is implementation
 

@@ -1,7 +1,7 @@
 # Branching and Environments
 
 - **Status:** CURRENT
-- **Last reconciled:** 2026-09-05
+- **Last reconciled:** 2026-12-18 (integration policy)
 
 ## 1. Core rule
 
@@ -69,28 +69,40 @@ Current integration contract includes:
 ```text
 PR required
 merge method: merge commit only
-strict required-status-check policy
-branch current with main
+no required hosted checks
+branch current with main verified manually before merge
 review threads resolved
 deletion protection
 non-fast-forward protection
 bypass actors: none
 ```
 
-Current required checks documented by the repository:
+### Local verification policy
 
-```text
-Backend CI Gate
-Dependency Review
-Frontend CI Gate
-```
+On 2026-12-18 the owner chose local verification for this and future PRs.
+The live [ruleset](github-main-ruleset.json) retains PR and history protections.
+Backend CI, Frontend CI and Dependency Review are disabled in GitHub settings.
+Their YAML files remain available for inspection. Leave automatic workflows
+disabled. Do not start a hosted run or publish a substitute status.
+
+Follow the [testing standard](testing-standard.md). Include the tested
+revision, results, exclusions and outstanding risks in the PR. For dependency
+changes inspect the lockfile diff and run relevant local audits, including
+`pnpm audit` and `uv audit --locked` in the backend. Document any accepted
+risk. Local audits have different coverage from GitHub Dependency Review.
+
+GitHub no longer enforces strict freshness. Compare the PR head with the
+live default branch immediately before merging. Require the exact base
+to be an ancestor of the reviewed head. Stop if either ref moved, reconcile
+and revisit affected evidence. Supply the verified head SHA to the merge
+operation. Verify both parents and the resulting tree afterward.
 
 Before merge:
 
 - inspect exact changed paths;
 - inspect the live ruleset when integration behavior matters;
 - inspect real checks/statuses on the exact current PR/head;
-- require branch current with `main` when strict policy requires it;
+- verify the current `main` tip is an ancestor of the reviewed PR head;
 - verify no unexpected branch movement;
 - verify accepted-risk/waiver state is still valid;
 - resolve review threads;
@@ -192,7 +204,7 @@ Required-check names must match emitted contexts exactly. Never manufacture a st
 
 While one regular maintainer exists:
 
-- PR + automated gates remain real;
+- PR and local validation remain required;
 - required approvals remain 0 unless live policy changes;
 - review-thread resolution remains required;
 - do not create fake independent-review ceremony;

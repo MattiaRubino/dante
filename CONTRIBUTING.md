@@ -86,7 +86,10 @@ Before merge:
 4. verify no older decision overwrites a newer Accepted decision;
 5. verify tests/validation and workstream handoff;
 6. update global status only when the merge changes global state;
-7. verify the repository-required checks and review-thread rules that actually exist.
+7. follow the [local verification policy](docs/development/branching-and-environments.md#local-verification-policy),
+   record results and limitations, resolve review threads and check the live
+   base is an ancestor of the reviewed head immediately before merging.
+   Keep the three automatic checks disabled.
 
 A branch being technically mergeable is not sufficient if its documentation would make the project state less accurate.
 
