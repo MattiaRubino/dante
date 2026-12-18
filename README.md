@@ -34,7 +34,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 
 | Document | Responsibility | State |
 | --- | --- | --- |
-| [01-dante-baseline.md](01-dante-baseline.md) | Pinned current-main inventory, architecture authorities, implementation/evidence gaps and research dependencies | Initial inventory |
+| [01-dante-baseline.md](01-dante-baseline.md) | Pinned current-main inventory, architecture authorities, implementation/evidence gaps and research dependencies | Targeted baseline reconciled |
 | `02-models.md` | Model families, capabilities, constraints, candidacy and benchmark evidence | Planned |
 | `03-agents-and-assistants.md` | Agent runtimes, tool orchestration, assistant patterns, proactivity | Planned |
 | `04-memory-and-knowledge.md` | Context, memory, knowledge retrieval, provenance, privacy and data lifecycle | Planned |
@@ -62,7 +62,7 @@ The README is the research index/checkpoint, not another copy of the technical a
 3. Synthesize concepts into a small number of architecture options — retain DANTE ownership and a provider-neutral interface; no new dependencies just because a project is popular.
 4. Design an experiment matrix and an economical execution sequence. Review candidates and costs with the owner before running anything or starting code work.
 
-**Current checkpoint (2026-12-18):** initial charter and pinned DANTE inventory. Research has not yet selected a model/framework or completed a full main audit. Next: read the detailed existing context/memory, execution/effect and World Focus authorities and inspect the actual Temporal owner-facing query seams. Then populate the external research documents, without prematurely deciding the target architecture.
+**Current checkpoint (2026-12-18):** targeted DANTE baseline reconciled at the pinned main revision: accepted architecture, materialized vs designed Intelligence contracts, memory/retrieval governance, actual Timeline owner-facing reads/authentication, World Focus fixture adapters, existing evaluation investment and September technology review. No runtime tests or private-data eligibility claim. Next: the model landscape (02), then agent/assistant patterns, memory and other comparative research. No model/framework has been selected.
 
 ## 6. Source of authority
 
