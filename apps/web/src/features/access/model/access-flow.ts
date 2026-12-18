@@ -293,7 +293,7 @@ export function accessFlowReducer(
         condition: { kind: 'verification-invalid-or-expired' },
       };
     case 'SERVER_EMAIL_VERIFIED':
-      return withServerScreen({ id: 'SETUP_NAME', preferredName: '' });
+      return withServerScreen({ id: 'AUTHENTICATED_RETURN' });
     case 'SERVER_RECOVERY_SENT':
       return withServerScreen({ id: 'RECOVERY_SENT', email: event.email });
     case 'SERVER_RECOVERY_PROOF_VALID':

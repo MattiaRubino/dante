@@ -1,5 +1,16 @@
 # DANTE Roadmap
 
+## Phase 1 — Personal access, profile and settings
+
+**Branch preparation, 2026-12-18.** The owner selected a PC-hosted first
+phase after Timeline integration. The [implementation map and plan](workstreams/phase-1-access-settings.md)
+cover a private domain rehearsal, authentication, user profile, settings
+and recovery. One persistent PC-hosted DEV/UAT serves development and
+owner trials on desktop and mobile. Automated tests retain disposable data.
+The 1.3 review covers the single-PC rehearsal. A second real identity
+remains untested at the Access boundary.
+External hosting, AI and Worlds remain separate.
+
 ## Current sequence — Timeline consolidation and closure
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on

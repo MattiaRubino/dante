@@ -568,6 +568,133 @@
   }
 }
 
+@media (min-width: 561px) {
+  .access-panel.access-signin-panel {
+    max-width: 446px;
+    min-height: 0;
+    padding: 30px 42px 32px;
+  }
+}
+
+.access-signin-panel .access-panel-inner {
+  max-width: 360px;
+  margin-inline: auto;
+  flex: none;
+}
+
+.access-signin-brand {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.access-signin-panel h1 {
+  margin: 19px 0 24px;
+  text-align: center;
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -0.7px;
+}
+
+.access-signin-panel
+  :is(.access-provider-stack, .access-field-stack, .access-field) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.access-signin-panel .access-google-button-host {
+  min-height: 40px;
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.access-signin-panel .access-divider {
+  margin: 19px 0;
+}
+
+.access-signin-panel .access-divider p {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: lowercase;
+}
+
+.access-signin-panel .access-field-stack {
+  gap: 17px;
+}
+
+.access-signin-panel .access-field {
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.access-signin-panel .access-field-heading {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.access-signin-panel .access-field-heading .access-inline-action {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.access-signin-panel .access-field input {
+  min-width: 0;
+  height: 46px;
+  border-radius: 13px;
+}
+
+.access-signin-panel :is(.access-primary-button, .access-provider-button) {
+  height: 46px;
+  border-radius: 999px;
+}
+
+.access-signin-panel .access-primary-button {
+  margin-top: 20px;
+}
+
+.access-signin-panel .access-new-account {
+  margin-top: 24px;
+  font-size: 14px;
+}
+
+.access-signin-panel .access-create-account {
+  color: var(--dante-semantic-color-brand-ink);
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .access-signin-panel .access-field input {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 900px) {
+  .access-signin-panel {
+    justify-self: center;
+    width: 100%;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 820px) {
+  .access-panel.access-signin-panel {
+    padding-block: 18px;
+  }
+
+  .access-signin-panel h1 {
+    margin: 12px 0 16px;
+  }
+
+  .access-signin-panel .access-divider {
+    margin-block: 12px;
+  }
+
+  .access-signin-panel .access-new-account {
+    margin-top: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .access-provider-button,
   .access-primary-button,

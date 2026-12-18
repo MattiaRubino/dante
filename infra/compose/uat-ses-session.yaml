@@ -1,0 +1,21 @@
+# Transitional WSL session. No access to the developer profile or refresh cache.
+services:
+  api:
+    environment:
+      UAT_SES_ENABLED: "1"
+      AWS_CONFIG_FILE: /run/secrets/ses-config
+      AWS_EC2_METADATA_DISABLED: "true"
+    networks: [ses-egress]
+    secrets: [ses-config, ses-payload, ses-sender]
+    volumes:
+      - type: bind
+        source: /run/user/${DANTE_UAT_UID}/dante-uat-mail
+        target: /run/uat-mail
+        read_only: true
+        bind: {create_host_path: false}
+networks:
+  ses-egress: {}
+secrets:
+  ses-config: {file: "${HOME}/.config/dante/secrets/uat/ses/session-config"}
+  ses-payload: {file: "${HOME}/.config/dante/secrets/uat/ses/payload"}
+  ses-sender: {file: "${HOME}/.config/dante/secrets/uat/ses/sender"}

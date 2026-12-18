@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -26,7 +27,7 @@ afterEach(() => {
   cleanup();
 });
 
-async function renderTopbar(initialPath = '/home') {
+async function renderTopbar(initialPath = '/home', authenticated = false) {
   const rootRoute = createRootRoute({
     component: () => (
       <>
@@ -70,7 +71,34 @@ async function renderTopbar(initialPath = '/home') {
   });
 
   await router.load();
-  render(<RouterProvider router={router} />);
+  const client = new QueryClient({
+    defaultOptions: { queries: { enabled: false } },
+  });
+  if (authenticated) {
+    client.setQueryData(['auth', 'session'], {
+      authenticated: true,
+      account_ref: 'personal',
+      auth_session_ref: 'session',
+    });
+    client.setQueryData(['auth', 'account-settings', 'personal', 'session'], {
+      account_ref: 'personal',
+      display_name: 'Ada',
+      email: 'ada@example.com',
+      picture_url: 'https://lh3.googleusercontent.com/avatar',
+      preferences: {
+        ui_locale: 'it',
+        fixed_zone_id: null,
+        hour_cycle: 'h23',
+        date_style: 'long',
+        revision: 0,
+      },
+    });
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return router;
 }
 
@@ -178,6 +206,24 @@ describe('GlobalTopbar', () => {
         .getByRole('menuitem', { name: /Esci/ })
         .getAttribute('aria-disabled'),
     ).toBe('true');
+  });
+
+  it('shows the signed-in identity in the avatar and menu even before manual editing', async () => {
+    await renderTopbar('/home', true);
+    const trigger = screen.getByRole('button', { name: 'Account' });
+    expect(trigger.querySelector('img')?.src).toBe(
+      'https://lh3.googleusercontent.com/avatar',
+    );
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: 'Menu account' });
+    expect(menu.textContent).toContain('Ada');
+    expect(menu.textContent).toContain('ada@example.com');
+    const picture = menu.querySelector('img');
+    if (!picture) throw new Error('Missing account photo');
+    expect(picture.getAttribute('referrerpolicy')).toBe('no-referrer');
+    fireEvent.error(picture);
+    expect(menu.querySelector('img')).toBeNull();
+    expect(menu.textContent).toContain('Ada');
   });
 
   it('closes a menu with Escape and restores focus to its trigger', async () => {

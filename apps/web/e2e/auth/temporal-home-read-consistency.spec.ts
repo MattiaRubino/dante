@@ -201,7 +201,8 @@ test('Logout in another tab clears mounted Home and its open Inspector', async (
         r.url().endsWith('/api/v1/auth/session') &&
         r.request().method() === 'DELETE',
     );
-    await access.getByRole('button', { name: 'Esci', exact: true }).click();
+    await access.locator('.app-topbar-account').click();
+    await access.getByRole('menuitem', { name: 'Esci' }).click();
     expect((await logout).status()).toBe(204);
     const denied = await page.request.get(
       '/api/v1/temporal/activities/' + item.sourceRef + '/edit-snapshot',

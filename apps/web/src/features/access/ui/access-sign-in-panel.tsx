@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import danteSymbolUrl from '../../../../../../assets/brand/logo/master/dante-symbol-master-v0.svg?url';
+import danteWordmarkUrl from '../../../../../../assets/brand/wordmark/master/dante-wordmark-master-v0.svg?url';
 import {
   appleAuthenticationEnabledFromBuild,
   googleAuthenticationEnabledFromBuild,
@@ -119,23 +121,25 @@ export function AccessSignInPanel({
   }
 
   return (
-    <section className="access-panel" aria-labelledby="access-signin-title">
+    <section
+      className="access-panel access-signin-panel"
+      aria-labelledby="access-signin-title"
+    >
       <form className="access-panel-inner" onSubmit={handleSubmit} noValidate>
-        <p className="access-kicker">
-          {t(($) => $.common.access.kicker.access)}
-        </p>
+        <div className="access-signin-brand" aria-hidden="true">
+          <img src={danteSymbolUrl} width={54} height={54} alt="" />
+          <img src={danteWordmarkUrl} width={126} alt="" />
+        </div>
 
         <h1 id="access-signin-title">
           {t(($) => $.common.access.signin.title)}
         </h1>
-        <p className="access-signin-copy">
-          {t(($) => $.common.access.signin.body)}
-        </p>
 
         {providerEnabled ? (
           <>
             <div className="access-provider-stack">
               <GoogleIdentityButton
+                pill
                 label={t(($) => $.common.access.provider.google)}
                 clientId={google.clientId}
                 nonce={google.nonce}

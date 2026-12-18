@@ -134,9 +134,8 @@ export async function signedInPage(
     );
     await page.getByRole('button', { name: 'Accedi', exact: true }).click();
     expect((await authentication).status()).toBe(200);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Accesso confermato' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/home(?:\?|$)/);
+    await expect(page.locator('.home-shell')).toBeVisible();
     return { page, close: () => context.close() };
   } catch (error) {
     await context.close();

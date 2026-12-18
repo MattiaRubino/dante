@@ -67,6 +67,23 @@ function renderPanel({
 }
 
 describe('AccessSignInPanel', () => {
+  it('presents the branded heading and both sign-in methods in reading order', () => {
+    renderPanel({ apple: false });
+    const panel = screen.getByRole('region', { name: 'Accedi a DANTE' });
+    expect(
+      panel.querySelectorAll('.access-signin-brand img[alt=""]'),
+    ).toHaveLength(2);
+    expect(
+      panel.querySelector('.access-kicker, .access-signin-copy'),
+    ).toBeNull();
+    const controls = panel.querySelectorAll('button, input');
+    expect(controls[0]).toBe(
+      screen.getByRole('button', { name: 'Continua con Google' }),
+    );
+    expect(controls[1]).toBe(screen.getByLabelText('Email'));
+    expect(screen.getByLabelText('Password')).toBeTruthy();
+  });
+
   it('keeps providers primary and reveals passkey only through the alternate-method disclosure', () => {
     const handlers = renderPanel();
 

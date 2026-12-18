@@ -17,6 +17,7 @@ type ProviderButtonProps = Readonly<{
 }>;
 
 export type GoogleIdentityButtonProps = Readonly<{
+  pill?: boolean;
   label: string;
   clientId: string | null;
   nonce: string | null;
@@ -72,6 +73,7 @@ function AppleMark() {
 }
 
 export function GoogleIdentityButton({
+  pill = false,
   label,
   clientId,
   nonce,
@@ -92,23 +94,25 @@ export function GoogleIdentityButton({
     ) {
       return;
     }
-    let active = true;
+    const controller = new AbortController();
     void renderGoogleIdentityButton({
+      signal: controller.signal,
+      pill,
       container,
       clientId,
       nonce,
       onCredential: (credential) => {
-        if (active) {
+        if (!controller.signal.aborted) {
           onCredential(credential);
         }
       },
       onError: (error) => {
-        if (active) {
+        if (!controller.signal.aborted) {
           onError(error);
         }
       },
     }).catch((error: unknown) => {
-      if (!active) {
+      if (controller.signal.aborted) {
         return;
       }
       onError(
@@ -120,10 +124,10 @@ export function GoogleIdentityButton({
       );
     });
     return () => {
-      active = false;
+      controller.abort();
       container.replaceChildren();
     };
-  }, [clientId, configured, nonce, onCredential, onError]);
+  }, [clientId, configured, nonce, onCredential, onError, pill]);
 
   if (!configured) {
     return null;
@@ -156,6 +160,7 @@ export function GoogleIdentityButton({
   return (
     <div
       className="access-google-button-shell"
+      inert={disabled}
       data-disabled={disabled ? 'true' : 'false'}
       aria-label={label}
       aria-disabled={disabled}

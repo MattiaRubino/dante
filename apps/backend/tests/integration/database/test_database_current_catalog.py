@@ -19,8 +19,8 @@ from dante.platform.database.metadata import Base
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261216_199"
-_CURRENT_TOPOLOGY = (249, 5, 280, 111, 506, 450, 621, 0, 0, 0)
+_CURRENT_REVISION = "20261218_202"
+_CURRENT_TOPOLOGY = (250, 5, 280, 111, 507, 451, 629, 0, 0, 0)
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DICTIONARY_ROOT = _REPO_ROOT / "docs" / "database" / "dictionary"
 
@@ -260,20 +260,20 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         "SESSION-RECORDING-EDITOR",
     ]
     assert current["standalone_entries"] == {
-        "tables": 249,
+        "tables": 250,
         "views": 5,
         "routines": 280,
-        "total": 534,
+        "total": 535,
     }
     assert current["embedded_objects"] == {
         "triggers": 111,
-        "physical_indexes": 506,
+        "physical_indexes": 507,
     }
     assert current["constraints"] == {
-        "foreign_keys": 450,
-        "check_constraints": 621,
+        "foreign_keys": 451,
+        "check_constraints": 629,
     }
-    assert len(MAPPED_TABLES) == len(Base.registry.mappers) == len(Base.metadata.tables) == 249
+    assert len(MAPPED_TABLES) == len(Base.registry.mappers) == len(Base.metadata.tables) == 250
     assert all(len(mapper.relationships) == 0 for mapper in Base.registry.mappers)
     assert set(VIEW_METADATA.tables) == {f"dante.{name}" for name in views}
     assert {table.name for table in MAPPED_TABLES} == set(tables)

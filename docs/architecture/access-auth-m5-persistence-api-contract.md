@@ -126,6 +126,14 @@ this contract
 
 Any mismatch is a defect.
 
+## Phase 1.6 candidate overlay
+
+[Account preferences and the authenticated summary](../database/access-auth.md#candidate-account-preferences)
+extend the Web account surface. Detailed profile editing uses the existing
+versioned operation. Account and Security reuse the method inventory and
+lifecycle operations below. A display preference or profile edit grants no
+authentication authority and cannot establish or remove credentials.
+
 ## 0.1 M5-B runtime reconciliation
 
 M5-B materialized the shared provider/crypto/WebAuthn policy infrastructure without changing persistence, Alembic or Dictionary truth.
@@ -942,6 +950,14 @@ SELECT, INSERT, DELETE
 ```
 
 Remote picture URL is not an unrestricted SSRF fetch primitive.
+
+### First Home profile candidate
+
+When the account profile is available, both verified Google account creation
+paths write eligible fields directly to the private profile in the creating
+transaction. The staging lifecycle above still applies to prior pending hints
+and other providers. Returning sign-in and linking never overwrite profile data.
+See [profile persistence and edit semantics](../database/access-auth.md#candidate-first-home-profile).
 
 ---
 
@@ -1847,3 +1863,19 @@ GROUP 4 / M5-J + M5-K+                        PLANNED
 ```
 
 M5 as a whole remains ACTIVE. Accepted M5-A persistence, M5-B runtime infrastructure, M5-C Google backend, M5-D Apple backend and Group-1 authenticator/password lifecycle do not imply passkey ceremonies, public API/Web materialization, browser/provider UAT or whole-M5 completion.
+
+## Candidate extension for account settings
+
+The [account access reference](../database/access-auth.md#candidate-account-preferences)
+defines the admitted settings, session list and revoke-others contracts.
+The authenticated principal selects the account and current session. No
+request parameter chooses the owner or the session to preserve. The Web UI
+asks for confirmation before revocation. The server requires CSRF, serializes
+on the existing security lock and rechecks session validity inside the lock.
+The list exposes timestamps and a current-session flag. No device fingerprint
+or location is collected. Sign-in provider management continues through the
+existing link, unlink and recent-authentication contracts.
+
+The [settings directory](../workstreams/phase-1-access-settings.md#account-settings)
+separates active features from display-only previews. A preview grants no
+authorization to external services or AI consumers.

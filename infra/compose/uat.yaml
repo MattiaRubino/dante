@@ -1,0 +1,85 @@
+name: dante-uat-tunnel
+
+x-api: &api
+  image: dante-uat-api:${UAT_IMAGE_TAG:-pc}
+  pull_policy: never
+  user: "${DANTE_UAT_UID:-1000}:${DANTE_UAT_GID:-1000}"
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  uat-db:
+    image: dante-postgres-local:18.6
+    pull_policy: never
+    networks: [storage]
+    volumes:
+      - uat-pg:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: dante_uat
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+    secrets: [admin]
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "dante_uat"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  provision:
+    <<: *api
+    profiles: [maintenance]
+    command: [migrate]
+    networks: [storage]
+    secrets: [admin, migrator, observer, runtime]
+
+  api:
+    <<: *api
+    command: [serve]
+    networks: [backend, storage]
+    environment:
+      UAT_REVISION: ${UAT_REVISION:-unset}
+      UAT_BUILD: ${UAT_BUILD:-unset}
+    secrets: [runtime, csrf, otp, pepper]
+    depends_on:
+      uat-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  gateway:
+    image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "${DANTE_UAT_UID:-1000}:${DANTE_UAT_GID:-1000}"
+    networks: [default, backend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/config, /data]
+    volumes:
+      - ../uat/Caddyfile:/etc/caddy/Caddyfile:ro
+      - type: bind
+        source: ${HOME}/.local/share/dante/uat/${UAT_WEB_DIR:-web}
+        target: /srv
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      api: {condition: service_healthy}
+
+networks:
+  backend: {internal: true}
+  storage: {internal: true}
+volumes:
+  uat-pg:
+    external: true
+    name: dante-uat-tunnel_uat-pg
+secrets:
+  admin: {file: "${HOME}/.config/dante/secrets/uat/app/admin"}
+  migrator: {file: "${HOME}/.config/dante/secrets/uat/app/migrator"}
+  observer: {file: "${HOME}/.config/dante/secrets/uat/app/observer"}
+  runtime: {file: "${HOME}/.config/dante/secrets/uat/app/runtime"}
+  csrf: {file: "${HOME}/.config/dante/secrets/uat/app/csrf"}
+  otp: {file: "${HOME}/.config/dante/secrets/uat/app/otp"}
+  pepper: {file: "${HOME}/.config/dante/secrets/uat/app/pepper"}

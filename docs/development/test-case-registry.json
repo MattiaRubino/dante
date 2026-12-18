@@ -548,8 +548,8 @@
       "suite": "auth-postgresql-integration",
       "contract_id": "P-AUTH",
       "candidate_behavior": "google account grant session py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise Google account creation, mailbox challenges, collisions and returning sign-in against PostgreSQL. Exercise the display policy with the runtime role. Check session ownership and remote logout.",
+      "invariant": "Third-party mailboxes require initial verification. Returning identities reuse the account without replacing optional profile data or issuing another enrollment challenge. Concurrent Home requests claim one prompt. Imported data survives dismissal, stale writes fail and later edits remain account-scoped. Competing edits of one revision have a single winner. A different principal cannot inherit preferences. Device mode clears the fixed zone. The inventory is owner-only. Repeated logout of other sessions preserves the caller and a revoked session cannot evict it.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2037,8 +2037,8 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
       "candidate_behavior": "auth methods http contract py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Check authenticated method, profile and settings API contracts.",
+      "invariant": "Session reads require authentication. Revoking other sessions also requires CSRF. Preference writes require a session, CSRF, a known locale, date and hour formats and a valid zone or device mode. The body cannot choose the account.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2897,8 +2897,8 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "access",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise browser access including signup verification.",
+      "invariant": "A verified new account enters Home with the optional profile dialog, skipping setup screens.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2907,8 +2907,8 @@
       "suite": "browser-fixture",
       "contract_id": "P-OTHER",
       "candidate_behavior": "app shell",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise shell navigation, search and keyboard access with fixtures.",
+      "invariant": "Search opens General over Home and a failed settings request leaves the dialog closable.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2917,8 +2917,8 @@
       "suite": "browser-real-stack",
       "contract_id": "P-AUTH",
       "candidate_behavior": "access auth",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Exercise real sign-in, signup, Home, account settings, logout and session lifecycle. Exercise the settings directory and export.",
+      "invariant": "The profile offer is claimed once. Later profile and preference edits persist across reload, including optional details. Dismissing a discard prompt retains the draft. Account and security use the authenticated session. Session activity and provider management open from the directory. A download contains profile and preferences only. Searching by reminder finds the notification preview.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3296,8 +3296,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "global topbar",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Check keyboard and account menu behavior in the shell. Check signed-in identity.",
+      "invariant": "Opening the menu without an active session keeps sign-out unavailable. A failed photo falls back to the icon while the account identity remains readable.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3376,8 +3376,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "access flow",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify the access state transitions including successful verification.",
+      "invariant": "Verified authentication returns directly to the authenticated flow without configuration steps.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -3422,12 +3422,22 @@
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
     {
+      "path": "apps/web/src/features/access/ui/first-profile-panel.test.tsx",
+      "suite": "web-unit-component",
+      "contract_id": "P-AUTH",
+      "candidate_behavior": "first Home profile editing",
+      "purpose": "Verify Google prefill and image fallback, optional fields, dismissal, validation and retry in the account-scoped Home dialog.",
+      "invariant": "Dismissal performs no save. A valid submission sends the editable fields and expected revision only, and failures retain the draft.",
+      "status": "QUALIFIED",
+      "audit_note": "Vitest with jsdom and mocked auth port. Persistence is covered by the Google account grant integration tests."
+    },
+    {
       "path": "apps/web/src/features/access/ui/access-sign-in-panel.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "access sign in panel",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Check the branded sign-in panel, provider order and local actions.",
+      "invariant": "A single named region presents Google before visible email and password fields when configured.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -5534,8 +5544,8 @@
       "suite": "web-unit-component",
       "contract_id": "P-AUTH",
       "candidate_behavior": "web auth provider",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify browser identity provider configuration, credential callbacks and the opt-in UAT report with redacted secrets and unknown claims.",
+      "invariant": "The centered Google pill uses the official button with a DANTE nonce and no auto-selection.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -6018,6 +6028,15 @@
       "invariant": "Verify failed capacity save preserves the Create content and allows a safe return.",
       "status": "QUALIFIED",
       "audit_note": "Reviewed the real source assertions, fixture boundary and refusal paths for this newly inventoried tracked test; complete same-SHA runtime acceptance remains pending."
+    },
+    {
+      "path": "apps/backend/tests/test_uat_tunnel_config.py",
+      "suite": "backend-unit",
+      "contract_id": "P-PLATFORM",
+      "candidate_behavior": "WSL credential storage, private DEV/UAT topology and PostgreSQL volume and manual backup safeguards",
+      "purpose": "Check token storage, Linux modes, DB isolation, manual archives, topology drift, release-bound Google client and API egress, opt-in SES service identity and payload isolation, and per-key sign-in burst limits.",
+      "invariant": "Invalid credentials fail closed. The tunnel cannot directly reach PostgreSQL and the API has no administrative key or published port. Missing volumes stop startup and update. A different cluster or failed dump or validation cannot publish a backup.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/unit/temporal/test_staged_session_deletions.py",

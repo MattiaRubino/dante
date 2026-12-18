@@ -46,7 +46,11 @@ type GoogleSecurityFlow = Readonly<{
   preparation: GoogleAuthenticationPreparation;
 }>;
 
-export function AccessSecurityPage() {
+export function AccessSecurityPage({
+  embedded = false,
+  providersOnly = false,
+}: { embedded?: boolean; providersOnly?: boolean } = {}) {
+  const Container = embedded ? 'div' : 'main';
   const { t } = useTranslation('common');
   const sessionQuery = useAuthSessionQuery();
   const sessionData = sessionQuery.data;
@@ -478,28 +482,28 @@ export function AccessSecurityPage() {
 
   if (sessionQuery.isPending || (authenticated && methodsQuery.isPending)) {
     return (
-      <main className="access-security-shell">
+      <Container className="access-security-shell">
         <p>{t(($) => $.common.access.security.loading)}</p>
-      </main>
+      </Container>
     );
   }
 
   if (!authenticated || session === null) {
     return (
-      <main className="access-security-shell">
+      <Container className="access-security-shell">
         <section className="access-security-card">
           <h1>{t(($) => $.common.access.security.signinRequired)}</h1>
           <Link className="access-primary-button access-security-link" to="/">
             {t(($) => $.common.access.action.signin)}
           </Link>
         </section>
-      </main>
+      </Container>
     );
   }
 
   if (methodsQuery.isError) {
     return (
-      <main className="access-security-shell">
+      <Container className="access-security-shell">
         <section className="access-security-card">
           <h1>{t(($) => $.common.access.security.title)}</h1>
           <p>{t(($) => $.common.access.security.body)}</p>
@@ -514,24 +518,26 @@ export function AccessSecurityPage() {
             {t(($) => $.common.access.action.tryAgain)}
           </button>
         </section>
-      </main>
+      </Container>
     );
   }
 
   return (
-    <main className="access-security-shell">
-      <header className="access-security-header">
-        <div>
-          <p className="access-kicker">
-            {t(($) => $.common.access.kicker.access)}
-          </p>
-          <h1>{t(($) => $.common.access.security.title)}</h1>
-          <p>{t(($) => $.common.access.security.body)}</p>
-        </div>
-        <Link className="access-secondary-button access-security-link" to="/">
-          {t(($) => $.common.access.security.backAccess)}
-        </Link>
-      </header>
+    <Container className="access-security-shell">
+      {!embedded && (
+        <header className="access-security-header">
+          <div>
+            <p className="access-kicker">
+              {t(($) => $.common.access.kicker.access)}
+            </p>
+            <h1>{t(($) => $.common.access.security.title)}</h1>
+            <p>{t(($) => $.common.access.security.body)}</p>
+          </div>
+          <Link className="access-secondary-button access-security-link" to="/">
+            {t(($) => $.common.access.security.backAccess)}
+          </Link>
+        </header>
+      )}
 
       {lastError ? (
         <div className="access-security-feedback is-error" role="alert">
@@ -626,42 +632,44 @@ export function AccessSecurityPage() {
         )}
       </section>
 
-      <section className="access-security-card">
-        <h2>{t(($) => $.common.access.security.passwordTitle)}</h2>
-        {passwordEstablished ? (
-          <button
-            className="access-danger-button"
-            type="button"
-            disabled={removePasswordMutation.isPending}
-            onClick={removePassword}
-          >
-            {t(($) => $.common.access.security.removePassword)}
-          </button>
-        ) : (
-          <form
-            className="access-security-inline-form"
-            onSubmit={submitPassword}
-          >
-            <input
-              type="password"
-              autoComplete="new-password"
-              aria-label={t(($) => $.common.access.security.newPassword)}
-              value={newPassword}
-              placeholder={t(($) => $.common.access.security.newPassword)}
-              onChange={(event) => setNewPassword(event.target.value)}
-            />
+      {!providersOnly && (
+        <section className="access-security-card">
+          <h2>{t(($) => $.common.access.security.passwordTitle)}</h2>
+          {passwordEstablished ? (
             <button
-              className="access-primary-button"
-              type="submit"
-              disabled={establishPasswordMutation.isPending}
+              className="access-danger-button"
+              type="button"
+              disabled={removePasswordMutation.isPending}
+              onClick={removePassword}
             >
-              {t(($) => $.common.access.security.addPassword)}
+              {t(($) => $.common.access.security.removePassword)}
             </button>
-          </form>
-        )}
-      </section>
+          ) : (
+            <form
+              className="access-security-inline-form"
+              onSubmit={submitPassword}
+            >
+              <input
+                type="password"
+                autoComplete="new-password"
+                aria-label={t(($) => $.common.access.security.newPassword)}
+                value={newPassword}
+                placeholder={t(($) => $.common.access.security.newPassword)}
+                onChange={(event) => setNewPassword(event.target.value)}
+              />
+              <button
+                className="access-primary-button"
+                type="submit"
+                disabled={establishPasswordMutation.isPending}
+              >
+                {t(($) => $.common.access.security.addPassword)}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
 
-      {showProviderManagement ? (
+      {showProviderManagement && (!embedded || providersOnly) ? (
         <section className="access-security-card">
           <div className="access-security-section-heading">
             <div>
@@ -730,7 +738,7 @@ export function AccessSecurityPage() {
         </section>
       ) : null}
 
-      {showPasskeyManagement ? (
+      {showPasskeyManagement && !providersOnly ? (
         <section className="access-security-card">
           <div className="access-security-section-heading">
             <div>
@@ -829,6 +837,6 @@ export function AccessSecurityPage() {
           </div>
         </section>
       ) : null}
-    </main>
+    </Container>
   );
 }

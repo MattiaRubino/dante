@@ -129,6 +129,17 @@ Schedule/Event/Routine named-zone semantics
 
 A future object carrying `America/New_York` remains semantically New York even when the user's effective display/default zone is `Europe/Rome`.
 
+### Phase 1.6 candidate extension
+
+The [account preference operation](../database/access-auth.md#candidate-account-preferences)
+changes the existing timezone policy together with typed locale and format
+columns. The context resolver remains the backend source of the effective zone.
+The Home strip consumes the account defaults. A device with an older time zone
+database falls back to local display without rewriting the account. The settings
+summary does not create identity bindings. First write reuses the bounded
+bootstrap under the same transaction. The historical PV-02 non-goals and
+acceptance below describe the foundation only.
+
 ## 7. Application consumption
 
 Backend product operations should depend on the typed request-scoped `DanteContext`, which carries:

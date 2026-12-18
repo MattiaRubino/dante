@@ -1,0 +1,62 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	log default {
+		# Proxy failures can include the request headers and URL.
+		exclude http.log.error
+	}
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+:8080 {
+	# cloudflared must verify the Access JWT and audience on the route.
+	# Presence here is a secondary check, not signature validation.
+	@wrongHost not host uat.dantearc.com
+	@missing not header Cf-Access-Jwt-Assertion *
+	@private path /health /health/* /docs /docs/* /redoc /openapi.json /.vite/* /.env /.git/*
+	@api path /api/v1 /api/v1/*
+	@unknown path /api /api/*
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		Referrer-Policy strict-origin-when-cross-origin
+		Cache-Control "private, no-store"
+	}
+	handle_errors {
+		header Cache-Control "private, no-store"
+		respond "{err.status_code}" {err.status_code}
+	}
+	route {
+		respond @wrongHost 404
+		respond @missing 403
+		respond @private 404
+		reverse_proxy @api api:8000 {
+			header_up -Cf-Access-*
+			header_up -Cf-Connecting-IP
+			header_up -True-Client-IP
+			header_up Cookie "(?i)(^|;[[:space:]]*)CF_Authorization=[^;]*" ""
+			header_up Cookie "^;[[:space:]]*" ""
+			header_up -Forwarded
+			header_up X-Forwarded-Proto https
+			header_down Cache-Control "private, no-store"
+		}
+		respond @unknown 404
+		root * /srv
+		encode zstd gzip
+		handle /assets/* {
+			file_server
+		}
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

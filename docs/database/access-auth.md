@@ -173,3 +173,75 @@ post-merge Frontend CI Gate               PASS
 ```
 
 There is no remaining Access/Auth database integration procedure. No M6/M7 feature scope belongs in this closed workstream; future work starts from then-current protected `main`.
+
+## Candidate first Home profile
+
+Revision `20261218_200` introduced [account_profile](dictionary/tables/account_profile.json).
+Revision `20261218_201` retains existing offers and names. The row now represents
+private account data. A null `offered_at` means the first Home prompt has not yet
+been claimed. A null `saved_at` means there is no explicit save. The profile does
+not create or authorize access to a domain Person.
+
+Both paths for verified new Google accounts insert the usable given and family
+names and a bounded HTTPS Google avatar reference in the account transaction.
+An external mailbox challenge must succeed first. Returning sign-in and linking
+never reimport those values. The client cannot assign an account or photo URL.
+Unconsumed legacy hints can still populate a new row on first Home if unexpired.
+Never reconstruct consumed or expired values from logs.
+
+The authenticated, CSRF-protected Home offer claims the prompt once with an
+atomic conditional upsert. Concurrent and later requests return no personal data.
+A lost response can consume the offer. Close and Escape discard the unsaved draft
+without affecting imported values. They are allowed even if the name is missing.
+
+The authenticated `GET /api/v1/auth/profile/current` reads the current representation
+without claiming the prompt. `POST /api/v1/auth/profile/save` replaces editable fields
+together under a row lock after session and CSRF validation. A valid given name,
+all editable keys (nullable except given name) and the current revision are required.
+Explicit null clears an optional field. Each save increments the revision. Read again
+after a successful 204. A missing row, save before presentation or a stale write
+returns a 409 problem as applicable. Invalid inputs return 422.
+
+Birth date is a civil date. Sex is optional self-declaration. Language descriptions
+are free text, independent from UI locale. Height (cm) and weight (kg) are optional
+positive decimals with up to two fractional digits. Their independent declaration
+timestamps change only with the values and clear with them. These are current
+self-reports only. This release adds no measurement history or AI input.
+
+## Candidate account preferences
+
+Forward revision `20261218_202` extends the existing application context.
+The [service](../../apps/backend/src/dante/auth/account_settings.py) binds the
+row to the authenticated principal. The payload cannot select an owner.
+The runtime role can update only `ui_locale`, `date_style`, `hour_cycle`,
+`preferences_revision`, `timezone_mode` and `fixed_zone_id` on this table.
+Existing bindings are unchanged. The migration requires forward correction.
+
+- `GET /api/v1/auth/settings` reads account reference, registration timestamp from account creation, earliest verified
+  address, display name, eligible photo and preferences. It neither claims
+  the first profile offer nor creates a Person. Detailed fields stay behind
+  the current-profile read.
+- `GET /api/v1/auth/sessions` returns the caller's active sessions from
+  existing session rows, current first then most recent activity. Expired,
+  idle and revoked sessions are excluded. The response includes only
+  `current`, `authenticated_at`, `last_activity_at` and effective `expires_at`
+  (earlier of absolute expiry and idle deadline).
+- `POST /api/v1/auth/sessions/revoke-others` requires CSRF and a session.
+  Within the account security lock, recheck and lock the caller's active
+  session. Stamp other active sessions for this account as revoked with
+  reason `logout`. Success is 204 including zero changes. A previously
+  revoked caller cannot invalidate the remaining session.
+- The web download combines the existing authenticated profile read and
+  display preferences after checking the account reference. The two reads
+  are independent snapshots. No new storage or export job is created.
+- `POST /api/v1/auth/preferences` requires session, CSRF and all five fields.
+  Send `revision` from the last read, `ui_locale` (it, en or null for access
+  language), `date_style` (long, dmy, mdy, iso), `hour_cycle` (h23, h12)
+  and `fixed_zone_id` (named IANA zone or null to follow device).
+  Invalid input returns 422. A stale revision yields 409
+  `auth.preferences_conflict`. Success returns 204. Re-read for the new version.
+- Absent preferences read as revision zero, access language, long date and
+  24-hour time. An existing timezone policy survives migration. The first
+  write uses the existing context creation function if needed. A single
+  conditional update advances the revision within the transaction. Profile
+  and preference revisions are independent. There is no general context write.

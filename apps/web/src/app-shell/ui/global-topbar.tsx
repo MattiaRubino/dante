@@ -5,6 +5,14 @@ import { useTranslation } from 'react-i18next';
 import danteSymbolUrl from '../../../../../assets/brand/logo/master/dante-symbol-master-v0.svg?url';
 import danteWordmarkRaw from '../../../../../assets/brand/wordmark/master/dante-wordmark-master-v0.svg?raw';
 import { PRIMARY_DESTINATIONS } from '../model/navigation';
+import {
+  AccountSettingsDialog,
+  AccountPhoto,
+  useAccountSettings,
+  useAuthSessionQuery,
+  type SettingsSection,
+} from '../../features/access';
+import { resolvePreferredLocale } from '../../platform/locale-preference';
 import { AccountMenuContent } from './account-menu';
 import { CreateMenuContent } from './create-menu';
 import { HomeIcon, SearchIcon, TodayIcon, UserIcon, WorldsIcon } from './icons';
@@ -34,7 +42,16 @@ function isEditableShortcutTarget(target: EventTarget | null) {
 }
 
 export function GlobalTopbar() {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
+  const { data: session } = useAuthSessionQuery();
+  const settings = useAccountSettings();
+  const language = settings.data?.preferences.ui_locale;
+  const [panel, setPanel] = useState<SettingsSection | null>(null);
+  useEffect(() => {
+    if (language !== undefined)
+      void i18n.changeLanguage(language ?? resolvePreferredLocale());
+  }, [language, i18n]);
+
   const [searchOpen, setSearchOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
@@ -44,7 +61,7 @@ export function GlobalTopbar() {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (event.repeat) {
+      if (document.querySelector('dialog[open]') || event.repeat) {
         return;
       }
 
@@ -234,7 +251,10 @@ export function GlobalTopbar() {
             onClick={() => toggleMenu('account')}
           >
             <span className="app-topbar-avatar" aria-hidden="true">
-              <UserIcon />
+              <AccountPhoto
+                src={settings.data?.picture_url}
+                fallback={<UserIcon />}
+              />
             </span>
           </button>
           <MenuPopover
@@ -245,10 +265,26 @@ export function GlobalTopbar() {
             triggerRef={accountTriggerRef}
             className="app-account-menu"
           >
-            <AccountMenuContent onSelect={() => setOpenMenu(null)} />
+            <AccountMenuContent
+              onSelect={(to) => {
+                setOpenMenu(null);
+                setPanel(to);
+              }}
+            />
           </MenuPopover>
         </div>
       </div>
+      {session?.authenticated && panel && (
+        <AccountSettingsDialog
+          key={session.account_ref}
+          session={session}
+          initial={panel}
+          onClose={() => {
+            setPanel(null);
+            requestAnimationFrame(() => accountTriggerRef.current?.focus());
+          }}
+        />
+      )}
     </header>
   );
 }

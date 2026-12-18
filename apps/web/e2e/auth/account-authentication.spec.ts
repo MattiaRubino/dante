@@ -58,9 +58,8 @@ async function signIn(page: Page, email: string): Promise<Response> {
   await page.getByRole('button', { name: 'Accedi', exact: true }).click();
   const response = await responsePromise;
   expect(response.status()).toBe(200);
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Accesso confermato' }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/home(?:\?|$)/);
+  await expect(page.locator('.home-shell')).toBeVisible();
   return response;
 }
 
@@ -219,14 +218,12 @@ test.describe('DANTE Access/Auth M5 full-stack security surface', () => {
     expect(await csrfToken(reauthentication)).not.toBe(initialCsrf);
 
     await page.getByRole('link', { name: 'Torna ad Accesso' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Accesso confermato' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/home(?:\?|$)/);
+    await expect(page.locator('.home-shell')).toBeVisible();
 
     await page.reload();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Accesso confermato' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/home(?:\?|$)/);
+    await expect(page.locator('.home-shell')).toBeVisible();
   });
 
   test('keeps provider sign-in public but requires session CSRF before provider linking', async ({

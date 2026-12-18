@@ -6,6 +6,7 @@ import asyncio
 from base64 import urlsafe_b64encode
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid7
@@ -14,6 +15,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import func, select
 
+from dante.auth.account_settings import AccountSettingsService, DisplayPreferences
 from dante.auth.contracts import (
     AdmittedSession,
     Principal,
@@ -32,6 +34,7 @@ from dante.auth.email_delivery import (
     EmailDeliveryPort,
     ProviderEnrollmentVerificationEmail,
 )
+from dante.auth.first_profile import FirstProfileService, ProfileUpdate
 from dante.auth.google import GoogleIdentityEvidence, GoogleTokenVerifier
 from dante.auth.lifecycle import KeyedRateLimiter
 from dante.auth.proofs import FlowProofPurpose, ProviderEnrollmentOtpCodec, flow_proof_verifier
@@ -45,6 +48,7 @@ from dante.platform.config.auth_provider import (
 )
 from dante.platform.database.mappings.auth import (
     AccountProfileBootstrapRow,
+    AccountProfileRow,
     AccountRow,
     AuthSessionRow,
     EmailIdentityRow,
@@ -375,7 +379,13 @@ async def test_authoritative_google_mailbox_creates_passwordless_account_and_reu
         assert await _count(runtime, EmailIdentityRow) == 1
         assert await _count(runtime, ExternalIdentityRow) == 1
         assert await _count(runtime, AuthSessionRow) == 1
-        assert await _count(runtime, AccountProfileBootstrapRow) == 1
+        assert await _count(runtime, AccountProfileBootstrapRow) == 0
+        profile = await FirstProfileService(runtime.session_factory).current_profile(
+            first.session.principal
+        )
+        assert profile is not None
+        assert profile.given_name == evidence.given_name
+        assert profile.picture_url == evidence.picture_url
 
         async with runtime.session_factory() as session, session.begin():
             identity = await session.scalar(select(ExternalIdentityRow))
@@ -427,17 +437,21 @@ async def test_google_email_collision_returns_link_required_without_silent_merge
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("partial", [False, True], ids=["external-domain", "hotmail-partial"])
 async def test_third_party_google_mailbox_requires_dante_otp_before_account_creation(
     migrated_database: Any,
+    partial: bool,
 ) -> None:
     evidence = _evidence(
         subject="google-third-party",
-        email="person@third-party.example",
+        email="person@hotmail.it" if partial else "person@third-party.example",
         authoritative=False,
     )
+    if partial:
+        evidence = replace(evidence, display_name="Google", family_name=None, locale=None)
     async with _provider_service(migrated_database, evidence=evidence) as (
         service,
-        _verifier,
+        verifier,
         delivery,
         runtime,
     ):
@@ -445,6 +459,8 @@ async def test_third_party_google_mailbox_requires_dante_otp_before_account_crea
         assert isinstance(result, ProviderEnrollmentRequired)
         assert await _count(runtime, AccountRow) == 0
         assert await _count(runtime, ExternalSignupChallengeRow) == 1
+        assert await _count(runtime, AccountProfileBootstrapRow) == 0
+        assert await _count(runtime, AuthSessionRow) == 0
 
         email_command = delivery.latest_provider_otp()
         completed = await service.verify_provider_enrollment(
@@ -459,6 +475,143 @@ async def test_third_party_google_mailbox_requires_dante_otp_before_account_crea
         assert await _count(runtime, ExternalIdentityRow) == 1
         assert await _count(runtime, AuthSessionRow) == 1
         assert await _count(runtime, ExternalSignupChallengeRow) == 0
+
+        account_ref = completed.session.principal.account_ref
+        sent = len(delivery.commands)
+        verifier.evidence = replace(
+            evidence, display_name="Changed", family_name="New", locale="fr"
+        )
+        _, returning = await _begin_and_complete(service, source="third-party-return")
+        assert isinstance(returning, ProviderAuthenticated)
+        assert returning.session.principal.account_ref == account_ref
+        assert len(delivery.commands) == sent
+        assert await _count(runtime, AccountRow) == 1
+        profiles = FirstProfileService(runtime.session_factory)
+        principal = completed.session.principal
+        settings = AccountSettingsService(runtime.session_factory)
+        before = await settings.read(principal)
+        assert before.preferences.revision == 0
+        assert evidence.email is not None
+        assert before.email == evidence.email.address
+        prefs = DisplayPreferences(
+            revision=0,
+            ui_locale="en",
+            fixed_zone_id="Europe/Rome",
+            hour_cycle="h12",
+            date_style="iso",
+        )
+        assert sorted(
+            await asyncio.gather(settings.save(principal, prefs), settings.save(principal, prefs))
+        ) == [False, True]
+        after = await settings.read(returning.session.principal)
+        assert after.preferences == prefs.model_copy(update={"revision": 1})
+        assert await settings.save(
+            principal, after.preferences.model_copy(update={"fixed_zone_id": None})
+        )
+        assert (await settings.read(principal)).preferences.fixed_zone_id is None
+        imported = await profiles.current_profile(principal)
+        assert imported is not None
+        assert imported.given_name == evidence.given_name
+        assert imported.family_name == evidence.family_name
+        assert imported.picture_url == evidence.picture_url
+        assert imported.revision == 0
+        assert await _count(runtime, AccountProfileBootstrapRow) == 0
+
+        payload = ProfileUpdate.model_validate(
+            dict(
+                imported.model_dump(mode="json", exclude={"picture_url"}),
+                given_name=" Edited ",
+                family_name=None,
+                alias="Em",
+                sex="undisclosed",
+                birth_date="1996-02-29",
+                height_cm=170.5,
+                weight_kg=72.25,
+                nationality="Italiana",
+                city="Roma",
+                residence_country="Italia",
+                occupation="Designer",
+                languages="IT, EN",
+            )
+        )
+        assert not await profiles.save_profile(principal, payload)
+        offers = await asyncio.gather(
+            profiles.offer_profile(principal),
+            profiles.offer_profile(returning.session.principal),
+        )
+        assert sum(offer.show for offer in offers) == 1
+        shown = next(offer for offer in offers if offer.show)
+        assert (shown.given_name, shown.family_name, shown.picture_url) == (
+            evidence.given_name,
+            evidence.family_name,
+            evidence.picture_url,
+        )
+        # Dismiss without saving. A second Home sees no prompt but keeps imported values.
+        assert not (await profiles.offer_profile(principal)).show
+        assert await profiles.current_profile(principal) == imported
+        summary = await settings.read(returning.session.principal)
+        assert summary.display_name == imported.given_name
+        assert summary.picture_url == imported.picture_url
+        assert sorted(
+            await asyncio.gather(
+                profiles.save_profile(principal, payload), profiles.save_profile(principal, payload)
+            )
+        ) == [False, True]
+        updated = await profiles.current_profile(principal)
+        assert updated is not None
+        assert updated.model_dump(exclude={"picture_url", "revision"}) == payload.model_dump(
+            exclude={"revision"}
+        )
+        assert updated.revision == 1
+        assert updated.given_name == "Edited"
+        async with runtime.session_factory() as session, session.begin():
+            saved = await session.get(AccountProfileRow, account_ref)
+            assert saved is not None
+            assert saved.saved_at is not None
+            reported = saved.height_reported_at
+            assert reported is not None
+            assert saved.weight_reported_at is not None
+
+        changed = payload.model_copy(update={"revision": 1, "alias": None, "weight_kg": None})
+        assert await profiles.save_profile(returning.session.principal, changed)
+        async with runtime.session_factory() as session, session.begin():
+            saved = await session.get(AccountProfileRow, account_ref)
+            assert saved is not None
+            assert saved.height_reported_at == reported
+            assert saved.weight_kg is None
+            assert saved.weight_reported_at is None
+            assert saved.alias is None
+            assert saved.revision == 2
+
+        other_ref, _ = await _seed_account_email(runtime, email="separate@example.com")
+        other_settings = await settings.read(replace(principal, account_ref=other_ref))
+        assert other_settings.preferences.revision == 0
+        assert other_settings.preferences.ui_locale is None
+        other, _ = await _seed_session(runtime, account_ref=other_ref)
+        assert (await profiles.offer_profile(other.principal)).show
+        assert not await profiles.save_profile(other.principal, changed)
+        empty = await profiles.current_profile(other.principal)
+        assert empty is not None
+        assert empty.given_name is None
+        assert empty.city is None
+        assert await profiles.save_profile(
+            other.principal, payload.model_copy(update={"given_name": "Other"})
+        )
+        assert not (await profiles.offer_profile(other.principal)).show
+        current = await profiles.current_profile(principal)
+        assert current is not None
+        assert current.given_name == "Edited"
+        inventory = await settings.sessions(principal, 3600)
+        assert [item.current for item in inventory.sessions] == [True, False]
+        assert "secret" not in inventory.model_dump_json()
+        assert "session_ref" not in inventory.model_dump_json()
+        assert await settings.revoke_others(principal, 3600)
+        assert await settings.revoke_others(principal, 3600)
+        assert not await settings.revoke_others(returning.session.principal, 3600)
+        assert [item.current for item in (await settings.sessions(principal, 3600)).sessions] == [
+            True
+        ]
+        assert len((await settings.sessions(other.principal, 3600)).sessions) == 1
 
 
 @pytest.mark.asyncio

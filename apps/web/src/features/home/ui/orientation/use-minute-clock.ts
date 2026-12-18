@@ -50,5 +50,5 @@ export function useMinuteClock(timeZone: string): Temporal.ZonedDateTime {
     };
   }, [timeZone]);
 
-  return now;
+  return now.timeZoneId === timeZone ? now : now.withTimeZone(timeZone);
 }
