@@ -42,9 +42,9 @@ Constraints / Movement Policy                      ✅ canonical backend-backed
 Life Area / Tags                                    ✅ canonical backend-backed
 Routine / Recurrence / Occurrence                  ✅ canonical backend-backed
 Expected/scheduled recurring Timeline              ✅ real backend-backed
-Activity Session runtime / recording / review       materialized branch candidate
+Activity Session runtime / recording / review       integrated
 B15.1–B15.5                                        bounded local scope closed
-B15.6                                              documentation and cleanup, integration pending
+B15.6                                              integrated through PR #92
 ```
 
 The old `C1 OPEN / C2 BLOCKED` labels no longer govern current Timeline sequencing. They describe the earlier frontend-only phase before the real product vertical replaced its local/mock assumptions with canonical backend/persistence behavior.

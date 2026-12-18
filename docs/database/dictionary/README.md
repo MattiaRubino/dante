@@ -1,16 +1,13 @@
 # DANTE Database Dictionary
 
-- **Status:** CURRENT candidate `_142` Dictionary/PostgreSQL/SQLAlchemy/Alembic catalog gate user-locally verified; historical `_86` proof preserved below
+- **Status:** CURRENT / INTEGRATED VIA PR #92
+- **PostgreSQL:** 18.6
+- **Protected-main Alembic head:** `20261216_199`
+- **Protected-main topology:** `249|5|280|111|506|450|621`
+- **Local verification:** 2026-12-18 · [migration and catalog evidence](../../workstreams/timeline-temporal-operational-map.md#b155-local-closure)
 - **Schema version:** 1
 - **Serialization:** JSON
-- **PostgreSQL:** 18.6
-- **Protected-main Alembic head:** `20260906_18`
-- **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
-- **Current candidate branch:** `feature/timeline-temporal-operational`
-- **Current candidate Alembic source head:** `20261021_164` (post-materialization structural exception classification; PostgreSQL acceptance pending)
-- **Measured whole-catalog topology:** `20261011_142` / `238|5|228|103|486|421|596|0|0|0`. **Current `_164` candidate expectation:** `238|5|243|104|486|421|597|0|0|0`; the current head still needs a fresh PostgreSQL cross-representation check.
 - **Frozen CP6 head:** `20260826_08`
-- **Last exact Dictionary/catalog gate:** B14 `_142` / 2026-10-11 (cumulative user-local gate; final current-catalog test 1 PASS)
 
 ## 1. Purpose
 
@@ -29,7 +26,9 @@ A mismatch is a defect. Protected `main` remains integration authority; candidat
 
 ## 2. Current checked-out business-schema inventory
 
-**Current `_142` candidate** recorded in `scope.json` and verified against live PostgreSQL: **238 tables, 5 views, 228 routines, 103 triggers, 486 indexes, 421 foreign keys, 596 CHECK**; **471 standalone Dictionary object entries**. The Database/Domain/Logical/Physical overlay authority lives in `../timeline-temporal-operational.md`, `../../logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md`, and `../../physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
+**Current inventory** from [scope.json](scope.json), using `current_materialization`, includes 249 tables, 5 views and 280 routines (534 standalone entries), 111 triggers, 506 indexes, 450 foreign keys and 621 checks.
+
+**Historical `_142` candidate** verified against PostgreSQL: **238 tables, 5 views, 228 routines, 103 triggers, 486 indexes, 421 foreign keys, 596 CHECK**; **471 standalone Dictionary object entries**. The Database/Domain/Logical/Physical overlay authority lives in `../timeline-temporal-operational.md`, `../../logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md`, and `../../physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
 
 **Historical `_86` inventory (2026-09-27), retained as dated evidence:**
 
@@ -217,7 +216,7 @@ No real object → no ceremonial Dictionary entry. Every real current DANTE busi
 
 ## 10. Historical next-boundary checkpoint (2026-09-27)
 
-**Current next gate:** B14 Home/Session/Objective real-app user acceptance; database technical tests already passed. The following B09-C and B10 wording is historical, not a current work queue.
+**Historical gate:** B14 Home/Session/Objective real-app user acceptance; database technical tests already passed. The following B09-C and B10 wording is historical, not a current work queue.
 
 B09-C Person-referent implementation is closed on the user-run 2026-09-25 PostgreSQL catalog proof: `_69` topology `158|5|109|93|303|254|433`, reconciled with Dictionary and SQLAlchemy. B09-D has no schema/Dictionary delta; integrated tests and the user's B09 real-app walkthrough passed on 2026-09-25. B09 is closed; B10 follows.
 
@@ -227,7 +226,7 @@ Provider integration, native/offline, broad analytics and account collaboration 
 
 Two self-scoped state/receipt tables and three SECURITY DEFINER capabilities
 persist renewable 730-coordinate allowances for open Activity/Event calendar
-series. The candidate catalog expectation in `scope.json` is 245 tables,
+series. At revision 188 the expected catalog contained 245 tables,
 5 views, 267 routines, 105 triggers, 502 indexes, 440 foreign keys and
 613 CHECK constraints. Verify those numbers against fresh PostgreSQL before
 calling the migration accepted.

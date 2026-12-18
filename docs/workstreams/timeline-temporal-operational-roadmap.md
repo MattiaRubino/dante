@@ -4,7 +4,7 @@
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
 B15.5 closed in bounded scope. See the [local closure](timeline-temporal-operational-map.md#b155-local-closure)
-of 2026-12-18. B15.6 is limited to documentation and cleanup.**
+of 2026-12-18. B15.6 integrated through PR #92.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -584,7 +584,7 @@ Review the remaining B15.4 findings before the full qualification gate.
 verified all 24 non-browser groups on `556e8a8d1`. The 14 browser blocks
 and focused corrections retain their original evidence. No new browser
 run, full field audit or owner acceptance. Keep the full qualification
-criteria below as the reference. Integration remains pending.
+criteria below as the reference. Subsequent integration is recorded in B15.6.
 
 **Historical sequence, 2026-12-16.** The [24 non-browser groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed locally. Do not start GitHub Actions or hosted CI.
@@ -645,18 +645,11 @@ release decision.
 
 ### B15.6 — Close and integrate
 
-**Documentation and cleanup only, 2026-12-18.** The [current ledger](timeline-temporal-operational-map.md#b156-documentation-and-cleanup)
-links component behavior, all 212 Temporal operations, validation evidence
-and residual limits. Pause before synchronization, PR or integration.
-The remaining procedure below is conditional on the owner resolving
-local-only execution versus required hosted checks.
-
-Resolve release blockers with the owner. Preserve durable evidence, retire
-temporary handoffs from active navigation and reconcile the branch against
-current protected main. Follow the [integration procedure](../development/branching-and-environments.md)
-for the pull request, required CI, merge and post-merge verification.
-Update integrated status after checking the merged tree and main checks.
-Start the next workstream from verified main.
+**Integrated on 2026-12-18.** See the [merge verification](timeline-temporal-operational-map.md#b156-integration),
+[documentation record](timeline-temporal-operational-map.md#b156-documentation-and-cleanup)
+and [local verification policy](../development/branching-and-environments.md#local-verification-policy).
+Start subsequent work on a new branch from verified main. Keep the limits
+of B15.5 attached to the original evidence.
 
 ## Earlier plans and evidence
 

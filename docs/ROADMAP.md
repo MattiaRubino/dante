@@ -7,7 +7,7 @@
 **2026-12-18. B15.3 through [B15.5](workstreams/timeline-temporal-operational-map.md#b155-local-closure)
 closed in bounded local scope. All 24 non-browser groups passed on
 `556e8a8d1` after the Vite security update. B15.6 covers [documentation and cleanup](workstreams/timeline-temporal-operational-map.md#b156-documentation-and-cleanup).
-Integration remains pending. The [browser ledger](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+Integrated through [PR #92](https://github.com/MattiaRubino/dante/pull/92). The [browser ledger](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
 covers 14 blocks across revisions and 561 of 561 Timeline
 browser executions. Three cover the renewal UI with controlled responses.
 The [Session recording editor](workstreams/timeline-temporal-operational-map.md#b155-session-recording-editor)
@@ -130,18 +130,11 @@ real-application checks. Compare performance and stability again. Account
 for missing, skipped and failed cases. Requalify after changes. Keep earlier
 focused results attached to their own revisions.
 
-**B15.6 — Integrate and verify.** The [functional guide](frontend/home/timeline.md)
-and [API catalog](architecture/temporal-api.md) cover the candidate. Stop
-before integration. The remaining procedure follows.
-
-Resolve remaining release blockers,
-preserve unique decisions and evidence, and retire temporary branch handoffs
-under the [documentation lifecycle policy](development/documentation-lifecycle-policy.md).
-Reconcile against the current protected branch. Follow the
-[pull request and integration procedure](development/branching-and-environments.md),
-verify required CI and the resulting merged tree, then update integrated
-status. Start subsequent work from verified `main`. The sequence does not
-authorize a merge or activate any item below.
+**B15.6 — Integrated.** See the [merge verification](workstreams/timeline-temporal-operational-map.md#b156-integration),
+[functional guide](frontend/home/timeline.md), [API catalog](architecture/temporal-api.md)
+and [local verification policy](development/branching-and-environments.md#local-verification-policy).
+The owner accepted the recorded scope for integration. The full qualification
+reference remains separate. No deferred item is activated by the merge.
 
 ## Deferred work
 

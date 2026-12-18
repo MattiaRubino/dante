@@ -19,9 +19,9 @@ Home / World Focus reconciliation                CLOSED / INTEGRATED
 Pre-vertical foundation                          CLOSED / INTEGRATED
 
 Protected-main baseline at temporal selection    Alembic 20260906_18
-Active candidate workstream                      feature/timeline-temporal-operational
-Candidate temporal DB authority                  Alembic 20261216_199
-Candidate temporal topology                      249|5|280|111|506|450|621
+Integrated Timeline                              PR #92
+Integrated temporal DB source                   Alembic 20261216_199
+Integrated temporal topology                      249|5|280|111|506|450|621
 ```
 
 ## 2. Current Timeline / Temporal-Operational authority
@@ -62,7 +62,7 @@ broad analytics/statistics/signals
 ## 4. Current temporal gate
 
 B15.5 closed in local scope. [B15.6 documentation and cleanup](timeline-temporal-operational-map.md#b156-documentation-and-cleanup)
-precedes integration. The full qualification reference and owner review remain separate.
+is complete. See the [merge record](timeline-temporal-operational-map.md#b156-integration). The full qualification reference and owner review remain separate.
 
 ## 5. Global authority
 

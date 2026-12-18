@@ -1,10 +1,10 @@
 # DANTE Documentation Index
 
 - **Status:** CURRENT NAVIGATION / AUTHORITY INDEX
-- **Timeline navigation reviewed:** 2026-12-15
+- **Timeline navigation reviewed:** 2026-12-18
 - **Protected-main baseline at temporal selection:** PostgreSQL 18.6 / Alembic `20260906_18` / topology `89|5|18|77|173|91|272|0|0|0`
-- **Active candidate workstream:** `feature/timeline-temporal-operational`
-- **Candidate temporal DB authority:** [Database reference](database/README.md) and [Dictionary current_materialization](database/dictionary/scope.json)
+- **Timeline integrated:** [PR #92](https://github.com/MattiaRubino/dante/pull/92)
+- **Integrated temporal DB authority:** [Database reference](database/README.md) and [Dictionary current_materialization](database/dictionary/scope.json)
 - **Current Timeline work:** [Consolidation and closure](ROADMAP.md#current-sequence--timeline-consolidation-and-closure) and [component guide](frontend/home/timeline.md)
 
 ## Authority order
@@ -33,8 +33,8 @@ AI deterministic low-level foundation          CLOSED / INTEGRATED
 Home / World Focus                             CLOSED / INTEGRATED
 Pre-vertical foundation                        CLOSED / INTEGRATED
 
-Protected-main Alembic baseline                20260906_18
-Active Timeline candidate                      feature/timeline-temporal-operational
+Protected-main Alembic head                    20261216_199
+Timeline lifecycle                             INTEGRATED VIA PR #92
 ```
 
 Remote-provider integration, native/offline, account collaboration and broad analytics remain future work outside the current Timeline vertical.
@@ -70,7 +70,7 @@ Current authority:
 2. `workstreams/timeline-temporal-operational-roadmap.md` — current execution roadmap;
 3. `workstreams/timeline-temporal-operational-map.md` — live semantic/proof ledger;
 4. [Timeline behavior](frontend/home/timeline.md) and [Temporal API catalog](architecture/temporal-api.md).
-5. `database/timeline-temporal-operational.md` — candidate DB overlay;
+5. `database/timeline-temporal-operational.md` — integrated DB record;
 6. `database/README.md` + `database/dictionary/` — current persistence authority;
 7. B04/B05/B06 execution/closure records — durable evidence.
 
@@ -99,7 +99,7 @@ broad analytics/statistics/signals
 
 - `database/README.md` — current Database System of Record
 - `database/dictionary/README.md` — current machine-readable contract index
-- `database/timeline-temporal-operational.md` — active candidate overlay
+- `database/timeline-temporal-operational.md` — integrated Timeline record
 - `database/dante-postgresql-database.md` + continuation parts — detailed human reference
 - `development/backend-cp6-02-postgresql-persistence-constitution.md`
 - `decisions/ADR-010-postgresql-persistence-constitution.md`

@@ -1,14 +1,12 @@
 # DANTE Database System of Record
 
-- **Status:** CURRENT / AUTHORITATIVE DATABASE REFERENCE
-- **Last reconciled:** 2026-12-18 ([candidate 199](../workstreams/timeline-temporal-operational-map.md#b155-local-closure), protected-main baseline unchanged)
+- **Status:** CURRENT / INTEGRATED VIA PR #92
 - **PostgreSQL:** 18.6
-- **Protected-main Alembic head:** `20260906_18`
-- **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
-- **Timeline candidate branch:** `feature/timeline-temporal-operational`
-- **Timeline candidate Alembic head:** `20261216_199` — recurring profile inventory after recurring profile reads. Candidate topology stays `249|5|280|111|506|450|621`. See [the database record](timeline-temporal-operational.md) for this change and earlier recording evidence.
+- **Protected-main Alembic head:** `20261216_199`
+- **Protected-main topology:** `249|5|280|111|506|450|621`
+- **Local verification:** 2026-12-18 · [migration and catalog evidence](../workstreams/timeline-temporal-operational-map.md#b155-local-closure)
+- **Timeline record:** [Recurring profile inventory and earlier revisions](timeline-temporal-operational.md)
 - **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; historical `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
-- **Timeline candidate DB overlay:** `timeline-temporal-operational.md`
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
@@ -40,7 +38,7 @@ Protected `main` remains integration authority. Candidate truth is never relabel
 
 ## 2. Historical Timeline migration graph through B10-C
 
-This graph records the September checkpoint only. For the later candidate use the [database overlay](timeline-temporal-operational.md), the actual migration tree and the [Dictionary scope](dictionary/scope.json).
+This graph records the September checkpoint only. For the integrated source use the [database overlay](timeline-temporal-operational.md), the actual migration tree and the [Dictionary scope](dictionary/scope.json).
 
 ```text
 20260906_18 protected-main baseline
@@ -247,7 +245,7 @@ B10-A closure evidence is recorded in `../workstreams/timeline-temporal-operatio
 
 ## 7. Current database cursor
 
-**Active candidate:** see the current header, [Dictionary scope](dictionary/scope.json) and [database overlay](timeline-temporal-operational.md). The latest owner catalog evidence cited above is at `c13c35e0e`; the B15.1 Web run does not repeat those database assertions. At `9ce740743`, the static Dictionary tree contains 249 tables, 5 views and 280 routines (534 standalone entries), consistent with the declared scope. No backend, migration, Dictionary or generated API changes occurred between the B15.0 reference `bd3515e9f` and this Web audit candidate. This is static source consistency, not a fresh live catalog PASS. Current sequencing is in the [B15 plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan); generated drift and the complete catalog gate remain B15.5 obligations.
+**Integrated source:** see the current header, [Dictionary scope](dictionary/scope.json) and [database overlay](timeline-temporal-operational.md). The latest owner catalog evidence cited above is at `c13c35e0e`; the B15.1 Web run does not repeat those database assertions. At `9ce740743`, the static Dictionary tree contains 249 tables, 5 views and 280 routines (534 standalone entries), consistent with the declared scope. No backend, migration, Dictionary or generated API changes occurred between the B15.0 reference `bd3515e9f` and this Web audit candidate. This is static source consistency, not a fresh live catalog PASS. Current sequencing is in the [B15 plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan); generated drift and the complete catalog gate remain B15.5 obligations.
 
 **Historical B14 cursor (2026-10-11):** `_141` and topology `238|5|228|103|486|421|596` were the earlier local technical gate. The B14 Logical/Physical overlays and generated publication `a9a8353a` remain historical evidence, not the current frontier.
 
