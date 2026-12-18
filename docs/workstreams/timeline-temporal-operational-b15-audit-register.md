@@ -1,9 +1,9 @@
 # Timeline / Temporal — B15 audit register
 
-**Status:** ACTIVE branch-local working register, 2026-12-17. **B15.1,
-B15.2, B15.3 and B15.4 closed in bounded scope.
-[B15.5 local checks](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
-passed for all 24 non-browser groups. B15.5 remains open. Grafana deferred.
+**Status:** Branch-local register, 2026-12-18. **B15.1 through
+[B15.5](timeline-temporal-operational-map.md#b155-local-closure) closed in bounded scope.
+All 24 non-browser groups passed on `556e8a8d1`. Preserve the limits
+on field coverage, browser revisions and owner acceptance. Grafana deferred.
 Local testing only. [Session panel and first Home](timeline-temporal-operational-map.md#b155-session-panel-and-first-home)
 opens the browser review. [Timeline controls and visible scrolling](timeline-temporal-operational-map.md#b155-timeline-controls-and-visible-scrolling)
 tracks fixture isolation, viewport coverage and the deferred Firefox follow-up.
@@ -429,9 +429,17 @@ Vault/Activity/Event/Schedule browser paths identifies 274 registry records
 and backend unit owners; it is not the complete Temporal contract graph.
 A green component suite does not establish real-stack coverage.
 
+**2026-12-18.** Structural check on `556e8a8d1` matched 552 registered files
+to 552 discoveries. 481 entries still carry UNREVIEWED. This check covers
+registration and imports. It cannot certify the assertions in each file.
+
 ### A21 — jsdom and i18next warnings (CONFIRMED test-log observations; B15.1/B15.5)
 
-The current 1169-pass run reports `NO_I18NEXT_INSTANCE` in some
+**2026-12-18.** Web passed 1,721 cases. The log still contains 11
+i18next initialization warnings and 31 unavailable canvas context messages.
+No suppression added. Keep the limits on translation and graphics evidence.
+
+The earlier 1169-pass run reported `NO_I18NEXT_INSTANCE` in some
 component tests and unavailable Canvas context in jsdom. These are
 test-environment warnings, not demonstrated product bugs. Audit
 whether each owning test asserts localized text/graphics or only

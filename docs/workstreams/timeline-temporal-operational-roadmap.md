@@ -3,8 +3,8 @@
 ## B15 execution plan
 
 **Approved 2026-12-15. B15.0 closed with sampling limits. B15.1 through
-B15.4 closed in bounded scope. [B15.5](#b155--qualify-one-final-candidate)
-remains open after the residual review on 2026-12-17.**
+B15.5 closed in bounded scope. Stop at the [local closure](timeline-temporal-operational-map.md#b155-local-closure)
+of 2026-12-18. B15.6 has not started.**
 The owner paused new Timeline features to consolidate the existing vertical.
 The scope covers the Timeline and the shared DANTE systems it uses. Review
 findings and proposed changes with the owner as each phase develops. Record
@@ -580,7 +580,13 @@ Review the remaining B15.4 findings before the full qualification gate.
 
 ### B15.5 — Qualify one final candidate
 
-**Owner sequence, 2026-12-16.** The [24 non-browser groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
+**2026-12-18. Local scope complete.** The [closing run](timeline-temporal-operational-map.md#b155-local-closure)
+verified all 24 non-browser groups on `556e8a8d1`. The 14 browser blocks
+and focused corrections retain their original evidence. No new browser
+run, full field audit or owner acceptance. Keep the full qualification
+criteria below as the reference. Pause before B15.6.
+
+**Historical sequence, 2026-12-16.** The [24 non-browser groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
 passed locally. Do not start GitHub Actions or hosted CI.
 Review one block at a time, starting with the [Session panel](timeline-temporal-operational-map.md#b155-session-panel-and-first-home).
 On 2026-12-17 the owner tried an early Chromium run of block 10,

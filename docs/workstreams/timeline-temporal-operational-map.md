@@ -1,3 +1,98 @@
+## B15.5 Local closure
+
+**2026-12-18. Bounded local scope complete. Stop before B15.6.**
+The owner closed the [14 browser blocks](#b155-timeline-browser-progress)
+and the [individual follow-ups](#b155-residual-review-closure). The 561
+browser executions represent 187 scenarios on three engines across
+revisions. Three renewal cases use controlled responses. None ran again
+for this checkpoint. The [full qualification reference](timeline-temporal-operational-roadmap.md#b155--qualify-one-final-candidate)
+still requires single-revision coverage and owner review. Keep the
+[protected field cases](../ROADMAP.md#b152-reconciliation-closure-and-remaining-obligations)
+visible. No claim of exhaustive parity, release acceptance or integration.
+
+### What the Timeline preserves
+
+The [North Star](../product/product-identity-and-north-star.md#8-effort-execution-outcome-and-progress)
+distinguishes execution, outcome and progress. Continuous Timeline and
+Giorno show planned Activities and Events. An Activity can have multiple
+[Sessions](../domain/concepts/session.md). A recorded attempt alone cannot
+establish an Objective result or Goal progress. Keep the independent
+[recording and review checks](#b155-session-recording-editor) and
+[Objective result checks](#b155-objective-recording).
+
+- [Calendar reads and colors](#calendar-windows-and-life-area-colors)
+  and [Activity Edit](#activity-edit-and-populated-calendars) reuse bounded
+  reads. Keep fresh edit data, per-owner checks, revision invalidation
+  and the distinction between the selected date and the scroll window.
+- [Focused corrections](#b155-focused-corrections) reduced redundant
+  Inspector reads and large-series deletion time. [Residual checks](#b155-residual-review-closure)
+  covered the closing Inspector and review rail. Large deletions still
+  exceeded two seconds in samples. Retain the ordered writes and existing
+  retry semantics. A card can shift before a press.
+- Firefox in WSLg still showed about 50 ms p95 frame intervals. Native
+  graphics performance is unverified. WebKit Fetch errors clustered
+  near navigation without a proven cause. One Event produced one card
+  in the repeated hour. Two distinct Events can share a local label.
+  No display change. Week, broader Access work and Grafana remain deferred.
+
+### Closing evidence
+
+WSL Ubuntu 24.04, local Docker 29.8.2, PostgreSQL 18.6, Node 24.19.0
+and pnpm 11.22.0. The initial sequential selection of the 24 non-browser
+groups passed on `209be353ceae53cb2da0287fde743fb21e5be66e`.
+The dependency correction below prompted a second complete local run on
+`556e8a8d1a26f8e546ceea8f2b96476e86227a47`, clean tree
+`1326d652860384156cc48243feac56c05cdf1668`.
+
+`python3 tooling/testing/run_parallel_gate.py --without-browser` passed
+24/24 groups with stable sources. The three Playwright groups were
+excluded explicitly. Local logs and group timings live in
+`temp/dante-parallel-gate.c652xfl_/NORMAL_GATE_SUMMARY.md`, with the group
+manifest, PostgreSQL selection and logs alongside it. The initial run
+is under `temp/b155-normal-wnzi4xbo/`. Count the closing run once.
+
+| Boundary | Passing cases |
+| --- | ---: |
+| Backend without PostgreSQL | 828 |
+| Disposable PostgreSQL, 491 distinct tests in nine jobs | 491 |
+| Evaluation and observability tooling | 22 + 7 |
+| API client, i18n and time | 11 + 6 + 21 |
+| Web Vitest, 253 files | 1,721 |
+| **Pytest and Vitest total** | **3,107** |
+
+- [Catalog comparison](../../apps/backend/tests/integration/database/test_database_current_catalog.py)
+  and migration tests passed, including upgrade coverage. Alembic has
+  one [head at 199](../database/timeline-temporal-operational.md#2026-12-16--candidate-199-recurring-profile-inventory).
+  [Dictionary](../database/dictionary/scope.json) current counts match
+  249 tables, 5 views, 280 routines, 111 triggers, 506 physical indexes,
+  450 foreign keys and 621 checks. Docker container IDs and volume names
+  matched before and after each run (226 and 228). No live user DB upgrade.
+- OpenAPI and client regeneration verified 604 files without drift.
+  Formatting, lint, types, architecture, build, Android Hermes bundle,
+  prototype contracts and static observability checks passed. Structural
+  registration matched 552/552 files, including 481 marked UNREVIEWED.
+  Retain [A20 and A21](timeline-temporal-operational-b15-audit-register.md)
+  limits. The Home chunk warning persists (936.08 kB minified, 268.13 kB
+  gzip). Bundle sizing alone cannot measure interaction latency.
+
+### Dependency and credential checks
+
+- The GitHub alert snapshot had 122 entries for 102 advisory IDs.
+  Comparing each affected range with the two locks identified two
+  entries for [one Vite issue](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)
+  on 8.2.4 in the Web manifest and pnpm lock. Pin 8.2.6. The registry did
+  not offer 8.2.5. Afterward 119 entries were outside the affected ranges
+  and three referred to absent packages. No GitHub alert disposition.
+- Frozen install, Expo dependency check, `pnpm audit` and
+  `uv audit --locked` passed. No known vulnerabilities reported.
+  Keep the [known React peer warning](../development/frontend-local-development.md#15-known-workspace-peer-diagnostic)
+  and existing supply-chain controls.
+- Gitleaks 8.30.1 reported the same 12 generic-key matches in files
+  unchanged since [B15.4](#b154-bounded-closure-and-b155-candidate).
+  No findings across the 19 commits after `3034e374e` through the Vite
+  correction. Redacted local evidence under `temp/b155-close-209be353c/`.
+  Ignored data and external secret stores remain outside this check.
+
 ## B15.5 Timeline browser progress
 
 **Scope agreed 2026-12-16.** Count only E2E in the authenticated real-stack

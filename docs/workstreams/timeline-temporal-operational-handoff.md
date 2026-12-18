@@ -1,11 +1,14 @@
-## Resume here — B15.5 residual review complete, 2026-12-17
+## Resume here — B15.5 local work complete, 2026-12-18
 
-**Local checks only. Do not launch GitHub Actions or hosted CI.**
-The [24 local groups](timeline-temporal-operational-map.md#b155-local-non-browser-checks)
-passed at `3034e374e95ddb16bc23fbee79d44ffa2c453cf8`.
-The [Session block](timeline-temporal-operational-map.md#b155-session-panel-and-first-home)
-changes runtime code and tests. Full qualification on one revision remains
-open. Leave the B02 manual trigger unused and check triggers before pushing.
+**Stop here by owner request.** Read the [local closure](timeline-temporal-operational-map.md#b155-local-closure).
+The 24 non-browser groups passed on `556e8a8d1a26f8e546ceea8f2b96476e86227a47`
+after updating Vite. Subsequent documentation records that result.
+The owner closed the browser campaign across revisions. No E2E rerun,
+hosted CI or GitHub Actions. Leave the B02 manual trigger unused.
+Full single-revision qualification and the owner's real-app review remain
+open. B15.6 has not started.
+
+### Decisions to preserve from the browser blocks
 
 The [browser ledger](timeline-temporal-operational-map.md#b155-timeline-browser-progress)
 covers all 561 authenticated browser executions
@@ -89,11 +92,10 @@ proposing a change to the approved Home appearance. The owner deferred
 that desktop check and approved proceeding with the next block.
 
 Read [B15.4 bounded closure and B15.5 candidate](timeline-temporal-operational-map.md#b154-bounded-closure-and-b155-candidate).
-Keep Grafana for later. Work one block at a time. Check real-stack evidence
-for performance, resolve confirmed defects and rerun the same journeys
-before proceeding. Retain all assertions unless a superseding product
-contract establishes that a test is obsolete. Do not mix fixture and
-authenticated measurements. Stop here for review before the next block.
+Keep Grafana for later. Preserve the assertions and distinguish fixture
+measurements from authenticated journeys. All 14 blocks are accounted for.
+
+### Performance and reliability decisions
 
 Start with [Activity Edit and populated calendars](timeline-temporal-operational-map.md#activity-edit-and-populated-calendars)
 and the [active plan](timeline-temporal-operational-roadmap.md#sixth-performance-pass-before-b155).
@@ -116,7 +118,7 @@ Keep the initiating Session read ahead of peer notifications. Preserve
 independent reads, the single retry on readback failure and the
 [previous grouped reader](timeline-temporal-operational-map.md#edit-and-session-lists).
 Keep the bounded read, matching state and preview, focus retention
-and superseded-read guards. Regenerate the API from source. The tested
+and superseded-read guards. API regeneration was deterministic. The tested
 commit includes the query model, migrations and logout notice.
 The [first comparison](timeline-temporal-operational-map.md#second-performance-pass)
 predates the grouped Session reader.
@@ -167,9 +169,9 @@ The benchmark and regression suites have distinct evidence boundaries.
 
 ### What follows and what stays closed
 
-Keep full same-candidate
-qualification and API regeneration in B15.5, protected-main integration
-in B15.6. Maintain the [single deferred list](../ROADMAP.md#deferred-work).
+The [B15.5 reference](timeline-temporal-operational-roadmap.md#b155--qualify-one-final-candidate)
+retains the full qualification criteria. Keep the existing pause before
+B15.6. Maintain the [single deferred list](../ROADMAP.md#deferred-work).
 Record each meaningful result in the ledger and refresh this resume point.
 
 B15.0 closed with sampling limits. The six-journey baseline was

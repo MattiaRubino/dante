@@ -1,7 +1,7 @@
 # DANTE Database System of Record
 
 - **Status:** CURRENT / AUTHORITATIVE DATABASE REFERENCE
-- **Last reconciled:** 2026-12-16 (candidate 198, protected-main baseline unchanged)
+- **Last reconciled:** 2026-12-18 ([candidate 199](../workstreams/timeline-temporal-operational-map.md#b155-local-closure), protected-main baseline unchanged)
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20260906_18`
 - **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`

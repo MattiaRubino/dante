@@ -4,9 +4,11 @@
 
 **Decision of 2026-12-15.** Consolidate the existing Timeline vertical on
 `feature/timeline-temporal-operational` before expanding its product scope.
-**2026-12-17. B15.3 and B15.4 closed in bounded scope.
-[B15.5](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
-remains open. All 14 blocks cover 561 of 561 Timeline
+**2026-12-18. B15.3 through [B15.5](workstreams/timeline-temporal-operational-map.md#b155-local-closure)
+closed in bounded local scope. All 24 non-browser groups passed on
+`556e8a8d1` after the Vite security update. Pause here. B15.6 has
+not started. The [browser ledger](workstreams/timeline-temporal-operational-map.md#b155-timeline-browser-progress)
+covers 14 blocks across revisions and 561 of 561 Timeline
 browser executions. Three cover the renewal UI with controlled responses.
 The [Session recording editor](workstreams/timeline-temporal-operational-map.md#b155-session-recording-editor)
 passed 60/60. [Objective recording](workstreams/timeline-temporal-operational-map.md#b155-objective-recording)
@@ -114,7 +116,12 @@ checkpoint work, lock waits and slow actions. Preserve all write and
 ownership guarantees. See the [plan](workstreams/timeline-temporal-operational-roadmap.md#second-performance-pass-before-b155)
 and [Edit and Session evidence](workstreams/timeline-temporal-operational-map.md#edit-and-session-lists).
 
-**B15.5 — Qualify one candidate.** Reconcile current documentation,
+**B15.5 — Full qualification reference.** The [local closure](workstreams/timeline-temporal-operational-map.md#b155-local-closure)
+covers the technical checks and prior browser campaign. Single-revision
+browser coverage, complete field parity and owner review remain unverified.
+The following describes the full standard for any later release decision.
+
+Reconcile current documentation,
 migrations, database catalog and Dictionary. Regenerate OpenAPI and the typed
 client from source and check reproducibility. Pin the resulting revision
 and worktree fingerprint. Run the full current test inventory, including
