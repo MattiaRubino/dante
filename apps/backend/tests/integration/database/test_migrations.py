@@ -191,9 +191,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(
-        RuntimeError, match="Account preferences require a forward migration"
-    ):
+    with pytest.raises(RuntimeError, match="Account preferences require a forward migration"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
