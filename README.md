@@ -1,1 +1,69 @@
 # DANTE — AI Research
+
+**Status:** independent research, started 2026-12-18; not a product implementation plan and not an architecture decision.  
+**Branch:** `docs/ai-research`, orphan root `aa32f0fdcd3ef5f9b62194cb1e86a94509cc3e02`.  
+**Project:** DANTE — LifeOS Personal Operating System.
+
+## 1. Purpose and boundaries
+
+Study the next Intelligence and personal-assistant phases while the separate product/infrastructure work proceeds. The purpose is to understand contemporary techniques, identify realistic alternatives and prepare a coherent, testable proposal grounded in DANTE's existing architecture — not to build an unrelated chatbot or install a collection of AI projects.
+
+This branch contains research documentation only. It has no application source, deployment configuration, model weights, downloaded datasets, credentials, actual user records, test execution or paid API usage. It is intentionally not a descendant of `main` and must not be merged as a normal implementation branch. If a proposal is approved later, start implementation from the then-current protected main, adopt only the reviewed decisions and follow DANTE's normal governance.
+
+The phases discussed with the owner are a research orientation, not a renumbering of the official roadmap:
+
+- Infrastructure/online availability and account/profile foundations are separate work.
+- Intelligence foundations, model qualification and a first bounded product vertical are research targets.
+- Worlds, goals, programs and their connections to Calendar are a separate major product/domain effort; research must prepare to integrate with their actual contracts rather than invent them.
+- Personal assistant, context/memory, proactive support and possible voice/visual interactions are research targets.
+- Mobile, external integrations and device signals are later subjects; study their interfaces only where necessary to avoid an architectural dead end.
+
+## 2. Research questions
+
+1. **Existing DANTE:** What already exists in architecture, contracts, implementation, tests and documented evidence? Which seams are still missing? Reuse the qualified foundation instead of duplicating it.
+2. **Models:** Which hosted, open-weight and local models can handle Italian, structured output, tool selection and reasoning within realistic latency/cost limits? Separate generation, embedding, reranking, speech and vision workloads. Licensing and actual availability must be checked.
+3. **Assistant:** What can be learned from open implementations of local-first assistants, tool orchestration, context-aware interaction, background work and user-controlled proactivity? Compare architectures and implementation techniques, not superficial feature lists.
+4. **Context and memory:** How to preserve canonical data, explicit user-confirmed preferences and source provenance while retrieving only relevant context? Compare structured queries, lexical retrieval, vectors, graphs and memory frameworks only against a real DANTE need.
+5. **Interaction:** How to offer low-friction text, optional voice and a persistent assistant surface without conflating the UI with canonical state or the runtime with the provider?
+6. **Infrastructure and cost:** Compare external APIs, existing local hardware, CPU VPS hosting and on-demand GPU inference. No assumed new hardware purchase or continuously running GPU. Include idle and active cost, peak memory, concurrency, latency, retention, support and operational burden.
+7. **Architecture and experiments:** Identify incremental candidate designs compatible with native DANTE boundaries; design reproducible scenario tests, budget and stop conditions before using credits. A limited API experiment budget is an opportunity, not a dependency or authorization to spend.
+
+## 3. Document ownership
+
+Keep each topic in its owning document — no duplicate research dumps or cross-topic scattered notes. Create files only when substantive material is available.
+
+| Document | Responsibility | State |
+| --- | --- | --- |
+| [01-dante-baseline.md](01-dante-baseline.md) | Pinned current-main inventory, architecture authorities, implementation/evidence gaps and research dependencies | Initial inventory |
+| `02-models.md` | Model families, capabilities, constraints, candidacy and benchmark evidence | Planned |
+| `03-agents-and-assistants.md` | Agent runtimes, tool orchestration, assistant patterns, proactivity | Planned |
+| `04-memory-and-knowledge.md` | Context, memory, knowledge retrieval, provenance, privacy and data lifecycle | Planned |
+| `05-voice-and-interaction.md` | Voice pipeline, realtime, assistant interaction/UI patterns | Planned |
+| `06-infrastructure-and-costs.md` | Deployment options, local/VPS/API cost and performance assumptions | Planned |
+| `07-ai-architecture-proposals.md` | Comparative candidate architecture, trade-offs, sequencing, open decisions | Planned |
+| `08-experimentation-plan.md` | Reproducible, time/cost-bounded evaluation protocol and promotion gates | Planned |
+
+The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
+
+## 4. Method and evidence policy
+
+- Read repository authorities and current code on a pinned main revision; report exact provenance and distinguish historical evidence, proposed designs, file presence and executed validation.
+- For external research prefer official repositories, model cards, licenses, technical papers, API/pricing documentation and independently reproducible benchmarks. Record URLs, retrieval date, release/revision, relevant configuration, applicable conditions and uncertainty. Marketing and leaderboard rank are not DANTE qualification.
+- Compare candidates against concrete scenarios: factual Calendar answers, time arithmetic through deterministic owners, structured intent extraction, clarification, safe proposal/preview, malformed input, conflicting constraints, stale/revoked access, partial data, prompt injection, memory lifecycle, privacy and cancellation.
+- Measure end-to-end usefulness, correctness, latency (including cold/first-token and tails), resource use and total per-task cost, not just model tokens or one demo. Examine small models only where they can be independently qualified; do not assume one model does everything.
+- Do not use proprietary/personal data for research qualification. Do not copy secrets, provider credentials, private records, or raw user transcripts into this branch. Initial examples must be synthetic. No provider egress until independently approved with applicable privacy gates.
+- Separate a candidate being interesting, interoperable, development-qualified, production-qualified and eligible for real private data. Do not infer the latter from the former.
+- Record negative results and uncertainties as well as positive results. No paid calls, tests or deployment changes are reported or authorized by this branch initialization.
+
+## 5. Working order and checkpoint
+
+1. Reconcile existing DANTE knowledge and code, using the baseline inventory; identify real product seams and already-qualified capabilities.
+2. Research models and assistant frameworks, memory/retrieval, interaction and deployment comparatively with dated sources.
+3. Synthesize concepts into a small number of architecture options — retain DANTE ownership and a provider-neutral interface; no new dependencies just because a project is popular.
+4. Design an experiment matrix and an economical execution sequence. Review candidates and costs with the owner before running anything or starting code work.
+
+**Current checkpoint (2026-12-18):** initial charter and pinned DANTE inventory. Research has not yet selected a model/framework or completed a full main audit. Next: read the detailed existing context/memory, execution/effect and World Focus authorities and inspect the actual Temporal owner-facing query seams. Then populate the external research documents, without prematurely deciding the target architecture.
+
+## 6. Source of authority
+
+`main` is read-only for this study. Its `AGENTS.md`, `docs/ROADMAP.md`, `docs/PROJECT-STATUS.md`, accepted architecture and executable implementation govern the product; this isolated branch may analyze or propose, never silently supersede them.
