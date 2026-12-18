@@ -36,7 +36,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | --- | --- | --- |
 | [01-dante-baseline.md](01-dante-baseline.md) | Pinned current-main inventory, architecture authorities, implementation/evidence gaps and research dependencies | Targeted baseline reconciled |
 | [02-models.md](02-models.md) | Model families, capabilities, constraints, candidacy and benchmark evidence | Comparative first pass |
-| `03-agents-and-assistants.md` | Agent runtimes, tool orchestration, assistant patterns, proactivity | Planned |
+| [03-agents-and-assistants.md](03-agents-and-assistants.md) | Agent runtimes, tool orchestration, assistant patterns, proactivity | Comparative first pass |
 | `04-memory-and-knowledge.md` | Context, memory, knowledge retrieval, provenance, privacy and data lifecycle | Planned |
 | `05-voice-and-interaction.md` | Voice pipeline, realtime, assistant interaction/UI patterns | Planned |
 | `06-infrastructure-and-costs.md` | Deployment options, local/VPS/API cost and performance assumptions | Planned |
@@ -62,7 +62,7 @@ The README is the research index/checkpoint, not another copy of the technical a
 3. Synthesize concepts into a small number of architecture options — retain DANTE ownership and a provider-neutral interface; no new dependencies just because a project is popular.
 4. Design an experiment matrix and an economical execution sequence. Review candidates and costs with the owner before running anything or starting code work.
 
-**Current checkpoint (2026-12-18):** targeted DANTE baseline reconciled at the pinned main revision; initial source-backed hosted/open-weight/local model landscape completed (02), with shortlist, resource/price scenarios, model readiness distinctions and comparative evaluation order. No runtime tests, paid calls, model selection or private-data eligibility claim. Next: agent/assistant patterns (03), then deeper memory, voice and infrastructure research.
+**Current checkpoint (2026-12-18):** targeted DANTE baseline reconciled at the pinned main revision (01); initial source-backed hosted/open-weight/local model landscape (02) and comparative agent/assistant research (03) completed. The latter records pinned external source revisions, reusable patterns, non-adoption/security constraints, proactive work semantics and proposed evaluation scenarios. No runtime tests, paid calls, model or framework selection, or private-data eligibility claim. Next: context, memory and knowledge (04), then voice and infrastructure.
 
 ## 6. Source of authority
 
