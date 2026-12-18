@@ -14,9 +14,12 @@ RUN set -eux; \
     apt-get update; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       "postgresql-18-postgis-3=${postgis_package_version}" \
+      "postgresql-18-postgis-3-scripts=${postgis_package_version}" \
       "postgresql-18-pgvector=${pgvector_package_version}" \
       "pgbackrest=${pgbackrest_package_version}"; \
     test "$(dpkg-query -W -f='${Version}' postgresql-18-postgis-3)" = "${postgis_package_version}"; \
+    test "$(dpkg-query -W -f='${Version}' postgresql-18-postgis-3-scripts)" = "${postgis_package_version}"; \
+    test -s /usr/share/postgresql/18/extension/postgis--3.6.4.sql; \
     test "$(dpkg-query -W -f='${Version}' postgresql-18-pgvector)" = "${pgvector_package_version}"; \
     test "$(dpkg-query -W -f='${Version}' pgbackrest)" = "${pgbackrest_package_version}"; \
     test "$(pgbackrest version)" = 'pgBackRest 2.59.1'; \

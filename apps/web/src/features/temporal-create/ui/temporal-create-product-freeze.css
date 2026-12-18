@@ -1,0 +1,6 @@
+/* Placement protection is an accepted product capability, but the current U2
+   authoring contract does not persist it together with planned Sessions yet.
+   Do not expose a decorative/disabled control until that canonical path exists. */
+.temporal-create-backdrop.is-advanced .temporal-create-candidate-control {
+  display: none !important;
+}

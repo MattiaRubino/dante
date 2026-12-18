@@ -23,10 +23,12 @@ export type TemporalCreateFieldSeed = Readonly<{
   kind?: TemporalCreateFields['kind'];
   date?: TemporalCreateFields['date'];
   timeSemantics?: TemporalCreateFields['timeSemantics'];
+  coarsePeriod?: TemporalCreateFields['coarsePeriod'];
   startTime?: TemporalCreateFields['startTime'];
   durationMinutes?: TemporalCreateFields['durationMinutes'];
   timeMode?: TemporalCreateFields['timeMode'];
   timeZoneId?: TemporalCreateFields['timeZoneId'];
+  timeDisambiguation?: TemporalCreateFields['timeDisambiguation'];
   contextId?: TemporalCreateFields['contextId'];
   notes?: TemporalCreateFields['notes'];
   scheduling?: Partial<TemporalCreateSchedulingIntent>;
@@ -45,10 +47,12 @@ export function applyTemporalCreateFieldSeed(
     kind: seed.kind ?? base.kind,
     date: seed.date ?? base.date,
     timeSemantics: seed.timeSemantics ?? base.timeSemantics,
+    coarsePeriod: seed.coarsePeriod ?? base.coarsePeriod,
     startTime: seed.startTime ?? base.startTime,
     durationMinutes: seed.durationMinutes ?? base.durationMinutes,
     timeMode: seed.timeMode ?? base.timeMode,
     timeZoneId: seed.timeZoneId ?? base.timeZoneId,
+    timeDisambiguation: seed.timeDisambiguation ?? base.timeDisambiguation,
     contextId: seed.contextId ?? base.contextId,
     notes: seed.notes ?? base.notes,
     scheduling: {

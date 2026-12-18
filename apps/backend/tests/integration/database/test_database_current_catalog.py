@@ -19,8 +19,8 @@ from dante.platform.database.metadata import Base
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20260906_18"
-_CURRENT_TOPOLOGY = (89, 5, 18, 77, 173, 91, 272, 0, 0, 0)
+_CURRENT_REVISION = "20261216_199"
+_CURRENT_TOPOLOGY = (249, 5, 280, 111, 506, 450, 621, 0, 0, 0)
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DICTIONARY_ROOT = _REPO_ROOT / "docs" / "database" / "dictionary"
 
@@ -85,11 +85,15 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         tables, routines
     )
     scope = json.loads((_DICTIONARY_ROOT / "scope.json").read_text(encoding="utf-8"))
+
     with _admin(migrated_database) as connection:
         environment = connection.execute(
-            "SELECT current_setting('server_version_num'),current_setting('server_encoding'),current_setting('max_identifier_length')"
+            "SELECT current_setting('server_version_num'),"
+            "current_setting('server_encoding'),"
+            "current_setting('max_identifier_length')"
         ).fetchone()
-        topology = connection.execute("""
+        topology = connection.execute(
+            """
             SELECT
               (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='dante' AND c.relkind='r' AND c.relname<>'alembic_version'),
               (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='dante' AND c.relkind='v'),
@@ -101,7 +105,8 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
               (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='dante' AND t.typtype IN ('d','e')),
               (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='dante' AND c.relkind IN ('S','m','p')),
               (SELECT count(*) FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='dante')
-        """).fetchone()
+            """
+        ).fetchone()
         live_tables = {
             str(r[0])
             for r in connection.execute(
@@ -150,10 +155,11 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         current_revision = connection.execute(
             "SELECT version_num FROM dante.alembic_version"
         ).fetchone()
+
     assert environment == ("180006", "UTF8", "63")
     assert topology == _CURRENT_TOPOLOGY
     assert current_revision == (_CURRENT_REVISION,)
-    assert (len(tables), len(views), len(routines)) == (89, 5, 18)
+    assert (len(tables), len(views), len(routines)) == _CURRENT_TOPOLOGY[:3]
     assert live_tables == set(tables)
     assert live_views == set(views)
     assert live_routines == set(routines)
@@ -164,6 +170,7 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
     assert extensions["postgis"] == "3.6.4"
     assert extensions["vector"] == "0.8.6"
     assert set(extensions) == {"postgis", "vector", "pg_trgm", "unaccent", "pg_stat_statements"}
+
     current = scope["current_materialization"]
     assert current["completed_stages"] == [
         "CP6-M01",
@@ -173,11 +180,100 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         "CP6-M05",
         "CP6-M06",
         "CP6-M07",
+        "B10-A",
+        "B10-B",
+        "B10-C",
+        "B10-D",
+        "B11-A",
+        "B11-B",
+        "B11-C",
+        "B13-A",
+        "B13-B",
+        "B13-C",
+        "B12-C",
+        "B14-U2",
+        "B14-U6-D",
+        "B14-U6-B",
+        "B14-U6-C",
+        "B14-U6-GUARD",
+        "B14-U6-MANUAL",
+        "B14-U6-ROLE",
+        "B14-U6-NAME",
+        "B14-U6-REALITY",
+        "B14-ACTIVITY-INTERVALS",
+        "B14-ROUTINE-OCCURRENCE-POLICY",
+        "B14-OPTIONAL-ROUTINE-LIFE-AREA",
+        "B14-ROUTINE-LISTING",
+        "B14-PLACEMENT-LOCK",
+        "B14-RECURRING-ACTIVITY-TEMPLATE",
+        "B14-EVENT-OCCURRENCE-POLICY",
+        "B14-REALITY-OBJECTIVES",
+        "B14-RECURRING-REALITY-OBJECTIVES",
+        "B14-ROUTINE-POLICY-CLEANUP",
+        "B14-RESOLUTION-INBOX",
+        "B14-PLANNED-SESSION-EXECUTION",
+        "B14-ACTIVITY-INSPECTOR",
+        "B14-M1-EDIT-INVENTORY",
+        "B14-M1-SCOPED-PROFILE-EDIT",
+        "B14-M1-ACTIVITY-PROFILE-READ-GUARD",
+        "B14-M2-OBJECTIVE-CORRECTION",
+        "B14-M2-OBJECTIVE-SERIES",
+        "B14-M3-RESIDUAL-EDITOR",
+        "B14-M4-EVENT-PROFILE",
+        "B14-UNTIMED-PLANNED-SESSION",
+        "B14-UNTIMED-PLANNED-OWNER-CONTRACT",
+        "B14-PLANNED-SESSION-TIME-EDIT",
+        "B14-M5-PLANNED-RETIREMENT",
+        "B14-M5-OBJECTIVE-EDITOR",
+        "B14-DRAFT-VAULT",
+        "B14-SESSION-PANEL",
+        "B14-SESSION-HIERARCHY",
+        "B14-SESSION-REALITY-PROJECTION",
+        "B14-SESSION-PAUSED-END",
+        "B14-OBJECTIVE-INPUT",
+        "B14-HOME-WORKSPACE-READS",
+        "B14-INDEPENDENT-PLANNED-SESSION",
+        "B14-PAST-ACTIVITY-REVIEW",
+        "B14-ACTIVITY-SESSION-LIFECYCLE",
+        "B14-RECURRING-LIFECYCLE-GUARD",
+        "B14-ACTIVITY-OBJECTIVE-LIFECYCLE-GUARD",
+        "B14-ATOMIC-RECURRING-DELETION",
+        "B14-ACTIVITY-TREE-HARD-DELETE",
+        "B14-COORDINATED-TIMELINE-UNDO",
+        "B14-EVENT-DELETION-INSTANCE-CHOICES",
+        "B14-EVENT-TIMELINE-PLACEMENT",
+        "B14-HARD-DELETE-REALITY-POLICY-GRAPH",
+        "B14-ACTIVITY-SESSION-SINGLE-DELETE",
+        "B14-RECURRING-PROFILE-EXCEPTIONS",
+        "B14-M1-STRUCTURAL-SERIES-REVISION",
+        "B14-EXISTING-RECURRENCE",
+        "B14-EXISTING-EVENT-FIRST",
+        "B14-EXISTING-EVENT-LEGACY-REPAIR",
+        "B14-EXISTING-EVENT-REPAIR-PERF",
+        "B14-FIRST-EVENT-DELETION-LIFECYCLE",
+        "B14-EXISTING-EVENT-LEGACY-CHECK-NAME",
+        "B14-OBJECTIVE-VERIFICATION",
+        "B14-RECORDED-OBJECTIVE-DELETE",
+        "B14-SELECTED-SERIES-PROTECTION",
+        "B14-OPEN-RENEWAL",
+        "B14-DRAFT-VAULT-CAPACITY",
+        "SESSION-RECORDING-EDITOR",
     ]
-    assert current["standalone_entries"] == {"tables": 89, "views": 5, "routines": 18, "total": 112}
-    assert current["embedded_objects"] == {"triggers": 77, "physical_indexes": 173}
-    assert current["constraints"] == {"foreign_keys": 91, "check_constraints": 272}
-    assert len(MAPPED_TABLES) == len(Base.registry.mappers) == len(Base.metadata.tables) == 89
+    assert current["standalone_entries"] == {
+        "tables": 249,
+        "views": 5,
+        "routines": 280,
+        "total": 534,
+    }
+    assert current["embedded_objects"] == {
+        "triggers": 111,
+        "physical_indexes": 506,
+    }
+    assert current["constraints"] == {
+        "foreign_keys": 450,
+        "check_constraints": 621,
+    }
+    assert len(MAPPED_TABLES) == len(Base.registry.mappers) == len(Base.metadata.tables) == 249
     assert all(len(mapper.relationships) == 0 for mapper in Base.registry.mappers)
     assert set(VIEW_METADATA.tables) == {f"dante.{name}" for name in views}
     assert {table.name for table in MAPPED_TABLES} == set(tables)
@@ -187,6 +283,7 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         assert isinstance(row.__table__, Table)
         assert row.__table__.name == name
         assert row.__table__.schema == "dante"
+
     config = Config(toml_file=str(_REPO_ROOT / "apps" / "backend" / "pyproject.toml"))
     scripts = ScriptDirectory.from_config(config)
     assert scripts.get_heads() == [_CURRENT_REVISION]

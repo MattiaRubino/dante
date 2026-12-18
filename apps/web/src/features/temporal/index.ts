@@ -13,7 +13,135 @@ export type {
   TemporalWorkspaceListener,
   TemporalWorkspacePort,
 } from './application';
+export type {
+  TemporalActivityConstraintRuleInput,
+  TemporalActivityCreateRequest,
+  TemporalActivityCreateResult,
+  TemporalActivityDataSource,
+  TemporalActivityScheduleEstablishRequest,
+  TemporalActivityRecord,
+  TemporalConstrainedActivityCreateRequest,
+  TemporalConstrainedActivityCreateResult,
+  TemporalConstrainedActivityDataSource,
+  TemporalCreatedActivityConstraint,
+  TemporalFloatingLocalScheduleRecord,
+  TemporalScheduleRecord,
+  TemporalScheduledActivityCreateRequest,
+  TemporalScheduledActivityCreateResult,
+} from './activity-data-source';
+export type {
+  TemporalAuthorActivityRequest,
+  TemporalAuthorEventRequest,
+  TemporalAuthoringBaseRequest,
+  TemporalAuthoringDataSource,
+  TemporalAuthoringItem,
+  TemporalAuthoringLifeAreaInput,
+  TemporalAuthoringSchedule,
+  TemporalAuthoredActivityResult,
+  TemporalAuthoredEventResult,
+} from './authoring-data-source';
+export type {
+  TemporalEventAgendaDataSource,
+  TemporalEventAgendaReplaceRequest,
+  TemporalEventAgendaReplaceResult,
+  TemporalEventDataSource,
+  TemporalEventDetailRecord,
+  TemporalEventRecord,
+  TemporalEventScheduleRecord,
+  TemporalScheduledEventCreateRequest,
+  TemporalScheduledEventCreateResult,
+} from './event-data-source';
 export { InMemoryTemporalWorkspace } from './in-memory-temporal-workspace';
+export {
+  TemporalActivityRemoteError,
+  createRemoteTemporalActivityDataSource,
+  type TemporalActivityRemoteFailureKind,
+} from './remote-activity-data-source';
+export {
+  TemporalAdvancedRecurrenceRemoteError,
+  createRemoteTemporalAdvancedRecurrenceDataSource,
+  type AdvancedRecurrenceAnchorMode,
+  type AdvancedRecurrenceAnchorSourceKind,
+  type AdvancedRecurrenceLoadResult,
+  type AdvancedRecurrenceOwnerKind,
+  type AdvancedRecurrenceView,
+  type ReplaceAdvancedRecurrenceCommand,
+} from './remote-advanced-recurrence-data-source';
+export {
+  TemporalAuthoringRemoteError,
+  createRemoteTemporalAuthoringDataSource,
+  type TemporalAuthoringRemoteFailureKind,
+} from './remote-authoring-data-source';
+export {
+  ConditionalTemporalRemoteError,
+  createRemoteConditionalTemporalDataSource,
+  type ActualRealizationConditionView,
+  type ConditionalEvaluationView,
+  type ConditionalTemporalDisposition,
+  type ConditionalTemporalResult,
+  type ConditionalTemporalSubjectKind,
+} from './remote-conditional-temporal-data-source';
+export { createRemoteTemporalConstrainedActivityDataSource } from './remote-constrained-activity-data-source';
+export {
+  TemporalEventAgendaRemoteError,
+  createRemoteTemporalEventAgendaDataSource,
+  type TemporalEventAgendaRemoteFailureKind,
+} from './remote-event-agenda-data-source';
+export {
+  TemporalEventRemoteError,
+  createRemoteTemporalEventDataSource,
+  type TemporalEventRemoteFailureKind,
+} from './remote-event-data-source';
+export {
+  TemporalScheduleRemoteError,
+  createRemoteTemporalScheduleDataSource,
+  type TemporalScheduleRemoteFailureKind,
+} from './remote-schedule-data-source';
+export type {
+  TemporalAcceptedSchedulePlacement,
+  TemporalScheduleCoarsePeriod,
+  TemporalScheduleDataSource,
+  TemporalScheduleDisambiguation,
+  TemporalSchedulePlacementInput,
+  TemporalScheduleRevisionRequest,
+  TemporalScheduleRevisionResult,
+  TemporalScheduleUnscheduleRequest,
+  TemporalScheduleUnscheduleResult,
+  TemporalScheduleUnscheduleUndoRequest,
+  TemporalScheduleUnscheduleUndoResult,
+} from './schedule-data-source';
+export {
+  TemporalTimelineRemoteError,
+  createRemoteTemporalTimelineDataSource,
+  type TemporalTimelineRemoteFailureKind,
+} from './remote-timeline-read';
+export type {
+  TemporalTimelineAbsoluteActivityItem,
+  TemporalTimelineAbsoluteEventItem,
+  TemporalTimelineCoarseLocalPeriod,
+  TemporalTimelineCoarseLocalPeriodActivityItem,
+  TemporalTimelineCoarseLocalPeriodEventItem,
+  TemporalTimelineDataSource,
+  TemporalTimelineDateSpanActivityItem,
+  TemporalTimelineDateSpanEventItem,
+  TemporalTimelineEmptyWindow,
+  TemporalTimelineExpectedOccurrenceItem,
+  TemporalTimelineFloatingLocalActivityItem,
+  TemporalTimelineFloatingLocalEventItem,
+  TemporalTimelineItem,
+  TemporalTimelineItemsWindow,
+  TemporalTimelineNamedZoneLocalActivityItem,
+  TemporalTimelineNamedZoneLocalEventItem,
+  TemporalTimelineOccurrenceCoordinate,
+  TemporalTimelineScheduledActivityItem,
+  TemporalTimelineScheduledEventItem,
+  TemporalTimelineScheduledItem,
+  TemporalTimelineScheduledOccurrenceItem,
+  TemporalTimelineWindow,
+  TemporalTimelineWindowCheckpointRequest,
+  TemporalTimelineWindowCheckpointResult,
+  TemporalTimelineWindowRequest,
+} from './timeline-read';
 export {
   commitTemporalDraft,
   createDeterministicTemporalIdFactory,
@@ -39,6 +167,7 @@ export {
   type SerializedTemporalPlacement,
   type TemporalCapability,
   type TemporalClock,
+  type TemporalCoarsePeriod,
   type TemporalDraft,
   type TemporalIdFactory,
   type TemporalOperationId,

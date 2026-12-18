@@ -2,11 +2,25 @@
   "$schema": "./schema/scope-v1.schema.json",
   "dictionary_version": 1,
   "status": "materialized",
-  "postgresql": {"major": 18, "schema": "dante"},
+  "postgresql": {
+    "major": 18,
+    "schema": "dante"
+  },
   "expected_baseline": {
-    "standalone_entries": {"tables": 68, "views": 5, "routines": 14, "total": 87},
-    "embedded_objects": {"triggers": 75, "physical_indexes": 95},
-    "constraints": {"foreign_keys": 68, "check_constraints": 120}
+    "standalone_entries": {
+      "tables": 68,
+      "views": 5,
+      "routines": 14,
+      "total": 87
+    },
+    "embedded_objects": {
+      "triggers": 75,
+      "physical_indexes": 95
+    },
+    "constraints": {
+      "foreign_keys": 68,
+      "check_constraints": 120
+    }
   },
   "current_materialization": {
     "completed_stages": [
@@ -16,14 +30,105 @@
       "CP6-M04",
       "CP6-M05",
       "CP6-M06",
-      "CP6-M07"
+      "CP6-M07",
+      "B10-A",
+      "B10-B",
+      "B10-C",
+      "B10-D",
+      "B11-A",
+      "B11-B",
+      "B11-C",
+      "B13-A",
+      "B13-B",
+      "B13-C",
+      "B12-C",
+      "B14-U2",
+      "B14-U6-D",
+      "B14-U6-B",
+      "B14-U6-C",
+      "B14-U6-GUARD",
+      "B14-U6-MANUAL",
+      "B14-U6-ROLE",
+      "B14-U6-NAME",
+      "B14-U6-REALITY",
+      "B14-ACTIVITY-INTERVALS",
+      "B14-ROUTINE-OCCURRENCE-POLICY",
+      "B14-OPTIONAL-ROUTINE-LIFE-AREA",
+      "B14-ROUTINE-LISTING",
+      "B14-PLACEMENT-LOCK",
+      "B14-RECURRING-ACTIVITY-TEMPLATE",
+      "B14-EVENT-OCCURRENCE-POLICY",
+      "B14-REALITY-OBJECTIVES",
+      "B14-RECURRING-REALITY-OBJECTIVES",
+      "B14-ROUTINE-POLICY-CLEANUP",
+      "B14-RESOLUTION-INBOX",
+      "B14-PLANNED-SESSION-EXECUTION",
+      "B14-ACTIVITY-INSPECTOR",
+      "B14-M1-EDIT-INVENTORY",
+      "B14-M1-SCOPED-PROFILE-EDIT",
+      "B14-M1-ACTIVITY-PROFILE-READ-GUARD",
+      "B14-M2-OBJECTIVE-CORRECTION",
+      "B14-M2-OBJECTIVE-SERIES",
+      "B14-M3-RESIDUAL-EDITOR",
+      "B14-M4-EVENT-PROFILE",
+      "B14-UNTIMED-PLANNED-SESSION",
+      "B14-UNTIMED-PLANNED-OWNER-CONTRACT",
+      "B14-PLANNED-SESSION-TIME-EDIT",
+      "B14-M5-PLANNED-RETIREMENT",
+      "B14-M5-OBJECTIVE-EDITOR",
+      "B14-DRAFT-VAULT",
+      "B14-SESSION-PANEL",
+      "B14-SESSION-HIERARCHY",
+      "B14-SESSION-REALITY-PROJECTION",
+      "B14-SESSION-PAUSED-END",
+      "B14-OBJECTIVE-INPUT",
+      "B14-HOME-WORKSPACE-READS",
+      "B14-INDEPENDENT-PLANNED-SESSION",
+      "B14-PAST-ACTIVITY-REVIEW",
+      "B14-ACTIVITY-SESSION-LIFECYCLE",
+      "B14-RECURRING-LIFECYCLE-GUARD",
+      "B14-ACTIVITY-OBJECTIVE-LIFECYCLE-GUARD",
+      "B14-ATOMIC-RECURRING-DELETION",
+      "B14-ACTIVITY-TREE-HARD-DELETE",
+      "B14-COORDINATED-TIMELINE-UNDO",
+      "B14-EVENT-DELETION-INSTANCE-CHOICES",
+      "B14-EVENT-TIMELINE-PLACEMENT",
+      "B14-HARD-DELETE-REALITY-POLICY-GRAPH",
+      "B14-ACTIVITY-SESSION-SINGLE-DELETE",
+      "B14-RECURRING-PROFILE-EXCEPTIONS",
+      "B14-M1-STRUCTURAL-SERIES-REVISION",
+      "B14-EXISTING-RECURRENCE",
+      "B14-EXISTING-EVENT-FIRST",
+      "B14-EXISTING-EVENT-LEGACY-REPAIR",
+      "B14-EXISTING-EVENT-REPAIR-PERF",
+      "B14-FIRST-EVENT-DELETION-LIFECYCLE",
+      "B14-EXISTING-EVENT-LEGACY-CHECK-NAME",
+      "B14-OBJECTIVE-VERIFICATION",
+      "B14-RECORDED-OBJECTIVE-DELETE",
+      "B14-SELECTED-SERIES-PROTECTION",
+      "B14-OPEN-RENEWAL",
+      "B14-DRAFT-VAULT-CAPACITY",
+      "SESSION-RECORDING-EDITOR"
     ],
-    "standalone_entries": {"tables": 89, "views": 5, "routines": 18, "total": 112},
-    "embedded_objects": {"triggers": 77, "physical_indexes": 173},
-    "constraints": {"foreign_keys": 91, "check_constraints": 272}
+    "standalone_entries": {
+      "tables": 249,
+      "views": 5,
+      "routines": 280,
+      "total": 534
+    },
+    "embedded_objects": {
+      "triggers": 111,
+      "physical_indexes": 506
+    },
+    "constraints": {
+      "foreign_keys": 450,
+      "check_constraints": 621
+    }
   },
   "technical_foundation": {
-    "excluded_tables": ["dante.alembic_version"],
+    "excluded_tables": [
+      "dante.alembic_version"
+    ],
     "roles": [
       "dante_owner",
       "dante_migrator",
@@ -32,11 +137,21 @@
     ]
   },
   "extension_owned": {
-    "postgis": {"version_policy": "foundation dependency; current repository baseline 3.6.4"},
-    "vector": {"version_policy": "foundation dependency; current repository baseline 0.8.6"},
-    "pg_trgm": {"version_policy": "foundation dependency; extension-owned objects excluded from DANTE object entries"},
-    "unaccent": {"version_policy": "foundation dependency; extension-owned objects excluded from DANTE object entries"},
-    "pg_stat_statements": {"version_policy": "foundation dependency; extension-owned objects excluded from DANTE object entries"}
+    "postgis": {
+      "version_policy": "foundation dependency; current repository baseline 3.6.4"
+    },
+    "vector": {
+      "version_policy": "foundation dependency; current repository baseline 0.8.6"
+    },
+    "pg_trgm": {
+      "version_policy": "foundation dependency; extension-owned objects excluded from DANTE object entries"
+    },
+    "unaccent": {
+      "version_policy": "foundation dependency; extension-owned objects excluded from DANTE object entries"
+    },
+    "pg_stat_statements": {
+      "version_policy": "foundation dependency; extension-owned objects excluded from DANTE object entries"
+    }
   },
   "materialization_rules": {
     "object_entries_only_with_real_objects": true,

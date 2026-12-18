@@ -1,5 +1,7 @@
+import { TimeControl } from './temporal-create-core-u2';
+import { clockMinutes } from '../../temporal/time-segment';
 import { Temporal } from '@dante/time';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type {
@@ -13,7 +15,6 @@ import type {
 import { useTemporalCreateContextCreator } from './temporal-create-context-catalog';
 import { TemporalCreateContextPicker } from './temporal-create-context-picker';
 import {
-  TEMPORAL_CREATE_DURATION_OPTIONS,
   temporalCreateDurationFromEndDateTime,
   temporalCreateDurationLabel,
   temporalCreateEndDateTime,
@@ -33,6 +34,12 @@ type TemporalCreateCoreFieldsProps = Readonly<{
 type QuickRecurrence =
   'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
 
+type TimeBand = Readonly<{
+  key: 'morning' | 'afternoon' | 'evening' | 'night';
+  start: string;
+  end: string;
+}>;
+
 const WEEKDAYS: readonly TemporalCreateWeekday[] = Object.freeze([
   'MO',
   'TU',
@@ -42,6 +49,55 @@ const WEEKDAYS: readonly TemporalCreateWeekday[] = Object.freeze([
   'SA',
   'SU',
 ]);
+
+const TIME_BANDS: readonly TimeBand[] = Object.freeze([
+  Object.freeze({ key: 'morning', start: '06:00', end: '12:00' }),
+  Object.freeze({ key: 'afternoon', start: '12:00', end: '18:00' }),
+  Object.freeze({ key: 'evening', start: '18:00', end: '23:00' }),
+  Object.freeze({ key: 'night', start: '23:00', end: '06:00' }),
+]);
+
+const FALLBACK_TIME_ZONES = Object.freeze([
+  'Europe/Rome',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Europe/Madrid',
+  'Europe/Athens',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Sao_Paulo',
+  'Asia/Dubai',
+  'Asia/Kolkata',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+  'Pacific/Auckland',
+  'UTC',
+]);
+
+function supportedTimeZones(): readonly string[] {
+  const intl = Intl as typeof Intl & {
+    supportedValuesOf?: (key: string) => string[];
+  };
+  try {
+    const values = intl.supportedValuesOf?.('timeZone') ?? [];
+    if (values.length > 0) {
+      return Object.freeze(
+        Array.from(new Set(['UTC', ...values])).sort((left, right) =>
+          left.localeCompare(right),
+        ),
+      );
+    }
+  } catch {
+    // Fall back to a stable representative list on older runtimes.
+  }
+  return FALLBACK_TIME_ZONES;
+}
+
+const TIME_ZONES = supportedTimeZones();
 
 function weekdayForDate(date: string): TemporalCreateWeekday {
   try {
@@ -77,6 +133,15 @@ function safeAllDayEndDate(startDate: string, currentEndDate: string): string {
   }
 }
 
+function GlobeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8" />
+      <path d="M4 12h16M12 4c2.2 2.1 3.3 4.8 3.3 8S14.2 17.9 12 20M12 4c-2.2 2.1-3.3 4.8-3.3 8S9.8 17.9 12 20" />
+    </svg>
+  );
+}
+
 export function TemporalCreateCoreFields({
   fields,
   contexts,
@@ -90,39 +155,61 @@ export function TemporalCreateCoreFields({
   );
   const onCreateContext = useTemporalCreateContextCreator();
   const typeRegistry = temporalCreateTypeRegistry();
+  const [timeZoneOpen, setTimeZoneOpen] = useState(false);
+  const [timeBandOpen, setTimeBandOpen] = useState(false);
+  const timeZoneRootRef = useRef<HTMLDivElement | null>(null);
+  const timeBandRootRef = useRef<HTMLDivElement | null>(null);
+  const italian = i18n.language.toLowerCase().startsWith('it');
   const recurrenceOwner: Exclude<TemporalCreateRecurrenceOwner, null> =
     fields.kind === 'event' ? 'event' : 'routine';
   const patchEvent = (patch: Partial<TemporalCreateFields['event']>) =>
     onPatch({ event: { ...fields.event, ...patch } });
-  const durationOptions = TEMPORAL_CREATE_DURATION_OPTIONS.includes(
-    fields.durationMinutes,
-  )
-    ? TEMPORAL_CREATE_DURATION_OPTIONS
-    : Object.freeze(
-        [...TEMPORAL_CREATE_DURATION_OPTIONS, fields.durationMinutes].sort(
-          (left, right) => left - right,
-        ),
-      );
 
-  const durationControl = (
-    <label className="temporal-create-control">
-      <span>{t(($) => $.common.home.timeline.create.duration)}</span>
-      <select
-        data-create-path="durationMinutes"
-        value={fields.durationMinutes}
-        onChange={(event) =>
-          onPatch({ durationMinutes: Number(event.currentTarget.value) })
-        }
-      >
-        {durationOptions.map((minutes) => (
-          <option key={minutes} value={minutes}>
-            {temporalCreateDurationLabel(minutes)}
-          </option>
-        ))}
-      </select>
-      {renderError('durationMinutes')}
-    </label>
-  );
+  const bandLabels: Readonly<Record<TimeBand['key'], string>> = italian
+    ? {
+        morning: 'Mattina',
+        afternoon: 'Pomeriggio',
+        evening: 'Sera',
+        night: 'Notte',
+      }
+    : {
+        morning: 'Morning',
+        afternoon: 'Afternoon',
+        evening: 'Evening',
+        night: 'Night',
+      };
+
+  useEffect(() => {
+    if (!timeZoneOpen) {
+      return;
+    }
+    const dismiss = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !timeZoneRootRef.current?.contains(event.target)
+      ) {
+        setTimeZoneOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    return () => document.removeEventListener('pointerdown', dismiss, true);
+  }, [timeZoneOpen]);
+
+  useEffect(() => {
+    if (!timeBandOpen) {
+      return;
+    }
+    const dismiss = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !timeBandRootRef.current?.contains(event.target)
+      ) {
+        setTimeBandOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    return () => document.removeEventListener('pointerdown', dismiss, true);
+  }, [timeBandOpen]);
 
   const changeKind = (kind: TemporalCreateKind) => {
     if (kind === fields.kind) {
@@ -137,7 +224,8 @@ export function TemporalCreateCoreFields({
       onPatch({
         kind,
         timeSemantics:
-          fields.timeSemantics === 'unscheduled'
+          fields.timeSemantics === 'unscheduled' ||
+          fields.timeSemantics === 'coarse'
             ? 'timed'
             : fields.timeSemantics,
         scheduling: {
@@ -174,8 +262,8 @@ export function TemporalCreateCoreFields({
     fields.timeZoneId,
   );
 
-  const patchEventEnd = (endDate: string, endTime: string) => {
-    const duration = temporalCreateDurationFromEndDateTime(
+  const patchEnd = (endDate: string, endTime: string) => {
+    let duration = temporalCreateDurationFromEndDateTime(
       fields.date,
       fields.startTime,
       endDate,
@@ -183,9 +271,87 @@ export function TemporalCreateCoreFields({
       fields.timeMode,
       fields.timeZoneId,
     );
+    if (duration === null && endDate === fields.date) {
+      try {
+        const nextDate = Temporal.PlainDate.from(fields.date)
+          .add({ days: 1 })
+          .toString();
+        duration = temporalCreateDurationFromEndDateTime(
+          fields.date,
+          fields.startTime,
+          nextDate,
+          endTime,
+          fields.timeMode,
+          fields.timeZoneId,
+        );
+      } catch {
+        duration = null;
+      }
+    }
     if (duration !== null) {
       onPatch({ durationMinutes: duration });
     }
+  };
+
+  const patchStartTime = (startTime: string) => {
+    let duration = temporalCreateDurationFromEndDateTime(
+      fields.date,
+      startTime,
+      end.date,
+      end.time,
+      fields.timeMode,
+      fields.timeZoneId,
+    );
+    if (duration === null && end.date === fields.date) {
+      const nextDate = Temporal.PlainDate.from(fields.date)
+        .add({ days: 1 })
+        .toString();
+      duration = temporalCreateDurationFromEndDateTime(
+        fields.date,
+        startTime,
+        nextDate,
+        end.time,
+        fields.timeMode,
+        fields.timeZoneId,
+      );
+    }
+    onPatch({
+      startTime,
+      ...(duration === null ? {} : { durationMinutes: duration }),
+    });
+  };
+
+  const applyTimeBand = (band: TimeBand) => {
+    let endDate = fields.date;
+    const startMinute = clockMinutes(band.start);
+    const endMinute = clockMinutes(band.end);
+    if (
+      startMinute !== null &&
+      endMinute !== null &&
+      endMinute <= startMinute
+    ) {
+      try {
+        endDate = Temporal.PlainDate.from(fields.date)
+          .add({ days: 1 })
+          .toString();
+      } catch {
+        endDate = fields.date;
+      }
+    }
+
+    const duration = temporalCreateDurationFromEndDateTime(
+      fields.date,
+      band.start,
+      endDate,
+      band.end,
+      fields.timeMode,
+      fields.timeZoneId,
+    );
+
+    if (duration !== null) {
+      onPatch({ startTime: band.start, durationMinutes: duration });
+    }
+    setTimeBandOpen(false);
   };
 
   const changeQuickRecurrence = (value: QuickRecurrence) => {
@@ -235,11 +401,22 @@ export function TemporalCreateCoreFields({
     });
   };
 
+  const timeZoneLabel =
+    fields.timeMode === 'floating'
+      ? italian
+        ? 'Ora locale'
+        : 'Local time'
+      : fields.timeZoneId;
+
+  const startLabel = italian ? 'Inizio' : 'Start';
+
   return (
     <>
       <fieldset className="temporal-create-type-fieldset">
-        <legend>{copy.typeLabel}</legend>
-        <div className="temporal-create-type-grid">
+        <legend className="temporal-create-visually-hidden">
+          {copy.typeLabel}
+        </legend>
+        <div className="temporal-create-type-grid is-four">
           {typeRegistry.map((descriptor) => (
             <button
               key={descriptor.kind}
@@ -256,6 +433,24 @@ export function TemporalCreateCoreFields({
               </strong>
             </button>
           ))}
+          <button
+            type="button"
+            className="is-deferred"
+            disabled
+            aria-disabled="true"
+          >
+            <strong>Timer</strong>
+            <small>{italian ? 'Prossimamente' : 'Coming soon'}</small>
+          </button>
+          <button
+            type="button"
+            className="is-deferred"
+            disabled
+            aria-disabled="true"
+          >
+            <strong>{italian ? 'Sveglia' : 'Alarm'}</strong>
+            <small>{italian ? 'Prossimamente' : 'Coming soon'}</small>
+          </button>
         </div>
       </fieldset>
 
@@ -263,7 +458,7 @@ export function TemporalCreateCoreFields({
         className="temporal-create-choice-group"
         data-create-path="timeSemantics"
       >
-        <legend>
+        <legend className="temporal-create-visually-hidden">
           {fields.kind === 'activity'
             ? copy.activity.placement
             : copy.event.when}
@@ -308,90 +503,151 @@ export function TemporalCreateCoreFields({
       </fieldset>
       {renderError('timeSemantics')}
 
-      {fields.kind === 'activity' && fields.timeSemantics === 'timed' ? (
-        <div className="temporal-create-temporal-row">
-          <label className="temporal-create-control">
-            <span>{t(($) => $.common.home.timeline.create.date)}</span>
-            <input
-              data-create-path="date"
-              type="date"
-              value={fields.date}
-              onChange={(event) => onPatch({ date: event.currentTarget.value })}
-            />
-            {renderError('date')}
-          </label>
-          <label className="temporal-create-control">
-            <span>{t(($) => $.common.home.timeline.create.start)}</span>
-            <input
-              data-create-path="startTime"
-              type="time"
-              step="300"
+      {fields.timeSemantics === 'timed' ? (
+        <div className="temporal-create-when-block">
+          <div className="temporal-create-date-time-row">
+            <div
+              ref={timeZoneRootRef}
+              className="temporal-create-timezone-control"
+            >
+              <button
+                className={`temporal-create-timezone-trigger${timeZoneOpen ? ' is-open' : ''}`}
+                type="button"
+                aria-label={`${italian ? 'Fuso orario' : 'Time zone'}: ${timeZoneLabel}`}
+                aria-expanded={timeZoneOpen}
+                title={timeZoneLabel}
+                onClick={() => setTimeZoneOpen((current) => !current)}
+              >
+                <GlobeIcon />
+              </button>
+              {timeZoneOpen ? (
+                <div className="temporal-create-timezone-panel">
+                  <div className="temporal-create-timezone-current">
+                    <GlobeIcon />
+                    <span>{timeZoneLabel}</span>
+                  </div>
+                  <div className="temporal-create-timezone-list">
+                    <button
+                      type="button"
+                      className={
+                        fields.timeMode === 'floating' ? 'is-selected' : ''
+                      }
+                      onClick={() => onPatch({ timeMode: 'floating' })}
+                    >
+                      {italian ? 'Ora locale' : 'Local time'}
+                    </button>
+                    {TIME_ZONES.map((zoneId) => (
+                      <button
+                        key={zoneId}
+                        type="button"
+                        className={
+                          fields.timeMode === 'zoned' &&
+                          fields.timeZoneId === zoneId
+                            ? 'is-selected'
+                            : ''
+                        }
+                        onClick={() =>
+                          onPatch({ timeMode: 'zoned', timeZoneId: zoneId })
+                        }
+                      >
+                        {zoneId.replaceAll('_', ' ')}
+                      </button>
+                    ))}
+                  </div>
+                  {renderError('timeZoneId')}
+                </div>
+              ) : null}
+            </div>
+
+            <label className="temporal-create-control temporal-create-date-control">
+              <span className="temporal-create-visually-hidden">
+                {t(($) => $.common.home.timeline.create.date)}
+              </span>
+              <input
+                data-create-path="date"
+                type="date"
+                value={fields.date}
+                onChange={(event) =>
+                  onPatch({ date: event.currentTarget.value })
+                }
+                aria-label={t(($) => $.common.home.timeline.create.date)}
+              />
+              {renderError('date')}
+            </label>
+
+            <TimeControl
+              label={startLabel}
               value={fields.startTime}
-              onChange={(event) =>
-                onPatch({ startTime: event.currentTarget.value })
+              dataPath="startTime"
+              onChange={patchStartTime}
+              helper={renderError('startTime')}
+            />
+
+            <div
+              ref={timeBandRootRef}
+              className="temporal-create-time-band-control"
+            >
+              <button
+                type="button"
+                className="temporal-create-time-band-trigger"
+                aria-label={italian ? 'Fasce orarie' : 'Time bands'}
+                aria-expanded={timeBandOpen}
+                onClick={() => setTimeBandOpen((current) => !current)}
+              >
+                <span aria-hidden="true">→</span>
+                <small aria-hidden="true">⌄</small>
+              </button>
+              {timeBandOpen ? (
+                <div
+                  className="temporal-create-time-band-panel"
+                  role="dialog"
+                  aria-label={italian ? 'Fasce orarie' : 'Time bands'}
+                >
+                  {TIME_BANDS.map((band) => (
+                    <button
+                      key={band.key}
+                      type="button"
+                      onClick={() => applyTimeBand(band)}
+                    >
+                      <strong>{bandLabels[band.key]}</strong>
+                      <small>{`${band.start}–${band.end}`}</small>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            <TimeControl
+              label={copy.event.end}
+              value={end.time}
+              dataPath="endTime"
+              onChange={(endTime) => patchEnd(end.date, endTime)}
+              helper={
+                <>
+                  {end.dayOffset > 0 ? `+${end.dayOffset}d · ` : ''}
+                  {temporalCreateDurationLabel(fields.durationMinutes)}
+                  {renderError('durationMinutes')}
+                </>
               }
             />
-            {renderError('startTime')}
-          </label>
-          {durationControl}
+          </div>
         </div>
       ) : null}
 
       {fields.kind === 'activity' && fields.timeSemantics === 'all-day' ? (
         <div className="temporal-create-grid one">
           <label className="temporal-create-control">
-            <span>{t(($) => $.common.home.timeline.create.date)}</span>
+            <span className="temporal-create-visually-hidden">
+              {t(($) => $.common.home.timeline.create.date)}
+            </span>
             <input
               data-create-path="date"
               type="date"
               value={fields.date}
               onChange={(event) => onPatch({ date: event.currentTarget.value })}
+              aria-label={t(($) => $.common.home.timeline.create.date)}
             />
             {renderError('date')}
-          </label>
-        </div>
-      ) : null}
-
-      {fields.kind === 'activity' && fields.timeSemantics === 'unscheduled' ? (
-        <div className="temporal-create-grid one">{durationControl}</div>
-      ) : null}
-
-      {fields.kind === 'event' && fields.timeSemantics === 'timed' ? (
-        <div className="temporal-create-event-time-grid">
-          <label className="temporal-create-control">
-            <span>{t(($) => $.common.home.timeline.create.date)}</span>
-            <input
-              data-create-path="date"
-              type="date"
-              value={fields.date}
-              onChange={(event) => onPatch({ date: event.currentTarget.value })}
-            />
-            {renderError('date')}
-          </label>
-          <label className="temporal-create-control">
-            <span>{t(($) => $.common.home.timeline.create.start)}</span>
-            <input
-              data-create-path="startTime"
-              type="time"
-              step="300"
-              value={fields.startTime}
-              onChange={(event) =>
-                onPatch({ startTime: event.currentTarget.value })
-              }
-            />
-            {renderError('startTime')}
-          </label>
-          <label className="temporal-create-control">
-            <span>{copy.event.end}</span>
-            <input
-              type="time"
-              step="300"
-              value={end.time}
-              onChange={(event) =>
-                patchEventEnd(end.date, event.currentTarget.value)
-              }
-            />
-            {end.dayOffset > 0 ? <small>+{end.dayOffset}d</small> : null}
           </label>
         </div>
       ) : null}
@@ -399,13 +655,16 @@ export function TemporalCreateCoreFields({
       {fields.kind === 'event' && fields.timeSemantics === 'all-day' ? (
         <div className="temporal-create-grid two">
           <label className="temporal-create-control">
-            <span>
+            <span className="temporal-create-visually-hidden">
               {t(($) => $.common.home.timeline.create.eventDetails.startDate)}
             </span>
             <input
               data-create-path="date"
               type="date"
               value={fields.date}
+              aria-label={t(
+                ($) => $.common.home.timeline.create.eventDetails.startDate,
+              )}
               onChange={(event) => {
                 const date = event.currentTarget.value;
                 onPatch({
@@ -423,13 +682,16 @@ export function TemporalCreateCoreFields({
             {renderError('date')}
           </label>
           <label className="temporal-create-control">
-            <span>
+            <span className="temporal-create-visually-hidden">
               {t(($) => $.common.home.timeline.create.eventDetails.endDate)}
             </span>
             <input
               data-create-path="event.allDayEndDate"
               type="date"
               value={fields.event.allDayEndDate}
+              aria-label={t(
+                ($) => $.common.home.timeline.create.eventDetails.endDate,
+              )}
               onChange={(event) =>
                 patchEvent({ allDayEndDate: event.currentTarget.value })
               }
@@ -441,8 +703,11 @@ export function TemporalCreateCoreFields({
 
       <div className="temporal-create-event-quick-row">
         <label className="temporal-create-control">
-          <span>{copy.event.repeat}</span>
+          <span className="temporal-create-visually-hidden">
+            {copy.event.repeat}
+          </span>
           <select
+            aria-label={copy.event.repeat}
             value={quickRecurrence(fields)}
             onChange={(event) =>
               changeQuickRecurrence(
@@ -467,6 +732,7 @@ export function TemporalCreateCoreFields({
           onChange={(contextId) => onPatch({ contextId })}
           onCreateContext={onCreateContext}
         />
+        {renderError('contextId')}
       </div>
 
       {fields.kind === 'event' ? (

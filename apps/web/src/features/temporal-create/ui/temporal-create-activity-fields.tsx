@@ -5,10 +5,9 @@ import type {
   TemporalCreateFields,
   TemporalCreateSurface,
 } from '../model/temporal-create-session';
-import {
-  TEMPORAL_CREATE_BUFFER_OPTIONS,
-  temporalCreateDurationLabel,
-} from './temporal-create-field-shared';
+
+import { TimeControl } from './temporal-create-core-u2';
+import './temporal-create-activity-polish.css';
 
 type ActivityFieldsProps = Readonly<{
   fields: TemporalCreateFields;
@@ -22,534 +21,230 @@ export function TemporalCreateActivityFields({
   onPatch,
   renderError,
 }: ActivityFieldsProps) {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
+  const italian = i18n.language.toLowerCase().startsWith('it');
   const scheduling = fields.scheduling;
-  const execution = fields.execution;
   const unplaced = fields.timeSemantics === 'unscheduled';
+
+  /* Timed Activity planning is authored by the interval surface above. Keep
+     this section only for B04 constraints that still belong to an unplaced
+     Activity; do not render a second, empty "Pianificazione" surface. */
+  if (!unplaced) return null;
 
   const patchScheduling = (
     patch: Partial<TemporalCreateFields['scheduling']>,
   ) => onPatch({ scheduling: { ...scheduling, ...patch } });
-  const patchExecution = (patch: Partial<TemporalCreateFields['execution']>) =>
-    onPatch({ execution: { ...execution, ...patch } });
 
   return (
-    <>
-      <section
-        className="temporal-create-section"
-        aria-labelledby="temporal-create-activity-planning-heading"
-      >
-        <div className="temporal-create-section__heading">
-          <div>
-            <h3 id="temporal-create-activity-planning-heading">
-              {t(($) => $.common.home.timeline.create.timeSemantics.label)}
-            </h3>
-            <p>
-              {t(($) => $.common.home.timeline.create.planning.description)}
-            </p>
-          </div>
-        </div>
+    <section
+      className="temporal-create-section is-wide"
+      aria-labelledby="temporal-create-activity-constraints-heading"
+    >
+      <div className="temporal-create-section__heading">
+        <h3 id="temporal-create-activity-constraints-heading">
+          {italian ? 'Vincoli temporali' : 'Time constraints'}
+        </h3>
+      </div>
 
-        <div className={`temporal-create-grid ${unplaced ? 'two' : 'one'}`}>
-          {unplaced ? (
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.constraint)}
-              </span>
-              <select
-                value={scheduling.constraintKind}
-                onChange={(event) =>
-                  patchScheduling({
-                    constraintKind: event.currentTarget
-                      .value as TemporalCreateFields['scheduling']['constraintKind'],
-                  })
-                }
-              >
-                <option value="none">
-                  {t(
-                    ($) =>
-                      $.common.home.timeline.create.planning.constraintNone,
-                  )}
-                </option>
-                <option value="open">
-                  {t(
-                    ($) =>
-                      $.common.home.timeline.create.planning.constraintOpen,
-                  )}
-                </option>
-                <option value="bounded-window">
-                  {t(
-                    ($) =>
-                      $.common.home.timeline.create.planning.constraintWindow,
-                  )}
-                </option>
-                <option value="deadline">
-                  {t(
-                    ($) =>
-                      $.common.home.timeline.create.planning.constraintDeadline,
-                  )}
-                </option>
-                <option value="preferred-window">
-                  {t(
-                    ($) =>
-                      $.common.home.timeline.create.planning
-                        .constraintPreferred,
-                  )}
-                </option>
-              </select>
-            </label>
-          ) : null}
+      <label className="temporal-create-control">
+        <span>{italian ? 'Vincolo temporale' : 'Time constraint'}</span>
+        <select
+          value={scheduling.constraintKind}
+          onChange={(event) =>
+            patchScheduling({
+              constraintKind: event.currentTarget
+                .value as TemporalCreateFields['scheduling']['constraintKind'],
+            })
+          }
+        >
+          <option value="none">
+            {t(($) => $.common.home.timeline.create.planning.constraintNone)}
+          </option>
+          <option value="open">
+            {t(($) => $.common.home.timeline.create.planning.constraintOpen)}
+          </option>
+          <option value="bounded-window">
+            {t(($) => $.common.home.timeline.create.planning.constraintWindow)}
+          </option>
+          <option value="deadline">
+            {t(
+              ($) => $.common.home.timeline.create.planning.constraintDeadline,
+            )}
+          </option>
+          <option value="preferred-window">
+            {t(
+              ($) => $.common.home.timeline.create.planning.constraintPreferred,
+            )}
+          </option>
+        </select>
+      </label>
 
-          <label className="temporal-create-control">
-            <span>
-              {t(($) => $.common.home.timeline.create.planning.movement)}
-            </span>
-            <select
-              value={scheduling.movementPolicy}
-              onChange={(event) =>
-                patchScheduling({
-                  movementPolicy: event.currentTarget
-                    .value as TemporalCreateFields['scheduling']['movementPolicy'],
-                })
-              }
-            >
-              <option value="locked">
-                {t(
-                  ($) => $.common.home.timeline.create.planning.movementLocked,
-                )}
-              </option>
-              <option value="window">
-                {t(
-                  ($) => $.common.home.timeline.create.planning.movementWindow,
-                )}
-              </option>
-              <option value="confirm">
-                {t(
-                  ($) => $.common.home.timeline.create.planning.movementConfirm,
-                )}
-              </option>
-              <option value="free">
-                {t(($) => $.common.home.timeline.create.planning.movementFree)}
-              </option>
-            </select>
-          </label>
-        </div>
-
-        {unplaced && scheduling.constraintKind === 'bounded-window' ? (
-          <div
-            className="temporal-create-grid four"
-            data-create-path="scheduling.window"
-          >
-            <label className="temporal-create-control">
-              <span>
-                {t(
-                  ($) => $.common.home.timeline.create.planning.windowStartDate,
-                )}
-              </span>
-              <input
-                type="date"
-                value={scheduling.windowStartDate}
-                onChange={(event) =>
-                  patchScheduling({
-                    windowStartDate: event.currentTarget.value,
-                  })
-                }
-              />
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(
-                  ($) => $.common.home.timeline.create.planning.windowStartTime,
-                )}
-              </span>
-              <input
-                type="time"
-                value={scheduling.windowStartTime}
-                onChange={(event) =>
-                  patchScheduling({
-                    windowStartTime: event.currentTarget.value,
-                  })
-                }
-              />
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.windowEndDate)}
-              </span>
-              <input
-                type="date"
-                value={scheduling.windowEndDate}
-                onChange={(event) =>
-                  patchScheduling({ windowEndDate: event.currentTarget.value })
-                }
-              />
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.windowEndTime)}
-              </span>
-              <input
-                type="time"
-                value={scheduling.windowEndTime}
-                onChange={(event) =>
-                  patchScheduling({ windowEndTime: event.currentTarget.value })
-                }
-              />
-            </label>
-            {renderError('scheduling.window')}
-          </div>
-        ) : null}
-
-        {unplaced && scheduling.constraintKind === 'deadline' ? (
-          <div
-            className="temporal-create-grid four"
-            data-create-path="scheduling.deadline"
-          >
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.earliestDate)}
-              </span>
-              <input
-                type="date"
-                value={scheduling.earliestStartDate}
-                onChange={(event) =>
-                  patchScheduling({
-                    earliestStartDate: event.currentTarget.value,
-                  })
-                }
-              />
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.earliestTime)}
-              </span>
-              <input
-                type="time"
-                value={scheduling.earliestStartTime}
-                onChange={(event) =>
-                  patchScheduling({
-                    earliestStartTime: event.currentTarget.value,
-                  })
-                }
-              />
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.deadlineDate)}
-              </span>
-              <input
-                type="date"
-                value={scheduling.deadlineDate}
-                onChange={(event) =>
-                  patchScheduling({ deadlineDate: event.currentTarget.value })
-                }
-              />
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.deadlineTime)}
-              </span>
-              <input
-                type="time"
-                value={scheduling.deadlineTime}
-                onChange={(event) =>
-                  patchScheduling({ deadlineTime: event.currentTarget.value })
-                }
-              />
-            </label>
-            {renderError('scheduling.deadline')}
-          </div>
-        ) : null}
-
-        {unplaced && scheduling.constraintKind === 'preferred-window' ? (
-          <div
-            className="temporal-create-grid two"
-            data-create-path="scheduling.preferredWindow"
-          >
-            <label className="temporal-create-control">
-              <span>
-                {t(
-                  ($) => $.common.home.timeline.create.planning.preferredStart,
-                )}
-              </span>
-              <input
-                type="time"
-                value={scheduling.preferredStartTime}
-                onChange={(event) =>
-                  patchScheduling({
-                    preferredStartTime: event.currentTarget.value,
-                  })
-                }
-              />
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.planning.preferredEnd)}
-              </span>
-              <input
-                type="time"
-                value={scheduling.preferredEndTime}
-                onChange={(event) =>
-                  patchScheduling({
-                    preferredEndTime: event.currentTarget.value,
-                  })
-                }
-              />
-            </label>
-            {renderError('scheduling.preferredWindow')}
-          </div>
-        ) : null}
-
-        {unplaced && scheduling.constraintKind !== 'none' ? (
-          <label className="temporal-create-control">
-            <span>
-              {t(($) => $.common.home.timeline.create.planning.fallback)}
-            </span>
-            <select
-              value={scheduling.fallbackPolicy}
-              onChange={(event) =>
-                patchScheduling({
-                  fallbackPolicy: event.currentTarget
-                    .value as TemporalCreateFields['scheduling']['fallbackPolicy'],
-                })
-              }
-            >
-              <option value="inherit">
-                {t(
-                  ($) => $.common.home.timeline.create.planning.fallbackInherit,
-                )}
-              </option>
-              <option value="skip">
-                {t(($) => $.common.home.timeline.create.planning.fallbackSkip)}
-              </option>
-              <option value="same-window">
-                {t(
-                  ($) => $.common.home.timeline.create.planning.fallbackWindow,
-                )}
-              </option>
-              <option value="next-valid-date">
-                {t(($) => $.common.home.timeline.create.planning.fallbackNext)}
-              </option>
-              <option value="shorten-or-split">
-                {t(($) => $.common.home.timeline.create.planning.fallbackSplit)}
-              </option>
-              <option value="replan-dependencies">
-                {t(
-                  ($) => $.common.home.timeline.create.planning.fallbackReplan,
-                )}
-              </option>
-            </select>
-          </label>
-        ) : null}
-      </section>
-
-      <section
-        className="temporal-create-section"
-        aria-labelledby="temporal-create-execution-heading"
-      >
-        <div className="temporal-create-section__heading">
-          <div>
-            <h3 id="temporal-create-execution-heading">
-              {t(($) => $.common.home.timeline.create.execution.structure)}
-            </h3>
-          </div>
-        </div>
-
-        <div className="temporal-create-grid two">
-          <label className="temporal-create-control">
-            <span>
-              {t(($) => $.common.home.timeline.create.execution.structure)}
-            </span>
-            <select
-              value={execution.sessionMode}
-              onChange={(event) =>
-                patchExecution({
-                  sessionMode: event.currentTarget
-                    .value as TemporalCreateFields['execution']['sessionMode'],
-                })
-              }
-            >
-              <option value="indivisible">
-                {t(($) => $.common.home.timeline.create.execution.indivisible)}
-              </option>
-              <option value="splittable">
-                {t(($) => $.common.home.timeline.create.execution.splittable)}
-              </option>
-            </select>
-          </label>
-
-          {execution.sessionMode === 'splittable' ? (
-            <label className="temporal-create-control">
-              <span>
-                {t(
-                  ($) => $.common.home.timeline.create.execution.minimumSession,
-                )}
-              </span>
-              <input
-                data-create-path="execution.minSessionMinutes"
-                type="number"
-                min="5"
-                step="5"
-                value={execution.minSessionMinutes}
-                onChange={(event) =>
-                  patchExecution({
-                    minSessionMinutes: Number(event.currentTarget.value),
-                  })
-                }
-              />
-              {renderError('execution.minSessionMinutes')}
-            </label>
-          ) : null}
-        </div>
-
-        {execution.sessionMode === 'splittable' ? (
-          <div className="temporal-create-grid two">
-            <label className="temporal-create-control">
-              <span>
-                {t(
-                  ($) =>
-                    $.common.home.timeline.create.execution.maximumSessions,
-                )}
-              </span>
-              <input
-                data-create-path="execution.maxSessions"
-                type="number"
-                min="2"
-                max="99"
-                value={execution.maxSessions ?? ''}
-                placeholder={t(
-                  ($) => $.common.home.timeline.create.execution.noMaximum,
-                )}
-                onChange={(event) =>
-                  patchExecution({
-                    maxSessions:
-                      event.currentTarget.value === ''
-                        ? null
-                        : Number(event.currentTarget.value),
-                  })
-                }
-              />
-              {renderError('execution.maxSessions')}
-            </label>
-            <label className="temporal-create-control">
-              <span>
-                {t(($) => $.common.home.timeline.create.execution.spacing)}
-              </span>
-              <select
-                value={execution.spacingMinutes}
-                onChange={(event) =>
-                  patchExecution({
-                    spacingMinutes: Number(event.currentTarget.value),
-                  })
-                }
-              >
-                {TEMPORAL_CREATE_BUFFER_OPTIONS.map((value) => (
-                  <option key={value} value={value}>
-                    {temporalCreateDurationLabel(value)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        ) : null}
-
+      {scheduling.constraintKind === 'bounded-window' ? (
         <div
-          className="temporal-create-grid two"
-          data-create-path="execution.buffers"
+          className="temporal-create-grid four"
+          data-create-path="scheduling.window"
         >
           <label className="temporal-create-control">
             <span>
-              {t(($) => $.common.home.timeline.create.execution.preparation)}
+              {t(($) => $.common.home.timeline.create.planning.windowStartDate)}
             </span>
-            <select
-              value={execution.preparationMinutes}
+            <input
+              type="date"
+              value={scheduling.windowStartDate}
               onChange={(event) =>
-                patchExecution({
-                  preparationMinutes: Number(event.currentTarget.value),
-                })
+                patchScheduling({ windowStartDate: event.currentTarget.value })
               }
-            >
-              {TEMPORAL_CREATE_BUFFER_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {temporalCreateDurationLabel(value)}
-                </option>
-              ))}
-            </select>
+            />
           </label>
+          <div className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.windowStartTime)}
+            </span>
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.windowStartTime,
+              )}
+              dataPath="scheduling.windowStartTime"
+              value={scheduling.windowStartTime}
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ windowStartTime: time })}
+            />
+          </div>
           <label className="temporal-create-control">
             <span>
-              {t(($) => $.common.home.timeline.create.execution.recovery)}
+              {t(($) => $.common.home.timeline.create.planning.windowEndDate)}
             </span>
-            <select
-              value={execution.recoveryMinutes}
-              onChange={(event) =>
-                patchExecution({
-                  recoveryMinutes: Number(event.currentTarget.value),
-                })
-              }
-            >
-              {TEMPORAL_CREATE_BUFFER_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {temporalCreateDurationLabel(value)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {renderError('execution.buffers')}
-        </div>
-
-        <div className="temporal-create-check-grid">
-          {execution.sessionMode === 'splittable' ? (
-            <label>
-              <input
-                type="checkbox"
-                checked={execution.partialAllowed}
-                onChange={(event) =>
-                  patchExecution({
-                    partialAllowed: event.currentTarget.checked,
-                  })
-                }
-              />
-              <span>
-                {t(($) => $.common.home.timeline.create.execution.partial)}
-              </span>
-            </label>
-          ) : null}
-          <label>
             <input
-              type="checkbox"
-              checked={execution.finishEarlyAllowed}
+              type="date"
+              value={scheduling.windowEndDate}
               onChange={(event) =>
-                patchExecution({
-                  finishEarlyAllowed: event.currentTarget.checked,
+                patchScheduling({ windowEndDate: event.currentTarget.value })
+              }
+            />
+          </label>
+          <div className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.windowEndTime)}
+            </span>
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.windowEndTime,
+              )}
+              dataPath="scheduling.windowEndTime"
+              value={scheduling.windowEndTime}
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ windowEndTime: time })}
+            />
+          </div>
+          {renderError('scheduling.window')}
+        </div>
+      ) : null}
+
+      {scheduling.constraintKind === 'deadline' ? (
+        <div
+          className="temporal-create-grid four"
+          data-create-path="scheduling.deadline"
+        >
+          <label className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.earliestDate)}
+            </span>
+            <input
+              type="date"
+              value={scheduling.earliestStartDate}
+              onChange={(event) =>
+                patchScheduling({
+                  earliestStartDate: event.currentTarget.value,
                 })
               }
             />
-            <span>
-              {t(($) => $.common.home.timeline.create.execution.finishEarly)}
-            </span>
           </label>
-          {execution.sessionMode === 'splittable' ? (
-            <label>
-              <input
-                type="checkbox"
-                checked={execution.mergeCompatible}
-                onChange={(event) =>
-                  patchExecution({
-                    mergeCompatible: event.currentTarget.checked,
-                  })
-                }
-              />
-              <span>
-                {t(
-                  ($) =>
-                    $.common.home.timeline.create.execution.mergeCompatible,
-                )}
-              </span>
-            </label>
-          ) : null}
+          <div className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.earliestTime)}
+            </span>
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.earliestTime,
+              )}
+              dataPath="scheduling.earliestStartTime"
+              value={scheduling.earliestStartTime}
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ earliestStartTime: time })}
+            />
+          </div>
+          <label className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.deadlineDate)}
+            </span>
+            <input
+              type="date"
+              value={scheduling.deadlineDate}
+              onChange={(event) =>
+                patchScheduling({ deadlineDate: event.currentTarget.value })
+              }
+            />
+          </label>
+          <div className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.deadlineTime)}
+            </span>
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.deadlineTime,
+              )}
+              dataPath="scheduling.deadlineTime"
+              value={scheduling.deadlineTime}
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ deadlineTime: time })}
+            />
+          </div>
+          {renderError('scheduling.deadline')}
         </div>
-      </section>
-    </>
+      ) : null}
+
+      {scheduling.constraintKind === 'preferred-window' ? (
+        <div
+          className="temporal-create-grid two"
+          data-create-path="scheduling.preferredWindow"
+        >
+          <div className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.preferredStart)}
+            </span>
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.preferredStart,
+              )}
+              dataPath="scheduling.preferredStartTime"
+              value={scheduling.preferredStartTime}
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ preferredStartTime: time })}
+            />
+          </div>
+          <div className="temporal-create-control">
+            <span>
+              {t(($) => $.common.home.timeline.create.planning.preferredEnd)}
+            </span>
+            <TimeControl
+              label={t(
+                ($) => $.common.home.timeline.create.planning.preferredEnd,
+              )}
+              dataPath="scheduling.preferredEndTime"
+              value={scheduling.preferredEndTime}
+              allowEmpty
+              clearable
+              onChange={(time) => patchScheduling({ preferredEndTime: time })}
+            />
+          </div>
+          {renderError('scheduling.preferredWindow')}
+        </div>
+      ) : null}
+    </section>
   );
 }

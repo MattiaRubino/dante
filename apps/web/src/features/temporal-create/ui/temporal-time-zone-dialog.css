@@ -1,0 +1,286 @@
+/* The sole timezone configuration surface, shared by all Create and Edit flows.
+   The body portal prevents the Create/Inspector scroll containers clipping it. */
+.temporal-create-timezone-panel.is-config-dialog {
+  position: fixed;
+  z-index: 10040;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 18px;
+  transform: none;
+  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
+  border-radius: 14px;
+  background: var(--dante-temporal-editor-modal-surface);
+}
+
+.temporal-create-timezone-panel.is-config-dialog h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.temporal-zone-dialog__toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-height: 28px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.temporal-zone-dialog__toggle input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  accent-color: var(--dante-semantic-color-home-chrome-active, #ea5c12);
+}
+
+.temporal-zone-dialog__toggle:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.temporal-zone-dialog__picker {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+
+.temporal-zone-dialog__picker > label {
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.temporal-zone-dialog__choice {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-height: 41px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--dante-temporal-editor-border);
+  border-radius: 9px;
+  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
+  background: var(--dante-semantic-color-home-surface-control, #202b30);
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.temporal-zone-dialog__choice > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.temporal-zone-dialog__choice:hover,
+.temporal-zone-dialog__choice[aria-expanded='true'] {
+  border-color: var(--dante-semantic-color-home-chrome-active, #ea5c12);
+}
+
+.temporal-zone-dialog__options {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--dante-temporal-editor-border);
+  border-radius: 9px;
+  background: var(--dante-semantic-color-home-surface-control, #202b30);
+}
+
+.temporal-zone-dialog__options .temporal-create-timezone-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 39px;
+  font-size: 14px;
+}
+
+.temporal-zone-dialog__options .temporal-create-timezone-list {
+  max-height: min(200px, 30dvh);
+  min-height: 0;
+}
+
+.temporal-zone-dialog__options .temporal-create-timezone-list > button {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 37px;
+  padding: 7px 9px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.temporal-zone-dialog__offset {
+  font-variant-numeric: tabular-nums;
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  white-space: nowrap;
+}
+
+.temporal-zone-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dante-semantic-color-home-border-subtle, #526071);
+}
+
+.temporal-zone-dialog__actions button {
+  min-height: 35px;
+  min-width: 78px;
+  padding: 7px 15px;
+  border: 1px solid var(--dante-semantic-color-home-border-subtle, #526071);
+  border-radius: 9px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.temporal-zone-dialog__actions .is-primary {
+  color: #fff;
+  border-color: var(--dante-semantic-color-home-chrome-active, #ea5c12);
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-chrome-active, #ea5c12) 79%,
+    black
+  );
+}
+
+.temporal-zone-dialog__actions button:hover {
+  border-color: var(--dante-semantic-color-home-chrome-active, #ea5c12);
+}
+
+@media (max-width: 440px) {
+  .temporal-create-timezone-panel.is-config-dialog {
+    padding: 13px;
+    gap: 10px;
+  }
+  .temporal-zone-dialog__options .temporal-create-timezone-list > button {
+    grid-template-columns: 94px minmax(0, 1fr);
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+
+/* Same compact globe button in Quick, Advanced and every edit surface.
+   Override earlier editor-specific flex/width rules, not their layouts. */
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  > .temporal-create-timezone-control {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  > .temporal-create-timezone-control
+  > .temporal-create-timezone-trigger {
+  box-sizing: border-box;
+  display: flex;
+  width: auto;
+  min-width: 135px;
+  min-height: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  text-align: left;
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-trigger
+  > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: currentColor;
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: visible;
+  white-space: nowrap;
+  text-overflow: clip;
+  font-size: 12px;
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-chevron {
+  flex: none;
+  margin-left: 4px;
+}
+
+/* One recognizable, colored globe for Quick/Advanced Create and all Edit
+   surfaces; preserve the shared trigger geometry and accessible button label. */
+.temporal-time-mode-toolbar
+  .temporal-create-timezone-trigger
+  > svg.temporal-create-timezone-globe {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+  filter: drop-shadow(0 0 2px rgb(84 201 232 / 22%));
+}
+
+.temporal-create-timezone-globe__sphere {
+  fill: rgb(54 157 203 / 11%);
+  stroke: #6aceed;
+  stroke-width: 1.7;
+}
+
+.temporal-create-timezone-globe__grid {
+  stroke: #86d9ef;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.94;
+}
+
+.temporal-create-timezone-globe__accent {
+  fill: var(--dante-semantic-color-home-chrome-active, #ea5c12);
+  stroke: #f8b07d;
+  stroke-width: 0.7;
+}

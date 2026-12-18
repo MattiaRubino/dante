@@ -16,47 +16,98 @@
     "materialization_rules"
   ],
   "properties": {
-    "$schema": {"type": "string"},
-    "dictionary_version": {"const": 1},
-    "status": {"enum": ["readiness_only", "materializing", "materialized"]},
+    "$schema": {
+      "type": "string"
+    },
+    "dictionary_version": {
+      "const": 1
+    },
+    "status": {
+      "enum": [
+        "readiness_only",
+        "materializing",
+        "materialized"
+      ]
+    },
     "postgresql": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["major", "schema"],
-      "properties": {"major": {"const": 18}, "schema": {"const": "dante"}}
+      "required": [
+        "major",
+        "schema"
+      ],
+      "properties": {
+        "major": {
+          "const": 18
+        },
+        "schema": {
+          "const": "dante"
+        }
+      }
     },
     "expected_baseline": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["standalone_entries", "embedded_objects", "constraints"],
+      "required": [
+        "standalone_entries",
+        "embedded_objects",
+        "constraints"
+      ],
       "properties": {
         "standalone_entries": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["tables", "views", "routines", "total"],
+          "required": [
+            "tables",
+            "views",
+            "routines",
+            "total"
+          ],
           "properties": {
-            "tables": {"const": 68},
-            "views": {"const": 5},
-            "routines": {"const": 14},
-            "total": {"const": 87}
+            "tables": {
+              "const": 68
+            },
+            "views": {
+              "const": 5
+            },
+            "routines": {
+              "const": 14
+            },
+            "total": {
+              "const": 87
+            }
           }
         },
         "embedded_objects": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["triggers", "physical_indexes"],
+          "required": [
+            "triggers",
+            "physical_indexes"
+          ],
           "properties": {
-            "triggers": {"const": 75},
-            "physical_indexes": {"const": 95}
+            "triggers": {
+              "const": 75
+            },
+            "physical_indexes": {
+              "const": 95
+            }
           }
         },
         "constraints": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["foreign_keys", "check_constraints"],
+          "required": [
+            "foreign_keys",
+            "check_constraints"
+          ],
           "properties": {
-            "foreign_keys": {"const": 68},
-            "check_constraints": {"const": 120}
+            "foreign_keys": {
+              "const": 68
+            },
+            "check_constraints": {
+              "const": 120
+            }
           }
         }
       }
@@ -64,11 +115,16 @@
     "current_materialization": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["completed_stages", "standalone_entries", "embedded_objects", "constraints"],
+      "required": [
+        "completed_stages",
+        "standalone_entries",
+        "embedded_objects",
+        "constraints"
+      ],
       "properties": {
         "completed_stages": {
           "type": "array",
-          "maxItems": 7,
+          "maxItems": 128,
           "uniqueItems": true,
           "items": {
             "enum": [
@@ -78,37 +134,150 @@
               "CP6-M04",
               "CP6-M05",
               "CP6-M06",
-              "CP6-M07"
+              "CP6-M07",
+              "B10-A",
+              "B10-B",
+              "B10-C",
+              "B10-D",
+              "B11-A",
+              "B11-B",
+              "B11-C",
+              "B13-A",
+              "B13-B",
+              "B13-C",
+              "B12-C",
+              "B14-U2",
+              "B14-U6-D",
+              "B14-U6-B",
+              "B14-U6-C",
+              "B14-U6-GUARD",
+              "B14-U6-MANUAL",
+              "B14-U6-ROLE",
+              "B14-U6-NAME",
+              "B14-U6-REALITY",
+              "B14-ACTIVITY-INTERVALS",
+              "B14-ROUTINE-OCCURRENCE-POLICY",
+              "B14-OPTIONAL-ROUTINE-LIFE-AREA",
+              "B14-ROUTINE-LISTING",
+              "B14-PLACEMENT-LOCK",
+              "B14-RECURRING-ACTIVITY-TEMPLATE",
+              "B14-EVENT-OCCURRENCE-POLICY",
+              "B14-REALITY-OBJECTIVES",
+              "B14-RECURRING-REALITY-OBJECTIVES",
+              "B14-ROUTINE-POLICY-CLEANUP",
+              "B14-RESOLUTION-INBOX",
+              "B14-PLANNED-SESSION-EXECUTION",
+              "B14-ACTIVITY-INSPECTOR",
+              "B14-M1-EDIT-INVENTORY",
+              "B14-M1-SCOPED-PROFILE-EDIT",
+              "B14-M1-ACTIVITY-PROFILE-READ-GUARD",
+              "B14-M2-OBJECTIVE-CORRECTION",
+              "B14-M2-OBJECTIVE-SERIES",
+              "B14-M3-RESIDUAL-EDITOR",
+              "B14-M4-EVENT-PROFILE",
+              "B14-UNTIMED-PLANNED-SESSION",
+              "B14-UNTIMED-PLANNED-OWNER-CONTRACT",
+              "B14-PLANNED-SESSION-TIME-EDIT",
+              "B14-M5-PLANNED-RETIREMENT",
+              "B14-M5-OBJECTIVE-EDITOR",
+              "B14-DRAFT-VAULT",
+              "B14-SESSION-PANEL",
+              "B14-SESSION-HIERARCHY",
+              "B14-SESSION-REALITY-PROJECTION",
+              "B14-SESSION-PAUSED-END",
+              "B14-OBJECTIVE-INPUT",
+              "B14-HOME-WORKSPACE-READS",
+              "B14-INDEPENDENT-PLANNED-SESSION",
+              "B14-PAST-ACTIVITY-REVIEW",
+              "B14-ACTIVITY-SESSION-LIFECYCLE",
+              "B14-RECURRING-LIFECYCLE-GUARD",
+              "B14-ACTIVITY-OBJECTIVE-LIFECYCLE-GUARD",
+              "B14-ATOMIC-RECURRING-DELETION",
+              "B14-ACTIVITY-TREE-HARD-DELETE",
+              "B14-COORDINATED-TIMELINE-UNDO",
+              "B14-EVENT-DELETION-INSTANCE-CHOICES",
+              "B14-EVENT-TIMELINE-PLACEMENT",
+              "B14-HARD-DELETE-REALITY-POLICY-GRAPH",
+              "B14-ACTIVITY-SESSION-SINGLE-DELETE",
+              "B14-RECURRING-PROFILE-EXCEPTIONS",
+              "B14-M1-STRUCTURAL-SERIES-REVISION",
+              "B14-EXISTING-RECURRENCE",
+              "B14-EXISTING-EVENT-FIRST",
+              "B14-EXISTING-EVENT-LEGACY-REPAIR",
+              "B14-EXISTING-EVENT-REPAIR-PERF",
+              "B14-FIRST-EVENT-DELETION-LIFECYCLE",
+              "B14-EXISTING-EVENT-LEGACY-CHECK-NAME",
+              "B14-OBJECTIVE-VERIFICATION",
+              "B14-RECORDED-OBJECTIVE-DELETE",
+              "B14-SELECTED-SERIES-PROTECTION",
+              "B14-OPEN-RENEWAL",
+              "B14-DRAFT-VAULT-CAPACITY",
+              "SESSION-RECORDING-EDITOR"
             ]
           }
         },
         "standalone_entries": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["tables", "views", "routines", "total"],
+          "required": [
+            "tables",
+            "views",
+            "routines",
+            "total"
+          ],
           "properties": {
-            "tables": {"type": "integer", "minimum": 0},
-            "views": {"type": "integer", "minimum": 0},
-            "routines": {"type": "integer", "minimum": 0},
-            "total": {"type": "integer", "minimum": 0}
+            "tables": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "views": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "routines": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "embedded_objects": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["triggers", "physical_indexes"],
+          "required": [
+            "triggers",
+            "physical_indexes"
+          ],
           "properties": {
-            "triggers": {"type": "integer", "minimum": 0},
-            "physical_indexes": {"type": "integer", "minimum": 0}
+            "triggers": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "physical_indexes": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "constraints": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["foreign_keys", "check_constraints"],
+          "required": [
+            "foreign_keys",
+            "check_constraints"
+          ],
           "properties": {
-            "foreign_keys": {"type": "integer", "minimum": 0},
-            "check_constraints": {"type": "integer", "minimum": 0}
+            "foreign_keys": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "check_constraints": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         }
       }
@@ -116,9 +285,16 @@
     "technical_foundation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["excluded_tables", "roles"],
+      "required": [
+        "excluded_tables",
+        "roles"
+      ],
       "properties": {
-        "excluded_tables": {"const": ["dante.alembic_version"]},
+        "excluded_tables": {
+          "const": [
+            "dante.alembic_version"
+          ]
+        },
         "roles": {
           "const": [
             "dante_owner",
@@ -132,13 +308,29 @@
     "extension_owned": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["postgis", "vector", "pg_trgm", "unaccent", "pg_stat_statements"],
+      "required": [
+        "postgis",
+        "vector",
+        "pg_trgm",
+        "unaccent",
+        "pg_stat_statements"
+      ],
       "properties": {
-        "postgis": {"$ref": "#/$defs/extension"},
-        "vector": {"$ref": "#/$defs/extension"},
-        "pg_trgm": {"$ref": "#/$defs/extension"},
-        "unaccent": {"$ref": "#/$defs/extension"},
-        "pg_stat_statements": {"$ref": "#/$defs/extension"}
+        "postgis": {
+          "$ref": "#/$defs/extension"
+        },
+        "vector": {
+          "$ref": "#/$defs/extension"
+        },
+        "pg_trgm": {
+          "$ref": "#/$defs/extension"
+        },
+        "unaccent": {
+          "$ref": "#/$defs/extension"
+        },
+        "pg_stat_statements": {
+          "$ref": "#/$defs/extension"
+        }
       }
     },
     "materialization_rules": {
@@ -153,12 +345,24 @@
         "semantic_cross_file_validation_required"
       ],
       "properties": {
-        "object_entries_only_with_real_objects": {"const": true},
-        "same_change_required": {"const": true},
-        "empty_object_directories_forbidden": {"const": true},
-        "semantic_fields_human_authored": {"const": true},
-        "structural_fields_mechanically_reconciled": {"const": true},
-        "semantic_cross_file_validation_required": {"const": true}
+        "object_entries_only_with_real_objects": {
+          "const": true
+        },
+        "same_change_required": {
+          "const": true
+        },
+        "empty_object_directories_forbidden": {
+          "const": true
+        },
+        "semantic_fields_human_authored": {
+          "const": true
+        },
+        "structural_fields_mechanically_reconciled": {
+          "const": true
+        },
+        "semantic_cross_file_validation_required": {
+          "const": true
+        }
       }
     }
   },
@@ -166,36 +370,67 @@
     "extension": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version_policy"],
-      "properties": {"version_policy": {"type": "string", "minLength": 1}}
+      "required": [
+        "version_policy"
+      ],
+      "properties": {
+        "version_policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   },
   "allOf": [
     {
-      "if": {"properties": {"status": {"const": "readiness_only"}}},
+      "if": {
+        "properties": {
+          "status": {
+            "const": "readiness_only"
+          }
+        }
+      },
       "then": {
         "properties": {
           "current_materialization": {
             "properties": {
-              "completed_stages": {"maxItems": 0},
+              "completed_stages": {
+                "maxItems": 0
+              },
               "standalone_entries": {
                 "properties": {
-                  "tables": {"const": 0},
-                  "views": {"const": 0},
-                  "routines": {"const": 0},
-                  "total": {"const": 0}
+                  "tables": {
+                    "const": 0
+                  },
+                  "views": {
+                    "const": 0
+                  },
+                  "routines": {
+                    "const": 0
+                  },
+                  "total": {
+                    "const": 0
+                  }
                 }
               },
               "embedded_objects": {
                 "properties": {
-                  "triggers": {"const": 0},
-                  "physical_indexes": {"const": 0}
+                  "triggers": {
+                    "const": 0
+                  },
+                  "physical_indexes": {
+                    "const": 0
+                  }
                 }
               },
               "constraints": {
                 "properties": {
-                  "foreign_keys": {"const": 0},
-                  "check_constraints": {"const": 0}
+                  "foreign_keys": {
+                    "const": 0
+                  },
+                  "check_constraints": {
+                    "const": 0
+                  }
                 }
               }
             }
@@ -204,7 +439,13 @@
       }
     },
     {
-      "if": {"properties": {"status": {"const": "materialized"}}},
+      "if": {
+        "properties": {
+          "status": {
+            "const": "materialized"
+          }
+        }
+      },
       "then": {
         "properties": {
           "current_materialization": {
@@ -217,7 +458,85 @@
                   "CP6-M04",
                   "CP6-M05",
                   "CP6-M06",
-                  "CP6-M07"
+                  "CP6-M07",
+                  "B10-A",
+                  "B10-B",
+                  "B10-C",
+                  "B10-D",
+                  "B11-A",
+                  "B11-B",
+                  "B11-C",
+                  "B13-A",
+                  "B13-B",
+                  "B13-C",
+                  "B12-C",
+                  "B14-U2",
+                  "B14-U6-D",
+                  "B14-U6-B",
+                  "B14-U6-C",
+                  "B14-U6-GUARD",
+                  "B14-U6-MANUAL",
+                  "B14-U6-ROLE",
+                  "B14-U6-NAME",
+                  "B14-U6-REALITY",
+                  "B14-ACTIVITY-INTERVALS",
+                  "B14-ROUTINE-OCCURRENCE-POLICY",
+                  "B14-OPTIONAL-ROUTINE-LIFE-AREA",
+                  "B14-ROUTINE-LISTING",
+                  "B14-PLACEMENT-LOCK",
+                  "B14-RECURRING-ACTIVITY-TEMPLATE",
+                  "B14-EVENT-OCCURRENCE-POLICY",
+                  "B14-REALITY-OBJECTIVES",
+                  "B14-RECURRING-REALITY-OBJECTIVES",
+                  "B14-ROUTINE-POLICY-CLEANUP",
+                  "B14-RESOLUTION-INBOX",
+                  "B14-PLANNED-SESSION-EXECUTION",
+                  "B14-ACTIVITY-INSPECTOR",
+                  "B14-M1-EDIT-INVENTORY",
+                  "B14-M1-SCOPED-PROFILE-EDIT",
+                  "B14-M1-ACTIVITY-PROFILE-READ-GUARD",
+                  "B14-M2-OBJECTIVE-CORRECTION",
+                  "B14-M2-OBJECTIVE-SERIES",
+                  "B14-M3-RESIDUAL-EDITOR",
+                  "B14-M4-EVENT-PROFILE",
+                  "B14-UNTIMED-PLANNED-SESSION",
+                  "B14-UNTIMED-PLANNED-OWNER-CONTRACT",
+                  "B14-PLANNED-SESSION-TIME-EDIT",
+                  "B14-M5-PLANNED-RETIREMENT",
+                  "B14-M5-OBJECTIVE-EDITOR",
+                  "B14-DRAFT-VAULT",
+                  "B14-SESSION-PANEL",
+                  "B14-SESSION-HIERARCHY",
+                  "B14-SESSION-REALITY-PROJECTION",
+                  "B14-SESSION-PAUSED-END",
+                  "B14-OBJECTIVE-INPUT",
+                  "B14-HOME-WORKSPACE-READS",
+                  "B14-INDEPENDENT-PLANNED-SESSION",
+                  "B14-PAST-ACTIVITY-REVIEW",
+                  "B14-ACTIVITY-SESSION-LIFECYCLE",
+                  "B14-RECURRING-LIFECYCLE-GUARD",
+                  "B14-ACTIVITY-OBJECTIVE-LIFECYCLE-GUARD",
+                  "B14-ATOMIC-RECURRING-DELETION",
+                  "B14-ACTIVITY-TREE-HARD-DELETE",
+                  "B14-COORDINATED-TIMELINE-UNDO",
+                  "B14-EVENT-DELETION-INSTANCE-CHOICES",
+                  "B14-EVENT-TIMELINE-PLACEMENT",
+                  "B14-HARD-DELETE-REALITY-POLICY-GRAPH",
+                  "B14-ACTIVITY-SESSION-SINGLE-DELETE",
+                  "B14-RECURRING-PROFILE-EXCEPTIONS",
+                  "B14-M1-STRUCTURAL-SERIES-REVISION",
+                  "B14-EXISTING-RECURRENCE",
+                  "B14-EXISTING-EVENT-FIRST",
+                  "B14-EXISTING-EVENT-LEGACY-REPAIR",
+                  "B14-EXISTING-EVENT-REPAIR-PERF",
+                  "B14-FIRST-EVENT-DELETION-LIFECYCLE",
+                  "B14-EXISTING-EVENT-LEGACY-CHECK-NAME",
+                  "B14-OBJECTIVE-VERIFICATION",
+                  "B14-RECORDED-OBJECTIVE-DELETE",
+                  "B14-SELECTED-SERIES-PROTECTION",
+                  "B14-OPEN-RENEWAL",
+                  "B14-DRAFT-VAULT-CAPACITY",
+                  "SESSION-RECORDING-EDITOR"
                 ]
               }
             }

@@ -3,11 +3,12 @@ import {
   useId,
   useLayoutEffect,
   useRef,
-  type CSSProperties,
+  useState,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import type { TemporalValidationIssue } from '../../temporal';
@@ -15,38 +16,57 @@ import type {
   TemporalCreateSession,
   TemporalCreateSurface,
 } from '../model/temporal-create-session';
+import type { TemporalCreateU2AuthoringDraft } from '../model/temporal-create-u2-authoring';
+import { objectiveFieldIssue } from '../model/temporal-objective-validation';
+import {
+  TemporalCreateAdvancedActivityHeaderActions,
+  TemporalCreateAdvancedActivityStructure,
+} from './temporal-create-advanced-activity-structure';
+import { TemporalCreateEventAgenda } from './temporal-create-event-agenda';
+import { TemporalCreateAdvancedEventHeaderActions } from './temporal-create-placement-lock-button';
+import { TemporalAuthoringTitleRow } from './temporal-authoring-title-row';
+import { useTemporalRequiredTitle } from './temporal-required-title';
+import { TemporalCreateRealityObjectivesSection } from './temporal-create-reality-objectives-section';
+import { TemporalCreateCalendarRecurrenceFields } from './temporal-create-calendar-recurrence-fields';
 import {
   TemporalCreateAdvancedFields,
   TemporalCreateCoreFields,
 } from './temporal-create-fields';
 import { temporalCreateProductCopy } from './temporal-create-product-copy';
-import type {
-  TemporalCreateComposerPosition,
-  TemporalCreateContextOption,
-} from './temporal-create-ui-types';
+import { TemporalCreateU2DraftProvider } from './temporal-create-u2-draft-context';
+import { TemporalPanelCloseButton } from './temporal-panel-close-button';
+import type { TemporalCreateContextOption } from './temporal-create-ui-types';
 
-export type {
-  TemporalCreateComposerPosition,
-  TemporalCreateContextOption,
-} from './temporal-create-ui-types';
+import './temporal-editor-section-typography.css';
+
+export type { TemporalCreateContextOption } from './temporal-create-ui-types';
 
 type TemporalCreateComposerProps = Readonly<{
-  position: TemporalCreateComposerPosition;
   session: TemporalCreateSession;
   contexts: readonly TemporalCreateContextOption[];
   issues: readonly TemporalValidationIssue[];
   lifecycle: 'idle' | 'pending' | 'failed';
   failureMessage: string;
+  failureTarget?: string | null;
+  postCreateRetry: boolean;
+  u2Draft: TemporalCreateU2AuthoringDraft;
   onPatch: (patch: Partial<TemporalCreateSession['draft']['current']>) => void;
   onSurfaceChange: (surface: TemporalCreateSurface) => void;
   onRequestClose: () => void;
   onContinueEditing: () => void;
   onDiscard: () => void;
+  onMoveToUnplaced: () => void;
+  onSaveDraft?: () => void;
   onSubmit: () => void;
+  onU2DraftChange?: (
+    draft: TemporalCreateU2AuthoringDraft,
+    source: 'user' | 'sync',
+  ) => void;
 }>;
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const NOOP_U2_DRAFT = () => undefined;
 
 function focusableElements(root: HTMLElement): HTMLElement[] {
   return Array.from(
@@ -58,8 +78,13 @@ function focusValidationPath(root: HTMLElement, path: string): void {
   const region = root.querySelector<HTMLElement>(
     `[data-create-path="${path}"]`,
   );
-  if (!region) {
-    return;
+  if (!region) return;
+  if (path === 'objectives') {
+    const invalid = region.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (invalid) {
+      invalid.focus();
+      return;
+    }
   }
   if (region.matches(FOCUSABLE_SELECTOR)) {
     region.focus();
@@ -75,76 +100,200 @@ function issueFor(
   return issues.find((issue) => issue.path[0] === path);
 }
 
+function PinIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z" />
+      <path d="M12 14v6" />
+    </svg>
+  );
+}
+
 export function TemporalCreateComposer({
-  position,
   session,
   contexts,
   issues,
   lifecycle,
   failureMessage,
+  failureTarget = null,
+  postCreateRetry,
+  u2Draft,
   onPatch,
   onSurfaceChange,
   onRequestClose,
   onContinueEditing,
   onDiscard,
+  onMoveToUnplaced,
+  onSaveDraft = onMoveToUnplaced,
   onSubmit,
+  onU2DraftChange = NOOP_U2_DRAFT,
 }: TemporalCreateComposerProps) {
   const { t, i18n } = useTranslation('common');
   const copy = temporalCreateProductCopy(
     i18n.resolvedLanguage ?? i18n.language,
   );
   const titleId = useId();
-  const dialogTitleId = useId();
+  const titleErrorId = useId();
   const discardTitleId = useId();
   const discardDescriptionId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const scrollBodyRef = useRef<HTMLFormElement | null>(null);
   const discardRef = useRef<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
   const continueRef = useRef<HTMLButtonElement | null>(null);
   const closeAttemptFocusRef = useRef<HTMLElement | null>(null);
   const advancedTargetRef = useRef<'recurrence' | null>(null);
+  const [pinned, setPinned] = useState(false);
+  const [clockInvalid, setClockInvalid] = useState(false);
   const fields = session.draft.current;
+  const titleFeedback = useTemporalRequiredTitle(fields.title);
   const pending = lifecycle === 'pending';
   const discardPending = session.closeDecision === 'confirm-discard';
   const advanced = session.surface !== 'quick';
+  const handledPlannedSessionError =
+    advanced &&
+    fields.kind === 'activity' &&
+    failureTarget?.startsWith('plannedSession:') === true;
+  const invalidObjectives =
+    failureTarget === 'objectives' &&
+    u2Draft.objectives.some(
+      (objective) => objectiveFieldIssue(objective) !== null,
+    );
+  const italian = i18n.language.toLowerCase().startsWith('it');
 
   useLayoutEffect(() => {
     titleRef.current?.focus();
   }, []);
 
   useLayoutEffect(() => {
-    if (discardPending) {
-      continueRef.current?.focus();
-    }
+    if (discardPending) continueRef.current?.focus();
   }, [discardPending]);
 
   useEffect(() => {
-    if (!advanced || advancedTargetRef.current !== 'recurrence') {
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      const target = dialogRef.current?.querySelector<HTMLElement>(
-        '[data-create-recurrence-owner]',
+    if (!advanced) return;
+
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    const previousRootOverscroll = root.style.overscrollBehavior;
+    const previousBodyOverscroll = body.style.overscrollBehavior;
+
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    root.style.overscrollBehavior = 'none';
+    body.style.overscrollBehavior = 'none';
+    root.dataset.temporalCreateScrollLock = 'true';
+
+    return () => {
+      root.style.overflow = previousRootOverflow;
+      body.style.overflow = previousBodyOverflow;
+      root.style.overscrollBehavior = previousRootOverscroll;
+      body.style.overscrollBehavior = previousBodyOverscroll;
+      delete root.dataset.temporalCreateScrollLock;
+    };
+  }, [advanced]);
+
+  useLayoutEffect(() => {
+    const root = dialogRef.current;
+    if (!root) return;
+    const invalidPaths = [
+      ...issues
+        .map((issue) => issue.path[0])
+        .filter((path): path is string => Boolean(path)),
+      ...(failureTarget &&
+      !handledPlannedSessionError &&
+      (failureTarget !== 'objectives' || invalidObjectives)
+        ? [failureTarget]
+        : []),
+    ];
+    const marked = new Map<HTMLElement, string | null>();
+    for (const path of invalidPaths) {
+      const region = root.querySelector<HTMLElement>(
+        `[data-create-path="${path}"]`,
       );
-      target?.scrollIntoView({ block: 'start' });
+      if (!region || marked.has(region)) continue;
+      marked.set(region, region.getAttribute('aria-invalid'));
+      region.dataset.createInvalid = 'true';
+      region.setAttribute('aria-invalid', 'true');
+    }
+    return () => {
+      for (const [region, previousAriaInvalid] of marked) {
+        delete region.dataset.createInvalid;
+        if (previousAriaInvalid === null)
+          region.removeAttribute('aria-invalid');
+        else region.setAttribute('aria-invalid', previousAriaInvalid);
+      }
+    };
+  }, [
+    issues,
+    failureTarget,
+    session.surface,
+    handledPlannedSessionError,
+    invalidObjectives,
+  ]);
+
+  useEffect(() => {
+    if (!failureTarget) return;
+    const frame = requestAnimationFrame(() => {
+      const root = dialogRef.current;
+      root
+        ?.querySelector<HTMLElement>(`[data-create-path="${failureTarget}"]`)
+        ?.scrollIntoView?.({ block: 'center' });
+      if (root && failureTarget === 'objectives' && invalidObjectives)
+        focusValidationPath(root, failureTarget);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [failureTarget, failureMessage, invalidObjectives]);
+
+  useEffect(() => {
+    if (!advanced || discardPending) return;
+
+    const redirectWheel = (event: WheelEvent) => {
+      const scrollBody = scrollBodyRef.current;
+      if (
+        !scrollBody ||
+        event.ctrlKey ||
+        event.deltaY === 0 ||
+        (event.target instanceof Node && scrollBody.contains(event.target))
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? scrollBody.clientHeight
+            : 1;
+      scrollBody.scrollTop += event.deltaY * unit;
+    };
+
+    document.addEventListener('wheel', redirectWheel, {
+      capture: true,
+      passive: false,
+    });
+    return () => document.removeEventListener('wheel', redirectWheel, true);
+  }, [advanced, discardPending]);
+
+  useEffect(() => {
+    if (!advanced || advancedTargetRef.current !== 'recurrence') return;
+    const frame = requestAnimationFrame(() => {
+      dialogRef.current
+        ?.querySelector<HTMLElement>('[data-create-recurrence-owner]')
+        ?.scrollIntoView({ block: 'start' });
       advancedTargetRef.current = null;
     });
     return () => cancelAnimationFrame(frame);
   }, [advanced]);
 
   useEffect(() => {
-    if (issues.length === 0 || discardPending) {
-      return;
-    }
+    if (issues.length === 0 || discardPending) return;
     const firstPath = issues[0]?.path[0];
-    if (!firstPath) {
-      return;
-    }
+    if (!firstPath) return;
     const frame = requestAnimationFrame(() => {
-      const root = dialogRef.current;
-      if (root) {
-        focusValidationPath(root, firstPath);
-      }
+      if (dialogRef.current) focusValidationPath(dialogRef.current, firstPath);
     });
     return () => cancelAnimationFrame(frame);
   }, [discardPending, issues, session.surface]);
@@ -162,6 +311,11 @@ export function TemporalCreateComposer({
     onRequestClose();
   };
 
+  const requestCloseFromBackdrop = () => {
+    if (pinned) return;
+    if (!pending && !discardPending) requestCloseFromCurrentFocus();
+  };
+
   const continueEditing = () => {
     const returnTarget = closeAttemptFocusRef.current;
     onContinueEditing();
@@ -169,7 +323,7 @@ export function TemporalCreateComposer({
       if (returnTarget?.isConnected) {
         returnTarget.focus({ preventScroll: true });
       } else {
-        titleRef.current?.focus({ preventScroll: true });
+        titleRef.current?.focus();
       }
     });
   };
@@ -178,21 +332,13 @@ export function TemporalCreateComposer({
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      if (discardPending) {
-        continueEditing();
-      } else if (!pending) {
-        requestCloseFromCurrentFocus();
-      }
+      if (discardPending) continueEditing();
+      else if (!pending) requestCloseFromCurrentFocus();
       return;
     }
-
-    if (event.key !== 'Tab' || !discardPending) {
-      return;
-    }
+    if (event.key !== 'Tab' || !discardPending) return;
     const root = discardRef.current;
-    if (!root) {
-      return;
-    }
+    if (!root) return;
     const focusables = focusableElements(root);
     if (focusables.length === 0) {
       event.preventDefault();
@@ -221,6 +367,10 @@ export function TemporalCreateComposer({
         return t(($) => $.common.home.timeline.create.validation.duration);
       case 'temporal.create.timezone.invalid':
         return t(($) => $.common.home.timeline.create.validation.timeZone);
+      case 'temporal.create.dst_resolution.required':
+        return t(
+          ($) => $.common.home.timeline.create.validation.nonexistentTime,
+        );
       case 'temporal.create.event.requires_placement':
         return t(
           ($) => $.common.home.timeline.create.validation.eventPlacement,
@@ -282,46 +432,52 @@ export function TemporalCreateComposer({
         return t(
           ($) => $.common.home.timeline.create.validation.recurrenceCount,
         );
+      case 'temporal.create.recurrence.life_area_required':
+        return i18n.language.toLowerCase().startsWith('en')
+          ? 'Select an Area before creating a recurrence.'
+          : 'Per creare una ricorrenza, seleziona un’area.';
       case 'temporal.create.reminder.invalid':
         return t(($) => $.common.home.timeline.create.validation.reminder);
+      case 'temporal.create.confirmation.outcome_policy_unavailable':
+        return i18n.language.toLowerCase().startsWith('en')
+          ? 'This outcome policy is not available in Create. Select “Use inherited rule”.'
+          : 'Questa regola per l’esito non è disponibile in Crea. Seleziona “Usa la regola ereditata”.';
       default:
         return t(($) => $.common.home.timeline.create.validation.generic);
     }
   };
 
   const renderError = (path: string): ReactNode => {
+    if (path === 'title' && titleFeedback.invalid) {
+      return (
+        <span
+          id={titleErrorId}
+          className="temporal-create-field-error"
+          role="alert"
+        >
+          Inserisci un titolo.
+        </span>
+      );
+    }
     const issue = issueFor(issues, path);
     return issue ? (
-      <span className="temporal-create-field-error" role="alert">
+      <span
+        id={path === 'title' ? titleErrorId : undefined}
+        className="temporal-create-field-error"
+        role="alert"
+      >
         {validationText(issue)}
       </span>
     ) : null;
   };
 
-  const style = {
-    top: `${position.top}px`,
-    left: `${position.left}px`,
-  } satisfies CSSProperties;
-
-  const constraintLabel =
-    fields.scheduling.constraintKind === 'open'
-      ? t(($) => $.common.home.timeline.create.planning.constraintOpen)
-      : fields.scheduling.constraintKind === 'bounded-window'
-        ? t(($) => $.common.home.timeline.create.planning.constraintWindow)
-        : fields.scheduling.constraintKind === 'deadline'
-          ? t(($) => $.common.home.timeline.create.planning.constraintDeadline)
-          : fields.scheduling.constraintKind === 'preferred-window'
-            ? t(
-                ($) =>
-                  $.common.home.timeline.create.planning.constraintPreferred,
-              )
-            : fields.timeSemantics === 'unscheduled'
-              ? copy.activity.toPlace
-              : null;
-
   const submitForm = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSubmit();
+    if (!titleFeedback.validate()) {
+      titleRef.current?.focus();
+      return;
+    }
+    if (!clockInvalid) onSubmit();
   };
 
   const showAdvanced = (target?: 'recurrence') => {
@@ -329,159 +485,342 @@ export function TemporalCreateComposer({
     onSurfaceChange('full');
   };
 
+  const toggleAdvanced = () => {
+    advancedTargetRef.current = null;
+    onSurfaceChange(advanced ? 'quick' : 'full');
+  };
+
+  const resetKey = `${session.draft.baseline.date}|${session.draft.baseline.startTime}|${session.draft.baseline.title}|${fields.kind}`;
+  const [validationDOM, setValidationDOM] = useState<Readonly<{
+    surface: TemporalCreateSurface;
+    target: string | null;
+    host: HTMLElement | null;
+    locatedPaths: readonly string[];
+  }> | null>(null);
+
+  // Query the committed DOM, not React refs during render. Advanced/Quick
+  // fields mount conditionally; keep the existing exact field-level portal
+  // and operation-level fallback instead of dropping either validation path.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const root = dialogRef.current;
+      if (!root) return;
+      const host = failureTarget
+        ? root.querySelector<HTMLElement>(
+            `[data-create-path="${failureTarget}"]`,
+          )
+        : null;
+      const locatedPaths = issues
+        .map((issue) => issue.path[0])
+        .filter(
+          (path): path is string =>
+            typeof path === 'string' &&
+            root.querySelector(`[data-create-path="${path}"]`) !== null,
+        );
+      setValidationDOM((previous) => {
+        if (
+          previous?.surface === session.surface &&
+          previous.target === failureTarget &&
+          previous.host === host &&
+          previous.locatedPaths.length === locatedPaths.length &&
+          previous.locatedPaths.every(
+            (path, index) => path === locatedPaths[index],
+          )
+        ) {
+          return previous;
+        }
+        return {
+          surface: session.surface,
+          target: failureTarget,
+          host,
+          locatedPaths,
+        };
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    issues,
+    failureTarget,
+    session.surface,
+    fields.kind,
+    fields.timeSemantics,
+  ]);
+
+  const currentValidationDOM =
+    validationDOM?.surface === session.surface &&
+    validationDOM.target === failureTarget
+      ? validationDOM
+      : null;
+  const inlineFailureHost = currentValidationDOM?.host ?? null;
+  const unlocatedIssues = issues.filter(
+    (issue) =>
+      !currentValidationDOM?.locatedPaths.includes(issue.path[0] ?? ''),
+  );
+
   return (
     <div
-      className={`temporal-create-backdrop${discardPending ? ' is-modal' : ''}`}
+      className={`temporal-create-backdrop${advanced ? ' is-advanced' : ''}${discardPending ? ' is-modal' : ''}`}
       data-temporal-create="backdrop"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) requestCloseFromBackdrop();
+      }}
     >
       <div
         ref={dialogRef}
-        className={`temporal-create-composer${
-          advanced ? ' is-advanced is-full' : ''
-        }`}
+        className={`temporal-create-composer${advanced ? ' is-advanced is-full' : ''}`}
         data-temporal-create="composer"
         data-temporal-create-surface={advanced ? 'advanced' : 'base'}
+        data-pinned={pinned || undefined}
         role="dialog"
-        aria-modal={discardPending || undefined}
-        aria-labelledby={dialogTitleId}
+        aria-modal={advanced || discardPending || undefined}
+        aria-label={t(($) => $.common.home.timeline.create.title)}
         aria-busy={pending || undefined}
         onKeyDown={handleKeyDown}
-        style={style}
       >
         <div
-          className="temporal-create-composer__header"
+          className="temporal-create-composer__header is-minimal"
           inert={discardPending || undefined}
         >
-          <div className="temporal-create-composer__heading-stack">
-            {advanced ? (
-              <button
-                className="temporal-create-composer__back"
-                type="button"
-                aria-label={copy.hideAdvanced}
-                aria-expanded="true"
-                disabled={pending}
-                onClick={() => onSurfaceChange('quick')}
-              >
-                <span aria-hidden="true">←</span>
-                <span>{copy.backToQuick}</span>
-              </button>
-            ) : null}
-            <div className="temporal-create-composer__heading-copy">
-              <span className="temporal-create-composer__eyebrow">
-                {t(($) => $.common.home.timeline.create.draft)}
-              </span>
-              <h2 id={dialogTitleId}>
-                {t(($) => $.common.home.timeline.create.title)}
-              </h2>
-            </div>
-          </div>
-          <button
-            className="temporal-create-composer__close"
-            type="button"
-            disabled={pending}
-            onClick={requestCloseFromCurrentFocus}
-            aria-label={t(($) => $.common.home.timeline.create.close)}
-          >
-            ×
-          </button>
-        </div>
-
-        <form
-          className="temporal-create-composer__body"
-          inert={discardPending || undefined}
-          onSubmit={submitForm}
-        >
-          <label className="temporal-create-title-label" htmlFor={titleId}>
-            {t(($) => $.common.home.timeline.create.titleLabel)}
-          </label>
-          <input
-            ref={titleRef}
-            id={titleId}
-            className="temporal-create-title-input"
-            data-create-path="title"
-            name="temporal-create-title"
-            type="text"
-            value={fields.title}
-            onChange={(event) => onPatch({ title: event.currentTarget.value })}
-            placeholder={t(
-              ($) => $.common.home.timeline.create.titlePlaceholder,
-            )}
-            autoComplete="off"
-            spellCheck="true"
-          />
-          {renderError('title')}
-
-          <TemporalCreateCoreFields
-            fields={fields}
-            contexts={contexts}
-            onPatch={onPatch}
-            onRequestAdvanced={showAdvanced}
-            renderError={renderError}
-          />
-
-          {!advanced ? (
+          <span aria-hidden="true" />
+          <div className="temporal-create-composer__header-actions">
             <button
+              className="temporal-create-composer__pin"
               type="button"
-              className="temporal-create-advanced-toggle"
-              aria-expanded="false"
-              onClick={() => showAdvanced()}
+              aria-pressed={pinned}
+              aria-label={
+                pinned
+                  ? italian
+                    ? 'Sblocca pannello Crea'
+                    : 'Unpin Create panel'
+                  : italian
+                    ? 'Mantieni aperto il pannello Crea'
+                    : 'Pin Create panel open'
+              }
+              title={pinned ? 'Pannello fissato' : 'Mantieni aperto'}
+              onClick={() => setPinned((current) => !current)}
             >
-              <span>{copy.advanced}</span>
-              <span aria-hidden="true">⌄</span>
+              <PinIcon />
             </button>
-          ) : null}
-
-          <TemporalCreateAdvancedFields
-            fields={fields}
-            contexts={contexts}
-            depth={advanced ? 'full' : 'quick'}
-            onPatch={onPatch}
-            renderError={renderError}
-          />
-
-          <div className="temporal-create-intent-summary" aria-live="polite">
-            <span className="is-kind">
-              {fields.kind === 'activity'
-                ? t(($) => $.common.home.timeline.create.kind.activity)
-                : t(($) => $.common.home.timeline.create.kind.event)}
-            </span>
-            {constraintLabel ? <span>{constraintLabel}</span> : null}
-            {fields.eventRecurrence.patternKind !== 'none' ? (
-              <span>
-                {t(
-                  ($) =>
-                    $.common.home.timeline.create.recurrence.recurringBadge,
-                )}
-              </span>
-            ) : null}
-            {fields.timeSemantics === 'timed' && !constraintLabel ? (
-              <span>{`${fields.date} · ${fields.startTime} · ${fields.durationMinutes} min`}</span>
-            ) : fields.timeSemantics === 'all-day' ? (
-              <span>{`${fields.date} · ${t(($) => $.common.home.timeline.create.timeSemantics.allDay)}`}</span>
-            ) : null}
-          </div>
-
-          {failureMessage ? (
-            <div className="temporal-create-operation-error" role="alert">
-              {failureMessage}
-            </div>
-          ) : null}
-
-          <div className="temporal-create-actions">
-            <button
-              type="button"
+            <TemporalPanelCloseButton
               disabled={pending}
               onClick={requestCloseFromCurrentFocus}
-            >
-              {t(($) => $.common.home.timeline.create.cancel)}
-            </button>
-            <button className="is-primary" type="submit" disabled={pending}>
-              {pending
-                ? t(($) => $.common.home.timeline.create.creating)
-                : t(($) => $.common.home.timeline.create.submit)}
-            </button>
+              label={t(($) => $.common.home.timeline.create.close)}
+            />
           </div>
-        </form>
+        </div>
+
+        {postCreateRetry ? (
+          <div className="temporal-create-composer__body" role="status">
+            <p>{failureMessage}</p>
+            <div className="temporal-create-actions dante-temporal-panel-actions">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={requestCloseFromCurrentFocus}
+              >
+                {t(($) => $.common.home.timeline.create.cancel)}
+              </button>
+              <button
+                className="is-primary"
+                type="button"
+                disabled={pending}
+                onClick={onSubmit}
+              >
+                {italian ? 'Riprova configurazione' : 'Retry configuration'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form
+            ref={scrollBodyRef}
+            className="temporal-create-composer__body"
+            inert={discardPending || undefined}
+            noValidate
+            onSubmit={submitForm}
+          >
+            {failureMessage &&
+            !inlineFailureHost &&
+            !handledPlannedSessionError ? (
+              <div className="temporal-create-operation-error" role="alert">
+                {failureMessage}
+              </div>
+            ) : null}
+            {unlocatedIssues.length > 0 ? (
+              <div className="temporal-create-operation-error" role="alert">
+                {unlocatedIssues.map((issue, index) => (
+                  <div key={`${issue.code}:${index}`}>
+                    {validationText(issue)}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <TemporalCreateU2DraftProvider
+              fields={fields}
+              resetKey={resetKey}
+              initialDraft={u2Draft}
+              onDraftChange={onU2DraftChange}
+            >
+              <TemporalAuthoringTitleRow
+                kind={fields.kind}
+                compact={!advanced}
+                invalid={titleFeedback.invalid || !!issueFor(issues, 'title')}
+                shakeAttempt={titleFeedback.shakeAttempt}
+              >
+                <div className="temporal-create-title-row__name">
+                  <label
+                    className="temporal-create-visually-hidden"
+                    htmlFor={titleId}
+                  >
+                    {t(($) => $.common.home.timeline.create.titleLabel)}
+                  </label>
+                  <input
+                    ref={titleRef}
+                    id={titleId}
+                    className="temporal-create-title-input"
+                    data-create-path="title"
+                    aria-invalid={
+                      titleFeedback.invalid || !!issueFor(issues, 'title')
+                    }
+                    aria-describedby={
+                      titleFeedback.invalid || issueFor(issues, 'title')
+                        ? titleErrorId
+                        : undefined
+                    }
+                    name="temporal-create-title"
+                    type="text"
+                    value={fields.title}
+                    onChange={(event) => {
+                      const next = event.currentTarget.value;
+                      titleFeedback.changed(next);
+                      onPatch({ title: next });
+                    }}
+                    placeholder={t(
+                      ($) => $.common.home.timeline.create.titleLabel,
+                    )}
+                    autoComplete="off"
+                    spellCheck="true"
+                  />
+                </div>
+                {advanced ? (
+                  <div className="temporal-create-title-row__tools">
+                    {fields.kind === 'activity' ? (
+                      <TemporalCreateAdvancedActivityHeaderActions />
+                    ) : (
+                      <TemporalCreateAdvancedEventHeaderActions />
+                    )}
+                  </div>
+                ) : null}
+              </TemporalAuthoringTitleRow>
+              {renderError('title')}
+              {advanced && fields.kind === 'activity' ? (
+                <TemporalCreateAdvancedActivityStructure
+                  fields={fields}
+                  validationTarget={
+                    handledPlannedSessionError ? failureTarget : null
+                  }
+                  validationMessage={
+                    handledPlannedSessionError ? failureMessage : ''
+                  }
+                />
+              ) : null}
+              {advanced && fields.kind === 'event' ? (
+                <TemporalCreateEventAgenda
+                  parts={fields.event.agendaParts}
+                  editStyle
+                  onChange={(agendaParts) =>
+                    onPatch({
+                      event: Object.freeze({
+                        ...fields.event,
+                        agendaParts,
+                      }),
+                    })
+                  }
+                />
+              ) : null}
+              <TemporalCreateCoreFields
+                fields={fields}
+                baselineFields={session.draft.baseline}
+                contexts={contexts}
+                showCompactTimezone={!advanced}
+                quickDateRows={!advanced}
+                showRecurrence={advanced}
+                showDescription={!advanced}
+                repeatDetails={
+                  advanced &&
+                  fields.eventRecurrence.patternKind ===
+                    'calendar-wall-clock' ? (
+                    <TemporalCreateCalendarRecurrenceFields
+                      fields={fields}
+                      onPatch={onPatch}
+                      renderError={renderError}
+                      embedded
+                    />
+                  ) : null
+                }
+                realityObjectives={
+                  advanced ? (
+                    <TemporalCreateRealityObjectivesSection
+                      fields={fields}
+                      invalid={invalidObjectives}
+                    />
+                  ) : null
+                }
+                onPatch={onPatch}
+                onRequestAdvanced={showAdvanced}
+                onClockInvalidChange={setClockInvalid}
+                renderError={renderError}
+              />
+
+              <TemporalCreateAdvancedFields
+                fields={fields}
+                contexts={contexts}
+                depth={advanced ? 'full' : 'quick'}
+                onPatch={onPatch}
+                renderError={renderError}
+              />
+            </TemporalCreateU2DraftProvider>
+
+            {failureMessage &&
+            inlineFailureHost &&
+            !handledPlannedSessionError &&
+            failureTarget !== 'objectives'
+              ? createPortal(
+                  <span className="temporal-create-field-error" role="alert">
+                    {failureMessage}
+                  </span>,
+                  inlineFailureHost,
+                )
+              : null}
+
+            <div className="temporal-create-actions dante-temporal-panel-actions">
+              <button
+                type="button"
+                className="temporal-create-advanced-toggle"
+                aria-expanded={advanced}
+                onClick={toggleAdvanced}
+              >
+                <span>{advanced ? copy.hideAdvanced : copy.advanced}</span>
+                <span aria-hidden="true">{advanced ? '⌃' : '⌄'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={pending || clockInvalid}
+                onClick={onSaveDraft}
+              >
+                Salva bozza
+              </button>
+              <button
+                className="is-primary"
+                type="submit"
+                disabled={pending || clockInvalid}
+              >
+                {pending
+                  ? t(($) => $.common.home.timeline.create.creating)
+                  : t(($) => $.common.home.timeline.create.submit)}
+              </button>
+            </div>
+          </form>
+        )}
 
         {discardPending ? (
           <div
@@ -502,7 +841,19 @@ export function TemporalCreateComposer({
             </div>
             <div className="temporal-create-discard__actions">
               <button ref={continueRef} type="button" onClick={continueEditing}>
-                {t(($) => $.common.home.timeline.create.continueEditing)}
+                Annulla
+              </button>
+              <button
+                type="button"
+                disabled={pending || fields.title.trim().length === 0}
+                onClick={onMoveToUnplaced}
+                title={
+                  fields.title.trim().length === 0
+                    ? 'Inserisci prima un titolo.'
+                    : undefined
+                }
+              >
+                Salva bozza
               </button>
               <button
                 className="temporal-create-discard__destructive"

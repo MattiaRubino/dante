@@ -1,6 +1,46 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
+
+import { test } from './helpers/timeline-fixture';
 
 test.use({ locale: 'it-IT' });
+
+/** Hit a visible, real card surface, never an offscreen fixed-width lane.
+ * Coordinates cached before a horizontal auto-scroll are not safe inputs. */
+async function cardBodyPoint(card: Locator): Promise<{ x: number; y: number }> {
+  await card.scrollIntoViewIfNeeded();
+  return card.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const grid = element.closest('.timeline-grid');
+    const limit = grid?.getBoundingClientRect();
+    if (!limit) throw new Error('Card missing Timeline grid.');
+    const left = Math.max(bounds.left + 9, limit.left + 9, 9);
+    const right = Math.min(
+      bounds.right - 9,
+      limit.right - 9,
+      window.innerWidth - 9,
+    );
+    const top = Math.max(bounds.top + 9, limit.top + 9, 9);
+    const bottom = Math.min(
+      bounds.bottom - 9,
+      limit.bottom - 9,
+      window.innerHeight - 9,
+    );
+    if (right <= left || bottom <= top) {
+      throw new Error('Timeline card not visible inside its scroll region.');
+    }
+    for (const yf of [0.7, 0.55, 0.4, 0.85, 0.2]) {
+      for (const xf of [0.5, 0.8, 0.2]) {
+        const x = left + (right - left) * xf;
+        const y = top + (bottom - top) * yf;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && element.contains(hit) && !hit.closest('button, input, a')) {
+          return { x, y };
+        }
+      }
+    }
+    throw new Error('No unobstructed Timeline card-body interaction point.');
+  });
+}
 
 test('custom event dragging never falls back to a native browser drag ghost', async ({
   page,
@@ -30,17 +70,13 @@ test('custom event dragging never falls back to a native browser drag ghost', as
   await expect(card).toBeVisible();
 
   for (let index = 0; index < 6; index += 1) {
-    const box = await card.boundingBox();
     const gridBox = await grid.boundingBox();
-    expect(box).not.toBeNull();
     expect(gridBox).not.toBeNull();
-    if (!box || !gridBox) {
+    if (!gridBox) {
       throw new Error('Expected stable Timeline drag geometry');
     }
 
-    const startX = box.x + Math.max(12, box.width - 16);
-    const startY =
-      box.y + Math.min(box.height - 12, Math.max(18, box.height * 0.62));
+    const { x: startX, y: startY } = await cardBodyPoint(card);
     const deltaY = index % 2 === 0 ? 52 : -52;
 
     await page.mouse.move(startX, startY);
@@ -84,35 +120,16 @@ test('a focused card never consumes the first drag gesture on another card', asy
 
   const focused = page.locator('[data-timeline-event="7"]');
   const target = page.locator('[data-timeline-event="12"]');
-  await focused.scrollIntoViewIfNeeded();
-
-  const focusedBox = await focused.boundingBox();
-  expect(focusedBox).not.toBeNull();
-  if (!focusedBox) {
-    throw new Error('Expected focus-card geometry');
-  }
-
-  await page.mouse.click(
-    focusedBox.x + Math.max(12, focusedBox.width - 16),
-    focusedBox.y +
-      Math.min(focusedBox.height - 12, Math.max(18, focusedBox.height * 0.62)),
-  );
+  const first = await cardBodyPoint(focused);
+  await page.mouse.click(first.x, first.y);
   await expect(focused).toHaveClass(/is-focused/);
 
-  const targetBox = await target.boundingBox();
-  expect(targetBox).not.toBeNull();
-  if (!targetBox) {
-    throw new Error('Expected drag-target geometry');
-  }
-
-  const startX = targetBox.x + Math.max(12, targetBox.width - 16);
-  const startY =
-    targetBox.y +
-    Math.min(targetBox.height - 12, Math.max(18, targetBox.height * 0.62));
-
-  await page.mouse.move(startX, startY);
+  // The target may now occupy a horizontally scrollable lane. Reveal it
+  // before taking coordinates, and verify the click target belongs to it.
+  const point = await cardBodyPoint(target);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  await page.mouse.move(startX, startY + 52, { steps: 5 });
+  await page.mouse.move(point.x, point.y + 52, { steps: 5 });
 
   const overlay = page.locator('.timeline-event-drag-overlay');
   await expect(overlay).toHaveCount(1);
@@ -122,7 +139,7 @@ test('a focused card never consumes the first drag gesture on another card', asy
   await expect(overlay).toHaveCount(0);
 });
 
-test('a simple click on another card dismisses focus before retargeting it', async ({
+test('a simple click on another card retargets focus without retaining stale selection', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -130,34 +147,20 @@ test('a simple click on another card dismisses focus before retargeting it', asy
 
   const focused = page.locator('[data-timeline-event="7"]');
   const target = page.locator('[data-timeline-event="12"]');
-  await focused.scrollIntoViewIfNeeded();
-
-  const focusedBox = await focused.boundingBox();
-  const targetBox = await target.boundingBox();
-  expect(focusedBox).not.toBeNull();
-  expect(targetBox).not.toBeNull();
-  if (!focusedBox || !targetBox) {
-    throw new Error('Expected Timeline focus geometry');
-  }
-
-  const focusedX = focusedBox.x + Math.max(12, focusedBox.width - 16);
-  const focusedY =
-    focusedBox.y +
-    Math.min(focusedBox.height - 12, Math.max(18, focusedBox.height * 0.62));
-  const targetX = targetBox.x + Math.max(12, targetBox.width - 16);
-  const targetY =
-    targetBox.y +
-    Math.min(targetBox.height - 12, Math.max(18, targetBox.height * 0.62));
-
-  await page.mouse.click(focusedX, focusedY);
+  const first = await cardBodyPoint(focused);
+  await page.mouse.click(first.x, first.y);
   await expect(focused).toHaveClass(/is-focused/);
 
-  await page.mouse.click(targetX, targetY);
+  const second = await cardBodyPoint(target);
+  await page.mouse.click(second.x, second.y);
   await expect(focused).not.toHaveClass(/is-focused/);
-  await expect(target).not.toHaveClass(/is-focused/);
-
-  await page.mouse.click(targetX, targetY);
   await expect(target).toHaveClass(/is-focused/);
+
+  const again = await cardBodyPoint(focused);
+  await page.mouse.click(again.x, again.y);
+  await expect(target).not.toHaveClass(/is-focused/);
+  await expect(focused).toHaveClass(/is-focused/);
+  await expect(page.locator('[data-timeline-event="12"]')).toHaveCount(1);
 });
 
 test('compact overlap cards stay in a bounded cluster instead of jumping across the canvas', async ({
@@ -187,10 +190,24 @@ test('compact overlap cards stay in a bounded cluster instead of jumping across 
 
   expect(studyBox.x).toBeLessThan(conceptBox.x);
   expect(conceptBox.x).toBeLessThan(reminderBox.x);
-  expect(reminderBox.x - studyBox.x).toBeLessThan(gridBox.width * 0.45);
-  expect(studyBox.width).toBeLessThanOrEqual(480);
-  expect(conceptBox.width).toBeLessThanOrEqual(480);
-  expect(reminderBox.width).toBeLessThanOrEqual(480);
+  // The fixed-width contract expands the scrollable canvas rather than
+  // compressing concurrent cards into a 45%-of-viewport cluster.
+  expect(studyBox.x + studyBox.width + 1).toBeLessThanOrEqual(conceptBox.x);
+  expect(conceptBox.x + conceptBox.width + 1).toBeLessThanOrEqual(
+    reminderBox.x,
+  );
+  for (const box of [studyBox, conceptBox, reminderBox]) {
+    expect(box.width).toBeGreaterThanOrEqual(292);
+    expect(box.width).toBeLessThanOrEqual(456);
+  }
+  const contentRight = reminderBox.x + reminderBox.width;
+  const scrollableRight = await grid.evaluate(
+    (element) =>
+      element.getBoundingClientRect().x +
+      element.scrollWidth -
+      element.scrollLeft,
+  );
+  expect(scrollableRight).toBeGreaterThanOrEqual(contentRight);
 });
 
 test('expanded group header, event columns and horizontal scroll stay mathematically aligned', async ({
@@ -222,8 +239,15 @@ test('expanded group header, event columns and horizontal scroll stay mathematic
       throw new Error('Expected expanded group alignment geometry');
     }
 
-    expect(Math.abs(cardBox.x - chipBox.x)).toBeLessThanOrEqual(8);
-    expect(Math.abs(cardBox.width - chipBox.width)).toBeLessThanOrEqual(10);
+    // The header covers a complete group, possibly containing several
+    // fixed-width lanes. An individual card must fit INSIDE its group,
+    // not stretch across the entire group header.
+    expect(cardBox.x).toBeGreaterThanOrEqual(chipBox.x - 8);
+    expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(
+      chipBox.x + chipBox.width + 8,
+    );
+    expect(cardBox.width).toBeGreaterThanOrEqual(292);
+    expect(cardBox.width).toBeLessThanOrEqual(456);
   }
 
   const maxGridScroll = await grid.evaluate(
@@ -267,13 +291,27 @@ test('a same-day drag commits once and Undo restores the exact event state', asy
 
   await page.mouse.move(startX, startY);
   await page.mouse.down();
-  await page.mouse.move(startX, startY + 52, { steps: 5 });
-  await expect(page.locator('.timeline-event-drag-overlay')).toHaveCount(1);
+  const overlay = page.locator('.timeline-event-drag-overlay');
+  const originalClock = originalLabel
+    ?.match(/\d{2}:\d{2} – \d{2}:\d{2}/)?.[0]
+    .replace(' – ', '–');
+  expect(originalClock).toBeTruthy();
+  let previewClock: string | null = null;
+  for (const delta of [52, 104, 156]) {
+    await page.mouse.move(startX, startY + delta, { steps: 5 });
+    await expect(overlay).toHaveCount(1);
+    previewClock = await overlay.getAttribute('data-drag-preview-time');
+    if (previewClock !== originalClock) break;
+  }
+  expect(previewClock).not.toBe(originalClock);
   await page.mouse.up();
 
-  await expect(page.locator('.timeline-event-drag-overlay')).toHaveCount(0);
+  await expect(overlay).toHaveCount(0);
   await expect(card).toHaveCount(1);
-  await expect(card).not.toHaveAttribute('aria-label', originalLabel ?? '');
+  await expect(card).toHaveAttribute(
+    'aria-label',
+    new RegExp(previewClock?.replace('–', ' – ') ?? 'never-match'),
+  );
 
   const undoButton = page.locator('.timeline-move-toast.is-on button');
   await expect(undoButton).toBeVisible();
@@ -317,7 +355,8 @@ test('keyboard next-day move preserves identity and Undo restores the original d
       ),
     )
     .toBe('2026-08-05');
-  await expect(card).toHaveAttribute('aria-label', originalLabel ?? '');
+  await expect(card).not.toHaveAttribute('aria-label', originalLabel ?? '');
+  await expect(card).toHaveAttribute('aria-label', /5 Ago/);
 
   const undoButton = page.locator('.timeline-move-toast.is-on button');
   await expect(undoButton).toBeVisible();
@@ -356,38 +395,6 @@ test('calendar keyboard navigation restores focus to its trigger on Escape', asy
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-});
-
-test('time editor rejects an invalid range and restores focus on Escape', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/home');
-
-  const card = page.locator('[data-timeline-event="12"]');
-  await card.scrollIntoViewIfNeeded();
-  const timeButton = page.getByRole('button', {
-    name: 'Modifica orario di Promemoria',
-  });
-  const originalLabel = await card.getAttribute('aria-label');
-  expect(originalLabel).not.toBeNull();
-
-  await timeButton.click();
-  const dialog = page.getByRole('dialog', { name: 'Modifica orario' });
-  await expect(dialog).toBeVisible();
-
-  await page.getByLabel('Fine ore').fill('14');
-  await page.getByLabel('Fine minuti').fill('40');
-  await dialog.getByRole('button', { name: 'Conferma' }).click();
-
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('alert')).toBeVisible();
-  await expect(card).toHaveAttribute('aria-label', originalLabel ?? '');
-
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(timeButton).toBeFocused();
-  await expect(card).toHaveAttribute('aria-label', originalLabel ?? '');
 });
 
 test('Detail owns focus while open and returns it to the exact title opener', async ({

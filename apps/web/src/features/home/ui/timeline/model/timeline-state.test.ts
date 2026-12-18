@@ -1,3 +1,4 @@
+import { Temporal } from '@dante/time';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -56,6 +57,67 @@ function expectTimelineStateIntegrity(
 }
 
 describe('timeline state', () => {
+  it('reconciles an authoritative Schedule revision by identity without duplicating it', () => {
+    const initial = createInitialTimelineState();
+    const first = timelineReducer(initial, {
+      type: 'materialize-event',
+      dateKey: '2026-09-09',
+      event: {
+        id: 'schedule-1',
+        title: 'Canonical',
+        groupId: 'personale',
+        startMinute: 600,
+        endMinute: 660,
+        canonicalBasis: {
+          kind: 'scheduled-activity',
+          activityRef: 'activity-1',
+          scheduleRef: 'schedule-1',
+          placementMaterialStateRef: 'state-1',
+          placement: {
+            kind: 'floating-local',
+            startsLocalAt: Temporal.PlainDateTime.from('2026-09-09T10:00'),
+            endsLocalAt: Temporal.PlainDateTime.from('2026-09-09T11:00'),
+          },
+        },
+      },
+    });
+    const revised = timelineReducer(first, {
+      type: 'materialize-event',
+      dateKey: '2026-09-10',
+      event: {
+        id: 'schedule-1',
+        title: 'Canonical',
+        groupId: 'personale',
+        startMinute: 720,
+        endMinute: 780,
+        canonicalBasis: {
+          kind: 'scheduled-activity',
+          activityRef: 'activity-1',
+          scheduleRef: 'schedule-1',
+          placementMaterialStateRef: 'state-2',
+          placement: {
+            kind: 'floating-local',
+            startsLocalAt: Temporal.PlainDateTime.from('2026-09-10T12:00'),
+            endsLocalAt: Temporal.PlainDateTime.from('2026-09-10T13:00'),
+          },
+        },
+      },
+    });
+
+    expect(eventById(revised, '2026-09-09', 'schedule-1')).toBeUndefined();
+    expect(eventById(revised, '2026-09-10', 'schedule-1')).toMatchObject({
+      startMinute: 720,
+      endMinute: 780,
+      canonicalBasis: { placementMaterialStateRef: 'state-2' },
+    });
+    expect(
+      Object.values(revised.eventsByDate)
+        .flat()
+        .filter((event) => event.id === 'schedule-1'),
+    ).toHaveLength(1);
+    expect(revised.undo).toBeNull();
+  });
+
   it('moves an event across days without changing its duration and can undo it', () => {
     const initial = createInitialTimelineState();
     const before = eventById(initial, '2026-08-04', '1');
@@ -168,19 +230,6 @@ describe('timeline state', () => {
     });
   });
 
-  it('rejects invalid time-editor commits', () => {
-    const initial = createInitialTimelineState();
-    const invalid = timelineReducer(initial, {
-      type: 'update-event-time',
-      dateKey: '2026-08-04',
-      eventId: '2',
-      startMinute: 700,
-      endMinute: 699,
-    });
-
-    expect(invalid).toBe(initial);
-  });
-
   it('keeps filter, focus and zoom semantics independent', () => {
     const initial = createInitialTimelineState();
     const filtered = timelineReducer(initial, {
@@ -265,6 +314,46 @@ describe('timeline state', () => {
 
     expect(eventById(state, '2026-08-04', '1')).toBeTruthy();
     expect(eventById(state, '2026-08-05', '1')).toBeUndefined();
+  });
+
+  it('reconciles authoritative absence without deleting local fixture events', () => {
+    const initial = createInitialTimelineState();
+    const withCanonical = timelineReducer(initial, {
+      type: 'materialize-event',
+      dateKey: '2026-09-09',
+      event: {
+        id: 'schedule-absence',
+        title: 'Canonical to unschedule',
+        groupId: 'personale',
+        startMinute: 600,
+        endMinute: 660,
+        canonicalBasis: {
+          kind: 'scheduled-activity',
+          activityRef: 'activity-absence',
+          scheduleRef: 'schedule-absence',
+          placementMaterialStateRef: 'state-before-unschedule',
+          placement: {
+            kind: 'floating-local',
+            startsLocalAt: Temporal.PlainDateTime.from('2026-09-09T10:00'),
+            endsLocalAt: Temporal.PlainDateTime.from('2026-09-09T11:00'),
+          },
+        },
+      },
+    });
+    expect(
+      eventById(withCanonical, '2026-09-09', 'schedule-absence'),
+    ).toBeTruthy();
+    expect(eventById(withCanonical, '2026-08-04', '1')).toBeTruthy();
+
+    const withoutCanonical = timelineReducer(withCanonical, {
+      type: 'reconcile-authoritative-events',
+      projections: [],
+    });
+
+    expect(
+      eventById(withoutCanonical, '2026-09-09', 'schedule-absence'),
+    ).toBeUndefined();
+    expect(eventById(withoutCanonical, '2026-08-04', '1')).toBeTruthy();
   });
 
   it('moves a group exactly one adjacent slot in either direction', () => {

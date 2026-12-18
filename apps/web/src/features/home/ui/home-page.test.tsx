@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import {
@@ -16,6 +17,7 @@ import {
 } from 'vitest';
 
 import { i18n } from '../../../bootstrap/i18n';
+import { fetchRequestUrl } from '../../../test-support/fetch-request';
 import { HomePage } from './home-page';
 
 beforeAll(async () => {
@@ -64,6 +66,10 @@ describe('HomePage M1 visual materialization', () => {
     const homeShell = container.querySelector('[data-home-region="shell"]');
     expect(homeShell?.getAttribute('data-home-visual-source')).toBe('b2-v27');
     expect(container.querySelector('[data-app-region="topbar"]')).toBeNull();
+    expect(
+      container.querySelector('[data-timeline-truth-inspector]'),
+    ).toBeNull();
+    expect(container.querySelector('.plan-work-panel')).toBeNull();
 
     for (const region of [
       'orientation',
@@ -158,8 +164,22 @@ describe('HomePage M1 visual materialization', () => {
     expect(screen.getByText('In evidenza')).toBeTruthy();
     expect(screen.getByText('Per te')).toBeTruthy();
     expect(screen.getAllByText('Corpo').length).toBeGreaterThan(0);
-    expect(screen.getByText('Cattura')).toBeTruthy();
-    expect(screen.getByText('Da risolvere')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Apri Cattura rapida' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('complementary', { name: 'Cattura rapida' }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Apri Cattura rapida' }),
+    );
+    expect(
+      screen.getByRole('complementary', { name: 'Cattura rapida' }),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('.home-context-rail .home-capture-panel'),
+    ).toBeNull();
+    expect(screen.getByText('Da registrare')).toBeTruthy();
   });
 
   it('renders the preferred profile name only when an identity is supplied', () => {
@@ -252,5 +272,38 @@ describe('HomePage M1 visual materialization', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Espandi timeline' }));
     expect(shell?.getAttribute('data-home-timeline-state')).toBe('expanded');
+  });
+});
+
+describe('Home organization ownership', () => {
+  it('starts one catalog for Timeline and Context Rail before the first window can materialize assignments', async () => {
+    // Exercise both production consumers. Hold all replies so a post-window
+    // refresh cannot be mistaken for a second initial load.
+    vi.stubEnv('MODE', 'production');
+    const requests = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise<Response>(() => {}));
+    try {
+      const view = render(<HomePage />);
+      await waitFor(() =>
+        expect(
+          requests.mock.calls.some(([url]) =>
+            fetchRequestUrl(url).startsWith(
+              '/api/v1/temporal/timeline/window?',
+            ),
+          ),
+        ).toBe(true),
+      );
+      const catalog = requests.mock.calls.filter(
+        ([url]) => fetchRequestUrl(url) === '/api/v1/temporal/life-areas',
+      );
+      expect(catalog).toHaveLength(1);
+      expect(catalog[0]?.[1]?.signal?.aborted).toBe(false);
+      view.unmount();
+      expect(catalog[0]?.[1]?.signal?.aborted).toBe(true);
+    } finally {
+      requests.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 });

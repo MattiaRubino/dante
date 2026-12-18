@@ -1,0 +1,180 @@
+/* U1 — Home Create rail geometry and replacement contract.
+ *
+ * The Home H0 ownership tree remains:
+ * Timeline and Context Rail are siblings. Create is a temporary surface owned by
+ * the Context Rail; it must not become a third Today column or resize the shell
+ * independently from the rail.
+ */
+
+@media (min-width: 1121px) {
+  .home-shell {
+    --home-today-rail-width: 475px;
+  }
+
+  .home-context-rail,
+  .home-context-rail > section {
+    min-width: 475px;
+  }
+
+  .home-create-panel-host {
+    /* Quick Create replaces the Context Rail at the Timeline's own origin.
+       It must share the rail geometry, never escape to the Home viewport. */
+    overflow: hidden;
+  }
+
+  .home-create-panel-host .temporal-create-backdrop {
+    position: absolute;
+    z-index: 30;
+    inset: 0;
+    background: transparent;
+  }
+
+  .home-create-panel-host .temporal-create-composer {
+    position: absolute;
+    top: 0 !important;
+    right: 0;
+    bottom: 0;
+    left: 0 !important;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border-radius: var(--dante-semantic-radius-card);
+    overflow: auto;
+  }
+}
+
+.home-context-rail {
+  position: relative;
+}
+
+.home-create-panel-host {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.home-create-panel-host:has(.temporal-create-backdrop) {
+  pointer-events: auto;
+}
+
+.home-context-rail > section {
+  transition:
+    opacity 120ms ease,
+    visibility 120ms ease;
+}
+
+.home-context-rail:has(.temporal-create-backdrop) > section {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The legacy inline discard remains inside the composer for component-level
+ * compatibility, but U1 owns the product modal as a body portal. Keeping the
+ * inline copy hidden prevents rail clipping/duplicate focus targets. */
+.home-create-panel-host .temporal-create-composer > .temporal-create-discard {
+  display: none;
+}
+
+.temporal-create-backdrop.is-modal .temporal-create-composer__header,
+.temporal-create-backdrop.is-modal .temporal-create-composer__body {
+  visibility: hidden;
+}
+
+.temporal-create-discard-viewport {
+  position: fixed;
+  z-index: 3200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 24px;
+  background: rgba(2, 6, 12, 0.66);
+  backdrop-filter: blur(4px);
+}
+
+.temporal-create-discard-viewport .temporal-create-discard {
+  position: relative;
+  z-index: 1;
+  top: auto;
+  left: auto;
+  width: min(520px, calc(100vw - 48px));
+  max-width: 100%;
+  margin: 0;
+  transform: none;
+  padding: 20px;
+  border-radius: 16px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.56);
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-primary, #0d1522) 97%,
+    black
+  );
+}
+
+@media (max-width: 1120px) {
+  .home-create-panel-host .temporal-create-composer {
+    width: calc(100vw - 24px);
+  }
+
+  .temporal-create-discard-viewport {
+    padding: 16px;
+  }
+
+  .temporal-create-discard-viewport .temporal-create-discard {
+    width: min(520px, calc(100vw - 32px));
+  }
+}
+
+/* Desktop Quick replaces the two Context Rail panels. Its absolute host
+ * inherits the same top and bottom as the Timeline, instead of floating from
+ * the viewport top. */
+@media (min-width: 1121px) {
+  .home-context-rail .home-create-panel-host:has(.temporal-create-backdrop) {
+    z-index: 30;
+  }
+
+  /* Quick is the rail replacement even when generic Create styles change.
+     Only Advanced may leave this grid cell for the viewport modal. */
+  .home-context-rail
+    .home-create-panel-host:has(.temporal-create-backdrop:not(.is-advanced)) {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    max-height: none;
+  }
+
+  /* The generic entrance animation scales the entire composer for 150 ms.
+     Quick replaces the rail exactly, including on its very first frame. */
+  .home-context-rail
+    .home-create-panel-host:has(.temporal-create-backdrop:not(.is-advanced))
+    .temporal-create-composer {
+    animation: none;
+  }
+
+  /* Full Advanced leaves the narrow Quick rail and occupies the viewport.
+     The rail host otherwise clips the 1040px Advanced modal. */
+  .home-context-rail
+    .home-create-panel-host:has(.temporal-create-backdrop.is-advanced) {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    overflow: visible;
+    z-index: 1900;
+  }
+
+  .home-context-rail
+    .home-create-panel-host
+    .temporal-create-backdrop.is-advanced {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 7, 13, 0.62) !important;
+    backdrop-filter: blur(3px);
+    pointer-events: auto !important;
+  }
+}

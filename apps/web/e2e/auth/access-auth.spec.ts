@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +11,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
-const baseURL = 'https://127.0.0.1:4173';
+const baseURL = `https://127.0.0.1:${process.env.DANTE_E2E_WEB_PORT ?? '4173'}`;
 const password = 'correct horse battery staple';
 const replacementPassword = 'replacement horse battery staple';
 const sessionCookieName = '__Host-dante-session';
@@ -50,23 +51,32 @@ function signupEmailFor(testInfo: TestInfo) {
 }
 
 function runHarnessCommand(args: readonly string[]): string {
-  return execFileSync(
-    'uv',
-    [
-      'run',
-      '--project',
-      'apps/backend',
-      'python',
-      'tooling/access-auth-e2e-control.py',
-      ...args,
-    ],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      timeout: 30_000,
-    },
+  // The full-stack webServer has already installed the backend environment.
+  // Going through 'uv run' again for every Docker stop/start can block under
+  // the complete gate's concurrent filesystem/process load. Use the pinned
+  // existing interpreter where available and only fall back to uv if absent.
+  const python = resolve(
+    repoRoot,
+    'apps/backend/.venv',
+    process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
   );
+  const executable = existsSync(python) ? python : 'uv';
+  const controlArgs = existsSync(python)
+    ? ['tooling/access-auth-e2e-control.py', ...args]
+    : [
+        'run',
+        '--project',
+        'apps/backend',
+        'python',
+        'tooling/access-auth-e2e-control.py',
+        ...args,
+      ];
+  return execFileSync(executable, controlArgs, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    timeout: 75_000,
+  });
 }
 
 function runHarnessControl(action: string, value?: string) {
@@ -111,9 +121,9 @@ function verificationCode(email: CapturedEmail): string {
 
 function recoveryUrl(email: CapturedEmail): string {
   const match = email.body.match(
-    /https:\/\/127\.0\.0\.1:4173\/\?recovery=[^\s#]+#[^\s]+/,
+    /https:\/\/127\.0\.0\.1:\d+\/\?recovery=[^\s#]+#[^\s]+/,
   );
-  if (!match?.[0]) {
+  if (!match?.[0] || new URL(match[0]).origin !== baseURL) {
     throw new Error(
       'Recovery email did not contain the canonical recovery URL.',
     );
@@ -145,7 +155,7 @@ async function signIn(
       response.url().endsWith('/api/v1/auth/signin') &&
       response.request().method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Continua', exact: true }).click();
+  await page.getByRole('button', { name: 'Accedi', exact: true }).click();
   return responsePromise;
 }
 
@@ -347,6 +357,11 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
     context,
     page,
   }, testInfo) => {
+    // This is the one destructive Docker test in Access/Auth. A real
+    // restart plus readiness probe can exceed the normal 60-second UI
+    // budget under the complete gate. Preserve the outage assertions,
+    // and give the mandatory finally restart enough time to complete.
+    test.setTimeout(150_000);
     await page.goto('/');
     await expectUnauthenticated(page);
     await page.getByLabel('Email').fill(emailFor(testInfo, 6));
@@ -359,7 +374,7 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
           response.url().endsWith('/api/v1/auth/signin') &&
           response.request().method() === 'POST',
       );
-      await page.getByRole('button', { name: 'Continua', exact: true }).click();
+      await page.getByRole('button', { name: 'Accedi', exact: true }).click();
       const response = await responsePromise;
 
       expect(response.status()).toBe(503);

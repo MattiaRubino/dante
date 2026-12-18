@@ -1410,6 +1410,10 @@ On a DST fall-back day, a local wall-clock time may map to two possible instants
 
 LifeOS must preserve enough zone/resolution semantics to choose/reconstruct the intended instant without creating duplicate Occurrences merely because the clock label appears twice.
 
+For the current Timeline calendar wall-clock Activity and Event authoring contract, the ordinary repeated-hour default is the **first** instant. A calendar candidate at 02:30 therefore has one Occurrence, one planned card at 02:30, and one due/reminder identity; the second passage through 02:30 must not trigger it again. A previously accepted second-fold placement retains its resolved instant on edit or import. The Timeline's current-time marker follows the actual local clock and can move backward over the same visual row.
+
+For the current named-zone calendar recurrence, a candidate in the spring gap is skipped without renumbering or manufacturing a different clock time. A newly entered one-off Activity or Event time in that gap is rejected on the affected visible time control. Explicit historical/imported gap resolutions remain representable; editing unrelated metadata must not silently relocate them. This operational default is scoped to calendar-wall-clock planning, not medication or other specialist policies, floating-local schedules, absolute instants, or elapsed recurrence.
+
 ### No universal UTC-only recurrence truth
 
 A normalized UTC instant may be useful operationally, but it must not replace the canonical semantic distinction among:
@@ -2200,3 +2204,53 @@ Normative downstream references:
 
 - `version.md`;
 - `../checkpoints/version-material-equivalence-v0-validation.md`.
+
+## Renewable open calendar series (2026-11-22)
+
+For Activity and Event calendar recurrences with `range_kind=open` (the UI's
+“Mai”), generation starts with an allowance of 730 expected occurrences.
+Skipped occurrences still consume their expected coordinate. A structural edit
+of “questa e le prossime” inherits the same source allowance; it does not
+restart the count. Conversion from a finite rule to an open rule begins a new
+open epoch, without deleting the finite history.
+
+When **30 or fewer authorized expected occurrences remain**, the Timeline
+shows a single optional renewal notice per source. The countdown uses the
+*number of expected occurrences* consumed by the account's current local
+date, **not elapsed calendar days**. For a daily series the number usually
+decreases daily, for a weekly series weekly, and for a monthly series monthly;
+non-occurrence days leave the number unchanged. Skipped expected coordinates
+still consume their slots.
+
+The Timeline's compact icon displays **+N**, where N is the number of
+different sources currently awaiting a decision. Clicking it opens the list
+with each source's individual remaining count (30, 29, 28, …, 0) and
+**“Continua” / “Termina”**:
+- **Continua** authorizes 730 additional expected coordinates (730 → 1460
+  → 2190 …) through an owner-scoped, idempotent, revision-checked decision.
+  The notice disappears until the newly authorized boundary is within
+  30 remaining expected coordinates.
+- **Termina** saves a no-renewal decision: the already authorized coordinates
+  remain valid, and generation ends at that same boundary.
+- **No choice** never silently extends the series. Once all 730 (or the
+  last previously authorized block) are consumed, new occurrences stop;
+  the offer expires after the final authorized local date. The boundary
+  day may show 0 remaining, but subsequent days do not show a stale icon.
+
+No choice rewrites historical Occurrences, generates beyond the authorized
+cap, or changes unrelated recurrence families. Structural revisions within
+the same open epoch retain the allowance; a fresh finite-to-open conversion
+starts a new epoch without touching prior series history.
+
+Finite rules (“Data” and “Dopo”) do not show renewal notices and retain
+their explicit end semantics. “Data” is bounded by its selected calendar date,
+not by the open-series allowance. New “Dopo” authoring accepts **1–730
+occurrences**. Numeric fields in Create and existing-series Edit immediately
+cap inputs above 730 to **730**, without changing other input behavior;
+backend validation still rejects over-limit API requests instead of silently
+rewriting them. Existing immutable historical coordinates are not truncated.
+
+In existing-series Activity Edit, the **“Giorni”** field shown under
+**“Tutto il giorno”** describes the duration of each all-day Activity
+occurrence (`activity_template.duration_days`, default 1), not recurrence
+frequency, the `Dopo` end count, nor the number of calendar weekdays.

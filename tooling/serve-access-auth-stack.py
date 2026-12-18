@@ -40,8 +40,10 @@ from sqlalchemy import URL
 _POSTGRES_IMAGE = "dante-postgres-local:18.6"
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _BACKEND_ROOT = _REPO_ROOT / "apps" / "backend"
-_WEB_ORIGIN = "https://127.0.0.1:4173"
-_WEB_PORT = 4173
+_WEB_PORT = int(os.environ.get("DANTE_E2E_WEB_PORT", "4173"))
+if not 1 <= _WEB_PORT <= 65535:
+    raise ValueError("DANTE_E2E_WEB_PORT must be a valid TCP port")
+_WEB_ORIGIN = f"https://127.0.0.1:{_WEB_PORT}"
 _DATABASE_NAME = "dante_e2e"
 _EMAIL = "synthetic.user@example.com"
 _PASSWORD = "correct horse battery staple"
@@ -50,6 +52,10 @@ _OTP_KEY_ID = "e2e-signup-otp-v1"
 _PEPPER = urlsafe_b64encode(b"p" * 32).rstrip(b"=").decode("ascii")
 _CSRF_KEY = urlsafe_b64encode(b"c" * 32).rstrip(b"=").decode("ascii")
 _OTP_KEY = urlsafe_b64encode(b"o" * 32).rstrip(b"=").decode("ascii")
+# Dedicated test-only Email Platform encryption key. Cryptographic key
+# purposes must remain distinct from password pepper, OTP and CSRF.
+_EMAIL_PAYLOAD_KEY_ID = "e2e-email-payload-v1"
+_EMAIL_PAYLOAD_KEY = urlsafe_b64encode(b"e" * 32).rstrip(b"=").decode("ascii")
 _SMTP_CONTROL_LABEL = "dante.e2e.smtp_control_port"
 _EMAIL_RUNTIME_LABEL = "loopback SMTP capture"
 
@@ -198,6 +204,13 @@ def _auth_settings(hibp_base_url: str, smtp_port: int) -> AuthSettings:
         smtp_security=SmtpSecurity.PLAIN,
         smtp_from_address="no-reply@dante.test",
         smtp_timeout_seconds=2,
+        # Durable outbound email admission is part of the real-stack contract;
+        # without it signup/recovery fail closed with 503 despite live SMTP.
+        email_platform_enabled=True,
+        email_payload_current_key_id=_EMAIL_PAYLOAD_KEY_ID,
+        email_payload_keys={
+            _EMAIL_PAYLOAD_KEY_ID: SecretStr(_EMAIL_PAYLOAD_KEY),
+        },
         email_queue_capacity=128,
         email_worker_count=2,
         email_shutdown_drain_seconds=5,
@@ -379,6 +392,13 @@ def _generate_tls_material(directory: Path) -> tuple[Path, Path]:
 
 
 def _build_web() -> None:
+    if os.environ.get("DANTE_E2E_PREBUILT_WEB") == "1":
+        # The browser-shard orchestrator builds exactly once before starting
+        # any HTTPS stack. Rebuilding here would race on the shared dist tree.
+        if not (_REPO_ROOT / "apps/web/dist/index.html").is_file():
+            raise RuntimeError("Prebuilt E2E frontend is missing: apps/web/dist/index.html")
+        print("DANTE E2E: shared prebuilt frontend; skipping duplicate build.", flush=True)
+        return
     build = _run(["pnpm", "--filter", "@dante/web", "build"], cwd=_REPO_ROOT)
     if build.stdout:
         print(build.stdout, end="")
@@ -441,13 +461,11 @@ def main() -> None:
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
 
-    postgres_port = _free_loopback_port()
-    api_port = _free_loopback_port()
     admin_password = secrets.token_urlsafe(32)
     migrator_password = secrets.token_urlsafe(32)
     runtime_password = secrets.token_urlsafe(32)
     observer_password = secrets.token_urlsafe(32)
-    container_name = f"dante-fullstack-{uuid.uuid4().hex[:12]}"
+    container_name = ""
 
     hibp_server = ThreadingHTTPServer(("127.0.0.1", 0), _HibpHandler)
     hibp_thread = threading.Thread(target=hibp_server.serve_forever, daemon=True)
@@ -462,29 +480,72 @@ def main() -> None:
     container_started = False
 
     try:
-        _docker(
-            "run",
-            "--detach",
-            "--name",
-            container_name,
-            "--label",
-            f"{_SMTP_CONTROL_LABEL}={smtp_capture.control_port}",
-            "--publish",
-            f"127.0.0.1:{postgres_port}:5432",
-            "--env",
-            f"POSTGRES_DB={_DATABASE_NAME}",
-            "--env",
-            "POSTGRES_USER=postgres",
-            "--env",
-            f"POSTGRES_PASSWORD={admin_password}",
-            _POSTGRES_IMAGE,
-            "postgres",
-            "-c",
-            "shared_preload_libraries=pg_stat_statements",
-            "-c",
-            "compute_query_id=on",
-        )
-        container_started = True
+        postgres_port: int | None = None
+        last_bind_error: subprocess.CalledProcessError | None = None
+        for _attempt in range(3):
+            postgres_port = _free_loopback_port()
+            container_name = f"dante-fullstack-{uuid.uuid4().hex[:12]}"
+            try:
+                _docker(
+                    "run",
+                    # The outage E2E stops and restarts this same container.
+                    # --rm would erase it on stop; both cleanup paths below
+                    # remove the container and anonymous volumes explicitly.
+                    "--detach",
+                    "--name",
+                    container_name,
+                    "--label",
+                    f"{_SMTP_CONTROL_LABEL}={smtp_capture.control_port}",
+                    "--publish",
+                    f"127.0.0.1:{postgres_port}:5432",
+                    "--env",
+                    f"POSTGRES_DB={_DATABASE_NAME}",
+                    "--env",
+                    "POSTGRES_USER=postgres",
+                    "--env",
+                    f"POSTGRES_PASSWORD={admin_password}",
+                    _POSTGRES_IMAGE,
+                    "postgres",
+                    "-c",
+                    "shared_preload_libraries=pg_stat_statements",
+                    "-c",
+                    "compute_query_id=on",
+                )
+                container_started = True
+                last_bind_error = None
+                break
+            except subprocess.CalledProcessError as exc:
+                stderr = (exc.stderr or "").strip()
+                _docker("rm", "--force", "--volumes", container_name, check=False)
+                retryable_port_failure = any(
+                    marker in stderr.lower()
+                    for marker in (
+                        "port is already allocated",
+                        "address already in use",
+                        "failed to bind host port",
+                        "/forwards/expose returned unexpected status: 500",
+                    )
+                )
+                if retryable_port_failure:
+                    last_bind_error = exc
+                    continue
+                raise RuntimeError(
+                    "Disposable PostgreSQL container failed to start. "
+                    f"Docker stderr: {stderr or '<empty>'}"
+                ) from None
+
+        if not container_started or postgres_port is None:
+            stderr = (
+                (last_bind_error.stderr or "").strip()
+                if last_bind_error is not None
+                else ""
+            )
+            raise RuntimeError(
+                "Disposable PostgreSQL could not publish a loopback port after 3 attempts. "
+                "If Docker reports /forwards/expose status 500, restart Docker Desktop "
+                "and try again. "
+                f"Docker stderr: {stderr or '<empty>'}"
+            ) from None
 
         _wait_for_postgres(port=postgres_port, password=admin_password)
         _create_extensions(port=postgres_port, password=admin_password)
@@ -504,6 +565,7 @@ def main() -> None:
             auth_settings=auth_settings,
         )
 
+        api_port = _free_loopback_port()
         api_server, api_thread = _start_api(
             _runtime_settings(
                 port=postgres_port,
@@ -542,7 +604,7 @@ def main() -> None:
         hibp_thread.join(timeout=2)
         hibp_server.server_close()
         if container_started:
-            _docker("rm", "--force", container_name, check=False)
+            _docker("rm", "--force", "--volumes", container_name, check=False)
 
 
 if __name__ == "__main__":

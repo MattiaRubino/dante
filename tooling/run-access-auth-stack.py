@@ -9,8 +9,10 @@ from types import ModuleType
 from uuid import uuid7
 
 import psycopg
-from dante.auth.email import normalize_email
 from psycopg import sql
+
+from dante.auth.email import normalize_email
+from dante.platform.config.settings import Settings
 
 _CORE_PATH = Path(__file__).with_name("serve-access-auth-stack.py")
 _REQUIRED_EXTENSIONS: tuple[tuple[str, str | None], ...] = (
@@ -21,9 +23,25 @@ _REQUIRED_EXTENSIONS: tuple[tuple[str, str | None], ...] = (
     ("pg_stat_statements", None),
 )
 _E2E_RATE_CAPACITY_ENV = "DANTE_E2E_SIGNIN_RATE_CAPACITY"
+_E2E_BROWSER_WORKERS_ENV = "DANTE_E2E_PER_STACK_WORKERS"
 _E2E_CONTROL_ID_ENV = "DANTE_E2E_CONTROL_ID"
 _E2E_CONTROL_LABEL = "dante.e2e.control_id"
-_E2E_ACCOUNT_COUNT = 64
+# 1-101: auth/lifecycle; 102-401: v2 matrix; 402-407: runtime guards;
+# 408-410: converted-first-Event duplicate regression, isolated per browser.
+# 411-431: Draft Vault lifecycle, seven accounts per browser.
+# 432-470: Session recording/review expansion, thirteen accounts per browser.
+# 471-530: Objective journeys, twenty accounts per browser.
+# 531-542: Home read consistency, four isolated accounts per browser.
+# 543-545: cross-tab Access and mounted Home, one per browser.
+# 546-548: lost series response and replay, one per browser.
+# 549-551: continuous Timeline and Day, one per browser.
+# 552-553: one-off Event deletion and rescheduling in WebKit.
+# 554-565: Life Area and default row names, four isolated users per browser.
+# 566-586: all-day and renewal scenarios, seven accounts per browser.
+# 587-595: runtime foundation, three accounts per browser.
+# 596-616: original Session editor and review journeys, seven per browser.
+# 617-622: daily series smoke, separate from the frequency matrix in each browser.
+_E2E_ACCOUNT_COUNT = 622
 
 
 def _load_core() -> ModuleType:
@@ -115,6 +133,37 @@ def _auth_settings_override(
         if not callable(model_copy):
             raise TypeError("Auth settings do not support bounded E2E overrides.")
         return model_copy(update={"signin_rate_capacity": capacity})
+
+    return build
+
+
+def _runtime_database_pool_override(
+    original: Callable[..., Settings],
+) -> Callable[..., Settings]:
+    """Give the disposable E2E API room for overlapping Timeline checkpoints.
+
+    Even one browser worker can issue more than ten overlapping API reads
+    and materializations. Production database settings are unaffected.
+    """
+
+    def build(*, port: int, runtime_password: str, auth_settings: object) -> Settings:
+        settings = original(
+            port=port, runtime_password=runtime_password, auth_settings=auth_settings
+        )
+        workers = os.environ.get(_E2E_BROWSER_WORKERS_ENV, "1")
+        if workers not in {"1", "2"}:
+            raise RuntimeError(f"{_E2E_BROWSER_WORKERS_ENV} must be 1 or 2.")
+        return settings.model_copy(
+            update={
+                "database": settings.database.model_copy(
+                    update={
+                        "pool_size": 10,
+                        "max_overflow": 10,
+                        "pool_timeout_seconds": 15.0,
+                    }
+                )
+            }
+        )
 
     return build
 
@@ -240,6 +289,7 @@ def main() -> None:
     core._docker = _docker_with_control_label(core._docker, control_id)
     core._create_extensions = _extension_guard(database_name)
     core._auth_settings = _auth_settings_override(core._auth_settings)
+    core._runtime_settings = _runtime_database_pool_override(core._runtime_settings)
     core._seed_account = _seed_account_with_e2e_accounts(
         core._seed_account,
         database_name=database_name,

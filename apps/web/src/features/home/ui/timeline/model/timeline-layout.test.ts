@@ -7,7 +7,6 @@ import {
 } from './timeline-fixtures';
 import {
   computeTimelineEventLayouts,
-  computeTimelineGaps,
   computeTimelineOverlapLayout,
 } from './timeline-layout';
 import { TIMELINE_POLICY } from './timeline-policy';
@@ -16,6 +15,44 @@ import type { TimelineEvent, TimelineGroup } from './timeline-types';
 const events = TIMELINE_PROTOTYPE_EVENTS['2026-08-04'] ?? [];
 
 describe('timeline layout engine', () => {
+  it('reuses a touching lane within a dense cluster while respecting group boundaries', () => {
+    const card = (
+      id: string,
+      groupId: string,
+      startMinute: number,
+      endMinute: number,
+    ): TimelineEvent => ({ id, title: id, groupId, startMinute, endMinute });
+    const dense = Array.from({ length: 150 }, (_, i) =>
+      card('a' + String(i).padStart(3, '0'), 'focus', 30, 60),
+    );
+    const cards = [
+      ...dense,
+      card('bridge', 'focus', 45, 80),
+      card('next', 'focus', 60, 90),
+      card('later', 'personal', 50, 70),
+      card('unknown', 'other', 65, 75),
+      card('separate', 'other', 90, 100),
+    ];
+    const groups: TimelineGroup[] = [
+      { id: 'focus', label: 'Focus', tone: 'focus' },
+      { id: 'personal', label: 'Personal', tone: 'personal' },
+    ];
+    const slots = computeTimelineOverlapLayout(cards, groups);
+    expect([
+      ...computeTimelineOverlapLayout([...cards].reverse(), groups),
+    ]).toEqual([...slots]);
+    expect([...slots.values()].map(({ lane }) => lane)).toEqual([
+      ...dense.map((_, i) => i),
+      150,
+      151,
+      0,
+      152,
+      0,
+    ]);
+    expect(slots.get('next')?.laneCount).toBe(153);
+    expect(slots.get('separate')?.laneCount).toBe(1);
+  });
+
   it('assigns separate lanes to overlapping events and reuses lanes afterwards', () => {
     const overlap = computeTimelineOverlapLayout(events, TIMELINE_GROUPS);
     const study = overlap.get('7');
@@ -122,9 +159,13 @@ describe('timeline layout engine', () => {
       TIMELINE_POLICY.layout.compactTargetLaneWidthPercent * 2,
       6,
     );
-    expect(spread).toBeLessThan(
-      TIMELINE_POLICY.layout.compactLaneRegionPercent / 2,
-    );
+    // Compact percentages are only the semantic lane hints now. The real
+    // width is fixed in pixels and the track scrolls when those lanes need
+    // more space; the legacy half-region cap would reject valid clusters.
+    expect(last.compactLeftPercent).toBeGreaterThan(first.compactLeftPercent);
+    expect(
+      last.compactLeftPercent + last.compactWidthPercent,
+    ).toBeLessThanOrEqual(TIMELINE_POLICY.layout.compactMaxRightPercent);
   });
 
   it('keeps overlap lane widths explicit because collisions constrain geometry', () => {
@@ -140,6 +181,53 @@ describe('timeline layout engine', () => {
     expect(overlapping.every((layout) => layout.compactWidthPercent > 0)).toBe(
       true,
     );
+  });
+
+  it.each([0.5, 1, 2])('separates painted short cards at zoom %s', (scale) => {
+    const short: readonly TimelineEvent[] = [
+      {
+        id: 'early',
+        title: 'Early',
+        groupId: 'focus',
+        startMinute: 589,
+        endMinute: 591,
+      },
+      {
+        id: 'planned',
+        title: 'Planned',
+        groupId: 'focus',
+        startMinute: 600,
+        endMinute: 630,
+      },
+      {
+        id: 'later',
+        title: 'Later',
+        groupId: 'focus',
+        startMinute: 620,
+        endMinute: 622,
+      },
+    ];
+    const group: readonly TimelineGroup[] = [
+      { id: 'focus', label: 'Focus', tone: 'focus' },
+    ];
+    const layouts = computeTimelineEventLayouts(short, group, {
+      height: 1440 * scale,
+      pxPerMinute: scale,
+      map: (minute) => minute * scale,
+      inv: (pixel) => pixel / scale,
+    });
+    for (const left of layouts) {
+      for (const right of layouts) {
+        if (
+          left === right ||
+          left.top >= right.top + right.height ||
+          right.top >= left.top + left.height
+        )
+          continue;
+        expect(left.compactLane).not.toBe(right.compactLane);
+        expect(left.groupLane).not.toBe(right.groupLane);
+      }
+    }
   });
 
   it('creates deterministic compact and grouped geometry from the semantic model', () => {
@@ -158,17 +246,5 @@ describe('timeline layout engine', () => {
       expect(layout.groupIndex).toBeGreaterThanOrEqual(0);
       expect(layout.groupIndex).toBeLessThan(TIMELINE_GROUPS.length);
     }
-  });
-
-  it('reports free-time gaps between overlapping clusters rather than between cards', () => {
-    const gaps = computeTimelineGaps(events);
-
-    expect(gaps.length).toBeGreaterThan(0);
-    expect(gaps.every((gap) => gap.durationMinutes >= 0)).toBe(true);
-    expect(
-      gaps.some(
-        (gap) => gap.fromMinute === 11 * 60 && gap.toMinute === 11 * 60 + 45,
-      ),
-    ).toBe(true);
   });
 });

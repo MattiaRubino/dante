@@ -1,91 +1,82 @@
+/*
+ * Date-lane visual surface. The model owns heights (34 header, 42 per
+ * visible row, 32 extra only for the overflow trigger). Additional visible
+ * rows expand the SAME panel and the clock mapper together, never overlay
+ * any timed cards or drift out of sync with the hour ruler.
+ */
 .timeline-all-day-lane {
   --timeline-group-color: var(--dante-timeline-tone-personal);
 
-  position: absolute;
-  z-index: 7;
+  box-sizing: border-box;
+  position: sticky;
+  z-index: 16;
   top: 0;
-  right: 0;
-  left: 0;
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  grid-template-rows: 34px minmax(0, 1fr);
+  width: calc(100% - 16px);
   min-width: 0;
-  overflow: hidden;
-  border-bottom: 1px solid var(--dante-semantic-color-home-border-subtle);
-  background: color-mix(
-    in srgb,
-    var(--dante-semantic-color-home-surface-primary) 92%,
-    var(--dante-semantic-color-home-canvas)
-  );
+  margin: 0 8px calc(-1 * var(--timeline-all-day-lane-height));
+  display: grid;
+  grid-template-rows:
+    34px
+    var(--timeline-all-day-visible-rows-height, 0px)
+    var(--timeline-all-day-expanded-rows-height, 0px)
+    var(--timeline-all-day-overflow-row-height, 0px);
   isolation: isolate;
-}
-
-.timeline-all-day-lane::before {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 43px;
-  border-left: 1px solid
-    color-mix(
-      in srgb,
-      var(--dante-semantic-color-home-border-subtle) 72%,
-      transparent
-    );
-  content: '';
-  pointer-events: none;
+  overflow: visible;
+  border-radius: 11px;
+  color: var(--dante-semantic-color-home-text-primary);
+  background: var(--dante-semantic-color-home-surface-primary, #0d1522);
+  box-shadow:
+    inset 0 0 0 1px var(--dante-semantic-color-home-border-strong, #394653),
+    0 8px 20px rgba(0, 0, 0, 0.25);
 }
 
 .timeline-all-day-lane__label {
-  grid-column: 2;
   grid-row: 1;
   display: flex;
-  min-width: 0;
   align-items: center;
-  padding: 0 16px 0 10px;
-  border-bottom: 1px solid
-    color-mix(
-      in srgb,
-      var(--dante-semantic-color-home-border-subtle) 62%,
-      transparent
-    );
-  color: var(--dante-semantic-color-home-text-muted);
+  min-width: 0;
+  padding: 0 12px;
+  gap: 8px;
+  border-bottom: 1px solid var(--dante-semantic-color-home-border-subtle);
+  color: var(--dante-semantic-color-home-text-secondary);
 }
 
-.timeline-all-day-lane__label span {
+.timeline-all-day-lane__label::before {
+  flex: 0 0 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dante-semantic-color-home-chrome-active, #ea5c12);
+  content: '';
+}
+
+.timeline-all-day-lane__label > span {
   overflow: hidden;
-  font-size: 8px;
-  font-weight: 720;
-  letter-spacing: 0.035em;
-  line-height: 1;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.025em;
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
+  text-transform: uppercase;
 }
 
 .timeline-all-day-lane__items {
-  position: relative;
-  grid-column: 2;
   grid-row: 2;
   display: grid;
-  grid-auto-rows: 30px;
+  grid-auto-rows: 42px;
   min-width: 0;
+  min-height: 0;
   align-content: start;
-  padding: 0 16px 0 0;
+  padding: 0 10px;
 }
 
-.timeline-all-day-item {
-  --timeline-group-color: var(--dante-timeline-tone-personal);
-
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 12px minmax(0, auto) minmax(0, 1fr) 12px;
-  width: 100%;
-  height: 26px;
-  min-width: 0;
-  align-self: center;
+.timeline-all-day-item-row {
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 10px;
+  min-width: 0;
+  height: 38px;
+  align-self: center;
+  gap: 2px;
   overflow: hidden;
   border: 1px solid
     color-mix(
@@ -94,41 +85,75 @@
       var(--dante-semantic-color-home-border-subtle)
     );
   border-radius: 8px;
-  color: var(--dante-semantic-color-home-text-primary);
   background: color-mix(
     in srgb,
     var(--timeline-group-color) 9%,
     var(--dante-semantic-color-home-surface-primary)
   );
   box-shadow: inset 3px 0 0 var(--timeline-group-color);
+}
+
+.timeline-all-day-item-row[data-range-position='middle'],
+.timeline-all-day-item-row[data-range-position='end'] {
+  border-top-left-radius: 3px;
+  border-bottom-left-radius: 3px;
+}
+
+.timeline-all-day-item-row[data-range-position='start'],
+.timeline-all-day-item-row[data-range-position='middle'] {
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+}
+
+.timeline-all-day-item {
+  box-sizing: border-box;
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--dante-semantic-color-home-text-primary);
+  background: transparent;
+  box-shadow: none;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.timeline-all-day-item[data-range-position='middle'],
-.timeline-all-day-item[data-range-position='end'] {
-  border-top-left-radius: 3px;
-  border-bottom-left-radius: 3px;
-}
-
-.timeline-all-day-item[data-range-position='start'],
-.timeline-all-day-item[data-range-position='middle'] {
-  border-top-right-radius: 3px;
-  border-bottom-right-radius: 3px;
-}
-
 .timeline-all-day-item strong,
 .timeline-all-day-item__meta {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .timeline-all-day-item strong {
-  font-size: 9.5px;
+  font-size: 13.5px;
   font-weight: 720;
   line-height: 1.15;
+}
+
+.timeline-all-day-item__identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.timeline-all-day-item__identity .temporal-kind-marker {
+  font-size: 13px;
+}
+
+.timeline-all-day-item__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .timeline-all-day-item__meta {
@@ -137,25 +162,14 @@
     var(--timeline-group-color) 58%,
     var(--dante-semantic-color-home-text-secondary)
   );
-  font-size: 8px;
-  line-height: 1.1;
+  font-size: 11.5px;
+  line-height: 1.15;
 }
 
-.timeline-all-day-item__continuation {
-  color: color-mix(
-    in srgb,
-    var(--timeline-group-color) 72%,
-    var(--dante-semantic-color-home-text-primary)
-  );
-  font-size: 10px;
-  line-height: 1;
-  text-align: center;
-}
-
-.timeline-all-day-item:hover {
+.timeline-all-day-item-row:hover {
   border-color: color-mix(
     in srgb,
-    var(--timeline-group-color) 56%,
+    var(--timeline-group-color) 58%,
     var(--dante-semantic-color-home-border-subtle)
   );
   background: color-mix(
@@ -165,36 +179,164 @@
   );
 }
 
-.timeline-all-day-item:focus-visible {
+.timeline-all-day-item:focus-visible,
+.timeline-all-day-item-row
+  > :is(.timeline-activity-session-card-controls, .timeline-session-controls)
+  button:focus-visible {
   outline: 2px solid var(--timeline-group-color);
   outline-offset: -2px;
 }
 
+.timeline-all-day-item-row > .timeline-activity-session-card-controls,
+.timeline-all-day-item-row > .timeline-session-controls {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px 0 2px;
+}
+
+.timeline-all-day-item-row .timeline-session-controls__runtime-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.timeline-all-day-item-row
+  :is(.timeline-activity-session-card-controls, .timeline-session-controls)
+  .timeline-session-controls__runtime-button {
+  box-sizing: border-box;
+  width: 27px;
+  height: 27px;
+}
+
+.timeline-all-day-item__schedule {
+  flex: 0 0 auto;
+  max-width: 100px;
+  min-width: 0;
+  height: 28px;
+  margin-right: 7px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--dante-semantic-color-home-border-subtle);
+  border-radius: 6px;
+  color: var(--dante-semantic-color-home-text-secondary);
+  background: var(--dante-semantic-color-home-surface-control, #202b30);
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.timeline-all-day-item__schedule:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.timeline-all-day-item__schedule:focus-visible {
+  outline: 2px solid var(--dante-semantic-color-home-focus-ring);
+  outline-offset: 1px;
+}
+
+.timeline-all-day-lane__more {
+  display: flex;
+  grid-row: 4;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 10px 3px;
+  border-top: 1px solid var(--dante-semantic-color-home-border-subtle);
+}
+
+.timeline-all-day-lane__more > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 25px;
+  max-width: 100%;
+  padding: 3px 10px;
+  gap: 6px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--dante-semantic-color-home-text-secondary);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.timeline-all-day-lane__more > button:hover,
+.timeline-all-day-lane__more > button[aria-expanded='true'] {
+  color: var(--dante-semantic-color-home-text-primary);
+  background: var(--dante-semantic-color-home-surface-control);
+}
+
+.timeline-all-day-lane__more > button:focus-visible {
+  outline: 2px solid var(--dante-semantic-color-home-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Real in-flow expansion: the list is inside the neutral frame.
+ * The parent allocates exactly min(hidden,6)*42px via the shared model.
+ * Only extra entries scroll; its thumb has an independent gutter so no
+ * Activity Play/Stop is covered. No popover, absolute layer or backdrop. */
+.timeline-all-day-lane__overflow {
+  box-sizing: border-box;
+  position: relative;
+  grid-row: 3;
+  display: grid;
+  grid-auto-rows: 42px;
+  align-content: start;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  padding: 0 6px 0 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dante-semantic-color-home-border-strong) transparent;
+  scrollbar-gutter: stable;
+  background: inherit;
+}
+
+.timeline-day-stream.is-week .timeline-all-day-item__meta {
+  display: none;
+}
+
+.timeline-day-stream.is-week .timeline-all-day-item {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-inline: 6px;
+}
+
 @media (max-width: 760px) {
   .timeline-all-day-lane {
-    grid-template-columns: 34px minmax(0, 1fr);
-  }
-
-  .timeline-all-day-lane::before {
-    left: 33px;
-  }
-
-  .timeline-all-day-lane__label {
-    padding-right: 10px;
-    padding-left: 8px;
+    width: calc(100% - 12px);
+    margin-inline: 6px;
   }
 
   .timeline-all-day-lane__items {
-    padding-right: 10px;
+    padding-inline: 7px;
   }
 
   .timeline-all-day-item {
-    grid-template-columns: 9px minmax(0, 1fr) 9px;
+    grid-template-columns: minmax(0, 1fr);
     gap: 5px;
-    padding-inline: 7px;
+    padding-inline: 6px;
   }
 
   .timeline-all-day-item__meta {
     display: none;
+  }
+
+  .timeline-all-day-item-row > .timeline-activity-session-card-controls,
+  .timeline-all-day-item-row > .timeline-session-controls {
+    padding-right: 5px;
+  }
+
+  .timeline-all-day-item__schedule {
+    max-width: 78px;
+    margin-right: 4px;
   }
 }

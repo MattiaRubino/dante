@@ -4,6 +4,8 @@
 - Scope: backend automated validation, CI/CD orchestration, repository security and supply-chain evidence
 - Frontend testing/CI implementation: **DEFERRED**
 
+Il candidato non integrato adotta `dante-verification-architecture.md` per l'intero repository e `temporal-regression-testing.md` per il dettaglio Timeline/Temporal. Questi riferimenti non modificano lo stato storico di chiusura del baseline backend né abilitano CI sul branch.
+
 ## 1. Principle
 
 DANTE testing is organized by **risk and boundary**, not one giant suite or a vanity coverage number.

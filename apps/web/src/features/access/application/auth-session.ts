@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 
+import { publishLogout } from '../../../platform/auth/logout-notice';
 import {
   WebAuthRemoteError,
   webAuthRemote,
@@ -172,7 +173,11 @@ export function useLogOutMutation() {
     mutationFn: ({ csrfToken }: { csrfToken: string }) =>
       webAuthRemote.logOut(csrfToken),
     retry: false,
-    onSuccess: () =>
-      commitAuthoritativeAuthSession(queryClient, { authenticated: false }),
+    onSuccess: () => {
+      publishLogout();
+      return commitAuthoritativeAuthSession(queryClient, {
+        authenticated: false,
+      });
+    },
   });
 }

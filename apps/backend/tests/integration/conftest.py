@@ -26,6 +26,7 @@ from dante.platform.database.provisioning import ProvisioningSettings, provision
 
 _POSTGRES_IMAGE = "dante-postgres-local:18.6"
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_DISPOSABLE_VOLUME_LABEL = "dante.test.scope=postgres-acceptance"
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,14 +41,22 @@ class PostgresCluster:
     runtime_password: str
     observer_password: str
     container_name: str
+    volume_name: str
 
     def stop(self) -> None:
         """Stop PostgreSQL while preserving the disposable acceptance cluster."""
         _docker("stop", "--signal", "SIGINT", "--timeout", "5", self.container_name)
 
     def start(self) -> None:
-        """Restart PostgreSQL and wait for the exact acceptance version."""
+        """Restart PostgreSQL on the original published port, without changing app config."""
         _docker("start", self.container_name)
+        published = _docker("port", self.container_name, "5432/tcp")
+        expected_address = f"127.0.0.1:{self.port}"
+        if expected_address not in published.stdout.splitlines():
+            pytest.fail(
+                "PostgreSQL outage recovery changed its published address: "
+                f"expected {expected_address}, got {published.stdout.strip()!r}"
+            )
         _wait_for_postgres(self)
 
 
@@ -103,6 +112,13 @@ class ProvisionedDatabase:
         }
 
 
+def _available_loopback_port() -> int:
+    """Select an explicit Docker host port: automatic published ports can change on restart."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
 def _docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         ["docker", *args],  # noqa: S607
@@ -112,10 +128,73 @@ def _docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _free_loopback_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-        listener.bind(("127.0.0.1", 0))
-        return int(listener.getsockname()[1])
+def _create_disposable_volume(volume_name: str) -> None:
+    """Create the uniquely labelled data volume for one acceptance cluster."""
+    _docker("volume", "create", "--label", _DISPOSABLE_VOLUME_LABEL, volume_name)
+
+
+def _remove_disposable_cluster(container_name: str, volume_name: str) -> None:
+    """Remove one test cluster and exactly its dedicated PostgreSQL data volume.
+
+    The production image declares PostgreSQL storage. Acceptance clusters use
+    a uniquely named, labelled volume so teardown can remove the exact data
+    it created without relying on Docker's anonymous-volume retention rules
+    or touching the persistent Compose volumes.
+    """
+    _docker("rm", "--force", "--volumes", container_name, check=False)
+    _docker("volume", "rm", "--force", volume_name, check=False)
+
+
+def _start_disposable_postgres(container_name: str, volume_name: str, admin_password: str) -> int:
+    """Retry only Docker Desktop loopback forwarding failures on a fresh port."""
+    for attempt in range(3):
+        host_port = _available_loopback_port()
+        started = _docker(
+            "run",
+            "--detach",
+            "--name",
+            container_name,
+            "--mount",
+            f"type=volume,src={volume_name},dst=/var/lib/postgresql",
+            "--publish",
+            f"127.0.0.1:{host_port}:5432",
+            "--env",
+            "POSTGRES_DB=dante",
+            "--env",
+            "POSTGRES_USER=postgres",
+            "--env",
+            f"POSTGRES_PASSWORD={admin_password}",
+            _POSTGRES_IMAGE,
+            "postgres",
+            "-c",
+            "shared_preload_libraries=pg_stat_statements",
+            "-c",
+            "compute_query_id=on",
+            check=False,
+        )
+        if started.returncode == 0:
+            return host_port
+        # A failed `docker run` can leave a Created container with this name.
+        # Retain the uniquely named volume, which fixture teardown owns.
+        _docker("rm", "--force", container_name, check=False)
+        stderr = started.stderr.strip()
+        retryable = any(
+            marker in stderr.lower()
+            for marker in (
+                "port is already allocated",
+                "address already in use",
+                "failed to bind host port",
+                "/forwards/expose returned unexpected status: 500",
+            )
+        )
+        if not retryable or attempt == 2:
+            pytest.exit(
+                "Disposable PostgreSQL could not start: "
+                f"{stderr}. If Docker reports /forwards/expose status 500 "
+                "repeatedly, restart Docker Desktop and check WSL integration.",
+                returncode=2,
+            )
+    raise AssertionError("Unreachable Docker startup attempt state")
 
 
 def _wait_for_postgres(cluster: PostgresCluster) -> None:
@@ -139,9 +218,10 @@ def _wait_for_postgres(cluster: PostgresCluster) -> None:
             time.sleep(0.25)
 
     logs = _docker("logs", cluster.container_name, check=False).stdout
-    pytest.fail(
+    pytest.exit(
         "PostgreSQL acceptance cluster did not become ready as PostgreSQL 18.6. "
-        f"Last connection error: {last_error!r}\nContainer logs:\n{logs}"
+        f"Last connection error: {last_error!r}\nContainer logs:\n{logs}",
+        returncode=2,
     )
 
 
@@ -218,48 +298,53 @@ def postgres_cluster() -> Generator[PostgresCluster]:
     """Start one disposable cluster without touching the ordinary LOCAL DANTE cluster."""
     image_check = _docker("image", "inspect", _POSTGRES_IMAGE, check=False)
     if image_check.returncode != 0:
-        pytest.fail(
+        pytest.exit(
             "Required image dante-postgres-local:18.6 is not available. "
-            "Build it with `docker compose -f infra/compose/local.yaml build postgres`."
+            "Build it with `docker compose -f infra/compose/local.yaml build postgres`.",
+            returncode=2,
         )
 
-    cluster = PostgresCluster(
-        host="127.0.0.1",
-        port=_free_loopback_port(),
-        admin_user="postgres",
-        admin_password=secrets.token_urlsafe(32),
-        migrator_password=secrets.token_urlsafe(32),
-        runtime_password=secrets.token_urlsafe(32),
-        observer_password=secrets.token_urlsafe(32),
-        container_name=f"dante-pytest-{uuid.uuid4().hex[:12]}",
-    )
-
-    _docker(
-        "run",
-        "--detach",
-        "--name",
-        cluster.container_name,
-        "--publish",
-        f"127.0.0.1:{cluster.port}:5432",
-        "--env",
-        "POSTGRES_DB=dante",
-        "--env",
-        f"POSTGRES_USER={cluster.admin_user}",
-        "--env",
-        f"POSTGRES_PASSWORD={cluster.admin_password}",
-        _POSTGRES_IMAGE,
-        "postgres",
-        "-c",
-        "shared_preload_libraries=pg_stat_statements",
-        "-c",
-        "compute_query_id=on",
-    )
-
+    container_name = f"dante-pytest-{uuid.uuid4().hex[:12]}"
+    volume_name = f"dante-pytest-volume-{uuid.uuid4().hex[:12]}"
+    admin_password = secrets.token_urlsafe(32)
+    # Bind an explicit, dynamically selected port: Docker's auto-published host
+    # port may differ after docker stop/start, invalidating preexisting clients.
+    _create_disposable_volume(volume_name)
     try:
+        host_port = _start_disposable_postgres(container_name, volume_name, admin_password)
+        published = _docker("port", container_name, "5432/tcp", check=False)
+        if published.returncode != 0 or not published.stdout.strip():
+            pytest.exit(
+                f"Disposable PostgreSQL port unavailable: {published.stderr.strip()}",
+                returncode=2,
+            )
+        address = published.stdout.strip().splitlines()[0]
+        host, separator, port_text = address.rpartition(":")
+        if (
+            separator != ":"
+            or host != "127.0.0.1"
+            or not port_text.isdecimal()
+            or int(port_text) != host_port
+        ):
+            pytest.exit(
+                f"Unexpected disposable PostgreSQL port: {address}; expected 127.0.0.1:{host_port}",
+                returncode=2,
+            )
+        cluster = PostgresCluster(
+            host=host,
+            port=int(port_text),
+            admin_user="postgres",
+            admin_password=admin_password,
+            migrator_password=secrets.token_urlsafe(32),
+            runtime_password=secrets.token_urlsafe(32),
+            observer_password=secrets.token_urlsafe(32),
+            container_name=container_name,
+            volume_name=volume_name,
+        )
         _wait_for_postgres(cluster)
         yield cluster
     finally:
-        _docker("rm", "--force", cluster.container_name, check=False)
+        _remove_disposable_cluster(container_name, volume_name)
 
 
 @pytest.fixture
@@ -277,7 +362,32 @@ def provisioned_database(
     try:
         yield database
     finally:
-        _drop_database(postgres_cluster, database.name)
+        # An outage test must never silently poison all subsequent integration
+        # tests. Restore the disposable shared cluster before cleaning this DB;
+        # an unrecoverable fixture failure aborts pytest rather than creating
+        # hundreds of misleading connection-refused errors.
+        state = _docker(
+            "inspect",
+            "--format",
+            "{{.State.Running}}",
+            postgres_cluster.container_name,
+            check=False,
+        )
+        if state.returncode != 0 or state.stdout.strip() != "true":
+            try:
+                postgres_cluster.start()
+            except (subprocess.CalledProcessError, pytest.fail.Exception) as exc:
+                pytest.exit(
+                    f"Unrecoverable disposable PostgreSQL outage during fixture teardown: {exc}",
+                    returncode=2,
+                )
+        try:
+            _drop_database(postgres_cluster, database.name)
+        except psycopg.OperationalError as exc:
+            pytest.exit(
+                f"Disposable PostgreSQL became unavailable during database cleanup: {exc}",
+                returncode=2,
+            )
 
 
 @pytest.fixture

@@ -2,7 +2,49 @@
   position: relative;
 }
 
-.timeline-planning-trigger svg,
+.timeline-draft-vault__anchor {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.dante-timeline-actions
+  .timeline-draft-vault__anchor
+  > .timeline-planning-trigger {
+  display: grid;
+  width: var(--timeline-action-size);
+  min-width: var(--timeline-action-size);
+  height: var(--timeline-action-size);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dante-timeline-control-radius);
+  color: var(--dante-timeline-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.dante-timeline-actions
+  .timeline-draft-vault__anchor
+  > .timeline-planning-trigger:hover,
+.dante-timeline-actions
+  .timeline-draft-vault__anchor.is-open
+  > .timeline-planning-trigger {
+  color: #e6ecf5;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  bottom: auto;
+  left: auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(680px, calc(100dvh - 100px));
+}
+
 .timeline-planning-tray svg {
   width: 15px;
   height: 15px;
@@ -18,15 +60,15 @@
   top: -3px;
   right: -4px;
   display: grid;
-  min-width: 15px;
-  height: 15px;
+  min-width: 19px;
+  height: 19px;
   place-items: center;
   padding: 0 4px;
   border: 2px solid #0a1220;
   border-radius: 999px;
   color: #fff;
   background: var(--dante-timeline-accent, #ea5c12);
-  font-size: 7px;
+  font-size: 10px;
   font-weight: 800;
   line-height: 1;
 }
@@ -170,6 +212,195 @@
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
 
+.timeline-draft-vault__anchor .timeline-planning-tray__header {
+  align-items: start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray__heading {
+  display: grid;
+  gap: 3px;
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray__header h2 {
+  margin: 0;
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray__capacity {
+  color: var(--dante-semantic-color-home-text-secondary, #a9b6c0);
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray__search {
+  display: block;
+  margin: 14px 20px 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray__search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--dante-semantic-color-home-border-subtle, #31424a);
+  border-radius: 8px;
+  color: var(--dante-semantic-color-home-text-primary, #e8eef8);
+  background: var(--dante-temporal-editor-field-surface, #202f37);
+  font-size: 14px;
+  outline: none;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-tray__search
+  input:focus-visible {
+  border-color: #84baff;
+  box-shadow: 0 0 0 2px rgba(132, 186, 255, 0.32);
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray__body {
+  max-height: min(440px, calc(100dvh - 220px));
+  padding: 12px 16px 16px 20px;
+  scrollbar-gutter: stable;
+  scrollbar-color: #566a76 transparent;
+}
+
+.timeline-draft-vault__anchor .timeline-planning-tray__body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-tray__body::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: #566a76;
+}
+
+.timeline-draft-vault__anchor .timeline-planning-card--draft {
+  --timeline-group-color: var(--dante-timeline-accent, #ea5c12);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 7px 12px 10px;
+  border-color: color-mix(
+    in srgb,
+    var(--timeline-group-color) 70%,
+    rgba(255, 255, 255, 0.08)
+  );
+  border-radius: 10px;
+  background: color-mix(
+    in srgb,
+    var(--timeline-group-color) 7%,
+    var(--dante-semantic-color-home-surface-primary, #151d21)
+  );
+  box-shadow: inset 3px 0 0 var(--timeline-group-color);
+}
+
+.timeline-draft-vault__anchor .timeline-planning-card--draft:last-child {
+  margin-bottom: 0;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__main {
+  display: block;
+  padding: 0;
+  cursor: default;
+  touch-action: auto;
+  user-select: text;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__top {
+  padding: 0;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__heading {
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__title {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.28;
+  cursor: default;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__title
+  .temporal-kind-marker {
+  width: 1em;
+  height: 1em;
+  font-size: 1em;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-event-card__time {
+  margin-top: 0;
+  padding: 3px 0;
+  color: var(--dante-semantic-color-home-text-secondary, #b2bdc1);
+  font-size: 12.5px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions {
+  gap: 7px;
+  padding: 0 2px;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button {
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f3f6fb;
+  background: rgba(255, 255, 255, 0.075);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button:first-child {
+  border-color: rgba(234, 92, 18, 0.5);
+  background: rgba(234, 92, 18, 0.18);
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button:hover:not(:disabled) {
+  border-color: var(--dante-timeline-accent, #ea5c12);
+  background: rgba(234, 92, 18, 0.26);
+}
+
+.timeline-draft-vault__anchor
+  .timeline-planning-card--draft
+  .timeline-planning-card__actions
+  button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .timeline-planning-card,
 .timeline-planning-drag-card {
   --timeline-group-color: var(--dante-timeline-tone-personal);
@@ -226,6 +457,21 @@
   opacity: 0.68;
 }
 
+.timeline-planning-card--session {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.timeline-planning-card--session .timeline-planning-card__main {
+  grid-template-columns: minmax(0, 1fr) auto;
+  cursor: default;
+  touch-action: auto;
+}
+
+.timeline-planning-card--session .timeline-session-controls {
+  grid-column: 1 / -1;
+  margin: 0 4px 4px;
+}
+
 .timeline-planning-card__main {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
@@ -255,6 +501,24 @@
   display: grid;
   min-width: 0;
   gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.timeline-planning-card__copy:hover > strong,
+.timeline-planning-card__copy:focus-visible > strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.timeline-planning-card__copy:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 4px;
 }
 
 .timeline-planning-card__copy > strong {
@@ -333,7 +597,7 @@
 
 .timeline-planning-quick-place {
   display: grid;
-  grid-template-columns: 1fr 0.72fr;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 0.85fr);
   gap: 8px;
 }
 
@@ -359,6 +623,7 @@
   font-size: 8px;
 }
 
+.timeline-planning-quick-place__clock,
 .timeline-planning-quick-place label {
   display: grid;
   gap: 4px;
@@ -366,7 +631,7 @@
   font-size: 7.5px;
 }
 
-.timeline-planning-quick-place input {
+.timeline-planning-quick-place > label > input {
   width: 100%;
   min-width: 0;
   height: 32px;
@@ -539,6 +804,25 @@ html[data-timeline-planning-mode='true'] .home-timeline--production {
     border-bottom: 0;
     border-left: 0;
     border-radius: 20px 20px 0 0;
+  }
+
+  .timeline-draft-vault__anchor .timeline-planning-tray {
+    /* The trigger can be to the right of the narrow viewport due to
+       Timeline horizontal layout. Anchor the popup to the viewport, not
+       that potentially off-screen trigger. */
+    position: fixed;
+    top: calc(var(--app-shell-topbar-height, 64px) + 8px);
+    right: 12px;
+    bottom: auto;
+    left: 12px;
+    width: auto;
+    max-width: calc(100vw - 24px);
+    max-height: min(
+      680px,
+      calc(100dvh - var(--app-shell-topbar-height, 64px) - 26px)
+    );
+    border: 1px solid rgba(255, 255, 255, 0.095);
+    border-radius: 20px;
   }
 
   .timeline-planning-tray__header {

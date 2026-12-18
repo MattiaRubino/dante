@@ -1,0 +1,45 @@
+{
+  "environment": {
+    "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+    "sqlite": "3.46.1"
+  },
+  "seed": 20261215,
+  "allocation_order_counterexample": {
+    "first_allocated": 100,
+    "first_committed": 101,
+    "lost_by_naive_cursor": 100
+  },
+  "atomic_page_model": {
+    "trials": 500,
+    "changes": 29745,
+    "replayed_pages": 5657,
+    "injected_rollbacks": 5657,
+    "rejected_gaps": 500,
+    "final_state_mismatches": 0
+  },
+  "field_merge_counterexample": {
+    "base": [
+      9,
+      12
+    ],
+    "edit_a": [
+      11,
+      12
+    ],
+    "edit_b": [
+      9,
+      10
+    ],
+    "merged_invalid": [
+      11,
+      10
+    ]
+  },
+  "limitations": [
+    "in-memory SQLite, not browser persistence or crash durability",
+    "one contiguous fixed-scope stream; filtered cursor semantics require server certified watermark",
+    "exceptions simulate rollback, not kill/power failure",
+    "allocation example is modeled, not a live PostgreSQL test",
+    "no authorization, networking, multi-tab, performance or DANTE integration measurement"
+  ]
+}

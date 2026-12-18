@@ -194,7 +194,7 @@ Normal flow:
 bounded branch
 → reviewed/validated commits
 → PR
-→ required checks
+→ local evidence and manual comparison with live main
 → protected-main integration
 ```
 
@@ -202,11 +202,8 @@ Effective live ruleset `lifeos-main-safety` currently requires:
 
 ```text
 merge commit only
-branch current with main
 review threads resolved
-Backend CI Gate
-Dependency Review
-Frontend CI Gate
+no required status checks
 no bypass actors
 non-fast-forward protection
 deletion protection
@@ -225,6 +222,35 @@ Do not combine unrelated decisions merely to reduce commit count.
 Do not rewrite/force-push shared history casually; any history rewrite requires explicit reason/authorization and proof of safety.
 
 ## 9. Post-write QA
+
+### Mandatory repository-wide testing contract
+
+The CURRENT / NORMATIVE [DANTE testing standard](testing-standard.md) is
+**required for every code, migration, API, Web/mobile, test, and platform
+change**. It defines test ownership, placement, naming, invariants, test
+registry and qualification, regression-first behavior, negative/boundary
+cases, deterministic fixtures, deprecation and verification evidence.
+It applies to humans and coding agents alike. The structural checker and
+full local gate are in `tooling/testing/` and
+`tooling/verify-all-current-tests-local.sh`; an executed red or blocked
+gate remains red/blocked. This testing policy complements rather than
+supersedes the accepted product/Domain/DB constraints or Git write gate.
+
+### Regression checks for touched components
+
+For every fix to an existing component or behavior that already has tests, locate
+and rerun those tests after the change, including tests for the neighboring
+Create/Edit/Inspector paths that use the same component. Inspect failures
+against the intended contract: repair real regressions; update a test only
+when its expectation is obsolete, documenting the reason in the test or change
+record. Add a focused regression for a bug that the existing suite missed.
+Record the exact commands and results. A green typecheck or a new isolated test
+does not replace the previously passing suite. Visual geometry also requires
+real-size inspection; DOM-only tests cannot establish visual acceptance.
+
+This rule applies to future UI and functional changes in the Timeline workstream
+and to subsequent changes to already tested components. No CI is implied: the
+user runs the integrated local gate on their worktree.
 
 Against the intended scope prove:
 
@@ -259,13 +285,11 @@ workflow/job exists
 
 This applies equally to backend and frontend workflows.
 
-Current exact required contexts are remotely verified as:
-
-```text
-Backend CI Gate
-Dependency Review
-Frontend CI Gate
-```
+**2026-12-18.** The current ruleset has no required status checks.
+Backend CI, Frontend CI and Dependency Review are disabled. Keep verification
+local and check base ancestry manually on every PR. Follow the
+[local verification policy](branching-and-environments.md#local-verification-policy).
+The promotion procedure above applies only to a separately approved future change.
 
 ## 11. Documentation is implementation
 

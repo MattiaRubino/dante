@@ -1,0 +1,609 @@
+.temporal-create-u2-when {
+  display: grid;
+  grid-template-columns:
+    minmax(64px, 0.72fr) minmax(100px, 1.12fr) 18px
+    minmax(100px, 1.12fr) minmax(64px, 0.72fr);
+  align-items: start;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.temporal-create-u2-when > * {
+  min-width: 0;
+}
+
+.temporal-create-activity-intervals {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 3px;
+}
+
+.temporal-create-activity-interval {
+  display: grid;
+  gap: 5px;
+}
+
+.temporal-create-activity-interval__label {
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  font-size: 12px;
+}
+
+.temporal-create-activity-interval__fields {
+  display: grid;
+  grid-template-columns:
+    minmax(80px, 0.8fr) minmax(100px, 1.2fr) 22px minmax(100px, 1.2fr)
+    minmax(80px, 0.8fr) 28px;
+  gap: 6px;
+  align-items: start;
+  min-width: 0;
+}
+
+.temporal-create-activity-interval__fields > * {
+  min-width: 0;
+}
+.temporal-create-activity-interval__arrow {
+  align-self: center;
+  text-align: center;
+}
+
+.temporal-create-activity-interval__remove,
+.temporal-create-activity-intervals__add {
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: transparent;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 8px;
+  cursor: pointer;
+}
+.temporal-create-activity-interval__remove {
+  height: 42px;
+}
+.temporal-create-activity-intervals__add {
+  justify-self: start;
+  padding: 7px 11px;
+}
+.temporal-create-activity-interval__remove:hover,
+.temporal-create-activity-intervals__add:hover {
+  color: #fff;
+  border-color: #ff8a3d;
+}
+
+@media (max-width: 640px) {
+  .temporal-create-activity-interval__fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22px;
+  }
+  .temporal-create-activity-interval__arrow {
+    display: none;
+  }
+}
+
+.temporal-create-u2-date-bridge {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.temporal-create-u2-when .temporal-create-timezone-control {
+  grid-column: 1 / -1;
+  align-self: start;
+  margin-top: 0;
+  min-width: 0;
+}
+
+.temporal-create-u2-when .temporal-create-timezone-trigger {
+  display: flex;
+  width: 100% !important;
+  min-height: 42px;
+  height: 42px !important;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 12px;
+  text-align: left;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  border: 1px solid var(--dante-temporal-editor-border) !important;
+  border-radius: 10px !important;
+  background: var(--dante-temporal-editor-field-surface) !important;
+  filter: none !important;
+}
+
+.temporal-create-u2-when .temporal-create-timezone-trigger svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.temporal-create-u2-when .temporal-create-timezone-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 8px 12px;
+  background: var(
+    --dante-semantic-color-home-border-subtle,
+    rgba(255, 255, 255, 0.09)
+  );
+}
+
+.temporal-create-u2-when .temporal-create-timezone-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.temporal-create-u2-when .temporal-create-timezone-chevron {
+  margin-left: 12px;
+}
+
+.temporal-create-u2-when .temporal-create-timezone-panel {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* The timezone is the first full-width control above the date/time row. */
+.temporal-create-composer.is-advanced .temporal-create-u2-when {
+  grid-template-columns:
+    minmax(92px, 0.8fr) minmax(132px, 1.2fr) 22px
+    minmax(132px, 1.2fr) minmax(92px, 0.8fr);
+  gap: 8px;
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-timezone-control {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+  margin-top: 0;
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-timezone-trigger {
+  display: inline-flex;
+  width: 100% !important;
+  min-height: var(--dante-temporal-control-height);
+  height: auto !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 8px 12px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  font-size: var(--dante-temporal-form-text-size);
+  text-align: left;
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-timezone-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 12px;
+  background: var(
+    --dante-semantic-color-home-border-subtle,
+    rgba(255, 255, 255, 0.09)
+  );
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-timezone-label {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-timezone-chevron {
+  margin-left: 12px;
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-timezone-panel {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.temporal-create-u2-when .temporal-create-time-band-trigger {
+  width: 18px !important;
+  height: 42px !important;
+}
+
+.temporal-create-u2-when .temporal-create-date-picker__trigger {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1px solid var(--dante-temporal-editor-border);
+  border-radius: 10px;
+  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
+  background: var(--dante-temporal-editor-field-surface);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+
+.temporal-create-u2-when .temporal-create-date-picker__trigger:hover,
+.temporal-create-u2-when .temporal-create-date-picker__trigger:focus-visible,
+.temporal-create-u2-when
+  .temporal-create-date-picker__trigger[aria-expanded='true'] {
+  border-color: color-mix(in srgb, #ff8a3d 44%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-control, #151f2e) 86%,
+    #ff8a3d 4%
+  );
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #ff8a3d 10%, transparent);
+}
+
+.temporal-create-u2-when .temporal-create-time-control__field {
+  grid-template-columns: minmax(0, 1fr) 22px;
+  min-width: 0;
+  min-height: 42px;
+}
+
+.temporal-create-u2-when .temporal-create-inline-time-editor {
+  min-width: 0;
+  grid-template-columns: minmax(31px, 1fr) 6px minmax(31px, 1fr);
+  padding-inline: 2px;
+}
+
+.temporal-create-u2-when
+  .temporal-create-time-segment.temporal-create-time-segment
+  > button {
+  width: 24px;
+  min-width: 24px;
+}
+
+.temporal-create-u2-when .temporal-create-time-segment {
+  --time-digit-size: 15px;
+}
+
+.temporal-create-u2-when .temporal-create-clock-trigger {
+  width: 22px;
+  min-width: 22px;
+}
+
+.temporal-create-u2-when .temporal-create-clock-trigger svg {
+  width: 13px;
+  height: 13px;
+}
+
+.temporal-create-u2-when .temporal-create-time-control > small {
+  display: block;
+  min-height: 14px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 0.64rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.58;
+}
+
+.temporal-create-u2-repeat select,
+.temporal-create-u2-location,
+.temporal-create-u2-description {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 11px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  font: inherit;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Recurrence uses the shared authoring text scale in Create and Edit. */
+.temporal-create-u2-repeat select {
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+.temporal-create-u2-repeat select,
+.temporal-create-u2-location {
+  height: 42px;
+  padding: 0 11px;
+}
+
+.temporal-create-u2-location.temporal-create-u2-location {
+  margin-top: 8px;
+  padding: 0 11px 0 52px;
+  border-width: 1px !important;
+  background-color: var(--dante-temporal-editor-field-surface) !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238F9BAD' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E"),
+    linear-gradient(
+      to bottom,
+      transparent 8px,
+      rgba(143, 155, 173, 0.28) 8px,
+      rgba(143, 155, 173, 0.28) 34px,
+      transparent 34px
+    ) !important;
+  background-repeat: no-repeat !important;
+  background-position:
+    13px center,
+    41px center !important;
+  background-size:
+    18px 18px,
+    1px 42px !important;
+  background-clip: padding-box !important;
+}
+
+.temporal-create-u2-location.temporal-create-u2-location:focus {
+  border-color: #ea5c12 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F0A06F' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E"),
+    linear-gradient(
+      to bottom,
+      transparent 8px,
+      rgba(240, 160, 111, 0.42) 8px,
+      rgba(240, 160, 111, 0.42) 34px,
+      transparent 34px
+    ) !important;
+}
+
+.temporal-create-u2-description.temporal-create-u2-description {
+  min-height: 76px;
+  margin-top: 8px;
+  padding: 10px 11px;
+  border-width: 1px !important;
+  resize: vertical;
+  background-clip: padding-box !important;
+}
+
+.temporal-create-u2-repeat select:focus {
+  border-color: color-mix(in srgb, #ff8a3d 62%, transparent);
+  outline: none;
+  box-shadow: none;
+}
+
+.temporal-create-u2-description.temporal-create-u2-description:focus {
+  border-color: #ea5c12 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.temporal-create-u2-location::placeholder,
+.temporal-create-u2-description::placeholder,
+.temporal-create-life-area-field input::placeholder {
+  color: color-mix(in srgb, currentColor 58%, transparent);
+}
+
+/* Quick Create shows each label above its aligned time/date pair. Advanced
+   retains the interval row and its time-band menu. */
+.temporal-create-composer:not(.is-full)
+  .temporal-create-u2-when.is-quick-date-rows {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-quick-timing-label {
+  grid-column: 1 / -1;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-quick-timing-label.is-start {
+  grid-row: 1;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-quick-timing-label.is-end {
+  grid-row: 3;
+  margin-top: 7px;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-time-control[data-time-field='startTime'] {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.temporal-create-u2-when.is-quick-date-rows > .temporal-create-u2-date-field {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-time-control[data-time-field='endTime'] {
+  grid-column: 1;
+  grid-row: 4;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-date-picker--end {
+  grid-column: 2;
+  grid-row: 4;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  .temporal-create-date-picker__trigger,
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-time-control
+  .temporal-create-time-control__field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  .temporal-create-date-picker__trigger {
+  padding-inline: 6px;
+  font-size: 0.875rem;
+}
+
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-primary-interval-label {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-quick-timing-label.is-start {
+  grid-row: 2;
+}
+
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-u2-date-field,
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-time-control[data-time-field='startTime'] {
+  grid-row: 3;
+}
+
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-quick-timing-label.is-end {
+  grid-row: 4;
+}
+
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-date-picker--end,
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-time-control[data-time-field='endTime'] {
+  grid-row: 5;
+}
+
+.temporal-create-u2-when.is-quick-date-rows.has-remove-track
+  > .temporal-create-activity-interval__remove {
+  grid-column: 2;
+  grid-row: 6;
+  justify-self: end;
+  width: 28px;
+}
+
+.temporal-create-u2-when.is-quick-date-rows
+  > .temporal-create-activity-intervals {
+  grid-column: 1 / -1;
+}
+
+/* Quick footer intentionally has only the two actions that still carry unique
+   meaning: open Advanced and accept Add. Closing lives in the header X. */
+.temporal-create-composer:not(.is-full)
+  .temporal-create-actions.temporal-create-actions {
+  justify-content: flex-end;
+}
+
+.temporal-create-composer:not(.is-full)
+  .temporal-create-actions
+  .temporal-create-advanced-toggle {
+  margin-right: 0;
+}
+
+@media (max-width: 720px) {
+  .temporal-create-u2-when {
+    grid-template-columns:
+      minmax(68px, 0.8fr) minmax(92px, 1fr)
+      18px minmax(92px, 1fr) minmax(68px, 0.8fr);
+    gap: 3px;
+  }
+
+  .temporal-create-composer.is-advanced .temporal-create-u2-when {
+    grid-template-columns:
+      minmax(74px, 0.8fr) minmax(104px, 1fr) 18px
+      minmax(104px, 1fr) minmax(74px, 0.8fr);
+    gap: 4px;
+  }
+}
+
+/* Clock popup: show a short globe/zone action, never a separate timezone
+   caption. The existing full timezone menu is portaled as a sidecar so the
+   scrollable Advanced Create panel cannot crop or shrink its contents. */
+.temporal-create-time-picker__zone {
+  min-width: 0;
+  margin-bottom: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+}
+
+.temporal-create-time-picker__zone .temporal-create-timezone-control {
+  min-width: 0;
+  width: 100%;
+}
+
+.temporal-create-composer
+  .temporal-create-time-picker__zone
+  .temporal-create-timezone-trigger {
+  box-sizing: border-box;
+  display: flex;
+  width: 100% !important;
+  min-height: 38px;
+  height: 38px !important;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10px !important;
+  border-radius: 9px !important;
+  font-size: 12px;
+}
+
+.temporal-create-composer
+  .temporal-create-time-picker__zone
+  .temporal-create-timezone-label {
+  flex: none;
+  font-size: 12px;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.temporal-create-composer
+  .temporal-create-time-picker__zone
+  .temporal-create-timezone-chevron {
+  margin-left: auto;
+}
+
+.temporal-create-timezone-panel.is-clock-sidecar {
+  position: fixed;
+  z-index: 10030;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+  overflow: hidden;
+  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
+}
+
+.temporal-create-timezone-panel.is-clock-sidecar
+  .temporal-create-timezone-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+}
+
+.temporal-create-timezone-panel.is-clock-sidecar
+  .temporal-create-timezone-list {
+  min-height: 0;
+  max-height: min(238px, calc(100dvh - 100px));
+}
+
+.temporal-create-timezone-panel.is-clock-sidecar
+  .temporal-create-timezone-list
+  > button {
+  min-height: 38px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.temporal-create-timezone-panel.is-clock-sidecar
+  .temporal-create-timezone-search {
+  font-size: 14px;
+}

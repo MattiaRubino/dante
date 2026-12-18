@@ -1,0 +1,259 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.activity_session_deletion_operation",
+    "type": "table",
+    "schema": "dante",
+    "name": "activity_session_deletion_operation",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Owner-scoped receipt for staged recording deletion committed with the complete editor Save. Full intent fingerprint rejects reuse and accepted result makes lost-response retries non-destructive.",
+  "classification": {
+    "persistence_role": "session_control",
+    "canonicality": "control",
+    "family": "session"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/domain/concepts/session.md",
+      "docs/domain/decisions/activity-session-operational-lifecycle-v2.md"
+    ],
+    "domain_concepts": [
+      "Session"
+    ],
+    "logical_families": [
+      "Session"
+    ],
+    "reference_families": [
+      "NativeRef",
+      "MaterialStateRef"
+    ],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "SESSION-RECORDING-EDITOR",
+    "alembic_revision": "20261213_196",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.session",
+      "symbol": "ActivitySessionDeletionOperationRow"
+    },
+    "runtime_acl_stage": "B14-U6-MANUAL"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated owner of the editor operation.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped idempotency; an operation id cannot describe a different whole-editor intent."
+      },
+      {
+        "name": "operation_id",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable client Save identifier, shared by all edits in this transaction.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped idempotency; an operation id cannot describe a different whole-editor intent."
+      },
+      {
+        "name": "activity_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Activity whose recording graph was explicitly edited.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped idempotency; an operation id cannot describe a different whole-editor intent."
+      },
+      {
+        "name": "intent_fingerprint",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "SHA-256 of the entire owning Save intent, including non-deletion changes.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped idempotency; an operation id cannot describe a different whole-editor intent."
+      },
+      {
+        "name": "result",
+        "postgres_type": "jsonb",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact accepted owning-editor response; finalized once before transaction commit.",
+        "semantic_type": null,
+        "value_contract": "NULL is the in-transaction pending phase; a completed receipt returns the original accepted response without reapplying deletions."
+      },
+      {
+        "name": "created_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "server",
+          "expression": "clock_timestamp()"
+        },
+        "meaning": "Server acceptance time of the operation.",
+        "semantic_type": null,
+        "value_contract": "Owner-scoped idempotency; an operation id cannot describe a different whole-editor intent."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_activity_session_deletion_operation",
+      "columns": [
+        "self_person_ref",
+        "operation_id"
+      ],
+      "reason": "Owner-scoped idempotency identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_activity_session_deletion_operation_person",
+        "columns": [
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "person",
+          "columns": [
+            "person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": "NativeRef",
+        "cardinality": "many_to_one",
+        "semantic_reason": "Receipt belongs to the authenticated owner and Activity."
+      },
+      {
+        "name": "fk_activity_session_deletion_operation_activity",
+        "columns": [
+          "activity_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "activity_intention",
+          "columns": [
+            "activity_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": "NativeRef",
+        "cardinality": "many_to_one",
+        "semantic_reason": "Receipt belongs to the authenticated owner and Activity."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_activity_session_deletion_operation_operation_id",
+        "expression_contract": "operation_id=btrim(operation_id) AND char_length(operation_id) BETWEEN 1 AND 200",
+        "reason": "Bounded operation id.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_activity_session_deletion_operation_fingerprint",
+        "expression_contract": "intent_fingerprint ~ '^[0-9a-f]{64}$'",
+        "reason": "Canonical fingerprint.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_activity_session_deletion_operation",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "self_person_ref",
+          "operation_id"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Idempotent correction lookup.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "The owning editor transaction finalizes one accepted response; no UI draft is persisted.",
+    "chronology": "created_at is accepted operation time.",
+    "immutability_policy": "Pending result may be finalized once inside the owning transaction. Completed receipts are returned unchanged; replay performs no deletions."
+  },
+  "lifecycle": {
+    "retention": "Retained with the Activity across deletion of individual attempts; cascades only with explicit Activity hard deletion.",
+    "redaction": null,
+    "retirement_tombstone": null,
+    "delete_behavior": "Cascade with explicit Activity hard deletion."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": []
+  },
+  "proof": {
+    "obligations": [
+      "Owner isolation",
+      "Full-recording stale-state rejection",
+      "Whole-Save rollback",
+      "Child-first explicit deletion",
+      "Idempotent replay preserves newer facts"
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/temporal/test_session_recording_editor.py",
+      "apps/backend/tests/integration/temporal/test_activity_replan.py"
+    ],
+    "staged_evidence": []
+  }
+}

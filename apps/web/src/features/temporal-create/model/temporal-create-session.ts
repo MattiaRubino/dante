@@ -4,14 +4,24 @@ import {
   createTemporalDraft,
   temporalValidationIssue,
   updateTemporalDraft,
+  type TemporalCoarsePeriod,
   type TemporalDraft,
   type TemporalPlacement,
   type TemporalValidationIssue,
 } from '../../temporal';
 
+/** Keep the same numeric cap in Create and existing-series Edit.
+ * Lower-bound and invalid-input behavior remain owned by each form.
+ */
+export function capTemporalRecurrenceCount(count: number): number {
+  return count > 730 ? 730 : count;
+}
+
 export type TemporalCreateKind = 'activity' | 'event';
-export type TemporalCreateTimeSemantics = 'timed' | 'all-day' | 'unscheduled';
+export type TemporalCreateTimeSemantics =
+  'timed' | 'all-day' | 'coarse' | 'unscheduled';
 export type TemporalCreateTimeMode = 'floating' | 'zoned';
+export type TemporalCreateTimeDisambiguation = 'reject' | 'earlier' | 'later';
 export type TemporalCreateSurface = 'quick' | 'expanded' | 'full';
 export type TemporalCreateConstraintKind =
   'none' | 'open' | 'bounded-window' | 'deadline' | 'preferred-window';
@@ -42,24 +52,9 @@ export type TemporalCreateVisibility = 'default' | 'private' | 'public';
 export type TemporalCreateConferenceMode = 'none' | 'provider-default';
 export type TemporalCreateRecurrenceOwner = 'event' | 'routine' | null;
 
-/**
- * Presentation-only override for the Timeline visual grammar. It never changes
- * Context ownership, filtering, scheduling semantics or canonical Domain
- * classification. `null` means the item inherits its Context tone.
- */
 export type TemporalCreateAppearanceTone =
   'focus' | 'meeting' | 'health' | 'creative' | 'personal' | 'urgent';
 
-/**
- * Owner-bound recurrence authoring grammar shared by the Create surface.
- * Event uses it as Event-owned recurrence. When the selected kind is Activity,
- * the same authored rule is explicitly Routine-backed: Activity never becomes
- * the canonical recurrence owner and the browser never fabricates Occurrences.
- *
- * The historical Event-prefixed type/property names are retained inside C1 to
- * avoid a gratuitous data-shape migration while preserving the CP6 owner rule.
- * `owner` makes that semantic boundary explicit at the draft boundary.
- */
 export type TemporalCreateEventRecurrencePatternKind =
   | 'none'
   | 'calendar-wall-clock'
@@ -138,7 +133,6 @@ export type TemporalCreateEventIntent = Readonly<{
   visibility: TemporalCreateVisibility;
   purpose: string;
   expectedOutcome: string;
-  /** Ordered parts remain internal to the Event unless another owner is explicit. */
   agendaParts: readonly string[];
   decisionRequired: boolean;
   requiredParticipants: string;
@@ -159,6 +153,10 @@ export type TemporalCreateFields = Readonly<{
   durationMinutes: number;
   timeMode: TemporalCreateTimeMode;
   timeZoneId: string;
+  /** Only non-recurring one-off items without split intervals may set a second zone. */
+  endTimeZoneId?: string | null;
+  timeDisambiguation: TemporalCreateTimeDisambiguation;
+  coarsePeriod: TemporalCoarsePeriod;
   contextId: string;
   appearanceTone: TemporalCreateAppearanceTone | null;
   notes: string;
@@ -194,7 +192,6 @@ const WEEKDAYS: readonly TemporalCreateWeekday[] = Object.freeze([
   'SA',
   'SU',
 ]);
-
 const RECURRENCE_ORDINALS = Object.freeze([-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]);
 
 function freezeScheduling(
@@ -227,9 +224,10 @@ function freezeConfirmation(
 }
 
 function freezeAgendaParts(value: readonly string[]): readonly string[] {
-  return Object.freeze(
-    value.map((part) => part.trim()).filter((part) => part.length > 0),
-  );
+  // Create owns an editable draft, so blank rows must survive long enough for
+  // the user to type into them. Canonical trimming/filtering happens only when
+  // the authoring request is built.
+  return Object.freeze([...value]);
 }
 
 function freezeEvent(
@@ -247,7 +245,9 @@ function normalizeFields(fields: TemporalCreateFields): TemporalCreateFields {
   let eventRecurrence = fields.eventRecurrence;
 
   if (fields.kind === 'event') {
-    if (timeSemantics === 'unscheduled') {
+    // Events may intentionally exist without a current Schedule placement.
+    // Only the legacy coarse shortcut remains unavailable in Event Quick Create.
+    if (timeSemantics === 'coarse') {
       timeSemantics = 'timed';
     }
     if (
@@ -293,6 +293,60 @@ function normalizeFields(fields: TemporalCreateFields): TemporalCreateFields {
     confirmation: freezeConfirmation(fields.confirmation),
     event: freezeEvent(fields.event),
   });
+}
+
+/** Resolve each planned interval without silently accepting a missing hour. */
+export function temporalCreateIntervalDisambiguation(
+  fields: TemporalCreateFields,
+  start: Temporal.PlainDateTime,
+  end: Temporal.PlainDateTime,
+): TemporalCreateTimeDisambiguation {
+  if (fields.timeDisambiguation !== 'reject' || fields.timeMode !== 'zoned') {
+    return fields.timeDisambiguation;
+  }
+  try {
+    const resolutions = [start, end].map((local) => {
+      const earlier = local.toZonedDateTime(fields.timeZoneId, {
+        disambiguation: 'earlier',
+      });
+      const later = local.toZonedDateTime(fields.timeZoneId, {
+        disambiguation: 'later',
+      });
+      const earlierMatches = earlier.toPlainDateTime().equals(local);
+      const laterMatches = later.toPlainDateTime().equals(local);
+      return {
+        exists: earlierMatches || laterMatches,
+        repeated:
+          earlierMatches &&
+          laterMatches &&
+          !earlier.toInstant().equals(later.toInstant()),
+      };
+    });
+    return resolutions.every((resolution) => resolution.exists) &&
+      resolutions.some((resolution) => resolution.repeated)
+      ? 'earlier'
+      : 'reject';
+  } catch {
+    return 'reject';
+  }
+}
+
+export function temporalCreateEffectiveDisambiguation(
+  fields: TemporalCreateFields,
+): TemporalCreateTimeDisambiguation {
+  if (fields.timeSemantics !== 'timed') return fields.timeDisambiguation;
+  try {
+    const start = Temporal.PlainDateTime.from(
+      `${fields.date}T${fields.startTime}`,
+    );
+    return temporalCreateIntervalDisambiguation(
+      fields,
+      start,
+      start.add({ minutes: fields.durationMinutes }),
+    );
+  } catch {
+    return fields.timeDisambiguation;
+  }
 }
 
 export function createTemporalCreateFields(
@@ -390,6 +444,9 @@ export function createTemporalCreateFields(
       durationMinutes: options.durationMinutes ?? 30,
       timeMode: options.timeMode ?? 'floating',
       timeZoneId,
+      endTimeZoneId: options.endTimeZoneId ?? null,
+      timeDisambiguation: options.timeDisambiguation ?? 'reject',
+      coarsePeriod: options.coarsePeriod ?? 'afternoon',
       contextId: options.contextId ?? 'personale',
       appearanceTone: options.appearanceTone ?? null,
       notes: options.notes ?? '',
@@ -445,6 +502,9 @@ function temporalCreateFieldsEqual(
     left.durationMinutes === right.durationMinutes &&
     left.timeMode === right.timeMode &&
     left.timeZoneId === right.timeZoneId &&
+    (left.endTimeZoneId ?? null) === (right.endTimeZoneId ?? null) &&
+    left.timeDisambiguation === right.timeDisambiguation &&
+    left.coarsePeriod === right.coarsePeriod &&
     left.contextId === right.contextId &&
     left.appearanceTone === right.appearanceTone &&
     left.notes === right.notes &&
@@ -586,7 +646,6 @@ export function updateTemporalCreateTitle(
   return updateTemporalCreateFields(session, { title });
 }
 
-/** Presentation depth never destroys authored draft values. */
 export function setTemporalCreateSurface(
   session: TemporalCreateSession,
   surface: TemporalCreateSurface,
@@ -810,7 +869,7 @@ function validateRecurrence(
     recurrence.endMode === 'count' &&
     (!Number.isInteger(recurrence.count) ||
       recurrence.count < 1 ||
-      recurrence.count > 999)
+      recurrence.count > 730)
   ) {
     issues.push(
       temporalValidationIssue('temporal.create.recurrence.count_invalid', [
@@ -836,7 +895,7 @@ export function validateTemporalCreateFields(
       temporalValidationIssue('temporal.create.date.invalid', ['date']),
     );
   }
-  if (fields.kind === 'event' && fields.timeSemantics === 'unscheduled') {
+  if (fields.kind === 'event' && fields.timeSemantics === 'coarse') {
     issues.push(
       temporalValidationIssue('temporal.create.event.requires_placement', [
         'timeSemantics',
@@ -866,7 +925,7 @@ export function validateTemporalCreateFields(
     }
     if (
       !Number.isInteger(fields.durationMinutes) ||
-      fields.durationMinutes < 5 ||
+      fields.durationMinutes < 1 ||
       fields.durationMinutes > 10080
     ) {
       issues.push(
@@ -876,26 +935,37 @@ export function validateTemporalCreateFields(
       );
     }
 
-    if (
-      date &&
-      time &&
-      fields.timeMode === 'zoned' &&
-      !validTimeZoneId(fields.timeZoneId)
-    ) {
-      issues.push(
-        temporalValidationIssue('temporal.create.timezone.invalid', [
-          'timeZoneId',
-        ]),
-      );
+    if (date && time && fields.timeMode === 'zoned') {
+      if (!validTimeZoneId(fields.timeZoneId)) {
+        issues.push(
+          temporalValidationIssue('temporal.create.timezone.invalid', [
+            'timeZoneId',
+          ]),
+        );
+      } else {
+        const start = dateTime(fields.date, fields.startTime);
+        const end =
+          start && Number.isInteger(fields.durationMinutes)
+            ? start.add({ minutes: fields.durationMinutes })
+            : null;
+        const disambiguation = temporalCreateEffectiveDisambiguation(fields);
+        for (const [local, path] of [
+          [start, 'startTime'],
+          [end, 'durationMinutes'],
+        ] as const) {
+          try {
+            local?.toZonedDateTime(fields.timeZoneId, { disambiguation });
+          } catch {
+            issues.push(
+              temporalValidationIssue(
+                'temporal.create.dst_resolution.required',
+                [path],
+              ),
+            );
+          }
+        }
+      }
     }
-  }
-
-  if (fields.contextId.trim().length === 0) {
-    issues.push(
-      temporalValidationIssue('temporal.create.context.required', [
-        'contextId',
-      ]),
-    );
   }
 
   if (fields.kind === 'activity') {
@@ -957,8 +1027,10 @@ export function validateTemporalCreateFields(
     if (fields.execution.sessionMode === 'splittable') {
       if (
         !Number.isInteger(fields.execution.minSessionMinutes) ||
-        fields.execution.minSessionMinutes < 5 ||
-        fields.execution.minSessionMinutes > fields.durationMinutes
+        fields.execution.minSessionMinutes < 1 ||
+        !Number.isSafeInteger(
+          fields.execution.minSessionMinutes * 60 * 1_000_000,
+        )
       ) {
         issues.push(
           temporalValidationIssue('temporal.create.minimum_session.invalid', [
@@ -1045,6 +1117,13 @@ export function buildTemporalCreatePlacement(
       endDateExclusive: inclusiveEnd.add({ days: 1 }),
     });
   }
+  if (fields.timeSemantics === 'coarse') {
+    return Object.freeze({
+      kind: 'coarse-local-period' as const,
+      localDate: date,
+      period: fields.coarsePeriod,
+    });
+  }
 
   const time = parseTime(fields.startTime);
   if (!time) {
@@ -1057,20 +1136,30 @@ export function buildTemporalCreatePlacement(
     hour: time.hour,
     minute: time.minute,
   });
+  const end = start.add({ minutes: fields.durationMinutes });
 
   if (fields.timeMode === 'zoned') {
-    const zonedStart = start.toZonedDateTime(fields.timeZoneId);
+    const disambiguation = temporalCreateEffectiveDisambiguation(fields);
+    const zonedStart = start.toZonedDateTime(fields.timeZoneId, {
+      disambiguation,
+    });
+    const zonedEnd = end.toZonedDateTime(fields.timeZoneId, {
+      disambiguation,
+    });
     return Object.freeze({
       kind: 'zoned' as const,
       start: zonedStart,
-      end: zonedStart.add({ minutes: fields.durationMinutes }),
+      end: zonedEnd,
+      sourceStartsLocalAt: start,
+      sourceEndsLocalAt: end,
+      disambiguation,
     });
   }
 
   return Object.freeze({
     kind: 'floating-local' as const,
     start,
-    end: start.add({ minutes: fields.durationMinutes }),
+    end,
   });
 }
 

@@ -1,0 +1,129 @@
+{
+  "experiment": "EXP-03a/b",
+  "python": "3.13.5",
+  "receipt_model": [
+    {
+      "sources": 1,
+      "opens": 1,
+      "priority_days": 5,
+      "full_days": 43,
+      "operation_rows": 2,
+      "result_link_rows": 48,
+      "unique_occurrences": 43
+    },
+    {
+      "sources": 1,
+      "opens": 100,
+      "priority_days": 5,
+      "full_days": 43,
+      "operation_rows": 200,
+      "result_link_rows": 4800,
+      "unique_occurrences": 43
+    },
+    {
+      "sources": 10,
+      "opens": 100,
+      "priority_days": 5,
+      "full_days": 43,
+      "operation_rows": 2000,
+      "result_link_rows": 48000,
+      "unique_occurrences": 430
+    },
+    {
+      "sources": 100,
+      "opens": 100,
+      "priority_days": 5,
+      "full_days": 43,
+      "operation_rows": 20000,
+      "result_link_rows": 480000,
+      "unique_occurrences": 4300
+    }
+  ],
+  "timezone_probe": {
+    "seed": 20261215,
+    "cases": [
+      {
+        "zone": "Europe/Rome",
+        "date": "2026-03-29",
+        "hours": 23.0,
+        "comparisons": 10006,
+        "differences": 0
+      },
+      {
+        "zone": "Europe/Rome",
+        "date": "2026-10-25",
+        "hours": 25.0,
+        "comparisons": 10006,
+        "differences": 0
+      },
+      {
+        "zone": "America/New_York",
+        "date": "2026-03-08",
+        "hours": 23.0,
+        "comparisons": 10006,
+        "differences": 0
+      },
+      {
+        "zone": "America/New_York",
+        "date": "2026-11-01",
+        "hours": 25.0,
+        "comparisons": 10006,
+        "differences": 0
+      },
+      {
+        "zone": "Australia/Lord_Howe",
+        "date": "2026-04-05",
+        "hours": 24.5,
+        "comparisons": 10006,
+        "differences": 0
+      },
+      {
+        "zone": "Australia/Lord_Howe",
+        "date": "2026-10-04",
+        "hours": 23.5,
+        "comparisons": 10006,
+        "differences": 0
+      },
+      {
+        "zone": "Asia/Kathmandu",
+        "date": "2026-12-15",
+        "hours": 24.0,
+        "comparisons": 10006,
+        "differences": 0
+      },
+      {
+        "zone": "UTC",
+        "date": "2026-12-15",
+        "hours": 24.0,
+        "comparisons": 10006,
+        "differences": 0
+      }
+    ],
+    "comparisons": 80048,
+    "differences": 0,
+    "limitation": "Python zoneinfo only; selected civil days, not proof for all IANA transitions, PostgreSQL tzdata, or DANTE predicates."
+  },
+  "historical_counterexample": [
+    {
+      "zone": "America/St_Johns",
+      "date": "1988-10-29",
+      "comparisons": 4320,
+      "differences": 119,
+      "lo_utc": "1988-10-29T01:30:00+00:00",
+      "hi_utc": "1988-10-30T01:30:00+00:00",
+      "first_mismatch_utc": "1988-10-30T01:31:00+00:00",
+      "first_mismatch_local": "1988-10-29T22:01:00-03:30"
+    },
+    {
+      "zone": "America/St_Johns",
+      "date": "1988-10-30",
+      "comparisons": 4320,
+      "differences": 119,
+      "lo_utc": "1988-10-30T01:30:00+00:00",
+      "hi_utc": "1988-10-31T03:30:00+00:00",
+      "first_mismatch_utc": "1988-10-30T01:31:00+00:00",
+      "first_mismatch_local": "1988-10-29T22:01:00-03:30"
+    }
+  ],
+  "scope": "Synthetic cardinality and predicate-equivalence probes only; no SQL plan, runtime timings, or database mutations."
+}

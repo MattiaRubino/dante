@@ -1,0 +1,18 @@
+{
+  "experiment": "EXP-06b",
+  "node": "v22.16.0",
+  "original": {
+    "p2Retained": false,
+    "p3Reused": false,
+    "requests": 3
+  },
+  "guarded": {
+    "p2Retained": true,
+    "p3Reused": true,
+    "requests": 2
+  },
+  "limitations": [
+    "Isolated Promise/Map model of code at ed69b121; not actual DANTE import, network, UI or security test.",
+    "Guard only prevents deleting a replacement entry; it does not solve stale reads, lifecycle, scope or cancellation."
+  ]
+}

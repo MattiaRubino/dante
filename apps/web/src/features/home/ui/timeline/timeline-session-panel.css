@@ -1,0 +1,205 @@
+.timeline-session-panel__anchor {
+  position: relative;
+  display: inline-flex;
+}
+/* Zero-height host after the two-row Timeline header: the desk stays inside
+   the Timeline's own right edge without stealing horizontal layout space. */
+.timeline-session-panel__edge-host {
+  position: relative;
+  z-index: 24;
+  height: 0;
+  pointer-events: none;
+}
+.dante-timeline-actions .timeline-session-panel__toggle {
+  display: grid;
+  width: var(--timeline-action-size);
+  min-width: var(--timeline-action-size);
+  height: var(--timeline-action-size);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dante-timeline-control-radius);
+  color: var(--dante-timeline-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.dante-timeline-actions .timeline-session-panel__toggle:hover {
+  color: #e6ecf5;
+  background: rgba(255, 255, 255, 0.035);
+}
+.dante-timeline-actions .timeline-session-panel__toggle.is-active {
+  color: var(--dante-timeline-accent-text);
+  background: rgba(234, 92, 18, 0.11);
+}
+.dante-timeline-actions .timeline-session-panel__toggle:focus-visible {
+  outline: 2px solid var(--dante-timeline-accent, #ea5c12);
+  outline-offset: 2px;
+}
+.timeline-session-panel__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--dante-timeline-accent, #ea5c12);
+  color: #fff;
+  font-size: 11px;
+  line-height: 19px;
+  text-align: center;
+}
+.timeline-session-panel {
+  position: absolute;
+  z-index: 24;
+  top: 8px;
+  right: 12px;
+  width: min(420px, calc(100% - 24px), calc(100vw - 24px));
+  pointer-events: auto;
+  max-height: min(520px, calc(100vh - 104px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--dante-semantic-color-home-surface-control, #151f2e);
+  color: var(--dante-timeline-text-primary, #eef3fa);
+  border: 1px solid #ffffff1f;
+  border-radius: 14px;
+  box-shadow: 0 10px 32px #0006;
+}
+.timeline-session-panel > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid #ffffff14;
+}
+.timeline-session-panel > header strong {
+  font-size: 18px;
+}
+.timeline-session-panel small {
+  font-size: 13px;
+  color: var(--dante-timeline-text-secondary, #98a6ba);
+}
+.timeline-session-panel button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  color: inherit;
+  background: transparent;
+}
+.timeline-session-panel button:hover:not(:disabled) {
+  background: #ffffff0e;
+}
+.timeline-session-panel button:focus-visible {
+  outline: 2px solid var(--dante-timeline-accent, #ea5c12);
+  outline-offset: 2px;
+}
+.timeline-session-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.timeline-session-panel__groups {
+  min-height: 0;
+  max-height: min(440px, calc(100dvh - 180px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #566a76 transparent;
+  padding: 12px 12px 14px 14px;
+}
+.timeline-session-panel__groups::-webkit-scrollbar {
+  width: 8px;
+}
+.timeline-session-panel__groups::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: #566a76;
+}
+.timeline-session-panel__card {
+  overflow: hidden;
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--timeline-session-activity-color, #31424a) 72%,
+      var(--dante-semantic-color-home-border-subtle, #31424a)
+    );
+  border-radius: 11px;
+  background: var(--dante-temporal-editor-section-surface, #111b29);
+  box-shadow: inset 3px 0 0 var(--timeline-session-activity-color, transparent);
+}
+.timeline-session-panel__card + .timeline-session-panel__card {
+  margin-top: 10px;
+}
+.timeline-session-panel__card h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid
+    var(--dante-semantic-color-home-border-subtle, #31424a);
+  font-size: 15px;
+  font-weight: 650;
+}
+.timeline-session-panel__card ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.timeline-session-panel__card li {
+  padding: 0 14px;
+}
+.timeline-session-panel__card li + li {
+  border-top: 1px solid var(--dante-semantic-color-home-border-subtle, #31424a);
+}
+.timeline-session-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+}
+.timeline-session-panel__name {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.timeline-session-panel__name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timeline-session-panel__controls {
+  display: flex;
+  gap: 5px;
+}
+.timeline-session-panel__error,
+.timeline-session-panel__card li > p {
+  color: #ffb79b;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  padding: 10px;
+}
+.timeline-session-panel__error button {
+  margin-top: 8px;
+  padding: 0 10px;
+}
+@media (max-width: 600px) {
+  .timeline-session-panel {
+    /* The 390px toolbar trigger sits left of the screen's right edge.
+       A wider right-anchored panel crosses x=0; shrink instead of
+       shifting the Home rail or clipping the panel. */
+    width: min(280px, calc(100vw - 24px));
+  }
+  .timeline-session-panel button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

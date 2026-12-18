@@ -1,0 +1,542 @@
+/* U1 — compact Create hierarchy: type → placement → date/time → timezone. */
+
+.temporal-create-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.temporal-create-composer__header.is-minimal {
+  min-height: 34px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.temporal-create-composer__body {
+  margin-top: 8px;
+  gap: 12px;
+}
+
+.temporal-create-title-input {
+  min-height: 52px !important;
+  font-size: 16px !important;
+}
+
+.temporal-create-type-grid.is-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.temporal-create-type-grid.is-four > button {
+  display: grid;
+  min-width: 0;
+  min-height: 48px;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 7px 6px;
+  text-align: center;
+}
+
+.temporal-create-type-grid.is-four > button small {
+  color: var(--dante-semantic-color-home-text-muted, #7f8b9d);
+  font-size: 7.5px;
+  line-height: 1.15;
+}
+
+.temporal-create-type-grid.is-four > button.is-deferred {
+  cursor: default;
+  opacity: 0.38;
+}
+
+.temporal-create-type-grid.is-four > button.is-deferred:hover {
+  border-color: var(
+    --dante-semantic-color-home-border-subtle,
+    rgba(255, 255, 255, 0.09)
+  );
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+}
+
+.temporal-create-choice-row {
+  flex-wrap: nowrap;
+}
+
+.temporal-create-choice-row > button {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.temporal-create-when-block {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.temporal-create-date-time-row {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    34px
+    minmax(124px, 1.2fr)
+    minmax(104px, 0.92fr)
+    28px
+    minmax(104px, 0.92fr);
+  align-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.temporal-create-date-control,
+.temporal-create-time-control,
+.temporal-create-timezone-control,
+.temporal-create-time-band-control {
+  min-width: 0;
+}
+
+.temporal-create-date-control,
+.temporal-create-timezone-control,
+.temporal-create-time-band-control {
+  align-self: start;
+}
+
+.temporal-create-date-control > .temporal-create-field-error {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 39px;
+}
+
+.temporal-create-timezone-control,
+.temporal-create-time-band-control {
+  position: relative;
+}
+
+.temporal-create-timezone-trigger,
+.temporal-create-clock-trigger,
+.temporal-create-time-band-trigger {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-control, #151f2e) 76%,
+    black
+  );
+  cursor: pointer;
+}
+
+.temporal-create-timezone-trigger {
+  width: 34px;
+  height: 42px;
+  border-radius: 10px;
+}
+
+.temporal-create-timezone-trigger:hover,
+.temporal-create-timezone-trigger.is-open,
+.temporal-create-clock-trigger:hover,
+.temporal-create-clock-trigger[aria-expanded='true'],
+.temporal-create-time-band-trigger:hover,
+.temporal-create-time-band-trigger[aria-expanded='true'] {
+  border-color: var(
+    --dante-semantic-color-home-chrome-active-border,
+    rgba(234, 92, 18, 0.255)
+  );
+  color: var(--dante-semantic-color-home-chrome-active-text, #f0a06f);
+  background: var(
+    --dante-semantic-color-home-chrome-active-soft,
+    rgba(234, 92, 18, 0.095)
+  );
+}
+
+.temporal-create-timezone-trigger svg,
+.temporal-create-clock-trigger svg,
+.temporal-create-timezone-current svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.temporal-create-timezone-panel {
+  position: absolute;
+  z-index: 90;
+  top: calc(100% + 7px);
+  left: 0;
+  display: grid;
+  width: min(330px, calc(100vw - 40px));
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 13px;
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-raised, #151f2e) 97%,
+    black
+  );
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+}
+
+.temporal-create-timezone-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 7px 7px;
+  border-bottom: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.08));
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.temporal-create-timezone-list {
+  display: grid;
+  max-height: 238px;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.temporal-create-timezone-list > button {
+  min-height: 31px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.temporal-create-timezone-list > button:hover,
+.temporal-create-timezone-list > button.is-selected {
+  color: var(--dante-temporal-menu-text);
+  background: var(--dante-temporal-menu-selected);
+}
+
+.temporal-create-time-control {
+  position: relative;
+  display: grid;
+  gap: 3px;
+}
+
+.temporal-create-time-raw-input {
+  display: none !important;
+}
+
+.temporal-create-time-control__field {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: stretch;
+  min-height: 42px;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 10px;
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-control, #151f2e) 76%,
+    black
+  );
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.temporal-create-time-control__field:focus-within {
+  border-color: var(
+    --dante-semantic-color-home-chrome-active-border,
+    rgba(234, 92, 18, 0.32)
+  );
+  box-shadow: 0 0 0 1px
+    color-mix(
+      in srgb,
+      var(--dante-semantic-color-home-chrome-active, #ea5c12) 18%,
+      transparent
+    );
+}
+
+.temporal-create-inline-time-editor {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(28px, 1fr) 7px minmax(28px, 1fr);
+  align-items: center;
+  gap: 1px;
+  padding: 2px 3px;
+}
+
+.temporal-create-clock-trigger {
+  width: 28px;
+  min-width: 28px;
+  height: 40px;
+  border-width: 0 0 0 1px;
+  border-radius: 0 9px 9px 0;
+}
+
+.temporal-create-time-control > small {
+  min-height: 10px;
+  color: var(--dante-semantic-color-home-text-muted, #7f8b9d);
+  font-size: 7.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.temporal-create-time-picker {
+  position: absolute;
+  z-index: 95;
+  top: calc(100% + 6px);
+  left: 50%;
+  display: grid;
+  width: 182px;
+  padding: 8px;
+  transform: translateX(-50%);
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 12px;
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-raised, #151f2e) 97%,
+    black
+  );
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+}
+
+.temporal-create-time-list {
+  display: grid;
+  max-height: 315px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.temporal-create-time-list > button {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: transparent;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: pointer;
+}
+
+.temporal-create-time-list > button:hover,
+.temporal-create-time-list > button.is-selected {
+  color: var(--dante-semantic-color-home-chrome-active-text, #f0a06f);
+  background: var(
+    --dante-semantic-color-home-chrome-active-soft,
+    rgba(234, 92, 18, 0.095)
+  );
+}
+
+.temporal-create-time-band-control {
+  display: grid;
+  place-items: start center;
+}
+
+.temporal-create-time-band-trigger {
+  width: 28px;
+  height: 42px;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 1px;
+  border-radius: 9px;
+  font: inherit;
+}
+
+.temporal-create-time-band-trigger > span {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.temporal-create-time-band-trigger > small {
+  font-size: 7px;
+  line-height: 1;
+}
+
+.temporal-create-time-band-panel {
+  position: absolute;
+  z-index: 96;
+  top: calc(100% + 6px);
+  left: 50%;
+  display: grid;
+  width: 190px;
+  gap: 3px;
+  padding: 7px;
+  transform: translateX(-50%);
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 12px;
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-raised, #151f2e) 97%,
+    black
+  );
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+}
+
+.temporal-create-time-band-panel > button {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.temporal-create-time-band-panel > button:hover {
+  color: var(--dante-semantic-color-home-chrome-active-text, #f0a06f);
+  background: var(
+    --dante-semantic-color-home-chrome-active-soft,
+    rgba(234, 92, 18, 0.095)
+  );
+}
+
+.temporal-create-time-band-panel strong {
+  font-size: 10px;
+  font-weight: 680;
+}
+
+.temporal-create-time-band-panel small {
+  color: var(--dante-semantic-color-home-text-muted, #7f8b9d);
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.temporal-create-context-picker__label {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.temporal-create-intent-summary {
+  display: none !important;
+}
+
+.temporal-create-actions {
+  position: sticky;
+  z-index: 40;
+  bottom: -18px;
+  align-items: center;
+  margin: 2px -18px -18px;
+  padding: 10px 18px 18px;
+  border-top: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.065));
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-primary, #0d1522) 97%,
+    black
+  );
+}
+
+.temporal-create-actions .temporal-create-advanced-toggle {
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  background: transparent;
+  box-shadow: none;
+  font-size: 9px;
+  font-weight: 620;
+}
+
+.temporal-create-actions .temporal-create-advanced-toggle:hover {
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: transparent;
+}
+
+@media (max-width: 560px) {
+  .temporal-create-type-grid.is-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .temporal-create-choice-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .temporal-create-date-time-row {
+    grid-template-columns: 34px minmax(0, 1fr) minmax(100px, 0.8fr);
+  }
+
+  .temporal-create-date-time-row > .temporal-create-time-band-control {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .temporal-create-date-time-row > .temporal-create-time-control:last-child {
+    grid-column: 3;
+  }
+
+  .temporal-create-time-picker {
+    left: 0;
+    transform: none;
+  }
+
+  .temporal-create-time-band-panel {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  .temporal-create-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .temporal-create-actions .temporal-create-advanced-toggle {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* Draft Vault replaces the third placement choice; keep two choices balanced. */
+@media (max-width: 560px) {
+  [data-create-path='timeSemantics'] .temporal-create-choice-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.temporal-create-actions
+  > button:not(.is-primary):not(.temporal-create-advanced-toggle) {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.12));
+  border-radius: 9px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: var(--dante-semantic-color-home-surface-control, #151f2e);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}

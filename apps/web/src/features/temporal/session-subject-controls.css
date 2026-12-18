@@ -1,0 +1,133 @@
+.timeline-session-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.timeline-session-controls__runtime-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.timeline-session-controls__runtime-actions:empty {
+  display: none;
+}
+
+.timeline-session-controls__recorded {
+  color: #b9c4cf;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.timeline-session-controls__manual {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: #1b2632;
+}
+
+.timeline-session-controls__manual label {
+  display: grid;
+  gap: 4px;
+  color: #d5deea;
+  font-size: 12px;
+}
+
+.timeline-session-controls__manual input {
+  max-width: 100%;
+  color: #eaf0f8;
+  background: #293646;
+  border: 1px solid #526174;
+  border-radius: 6px;
+  padding: 5px;
+}
+
+.timeline-session-controls__runtime-button {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: #eaf0f8;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.timeline-session-controls__runtime-button:hover:not(:disabled) {
+  border-color: rgba(255, 140, 86, 0.72);
+  background: rgba(255, 140, 86, 0.14);
+}
+
+.timeline-session-controls__runtime-button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+
+.timeline-session-controls__runtime-button[aria-label='Termina'] {
+  border-color: rgba(236, 81, 88, 0.45);
+  color: #ff8990;
+}
+
+.timeline-session-duration,
+.timeline-session-duration-policy,
+.timeline-session-controls > [role='status'] {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: #b9c6d5;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.timeline-session-duration-policy {
+  color: #d7a281;
+}
+
+.timeline-session-duration-policy[data-session-duration-evaluation='satisfied'] {
+  color: #79d8ae;
+}
+
+.timeline-session-duration-policy[data-session-duration-evaluation='violated'] {
+  color: #ff8c9d;
+}
+
+.timeline-session-controls > [role='status'] {
+  color: #8fa0b5;
+}
+
+.timeline-session-controls > .timeline-session-controls__card-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.timeline-session-controls.is-inspector-summary > [role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

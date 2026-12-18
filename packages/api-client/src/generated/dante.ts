@@ -5,14 +5,132 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  ActivityAtomicEditCommand,
+  ActivityAtomicEditResponse,
+  ActivityChildrenResponse,
+  ActivityCoreEditCommand,
+  ActivityCoreEditResponse,
+  ActivityEditSnapshot,
+  ActivityHardDeleteCommand,
+  ActivityHardDeleteResponse,
+  ActivityObjectiveBatchCommand,
+  ActivityProfileChange,
+  ActivityProfileResponse,
+  ActivityReplanCommand,
+  ActivityReplanPreview,
+  ActivityResponse,
+  ActivityRetirementCommand,
+  ActivityRetirementResponse,
+  ActivitySessionAttemptDeleteCommand,
+  ActivitySessionImpactResponse,
+  ActualRealizationCommand,
+  ActualRealizationConditionRequest,
+  ActualRealizationConditionResponse,
+  ActualRealizationHistoryResponse,
+  ActualRealizationResponse,
+  AdvancedCheckpointRequest,
+  AdvancedCheckpointResponse,
+  AdvancedElapsedRecurrenceRequest,
+  AdvancedRecurrenceResponse,
+  AppearanceLifeAreaRequest,
   AppleAuthenticationBegunResponse,
   AppleNotificationRequest,
+  ArchiveProductTagRequest,
+  AssessExecutionBody,
+  AssignLifeAreaRequest,
+  AssignRoutineLifeAreaRequest,
   AuthHandleAppleCallbackBody,
   AuthenticatedSessionResponse,
   AuthenticationMethodsResponse,
+  AuthorActivityRequest,
+  AuthorEventRequest,
+  AuthoredActivityResponse,
+  AuthoredEventResponse,
+  ChronologyCandidatePage,
+  ConditionalEvaluationRequest,
+  ConditionalEvaluationResponse,
+  ConfirmationCommand,
+  ConfirmationHistoryResponse,
+  ConfirmationResponse,
+  ConstrainedActivityResponse,
+  CreateActivityRequest,
+  CreateConstrainedActivityRequest,
+  CreateEventRequest,
+  CreateLifeAreaRequest,
+  CreatePersonReferentRequest,
+  CreatePlanBody,
+  CreatePlanDependencyBody,
+  CreateProductTagRequest,
+  CreateRecurringEventRequest,
+  CreateRecurringRoutineRequest,
+  CreateRoutineRequest,
+  CreateScheduledActivityRequest,
+  CreateScheduledEventRequest,
+  CreateTemporalConstraintRequest,
+  CreatedTemporalConstraintResponse,
+  DecompositionCommand,
+  DecompositionPolicyCommand,
+  DecompositionPolicyResponse,
+  DecompositionResponse,
+  DraftVaultMoveRequest,
+  DraftVaultResponse,
+  DraftVaultSaveRequest,
+  EstablishActivityScheduleRequest,
+  EstablishOccurrenceScheduleRequest,
+  EvaluateTemporalConstraintsRequest,
+  EventAgendaMutationResponse,
+  EventAtomicEditCommand,
+  EventAtomicEditResponse,
+  EventDeletionOccurrenceChoice,
+  EventOccurrenceLocalEditCommand,
+  EventResponse,
+  ExecutionAssessmentResponse,
+  ExecutionPolicyCommand,
+  ExecutionPolicyResponse,
   ExistingAccountSignupResponse,
+  ExpectedParticipationResponse,
+  ExplicitExtraOccurrenceRequest,
+  FinishedWorkItem,
+  GetTimelineWindowApiV1TemporalTimelineWindowGetParams,
   GoogleAuthenticationBegunResponse,
   GoogleAuthenticationCompleteRequest,
+  HTTPValidationError,
+  LifeAreaAssignmentResponse,
+  LifeAreaMutationResponse,
+  LifeAreaReorderResponse,
+  LifeAreaResponse,
+  MaterializedActivityOriginResponse,
+  MovementPolicyMutationResponse,
+  MutationRequest,
+  ObjectiveCreateCommand,
+  ObjectiveDefinitionReviseCommand,
+  ObjectiveDefinitionReviseResponse,
+  ObjectiveDefinitionStateResponse,
+  ObjectiveInputConfirm,
+  ObjectiveInputDraftSave,
+  ObjectiveInputDraftView,
+  ObjectiveRecordedResultDeletionCommand,
+  ObjectiveRecordedResultDeletionResponse,
+  ObjectiveResponse,
+  ObjectiveResultCommand,
+  ObjectiveResultCorrectionCommand,
+  ObjectiveResultResponse,
+  ObjectiveSeriesStateResponse,
+  ObjectiveWorkItem,
+  OccurrenceCheckpointRequest,
+  OccurrenceCheckpointResponse,
+  OccurrenceEditInventoryResponse,
+  OccurrenceExpectedParticipationResponse,
+  OccurrenceMutationResponse,
+  OccurrenceResponse,
+  OccurrenceScheduleResponse,
+  OccurrenceWindowCheckpointRequest,
+  OccurrenceWindowCheckpointResponse,
+  OutcomeCommand,
+  OutcomeHistoryResponse,
+  OutcomeResponse,
+  OutcomeReviewPolicyCommand,
+  OutcomeReviewPolicyResponse,
   PasskeyAuthenticationCompleteRequest,
   PasskeyBeginRequest,
   PasskeyCeremonyResponse,
@@ -23,7 +141,26 @@ import type {
   PasswordRecoveryRequest,
   PasswordRecoveryValidationRequest,
   PasswordResetRequest,
+  PersonReferentResponse,
+  PlacePlanningTrayItemRequest,
+  PlacePlanningTrayItemResponse,
+  PlacementLockRequest,
+  PlacementLockResponse,
+  PlanAdmissionResponse,
+  PlanCandidateResponse,
+  PlanDependencyHistoryResponse,
+  PlanDependencyResponse,
+  PlanDiagnosisResponse,
+  PlanWorkResponse,
+  PlannedSessionNameChange,
+  PlannedSessionNameResponse,
+  PlanningTrayItemResponse,
+  PostponedEventResponse,
   ProblemDetails,
+  ProductTagEdgeResponse,
+  ProductTagEffectResponse,
+  ProductTagMutationResponse,
+  ProductTagResponse,
   ProviderAuthenticatedResponse,
   ProviderBeginRequest,
   ProviderEnrollmentEmailRequest,
@@ -33,16 +170,126 @@ import type {
   ProviderLinkConfirmRequest,
   ProviderLinkRequiredResponse,
   ProviderLinkResponse,
+  RealityPolicyCommand,
+  RealityPolicyResponse,
   ReauthenticateRequest,
+  ReconciliationCommand,
+  ReconciliationHistoryResponse,
+  ReconciliationResponse,
   RecoveryAcceptedResponse,
   RecoveryValidationResponse,
+  RecurrenceMutationResponse,
+  RecurrenceStateResponse,
+  RecurringAuthoringResponse,
+  RecurringSeriesEditCommand,
+  RecurringSeriesEditPreviewResponse,
+  RecurringSeriesEditResponse,
+  RecurringSeriesSourceResponse,
+  RenameLifeAreaRequest,
+  RenamePersonReferentRequest,
+  RenameProductTagRequest,
+  RenameRoutineRequest,
+  RenewalDecisionRequest,
+  RenewalNoticeResponse,
+  ReorderLifeAreasRequest,
+  ReplaceEventAgendaRequest,
+  ReplacePlanBody,
+  ReplaceRecurrenceRequest,
+  ReplanPostponedEventRequest,
+  ResolutionQueueResponse,
+  ResponsibilityResponse,
+  RestoredScheduleAbsoluteResponse,
+  RestoredScheduleCoarseResponse,
+  RestoredScheduleDateSpanResponse,
+  RestoredScheduleNamedZoneResponse,
+  RestoredScheduleResponse,
+  RetireTemporalConstraintRequest,
+  RetiredTemporalConstraintResponse,
+  ReviewedMoveBody,
+  ReviseEventProfileRequest,
+  RevisePlanDependencyBody,
+  ReviseScheduleRequest,
+  ReviseTemporalConstraintRequest,
+  RevisedEventProfileResponse,
+  RevisedScheduleAbsoluteResponse,
+  RevisedScheduleCoarseResponse,
+  RevisedScheduleDateSpanResponse,
+  RevisedScheduleNamedZoneResponse,
+  RevisedScheduleResponse,
+  RevisedTemporalConstraintResponse,
+  RoutineLifeAreaResponse,
+  RoutineMutationRequest,
+  RoutineMutationResponse,
+  RoutineResponse,
+  RoutineTagEffectResponse,
+  RoutineTagOperationRequest,
+  ScheduleReminderRequest,
+  ScheduleReminderResponse,
+  ScheduledActivityAbsoluteResponse,
+  ScheduledActivityCoarseResponse,
+  ScheduledActivityDateSpanResponse,
+  ScheduledActivityNamedZoneResponse,
+  ScheduledActivityResponse,
+  ScheduledEventAbsoluteResponse,
+  ScheduledEventCoarseResponse,
+  ScheduledEventDateSpanResponse,
+  ScheduledEventFloatingResponse,
+  ScheduledEventNamedZoneResponse,
+  ScopedProfileEditCommand,
+  ScopedProfileEditPreviewResponse,
+  ScopedProfileEditResponse,
+  ScopedProfileEditStateResponse,
+  SessionCommand,
+  SessionEditorAttempt,
+  SessionEditorBatchCommand,
+  SessionEditorCommand,
+  SessionEndCommand,
+  SessionManualCommand,
+  SessionNotPerformedResponse,
+  SessionPanelResponse,
+  SessionResponse,
+  SetExpectedParticipationRequest,
+  SetMovementPolicyBody,
+  SetResponsibilityRequest,
   SignInRequest,
   SignupAuthenticatedResponse,
   SignupCreatedResponse,
   SignupRequest,
   SignupResendRequest,
   SignupVerificationRequest,
+  SkipOccurrenceRequest,
+  StartExistingActivityRecurrenceRequest,
+  StartExistingEventRecurrenceRequest,
+  StructuralExclusionRequest,
+  StructuralExclusionResponse,
+  TagOperationRequest,
+  TemporalConstraintEvaluationResponse,
+  TemporalConstraintListResponse,
+  TemporalConstraintResponse,
+  TemporalDiagnoseSelfPlanConflictsParams,
+  TemporalFindActualRealizationConditionParams,
+  TemporalGetOccurrenceProfileEditPreviewParams,
+  TemporalGetSessionPanelParams,
+  TemporalHardDeleteCommand,
+  TemporalHardDeletePreview,
+  TemporalHardDeleteResult,
+  TemporalListConstraintsBySubjectParams,
+  TemporalListHomeChronologyCandidatesParams,
+  TemporalListHomeFinishedWorkParams,
+  TemporalListHomeObjectiveWorkParams,
+  TemporalListSubjectSessionsParams,
+  TemporalPreviewHardDeletionParams,
+  TemporalRetireDraftParams,
+  TemporalSearchSelfPlanStepCandidatesParams,
+  TimelineWindowEmptyResponse,
+  TimelineWindowItemsResponse,
+  UnassignedLifeAreaItemResponse,
   UnauthenticatedSessionResponse,
+  UndoScheduleUnscheduleRequest,
+  UnplacedActivitiesResponse,
+  UnscheduleScheduleRequest,
+  UnscheduledScheduleResponse,
+  VisibilityLifeAreaRequest,
 } from './model';
 
 export type authBeginAppleAuthenticationResponse200 = {
@@ -3533,4 +3780,14498 @@ export const authVerifySignup = async (
     status: res.status,
     headers: res.headers,
   } as authVerifySignupResponse;
+};
+
+export type createActivityApiV1TemporalActivitiesPostResponse201 = {
+  data: ActivityResponse;
+  status: 201;
+};
+
+export type createActivityApiV1TemporalActivitiesPostResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type createActivityApiV1TemporalActivitiesPostResponseSuccess =
+  createActivityApiV1TemporalActivitiesPostResponse201 & {
+    headers: Headers;
+  };
+export type createActivityApiV1TemporalActivitiesPostResponseError =
+  createActivityApiV1TemporalActivitiesPostResponse422 & {
+    headers: Headers;
+  };
+
+export type createActivityApiV1TemporalActivitiesPostResponse =
+  | createActivityApiV1TemporalActivitiesPostResponseSuccess
+  | createActivityApiV1TemporalActivitiesPostResponseError;
+
+export const getCreateActivityApiV1TemporalActivitiesPostUrl = () => {
+  return `/api/v1/temporal/activities`;
+};
+
+/**
+ * @summary Create Activity
+ */
+export const createActivityApiV1TemporalActivitiesPost = async (
+  createActivityRequest: CreateActivityRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<createActivityApiV1TemporalActivitiesPostResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getCreateActivityApiV1TemporalActivitiesPostUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(createActivityRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createActivityApiV1TemporalActivitiesPostResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createActivityApiV1TemporalActivitiesPostResponse;
+};
+
+export type temporalCreateConstrainedActivityResponse201 = {
+  data: ConstrainedActivityResponse;
+  status: 201;
+};
+
+export type temporalCreateConstrainedActivityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateConstrainedActivityResponseSuccess =
+  temporalCreateConstrainedActivityResponse201 & {
+    headers: Headers;
+  };
+export type temporalCreateConstrainedActivityResponseError =
+  temporalCreateConstrainedActivityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateConstrainedActivityResponse =
+  | temporalCreateConstrainedActivityResponseSuccess
+  | temporalCreateConstrainedActivityResponseError;
+
+export const getTemporalCreateConstrainedActivityUrl = () => {
+  return `/api/v1/temporal/activities/constrained`;
+};
+
+/**
+ * Create one unplaced Activity and its initial B04 constraints atomically.
+ * @summary Temporal Create Constrained Activity
+ */
+export const temporalCreateConstrainedActivity = async (
+  createConstrainedActivityRequest: CreateConstrainedActivityRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateConstrainedActivityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCreateConstrainedActivityUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(createConstrainedActivityRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateConstrainedActivityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateConstrainedActivityResponse;
+};
+
+export type createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse201 =
+  {
+    data:
+      | ScheduledActivityResponse
+      | ScheduledActivityDateSpanResponse
+      | ScheduledActivityNamedZoneResponse
+      | ScheduledActivityAbsoluteResponse
+      | ScheduledActivityCoarseResponse;
+    status: 201;
+  };
+
+export type createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse422 =
+  {
+    data: HTTPValidationError;
+    status: 422;
+  };
+
+export type createScheduledActivityApiV1TemporalActivitiesScheduledPostResponseSuccess =
+  createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse201 & {
+    headers: Headers;
+  };
+export type createScheduledActivityApiV1TemporalActivitiesScheduledPostResponseError =
+  createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse422 & {
+    headers: Headers;
+  };
+
+export type createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse =
+  | createScheduledActivityApiV1TemporalActivitiesScheduledPostResponseSuccess
+  | createScheduledActivityApiV1TemporalActivitiesScheduledPostResponseError;
+
+export const getCreateScheduledActivityApiV1TemporalActivitiesScheduledPostUrl =
+  () => {
+    return `/api/v1/temporal/activities/scheduled`;
+  };
+
+/**
+ * @summary Create Scheduled Activity
+ */
+export const createScheduledActivityApiV1TemporalActivitiesScheduledPost =
+  async (
+    createScheduledActivityRequest: CreateScheduledActivityRequest,
+    options?: RequestInit,
+    fetchFn?: typeof globalThis.fetch,
+  ): Promise<createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse> => {
+    const getHeaders = (
+      h?: NonNullable<RequestInit['headers']>,
+    ): Record<string, string | readonly string[]> => {
+      if (!h) return {};
+      if (h instanceof Headers) return Object.fromEntries(h.entries());
+      if (Array.isArray(h)) return Object.fromEntries(h);
+      return h;
+    };
+    const res = await (fetchFn ?? fetch)(
+      getCreateScheduledActivityApiV1TemporalActivitiesScheduledPostUrl(),
+      {
+        ...options,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getHeaders(options?.headers),
+        },
+        body: JSON.stringify(createScheduledActivityRequest),
+      },
+    );
+
+    const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+    const data: createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse['data'] =
+      body ? JSON.parse(body) : {};
+    return {
+      data,
+      status: res.status,
+      headers: res.headers,
+    } as createScheduledActivityApiV1TemporalActivitiesScheduledPostResponse;
+  };
+
+export type listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponse200 =
+  {
+    data: UnplacedActivitiesResponse;
+    status: 200;
+  };
+
+export type listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponseSuccess =
+  listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponse200 & {
+    headers: Headers;
+  };
+export type listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponse =
+  listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponseSuccess;
+
+export const getListUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetUrl =
+  () => {
+    return `/api/v1/temporal/activities/unplaced`;
+  };
+
+/**
+ * @summary List Unplaced Activities
+ */
+export const listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGet = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getListUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponse['data'] =
+    body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listUnplacedActivitiesApiV1TemporalActivitiesUnplacedGetResponse;
+};
+
+export type temporalDeleteSelfActivityHardResponse200 = {
+  data: ActivityHardDeleteResponse;
+  status: 200;
+};
+
+export type temporalDeleteSelfActivityHardResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalDeleteSelfActivityHardResponseSuccess =
+  temporalDeleteSelfActivityHardResponse200 & {
+    headers: Headers;
+  };
+export type temporalDeleteSelfActivityHardResponseError =
+  temporalDeleteSelfActivityHardResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalDeleteSelfActivityHardResponse =
+  | temporalDeleteSelfActivityHardResponseSuccess
+  | temporalDeleteSelfActivityHardResponseError;
+
+export const getTemporalDeleteSelfActivityHardUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}`;
+};
+
+/**
+ * @summary Delete Self Activity Hard
+ */
+export const temporalDeleteSelfActivityHard = async (
+  activityRef: string,
+  activityHardDeleteCommand: ActivityHardDeleteCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDeleteSelfActivityHardResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDeleteSelfActivityHardUrl(activityRef),
+    {
+      ...options,
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityHardDeleteCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDeleteSelfActivityHardResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDeleteSelfActivityHardResponse;
+};
+
+export type getActivityApiV1TemporalActivitiesActivityRefGetResponse200 = {
+  data: ActivityResponse;
+  status: 200;
+};
+
+export type getActivityApiV1TemporalActivitiesActivityRefGetResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type getActivityApiV1TemporalActivitiesActivityRefGetResponseSuccess =
+  getActivityApiV1TemporalActivitiesActivityRefGetResponse200 & {
+    headers: Headers;
+  };
+export type getActivityApiV1TemporalActivitiesActivityRefGetResponseError =
+  getActivityApiV1TemporalActivitiesActivityRefGetResponse422 & {
+    headers: Headers;
+  };
+
+export type getActivityApiV1TemporalActivitiesActivityRefGetResponse =
+  | getActivityApiV1TemporalActivitiesActivityRefGetResponseSuccess
+  | getActivityApiV1TemporalActivitiesActivityRefGetResponseError;
+
+export const getGetActivityApiV1TemporalActivitiesActivityRefGetUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}`;
+};
+
+/**
+ * @summary Get Activity
+ */
+export const getActivityApiV1TemporalActivitiesActivityRefGet = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<getActivityApiV1TemporalActivitiesActivityRefGetResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getGetActivityApiV1TemporalActivitiesActivityRefGetUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getActivityApiV1TemporalActivitiesActivityRefGetResponse['data'] =
+    body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getActivityApiV1TemporalActivitiesActivityRefGetResponse;
+};
+
+export type temporalGetActivityActualResponse200 = {
+  data: ActualRealizationResponse;
+  status: 200;
+};
+
+export type temporalGetActivityActualResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityActualResponseSuccess =
+  temporalGetActivityActualResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityActualResponseError =
+  temporalGetActivityActualResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityActualResponse =
+  | temporalGetActivityActualResponseSuccess
+  | temporalGetActivityActualResponseError;
+
+export const getTemporalGetActivityActualUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/actual`;
+};
+
+/**
+ * @summary Get Activity Actual
+ */
+export const temporalGetActivityActual = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityActualResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityActualUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityActualResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityActualResponse;
+};
+
+export type temporalRecordActivityActualResponse200 = {
+  data: ActualRealizationResponse;
+  status: 200;
+};
+
+export type temporalRecordActivityActualResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRecordActivityActualResponseSuccess =
+  temporalRecordActivityActualResponse200 & {
+    headers: Headers;
+  };
+export type temporalRecordActivityActualResponseError =
+  temporalRecordActivityActualResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRecordActivityActualResponse =
+  | temporalRecordActivityActualResponseSuccess
+  | temporalRecordActivityActualResponseError;
+
+export const getTemporalRecordActivityActualUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/actual`;
+};
+
+/**
+ * @summary Record Activity Actual
+ */
+export const temporalRecordActivityActual = async (
+  activityRef: string,
+  actualRealizationCommand: ActualRealizationCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordActivityActualResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordActivityActualUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(actualRealizationCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordActivityActualResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordActivityActualResponse;
+};
+
+export type temporalApplyActivityAtomicEditResponse200 = {
+  data: ActivityAtomicEditResponse;
+  status: 200;
+};
+
+export type temporalApplyActivityAtomicEditResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalApplyActivityAtomicEditResponseSuccess =
+  temporalApplyActivityAtomicEditResponse200 & {
+    headers: Headers;
+  };
+export type temporalApplyActivityAtomicEditResponseError =
+  temporalApplyActivityAtomicEditResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalApplyActivityAtomicEditResponse =
+  | temporalApplyActivityAtomicEditResponseSuccess
+  | temporalApplyActivityAtomicEditResponseError;
+
+export const getTemporalApplyActivityAtomicEditUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/atomic-edit`;
+};
+
+/**
+ * Commit every ordinary Activity edit in one serializable Save transaction.
+ * @summary Apply Activity Atomic Edit
+ */
+export const temporalApplyActivityAtomicEdit = async (
+  activityRef: string,
+  activityAtomicEditCommand: ActivityAtomicEditCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalApplyActivityAtomicEditResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalApplyActivityAtomicEditUrl(activityRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityAtomicEditCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalApplyActivityAtomicEditResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalApplyActivityAtomicEditResponse;
+};
+
+export type temporalGetActivityDecompositionPolicyResponse200 = {
+  data: DecompositionPolicyResponse;
+  status: 200;
+};
+
+export type temporalGetActivityDecompositionPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityDecompositionPolicyResponseSuccess =
+  temporalGetActivityDecompositionPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityDecompositionPolicyResponseError =
+  temporalGetActivityDecompositionPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityDecompositionPolicyResponse =
+  | temporalGetActivityDecompositionPolicyResponseSuccess
+  | temporalGetActivityDecompositionPolicyResponseError;
+
+export const getTemporalGetActivityDecompositionPolicyUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/child-guard-policy`;
+};
+
+/**
+ * @summary Get Decomposition Policy
+ */
+export const temporalGetActivityDecompositionPolicy = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityDecompositionPolicyResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityDecompositionPolicyUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityDecompositionPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityDecompositionPolicyResponse;
+};
+
+export type temporalSetActivityDecompositionPolicyResponse200 = {
+  data: DecompositionPolicyResponse;
+  status: 200;
+};
+
+export type temporalSetActivityDecompositionPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetActivityDecompositionPolicyResponseSuccess =
+  temporalSetActivityDecompositionPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetActivityDecompositionPolicyResponseError =
+  temporalSetActivityDecompositionPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetActivityDecompositionPolicyResponse =
+  | temporalSetActivityDecompositionPolicyResponseSuccess
+  | temporalSetActivityDecompositionPolicyResponseError;
+
+export const getTemporalSetActivityDecompositionPolicyUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/child-guard-policy`;
+};
+
+/**
+ * @summary Set Decomposition Policy
+ */
+export const temporalSetActivityDecompositionPolicy = async (
+  activityRef: string,
+  decompositionPolicyCommand: DecompositionPolicyCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetActivityDecompositionPolicyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetActivityDecompositionPolicyUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(decompositionPolicyCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetActivityDecompositionPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetActivityDecompositionPolicyResponse;
+};
+
+export type temporalReviseActivityCoreResponse200 = {
+  data: ActivityCoreEditResponse;
+  status: 200;
+};
+
+export type temporalReviseActivityCoreResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReviseActivityCoreResponseSuccess =
+  temporalReviseActivityCoreResponse200 & {
+    headers: Headers;
+  };
+export type temporalReviseActivityCoreResponseError =
+  temporalReviseActivityCoreResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReviseActivityCoreResponse =
+  | temporalReviseActivityCoreResponseSuccess
+  | temporalReviseActivityCoreResponseError;
+
+export const getTemporalReviseActivityCoreUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/core-edit`;
+};
+
+/**
+ * Apply guarded changes in one all-or-nothing transaction.
+ * @summary Revise Activity Core
+ */
+export const temporalReviseActivityCore = async (
+  activityRef: string,
+  activityCoreEditCommand: ActivityCoreEditCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReviseActivityCoreResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReviseActivityCoreUrl(activityRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityCoreEditCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReviseActivityCoreResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReviseActivityCoreResponse;
+};
+
+export type temporalGetActivityEditSnapshotResponse200 = {
+  data: ActivityEditSnapshot;
+  status: 200;
+};
+
+export type temporalGetActivityEditSnapshotResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityEditSnapshotResponseSuccess =
+  temporalGetActivityEditSnapshotResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityEditSnapshotResponseError =
+  temporalGetActivityEditSnapshotResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityEditSnapshotResponse =
+  | temporalGetActivityEditSnapshotResponseSuccess
+  | temporalGetActivityEditSnapshotResponseError;
+
+export const getTemporalGetActivityEditSnapshotUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/edit-snapshot`;
+};
+
+/**
+ * @summary Get Activity Edit Snapshot
+ */
+export const temporalGetActivityEditSnapshot = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityEditSnapshotResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityEditSnapshotUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityEditSnapshotResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityEditSnapshotResponse;
+};
+
+export type temporalGetActivityExecutionPolicyResponse200 = {
+  data: ExecutionPolicyResponse;
+  status: 200;
+};
+
+export type temporalGetActivityExecutionPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityExecutionPolicyResponseSuccess =
+  temporalGetActivityExecutionPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityExecutionPolicyResponseError =
+  temporalGetActivityExecutionPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityExecutionPolicyResponse =
+  | temporalGetActivityExecutionPolicyResponseSuccess
+  | temporalGetActivityExecutionPolicyResponseError;
+
+export const getTemporalGetActivityExecutionPolicyUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/execution-policy`;
+};
+
+/**
+ * @summary Get Execution Policy
+ */
+export const temporalGetActivityExecutionPolicy = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityExecutionPolicyResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityExecutionPolicyUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityExecutionPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityExecutionPolicyResponse;
+};
+
+export type temporalSetActivityExecutionPolicyResponse200 = {
+  data: ExecutionPolicyResponse;
+  status: 200;
+};
+
+export type temporalSetActivityExecutionPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetActivityExecutionPolicyResponseSuccess =
+  temporalSetActivityExecutionPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetActivityExecutionPolicyResponseError =
+  temporalSetActivityExecutionPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetActivityExecutionPolicyResponse =
+  | temporalSetActivityExecutionPolicyResponseSuccess
+  | temporalSetActivityExecutionPolicyResponseError;
+
+export const getTemporalSetActivityExecutionPolicyUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/execution-policy`;
+};
+
+/**
+ * @summary Set Execution Policy
+ */
+export const temporalSetActivityExecutionPolicy = async (
+  activityRef: string,
+  executionPolicyCommand: ExecutionPolicyCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetActivityExecutionPolicyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetActivityExecutionPolicyUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(executionPolicyCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetActivityExecutionPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetActivityExecutionPolicyResponse;
+};
+
+export type temporalGetActivityOutcomeReviewPolicyResponse200 = {
+  data: OutcomeReviewPolicyResponse;
+  status: 200;
+};
+
+export type temporalGetActivityOutcomeReviewPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityOutcomeReviewPolicyResponseSuccess =
+  temporalGetActivityOutcomeReviewPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityOutcomeReviewPolicyResponseError =
+  temporalGetActivityOutcomeReviewPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityOutcomeReviewPolicyResponse =
+  | temporalGetActivityOutcomeReviewPolicyResponseSuccess
+  | temporalGetActivityOutcomeReviewPolicyResponseError;
+
+export const getTemporalGetActivityOutcomeReviewPolicyUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/outcome-review-policy`;
+};
+
+/**
+ * @summary Get Outcome Review Policy
+ */
+export const temporalGetActivityOutcomeReviewPolicy = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityOutcomeReviewPolicyResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityOutcomeReviewPolicyUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityOutcomeReviewPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityOutcomeReviewPolicyResponse;
+};
+
+export type temporalSetActivityOutcomeReviewPolicyResponse200 = {
+  data: OutcomeReviewPolicyResponse;
+  status: 200;
+};
+
+export type temporalSetActivityOutcomeReviewPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetActivityOutcomeReviewPolicyResponseSuccess =
+  temporalSetActivityOutcomeReviewPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetActivityOutcomeReviewPolicyResponseError =
+  temporalSetActivityOutcomeReviewPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetActivityOutcomeReviewPolicyResponse =
+  | temporalSetActivityOutcomeReviewPolicyResponseSuccess
+  | temporalSetActivityOutcomeReviewPolicyResponseError;
+
+export const getTemporalSetActivityOutcomeReviewPolicyUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/outcome-review-policy`;
+};
+
+/**
+ * @summary Set Outcome Review Policy
+ */
+export const temporalSetActivityOutcomeReviewPolicy = async (
+  activityRef: string,
+  outcomeReviewPolicyCommand: OutcomeReviewPolicyCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetActivityOutcomeReviewPolicyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetActivityOutcomeReviewPolicyUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(outcomeReviewPolicyCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetActivityOutcomeReviewPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetActivityOutcomeReviewPolicyResponse;
+};
+
+export type temporalReviseSelfPlannedSessionNameResponse200 = {
+  data: PlannedSessionNameResponse;
+  status: 200;
+};
+
+export type temporalReviseSelfPlannedSessionNameResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReviseSelfPlannedSessionNameResponseSuccess =
+  temporalReviseSelfPlannedSessionNameResponse200 & {
+    headers: Headers;
+  };
+export type temporalReviseSelfPlannedSessionNameResponseError =
+  temporalReviseSelfPlannedSessionNameResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReviseSelfPlannedSessionNameResponse =
+  | temporalReviseSelfPlannedSessionNameResponseSuccess
+  | temporalReviseSelfPlannedSessionNameResponseError;
+
+export const getTemporalReviseSelfPlannedSessionNameUrl = (
+  activityRef: string,
+  scheduleRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/planned-sessions/${scheduleRef}/name`;
+};
+
+/**
+ * @summary Revise Self Planned Session Name
+ */
+export const temporalReviseSelfPlannedSessionName = async (
+  activityRef: string,
+  scheduleRef: string,
+  plannedSessionNameChange: PlannedSessionNameChange,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReviseSelfPlannedSessionNameResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReviseSelfPlannedSessionNameUrl(activityRef, scheduleRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(plannedSessionNameChange),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReviseSelfPlannedSessionNameResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReviseSelfPlannedSessionNameResponse;
+};
+
+export type temporalStartPlannedActivitySessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalStartPlannedActivitySessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalStartPlannedActivitySessionResponseSuccess =
+  temporalStartPlannedActivitySessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalStartPlannedActivitySessionResponseError =
+  temporalStartPlannedActivitySessionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalStartPlannedActivitySessionResponse =
+  | temporalStartPlannedActivitySessionResponseSuccess
+  | temporalStartPlannedActivitySessionResponseError;
+
+export const getTemporalStartPlannedActivitySessionUrl = (
+  activityRef: string,
+  scheduleRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/planned-sessions/${scheduleRef}/sessions`;
+};
+
+/**
+ * @summary Start Planned Activity Session
+ */
+export const temporalStartPlannedActivitySession = async (
+  activityRef: string,
+  scheduleRef: string,
+  sessionCommand: SessionCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalStartPlannedActivitySessionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalStartPlannedActivitySessionUrl(activityRef, scheduleRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(sessionCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalStartPlannedActivitySessionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalStartPlannedActivitySessionResponse;
+};
+
+export type temporalGetSelfActivityProfileResponse200 = {
+  data: ActivityProfileResponse;
+  status: 200;
+};
+
+export type temporalGetSelfActivityProfileResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetSelfActivityProfileResponseSuccess =
+  temporalGetSelfActivityProfileResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetSelfActivityProfileResponseError =
+  temporalGetSelfActivityProfileResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetSelfActivityProfileResponse =
+  | temporalGetSelfActivityProfileResponseSuccess
+  | temporalGetSelfActivityProfileResponseError;
+
+export const getTemporalGetSelfActivityProfileUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/profile`;
+};
+
+/**
+ * @summary Get Self Activity Profile
+ */
+export const temporalGetSelfActivityProfile = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetSelfActivityProfileResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetSelfActivityProfileUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetSelfActivityProfileResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetSelfActivityProfileResponse;
+};
+
+export type temporalReviseSelfActivityProfileResponse200 = {
+  data: ActivityProfileResponse;
+  status: 200;
+};
+
+export type temporalReviseSelfActivityProfileResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReviseSelfActivityProfileResponseSuccess =
+  temporalReviseSelfActivityProfileResponse200 & {
+    headers: Headers;
+  };
+export type temporalReviseSelfActivityProfileResponseError =
+  temporalReviseSelfActivityProfileResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReviseSelfActivityProfileResponse =
+  | temporalReviseSelfActivityProfileResponseSuccess
+  | temporalReviseSelfActivityProfileResponseError;
+
+export const getTemporalReviseSelfActivityProfileUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/profile`;
+};
+
+/**
+ * @summary Revise Self Activity Profile
+ */
+export const temporalReviseSelfActivityProfile = async (
+  activityRef: string,
+  activityProfileChange: ActivityProfileChange,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReviseSelfActivityProfileResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReviseSelfActivityProfileUrl(activityRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityProfileChange),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReviseSelfActivityProfileResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReviseSelfActivityProfileResponse;
+};
+
+export type temporalGetMaterializedActivityOccurrenceResponse200 = {
+  data: MaterializedActivityOriginResponse;
+  status: 200;
+};
+
+export type temporalGetMaterializedActivityOccurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetMaterializedActivityOccurrenceResponseSuccess =
+  temporalGetMaterializedActivityOccurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetMaterializedActivityOccurrenceResponseError =
+  temporalGetMaterializedActivityOccurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetMaterializedActivityOccurrenceResponse =
+  | temporalGetMaterializedActivityOccurrenceResponseSuccess
+  | temporalGetMaterializedActivityOccurrenceResponseError;
+
+export const getTemporalGetMaterializedActivityOccurrenceUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/recurrence-origin`;
+};
+
+/**
+ * @summary Get Materialized Activity Occurrence
+ */
+export const temporalGetMaterializedActivityOccurrence = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetMaterializedActivityOccurrenceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetMaterializedActivityOccurrenceUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetMaterializedActivityOccurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetMaterializedActivityOccurrenceResponse;
+};
+
+export type temporalApplyActivityReplanResponse200 = {
+  data: ActivityEditSnapshot;
+  status: 200;
+};
+
+export type temporalApplyActivityReplanResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalApplyActivityReplanResponseSuccess =
+  temporalApplyActivityReplanResponse200 & {
+    headers: Headers;
+  };
+export type temporalApplyActivityReplanResponseError =
+  temporalApplyActivityReplanResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalApplyActivityReplanResponse =
+  | temporalApplyActivityReplanResponseSuccess
+  | temporalApplyActivityReplanResponseError;
+
+export const getTemporalApplyActivityReplanUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/replan`;
+};
+
+/**
+ * @summary Apply Activity Replan
+ */
+export const temporalApplyActivityReplan = async (
+  activityRef: string,
+  activityReplanCommand: ActivityReplanCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalApplyActivityReplanResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalApplyActivityReplanUrl(activityRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityReplanCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalApplyActivityReplanResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalApplyActivityReplanResponse;
+};
+
+export type temporalPreviewActivityReplanResponse200 = {
+  data: ActivityReplanPreview;
+  status: 200;
+};
+
+export type temporalPreviewActivityReplanResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalPreviewActivityReplanResponseSuccess =
+  temporalPreviewActivityReplanResponse200 & {
+    headers: Headers;
+  };
+export type temporalPreviewActivityReplanResponseError =
+  temporalPreviewActivityReplanResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalPreviewActivityReplanResponse =
+  | temporalPreviewActivityReplanResponseSuccess
+  | temporalPreviewActivityReplanResponseError;
+
+export const getTemporalPreviewActivityReplanUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/replan-preview`;
+};
+
+/**
+ * @summary Preview Activity Replan
+ */
+export const temporalPreviewActivityReplan = async (
+  activityRef: string,
+  activityReplanCommand: ActivityReplanCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalPreviewActivityReplanResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalPreviewActivityReplanUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityReplanCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalPreviewActivityReplanResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalPreviewActivityReplanResponse;
+};
+
+export type temporalGetActivityResponsibilityResponse200 = {
+  data: ResponsibilityResponse;
+  status: 200;
+};
+
+export type temporalGetActivityResponsibilityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityResponsibilityResponseSuccess =
+  temporalGetActivityResponsibilityResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityResponsibilityResponseError =
+  temporalGetActivityResponsibilityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityResponsibilityResponse =
+  | temporalGetActivityResponsibilityResponseSuccess
+  | temporalGetActivityResponsibilityResponseError;
+
+export const getTemporalGetActivityResponsibilityUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/responsibility`;
+};
+
+/**
+ * @summary Get Activity Responsibility
+ */
+export const temporalGetActivityResponsibility = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityResponsibilityResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityResponsibilityUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityResponsibilityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityResponsibilityResponse;
+};
+
+export type temporalSetActivityResponsibilityResponse200 = {
+  data: ResponsibilityResponse;
+  status: 200;
+};
+
+export type temporalSetActivityResponsibilityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetActivityResponsibilityResponseSuccess =
+  temporalSetActivityResponsibilityResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetActivityResponsibilityResponseError =
+  temporalSetActivityResponsibilityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetActivityResponsibilityResponse =
+  | temporalSetActivityResponsibilityResponseSuccess
+  | temporalSetActivityResponsibilityResponseError;
+
+export const getTemporalSetActivityResponsibilityUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/responsibility`;
+};
+
+/**
+ * @summary Set Activity Responsibility
+ */
+export const temporalSetActivityResponsibility = async (
+  activityRef: string,
+  setResponsibilityRequest: SetResponsibilityRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetActivityResponsibilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetActivityResponsibilityUrl(activityRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(setResponsibilityRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetActivityResponsibilityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetActivityResponsibilityResponse;
+};
+
+export type temporalRetireSelfActivityResponse200 = {
+  data: ActivityRetirementResponse;
+  status: 200;
+};
+
+export type temporalRetireSelfActivityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRetireSelfActivityResponseSuccess =
+  temporalRetireSelfActivityResponse200 & {
+    headers: Headers;
+  };
+export type temporalRetireSelfActivityResponseError =
+  temporalRetireSelfActivityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRetireSelfActivityResponse =
+  | temporalRetireSelfActivityResponseSuccess
+  | temporalRetireSelfActivityResponseError;
+
+export const getTemporalRetireSelfActivityUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/retire`;
+};
+
+/**
+ * @summary Retire Self Activity
+ */
+export const temporalRetireSelfActivity = async (
+  activityRef: string,
+  activityRetirementCommand: ActivityRetirementCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRetireSelfActivityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRetireSelfActivityUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityRetirementCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRetireSelfActivityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRetireSelfActivityResponse;
+};
+
+export type establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse201 =
+  {
+    data:
+      | ScheduledActivityResponse
+      | ScheduledActivityDateSpanResponse
+      | ScheduledActivityNamedZoneResponse
+      | ScheduledActivityAbsoluteResponse
+      | ScheduledActivityCoarseResponse;
+    status: 201;
+  };
+
+export type establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse422 =
+  {
+    data: HTTPValidationError;
+    status: 422;
+  };
+
+export type establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponseSuccess =
+  establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse201 & {
+    headers: Headers;
+  };
+export type establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponseError =
+  establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse422 & {
+    headers: Headers;
+  };
+
+export type establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse =
+  | establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponseSuccess
+  | establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponseError;
+
+export const getEstablishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostUrl =
+  (activityRef: string) => {
+    return `/api/v1/temporal/activities/${activityRef}/schedule`;
+  };
+
+/**
+ * @summary Establish Activity Schedule
+ */
+export const establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePost =
+  async (
+    activityRef: string,
+    establishActivityScheduleRequest: EstablishActivityScheduleRequest,
+    options?: RequestInit,
+    fetchFn?: typeof globalThis.fetch,
+  ): Promise<establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse> => {
+    const getHeaders = (
+      h?: NonNullable<RequestInit['headers']>,
+    ): Record<string, string | readonly string[]> => {
+      if (!h) return {};
+      if (h instanceof Headers) return Object.fromEntries(h.entries());
+      if (Array.isArray(h)) return Object.fromEntries(h);
+      return h;
+    };
+    const res = await (fetchFn ?? fetch)(
+      getEstablishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostUrl(
+        activityRef,
+      ),
+      {
+        ...options,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getHeaders(options?.headers),
+        },
+        body: JSON.stringify(establishActivityScheduleRequest),
+      },
+    );
+
+    const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+    const data: establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse['data'] =
+      body ? JSON.parse(body) : {};
+    return {
+      data,
+      status: res.status,
+      headers: res.headers,
+    } as establishActivityScheduleApiV1TemporalActivitiesActivityRefSchedulePostResponse;
+  };
+
+export type temporalDeleteSelfActivitySessionAttemptResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type temporalDeleteSelfActivitySessionAttemptResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalDeleteSelfActivitySessionAttemptResponseSuccess =
+  temporalDeleteSelfActivitySessionAttemptResponse204 & {
+    headers: Headers;
+  };
+export type temporalDeleteSelfActivitySessionAttemptResponseError =
+  temporalDeleteSelfActivitySessionAttemptResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalDeleteSelfActivitySessionAttemptResponse =
+  | temporalDeleteSelfActivitySessionAttemptResponseSuccess
+  | temporalDeleteSelfActivitySessionAttemptResponseError;
+
+export const getTemporalDeleteSelfActivitySessionAttemptUrl = (
+  activityRef: string,
+  sessionRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/session-attempts/${sessionRef}`;
+};
+
+/**
+ * Remove exactly one owned factual attempt after a fresh impact read.
+ * @summary Delete Self Activity Session Attempt
+ */
+export const temporalDeleteSelfActivitySessionAttempt = async (
+  activityRef: string,
+  sessionRef: string,
+  activitySessionAttemptDeleteCommand: ActivitySessionAttemptDeleteCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDeleteSelfActivitySessionAttemptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDeleteSelfActivitySessionAttemptUrl(activityRef, sessionRef),
+    {
+      ...options,
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activitySessionAttemptDeleteCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDeleteSelfActivitySessionAttemptResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDeleteSelfActivitySessionAttemptResponse;
+};
+
+export type temporalGetSelfActivitySessionImpactResponse200 = {
+  data: ActivitySessionImpactResponse;
+  status: 200;
+};
+
+export type temporalGetSelfActivitySessionImpactResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetSelfActivitySessionImpactResponseSuccess =
+  temporalGetSelfActivitySessionImpactResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetSelfActivitySessionImpactResponseError =
+  temporalGetSelfActivitySessionImpactResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetSelfActivitySessionImpactResponse =
+  | temporalGetSelfActivitySessionImpactResponseSuccess
+  | temporalGetSelfActivitySessionImpactResponseError;
+
+export const getTemporalGetSelfActivitySessionImpactUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/session-impact`;
+};
+
+/**
+ * Authoritative attempt snapshot for a future Keep/Delete/Cancel admission.
+ *
+ * This read does not authorize mutations: the write must verify the token
+ * again inside its transaction against the same owner-scoped Session rows.
+ * @summary Get Self Activity Session Impact
+ */
+export const temporalGetSelfActivitySessionImpact = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetSelfActivitySessionImpactResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetSelfActivitySessionImpactUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetSelfActivitySessionImpactResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetSelfActivitySessionImpactResponse;
+};
+
+export type temporalListActivitySessionsResponse200 = {
+  data: SessionResponse[];
+  status: 200;
+};
+
+export type temporalListActivitySessionsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListActivitySessionsResponseSuccess =
+  temporalListActivitySessionsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListActivitySessionsResponseError =
+  temporalListActivitySessionsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListActivitySessionsResponse =
+  | temporalListActivitySessionsResponseSuccess
+  | temporalListActivitySessionsResponseError;
+
+export const getTemporalListActivitySessionsUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions`;
+};
+
+/**
+ * @summary List Activity Sessions
+ */
+export const temporalListActivitySessions = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListActivitySessionsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListActivitySessionsUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListActivitySessionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListActivitySessionsResponse;
+};
+
+export type temporalStartActivitySessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalStartActivitySessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalStartActivitySessionResponseSuccess =
+  temporalStartActivitySessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalStartActivitySessionResponseError =
+  temporalStartActivitySessionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalStartActivitySessionResponse =
+  | temporalStartActivitySessionResponseSuccess
+  | temporalStartActivitySessionResponseError;
+
+export const getTemporalStartActivitySessionUrl = (activityRef: string) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions`;
+};
+
+/**
+ * @summary Start Activity Session
+ */
+export const temporalStartActivitySession = async (
+  activityRef: string,
+  sessionCommand: SessionCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalStartActivitySessionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalStartActivitySessionUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(sessionCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalStartActivitySessionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalStartActivitySessionResponse;
+};
+
+export type temporalListActivitySessionEditorAttemptsResponse200 = {
+  data: SessionEditorAttempt[];
+  status: 200;
+};
+
+export type temporalListActivitySessionEditorAttemptsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListActivitySessionEditorAttemptsResponseSuccess =
+  temporalListActivitySessionEditorAttemptsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListActivitySessionEditorAttemptsResponseError =
+  temporalListActivitySessionEditorAttemptsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListActivitySessionEditorAttemptsResponse =
+  | temporalListActivitySessionEditorAttemptsResponseSuccess
+  | temporalListActivitySessionEditorAttemptsResponseError;
+
+export const getTemporalListActivitySessionEditorAttemptsUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions/editor`;
+};
+
+/**
+ * @summary List Activity Session Editor Attempts
+ */
+export const temporalListActivitySessionEditorAttempts = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListActivitySessionEditorAttemptsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListActivitySessionEditorAttemptsUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListActivitySessionEditorAttemptsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListActivitySessionEditorAttemptsResponse;
+};
+
+export type temporalWriteActivitySessionEditorAttemptResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalWriteActivitySessionEditorAttemptResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalWriteActivitySessionEditorAttemptResponseSuccess =
+  temporalWriteActivitySessionEditorAttemptResponse200 & {
+    headers: Headers;
+  };
+export type temporalWriteActivitySessionEditorAttemptResponseError =
+  temporalWriteActivitySessionEditorAttemptResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalWriteActivitySessionEditorAttemptResponse =
+  | temporalWriteActivitySessionEditorAttemptResponseSuccess
+  | temporalWriteActivitySessionEditorAttemptResponseError;
+
+export const getTemporalWriteActivitySessionEditorAttemptUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions/editor`;
+};
+
+/**
+ * @summary Write Activity Session Editor Attempt
+ */
+export const temporalWriteActivitySessionEditorAttempt = async (
+  activityRef: string,
+  sessionEditorCommand: SessionEditorCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalWriteActivitySessionEditorAttemptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalWriteActivitySessionEditorAttemptUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(sessionEditorCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalWriteActivitySessionEditorAttemptResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalWriteActivitySessionEditorAttemptResponse;
+};
+
+export type temporalWriteActivitySessionEditorBatchResponse200 = {
+  data: SessionResponse[];
+  status: 200;
+};
+
+export type temporalWriteActivitySessionEditorBatchResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalWriteActivitySessionEditorBatchResponseSuccess =
+  temporalWriteActivitySessionEditorBatchResponse200 & {
+    headers: Headers;
+  };
+export type temporalWriteActivitySessionEditorBatchResponseError =
+  temporalWriteActivitySessionEditorBatchResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalWriteActivitySessionEditorBatchResponse =
+  | temporalWriteActivitySessionEditorBatchResponseSuccess
+  | temporalWriteActivitySessionEditorBatchResponseError;
+
+export const getTemporalWriteActivitySessionEditorBatchUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions/editor/batch`;
+};
+
+/**
+ * @summary Write Activity Session Editor Batch
+ */
+export const temporalWriteActivitySessionEditorBatch = async (
+  activityRef: string,
+  sessionEditorBatchCommand: SessionEditorBatchCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalWriteActivitySessionEditorBatchResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalWriteActivitySessionEditorBatchUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(sessionEditorBatchCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalWriteActivitySessionEditorBatchResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalWriteActivitySessionEditorBatchResponse;
+};
+
+export type temporalRecordManualActivitySessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalRecordManualActivitySessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRecordManualActivitySessionResponseSuccess =
+  temporalRecordManualActivitySessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalRecordManualActivitySessionResponseError =
+  temporalRecordManualActivitySessionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRecordManualActivitySessionResponse =
+  | temporalRecordManualActivitySessionResponseSuccess
+  | temporalRecordManualActivitySessionResponseError;
+
+export const getTemporalRecordManualActivitySessionUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions/manual`;
+};
+
+/**
+ * @summary Record Manual Activity Session
+ */
+export const temporalRecordManualActivitySession = async (
+  activityRef: string,
+  sessionManualCommand: SessionManualCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordManualActivitySessionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordManualActivitySessionUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(sessionManualCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordManualActivitySessionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordManualActivitySessionResponse;
+};
+
+export type temporalListActivitySessionNotPerformedResponse200 = {
+  data: SessionNotPerformedResponse[];
+  status: 200;
+};
+
+export type temporalListActivitySessionNotPerformedResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListActivitySessionNotPerformedResponseSuccess =
+  temporalListActivitySessionNotPerformedResponse200 & {
+    headers: Headers;
+  };
+export type temporalListActivitySessionNotPerformedResponseError =
+  temporalListActivitySessionNotPerformedResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListActivitySessionNotPerformedResponse =
+  | temporalListActivitySessionNotPerformedResponseSuccess
+  | temporalListActivitySessionNotPerformedResponseError;
+
+export const getTemporalListActivitySessionNotPerformedUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/sessions/not-performed`;
+};
+
+/**
+ * @summary List Session Not Performed
+ */
+export const temporalListActivitySessionNotPerformed = async (
+  activityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListActivitySessionNotPerformedResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListActivitySessionNotPerformedUrl(activityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListActivitySessionNotPerformedResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListActivitySessionNotPerformedResponse;
+};
+
+export type temporalAttachActivityTagResponse200 = {
+  data: ProductTagEffectResponse;
+  status: 200;
+};
+
+export type temporalAttachActivityTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAttachActivityTagResponseSuccess =
+  temporalAttachActivityTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalAttachActivityTagResponseError =
+  temporalAttachActivityTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAttachActivityTagResponse =
+  | temporalAttachActivityTagResponseSuccess
+  | temporalAttachActivityTagResponseError;
+
+export const getTemporalAttachActivityTagUrl = (
+  activityRef: string,
+  tagRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/tags/${tagRef}/attach`;
+};
+
+/**
+ * @summary Attach Activity Tag
+ */
+export const temporalAttachActivityTag = async (
+  activityRef: string,
+  tagRef: string,
+  tagOperationRequest: TagOperationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAttachActivityTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAttachActivityTagUrl(activityRef, tagRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(tagOperationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAttachActivityTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAttachActivityTagResponse;
+};
+
+export type temporalDetachActivityTagResponse200 = {
+  data: ProductTagEffectResponse;
+  status: 200;
+};
+
+export type temporalDetachActivityTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalDetachActivityTagResponseSuccess =
+  temporalDetachActivityTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalDetachActivityTagResponseError =
+  temporalDetachActivityTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalDetachActivityTagResponse =
+  | temporalDetachActivityTagResponseSuccess
+  | temporalDetachActivityTagResponseError;
+
+export const getTemporalDetachActivityTagUrl = (
+  activityRef: string,
+  tagRef: string,
+) => {
+  return `/api/v1/temporal/activities/${activityRef}/tags/${tagRef}/detach`;
+};
+
+/**
+ * @summary Detach Activity Tag
+ */
+export const temporalDetachActivityTag = async (
+  activityRef: string,
+  tagRef: string,
+  tagOperationRequest: TagOperationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDetachActivityTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDetachActivityTagUrl(activityRef, tagRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(tagOperationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDetachActivityTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDetachActivityTagResponse;
+};
+
+export type temporalGetActivityChildrenResponse200 = {
+  data: ActivityChildrenResponse;
+  status: 200;
+};
+
+export type temporalGetActivityChildrenResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityChildrenResponseSuccess =
+  temporalGetActivityChildrenResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityChildrenResponseError =
+  temporalGetActivityChildrenResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityChildrenResponse =
+  | temporalGetActivityChildrenResponseSuccess
+  | temporalGetActivityChildrenResponseError;
+
+export const getTemporalGetActivityChildrenUrl = (
+  parentActivityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${parentActivityRef}/children`;
+};
+
+/**
+ * @summary Get Activity Children
+ */
+export const temporalGetActivityChildren = async (
+  parentActivityRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityChildrenResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityChildrenUrl(parentActivityRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityChildrenResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityChildrenResponse;
+};
+
+export type temporalSetActivityChildResponse200 = {
+  data: DecompositionResponse;
+  status: 200;
+};
+
+export type temporalSetActivityChildResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetActivityChildResponseSuccess =
+  temporalSetActivityChildResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetActivityChildResponseError =
+  temporalSetActivityChildResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetActivityChildResponse =
+  | temporalSetActivityChildResponseSuccess
+  | temporalSetActivityChildResponseError;
+
+export const getTemporalSetActivityChildUrl = (
+  parentActivityRef: string,
+  childActivityRef: string,
+) => {
+  return `/api/v1/temporal/activities/${parentActivityRef}/children/${childActivityRef}`;
+};
+
+/**
+ * @summary Set Activity Child
+ */
+export const temporalSetActivityChild = async (
+  parentActivityRef: string,
+  childActivityRef: string,
+  decompositionCommand: DecompositionCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetActivityChildResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetActivityChildUrl(parentActivityRef, childActivityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(decompositionCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetActivityChildResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetActivityChildResponse;
+};
+
+export type temporalApplyActivityObjectiveEditsResponse200 = {
+  data: ObjectiveResponse[];
+  status: 200;
+};
+
+export type temporalApplyActivityObjectiveEditsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalApplyActivityObjectiveEditsResponseSuccess =
+  temporalApplyActivityObjectiveEditsResponse200 & {
+    headers: Headers;
+  };
+export type temporalApplyActivityObjectiveEditsResponseError =
+  temporalApplyActivityObjectiveEditsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalApplyActivityObjectiveEditsResponse =
+  | temporalApplyActivityObjectiveEditsResponseSuccess
+  | temporalApplyActivityObjectiveEditsResponseError;
+
+export const getTemporalApplyActivityObjectiveEditsUrl = (
+  subjectRef: string,
+) => {
+  return `/api/v1/temporal/activities/${subjectRef}/objective-edits`;
+};
+
+/**
+ * Commit all Objective additions, revisions and retirements atomically.
+ *
+ * This boundary deliberately owns Objectives only. Core Activity settings
+ * remain separately revision-guarded by their established domain owners.
+ * @summary Apply Activity Objective Edits
+ */
+export const temporalApplyActivityObjectiveEdits = async (
+  subjectRef: string,
+  activityObjectiveBatchCommand: ActivityObjectiveBatchCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalApplyActivityObjectiveEditsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalApplyActivityObjectiveEditsUrl(subjectRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(activityObjectiveBatchCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalApplyActivityObjectiveEditsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalApplyActivityObjectiveEditsResponse;
+};
+
+export type temporalListActivityObjectivesResponse200 = {
+  data: ObjectiveResponse[];
+  status: 200;
+};
+
+export type temporalListActivityObjectivesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListActivityObjectivesResponseSuccess =
+  temporalListActivityObjectivesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListActivityObjectivesResponseError =
+  temporalListActivityObjectivesResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListActivityObjectivesResponse =
+  | temporalListActivityObjectivesResponseSuccess
+  | temporalListActivityObjectivesResponseError;
+
+export const getTemporalListActivityObjectivesUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/activities/${subjectRef}/objectives`;
+};
+
+/**
+ * @summary List Activity Objectives
+ */
+export const temporalListActivityObjectives = async (
+  subjectRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListActivityObjectivesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListActivityObjectivesUrl(subjectRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListActivityObjectivesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListActivityObjectivesResponse;
+};
+
+export type temporalCreateActivityObjectiveResponse200 = {
+  data: ObjectiveResponse;
+  status: 200;
+};
+
+export type temporalCreateActivityObjectiveResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateActivityObjectiveResponseSuccess =
+  temporalCreateActivityObjectiveResponse200 & {
+    headers: Headers;
+  };
+export type temporalCreateActivityObjectiveResponseError =
+  temporalCreateActivityObjectiveResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateActivityObjectiveResponse =
+  | temporalCreateActivityObjectiveResponseSuccess
+  | temporalCreateActivityObjectiveResponseError;
+
+export const getTemporalCreateActivityObjectiveUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/activities/${subjectRef}/objectives`;
+};
+
+/**
+ * @summary Create Activity Objective
+ */
+export const temporalCreateActivityObjective = async (
+  subjectRef: string,
+  objectiveCreateCommand: ObjectiveCreateCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateActivityObjectiveResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCreateActivityObjectiveUrl(subjectRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveCreateCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateActivityObjectiveResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateActivityObjectiveResponse;
+};
+
+export type temporalGetActivityRealityPolicyResponse200 = {
+  data: RealityPolicyResponse;
+  status: 200;
+};
+
+export type temporalGetActivityRealityPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActivityRealityPolicyResponseSuccess =
+  temporalGetActivityRealityPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActivityRealityPolicyResponseError =
+  temporalGetActivityRealityPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActivityRealityPolicyResponse =
+  | temporalGetActivityRealityPolicyResponseSuccess
+  | temporalGetActivityRealityPolicyResponseError;
+
+export const getTemporalGetActivityRealityPolicyUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/activities/${subjectRef}/reality-policy`;
+};
+
+/**
+ * @summary Get Activity Reality Policy
+ */
+export const temporalGetActivityRealityPolicy = async (
+  subjectRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActivityRealityPolicyResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActivityRealityPolicyUrl(subjectRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActivityRealityPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActivityRealityPolicyResponse;
+};
+
+export type temporalSetActivityRealityPolicyResponse200 = {
+  data: RealityPolicyResponse;
+  status: 200;
+};
+
+export type temporalSetActivityRealityPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetActivityRealityPolicyResponseSuccess =
+  temporalSetActivityRealityPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetActivityRealityPolicyResponseError =
+  temporalSetActivityRealityPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetActivityRealityPolicyResponse =
+  | temporalSetActivityRealityPolicyResponseSuccess
+  | temporalSetActivityRealityPolicyResponseError;
+
+export const getTemporalSetActivityRealityPolicyUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/activities/${subjectRef}/reality-policy`;
+};
+
+/**
+ * @summary Set Activity Reality Policy
+ */
+export const temporalSetActivityRealityPolicy = async (
+  subjectRef: string,
+  realityPolicyCommand: RealityPolicyCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetActivityRealityPolicyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetActivityRealityPolicyUrl(subjectRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(realityPolicyCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetActivityRealityPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetActivityRealityPolicyResponse;
+};
+
+export type temporalListActualHistoryResponse200 = {
+  data: ActualRealizationHistoryResponse[];
+  status: 200;
+};
+
+export type temporalListActualHistoryResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListActualHistoryResponseSuccess =
+  temporalListActualHistoryResponse200 & {
+    headers: Headers;
+  };
+export type temporalListActualHistoryResponseError =
+  temporalListActualHistoryResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListActualHistoryResponse =
+  | temporalListActualHistoryResponseSuccess
+  | temporalListActualHistoryResponseError;
+
+export const getTemporalListActualHistoryUrl = (actualRef: string) => {
+  return `/api/v1/temporal/actuals/${actualRef}/history`;
+};
+
+/**
+ * @summary List Actual History
+ */
+export const temporalListActualHistory = async (
+  actualRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListActualHistoryResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListActualHistoryUrl(actualRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListActualHistoryResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListActualHistoryResponse;
+};
+
+export type temporalGetActualOutcomeResponse200 = {
+  data: OutcomeResponse;
+  status: 200;
+};
+
+export type temporalGetActualOutcomeResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActualOutcomeResponseSuccess =
+  temporalGetActualOutcomeResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActualOutcomeResponseError =
+  temporalGetActualOutcomeResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetActualOutcomeResponse =
+  | temporalGetActualOutcomeResponseSuccess
+  | temporalGetActualOutcomeResponseError;
+
+export const getTemporalGetActualOutcomeUrl = (actualRef: string) => {
+  return `/api/v1/temporal/actuals/${actualRef}/outcome`;
+};
+
+/**
+ * @summary Get Actual Outcome
+ */
+export const temporalGetActualOutcome = async (
+  actualRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActualOutcomeResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActualOutcomeUrl(actualRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActualOutcomeResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActualOutcomeResponse;
+};
+
+export type temporalRecordActualOutcomeResponse200 = {
+  data: OutcomeResponse;
+  status: 200;
+};
+
+export type temporalRecordActualOutcomeResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRecordActualOutcomeResponseSuccess =
+  temporalRecordActualOutcomeResponse200 & {
+    headers: Headers;
+  };
+export type temporalRecordActualOutcomeResponseError =
+  temporalRecordActualOutcomeResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRecordActualOutcomeResponse =
+  | temporalRecordActualOutcomeResponseSuccess
+  | temporalRecordActualOutcomeResponseError;
+
+export const getTemporalRecordActualOutcomeUrl = (actualRef: string) => {
+  return `/api/v1/temporal/actuals/${actualRef}/outcome`;
+};
+
+/**
+ * @summary Record Actual Outcome
+ */
+export const temporalRecordActualOutcome = async (
+  actualRef: string,
+  outcomeCommand: OutcomeCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordActualOutcomeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordActualOutcomeUrl(actualRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(outcomeCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordActualOutcomeResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordActualOutcomeResponse;
+};
+
+export type temporalAuthorActivityResponse201 = {
+  data: AuthoredActivityResponse;
+  status: 201;
+};
+
+export type temporalAuthorActivityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAuthorActivityResponseSuccess =
+  temporalAuthorActivityResponse201 & {
+    headers: Headers;
+  };
+export type temporalAuthorActivityResponseError =
+  temporalAuthorActivityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAuthorActivityResponse =
+  temporalAuthorActivityResponseSuccess | temporalAuthorActivityResponseError;
+
+export const getTemporalAuthorActivityUrl = () => {
+  return `/api/v1/temporal/authoring/activities`;
+};
+
+/**
+ * @summary Author Activity
+ */
+export const temporalAuthorActivity = async (
+  authorActivityRequest: AuthorActivityRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAuthorActivityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalAuthorActivityUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(authorActivityRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAuthorActivityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAuthorActivityResponse;
+};
+
+export type temporalAuthorEventResponse201 = {
+  data: AuthoredEventResponse;
+  status: 201;
+};
+
+export type temporalAuthorEventResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAuthorEventResponseSuccess =
+  temporalAuthorEventResponse201 & {
+    headers: Headers;
+  };
+export type temporalAuthorEventResponseError =
+  temporalAuthorEventResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAuthorEventResponse =
+  temporalAuthorEventResponseSuccess | temporalAuthorEventResponseError;
+
+export const getTemporalAuthorEventUrl = () => {
+  return `/api/v1/temporal/authoring/events`;
+};
+
+/**
+ * @summary Author Event
+ */
+export const temporalAuthorEvent = async (
+  authorEventRequest: AuthorEventRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAuthorEventResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalAuthorEventUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(authorEventRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAuthorEventResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAuthorEventResponse;
+};
+
+export type temporalFindActualRealizationConditionResponse200 = {
+  data: ActualRealizationConditionResponse;
+  status: 200;
+};
+
+export type temporalFindActualRealizationConditionResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalFindActualRealizationConditionResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalFindActualRealizationConditionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalFindActualRealizationConditionResponseSuccess =
+  temporalFindActualRealizationConditionResponse200 & {
+    headers: Headers;
+  };
+export type temporalFindActualRealizationConditionResponseError = (
+  | temporalFindActualRealizationConditionResponse401
+  | temporalFindActualRealizationConditionResponse404
+  | temporalFindActualRealizationConditionResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalFindActualRealizationConditionResponse =
+  | temporalFindActualRealizationConditionResponseSuccess
+  | temporalFindActualRealizationConditionResponseError;
+
+export const getTemporalFindActualRealizationConditionUrl = (
+  params: TemporalFindActualRealizationConditionParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/conditions/actual-realization?${stringifiedParams}`
+    : `/api/v1/temporal/conditions/actual-realization`;
+};
+
+/**
+ * @summary Find Actual Realization Condition
+ */
+export const temporalFindActualRealizationCondition = async (
+  params: TemporalFindActualRealizationConditionParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalFindActualRealizationConditionResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalFindActualRealizationConditionUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalFindActualRealizationConditionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalFindActualRealizationConditionResponse;
+};
+
+export type temporalCreateActualRealizationConditionResponse200 = {
+  data: ActualRealizationConditionResponse;
+  status: 200;
+};
+
+export type temporalCreateActualRealizationConditionResponse201 = {
+  data: ActualRealizationConditionResponse;
+  status: 201;
+};
+
+export type temporalCreateActualRealizationConditionResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalCreateActualRealizationConditionResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalCreateActualRealizationConditionResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalCreateActualRealizationConditionResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalCreateActualRealizationConditionResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalCreateActualRealizationConditionResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalCreateActualRealizationConditionResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalCreateActualRealizationConditionResponseSuccess = (
+  | temporalCreateActualRealizationConditionResponse200
+  | temporalCreateActualRealizationConditionResponse201
+) & {
+  headers: Headers;
+};
+export type temporalCreateActualRealizationConditionResponseError = (
+  | temporalCreateActualRealizationConditionResponse400
+  | temporalCreateActualRealizationConditionResponse401
+  | temporalCreateActualRealizationConditionResponse403
+  | temporalCreateActualRealizationConditionResponse404
+  | temporalCreateActualRealizationConditionResponse409
+  | temporalCreateActualRealizationConditionResponse422
+  | temporalCreateActualRealizationConditionResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalCreateActualRealizationConditionResponse =
+  | temporalCreateActualRealizationConditionResponseSuccess
+  | temporalCreateActualRealizationConditionResponseError;
+
+export const getTemporalCreateActualRealizationConditionUrl = () => {
+  return `/api/v1/temporal/conditions/actual-realization`;
+};
+
+/**
+ * @summary Create Actual Realization Condition
+ */
+export const temporalCreateActualRealizationCondition = async (
+  actualRealizationConditionRequest: ActualRealizationConditionRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateActualRealizationConditionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCreateActualRealizationConditionUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(actualRealizationConditionRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateActualRealizationConditionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateActualRealizationConditionResponse;
+};
+
+export type temporalGetActualRealizationConditionResponse200 = {
+  data: ActualRealizationConditionResponse;
+  status: 200;
+};
+
+export type temporalGetActualRealizationConditionResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalGetActualRealizationConditionResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalGetActualRealizationConditionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetActualRealizationConditionResponseSuccess =
+  temporalGetActualRealizationConditionResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetActualRealizationConditionResponseError = (
+  | temporalGetActualRealizationConditionResponse401
+  | temporalGetActualRealizationConditionResponse404
+  | temporalGetActualRealizationConditionResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalGetActualRealizationConditionResponse =
+  | temporalGetActualRealizationConditionResponseSuccess
+  | temporalGetActualRealizationConditionResponseError;
+
+export const getTemporalGetActualRealizationConditionUrl = (
+  conditionRef: string,
+) => {
+  return `/api/v1/temporal/conditions/actual-realization/${conditionRef}`;
+};
+
+/**
+ * @summary Get Actual Realization Condition
+ */
+export const temporalGetActualRealizationCondition = async (
+  conditionRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetActualRealizationConditionResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetActualRealizationConditionUrl(conditionRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetActualRealizationConditionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetActualRealizationConditionResponse;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse200 = {
+  data: ConditionalEvaluationResponse;
+  status: 200;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse201 = {
+  data: ConditionalEvaluationResponse;
+  status: 201;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalEvaluateActualRealizationConditionResponseSuccess = (
+  | temporalEvaluateActualRealizationConditionResponse200
+  | temporalEvaluateActualRealizationConditionResponse201
+) & {
+  headers: Headers;
+};
+export type temporalEvaluateActualRealizationConditionResponseError = (
+  | temporalEvaluateActualRealizationConditionResponse400
+  | temporalEvaluateActualRealizationConditionResponse401
+  | temporalEvaluateActualRealizationConditionResponse403
+  | temporalEvaluateActualRealizationConditionResponse404
+  | temporalEvaluateActualRealizationConditionResponse409
+  | temporalEvaluateActualRealizationConditionResponse422
+  | temporalEvaluateActualRealizationConditionResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalEvaluateActualRealizationConditionResponse =
+  | temporalEvaluateActualRealizationConditionResponseSuccess
+  | temporalEvaluateActualRealizationConditionResponseError;
+
+export const getTemporalEvaluateActualRealizationConditionUrl = (
+  conditionRef: string,
+) => {
+  return `/api/v1/temporal/conditions/actual-realization/${conditionRef}/evaluations`;
+};
+
+/**
+ * @summary Evaluate Actual Realization Condition
+ */
+export const temporalEvaluateActualRealizationCondition = async (
+  conditionRef: string,
+  conditionalEvaluationRequest: ConditionalEvaluationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalEvaluateActualRealizationConditionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalEvaluateActualRealizationConditionUrl(conditionRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(conditionalEvaluationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalEvaluateActualRealizationConditionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalEvaluateActualRealizationConditionResponse;
+};
+
+export type temporalListConfirmationHistoryResponse200 = {
+  data: ConfirmationHistoryResponse[];
+  status: 200;
+};
+
+export type temporalListConfirmationHistoryResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListConfirmationHistoryResponseSuccess =
+  temporalListConfirmationHistoryResponse200 & {
+    headers: Headers;
+  };
+export type temporalListConfirmationHistoryResponseError =
+  temporalListConfirmationHistoryResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListConfirmationHistoryResponse =
+  | temporalListConfirmationHistoryResponseSuccess
+  | temporalListConfirmationHistoryResponseError;
+
+export const getTemporalListConfirmationHistoryUrl = (
+  confirmationRef: string,
+) => {
+  return `/api/v1/temporal/confirmations/${confirmationRef}/history`;
+};
+
+/**
+ * @summary List Confirmation History
+ */
+export const temporalListConfirmationHistory = async (
+  confirmationRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListConfirmationHistoryResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListConfirmationHistoryUrl(confirmationRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListConfirmationHistoryResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListConfirmationHistoryResponse;
+};
+
+export type temporalListConstraintsBySubjectResponse200 = {
+  data: TemporalConstraintListResponse;
+  status: 200;
+};
+
+export type temporalListConstraintsBySubjectResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListConstraintsBySubjectResponseSuccess =
+  temporalListConstraintsBySubjectResponse200 & {
+    headers: Headers;
+  };
+export type temporalListConstraintsBySubjectResponseError =
+  temporalListConstraintsBySubjectResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListConstraintsBySubjectResponse =
+  | temporalListConstraintsBySubjectResponseSuccess
+  | temporalListConstraintsBySubjectResponseError;
+
+export const getTemporalListConstraintsBySubjectUrl = (
+  params: TemporalListConstraintsBySubjectParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/constraints?${stringifiedParams}`
+    : `/api/v1/temporal/constraints`;
+};
+
+/**
+ * @summary List Temporal Constraints By Subject
+ */
+export const temporalListConstraintsBySubject = async (
+  params: TemporalListConstraintsBySubjectParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListConstraintsBySubjectResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListConstraintsBySubjectUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListConstraintsBySubjectResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListConstraintsBySubjectResponse;
+};
+
+export type temporalCreateConstraintResponse201 = {
+  data: CreatedTemporalConstraintResponse;
+  status: 201;
+};
+
+export type temporalCreateConstraintResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateConstraintResponseSuccess =
+  temporalCreateConstraintResponse201 & {
+    headers: Headers;
+  };
+export type temporalCreateConstraintResponseError =
+  temporalCreateConstraintResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateConstraintResponse =
+  | temporalCreateConstraintResponseSuccess
+  | temporalCreateConstraintResponseError;
+
+export const getTemporalCreateConstraintUrl = () => {
+  return `/api/v1/temporal/constraints`;
+};
+
+/**
+ * @summary Create Temporal Constraint
+ */
+export const temporalCreateConstraint = async (
+  createTemporalConstraintRequest: CreateTemporalConstraintRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateConstraintResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreateConstraintUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createTemporalConstraintRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateConstraintResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateConstraintResponse;
+};
+
+export type temporalEvaluateConstraintsResponse200 = {
+  data: TemporalConstraintEvaluationResponse;
+  status: 200;
+};
+
+export type temporalEvaluateConstraintsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalEvaluateConstraintsResponseSuccess =
+  temporalEvaluateConstraintsResponse200 & {
+    headers: Headers;
+  };
+export type temporalEvaluateConstraintsResponseError =
+  temporalEvaluateConstraintsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalEvaluateConstraintsResponse =
+  | temporalEvaluateConstraintsResponseSuccess
+  | temporalEvaluateConstraintsResponseError;
+
+export const getTemporalEvaluateConstraintsUrl = () => {
+  return `/api/v1/temporal/constraints/evaluate`;
+};
+
+/**
+ * @summary Evaluate Temporal Constraints
+ */
+export const temporalEvaluateConstraints = async (
+  evaluateTemporalConstraintsRequest: EvaluateTemporalConstraintsRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalEvaluateConstraintsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalEvaluateConstraintsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(evaluateTemporalConstraintsRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalEvaluateConstraintsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalEvaluateConstraintsResponse;
+};
+
+export type temporalGetConstraintResponse200 = {
+  data: TemporalConstraintResponse;
+  status: 200;
+};
+
+export type temporalGetConstraintResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetConstraintResponseSuccess =
+  temporalGetConstraintResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetConstraintResponseError =
+  temporalGetConstraintResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetConstraintResponse =
+  temporalGetConstraintResponseSuccess | temporalGetConstraintResponseError;
+
+export const getTemporalGetConstraintUrl = (constraintRef: string) => {
+  return `/api/v1/temporal/constraints/${constraintRef}`;
+};
+
+/**
+ * @summary Get Temporal Constraint
+ */
+export const temporalGetConstraint = async (
+  constraintRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetConstraintResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetConstraintUrl(constraintRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetConstraintResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetConstraintResponse;
+};
+
+export type temporalRetireConstraintResponse200 = {
+  data: RetiredTemporalConstraintResponse;
+  status: 200;
+};
+
+export type temporalRetireConstraintResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRetireConstraintResponseSuccess =
+  temporalRetireConstraintResponse200 & {
+    headers: Headers;
+  };
+export type temporalRetireConstraintResponseError =
+  temporalRetireConstraintResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRetireConstraintResponse =
+  | temporalRetireConstraintResponseSuccess
+  | temporalRetireConstraintResponseError;
+
+export const getTemporalRetireConstraintUrl = (constraintRef: string) => {
+  return `/api/v1/temporal/constraints/${constraintRef}/retire`;
+};
+
+/**
+ * @summary Retire Temporal Constraint
+ */
+export const temporalRetireConstraint = async (
+  constraintRef: string,
+  retireTemporalConstraintRequest: RetireTemporalConstraintRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRetireConstraintResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRetireConstraintUrl(constraintRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(retireTemporalConstraintRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRetireConstraintResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRetireConstraintResponse;
+};
+
+export type temporalReviseConstraintRuleResponse200 = {
+  data: RevisedTemporalConstraintResponse;
+  status: 200;
+};
+
+export type temporalReviseConstraintRuleResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReviseConstraintRuleResponseSuccess =
+  temporalReviseConstraintRuleResponse200 & {
+    headers: Headers;
+  };
+export type temporalReviseConstraintRuleResponseError =
+  temporalReviseConstraintRuleResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReviseConstraintRuleResponse =
+  | temporalReviseConstraintRuleResponseSuccess
+  | temporalReviseConstraintRuleResponseError;
+
+export const getTemporalReviseConstraintRuleUrl = (constraintRef: string) => {
+  return `/api/v1/temporal/constraints/${constraintRef}/rule`;
+};
+
+/**
+ * @summary Revise Temporal Constraint Rule
+ */
+export const temporalReviseConstraintRule = async (
+  constraintRef: string,
+  reviseTemporalConstraintRequest: ReviseTemporalConstraintRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReviseConstraintRuleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReviseConstraintRuleUrl(constraintRef),
+    {
+      ...options,
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(reviseTemporalConstraintRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReviseConstraintRuleResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReviseConstraintRuleResponse;
+};
+
+export type temporalListDraftsResponse200 = {
+  data: DraftVaultResponse[];
+  status: 200;
+};
+
+export type temporalListDraftsResponseSuccess =
+  temporalListDraftsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListDraftsResponse = temporalListDraftsResponseSuccess;
+
+export const getTemporalListDraftsUrl = () => {
+  return `/api/v1/temporal/drafts`;
+};
+
+/**
+ * @summary List Drafts
+ */
+export const temporalListDrafts = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListDraftsResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListDraftsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListDraftsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListDraftsResponse;
+};
+
+export type temporalMoveSelfItemToDraftResponse200 = {
+  data: DraftVaultResponse;
+  status: 200;
+};
+
+export type temporalMoveSelfItemToDraftResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalMoveSelfItemToDraftResponseSuccess =
+  temporalMoveSelfItemToDraftResponse200 & {
+    headers: Headers;
+  };
+export type temporalMoveSelfItemToDraftResponseError =
+  temporalMoveSelfItemToDraftResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalMoveSelfItemToDraftResponse =
+  | temporalMoveSelfItemToDraftResponseSuccess
+  | temporalMoveSelfItemToDraftResponseError;
+
+export const getTemporalMoveSelfItemToDraftUrl = (sourceRef: string) => {
+  return `/api/v1/temporal/drafts/move/${sourceRef}`;
+};
+
+/**
+ * Commit draft+hard deletion atomically; no orphaned draft or lost facts on failure.
+ *
+ * Only standalone owner Activity/Event subjects qualify. Series/occurrence
+ * scope is never inferred, and the owner must confirm the irreversible
+ * deletion CAS captured before this command.
+ * @summary Move Self Item To Draft
+ */
+export const temporalMoveSelfItemToDraft = async (
+  sourceRef: string,
+  draftVaultMoveRequest: DraftVaultMoveRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalMoveSelfItemToDraftResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalMoveSelfItemToDraftUrl(sourceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(draftVaultMoveRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalMoveSelfItemToDraftResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalMoveSelfItemToDraftResponse;
+};
+
+export type temporalRetireDraftResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type temporalRetireDraftResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRetireDraftResponseSuccess =
+  temporalRetireDraftResponse204 & {
+    headers: Headers;
+  };
+export type temporalRetireDraftResponseError =
+  temporalRetireDraftResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRetireDraftResponse =
+  temporalRetireDraftResponseSuccess | temporalRetireDraftResponseError;
+
+export const getTemporalRetireDraftUrl = (
+  draftRef: string,
+  params: TemporalRetireDraftParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/drafts/${draftRef}?${stringifiedParams}`
+    : `/api/v1/temporal/drafts/${draftRef}`;
+};
+
+/**
+ * @summary Delete Draft
+ */
+export const temporalRetireDraft = async (
+  draftRef: string,
+  params: TemporalRetireDraftParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRetireDraftResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRetireDraftUrl(draftRef, params),
+    {
+      ...options,
+      method: 'DELETE',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRetireDraftResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRetireDraftResponse;
+};
+
+export type temporalSaveDraftResponse200 = {
+  data: DraftVaultResponse;
+  status: 200;
+};
+
+export type temporalSaveDraftResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSaveDraftResponseSuccess = temporalSaveDraftResponse200 & {
+  headers: Headers;
+};
+export type temporalSaveDraftResponseError = temporalSaveDraftResponse422 & {
+  headers: Headers;
+};
+
+export type temporalSaveDraftResponse =
+  temporalSaveDraftResponseSuccess | temporalSaveDraftResponseError;
+
+export const getTemporalSaveDraftUrl = (draftRef: string) => {
+  return `/api/v1/temporal/drafts/${draftRef}`;
+};
+
+/**
+ * @summary Save Draft
+ */
+export const temporalSaveDraft = async (
+  draftRef: string,
+  draftVaultSaveRequest: DraftVaultSaveRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSaveDraftResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalSaveDraftUrl(draftRef), {
+    ...options,
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(draftVaultSaveRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSaveDraftResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSaveDraftResponse;
+};
+
+export type createEventApiV1TemporalEventsPostResponse201 = {
+  data: EventResponse;
+  status: 201;
+};
+
+export type createEventApiV1TemporalEventsPostResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type createEventApiV1TemporalEventsPostResponseSuccess =
+  createEventApiV1TemporalEventsPostResponse201 & {
+    headers: Headers;
+  };
+export type createEventApiV1TemporalEventsPostResponseError =
+  createEventApiV1TemporalEventsPostResponse422 & {
+    headers: Headers;
+  };
+
+export type createEventApiV1TemporalEventsPostResponse =
+  | createEventApiV1TemporalEventsPostResponseSuccess
+  | createEventApiV1TemporalEventsPostResponseError;
+
+export const getCreateEventApiV1TemporalEventsPostUrl = () => {
+  return `/api/v1/temporal/events`;
+};
+
+/**
+ * @summary Create Event
+ */
+export const createEventApiV1TemporalEventsPost = async (
+  createEventRequest: CreateEventRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<createEventApiV1TemporalEventsPostResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getCreateEventApiV1TemporalEventsPostUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(createEventRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createEventApiV1TemporalEventsPostResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createEventApiV1TemporalEventsPostResponse;
+};
+
+export type temporalListPostponedEventsResponse200 = {
+  data: PostponedEventResponse[];
+  status: 200;
+};
+
+export type temporalListPostponedEventsResponseSuccess =
+  temporalListPostponedEventsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListPostponedEventsResponse =
+  temporalListPostponedEventsResponseSuccess;
+
+export const getTemporalListPostponedEventsUrl = () => {
+  return `/api/v1/temporal/events/postponed`;
+};
+
+/**
+ * @summary List Postponed Events
+ */
+export const temporalListPostponedEvents = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListPostponedEventsResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListPostponedEventsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListPostponedEventsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListPostponedEventsResponse;
+};
+
+export type createScheduledEventApiV1TemporalEventsScheduledPostResponse201 = {
+  data:
+    | ScheduledEventFloatingResponse
+    | ScheduledEventDateSpanResponse
+    | ScheduledEventNamedZoneResponse
+    | ScheduledEventAbsoluteResponse
+    | ScheduledEventCoarseResponse;
+  status: 201;
+};
+
+export type createScheduledEventApiV1TemporalEventsScheduledPostResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type createScheduledEventApiV1TemporalEventsScheduledPostResponseSuccess =
+  createScheduledEventApiV1TemporalEventsScheduledPostResponse201 & {
+    headers: Headers;
+  };
+export type createScheduledEventApiV1TemporalEventsScheduledPostResponseError =
+  createScheduledEventApiV1TemporalEventsScheduledPostResponse422 & {
+    headers: Headers;
+  };
+
+export type createScheduledEventApiV1TemporalEventsScheduledPostResponse =
+  | createScheduledEventApiV1TemporalEventsScheduledPostResponseSuccess
+  | createScheduledEventApiV1TemporalEventsScheduledPostResponseError;
+
+export const getCreateScheduledEventApiV1TemporalEventsScheduledPostUrl =
+  () => {
+    return `/api/v1/temporal/events/scheduled`;
+  };
+
+/**
+ * @summary Create Scheduled Event
+ */
+export const createScheduledEventApiV1TemporalEventsScheduledPost = async (
+  createScheduledEventRequest: CreateScheduledEventRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<createScheduledEventApiV1TemporalEventsScheduledPostResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getCreateScheduledEventApiV1TemporalEventsScheduledPostUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(createScheduledEventRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createScheduledEventApiV1TemporalEventsScheduledPostResponse['data'] =
+    body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createScheduledEventApiV1TemporalEventsScheduledPostResponse;
+};
+
+export type getEventApiV1TemporalEventsEventRefGetResponse200 = {
+  data: EventResponse;
+  status: 200;
+};
+
+export type getEventApiV1TemporalEventsEventRefGetResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type getEventApiV1TemporalEventsEventRefGetResponseSuccess =
+  getEventApiV1TemporalEventsEventRefGetResponse200 & {
+    headers: Headers;
+  };
+export type getEventApiV1TemporalEventsEventRefGetResponseError =
+  getEventApiV1TemporalEventsEventRefGetResponse422 & {
+    headers: Headers;
+  };
+
+export type getEventApiV1TemporalEventsEventRefGetResponse =
+  | getEventApiV1TemporalEventsEventRefGetResponseSuccess
+  | getEventApiV1TemporalEventsEventRefGetResponseError;
+
+export const getGetEventApiV1TemporalEventsEventRefGetUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}`;
+};
+
+/**
+ * @summary Get Event
+ */
+export const getEventApiV1TemporalEventsEventRefGet = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<getEventApiV1TemporalEventsEventRefGetResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getGetEventApiV1TemporalEventsEventRefGetUrl(eventRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getEventApiV1TemporalEventsEventRefGetResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getEventApiV1TemporalEventsEventRefGetResponse;
+};
+
+export type temporalGetEventActualResponse200 = {
+  data: ActualRealizationResponse;
+  status: 200;
+};
+
+export type temporalGetEventActualResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetEventActualResponseSuccess =
+  temporalGetEventActualResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetEventActualResponseError =
+  temporalGetEventActualResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetEventActualResponse =
+  temporalGetEventActualResponseSuccess | temporalGetEventActualResponseError;
+
+export const getTemporalGetEventActualUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/actual`;
+};
+
+/**
+ * @summary Get Event Actual
+ */
+export const temporalGetEventActual = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetEventActualResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalGetEventActualUrl(eventRef), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetEventActualResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetEventActualResponse;
+};
+
+export type temporalRecordEventActualResponse200 = {
+  data: ActualRealizationResponse;
+  status: 200;
+};
+
+export type temporalRecordEventActualResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRecordEventActualResponseSuccess =
+  temporalRecordEventActualResponse200 & {
+    headers: Headers;
+  };
+export type temporalRecordEventActualResponseError =
+  temporalRecordEventActualResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRecordEventActualResponse =
+  | temporalRecordEventActualResponseSuccess
+  | temporalRecordEventActualResponseError;
+
+export const getTemporalRecordEventActualUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/actual`;
+};
+
+/**
+ * @summary Record Event Actual
+ */
+export const temporalRecordEventActual = async (
+  eventRef: string,
+  actualRealizationCommand: ActualRealizationCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordEventActualResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordEventActualUrl(eventRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(actualRealizationCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordEventActualResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordEventActualResponse;
+};
+
+export type replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse200 =
+  {
+    data: EventAgendaMutationResponse;
+    status: 200;
+  };
+
+export type replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse422 =
+  {
+    data: HTTPValidationError;
+    status: 422;
+  };
+
+export type replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponseSuccess =
+  replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse200 & {
+    headers: Headers;
+  };
+export type replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponseError =
+  replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse422 & {
+    headers: Headers;
+  };
+
+export type replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse =
+  | replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponseSuccess
+  | replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponseError;
+
+export const getReplaceEventAgendaApiV1TemporalEventsEventRefAgendaPutUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/agenda`;
+};
+
+/**
+ * @summary Replace Event Agenda
+ */
+export const replaceEventAgendaApiV1TemporalEventsEventRefAgendaPut = async (
+  eventRef: string,
+  replaceEventAgendaRequest: ReplaceEventAgendaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getReplaceEventAgendaApiV1TemporalEventsEventRefAgendaPutUrl(eventRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(replaceEventAgendaRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse['data'] =
+    body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as replaceEventAgendaApiV1TemporalEventsEventRefAgendaPutResponse;
+};
+
+export type temporalApplyOneOffEventAtomicEditResponse200 = {
+  data: EventAtomicEditResponse;
+  status: 200;
+};
+
+export type temporalApplyOneOffEventAtomicEditResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalApplyOneOffEventAtomicEditResponseSuccess =
+  temporalApplyOneOffEventAtomicEditResponse200 & {
+    headers: Headers;
+  };
+export type temporalApplyOneOffEventAtomicEditResponseError =
+  temporalApplyOneOffEventAtomicEditResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalApplyOneOffEventAtomicEditResponse =
+  | temporalApplyOneOffEventAtomicEditResponseSuccess
+  | temporalApplyOneOffEventAtomicEditResponseError;
+
+export const getTemporalApplyOneOffEventAtomicEditUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/atomic-edit`;
+};
+
+/**
+ * Commit the one-off Event's supported edits in one transaction.
+ *
+ * Recurring sources require an explicit occurrence scope; this command
+ * cannot silently flatten a series or partially persist its descendants.
+ * @summary Apply One Off Event Atomic Edit
+ */
+export const temporalApplyOneOffEventAtomicEdit = async (
+  eventRef: string,
+  eventAtomicEditCommand: EventAtomicEditCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalApplyOneOffEventAtomicEditResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalApplyOneOffEventAtomicEditUrl(eventRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(eventAtomicEditCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalApplyOneOffEventAtomicEditResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalApplyOneOffEventAtomicEditResponse;
+};
+
+export type temporalListEventDeletionOccurrencesResponse200 = {
+  data: EventDeletionOccurrenceChoice[];
+  status: 200;
+};
+
+export type temporalListEventDeletionOccurrencesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListEventDeletionOccurrencesResponseSuccess =
+  temporalListEventDeletionOccurrencesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListEventDeletionOccurrencesResponseError =
+  temporalListEventDeletionOccurrencesResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListEventDeletionOccurrencesResponse =
+  | temporalListEventDeletionOccurrencesResponseSuccess
+  | temporalListEventDeletionOccurrencesResponseError;
+
+export const getTemporalListEventDeletionOccurrencesUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/deletion-occurrences`;
+};
+
+/**
+ * @summary List Event Deletion Occurrences
+ */
+export const temporalListEventDeletionOccurrences = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListEventDeletionOccurrencesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListEventDeletionOccurrencesUrl(eventRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListEventDeletionOccurrencesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListEventDeletionOccurrencesResponse;
+};
+
+export type temporalListEventExpectedParticipationResponse200 = {
+  data: ExpectedParticipationResponse[];
+  status: 200;
+};
+
+export type temporalListEventExpectedParticipationResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListEventExpectedParticipationResponseSuccess =
+  temporalListEventExpectedParticipationResponse200 & {
+    headers: Headers;
+  };
+export type temporalListEventExpectedParticipationResponseError =
+  temporalListEventExpectedParticipationResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListEventExpectedParticipationResponse =
+  | temporalListEventExpectedParticipationResponseSuccess
+  | temporalListEventExpectedParticipationResponseError;
+
+export const getTemporalListEventExpectedParticipationUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/expected-participation`;
+};
+
+/**
+ * @summary List Event Expected Participation
+ */
+export const temporalListEventExpectedParticipation = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListEventExpectedParticipationResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListEventExpectedParticipationUrl(eventRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListEventExpectedParticipationResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListEventExpectedParticipationResponse;
+};
+
+export type temporalSetEventExpectedParticipationResponse200 = {
+  data: ExpectedParticipationResponse;
+  status: 200;
+};
+
+export type temporalSetEventExpectedParticipationResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetEventExpectedParticipationResponseSuccess =
+  temporalSetEventExpectedParticipationResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetEventExpectedParticipationResponseError =
+  temporalSetEventExpectedParticipationResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetEventExpectedParticipationResponse =
+  | temporalSetEventExpectedParticipationResponseSuccess
+  | temporalSetEventExpectedParticipationResponseError;
+
+export const getTemporalSetEventExpectedParticipationUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/expected-participation`;
+};
+
+/**
+ * @summary Set Event Expected Participation
+ */
+export const temporalSetEventExpectedParticipation = async (
+  eventRef: string,
+  setExpectedParticipationRequest: SetExpectedParticipationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetEventExpectedParticipationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetEventExpectedParticipationUrl(eventRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(setExpectedParticipationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetEventExpectedParticipationResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetEventExpectedParticipationResponse;
+};
+
+export type temporalCheckpointEventOccurrencesResponse200 = {
+  data: OccurrenceCheckpointResponse;
+  status: 200;
+};
+
+export type temporalCheckpointEventOccurrencesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCheckpointEventOccurrencesResponseSuccess =
+  temporalCheckpointEventOccurrencesResponse200 & {
+    headers: Headers;
+  };
+export type temporalCheckpointEventOccurrencesResponseError =
+  temporalCheckpointEventOccurrencesResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCheckpointEventOccurrencesResponse =
+  | temporalCheckpointEventOccurrencesResponseSuccess
+  | temporalCheckpointEventOccurrencesResponseError;
+
+export const getTemporalCheckpointEventOccurrencesUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/occurrences/checkpoint`;
+};
+
+/**
+ * @summary Checkpoint Event Occurrences
+ */
+export const temporalCheckpointEventOccurrences = async (
+  eventRef: string,
+  occurrenceCheckpointRequest: OccurrenceCheckpointRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCheckpointEventOccurrencesResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCheckpointEventOccurrencesUrl(eventRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(occurrenceCheckpointRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCheckpointEventOccurrencesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCheckpointEventOccurrencesResponse;
+};
+
+export type temporalExcludeEventOccurrenceCoordinateResponse200 = {
+  data: StructuralExclusionResponse;
+  status: 200;
+};
+
+export type temporalExcludeEventOccurrenceCoordinateResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalExcludeEventOccurrenceCoordinateResponseSuccess =
+  temporalExcludeEventOccurrenceCoordinateResponse200 & {
+    headers: Headers;
+  };
+export type temporalExcludeEventOccurrenceCoordinateResponseError =
+  temporalExcludeEventOccurrenceCoordinateResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalExcludeEventOccurrenceCoordinateResponse =
+  | temporalExcludeEventOccurrenceCoordinateResponseSuccess
+  | temporalExcludeEventOccurrenceCoordinateResponseError;
+
+export const getTemporalExcludeEventOccurrenceCoordinateUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/occurrences/exclusions`;
+};
+
+/**
+ * @summary Exclude Event Occurrence Coordinate
+ */
+export const temporalExcludeEventOccurrenceCoordinate = async (
+  eventRef: string,
+  structuralExclusionRequest: StructuralExclusionRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalExcludeEventOccurrenceCoordinateResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalExcludeEventOccurrenceCoordinateUrl(eventRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(structuralExclusionRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalExcludeEventOccurrenceCoordinateResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalExcludeEventOccurrenceCoordinateResponse;
+};
+
+export type temporalCreateEventExtraOccurrenceResponse200 = {
+  data: OccurrenceMutationResponse;
+  status: 200;
+};
+
+export type temporalCreateEventExtraOccurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateEventExtraOccurrenceResponseSuccess =
+  temporalCreateEventExtraOccurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalCreateEventExtraOccurrenceResponseError =
+  temporalCreateEventExtraOccurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateEventExtraOccurrenceResponse =
+  | temporalCreateEventExtraOccurrenceResponseSuccess
+  | temporalCreateEventExtraOccurrenceResponseError;
+
+export const getTemporalCreateEventExtraOccurrenceUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/occurrences/extra`;
+};
+
+/**
+ * @summary Create Event Extra Occurrence
+ */
+export const temporalCreateEventExtraOccurrence = async (
+  eventRef: string,
+  explicitExtraOccurrenceRequest: ExplicitExtraOccurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateEventExtraOccurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCreateEventExtraOccurrenceUrl(eventRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(explicitExtraOccurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateEventExtraOccurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateEventExtraOccurrenceResponse;
+};
+
+export type temporalReviseSelfEventProfileResponse200 = {
+  data: RevisedEventProfileResponse;
+  status: 200;
+};
+
+export type temporalReviseSelfEventProfileResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReviseSelfEventProfileResponseSuccess =
+  temporalReviseSelfEventProfileResponse200 & {
+    headers: Headers;
+  };
+export type temporalReviseSelfEventProfileResponseError =
+  temporalReviseSelfEventProfileResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReviseSelfEventProfileResponse =
+  | temporalReviseSelfEventProfileResponseSuccess
+  | temporalReviseSelfEventProfileResponseError;
+
+export const getTemporalReviseSelfEventProfileUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/profile`;
+};
+
+/**
+ * Owner-serialized immutable revision of the current Event descriptor.
+ * @summary Revise Event Profile
+ */
+export const temporalReviseSelfEventProfile = async (
+  eventRef: string,
+  reviseEventProfileRequest: ReviseEventProfileRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReviseSelfEventProfileResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReviseSelfEventProfileUrl(eventRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(reviseEventProfileRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReviseSelfEventProfileResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReviseSelfEventProfileResponse;
+};
+
+export type temporalGetEventRecurrenceResponse200 = {
+  data: RecurrenceStateResponse | null;
+  status: 200;
+};
+
+export type temporalGetEventRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetEventRecurrenceResponseSuccess =
+  temporalGetEventRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetEventRecurrenceResponseError =
+  temporalGetEventRecurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetEventRecurrenceResponse =
+  | temporalGetEventRecurrenceResponseSuccess
+  | temporalGetEventRecurrenceResponseError;
+
+export const getTemporalGetEventRecurrenceUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/recurrence`;
+};
+
+/**
+ * @summary Get Event Recurrence
+ */
+export const temporalGetEventRecurrence = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetEventRecurrenceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetEventRecurrenceUrl(eventRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetEventRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetEventRecurrenceResponse;
+};
+
+export type temporalReplaceEventRecurrenceResponse200 = {
+  data: RecurrenceMutationResponse;
+  status: 200;
+};
+
+export type temporalReplaceEventRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReplaceEventRecurrenceResponseSuccess =
+  temporalReplaceEventRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalReplaceEventRecurrenceResponseError =
+  temporalReplaceEventRecurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReplaceEventRecurrenceResponse =
+  | temporalReplaceEventRecurrenceResponseSuccess
+  | temporalReplaceEventRecurrenceResponseError;
+
+export const getTemporalReplaceEventRecurrenceUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/recurrence`;
+};
+
+/**
+ * @summary Replace Event Recurrence
+ */
+export const temporalReplaceEventRecurrence = async (
+  eventRef: string,
+  replaceRecurrenceRequest: ReplaceRecurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReplaceEventRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReplaceEventRecurrenceUrl(eventRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(replaceRecurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReplaceEventRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReplaceEventRecurrenceResponse;
+};
+
+export type temporalGetEventResponsibilityResponse200 = {
+  data: ResponsibilityResponse;
+  status: 200;
+};
+
+export type temporalGetEventResponsibilityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetEventResponsibilityResponseSuccess =
+  temporalGetEventResponsibilityResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetEventResponsibilityResponseError =
+  temporalGetEventResponsibilityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetEventResponsibilityResponse =
+  | temporalGetEventResponsibilityResponseSuccess
+  | temporalGetEventResponsibilityResponseError;
+
+export const getTemporalGetEventResponsibilityUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/responsibility`;
+};
+
+/**
+ * @summary Get Event Responsibility
+ */
+export const temporalGetEventResponsibility = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetEventResponsibilityResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetEventResponsibilityUrl(eventRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetEventResponsibilityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetEventResponsibilityResponse;
+};
+
+export type temporalSetEventResponsibilityResponse200 = {
+  data: ResponsibilityResponse;
+  status: 200;
+};
+
+export type temporalSetEventResponsibilityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetEventResponsibilityResponseSuccess =
+  temporalSetEventResponsibilityResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetEventResponsibilityResponseError =
+  temporalSetEventResponsibilityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetEventResponsibilityResponse =
+  | temporalSetEventResponsibilityResponseSuccess
+  | temporalSetEventResponsibilityResponseError;
+
+export const getTemporalSetEventResponsibilityUrl = (eventRef: string) => {
+  return `/api/v1/temporal/events/${eventRef}/responsibility`;
+};
+
+/**
+ * @summary Set Event Responsibility
+ */
+export const temporalSetEventResponsibility = async (
+  eventRef: string,
+  setResponsibilityRequest: SetResponsibilityRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetEventResponsibilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetEventResponsibilityUrl(eventRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(setResponsibilityRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetEventResponsibilityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetEventResponsibilityResponse;
+};
+
+export type temporalReplanPostponedEventResponse200 = {
+  data:
+    | ScheduledEventFloatingResponse
+    | ScheduledEventDateSpanResponse
+    | ScheduledEventNamedZoneResponse
+    | ScheduledEventAbsoluteResponse
+    | ScheduledEventCoarseResponse;
+  status: 200;
+};
+
+export type temporalReplanPostponedEventResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReplanPostponedEventResponseSuccess =
+  temporalReplanPostponedEventResponse200 & {
+    headers: Headers;
+  };
+export type temporalReplanPostponedEventResponseError =
+  temporalReplanPostponedEventResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReplanPostponedEventResponse =
+  | temporalReplanPostponedEventResponseSuccess
+  | temporalReplanPostponedEventResponseError;
+
+export const getTemporalReplanPostponedEventUrl = (
+  eventRef: string,
+  scheduleRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/schedules/${scheduleRef}/replan`;
+};
+
+/**
+ * @summary Replan Postponed Event
+ */
+export const temporalReplanPostponedEvent = async (
+  eventRef: string,
+  scheduleRef: string,
+  replanPostponedEventRequest: ReplanPostponedEventRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReplanPostponedEventResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReplanPostponedEventUrl(eventRef, scheduleRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(replanPostponedEventRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReplanPostponedEventResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReplanPostponedEventResponse;
+};
+
+export type temporalAttachEventTagResponse200 = {
+  data: ProductTagEffectResponse;
+  status: 200;
+};
+
+export type temporalAttachEventTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAttachEventTagResponseSuccess =
+  temporalAttachEventTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalAttachEventTagResponseError =
+  temporalAttachEventTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAttachEventTagResponse =
+  temporalAttachEventTagResponseSuccess | temporalAttachEventTagResponseError;
+
+export const getTemporalAttachEventTagUrl = (
+  eventRef: string,
+  tagRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/tags/${tagRef}/attach`;
+};
+
+/**
+ * @summary Attach Event Tag
+ */
+export const temporalAttachEventTag = async (
+  eventRef: string,
+  tagRef: string,
+  tagOperationRequest: TagOperationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAttachEventTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAttachEventTagUrl(eventRef, tagRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(tagOperationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAttachEventTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAttachEventTagResponse;
+};
+
+export type temporalDetachEventTagResponse200 = {
+  data: ProductTagEffectResponse;
+  status: 200;
+};
+
+export type temporalDetachEventTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalDetachEventTagResponseSuccess =
+  temporalDetachEventTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalDetachEventTagResponseError =
+  temporalDetachEventTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalDetachEventTagResponse =
+  temporalDetachEventTagResponseSuccess | temporalDetachEventTagResponseError;
+
+export const getTemporalDetachEventTagUrl = (
+  eventRef: string,
+  tagRef: string,
+) => {
+  return `/api/v1/temporal/events/${eventRef}/tags/${tagRef}/detach`;
+};
+
+/**
+ * @summary Detach Event Tag
+ */
+export const temporalDetachEventTag = async (
+  eventRef: string,
+  tagRef: string,
+  tagOperationRequest: TagOperationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDetachEventTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDetachEventTagUrl(eventRef, tagRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(tagOperationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDetachEventTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDetachEventTagResponse;
+};
+
+export type temporalGetEventAdvancedRecurrenceResponse200 = {
+  data: AdvancedRecurrenceResponse;
+  status: 200;
+};
+
+export type temporalGetEventAdvancedRecurrenceResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalGetEventAdvancedRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetEventAdvancedRecurrenceResponseSuccess =
+  temporalGetEventAdvancedRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetEventAdvancedRecurrenceResponseError = (
+  | temporalGetEventAdvancedRecurrenceResponse404
+  | temporalGetEventAdvancedRecurrenceResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalGetEventAdvancedRecurrenceResponse =
+  | temporalGetEventAdvancedRecurrenceResponseSuccess
+  | temporalGetEventAdvancedRecurrenceResponseError;
+
+export const getTemporalGetEventAdvancedRecurrenceUrl = (sourceRef: string) => {
+  return `/api/v1/temporal/events/${sourceRef}/advanced-recurrence`;
+};
+
+/**
+ * @summary Get Event Advanced Recurrence
+ */
+export const temporalGetEventAdvancedRecurrence = async (
+  sourceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetEventAdvancedRecurrenceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetEventAdvancedRecurrenceUrl(sourceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetEventAdvancedRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetEventAdvancedRecurrenceResponse;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse200 = {
+  data: AdvancedRecurrenceResponse;
+  status: 200;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse201 = {
+  data: AdvancedRecurrenceResponse;
+  status: 201;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponseSuccess = (
+  | temporalReplaceEventAdvancedRecurrenceResponse200
+  | temporalReplaceEventAdvancedRecurrenceResponse201
+) & {
+  headers: Headers;
+};
+export type temporalReplaceEventAdvancedRecurrenceResponseError = (
+  | temporalReplaceEventAdvancedRecurrenceResponse400
+  | temporalReplaceEventAdvancedRecurrenceResponse401
+  | temporalReplaceEventAdvancedRecurrenceResponse403
+  | temporalReplaceEventAdvancedRecurrenceResponse404
+  | temporalReplaceEventAdvancedRecurrenceResponse409
+  | temporalReplaceEventAdvancedRecurrenceResponse422
+  | temporalReplaceEventAdvancedRecurrenceResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalReplaceEventAdvancedRecurrenceResponse =
+  | temporalReplaceEventAdvancedRecurrenceResponseSuccess
+  | temporalReplaceEventAdvancedRecurrenceResponseError;
+
+export const getTemporalReplaceEventAdvancedRecurrenceUrl = (
+  sourceRef: string,
+) => {
+  return `/api/v1/temporal/events/${sourceRef}/advanced-recurrence`;
+};
+
+/**
+ * @summary Replace Event Advanced Recurrence
+ */
+export const temporalReplaceEventAdvancedRecurrence = async (
+  sourceRef: string,
+  advancedElapsedRecurrenceRequest: AdvancedElapsedRecurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReplaceEventAdvancedRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReplaceEventAdvancedRecurrenceUrl(sourceRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(advancedElapsedRecurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReplaceEventAdvancedRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReplaceEventAdvancedRecurrenceResponse;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse200 = {
+  data: AdvancedCheckpointResponse;
+  status: 200;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse201 = {
+  data: AdvancedCheckpointResponse;
+  status: 201;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponseSuccess = (
+  | temporalCheckpointEventAdvancedRecurrenceResponse200
+  | temporalCheckpointEventAdvancedRecurrenceResponse201
+) & {
+  headers: Headers;
+};
+export type temporalCheckpointEventAdvancedRecurrenceResponseError = (
+  | temporalCheckpointEventAdvancedRecurrenceResponse400
+  | temporalCheckpointEventAdvancedRecurrenceResponse401
+  | temporalCheckpointEventAdvancedRecurrenceResponse403
+  | temporalCheckpointEventAdvancedRecurrenceResponse404
+  | temporalCheckpointEventAdvancedRecurrenceResponse409
+  | temporalCheckpointEventAdvancedRecurrenceResponse422
+  | temporalCheckpointEventAdvancedRecurrenceResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalCheckpointEventAdvancedRecurrenceResponse =
+  | temporalCheckpointEventAdvancedRecurrenceResponseSuccess
+  | temporalCheckpointEventAdvancedRecurrenceResponseError;
+
+export const getTemporalCheckpointEventAdvancedRecurrenceUrl = (
+  sourceRef: string,
+) => {
+  return `/api/v1/temporal/events/${sourceRef}/advanced-recurrence/checkpoint`;
+};
+
+/**
+ * @summary Checkpoint Event Advanced Recurrence
+ */
+export const temporalCheckpointEventAdvancedRecurrence = async (
+  sourceRef: string,
+  advancedCheckpointRequest: AdvancedCheckpointRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCheckpointEventAdvancedRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCheckpointEventAdvancedRecurrenceUrl(sourceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(advancedCheckpointRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCheckpointEventAdvancedRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCheckpointEventAdvancedRecurrenceResponse;
+};
+
+export type temporalListEventObjectivesResponse200 = {
+  data: ObjectiveResponse[];
+  status: 200;
+};
+
+export type temporalListEventObjectivesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListEventObjectivesResponseSuccess =
+  temporalListEventObjectivesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListEventObjectivesResponseError =
+  temporalListEventObjectivesResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListEventObjectivesResponse =
+  | temporalListEventObjectivesResponseSuccess
+  | temporalListEventObjectivesResponseError;
+
+export const getTemporalListEventObjectivesUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/events/${subjectRef}/objectives`;
+};
+
+/**
+ * @summary List Event Objectives
+ */
+export const temporalListEventObjectives = async (
+  subjectRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListEventObjectivesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListEventObjectivesUrl(subjectRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListEventObjectivesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListEventObjectivesResponse;
+};
+
+export type temporalCreateEventObjectiveResponse200 = {
+  data: ObjectiveResponse;
+  status: 200;
+};
+
+export type temporalCreateEventObjectiveResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateEventObjectiveResponseSuccess =
+  temporalCreateEventObjectiveResponse200 & {
+    headers: Headers;
+  };
+export type temporalCreateEventObjectiveResponseError =
+  temporalCreateEventObjectiveResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateEventObjectiveResponse =
+  | temporalCreateEventObjectiveResponseSuccess
+  | temporalCreateEventObjectiveResponseError;
+
+export const getTemporalCreateEventObjectiveUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/events/${subjectRef}/objectives`;
+};
+
+/**
+ * @summary Create Event Objective
+ */
+export const temporalCreateEventObjective = async (
+  subjectRef: string,
+  objectiveCreateCommand: ObjectiveCreateCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateEventObjectiveResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCreateEventObjectiveUrl(subjectRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveCreateCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateEventObjectiveResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateEventObjectiveResponse;
+};
+
+export type temporalGetEventRealityPolicyResponse200 = {
+  data: RealityPolicyResponse;
+  status: 200;
+};
+
+export type temporalGetEventRealityPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetEventRealityPolicyResponseSuccess =
+  temporalGetEventRealityPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetEventRealityPolicyResponseError =
+  temporalGetEventRealityPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetEventRealityPolicyResponse =
+  | temporalGetEventRealityPolicyResponseSuccess
+  | temporalGetEventRealityPolicyResponseError;
+
+export const getTemporalGetEventRealityPolicyUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/events/${subjectRef}/reality-policy`;
+};
+
+/**
+ * @summary Get Event Reality Policy
+ */
+export const temporalGetEventRealityPolicy = async (
+  subjectRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetEventRealityPolicyResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetEventRealityPolicyUrl(subjectRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetEventRealityPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetEventRealityPolicyResponse;
+};
+
+export type temporalSetEventRealityPolicyResponse200 = {
+  data: RealityPolicyResponse;
+  status: 200;
+};
+
+export type temporalSetEventRealityPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetEventRealityPolicyResponseSuccess =
+  temporalSetEventRealityPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetEventRealityPolicyResponseError =
+  temporalSetEventRealityPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetEventRealityPolicyResponse =
+  | temporalSetEventRealityPolicyResponseSuccess
+  | temporalSetEventRealityPolicyResponseError;
+
+export const getTemporalSetEventRealityPolicyUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/events/${subjectRef}/reality-policy`;
+};
+
+/**
+ * @summary Set Event Reality Policy
+ */
+export const temporalSetEventRealityPolicy = async (
+  subjectRef: string,
+  realityPolicyCommand: RealityPolicyCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetEventRealityPolicyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetEventRealityPolicyUrl(subjectRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(realityPolicyCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetEventRealityPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetEventRealityPolicyResponse;
+};
+
+export type temporalApplyHardDeletionResponse200 = {
+  data: TemporalHardDeleteResult;
+  status: 200;
+};
+
+export type temporalApplyHardDeletionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalApplyHardDeletionResponseSuccess =
+  temporalApplyHardDeletionResponse200 & {
+    headers: Headers;
+  };
+export type temporalApplyHardDeletionResponseError =
+  temporalApplyHardDeletionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalApplyHardDeletionResponse =
+  | temporalApplyHardDeletionResponseSuccess
+  | temporalApplyHardDeletionResponseError;
+
+export const getTemporalApplyHardDeletionUrl = (requestedRef: string) => {
+  return `/api/v1/temporal/hard-deletion/${requestedRef}`;
+};
+
+/**
+ * @summary Apply Temporal Hard Deletion
+ */
+export const temporalApplyHardDeletion = async (
+  requestedRef: string,
+  temporalHardDeleteCommand: TemporalHardDeleteCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalApplyHardDeletionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalApplyHardDeletionUrl(requestedRef),
+    {
+      ...options,
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(temporalHardDeleteCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalApplyHardDeletionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalApplyHardDeletionResponse;
+};
+
+export type temporalPreviewHardDeletionResponse200 = {
+  data: TemporalHardDeletePreview;
+  status: 200;
+};
+
+export type temporalPreviewHardDeletionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalPreviewHardDeletionResponseSuccess =
+  temporalPreviewHardDeletionResponse200 & {
+    headers: Headers;
+  };
+export type temporalPreviewHardDeletionResponseError =
+  temporalPreviewHardDeletionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalPreviewHardDeletionResponse =
+  | temporalPreviewHardDeletionResponseSuccess
+  | temporalPreviewHardDeletionResponseError;
+
+export const getTemporalPreviewHardDeletionUrl = (
+  requestedRef: string,
+  params: TemporalPreviewHardDeletionParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/hard-deletion/${requestedRef}/preview?${stringifiedParams}`
+    : `/api/v1/temporal/hard-deletion/${requestedRef}/preview`;
+};
+
+/**
+ * @summary Preview Temporal Hard Deletion
+ */
+export const temporalPreviewHardDeletion = async (
+  requestedRef: string,
+  params: TemporalPreviewHardDeletionParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalPreviewHardDeletionResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalPreviewHardDeletionUrl(requestedRef, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalPreviewHardDeletionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalPreviewHardDeletionResponse;
+};
+
+export type temporalListHomeChronologyCandidatesResponse200 = {
+  data: ChronologyCandidatePage;
+  status: 200;
+};
+
+export type temporalListHomeChronologyCandidatesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListHomeChronologyCandidatesResponseSuccess =
+  temporalListHomeChronologyCandidatesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListHomeChronologyCandidatesResponseError =
+  temporalListHomeChronologyCandidatesResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListHomeChronologyCandidatesResponse =
+  | temporalListHomeChronologyCandidatesResponseSuccess
+  | temporalListHomeChronologyCandidatesResponseError;
+
+export const getTemporalListHomeChronologyCandidatesUrl = (
+  params?: TemporalListHomeChronologyCandidatesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/home/chronology-candidates?${stringifiedParams}`
+    : `/api/v1/temporal/home/chronology-candidates`;
+};
+
+/**
+ * @summary List Home Chronology Candidates
+ */
+export const temporalListHomeChronologyCandidates = async (
+  params?: TemporalListHomeChronologyCandidatesParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListHomeChronologyCandidatesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListHomeChronologyCandidatesUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListHomeChronologyCandidatesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListHomeChronologyCandidatesResponse;
+};
+
+export type temporalListHomeFinishedWorkResponse200 = {
+  data: FinishedWorkItem[];
+  status: 200;
+};
+
+export type temporalListHomeFinishedWorkResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListHomeFinishedWorkResponseSuccess =
+  temporalListHomeFinishedWorkResponse200 & {
+    headers: Headers;
+  };
+export type temporalListHomeFinishedWorkResponseError =
+  temporalListHomeFinishedWorkResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListHomeFinishedWorkResponse =
+  | temporalListHomeFinishedWorkResponseSuccess
+  | temporalListHomeFinishedWorkResponseError;
+
+export const getTemporalListHomeFinishedWorkUrl = (
+  params?: TemporalListHomeFinishedWorkParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/home/finished-work?${stringifiedParams}`
+    : `/api/v1/temporal/home/finished-work`;
+};
+
+/**
+ * @summary List Home Finished Work
+ */
+export const temporalListHomeFinishedWork = async (
+  params?: TemporalListHomeFinishedWorkParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListHomeFinishedWorkResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListHomeFinishedWorkUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListHomeFinishedWorkResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListHomeFinishedWorkResponse;
+};
+
+export type temporalListHomeObjectiveWorkResponse200 = {
+  data: ObjectiveWorkItem[];
+  status: 200;
+};
+
+export type temporalListHomeObjectiveWorkResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListHomeObjectiveWorkResponseSuccess =
+  temporalListHomeObjectiveWorkResponse200 & {
+    headers: Headers;
+  };
+export type temporalListHomeObjectiveWorkResponseError =
+  temporalListHomeObjectiveWorkResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListHomeObjectiveWorkResponse =
+  | temporalListHomeObjectiveWorkResponseSuccess
+  | temporalListHomeObjectiveWorkResponseError;
+
+export const getTemporalListHomeObjectiveWorkUrl = (
+  params?: TemporalListHomeObjectiveWorkParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/home/objective-work?${stringifiedParams}`
+    : `/api/v1/temporal/home/objective-work`;
+};
+
+/**
+ * @summary List Home Objective Work
+ */
+export const temporalListHomeObjectiveWork = async (
+  params?: TemporalListHomeObjectiveWorkParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListHomeObjectiveWorkResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListHomeObjectiveWorkUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListHomeObjectiveWorkResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListHomeObjectiveWorkResponse;
+};
+
+export type temporalListLifeAreaAssignmentsResponse200 = {
+  data: LifeAreaAssignmentResponse[];
+  status: 200;
+};
+
+export type temporalListLifeAreaAssignmentsResponseSuccess =
+  temporalListLifeAreaAssignmentsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListLifeAreaAssignmentsResponse =
+  temporalListLifeAreaAssignmentsResponseSuccess;
+
+export const getTemporalListLifeAreaAssignmentsUrl = () => {
+  return `/api/v1/temporal/life-area-assignments`;
+};
+
+/**
+ * @summary List Life Area Assignments
+ */
+export const temporalListLifeAreaAssignments = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListLifeAreaAssignmentsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListLifeAreaAssignmentsUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListLifeAreaAssignmentsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListLifeAreaAssignmentsResponse;
+};
+
+export type temporalAssignActivityLifeAreaResponse200 = {
+  data: LifeAreaAssignmentResponse;
+  status: 200;
+};
+
+export type temporalAssignActivityLifeAreaResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAssignActivityLifeAreaResponseSuccess =
+  temporalAssignActivityLifeAreaResponse200 & {
+    headers: Headers;
+  };
+export type temporalAssignActivityLifeAreaResponseError =
+  temporalAssignActivityLifeAreaResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAssignActivityLifeAreaResponse =
+  | temporalAssignActivityLifeAreaResponseSuccess
+  | temporalAssignActivityLifeAreaResponseError;
+
+export const getTemporalAssignActivityLifeAreaUrl = (activityRef: string) => {
+  return `/api/v1/temporal/life-area-assignments/activities/${activityRef}`;
+};
+
+/**
+ * @summary Assign Activity Life Area
+ */
+export const temporalAssignActivityLifeArea = async (
+  activityRef: string,
+  assignLifeAreaRequest: AssignLifeAreaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAssignActivityLifeAreaResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAssignActivityLifeAreaUrl(activityRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(assignLifeAreaRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAssignActivityLifeAreaResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAssignActivityLifeAreaResponse;
+};
+
+export type temporalAssignEventLifeAreaResponse200 = {
+  data: LifeAreaAssignmentResponse;
+  status: 200;
+};
+
+export type temporalAssignEventLifeAreaResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAssignEventLifeAreaResponseSuccess =
+  temporalAssignEventLifeAreaResponse200 & {
+    headers: Headers;
+  };
+export type temporalAssignEventLifeAreaResponseError =
+  temporalAssignEventLifeAreaResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAssignEventLifeAreaResponse =
+  | temporalAssignEventLifeAreaResponseSuccess
+  | temporalAssignEventLifeAreaResponseError;
+
+export const getTemporalAssignEventLifeAreaUrl = (eventRef: string) => {
+  return `/api/v1/temporal/life-area-assignments/events/${eventRef}`;
+};
+
+/**
+ * @summary Assign Event Life Area
+ */
+export const temporalAssignEventLifeArea = async (
+  eventRef: string,
+  assignLifeAreaRequest: AssignLifeAreaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAssignEventLifeAreaResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAssignEventLifeAreaUrl(eventRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(assignLifeAreaRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAssignEventLifeAreaResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAssignEventLifeAreaResponse;
+};
+
+export type temporalListUnassignedLifeAreaItemsResponse200 = {
+  data: UnassignedLifeAreaItemResponse[];
+  status: 200;
+};
+
+export type temporalListUnassignedLifeAreaItemsResponseSuccess =
+  temporalListUnassignedLifeAreaItemsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListUnassignedLifeAreaItemsResponse =
+  temporalListUnassignedLifeAreaItemsResponseSuccess;
+
+export const getTemporalListUnassignedLifeAreaItemsUrl = () => {
+  return `/api/v1/temporal/life-area-assignments/unassigned`;
+};
+
+/**
+ * @summary List Unassigned Life Area Items
+ */
+export const temporalListUnassignedLifeAreaItems = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListUnassignedLifeAreaItemsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListUnassignedLifeAreaItemsUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListUnassignedLifeAreaItemsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListUnassignedLifeAreaItemsResponse;
+};
+
+export type temporalListLifeAreasResponse200 = {
+  data: LifeAreaResponse[];
+  status: 200;
+};
+
+export type temporalListLifeAreasResponseSuccess =
+  temporalListLifeAreasResponse200 & {
+    headers: Headers;
+  };
+export type temporalListLifeAreasResponse =
+  temporalListLifeAreasResponseSuccess;
+
+export const getTemporalListLifeAreasUrl = () => {
+  return `/api/v1/temporal/life-areas`;
+};
+
+/**
+ * @summary List Life Areas
+ */
+export const temporalListLifeAreas = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListLifeAreasResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListLifeAreasUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListLifeAreasResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListLifeAreasResponse;
+};
+
+export type temporalCreateLifeAreaResponse201 = {
+  data: LifeAreaResponse;
+  status: 201;
+};
+
+export type temporalCreateLifeAreaResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateLifeAreaResponseSuccess =
+  temporalCreateLifeAreaResponse201 & {
+    headers: Headers;
+  };
+export type temporalCreateLifeAreaResponseError =
+  temporalCreateLifeAreaResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateLifeAreaResponse =
+  temporalCreateLifeAreaResponseSuccess | temporalCreateLifeAreaResponseError;
+
+export const getTemporalCreateLifeAreaUrl = () => {
+  return `/api/v1/temporal/life-areas`;
+};
+
+/**
+ * @summary Create Life Area
+ */
+export const temporalCreateLifeArea = async (
+  createLifeAreaRequest: CreateLifeAreaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateLifeAreaResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreateLifeAreaUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createLifeAreaRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateLifeAreaResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateLifeAreaResponse;
+};
+
+export type temporalReorderLifeAreasResponse200 = {
+  data: LifeAreaReorderResponse;
+  status: 200;
+};
+
+export type temporalReorderLifeAreasResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReorderLifeAreasResponseSuccess =
+  temporalReorderLifeAreasResponse200 & {
+    headers: Headers;
+  };
+export type temporalReorderLifeAreasResponseError =
+  temporalReorderLifeAreasResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReorderLifeAreasResponse =
+  | temporalReorderLifeAreasResponseSuccess
+  | temporalReorderLifeAreasResponseError;
+
+export const getTemporalReorderLifeAreasUrl = () => {
+  return `/api/v1/temporal/life-areas/order`;
+};
+
+/**
+ * @summary Reorder Life Areas
+ */
+export const temporalReorderLifeAreas = async (
+  reorderLifeAreasRequest: ReorderLifeAreasRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReorderLifeAreasResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalReorderLifeAreasUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(reorderLifeAreasRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReorderLifeAreasResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReorderLifeAreasResponse;
+};
+
+export type temporalSetLifeAreaAppearanceResponse200 = {
+  data: LifeAreaMutationResponse;
+  status: 200;
+};
+
+export type temporalSetLifeAreaAppearanceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetLifeAreaAppearanceResponseSuccess =
+  temporalSetLifeAreaAppearanceResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetLifeAreaAppearanceResponseError =
+  temporalSetLifeAreaAppearanceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetLifeAreaAppearanceResponse =
+  | temporalSetLifeAreaAppearanceResponseSuccess
+  | temporalSetLifeAreaAppearanceResponseError;
+
+export const getTemporalSetLifeAreaAppearanceUrl = (lifeAreaRef: string) => {
+  return `/api/v1/temporal/life-areas/${lifeAreaRef}/appearance`;
+};
+
+/**
+ * @summary Set Life Area Appearance
+ */
+export const temporalSetLifeAreaAppearance = async (
+  lifeAreaRef: string,
+  appearanceLifeAreaRequest: AppearanceLifeAreaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetLifeAreaAppearanceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetLifeAreaAppearanceUrl(lifeAreaRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(appearanceLifeAreaRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetLifeAreaAppearanceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetLifeAreaAppearanceResponse;
+};
+
+export type temporalArchiveLifeAreaResponse200 = {
+  data: LifeAreaMutationResponse;
+  status: 200;
+};
+
+export type temporalArchiveLifeAreaResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalArchiveLifeAreaResponseSuccess =
+  temporalArchiveLifeAreaResponse200 & {
+    headers: Headers;
+  };
+export type temporalArchiveLifeAreaResponseError =
+  temporalArchiveLifeAreaResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalArchiveLifeAreaResponse =
+  temporalArchiveLifeAreaResponseSuccess | temporalArchiveLifeAreaResponseError;
+
+export const getTemporalArchiveLifeAreaUrl = (lifeAreaRef: string) => {
+  return `/api/v1/temporal/life-areas/${lifeAreaRef}/archive`;
+};
+
+/**
+ * @summary Archive Life Area
+ */
+export const temporalArchiveLifeArea = async (
+  lifeAreaRef: string,
+  mutationRequest: MutationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalArchiveLifeAreaResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalArchiveLifeAreaUrl(lifeAreaRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(mutationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalArchiveLifeAreaResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalArchiveLifeAreaResponse;
+};
+
+export type temporalRenameLifeAreaResponse200 = {
+  data: LifeAreaMutationResponse;
+  status: 200;
+};
+
+export type temporalRenameLifeAreaResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRenameLifeAreaResponseSuccess =
+  temporalRenameLifeAreaResponse200 & {
+    headers: Headers;
+  };
+export type temporalRenameLifeAreaResponseError =
+  temporalRenameLifeAreaResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRenameLifeAreaResponse =
+  temporalRenameLifeAreaResponseSuccess | temporalRenameLifeAreaResponseError;
+
+export const getTemporalRenameLifeAreaUrl = (lifeAreaRef: string) => {
+  return `/api/v1/temporal/life-areas/${lifeAreaRef}/name`;
+};
+
+/**
+ * @summary Rename Life Area
+ */
+export const temporalRenameLifeArea = async (
+  lifeAreaRef: string,
+  renameLifeAreaRequest: RenameLifeAreaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRenameLifeAreaResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRenameLifeAreaUrl(lifeAreaRef),
+    {
+      ...options,
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(renameLifeAreaRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRenameLifeAreaResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRenameLifeAreaResponse;
+};
+
+export type temporalSetLifeAreaVisibilityResponse200 = {
+  data: LifeAreaMutationResponse;
+  status: 200;
+};
+
+export type temporalSetLifeAreaVisibilityResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetLifeAreaVisibilityResponseSuccess =
+  temporalSetLifeAreaVisibilityResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetLifeAreaVisibilityResponseError =
+  temporalSetLifeAreaVisibilityResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetLifeAreaVisibilityResponse =
+  | temporalSetLifeAreaVisibilityResponseSuccess
+  | temporalSetLifeAreaVisibilityResponseError;
+
+export const getTemporalSetLifeAreaVisibilityUrl = (lifeAreaRef: string) => {
+  return `/api/v1/temporal/life-areas/${lifeAreaRef}/visibility`;
+};
+
+/**
+ * @summary Set Life Area Visibility
+ */
+export const temporalSetLifeAreaVisibility = async (
+  lifeAreaRef: string,
+  visibilityLifeAreaRequest: VisibilityLifeAreaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetLifeAreaVisibilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetLifeAreaVisibilityUrl(lifeAreaRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(visibilityLifeAreaRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetLifeAreaVisibilityResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetLifeAreaVisibilityResponse;
+};
+
+export type temporalListObjectiveInputDraftsResponse200 = {
+  data: ObjectiveInputDraftView[];
+  status: 200;
+};
+
+export type temporalListObjectiveInputDraftsResponseSuccess =
+  temporalListObjectiveInputDraftsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListObjectiveInputDraftsResponse =
+  temporalListObjectiveInputDraftsResponseSuccess;
+
+export const getTemporalListObjectiveInputDraftsUrl = () => {
+  return `/api/v1/temporal/objective-inputs`;
+};
+
+/**
+ * @summary List Objective Input Drafts
+ */
+export const temporalListObjectiveInputDrafts = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListObjectiveInputDraftsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListObjectiveInputDraftsUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListObjectiveInputDraftsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListObjectiveInputDraftsResponse;
+};
+
+export type temporalConfirmObjectiveInputDraftResponse200 = {
+  data: ObjectiveResultResponse;
+  status: 200;
+};
+
+export type temporalConfirmObjectiveInputDraftResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalConfirmObjectiveInputDraftResponseSuccess =
+  temporalConfirmObjectiveInputDraftResponse200 & {
+    headers: Headers;
+  };
+export type temporalConfirmObjectiveInputDraftResponseError =
+  temporalConfirmObjectiveInputDraftResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalConfirmObjectiveInputDraftResponse =
+  | temporalConfirmObjectiveInputDraftResponseSuccess
+  | temporalConfirmObjectiveInputDraftResponseError;
+
+export const getTemporalConfirmObjectiveInputDraftUrl = (
+  objectiveRef: string,
+) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/confirm-input`;
+};
+
+/**
+ * One SQL transaction: CAS draft→accepted Result; no phantom confirmation.
+ * @summary Confirm Objective Input Draft
+ */
+export const temporalConfirmObjectiveInputDraft = async (
+  objectiveRef: string,
+  objectiveInputConfirm: ObjectiveInputConfirm,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalConfirmObjectiveInputDraftResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalConfirmObjectiveInputDraftUrl(objectiveRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveInputConfirm),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalConfirmObjectiveInputDraftResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalConfirmObjectiveInputDraftResponse;
+};
+
+export type temporalCorrectObjectiveResultResponse200 = {
+  data: ObjectiveResultResponse;
+  status: 200;
+};
+
+export type temporalCorrectObjectiveResultResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCorrectObjectiveResultResponseSuccess =
+  temporalCorrectObjectiveResultResponse200 & {
+    headers: Headers;
+  };
+export type temporalCorrectObjectiveResultResponseError =
+  temporalCorrectObjectiveResultResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCorrectObjectiveResultResponse =
+  | temporalCorrectObjectiveResultResponseSuccess
+  | temporalCorrectObjectiveResultResponseError;
+
+export const getTemporalCorrectObjectiveResultUrl = (objectiveRef: string) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/correction`;
+};
+
+/**
+ * @summary Correct Objective Result
+ */
+export const temporalCorrectObjectiveResult = async (
+  objectiveRef: string,
+  objectiveResultCorrectionCommand: ObjectiveResultCorrectionCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCorrectObjectiveResultResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCorrectObjectiveResultUrl(objectiveRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveResultCorrectionCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCorrectObjectiveResultResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCorrectObjectiveResultResponse;
+};
+
+export type temporalGetObjectiveDefinitionResponse200 = {
+  data: ObjectiveDefinitionStateResponse;
+  status: 200;
+};
+
+export type temporalGetObjectiveDefinitionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetObjectiveDefinitionResponseSuccess =
+  temporalGetObjectiveDefinitionResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetObjectiveDefinitionResponseError =
+  temporalGetObjectiveDefinitionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetObjectiveDefinitionResponse =
+  | temporalGetObjectiveDefinitionResponseSuccess
+  | temporalGetObjectiveDefinitionResponseError;
+
+export const getTemporalGetObjectiveDefinitionUrl = (objectiveRef: string) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/definition`;
+};
+
+/**
+ * @summary Get Objective Definition
+ */
+export const temporalGetObjectiveDefinition = async (
+  objectiveRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetObjectiveDefinitionResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetObjectiveDefinitionUrl(objectiveRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetObjectiveDefinitionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetObjectiveDefinitionResponse;
+};
+
+export type temporalReviseObjectiveDefinitionResponse200 = {
+  data: ObjectiveDefinitionReviseResponse;
+  status: 200;
+};
+
+export type temporalReviseObjectiveDefinitionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReviseObjectiveDefinitionResponseSuccess =
+  temporalReviseObjectiveDefinitionResponse200 & {
+    headers: Headers;
+  };
+export type temporalReviseObjectiveDefinitionResponseError =
+  temporalReviseObjectiveDefinitionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReviseObjectiveDefinitionResponse =
+  | temporalReviseObjectiveDefinitionResponseSuccess
+  | temporalReviseObjectiveDefinitionResponseError;
+
+export const getTemporalReviseObjectiveDefinitionUrl = (
+  objectiveRef: string,
+) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/definition`;
+};
+
+/**
+ * @summary Revise Objective Definition
+ */
+export const temporalReviseObjectiveDefinition = async (
+  objectiveRef: string,
+  objectiveDefinitionReviseCommand: ObjectiveDefinitionReviseCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReviseObjectiveDefinitionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReviseObjectiveDefinitionUrl(objectiveRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveDefinitionReviseCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReviseObjectiveDefinitionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReviseObjectiveDefinitionResponse;
+};
+
+export type temporalDeleteRecordedObjectiveResultResponse200 = {
+  data: ObjectiveRecordedResultDeletionResponse;
+  status: 200;
+};
+
+export type temporalDeleteRecordedObjectiveResultResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalDeleteRecordedObjectiveResultResponseSuccess =
+  temporalDeleteRecordedObjectiveResultResponse200 & {
+    headers: Headers;
+  };
+export type temporalDeleteRecordedObjectiveResultResponseError =
+  temporalDeleteRecordedObjectiveResultResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalDeleteRecordedObjectiveResultResponse =
+  | temporalDeleteRecordedObjectiveResultResponseSuccess
+  | temporalDeleteRecordedObjectiveResultResponseError;
+
+export const getTemporalDeleteRecordedObjectiveResultUrl = (
+  objectiveRef: string,
+) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/delete-recording`;
+};
+
+/**
+ * Physically remove this Objective's accepted Observation/Evaluation graph.
+ *
+ * Explicit destructive action, independent of editor Save. The Objective
+ * and its definition survive. CAS rejects any concurrent correction.
+ * @summary Delete Recorded Objective Result
+ */
+export const temporalDeleteRecordedObjectiveResult = async (
+  objectiveRef: string,
+  objectiveRecordedResultDeletionCommand: ObjectiveRecordedResultDeletionCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDeleteRecordedObjectiveResultResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDeleteRecordedObjectiveResultUrl(objectiveRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveRecordedResultDeletionCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDeleteRecordedObjectiveResultResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDeleteRecordedObjectiveResultResponse;
+};
+
+export type temporalSaveObjectiveInputDraftResponse200 = {
+  data: ObjectiveInputDraftView;
+  status: 200;
+};
+
+export type temporalSaveObjectiveInputDraftResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSaveObjectiveInputDraftResponseSuccess =
+  temporalSaveObjectiveInputDraftResponse200 & {
+    headers: Headers;
+  };
+export type temporalSaveObjectiveInputDraftResponseError =
+  temporalSaveObjectiveInputDraftResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSaveObjectiveInputDraftResponse =
+  | temporalSaveObjectiveInputDraftResponseSuccess
+  | temporalSaveObjectiveInputDraftResponseError;
+
+export const getTemporalSaveObjectiveInputDraftUrl = (objectiveRef: string) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/input-draft`;
+};
+
+/**
+ * @summary Save Objective Input Draft
+ */
+export const temporalSaveObjectiveInputDraft = async (
+  objectiveRef: string,
+  objectiveInputDraftSave: ObjectiveInputDraftSave,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSaveObjectiveInputDraftResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSaveObjectiveInputDraftUrl(objectiveRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveInputDraftSave),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSaveObjectiveInputDraftResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSaveObjectiveInputDraftResponse;
+};
+
+export type temporalRecordObjectiveResultResponse200 = {
+  data: ObjectiveResultResponse;
+  status: 200;
+};
+
+export type temporalRecordObjectiveResultResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRecordObjectiveResultResponseSuccess =
+  temporalRecordObjectiveResultResponse200 & {
+    headers: Headers;
+  };
+export type temporalRecordObjectiveResultResponseError =
+  temporalRecordObjectiveResultResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRecordObjectiveResultResponse =
+  | temporalRecordObjectiveResultResponseSuccess
+  | temporalRecordObjectiveResultResponseError;
+
+export const getTemporalRecordObjectiveResultUrl = (objectiveRef: string) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/result`;
+};
+
+/**
+ * @summary Record Objective Result
+ */
+export const temporalRecordObjectiveResult = async (
+  objectiveRef: string,
+  objectiveResultCommand: ObjectiveResultCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordObjectiveResultResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordObjectiveResultUrl(objectiveRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(objectiveResultCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordObjectiveResultResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordObjectiveResultResponse;
+};
+
+export type temporalGetObjectiveSeriesStateResponse200 = {
+  data: ObjectiveSeriesStateResponse | null;
+  status: 200;
+};
+
+export type temporalGetObjectiveSeriesStateResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetObjectiveSeriesStateResponseSuccess =
+  temporalGetObjectiveSeriesStateResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetObjectiveSeriesStateResponseError =
+  temporalGetObjectiveSeriesStateResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetObjectiveSeriesStateResponse =
+  | temporalGetObjectiveSeriesStateResponseSuccess
+  | temporalGetObjectiveSeriesStateResponseError;
+
+export const getTemporalGetObjectiveSeriesStateUrl = (objectiveRef: string) => {
+  return `/api/v1/temporal/objectives/${objectiveRef}/series-state`;
+};
+
+/**
+ * Only template-generated Objectives have a canonical following scope.
+ * @summary Get Objective Series State
+ */
+export const temporalGetObjectiveSeriesState = async (
+  objectiveRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetObjectiveSeriesStateResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetObjectiveSeriesStateUrl(objectiveRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetObjectiveSeriesStateResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetObjectiveSeriesStateResponse;
+};
+
+export type temporalCheckpointOccurrenceWindowResponse200 = {
+  data: OccurrenceWindowCheckpointResponse;
+  status: 200;
+};
+
+export type temporalCheckpointOccurrenceWindowResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCheckpointOccurrenceWindowResponseSuccess =
+  temporalCheckpointOccurrenceWindowResponse200 & {
+    headers: Headers;
+  };
+export type temporalCheckpointOccurrenceWindowResponseError =
+  temporalCheckpointOccurrenceWindowResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCheckpointOccurrenceWindowResponse =
+  | temporalCheckpointOccurrenceWindowResponseSuccess
+  | temporalCheckpointOccurrenceWindowResponseError;
+
+export const getTemporalCheckpointOccurrenceWindowUrl = () => {
+  return `/api/v1/temporal/occurrences/checkpoint`;
+};
+
+/**
+ * Checkpoint sources and apply recurring Activity Schedule/Reminder policy.
+ * @summary Checkpoint Occurrence Window
+ */
+export const temporalCheckpointOccurrenceWindow = async (
+  occurrenceWindowCheckpointRequest: OccurrenceWindowCheckpointRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCheckpointOccurrenceWindowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCheckpointOccurrenceWindowUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(occurrenceWindowCheckpointRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCheckpointOccurrenceWindowResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCheckpointOccurrenceWindowResponse;
+};
+
+export type temporalGetOccurrenceResponse200 = {
+  data: OccurrenceResponse;
+  status: 200;
+};
+
+export type temporalGetOccurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetOccurrenceResponseSuccess =
+  temporalGetOccurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetOccurrenceResponseError =
+  temporalGetOccurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetOccurrenceResponse =
+  temporalGetOccurrenceResponseSuccess | temporalGetOccurrenceResponseError;
+
+export const getTemporalGetOccurrenceUrl = (occurrenceRef: string) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}`;
+};
+
+/**
+ * @summary Get Occurrence
+ */
+export const temporalGetOccurrence = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetOccurrenceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetOccurrenceUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetOccurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetOccurrenceResponse;
+};
+
+export type temporalGetOccurrenceActualResponse200 = {
+  data: ActualRealizationResponse;
+  status: 200;
+};
+
+export type temporalGetOccurrenceActualResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetOccurrenceActualResponseSuccess =
+  temporalGetOccurrenceActualResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetOccurrenceActualResponseError =
+  temporalGetOccurrenceActualResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetOccurrenceActualResponse =
+  | temporalGetOccurrenceActualResponseSuccess
+  | temporalGetOccurrenceActualResponseError;
+
+export const getTemporalGetOccurrenceActualUrl = (occurrenceRef: string) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/actual`;
+};
+
+/**
+ * @summary Get Occurrence Actual
+ */
+export const temporalGetOccurrenceActual = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetOccurrenceActualResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetOccurrenceActualUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetOccurrenceActualResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetOccurrenceActualResponse;
+};
+
+export type temporalRecordOccurrenceActualResponse200 = {
+  data: ActualRealizationResponse;
+  status: 200;
+};
+
+export type temporalRecordOccurrenceActualResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRecordOccurrenceActualResponseSuccess =
+  temporalRecordOccurrenceActualResponse200 & {
+    headers: Headers;
+  };
+export type temporalRecordOccurrenceActualResponseError =
+  temporalRecordOccurrenceActualResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRecordOccurrenceActualResponse =
+  | temporalRecordOccurrenceActualResponseSuccess
+  | temporalRecordOccurrenceActualResponseError;
+
+export const getTemporalRecordOccurrenceActualUrl = (occurrenceRef: string) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/actual`;
+};
+
+/**
+ * @summary Record Occurrence Actual
+ */
+export const temporalRecordOccurrenceActual = async (
+  occurrenceRef: string,
+  actualRealizationCommand: ActualRealizationCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordOccurrenceActualResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordOccurrenceActualUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(actualRealizationCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordOccurrenceActualResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordOccurrenceActualResponse;
+};
+
+export type temporalGetOccurrenceEditInventoryResponse200 = {
+  data: OccurrenceEditInventoryResponse;
+  status: 200;
+};
+
+export type temporalGetOccurrenceEditInventoryResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetOccurrenceEditInventoryResponseSuccess =
+  temporalGetOccurrenceEditInventoryResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetOccurrenceEditInventoryResponseError =
+  temporalGetOccurrenceEditInventoryResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetOccurrenceEditInventoryResponse =
+  | temporalGetOccurrenceEditInventoryResponseSuccess
+  | temporalGetOccurrenceEditInventoryResponseError;
+
+export const getTemporalGetOccurrenceEditInventoryUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/edit-inventory`;
+};
+
+/**
+ * Do not infer that as-yet-unmaterialized future occurrences are covered.
+ * @summary Get Occurrence Edit Inventory
+ */
+export const temporalGetOccurrenceEditInventory = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetOccurrenceEditInventoryResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetOccurrenceEditInventoryUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetOccurrenceEditInventoryResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetOccurrenceEditInventoryResponse;
+};
+
+export type temporalGetRecurringEventOccurrenceDetailResponse200 = {
+  data: EventResponse;
+  status: 200;
+};
+
+export type temporalGetRecurringEventOccurrenceDetailResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetRecurringEventOccurrenceDetailResponseSuccess =
+  temporalGetRecurringEventOccurrenceDetailResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetRecurringEventOccurrenceDetailResponseError =
+  temporalGetRecurringEventOccurrenceDetailResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetRecurringEventOccurrenceDetailResponse =
+  | temporalGetRecurringEventOccurrenceDetailResponseSuccess
+  | temporalGetRecurringEventOccurrenceDetailResponseError;
+
+export const getTemporalGetRecurringEventOccurrenceDetailUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/event-detail`;
+};
+
+/**
+ * Project the Event source structure governed by this instance's state.
+ * @summary Get Recurring Event Occurrence Detail
+ */
+export const temporalGetRecurringEventOccurrenceDetail = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetRecurringEventOccurrenceDetailResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetRecurringEventOccurrenceDetailUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetRecurringEventOccurrenceDetailResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetRecurringEventOccurrenceDetailResponse;
+};
+
+export type temporalAcceptEventOccurrenceLocalEditResponse200 = {
+  data: ScopedProfileEditResponse;
+  status: 200;
+};
+
+export type temporalAcceptEventOccurrenceLocalEditResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAcceptEventOccurrenceLocalEditResponseSuccess =
+  temporalAcceptEventOccurrenceLocalEditResponse200 & {
+    headers: Headers;
+  };
+export type temporalAcceptEventOccurrenceLocalEditResponseError =
+  temporalAcceptEventOccurrenceLocalEditResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAcceptEventOccurrenceLocalEditResponse =
+  | temporalAcceptEventOccurrenceLocalEditResponseSuccess
+  | temporalAcceptEventOccurrenceLocalEditResponseError;
+
+export const getTemporalAcceptEventOccurrenceLocalEditUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/event-local-edit`;
+};
+
+/**
+ * One owner-checked revision of selected Event metadata and local policy.
+ * @summary Accept Event Occurrence Local Edit
+ */
+export const temporalAcceptEventOccurrenceLocalEdit = async (
+  occurrenceRef: string,
+  eventOccurrenceLocalEditCommand: EventOccurrenceLocalEditCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAcceptEventOccurrenceLocalEditResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAcceptEventOccurrenceLocalEditUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(eventOccurrenceLocalEditCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAcceptEventOccurrenceLocalEditResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAcceptEventOccurrenceLocalEditResponse;
+};
+
+export type temporalGetRecurringEventOccurrenceExpectedParticipationResponse200 =
+  {
+    data: OccurrenceExpectedParticipationResponse[];
+    status: 200;
+  };
+
+export type temporalGetRecurringEventOccurrenceExpectedParticipationResponse422 =
+  {
+    data: HTTPValidationError;
+    status: 422;
+  };
+
+export type temporalGetRecurringEventOccurrenceExpectedParticipationResponseSuccess =
+  temporalGetRecurringEventOccurrenceExpectedParticipationResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetRecurringEventOccurrenceExpectedParticipationResponseError =
+  temporalGetRecurringEventOccurrenceExpectedParticipationResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetRecurringEventOccurrenceExpectedParticipationResponse =
+  | temporalGetRecurringEventOccurrenceExpectedParticipationResponseSuccess
+  | temporalGetRecurringEventOccurrenceExpectedParticipationResponseError;
+
+export const getTemporalGetRecurringEventOccurrenceExpectedParticipationUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/expected-participation`;
+};
+
+/**
+ * Read the Event policy governing this Occurrence, including protected history.
+ * @summary Get Recurring Event Occurrence Expected Participation
+ */
+export const temporalGetRecurringEventOccurrenceExpectedParticipation = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetRecurringEventOccurrenceExpectedParticipationResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetRecurringEventOccurrenceExpectedParticipationUrl(
+      occurrenceRef,
+    ),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetRecurringEventOccurrenceExpectedParticipationResponse['data'] =
+    body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetRecurringEventOccurrenceExpectedParticipationResponse;
+};
+
+export type temporalAcceptOccurrenceProfileEditResponse200 = {
+  data: ScopedProfileEditResponse;
+  status: 200;
+};
+
+export type temporalAcceptOccurrenceProfileEditResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAcceptOccurrenceProfileEditResponseSuccess =
+  temporalAcceptOccurrenceProfileEditResponse200 & {
+    headers: Headers;
+  };
+export type temporalAcceptOccurrenceProfileEditResponseError =
+  temporalAcceptOccurrenceProfileEditResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAcceptOccurrenceProfileEditResponse =
+  | temporalAcceptOccurrenceProfileEditResponseSuccess
+  | temporalAcceptOccurrenceProfileEditResponseError;
+
+export const getTemporalAcceptOccurrenceProfileEditUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/profile-edit`;
+};
+
+/**
+ * One atomic source-lock/CAS operation, never a client supplied target list.
+ * @summary Accept Occurrence Profile Edit
+ */
+export const temporalAcceptOccurrenceProfileEdit = async (
+  occurrenceRef: string,
+  scopedProfileEditCommand: ScopedProfileEditCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAcceptOccurrenceProfileEditResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAcceptOccurrenceProfileEditUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(scopedProfileEditCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAcceptOccurrenceProfileEditResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAcceptOccurrenceProfileEditResponse;
+};
+
+export type temporalGetOccurrenceProfileEditPreviewResponse200 = {
+  data: ScopedProfileEditPreviewResponse;
+  status: 200;
+};
+
+export type temporalGetOccurrenceProfileEditPreviewResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetOccurrenceProfileEditPreviewResponseSuccess =
+  temporalGetOccurrenceProfileEditPreviewResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetOccurrenceProfileEditPreviewResponseError =
+  temporalGetOccurrenceProfileEditPreviewResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetOccurrenceProfileEditPreviewResponse =
+  | temporalGetOccurrenceProfileEditPreviewResponseSuccess
+  | temporalGetOccurrenceProfileEditPreviewResponseError;
+
+export const getTemporalGetOccurrenceProfileEditPreviewUrl = (
+  occurrenceRef: string,
+  params: TemporalGetOccurrenceProfileEditPreviewParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/occurrences/${occurrenceRef}/profile-edit-preview?${stringifiedParams}`
+    : `/api/v1/temporal/occurrences/${occurrenceRef}/profile-edit-preview`;
+};
+
+/**
+ * @summary Get Occurrence Profile Edit Preview
+ */
+export const temporalGetOccurrenceProfileEditPreview = async (
+  occurrenceRef: string,
+  params: TemporalGetOccurrenceProfileEditPreviewParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetOccurrenceProfileEditPreviewResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetOccurrenceProfileEditPreviewUrl(occurrenceRef, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetOccurrenceProfileEditPreviewResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetOccurrenceProfileEditPreviewResponse;
+};
+
+export type temporalGetOccurrenceProfileEditStateResponse200 = {
+  data: ScopedProfileEditStateResponse;
+  status: 200;
+};
+
+export type temporalGetOccurrenceProfileEditStateResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetOccurrenceProfileEditStateResponseSuccess =
+  temporalGetOccurrenceProfileEditStateResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetOccurrenceProfileEditStateResponseError =
+  temporalGetOccurrenceProfileEditStateResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetOccurrenceProfileEditStateResponse =
+  | temporalGetOccurrenceProfileEditStateResponseSuccess
+  | temporalGetOccurrenceProfileEditStateResponseError;
+
+export const getTemporalGetOccurrenceProfileEditStateUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/profile-edit-state`;
+};
+
+/**
+ * @summary Get Occurrence Profile Edit State
+ */
+export const temporalGetOccurrenceProfileEditState = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetOccurrenceProfileEditStateResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetOccurrenceProfileEditStateUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetOccurrenceProfileEditStateResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetOccurrenceProfileEditStateResponse;
+};
+
+export type temporalEstablishOccurrenceScheduleResponse201 = {
+  data: OccurrenceScheduleResponse;
+  status: 201;
+};
+
+export type temporalEstablishOccurrenceScheduleResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalEstablishOccurrenceScheduleResponseSuccess =
+  temporalEstablishOccurrenceScheduleResponse201 & {
+    headers: Headers;
+  };
+export type temporalEstablishOccurrenceScheduleResponseError =
+  temporalEstablishOccurrenceScheduleResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalEstablishOccurrenceScheduleResponse =
+  | temporalEstablishOccurrenceScheduleResponseSuccess
+  | temporalEstablishOccurrenceScheduleResponseError;
+
+export const getTemporalEstablishOccurrenceScheduleUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/schedule`;
+};
+
+/**
+ * Attach one accepted shared Schedule placement to a canonical Occurrence.
+ * @summary Establish Occurrence Schedule
+ */
+export const temporalEstablishOccurrenceSchedule = async (
+  occurrenceRef: string,
+  establishOccurrenceScheduleRequest: EstablishOccurrenceScheduleRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalEstablishOccurrenceScheduleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalEstablishOccurrenceScheduleUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(establishOccurrenceScheduleRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalEstablishOccurrenceScheduleResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalEstablishOccurrenceScheduleResponse;
+};
+
+export type temporalAcceptRecurringSeriesEditResponse200 = {
+  data: RecurringSeriesEditResponse;
+  status: 200;
+};
+
+export type temporalAcceptRecurringSeriesEditResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAcceptRecurringSeriesEditResponseSuccess =
+  temporalAcceptRecurringSeriesEditResponse200 & {
+    headers: Headers;
+  };
+export type temporalAcceptRecurringSeriesEditResponseError =
+  temporalAcceptRecurringSeriesEditResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAcceptRecurringSeriesEditResponse =
+  | temporalAcceptRecurringSeriesEditResponseSuccess
+  | temporalAcceptRecurringSeriesEditResponseError;
+
+export const getTemporalAcceptRecurringSeriesEditUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/series-edit`;
+};
+
+/**
+ * @summary Accept Recurring Series Edit
+ */
+export const temporalAcceptRecurringSeriesEdit = async (
+  occurrenceRef: string,
+  recurringSeriesEditCommand: RecurringSeriesEditCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAcceptRecurringSeriesEditResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAcceptRecurringSeriesEditUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(recurringSeriesEditCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAcceptRecurringSeriesEditResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAcceptRecurringSeriesEditResponse;
+};
+
+export type temporalPreviewRecurringSeriesEditResponse200 = {
+  data: RecurringSeriesEditPreviewResponse;
+  status: 200;
+};
+
+export type temporalPreviewRecurringSeriesEditResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalPreviewRecurringSeriesEditResponseSuccess =
+  temporalPreviewRecurringSeriesEditResponse200 & {
+    headers: Headers;
+  };
+export type temporalPreviewRecurringSeriesEditResponseError =
+  temporalPreviewRecurringSeriesEditResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalPreviewRecurringSeriesEditResponse =
+  | temporalPreviewRecurringSeriesEditResponseSuccess
+  | temporalPreviewRecurringSeriesEditResponseError;
+
+export const getTemporalPreviewRecurringSeriesEditUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/series-edit-preview`;
+};
+
+/**
+ * @summary Preview Recurring Series Edit
+ */
+export const temporalPreviewRecurringSeriesEdit = async (
+  occurrenceRef: string,
+  recurringSeriesEditCommand: RecurringSeriesEditCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalPreviewRecurringSeriesEditResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalPreviewRecurringSeriesEditUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(recurringSeriesEditCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalPreviewRecurringSeriesEditResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalPreviewRecurringSeriesEditResponse;
+};
+
+export type temporalGetRecurringSeriesEditSourceResponse200 = {
+  data: RecurringSeriesSourceResponse;
+  status: 200;
+};
+
+export type temporalGetRecurringSeriesEditSourceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetRecurringSeriesEditSourceResponseSuccess =
+  temporalGetRecurringSeriesEditSourceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetRecurringSeriesEditSourceResponseError =
+  temporalGetRecurringSeriesEditSourceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetRecurringSeriesEditSourceResponse =
+  | temporalGetRecurringSeriesEditSourceResponseSuccess
+  | temporalGetRecurringSeriesEditSourceResponseError;
+
+export const getTemporalGetRecurringSeriesEditSourceUrl = (
+  occurrenceRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/series-edit-source`;
+};
+
+/**
+ * @summary Get Recurring Series Edit Source
+ */
+export const temporalGetRecurringSeriesEditSource = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetRecurringSeriesEditSourceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetRecurringSeriesEditSourceUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetRecurringSeriesEditSourceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetRecurringSeriesEditSourceResponse;
+};
+
+export type temporalListOccurrenceSessionsResponse200 = {
+  data: SessionResponse[];
+  status: 200;
+};
+
+export type temporalListOccurrenceSessionsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListOccurrenceSessionsResponseSuccess =
+  temporalListOccurrenceSessionsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListOccurrenceSessionsResponseError =
+  temporalListOccurrenceSessionsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListOccurrenceSessionsResponse =
+  | temporalListOccurrenceSessionsResponseSuccess
+  | temporalListOccurrenceSessionsResponseError;
+
+export const getTemporalListOccurrenceSessionsUrl = (occurrenceRef: string) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/sessions`;
+};
+
+/**
+ * @summary List Occurrence Sessions
+ */
+export const temporalListOccurrenceSessions = async (
+  occurrenceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListOccurrenceSessionsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListOccurrenceSessionsUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListOccurrenceSessionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListOccurrenceSessionsResponse;
+};
+
+export type temporalStartOccurrenceSessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalStartOccurrenceSessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalStartOccurrenceSessionResponseSuccess =
+  temporalStartOccurrenceSessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalStartOccurrenceSessionResponseError =
+  temporalStartOccurrenceSessionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalStartOccurrenceSessionResponse =
+  | temporalStartOccurrenceSessionResponseSuccess
+  | temporalStartOccurrenceSessionResponseError;
+
+export const getTemporalStartOccurrenceSessionUrl = (occurrenceRef: string) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/sessions`;
+};
+
+/**
+ * @summary Start Occurrence Session
+ */
+export const temporalStartOccurrenceSession = async (
+  occurrenceRef: string,
+  sessionCommand: SessionCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalStartOccurrenceSessionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalStartOccurrenceSessionUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(sessionCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalStartOccurrenceSessionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalStartOccurrenceSessionResponse;
+};
+
+export type temporalSkipOccurrenceResponse200 = {
+  data: OccurrenceMutationResponse;
+  status: 200;
+};
+
+export type temporalSkipOccurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSkipOccurrenceResponseSuccess =
+  temporalSkipOccurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalSkipOccurrenceResponseError =
+  temporalSkipOccurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSkipOccurrenceResponse =
+  temporalSkipOccurrenceResponseSuccess | temporalSkipOccurrenceResponseError;
+
+export const getTemporalSkipOccurrenceUrl = (occurrenceRef: string) => {
+  return `/api/v1/temporal/occurrences/${occurrenceRef}/skip`;
+};
+
+/**
+ * @summary Skip Occurrence
+ */
+export const temporalSkipOccurrence = async (
+  occurrenceRef: string,
+  skipOccurrenceRequest: SkipOccurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSkipOccurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSkipOccurrenceUrl(occurrenceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(skipOccurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSkipOccurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSkipOccurrenceResponse;
+};
+
+export type temporalListOccurrenceObjectivesResponse200 = {
+  data: ObjectiveResponse[];
+  status: 200;
+};
+
+export type temporalListOccurrenceObjectivesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListOccurrenceObjectivesResponseSuccess =
+  temporalListOccurrenceObjectivesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListOccurrenceObjectivesResponseError =
+  temporalListOccurrenceObjectivesResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListOccurrenceObjectivesResponse =
+  | temporalListOccurrenceObjectivesResponseSuccess
+  | temporalListOccurrenceObjectivesResponseError;
+
+export const getTemporalListOccurrenceObjectivesUrl = (subjectRef: string) => {
+  return `/api/v1/temporal/occurrences/${subjectRef}/objectives`;
+};
+
+/**
+ * @summary List Occurrence Objectives
+ */
+export const temporalListOccurrenceObjectives = async (
+  subjectRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListOccurrenceObjectivesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListOccurrenceObjectivesUrl(subjectRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListOccurrenceObjectivesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListOccurrenceObjectivesResponse;
+};
+
+export type temporalGetOccurrenceRealityPolicyResponse200 = {
+  data: RealityPolicyResponse;
+  status: 200;
+};
+
+export type temporalGetOccurrenceRealityPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetOccurrenceRealityPolicyResponseSuccess =
+  temporalGetOccurrenceRealityPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetOccurrenceRealityPolicyResponseError =
+  temporalGetOccurrenceRealityPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetOccurrenceRealityPolicyResponse =
+  | temporalGetOccurrenceRealityPolicyResponseSuccess
+  | temporalGetOccurrenceRealityPolicyResponseError;
+
+export const getTemporalGetOccurrenceRealityPolicyUrl = (
+  subjectRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${subjectRef}/reality-policy`;
+};
+
+/**
+ * @summary Get Occurrence Reality Policy
+ */
+export const temporalGetOccurrenceRealityPolicy = async (
+  subjectRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetOccurrenceRealityPolicyResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetOccurrenceRealityPolicyUrl(subjectRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetOccurrenceRealityPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetOccurrenceRealityPolicyResponse;
+};
+
+export type temporalSetOccurrenceRealityPolicyResponse200 = {
+  data: RealityPolicyResponse;
+  status: 200;
+};
+
+export type temporalSetOccurrenceRealityPolicyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetOccurrenceRealityPolicyResponseSuccess =
+  temporalSetOccurrenceRealityPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetOccurrenceRealityPolicyResponseError =
+  temporalSetOccurrenceRealityPolicyResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetOccurrenceRealityPolicyResponse =
+  | temporalSetOccurrenceRealityPolicyResponseSuccess
+  | temporalSetOccurrenceRealityPolicyResponseError;
+
+export const getTemporalSetOccurrenceRealityPolicyUrl = (
+  subjectRef: string,
+) => {
+  return `/api/v1/temporal/occurrences/${subjectRef}/reality-policy`;
+};
+
+/**
+ * @summary Set Occurrence Reality Policy
+ */
+export const temporalSetOccurrenceRealityPolicy = async (
+  subjectRef: string,
+  realityPolicyCommand: RealityPolicyCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetOccurrenceRealityPolicyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetOccurrenceRealityPolicyUrl(subjectRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(realityPolicyCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetOccurrenceRealityPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetOccurrenceRealityPolicyResponse;
+};
+
+export type temporalListOpenRecurrenceAllowancesResponse200 = {
+  data: RenewalNoticeResponse[];
+  status: 200;
+};
+
+export type temporalListOpenRecurrenceAllowancesResponseSuccess =
+  temporalListOpenRecurrenceAllowancesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListOpenRecurrenceAllowancesResponse =
+  temporalListOpenRecurrenceAllowancesResponseSuccess;
+
+export const getTemporalListOpenRecurrenceAllowancesUrl = () => {
+  return `/api/v1/temporal/open-recurrence-allowances`;
+};
+
+/**
+ * @summary List Renewal Notices
+ */
+export const temporalListOpenRecurrenceAllowances = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListOpenRecurrenceAllowancesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListOpenRecurrenceAllowancesUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListOpenRecurrenceAllowancesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListOpenRecurrenceAllowancesResponse;
+};
+
+export type temporalDecideOpenRecurrenceAllowanceResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type temporalDecideOpenRecurrenceAllowanceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalDecideOpenRecurrenceAllowanceResponseSuccess =
+  temporalDecideOpenRecurrenceAllowanceResponse204 & {
+    headers: Headers;
+  };
+export type temporalDecideOpenRecurrenceAllowanceResponseError =
+  temporalDecideOpenRecurrenceAllowanceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalDecideOpenRecurrenceAllowanceResponse =
+  | temporalDecideOpenRecurrenceAllowanceResponseSuccess
+  | temporalDecideOpenRecurrenceAllowanceResponseError;
+
+export const getTemporalDecideOpenRecurrenceAllowanceUrl = (
+  owner: 'routine' | 'event',
+  sourceRef: string,
+) => {
+  return `/api/v1/temporal/open-recurrence-allowances/${owner}/${sourceRef}/decision`;
+};
+
+/**
+ * @summary Decide Renewal
+ */
+export const temporalDecideOpenRecurrenceAllowance = async (
+  owner: 'routine' | 'event',
+  sourceRef: string,
+  renewalDecisionRequest: RenewalDecisionRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDecideOpenRecurrenceAllowanceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDecideOpenRecurrenceAllowanceUrl(owner, sourceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(renewalDecisionRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDecideOpenRecurrenceAllowanceResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDecideOpenRecurrenceAllowanceResponse;
+};
+
+export type temporalListOutcomeConfirmationsResponse200 = {
+  data: ConfirmationResponse[];
+  status: 200;
+};
+
+export type temporalListOutcomeConfirmationsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListOutcomeConfirmationsResponseSuccess =
+  temporalListOutcomeConfirmationsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListOutcomeConfirmationsResponseError =
+  temporalListOutcomeConfirmationsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListOutcomeConfirmationsResponse =
+  | temporalListOutcomeConfirmationsResponseSuccess
+  | temporalListOutcomeConfirmationsResponseError;
+
+export const getTemporalListOutcomeConfirmationsUrl = (outcomeRef: string) => {
+  return `/api/v1/temporal/outcomes/${outcomeRef}/confirmations`;
+};
+
+/**
+ * @summary List Outcome Confirmations
+ */
+export const temporalListOutcomeConfirmations = async (
+  outcomeRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListOutcomeConfirmationsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListOutcomeConfirmationsUrl(outcomeRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListOutcomeConfirmationsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListOutcomeConfirmationsResponse;
+};
+
+export type temporalRecordOutcomeConfirmationResponse200 = {
+  data: ConfirmationResponse;
+  status: 200;
+};
+
+export type temporalRecordOutcomeConfirmationResponse201 = {
+  data: ConfirmationResponse;
+  status: 201;
+};
+
+export type temporalRecordOutcomeConfirmationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalRecordOutcomeConfirmationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalRecordOutcomeConfirmationResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalRecordOutcomeConfirmationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalRecordOutcomeConfirmationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalRecordOutcomeConfirmationResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalRecordOutcomeConfirmationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalRecordOutcomeConfirmationResponseSuccess = (
+  | temporalRecordOutcomeConfirmationResponse200
+  | temporalRecordOutcomeConfirmationResponse201
+) & {
+  headers: Headers;
+};
+export type temporalRecordOutcomeConfirmationResponseError = (
+  | temporalRecordOutcomeConfirmationResponse400
+  | temporalRecordOutcomeConfirmationResponse401
+  | temporalRecordOutcomeConfirmationResponse403
+  | temporalRecordOutcomeConfirmationResponse404
+  | temporalRecordOutcomeConfirmationResponse409
+  | temporalRecordOutcomeConfirmationResponse422
+  | temporalRecordOutcomeConfirmationResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalRecordOutcomeConfirmationResponse =
+  | temporalRecordOutcomeConfirmationResponseSuccess
+  | temporalRecordOutcomeConfirmationResponseError;
+
+export const getTemporalRecordOutcomeConfirmationUrl = (outcomeRef: string) => {
+  return `/api/v1/temporal/outcomes/${outcomeRef}/confirmations`;
+};
+
+/**
+ * @summary Record Outcome Confirmation
+ */
+export const temporalRecordOutcomeConfirmation = async (
+  outcomeRef: string,
+  confirmationCommand: ConfirmationCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordOutcomeConfirmationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordOutcomeConfirmationUrl(outcomeRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(confirmationCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordOutcomeConfirmationResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordOutcomeConfirmationResponse;
+};
+
+export type temporalListOutcomeHistoryResponse200 = {
+  data: OutcomeHistoryResponse[];
+  status: 200;
+};
+
+export type temporalListOutcomeHistoryResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListOutcomeHistoryResponseSuccess =
+  temporalListOutcomeHistoryResponse200 & {
+    headers: Headers;
+  };
+export type temporalListOutcomeHistoryResponseError =
+  temporalListOutcomeHistoryResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListOutcomeHistoryResponse =
+  | temporalListOutcomeHistoryResponseSuccess
+  | temporalListOutcomeHistoryResponseError;
+
+export const getTemporalListOutcomeHistoryUrl = (outcomeRef: string) => {
+  return `/api/v1/temporal/outcomes/${outcomeRef}/history`;
+};
+
+/**
+ * @summary List Outcome History
+ */
+export const temporalListOutcomeHistory = async (
+  outcomeRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListOutcomeHistoryResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListOutcomeHistoryUrl(outcomeRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListOutcomeHistoryResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListOutcomeHistoryResponse;
+};
+
+export type temporalListOutcomeReconciliationsResponse200 = {
+  data: ReconciliationResponse[];
+  status: 200;
+};
+
+export type temporalListOutcomeReconciliationsResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalListOutcomeReconciliationsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListOutcomeReconciliationsResponseSuccess =
+  temporalListOutcomeReconciliationsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListOutcomeReconciliationsResponseError = (
+  | temporalListOutcomeReconciliationsResponse404
+  | temporalListOutcomeReconciliationsResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalListOutcomeReconciliationsResponse =
+  | temporalListOutcomeReconciliationsResponseSuccess
+  | temporalListOutcomeReconciliationsResponseError;
+
+export const getTemporalListOutcomeReconciliationsUrl = (
+  outcomeRef: string,
+) => {
+  return `/api/v1/temporal/outcomes/${outcomeRef}/reconciliations`;
+};
+
+/**
+ * @summary List Outcome Reconciliations
+ */
+export const temporalListOutcomeReconciliations = async (
+  outcomeRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListOutcomeReconciliationsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListOutcomeReconciliationsUrl(outcomeRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListOutcomeReconciliationsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListOutcomeReconciliationsResponse;
+};
+
+export type temporalRecordOutcomeReconciliationResponse200 = {
+  data: ReconciliationResponse;
+  status: 200;
+};
+
+export type temporalRecordOutcomeReconciliationResponse201 = {
+  data: ReconciliationResponse;
+  status: 201;
+};
+
+export type temporalRecordOutcomeReconciliationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalRecordOutcomeReconciliationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalRecordOutcomeReconciliationResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalRecordOutcomeReconciliationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalRecordOutcomeReconciliationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalRecordOutcomeReconciliationResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalRecordOutcomeReconciliationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalRecordOutcomeReconciliationResponseSuccess = (
+  | temporalRecordOutcomeReconciliationResponse200
+  | temporalRecordOutcomeReconciliationResponse201
+) & {
+  headers: Headers;
+};
+export type temporalRecordOutcomeReconciliationResponseError = (
+  | temporalRecordOutcomeReconciliationResponse400
+  | temporalRecordOutcomeReconciliationResponse401
+  | temporalRecordOutcomeReconciliationResponse403
+  | temporalRecordOutcomeReconciliationResponse404
+  | temporalRecordOutcomeReconciliationResponse409
+  | temporalRecordOutcomeReconciliationResponse422
+  | temporalRecordOutcomeReconciliationResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalRecordOutcomeReconciliationResponse =
+  | temporalRecordOutcomeReconciliationResponseSuccess
+  | temporalRecordOutcomeReconciliationResponseError;
+
+export const getTemporalRecordOutcomeReconciliationUrl = (
+  outcomeRef: string,
+) => {
+  return `/api/v1/temporal/outcomes/${outcomeRef}/reconciliations`;
+};
+
+/**
+ * @summary Record Outcome Reconciliation
+ */
+export const temporalRecordOutcomeReconciliation = async (
+  outcomeRef: string,
+  reconciliationCommand: ReconciliationCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRecordOutcomeReconciliationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRecordOutcomeReconciliationUrl(outcomeRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(reconciliationCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRecordOutcomeReconciliationResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRecordOutcomeReconciliationResponse;
+};
+
+export type temporalListPersonReferentsResponse200 = {
+  data: PersonReferentResponse[];
+  status: 200;
+};
+
+export type temporalListPersonReferentsResponseSuccess =
+  temporalListPersonReferentsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListPersonReferentsResponse =
+  temporalListPersonReferentsResponseSuccess;
+
+export const getTemporalListPersonReferentsUrl = () => {
+  return `/api/v1/temporal/person-referents`;
+};
+
+/**
+ * @summary List Person Referents
+ */
+export const temporalListPersonReferents = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListPersonReferentsResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListPersonReferentsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListPersonReferentsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListPersonReferentsResponse;
+};
+
+export type temporalCreatePersonReferentResponse201 = {
+  data: PersonReferentResponse;
+  status: 201;
+};
+
+export type temporalCreatePersonReferentResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreatePersonReferentResponseSuccess =
+  temporalCreatePersonReferentResponse201 & {
+    headers: Headers;
+  };
+export type temporalCreatePersonReferentResponseError =
+  temporalCreatePersonReferentResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreatePersonReferentResponse =
+  | temporalCreatePersonReferentResponseSuccess
+  | temporalCreatePersonReferentResponseError;
+
+export const getTemporalCreatePersonReferentUrl = () => {
+  return `/api/v1/temporal/person-referents`;
+};
+
+/**
+ * @summary Create Person Referent
+ */
+export const temporalCreatePersonReferent = async (
+  createPersonReferentRequest: CreatePersonReferentRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreatePersonReferentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreatePersonReferentUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createPersonReferentRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreatePersonReferentResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreatePersonReferentResponse;
+};
+
+export type temporalRenamePersonReferentResponse200 = {
+  data: PersonReferentResponse;
+  status: 200;
+};
+
+export type temporalRenamePersonReferentResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRenamePersonReferentResponseSuccess =
+  temporalRenamePersonReferentResponse200 & {
+    headers: Headers;
+  };
+export type temporalRenamePersonReferentResponseError =
+  temporalRenamePersonReferentResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRenamePersonReferentResponse =
+  | temporalRenamePersonReferentResponseSuccess
+  | temporalRenamePersonReferentResponseError;
+
+export const getTemporalRenamePersonReferentUrl = (personRef: string) => {
+  return `/api/v1/temporal/person-referents/${personRef}`;
+};
+
+/**
+ * @summary Rename Person Referent
+ */
+export const temporalRenamePersonReferent = async (
+  personRef: string,
+  renamePersonReferentRequest: RenamePersonReferentRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRenamePersonReferentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRenamePersonReferentUrl(personRef),
+    {
+      ...options,
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(renamePersonReferentRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRenamePersonReferentResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRenamePersonReferentResponse;
+};
+
+export type temporalListPlanningTrayResponse200 = {
+  data: PlanningTrayItemResponse[];
+  status: 200;
+};
+
+export type temporalListPlanningTrayResponseSuccess =
+  temporalListPlanningTrayResponse200 & {
+    headers: Headers;
+  };
+export type temporalListPlanningTrayResponse =
+  temporalListPlanningTrayResponseSuccess;
+
+export const getTemporalListPlanningTrayUrl = () => {
+  return `/api/v1/temporal/planning-tray`;
+};
+
+/**
+ * @summary List Planning Tray
+ */
+export const temporalListPlanningTray = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListPlanningTrayResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListPlanningTrayUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListPlanningTrayResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListPlanningTrayResponse;
+};
+
+export type temporalPlacePlanningTrayItemResponse200 = {
+  data: PlacePlanningTrayItemResponse;
+  status: 200;
+};
+
+export type temporalPlacePlanningTrayItemResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalPlacePlanningTrayItemResponseSuccess =
+  temporalPlacePlanningTrayItemResponse200 & {
+    headers: Headers;
+  };
+export type temporalPlacePlanningTrayItemResponseError =
+  temporalPlacePlanningTrayItemResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalPlacePlanningTrayItemResponse =
+  | temporalPlacePlanningTrayItemResponseSuccess
+  | temporalPlacePlanningTrayItemResponseError;
+
+export const getTemporalPlacePlanningTrayItemUrl = (
+  kind: 'activity' | 'event',
+  subjectRef: string,
+) => {
+  return `/api/v1/temporal/planning-tray/${kind}/${subjectRef}/place`;
+};
+
+/**
+ * @summary Place Planning Tray Item
+ */
+export const temporalPlacePlanningTrayItem = async (
+  kind: 'activity' | 'event',
+  subjectRef: string,
+  placePlanningTrayItemRequest: PlacePlanningTrayItemRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalPlacePlanningTrayItemResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalPlacePlanningTrayItemUrl(kind, subjectRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(placePlanningTrayItemRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalPlacePlanningTrayItemResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalPlacePlanningTrayItemResponse;
+};
+
+export type temporalListSelfPlansResponse200 = {
+  data: PlanWorkResponse[];
+  status: 200;
+};
+
+export type temporalListSelfPlansResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalListSelfPlansResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalListSelfPlansResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalListSelfPlansResponseSuccess =
+  temporalListSelfPlansResponse200 & {
+    headers: Headers;
+  };
+export type temporalListSelfPlansResponseError = (
+  | temporalListSelfPlansResponse400
+  | temporalListSelfPlansResponse401
+  | temporalListSelfPlansResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalListSelfPlansResponse =
+  temporalListSelfPlansResponseSuccess | temporalListSelfPlansResponseError;
+
+export const getTemporalListSelfPlansUrl = () => {
+  return `/api/v1/temporal/plans`;
+};
+
+/**
+ * @summary List Self Plans
+ */
+export const temporalListSelfPlans = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListSelfPlansResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListSelfPlansUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListSelfPlansResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListSelfPlansResponse;
+};
+
+export type temporalCreateSelfPlanResponse200 = {
+  data: PlanWorkResponse;
+  status: 200;
+};
+
+export type temporalCreateSelfPlanResponse201 = {
+  data: PlanWorkResponse;
+  status: 201;
+};
+
+export type temporalCreateSelfPlanResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalCreateSelfPlanResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalCreateSelfPlanResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalCreateSelfPlanResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalCreateSelfPlanResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalCreateSelfPlanResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalCreateSelfPlanResponseSuccess = (
+  temporalCreateSelfPlanResponse200 | temporalCreateSelfPlanResponse201
+) & {
+  headers: Headers;
+};
+export type temporalCreateSelfPlanResponseError = (
+  | temporalCreateSelfPlanResponse400
+  | temporalCreateSelfPlanResponse401
+  | temporalCreateSelfPlanResponse403
+  | temporalCreateSelfPlanResponse409
+  | temporalCreateSelfPlanResponse422
+  | temporalCreateSelfPlanResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalCreateSelfPlanResponse =
+  temporalCreateSelfPlanResponseSuccess | temporalCreateSelfPlanResponseError;
+
+export const getTemporalCreateSelfPlanUrl = () => {
+  return `/api/v1/temporal/plans`;
+};
+
+/**
+ * @summary Create Self Plan
+ */
+export const temporalCreateSelfPlan = async (
+  createPlanBody: CreatePlanBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateSelfPlanResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreateSelfPlanUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createPlanBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateSelfPlanResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateSelfPlanResponse;
+};
+
+export type temporalGetSelfPlanResponse200 = {
+  data: PlanWorkResponse;
+  status: 200;
+};
+
+export type temporalGetSelfPlanResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalGetSelfPlanResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalGetSelfPlanResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalGetSelfPlanResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetSelfPlanResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalGetSelfPlanResponseSuccess =
+  temporalGetSelfPlanResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetSelfPlanResponseError = (
+  | temporalGetSelfPlanResponse400
+  | temporalGetSelfPlanResponse401
+  | temporalGetSelfPlanResponse404
+  | temporalGetSelfPlanResponse422
+  | temporalGetSelfPlanResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalGetSelfPlanResponse =
+  temporalGetSelfPlanResponseSuccess | temporalGetSelfPlanResponseError;
+
+export const getTemporalGetSelfPlanUrl = (planRef: string) => {
+  return `/api/v1/temporal/plans/${planRef}`;
+};
+
+/**
+ * @summary Get Self Plan
+ */
+export const temporalGetSelfPlan = async (
+  planRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetSelfPlanResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalGetSelfPlanUrl(planRef), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetSelfPlanResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetSelfPlanResponse;
+};
+
+export type temporalReplaceSelfPlanWorkResponse200 = {
+  data: PlanWorkResponse;
+  status: 200;
+};
+
+export type temporalReplaceSelfPlanWorkResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalReplaceSelfPlanWorkResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalReplaceSelfPlanWorkResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalReplaceSelfPlanWorkResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalReplaceSelfPlanWorkResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalReplaceSelfPlanWorkResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalReplaceSelfPlanWorkResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalReplaceSelfPlanWorkResponseSuccess =
+  temporalReplaceSelfPlanWorkResponse200 & {
+    headers: Headers;
+  };
+export type temporalReplaceSelfPlanWorkResponseError = (
+  | temporalReplaceSelfPlanWorkResponse400
+  | temporalReplaceSelfPlanWorkResponse401
+  | temporalReplaceSelfPlanWorkResponse403
+  | temporalReplaceSelfPlanWorkResponse404
+  | temporalReplaceSelfPlanWorkResponse409
+  | temporalReplaceSelfPlanWorkResponse422
+  | temporalReplaceSelfPlanWorkResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalReplaceSelfPlanWorkResponse =
+  | temporalReplaceSelfPlanWorkResponseSuccess
+  | temporalReplaceSelfPlanWorkResponseError;
+
+export const getTemporalReplaceSelfPlanWorkUrl = (planRef: string) => {
+  return `/api/v1/temporal/plans/${planRef}`;
+};
+
+/**
+ * @summary Replace Self Plan Work
+ */
+export const temporalReplaceSelfPlanWork = async (
+  planRef: string,
+  replacePlanBody: ReplacePlanBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReplaceSelfPlanWorkResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReplaceSelfPlanWorkUrl(planRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(replacePlanBody),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReplaceSelfPlanWorkResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReplaceSelfPlanWorkResponse;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse200 = {
+  data: PlanDiagnosisResponse;
+  status: 200;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponseSuccess =
+  temporalDiagnoseSelfPlanConflictsResponse200 & {
+    headers: Headers;
+  };
+export type temporalDiagnoseSelfPlanConflictsResponseError = (
+  | temporalDiagnoseSelfPlanConflictsResponse401
+  | temporalDiagnoseSelfPlanConflictsResponse403
+  | temporalDiagnoseSelfPlanConflictsResponse404
+  | temporalDiagnoseSelfPlanConflictsResponse409
+  | temporalDiagnoseSelfPlanConflictsResponse422
+  | temporalDiagnoseSelfPlanConflictsResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalDiagnoseSelfPlanConflictsResponse =
+  | temporalDiagnoseSelfPlanConflictsResponseSuccess
+  | temporalDiagnoseSelfPlanConflictsResponseError;
+
+export const getTemporalDiagnoseSelfPlanConflictsUrl = (
+  planRef: string,
+  params: TemporalDiagnoseSelfPlanConflictsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/plans/${planRef}/conflicts?${stringifiedParams}`
+    : `/api/v1/temporal/plans/${planRef}/conflicts`;
+};
+
+/**
+ * @summary Diagnose Self Plan Conflicts
+ */
+export const temporalDiagnoseSelfPlanConflicts = async (
+  planRef: string,
+  params: TemporalDiagnoseSelfPlanConflictsParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDiagnoseSelfPlanConflictsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDiagnoseSelfPlanConflictsUrl(planRef, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDiagnoseSelfPlanConflictsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDiagnoseSelfPlanConflictsResponse;
+};
+
+export type temporalListSelfPlanDependenciesResponse200 = {
+  data: PlanDependencyResponse[];
+  status: 200;
+};
+
+export type temporalListSelfPlanDependenciesResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalListSelfPlanDependenciesResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalListSelfPlanDependenciesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListSelfPlanDependenciesResponseSuccess =
+  temporalListSelfPlanDependenciesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListSelfPlanDependenciesResponseError = (
+  | temporalListSelfPlanDependenciesResponse400
+  | temporalListSelfPlanDependenciesResponse401
+  | temporalListSelfPlanDependenciesResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalListSelfPlanDependenciesResponse =
+  | temporalListSelfPlanDependenciesResponseSuccess
+  | temporalListSelfPlanDependenciesResponseError;
+
+export const getTemporalListSelfPlanDependenciesUrl = (planRef: string) => {
+  return `/api/v1/temporal/plans/${planRef}/dependencies`;
+};
+
+/**
+ * @summary List Self Plan Dependencies
+ */
+export const temporalListSelfPlanDependencies = async (
+  planRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListSelfPlanDependenciesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListSelfPlanDependenciesUrl(planRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListSelfPlanDependenciesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListSelfPlanDependenciesResponse;
+};
+
+export type temporalCreateSelfPlanDependencyResponse200 = {
+  data: PlanDependencyResponse;
+  status: 200;
+};
+
+export type temporalCreateSelfPlanDependencyResponse201 = {
+  data: PlanDependencyResponse;
+  status: 201;
+};
+
+export type temporalCreateSelfPlanDependencyResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalCreateSelfPlanDependencyResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalCreateSelfPlanDependencyResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalCreateSelfPlanDependencyResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalCreateSelfPlanDependencyResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalCreateSelfPlanDependencyResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalCreateSelfPlanDependencyResponseSuccess = (
+  | temporalCreateSelfPlanDependencyResponse200
+  | temporalCreateSelfPlanDependencyResponse201
+) & {
+  headers: Headers;
+};
+export type temporalCreateSelfPlanDependencyResponseError = (
+  | temporalCreateSelfPlanDependencyResponse400
+  | temporalCreateSelfPlanDependencyResponse401
+  | temporalCreateSelfPlanDependencyResponse403
+  | temporalCreateSelfPlanDependencyResponse404
+  | temporalCreateSelfPlanDependencyResponse409
+  | temporalCreateSelfPlanDependencyResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalCreateSelfPlanDependencyResponse =
+  | temporalCreateSelfPlanDependencyResponseSuccess
+  | temporalCreateSelfPlanDependencyResponseError;
+
+export const getTemporalCreateSelfPlanDependencyUrl = (planRef: string) => {
+  return `/api/v1/temporal/plans/${planRef}/dependencies`;
+};
+
+/**
+ * @summary Create Self Plan Dependency
+ */
+export const temporalCreateSelfPlanDependency = async (
+  planRef: string,
+  createPlanDependencyBody: CreatePlanDependencyBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateSelfPlanDependencyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCreateSelfPlanDependencyUrl(planRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(createPlanDependencyBody),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateSelfPlanDependencyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateSelfPlanDependencyResponse;
+};
+
+export type temporalGetSelfPlanDependencyResponse200 = {
+  data: PlanDependencyResponse;
+  status: 200;
+};
+
+export type temporalGetSelfPlanDependencyResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalGetSelfPlanDependencyResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalGetSelfPlanDependencyResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalGetSelfPlanDependencyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetSelfPlanDependencyResponseSuccess =
+  temporalGetSelfPlanDependencyResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetSelfPlanDependencyResponseError = (
+  | temporalGetSelfPlanDependencyResponse400
+  | temporalGetSelfPlanDependencyResponse401
+  | temporalGetSelfPlanDependencyResponse404
+  | temporalGetSelfPlanDependencyResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalGetSelfPlanDependencyResponse =
+  | temporalGetSelfPlanDependencyResponseSuccess
+  | temporalGetSelfPlanDependencyResponseError;
+
+export const getTemporalGetSelfPlanDependencyUrl = (
+  planRef: string,
+  dependencyRef: string,
+) => {
+  return `/api/v1/temporal/plans/${planRef}/dependencies/${dependencyRef}`;
+};
+
+/**
+ * @summary Get Self Plan Dependency
+ */
+export const temporalGetSelfPlanDependency = async (
+  planRef: string,
+  dependencyRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetSelfPlanDependencyResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetSelfPlanDependencyUrl(planRef, dependencyRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetSelfPlanDependencyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetSelfPlanDependencyResponse;
+};
+
+export type temporalReviseSelfPlanDependencyResponse200 = {
+  data: PlanDependencyResponse;
+  status: 200;
+};
+
+export type temporalReviseSelfPlanDependencyResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalReviseSelfPlanDependencyResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalReviseSelfPlanDependencyResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalReviseSelfPlanDependencyResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalReviseSelfPlanDependencyResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalReviseSelfPlanDependencyResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalReviseSelfPlanDependencyResponseSuccess =
+  temporalReviseSelfPlanDependencyResponse200 & {
+    headers: Headers;
+  };
+export type temporalReviseSelfPlanDependencyResponseError = (
+  | temporalReviseSelfPlanDependencyResponse400
+  | temporalReviseSelfPlanDependencyResponse401
+  | temporalReviseSelfPlanDependencyResponse403
+  | temporalReviseSelfPlanDependencyResponse404
+  | temporalReviseSelfPlanDependencyResponse409
+  | temporalReviseSelfPlanDependencyResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalReviseSelfPlanDependencyResponse =
+  | temporalReviseSelfPlanDependencyResponseSuccess
+  | temporalReviseSelfPlanDependencyResponseError;
+
+export const getTemporalReviseSelfPlanDependencyUrl = (
+  planRef: string,
+  dependencyRef: string,
+) => {
+  return `/api/v1/temporal/plans/${planRef}/dependencies/${dependencyRef}`;
+};
+
+/**
+ * @summary Revise Self Plan Dependency
+ */
+export const temporalReviseSelfPlanDependency = async (
+  planRef: string,
+  dependencyRef: string,
+  revisePlanDependencyBody: RevisePlanDependencyBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReviseSelfPlanDependencyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReviseSelfPlanDependencyUrl(planRef, dependencyRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(revisePlanDependencyBody),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReviseSelfPlanDependencyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReviseSelfPlanDependencyResponse;
+};
+
+export type temporalListSelfPlanDependencyHistoryResponse200 = {
+  data: PlanDependencyHistoryResponse[];
+  status: 200;
+};
+
+export type temporalListSelfPlanDependencyHistoryResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalListSelfPlanDependencyHistoryResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalListSelfPlanDependencyHistoryResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalListSelfPlanDependencyHistoryResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListSelfPlanDependencyHistoryResponseSuccess =
+  temporalListSelfPlanDependencyHistoryResponse200 & {
+    headers: Headers;
+  };
+export type temporalListSelfPlanDependencyHistoryResponseError = (
+  | temporalListSelfPlanDependencyHistoryResponse400
+  | temporalListSelfPlanDependencyHistoryResponse401
+  | temporalListSelfPlanDependencyHistoryResponse404
+  | temporalListSelfPlanDependencyHistoryResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalListSelfPlanDependencyHistoryResponse =
+  | temporalListSelfPlanDependencyHistoryResponseSuccess
+  | temporalListSelfPlanDependencyHistoryResponseError;
+
+export const getTemporalListSelfPlanDependencyHistoryUrl = (
+  planRef: string,
+  dependencyRef: string,
+) => {
+  return `/api/v1/temporal/plans/${planRef}/dependencies/${dependencyRef}/history`;
+};
+
+/**
+ * @summary List Self Plan Dependency History
+ */
+export const temporalListSelfPlanDependencyHistory = async (
+  planRef: string,
+  dependencyRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListSelfPlanDependencyHistoryResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListSelfPlanDependencyHistoryUrl(planRef, dependencyRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListSelfPlanDependencyHistoryResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListSelfPlanDependencyHistoryResponse;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse200 = {
+  data: PlanAdmissionResponse;
+  status: 200;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponseSuccess =
+  temporalRequestReviewedPlanCandidateMoveResponse200 & {
+    headers: Headers;
+  };
+export type temporalRequestReviewedPlanCandidateMoveResponseError = (
+  | temporalRequestReviewedPlanCandidateMoveResponse401
+  | temporalRequestReviewedPlanCandidateMoveResponse403
+  | temporalRequestReviewedPlanCandidateMoveResponse404
+  | temporalRequestReviewedPlanCandidateMoveResponse409
+  | temporalRequestReviewedPlanCandidateMoveResponse422
+  | temporalRequestReviewedPlanCandidateMoveResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalRequestReviewedPlanCandidateMoveResponse =
+  | temporalRequestReviewedPlanCandidateMoveResponseSuccess
+  | temporalRequestReviewedPlanCandidateMoveResponseError;
+
+export const getTemporalRequestReviewedPlanCandidateMoveUrl = (
+  planRef: string,
+  stepRef: string,
+) => {
+  return `/api/v1/temporal/plans/${planRef}/steps/${stepRef}/candidate-moves`;
+};
+
+/**
+ * @summary Request Reviewed Plan Candidate Move
+ */
+export const temporalRequestReviewedPlanCandidateMove = async (
+  planRef: string,
+  stepRef: string,
+  reviewedMoveBody: ReviewedMoveBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRequestReviewedPlanCandidateMoveResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRequestReviewedPlanCandidateMoveUrl(planRef, stepRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(reviewedMoveBody),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRequestReviewedPlanCandidateMoveResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRequestReviewedPlanCandidateMoveResponse;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse200 = {
+  data: PlanAdmissionResponse;
+  status: 200;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponseSuccess =
+  temporalConfirmReviewedPlanCandidateMoveResponse200 & {
+    headers: Headers;
+  };
+export type temporalConfirmReviewedPlanCandidateMoveResponseError = (
+  | temporalConfirmReviewedPlanCandidateMoveResponse401
+  | temporalConfirmReviewedPlanCandidateMoveResponse403
+  | temporalConfirmReviewedPlanCandidateMoveResponse404
+  | temporalConfirmReviewedPlanCandidateMoveResponse409
+  | temporalConfirmReviewedPlanCandidateMoveResponse422
+  | temporalConfirmReviewedPlanCandidateMoveResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalConfirmReviewedPlanCandidateMoveResponse =
+  | temporalConfirmReviewedPlanCandidateMoveResponseSuccess
+  | temporalConfirmReviewedPlanCandidateMoveResponseError;
+
+export const getTemporalConfirmReviewedPlanCandidateMoveUrl = (
+  planRef: string,
+  stepRef: string,
+  proposalRef: string,
+) => {
+  return `/api/v1/temporal/plans/${planRef}/steps/${stepRef}/candidate-moves/${proposalRef}/confirm`;
+};
+
+/**
+ * @summary Confirm Reviewed Plan Candidate Move
+ */
+export const temporalConfirmReviewedPlanCandidateMove = async (
+  planRef: string,
+  stepRef: string,
+  proposalRef: string,
+  reviewedMoveBody: ReviewedMoveBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalConfirmReviewedPlanCandidateMoveResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalConfirmReviewedPlanCandidateMoveUrl(
+      planRef,
+      stepRef,
+      proposalRef,
+    ),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(reviewedMoveBody),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalConfirmReviewedPlanCandidateMoveResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalConfirmReviewedPlanCandidateMoveResponse;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse200 = {
+  data: PlanCandidateResponse;
+  status: 200;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponseSuccess =
+  temporalSearchSelfPlanStepCandidatesResponse200 & {
+    headers: Headers;
+  };
+export type temporalSearchSelfPlanStepCandidatesResponseError = (
+  | temporalSearchSelfPlanStepCandidatesResponse401
+  | temporalSearchSelfPlanStepCandidatesResponse403
+  | temporalSearchSelfPlanStepCandidatesResponse404
+  | temporalSearchSelfPlanStepCandidatesResponse409
+  | temporalSearchSelfPlanStepCandidatesResponse422
+  | temporalSearchSelfPlanStepCandidatesResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalSearchSelfPlanStepCandidatesResponse =
+  | temporalSearchSelfPlanStepCandidatesResponseSuccess
+  | temporalSearchSelfPlanStepCandidatesResponseError;
+
+export const getTemporalSearchSelfPlanStepCandidatesUrl = (
+  planRef: string,
+  stepRef: string,
+  params: TemporalSearchSelfPlanStepCandidatesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/plans/${planRef}/steps/${stepRef}/candidates?${stringifiedParams}`
+    : `/api/v1/temporal/plans/${planRef}/steps/${stepRef}/candidates`;
+};
+
+/**
+ * @summary Search Self Plan Step Candidates
+ */
+export const temporalSearchSelfPlanStepCandidates = async (
+  planRef: string,
+  stepRef: string,
+  params: TemporalSearchSelfPlanStepCandidatesParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSearchSelfPlanStepCandidatesResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSearchSelfPlanStepCandidatesUrl(planRef, stepRef, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSearchSelfPlanStepCandidatesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSearchSelfPlanStepCandidatesResponse;
+};
+
+export type temporalAssessPlanStepExecutionResponse200 = {
+  data: ExecutionAssessmentResponse;
+  status: 200;
+};
+
+export type temporalAssessPlanStepExecutionResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalAssessPlanStepExecutionResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalAssessPlanStepExecutionResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalAssessPlanStepExecutionResponseSuccess =
+  temporalAssessPlanStepExecutionResponse200 & {
+    headers: Headers;
+  };
+export type temporalAssessPlanStepExecutionResponseError = (
+  | temporalAssessPlanStepExecutionResponse404
+  | temporalAssessPlanStepExecutionResponse409
+  | temporalAssessPlanStepExecutionResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalAssessPlanStepExecutionResponse =
+  | temporalAssessPlanStepExecutionResponseSuccess
+  | temporalAssessPlanStepExecutionResponseError;
+
+export const getTemporalAssessPlanStepExecutionUrl = (
+  planRef: string,
+  stepRef: string,
+) => {
+  return `/api/v1/temporal/plans/${planRef}/steps/${stepRef}/execution/assess`;
+};
+
+/**
+ * @summary Assess Plan Step Execution
+ */
+export const temporalAssessPlanStepExecution = async (
+  planRef: string,
+  stepRef: string,
+  assessExecutionBody: AssessExecutionBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAssessPlanStepExecutionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAssessPlanStepExecutionUrl(planRef, stepRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(assessExecutionBody),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAssessPlanStepExecutionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAssessPlanStepExecutionResponse;
+};
+
+export type temporalListOutcomeReconciliationHistoryResponse200 = {
+  data: ReconciliationHistoryResponse[];
+  status: 200;
+};
+
+export type temporalListOutcomeReconciliationHistoryResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalListOutcomeReconciliationHistoryResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListOutcomeReconciliationHistoryResponseSuccess =
+  temporalListOutcomeReconciliationHistoryResponse200 & {
+    headers: Headers;
+  };
+export type temporalListOutcomeReconciliationHistoryResponseError = (
+  | temporalListOutcomeReconciliationHistoryResponse404
+  | temporalListOutcomeReconciliationHistoryResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalListOutcomeReconciliationHistoryResponse =
+  | temporalListOutcomeReconciliationHistoryResponseSuccess
+  | temporalListOutcomeReconciliationHistoryResponseError;
+
+export const getTemporalListOutcomeReconciliationHistoryUrl = (
+  reconciliationRef: string,
+) => {
+  return `/api/v1/temporal/reconciliations/${reconciliationRef}/history`;
+};
+
+/**
+ * @summary List Outcome Reconciliation History
+ */
+export const temporalListOutcomeReconciliationHistory = async (
+  reconciliationRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListOutcomeReconciliationHistoryResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListOutcomeReconciliationHistoryUrl(reconciliationRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListOutcomeReconciliationHistoryResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListOutcomeReconciliationHistoryResponse;
+};
+
+export type temporalStartExistingActivityRecurrenceResponse200 = {
+  data: RecurringAuthoringResponse;
+  status: 200;
+};
+
+export type temporalStartExistingActivityRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalStartExistingActivityRecurrenceResponseSuccess =
+  temporalStartExistingActivityRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalStartExistingActivityRecurrenceResponseError =
+  temporalStartExistingActivityRecurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalStartExistingActivityRecurrenceResponse =
+  | temporalStartExistingActivityRecurrenceResponseSuccess
+  | temporalStartExistingActivityRecurrenceResponseError;
+
+export const getTemporalStartExistingActivityRecurrenceUrl = (
+  activityRef: string,
+) => {
+  return `/api/v1/temporal/recurring/activities/${activityRef}/start`;
+};
+
+/**
+ * @summary Start Existing Activity Recurrence
+ */
+export const temporalStartExistingActivityRecurrence = async (
+  activityRef: string,
+  startExistingActivityRecurrenceRequest: StartExistingActivityRecurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalStartExistingActivityRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalStartExistingActivityRecurrenceUrl(activityRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(startExistingActivityRecurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalStartExistingActivityRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalStartExistingActivityRecurrenceResponse;
+};
+
+export type temporalCreateRecurringEventResponse200 = {
+  data: RecurringAuthoringResponse;
+  status: 200;
+};
+
+export type temporalCreateRecurringEventResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateRecurringEventResponseSuccess =
+  temporalCreateRecurringEventResponse200 & {
+    headers: Headers;
+  };
+export type temporalCreateRecurringEventResponseError =
+  temporalCreateRecurringEventResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateRecurringEventResponse =
+  | temporalCreateRecurringEventResponseSuccess
+  | temporalCreateRecurringEventResponseError;
+
+export const getTemporalCreateRecurringEventUrl = () => {
+  return `/api/v1/temporal/recurring/events`;
+};
+
+/**
+ * @summary Create Recurring Event
+ */
+export const temporalCreateRecurringEvent = async (
+  createRecurringEventRequest: CreateRecurringEventRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateRecurringEventResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreateRecurringEventUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createRecurringEventRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateRecurringEventResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateRecurringEventResponse;
+};
+
+export type temporalGetExistingEventFirstOccurrenceResponse200 = {
+  data: string | null;
+  status: 200;
+};
+
+export type temporalGetExistingEventFirstOccurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetExistingEventFirstOccurrenceResponseSuccess =
+  temporalGetExistingEventFirstOccurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetExistingEventFirstOccurrenceResponseError =
+  temporalGetExistingEventFirstOccurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetExistingEventFirstOccurrenceResponse =
+  | temporalGetExistingEventFirstOccurrenceResponseSuccess
+  | temporalGetExistingEventFirstOccurrenceResponseError;
+
+export const getTemporalGetExistingEventFirstOccurrenceUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/recurring/events/${eventRef}/first-occurrence`;
+};
+
+/**
+ * Return the canonical first Occurrence only for a verified owner seed.
+ *
+ * Legacy seeds without such a link return None rather than guessing the
+ * next generated instance and potentially editing the wrong Event.
+ * @summary Get Existing Event First Occurrence
+ */
+export const temporalGetExistingEventFirstOccurrence = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetExistingEventFirstOccurrenceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetExistingEventFirstOccurrenceUrl(eventRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetExistingEventFirstOccurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetExistingEventFirstOccurrenceResponse;
+};
+
+export type temporalGetExistingEventRecurrenceSeedResponse200 = {
+  data: string | null;
+  status: 200;
+};
+
+export type temporalGetExistingEventRecurrenceSeedResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetExistingEventRecurrenceSeedResponseSuccess =
+  temporalGetExistingEventRecurrenceSeedResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetExistingEventRecurrenceSeedResponseError =
+  temporalGetExistingEventRecurrenceSeedResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetExistingEventRecurrenceSeedResponse =
+  | temporalGetExistingEventRecurrenceSeedResponseSuccess
+  | temporalGetExistingEventRecurrenceSeedResponseError;
+
+export const getTemporalGetExistingEventRecurrenceSeedUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/recurring/events/${eventRef}/seed`;
+};
+
+/**
+ * @summary Get Existing Event Recurrence Seed
+ */
+export const temporalGetExistingEventRecurrenceSeed = async (
+  eventRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetExistingEventRecurrenceSeedResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetExistingEventRecurrenceSeedUrl(eventRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetExistingEventRecurrenceSeedResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetExistingEventRecurrenceSeedResponse;
+};
+
+export type temporalStartExistingEventRecurrenceResponse200 = {
+  data: RecurringAuthoringResponse;
+  status: 200;
+};
+
+export type temporalStartExistingEventRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalStartExistingEventRecurrenceResponseSuccess =
+  temporalStartExistingEventRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalStartExistingEventRecurrenceResponseError =
+  temporalStartExistingEventRecurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalStartExistingEventRecurrenceResponse =
+  | temporalStartExistingEventRecurrenceResponseSuccess
+  | temporalStartExistingEventRecurrenceResponseError;
+
+export const getTemporalStartExistingEventRecurrenceUrl = (
+  eventRef: string,
+) => {
+  return `/api/v1/temporal/recurring/events/${eventRef}/start`;
+};
+
+/**
+ * @summary Start Existing Event Recurrence
+ */
+export const temporalStartExistingEventRecurrence = async (
+  eventRef: string,
+  startExistingEventRecurrenceRequest: StartExistingEventRecurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalStartExistingEventRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalStartExistingEventRecurrenceUrl(eventRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(startExistingEventRecurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalStartExistingEventRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalStartExistingEventRecurrenceResponse;
+};
+
+export type temporalCreateRecurringRoutineResponse200 = {
+  data: RecurringAuthoringResponse;
+  status: 200;
+};
+
+export type temporalCreateRecurringRoutineResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateRecurringRoutineResponseSuccess =
+  temporalCreateRecurringRoutineResponse200 & {
+    headers: Headers;
+  };
+export type temporalCreateRecurringRoutineResponseError =
+  temporalCreateRecurringRoutineResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateRecurringRoutineResponse =
+  | temporalCreateRecurringRoutineResponseSuccess
+  | temporalCreateRecurringRoutineResponseError;
+
+export const getTemporalCreateRecurringRoutineUrl = () => {
+  return `/api/v1/temporal/recurring/routines`;
+};
+
+/**
+ * @summary Create Recurring Routine
+ */
+export const temporalCreateRecurringRoutine = async (
+  createRecurringRoutineRequest: CreateRecurringRoutineRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateRecurringRoutineResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreateRecurringRoutineUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createRecurringRoutineRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateRecurringRoutineResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateRecurringRoutineResponse;
+};
+
+export type temporalListResolutionQueueResponse200 = {
+  data: ResolutionQueueResponse;
+  status: 200;
+};
+
+export type temporalListResolutionQueueResponseSuccess =
+  temporalListResolutionQueueResponse200 & {
+    headers: Headers;
+  };
+export type temporalListResolutionQueueResponse =
+  temporalListResolutionQueueResponseSuccess;
+
+export const getTemporalListResolutionQueueUrl = () => {
+  return `/api/v1/temporal/resolution-queue`;
+};
+
+/**
+ * Derived current product work, never inferred failure from time passage.
+ *
+ * A past planned Activity without execution may enter Reality review only
+ * under explicit review/auto policy, or Objective review when an Objective
+ * awaits assessment. A separately typed read-only item shows every enabled
+ * Unstarted Sessions after plan expiry or real main Stop; no child
+ * is inferred complete just because its main has an execution history.
+ * Absence of Actual never means that the subject did not happen.
+ * @summary List Resolution Queue
+ */
+export const temporalListResolutionQueue = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListResolutionQueueResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListResolutionQueueUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListResolutionQueueResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListResolutionQueueResponse;
+};
+
+export type temporalListRoutinesResponse200 = {
+  data: RoutineResponse[];
+  status: 200;
+};
+
+export type temporalListRoutinesResponseSuccess =
+  temporalListRoutinesResponse200 & {
+    headers: Headers;
+  };
+export type temporalListRoutinesResponse = temporalListRoutinesResponseSuccess;
+
+export const getTemporalListRoutinesUrl = () => {
+  return `/api/v1/temporal/routines`;
+};
+
+/**
+ * @summary List Routines
+ */
+export const temporalListRoutines = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListRoutinesResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListRoutinesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListRoutinesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListRoutinesResponse;
+};
+
+export type temporalCreateRoutineResponse200 = {
+  data: RoutineResponse;
+  status: 200;
+};
+
+export type temporalCreateRoutineResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateRoutineResponseSuccess =
+  temporalCreateRoutineResponse200 & {
+    headers: Headers;
+  };
+export type temporalCreateRoutineResponseError =
+  temporalCreateRoutineResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateRoutineResponse =
+  temporalCreateRoutineResponseSuccess | temporalCreateRoutineResponseError;
+
+export const getTemporalCreateRoutineUrl = () => {
+  return `/api/v1/temporal/routines`;
+};
+
+/**
+ * @summary Create Routine
+ */
+export const temporalCreateRoutine = async (
+  createRoutineRequest: CreateRoutineRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateRoutineResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreateRoutineUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createRoutineRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateRoutineResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateRoutineResponse;
+};
+
+export type temporalEndRoutineResponse200 = {
+  data: RoutineMutationResponse;
+  status: 200;
+};
+
+export type temporalEndRoutineResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalEndRoutineResponseSuccess =
+  temporalEndRoutineResponse200 & {
+    headers: Headers;
+  };
+export type temporalEndRoutineResponseError = temporalEndRoutineResponse422 & {
+  headers: Headers;
+};
+
+export type temporalEndRoutineResponse =
+  temporalEndRoutineResponseSuccess | temporalEndRoutineResponseError;
+
+export const getTemporalEndRoutineUrl = (routineRef: string) => {
+  return `/api/v1/temporal/routines/${routineRef}/end`;
+};
+
+/**
+ * @summary End Routine
+ */
+export const temporalEndRoutine = async (
+  routineRef: string,
+  routineMutationRequest: RoutineMutationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalEndRoutineResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalEndRoutineUrl(routineRef), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(routineMutationRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalEndRoutineResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalEndRoutineResponse;
+};
+
+export type temporalAssignRoutineLifeAreaResponse200 = {
+  data: RoutineLifeAreaResponse;
+  status: 200;
+};
+
+export type temporalAssignRoutineLifeAreaResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAssignRoutineLifeAreaResponseSuccess =
+  temporalAssignRoutineLifeAreaResponse200 & {
+    headers: Headers;
+  };
+export type temporalAssignRoutineLifeAreaResponseError =
+  temporalAssignRoutineLifeAreaResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAssignRoutineLifeAreaResponse =
+  | temporalAssignRoutineLifeAreaResponseSuccess
+  | temporalAssignRoutineLifeAreaResponseError;
+
+export const getTemporalAssignRoutineLifeAreaUrl = (routineRef: string) => {
+  return `/api/v1/temporal/routines/${routineRef}/life-area`;
+};
+
+/**
+ * @summary Assign Life Area
+ */
+export const temporalAssignRoutineLifeArea = async (
+  routineRef: string,
+  assignRoutineLifeAreaRequest: AssignRoutineLifeAreaRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAssignRoutineLifeAreaResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAssignRoutineLifeAreaUrl(routineRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(assignRoutineLifeAreaRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAssignRoutineLifeAreaResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAssignRoutineLifeAreaResponse;
+};
+
+export type temporalCheckpointRoutineOccurrencesResponse200 = {
+  data: OccurrenceCheckpointResponse;
+  status: 200;
+};
+
+export type temporalCheckpointRoutineOccurrencesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCheckpointRoutineOccurrencesResponseSuccess =
+  temporalCheckpointRoutineOccurrencesResponse200 & {
+    headers: Headers;
+  };
+export type temporalCheckpointRoutineOccurrencesResponseError =
+  temporalCheckpointRoutineOccurrencesResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCheckpointRoutineOccurrencesResponse =
+  | temporalCheckpointRoutineOccurrencesResponseSuccess
+  | temporalCheckpointRoutineOccurrencesResponseError;
+
+export const getTemporalCheckpointRoutineOccurrencesUrl = (
+  routineRef: string,
+) => {
+  return `/api/v1/temporal/routines/${routineRef}/occurrences/checkpoint`;
+};
+
+/**
+ * @summary Checkpoint Routine Occurrences
+ */
+export const temporalCheckpointRoutineOccurrences = async (
+  routineRef: string,
+  occurrenceCheckpointRequest: OccurrenceCheckpointRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCheckpointRoutineOccurrencesResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCheckpointRoutineOccurrencesUrl(routineRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(occurrenceCheckpointRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCheckpointRoutineOccurrencesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCheckpointRoutineOccurrencesResponse;
+};
+
+export type temporalExcludeRoutineOccurrenceCoordinateResponse200 = {
+  data: StructuralExclusionResponse;
+  status: 200;
+};
+
+export type temporalExcludeRoutineOccurrenceCoordinateResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalExcludeRoutineOccurrenceCoordinateResponseSuccess =
+  temporalExcludeRoutineOccurrenceCoordinateResponse200 & {
+    headers: Headers;
+  };
+export type temporalExcludeRoutineOccurrenceCoordinateResponseError =
+  temporalExcludeRoutineOccurrenceCoordinateResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalExcludeRoutineOccurrenceCoordinateResponse =
+  | temporalExcludeRoutineOccurrenceCoordinateResponseSuccess
+  | temporalExcludeRoutineOccurrenceCoordinateResponseError;
+
+export const getTemporalExcludeRoutineOccurrenceCoordinateUrl = (
+  routineRef: string,
+) => {
+  return `/api/v1/temporal/routines/${routineRef}/occurrences/exclusions`;
+};
+
+/**
+ * @summary Exclude Routine Occurrence Coordinate
+ */
+export const temporalExcludeRoutineOccurrenceCoordinate = async (
+  routineRef: string,
+  structuralExclusionRequest: StructuralExclusionRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalExcludeRoutineOccurrenceCoordinateResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalExcludeRoutineOccurrenceCoordinateUrl(routineRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(structuralExclusionRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalExcludeRoutineOccurrenceCoordinateResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalExcludeRoutineOccurrenceCoordinateResponse;
+};
+
+export type temporalCreateRoutineExtraOccurrenceResponse200 = {
+  data: OccurrenceMutationResponse;
+  status: 200;
+};
+
+export type temporalCreateRoutineExtraOccurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateRoutineExtraOccurrenceResponseSuccess =
+  temporalCreateRoutineExtraOccurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalCreateRoutineExtraOccurrenceResponseError =
+  temporalCreateRoutineExtraOccurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateRoutineExtraOccurrenceResponse =
+  | temporalCreateRoutineExtraOccurrenceResponseSuccess
+  | temporalCreateRoutineExtraOccurrenceResponseError;
+
+export const getTemporalCreateRoutineExtraOccurrenceUrl = (
+  routineRef: string,
+) => {
+  return `/api/v1/temporal/routines/${routineRef}/occurrences/extra`;
+};
+
+/**
+ * @summary Create Routine Extra Occurrence
+ */
+export const temporalCreateRoutineExtraOccurrence = async (
+  routineRef: string,
+  explicitExtraOccurrenceRequest: ExplicitExtraOccurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateRoutineExtraOccurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCreateRoutineExtraOccurrenceUrl(routineRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(explicitExtraOccurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateRoutineExtraOccurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateRoutineExtraOccurrenceResponse;
+};
+
+export type temporalPauseRoutineResponse200 = {
+  data: RoutineMutationResponse;
+  status: 200;
+};
+
+export type temporalPauseRoutineResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalPauseRoutineResponseSuccess =
+  temporalPauseRoutineResponse200 & {
+    headers: Headers;
+  };
+export type temporalPauseRoutineResponseError =
+  temporalPauseRoutineResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalPauseRoutineResponse =
+  temporalPauseRoutineResponseSuccess | temporalPauseRoutineResponseError;
+
+export const getTemporalPauseRoutineUrl = (routineRef: string) => {
+  return `/api/v1/temporal/routines/${routineRef}/pause`;
+};
+
+/**
+ * @summary Pause Routine
+ */
+export const temporalPauseRoutine = async (
+  routineRef: string,
+  routineMutationRequest: RoutineMutationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalPauseRoutineResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalPauseRoutineUrl(routineRef), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(routineMutationRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalPauseRoutineResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalPauseRoutineResponse;
+};
+
+export type temporalGetRoutineRecurrenceResponse200 = {
+  data: RecurrenceStateResponse;
+  status: 200;
+};
+
+export type temporalGetRoutineRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetRoutineRecurrenceResponseSuccess =
+  temporalGetRoutineRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetRoutineRecurrenceResponseError =
+  temporalGetRoutineRecurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetRoutineRecurrenceResponse =
+  | temporalGetRoutineRecurrenceResponseSuccess
+  | temporalGetRoutineRecurrenceResponseError;
+
+export const getTemporalGetRoutineRecurrenceUrl = (routineRef: string) => {
+  return `/api/v1/temporal/routines/${routineRef}/recurrence`;
+};
+
+/**
+ * @summary Get Routine Recurrence
+ */
+export const temporalGetRoutineRecurrence = async (
+  routineRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetRoutineRecurrenceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetRoutineRecurrenceUrl(routineRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetRoutineRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetRoutineRecurrenceResponse;
+};
+
+export type temporalReplaceRoutineRecurrenceResponse200 = {
+  data: RecurrenceMutationResponse;
+  status: 200;
+};
+
+export type temporalReplaceRoutineRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalReplaceRoutineRecurrenceResponseSuccess =
+  temporalReplaceRoutineRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalReplaceRoutineRecurrenceResponseError =
+  temporalReplaceRoutineRecurrenceResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalReplaceRoutineRecurrenceResponse =
+  | temporalReplaceRoutineRecurrenceResponseSuccess
+  | temporalReplaceRoutineRecurrenceResponseError;
+
+export const getTemporalReplaceRoutineRecurrenceUrl = (routineRef: string) => {
+  return `/api/v1/temporal/routines/${routineRef}/recurrence`;
+};
+
+/**
+ * @summary Replace Routine Recurrence
+ */
+export const temporalReplaceRoutineRecurrence = async (
+  routineRef: string,
+  replaceRecurrenceRequest: ReplaceRecurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReplaceRoutineRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReplaceRoutineRecurrenceUrl(routineRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(replaceRecurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReplaceRoutineRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReplaceRoutineRecurrenceResponse;
+};
+
+export type temporalRenameRoutineResponse200 = {
+  data: RoutineMutationResponse;
+  status: 200;
+};
+
+export type temporalRenameRoutineResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRenameRoutineResponseSuccess =
+  temporalRenameRoutineResponse200 & {
+    headers: Headers;
+  };
+export type temporalRenameRoutineResponseError =
+  temporalRenameRoutineResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRenameRoutineResponse =
+  temporalRenameRoutineResponseSuccess | temporalRenameRoutineResponseError;
+
+export const getTemporalRenameRoutineUrl = (routineRef: string) => {
+  return `/api/v1/temporal/routines/${routineRef}/rename`;
+};
+
+/**
+ * @summary Rename Routine
+ */
+export const temporalRenameRoutine = async (
+  routineRef: string,
+  renameRoutineRequest: RenameRoutineRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRenameRoutineResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalRenameRoutineUrl(routineRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(renameRoutineRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRenameRoutineResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRenameRoutineResponse;
+};
+
+export type temporalResumeRoutineResponse200 = {
+  data: RoutineMutationResponse;
+  status: 200;
+};
+
+export type temporalResumeRoutineResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalResumeRoutineResponseSuccess =
+  temporalResumeRoutineResponse200 & {
+    headers: Headers;
+  };
+export type temporalResumeRoutineResponseError =
+  temporalResumeRoutineResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalResumeRoutineResponse =
+  temporalResumeRoutineResponseSuccess | temporalResumeRoutineResponseError;
+
+export const getTemporalResumeRoutineUrl = (routineRef: string) => {
+  return `/api/v1/temporal/routines/${routineRef}/resume`;
+};
+
+/**
+ * @summary Resume Routine
+ */
+export const temporalResumeRoutine = async (
+  routineRef: string,
+  routineMutationRequest: RoutineMutationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalResumeRoutineResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalResumeRoutineUrl(routineRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(routineMutationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalResumeRoutineResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalResumeRoutineResponse;
+};
+
+export type temporalAttachRoutineTagResponse200 = {
+  data: RoutineTagEffectResponse;
+  status: 200;
+};
+
+export type temporalAttachRoutineTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalAttachRoutineTagResponseSuccess =
+  temporalAttachRoutineTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalAttachRoutineTagResponseError =
+  temporalAttachRoutineTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalAttachRoutineTagResponse =
+  | temporalAttachRoutineTagResponseSuccess
+  | temporalAttachRoutineTagResponseError;
+
+export const getTemporalAttachRoutineTagUrl = (
+  routineRef: string,
+  tagRef: string,
+) => {
+  return `/api/v1/temporal/routines/${routineRef}/tags/${tagRef}/attach`;
+};
+
+/**
+ * @summary Attach Tag
+ */
+export const temporalAttachRoutineTag = async (
+  routineRef: string,
+  tagRef: string,
+  routineTagOperationRequest: RoutineTagOperationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalAttachRoutineTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalAttachRoutineTagUrl(routineRef, tagRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(routineTagOperationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalAttachRoutineTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalAttachRoutineTagResponse;
+};
+
+export type temporalDetachRoutineTagResponse200 = {
+  data: RoutineTagEffectResponse;
+  status: 200;
+};
+
+export type temporalDetachRoutineTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalDetachRoutineTagResponseSuccess =
+  temporalDetachRoutineTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalDetachRoutineTagResponseError =
+  temporalDetachRoutineTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalDetachRoutineTagResponse =
+  | temporalDetachRoutineTagResponseSuccess
+  | temporalDetachRoutineTagResponseError;
+
+export const getTemporalDetachRoutineTagUrl = (
+  routineRef: string,
+  tagRef: string,
+) => {
+  return `/api/v1/temporal/routines/${routineRef}/tags/${tagRef}/detach`;
+};
+
+/**
+ * @summary Detach Tag
+ */
+export const temporalDetachRoutineTag = async (
+  routineRef: string,
+  tagRef: string,
+  routineTagOperationRequest: RoutineTagOperationRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalDetachRoutineTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalDetachRoutineTagUrl(routineRef, tagRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(routineTagOperationRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalDetachRoutineTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalDetachRoutineTagResponse;
+};
+
+export type temporalGetRoutineAdvancedRecurrenceResponse200 = {
+  data: AdvancedRecurrenceResponse;
+  status: 200;
+};
+
+export type temporalGetRoutineAdvancedRecurrenceResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalGetRoutineAdvancedRecurrenceResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetRoutineAdvancedRecurrenceResponseSuccess =
+  temporalGetRoutineAdvancedRecurrenceResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetRoutineAdvancedRecurrenceResponseError = (
+  | temporalGetRoutineAdvancedRecurrenceResponse404
+  | temporalGetRoutineAdvancedRecurrenceResponse422
+) & {
+  headers: Headers;
+};
+
+export type temporalGetRoutineAdvancedRecurrenceResponse =
+  | temporalGetRoutineAdvancedRecurrenceResponseSuccess
+  | temporalGetRoutineAdvancedRecurrenceResponseError;
+
+export const getTemporalGetRoutineAdvancedRecurrenceUrl = (
+  sourceRef: string,
+) => {
+  return `/api/v1/temporal/routines/${sourceRef}/advanced-recurrence`;
+};
+
+/**
+ * @summary Get Routine Advanced Recurrence
+ */
+export const temporalGetRoutineAdvancedRecurrence = async (
+  sourceRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetRoutineAdvancedRecurrenceResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetRoutineAdvancedRecurrenceUrl(sourceRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetRoutineAdvancedRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetRoutineAdvancedRecurrenceResponse;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse200 = {
+  data: AdvancedRecurrenceResponse;
+  status: 200;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse201 = {
+  data: AdvancedRecurrenceResponse;
+  status: 201;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponseSuccess = (
+  | temporalReplaceRoutineAdvancedRecurrenceResponse200
+  | temporalReplaceRoutineAdvancedRecurrenceResponse201
+) & {
+  headers: Headers;
+};
+export type temporalReplaceRoutineAdvancedRecurrenceResponseError = (
+  | temporalReplaceRoutineAdvancedRecurrenceResponse400
+  | temporalReplaceRoutineAdvancedRecurrenceResponse401
+  | temporalReplaceRoutineAdvancedRecurrenceResponse403
+  | temporalReplaceRoutineAdvancedRecurrenceResponse404
+  | temporalReplaceRoutineAdvancedRecurrenceResponse409
+  | temporalReplaceRoutineAdvancedRecurrenceResponse422
+  | temporalReplaceRoutineAdvancedRecurrenceResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalReplaceRoutineAdvancedRecurrenceResponse =
+  | temporalReplaceRoutineAdvancedRecurrenceResponseSuccess
+  | temporalReplaceRoutineAdvancedRecurrenceResponseError;
+
+export const getTemporalReplaceRoutineAdvancedRecurrenceUrl = (
+  sourceRef: string,
+) => {
+  return `/api/v1/temporal/routines/${sourceRef}/advanced-recurrence`;
+};
+
+/**
+ * @summary Replace Routine Advanced Recurrence
+ */
+export const temporalReplaceRoutineAdvancedRecurrence = async (
+  sourceRef: string,
+  advancedElapsedRecurrenceRequest: AdvancedElapsedRecurrenceRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalReplaceRoutineAdvancedRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalReplaceRoutineAdvancedRecurrenceUrl(sourceRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(advancedElapsedRecurrenceRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalReplaceRoutineAdvancedRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalReplaceRoutineAdvancedRecurrenceResponse;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse200 = {
+  data: AdvancedCheckpointResponse;
+  status: 200;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse201 = {
+  data: AdvancedCheckpointResponse;
+  status: 201;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponseSuccess = (
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse200
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse201
+) & {
+  headers: Headers;
+};
+export type temporalCheckpointRoutineAdvancedRecurrenceResponseError = (
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse400
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse401
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse403
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse404
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse409
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse422
+  | temporalCheckpointRoutineAdvancedRecurrenceResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalCheckpointRoutineAdvancedRecurrenceResponse =
+  | temporalCheckpointRoutineAdvancedRecurrenceResponseSuccess
+  | temporalCheckpointRoutineAdvancedRecurrenceResponseError;
+
+export const getTemporalCheckpointRoutineAdvancedRecurrenceUrl = (
+  sourceRef: string,
+) => {
+  return `/api/v1/temporal/routines/${sourceRef}/advanced-recurrence/checkpoint`;
+};
+
+/**
+ * @summary Checkpoint Routine Advanced Recurrence
+ */
+export const temporalCheckpointRoutineAdvancedRecurrence = async (
+  sourceRef: string,
+  advancedCheckpointRequest: AdvancedCheckpointRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCheckpointRoutineAdvancedRecurrenceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalCheckpointRoutineAdvancedRecurrenceUrl(sourceRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(advancedCheckpointRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCheckpointRoutineAdvancedRecurrenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCheckpointRoutineAdvancedRecurrenceResponse;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse200 = {
+  data: MovementPolicyMutationResponse;
+  status: 200;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponseSuccess =
+  temporalSetSelfScheduleMovementPolicyResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetSelfScheduleMovementPolicyResponseError = (
+  | temporalSetSelfScheduleMovementPolicyResponse401
+  | temporalSetSelfScheduleMovementPolicyResponse403
+  | temporalSetSelfScheduleMovementPolicyResponse404
+  | temporalSetSelfScheduleMovementPolicyResponse409
+  | temporalSetSelfScheduleMovementPolicyResponse422
+  | temporalSetSelfScheduleMovementPolicyResponse503
+) & {
+  headers: Headers;
+};
+
+export type temporalSetSelfScheduleMovementPolicyResponse =
+  | temporalSetSelfScheduleMovementPolicyResponseSuccess
+  | temporalSetSelfScheduleMovementPolicyResponseError;
+
+export const getTemporalSetSelfScheduleMovementPolicyUrl = (
+  scheduleRef: string,
+) => {
+  return `/api/v1/temporal/schedules/${scheduleRef}/movement-policy`;
+};
+
+/**
+ * @summary Set Self Schedule Movement Policy
+ */
+export const temporalSetSelfScheduleMovementPolicy = async (
+  scheduleRef: string,
+  setMovementPolicyBody: SetMovementPolicyBody,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetSelfScheduleMovementPolicyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetSelfScheduleMovementPolicyUrl(scheduleRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(setMovementPolicyBody),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetSelfScheduleMovementPolicyResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetSelfScheduleMovementPolicyResponse;
+};
+
+export type reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse200 =
+  {
+    data:
+      | RevisedScheduleResponse
+      | RevisedScheduleDateSpanResponse
+      | RevisedScheduleNamedZoneResponse
+      | RevisedScheduleAbsoluteResponse
+      | RevisedScheduleCoarseResponse;
+    status: 200;
+  };
+
+export type reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse422 =
+  {
+    data: HTTPValidationError;
+    status: 422;
+  };
+
+export type reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponseSuccess =
+  reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse200 & {
+    headers: Headers;
+  };
+export type reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponseError =
+  reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse422 & {
+    headers: Headers;
+  };
+
+export type reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse =
+  | reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponseSuccess
+  | reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponseError;
+
+export const getReviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchUrl =
+  (scheduleRef: string) => {
+    return `/api/v1/temporal/schedules/${scheduleRef}/placement`;
+  };
+
+/**
+ * @summary Revise Schedule Placement
+ */
+export const reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatch =
+  async (
+    scheduleRef: string,
+    reviseScheduleRequest: ReviseScheduleRequest,
+    options?: RequestInit,
+    fetchFn?: typeof globalThis.fetch,
+  ): Promise<reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse> => {
+    const getHeaders = (
+      h?: NonNullable<RequestInit['headers']>,
+    ): Record<string, string | readonly string[]> => {
+      if (!h) return {};
+      if (h instanceof Headers) return Object.fromEntries(h.entries());
+      if (Array.isArray(h)) return Object.fromEntries(h);
+      return h;
+    };
+    const res = await (fetchFn ?? fetch)(
+      getReviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchUrl(
+        scheduleRef,
+      ),
+      {
+        ...options,
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getHeaders(options?.headers),
+        },
+        body: JSON.stringify(reviseScheduleRequest),
+      },
+    );
+
+    const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+    const data: reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse['data'] =
+      body ? JSON.parse(body) : {};
+    return {
+      data,
+      status: res.status,
+      headers: res.headers,
+    } as reviseSchedulePlacementApiV1TemporalSchedulesScheduleRefPlacementPatchResponse;
+  };
+
+export type temporalGetSelfSchedulePlacementLockResponse200 = {
+  data: PlacementLockResponse;
+  status: 200;
+};
+
+export type temporalGetSelfSchedulePlacementLockResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetSelfSchedulePlacementLockResponseSuccess =
+  temporalGetSelfSchedulePlacementLockResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetSelfSchedulePlacementLockResponseError =
+  temporalGetSelfSchedulePlacementLockResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetSelfSchedulePlacementLockResponse =
+  | temporalGetSelfSchedulePlacementLockResponseSuccess
+  | temporalGetSelfSchedulePlacementLockResponseError;
+
+export const getTemporalGetSelfSchedulePlacementLockUrl = (
+  scheduleRef: string,
+) => {
+  return `/api/v1/temporal/schedules/${scheduleRef}/placement-lock`;
+};
+
+/**
+ * @summary Get Self Schedule Placement Lock
+ */
+export const temporalGetSelfSchedulePlacementLock = async (
+  scheduleRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetSelfSchedulePlacementLockResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetSelfSchedulePlacementLockUrl(scheduleRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetSelfSchedulePlacementLockResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetSelfSchedulePlacementLockResponse;
+};
+
+export type temporalSetSelfSchedulePlacementLockResponse200 = {
+  data: PlacementLockResponse;
+  status: 200;
+};
+
+export type temporalSetSelfSchedulePlacementLockResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalSetSelfSchedulePlacementLockResponseSuccess =
+  temporalSetSelfSchedulePlacementLockResponse200 & {
+    headers: Headers;
+  };
+export type temporalSetSelfSchedulePlacementLockResponseError =
+  temporalSetSelfSchedulePlacementLockResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalSetSelfSchedulePlacementLockResponse =
+  | temporalSetSelfSchedulePlacementLockResponseSuccess
+  | temporalSetSelfSchedulePlacementLockResponseError;
+
+export const getTemporalSetSelfSchedulePlacementLockUrl = (
+  scheduleRef: string,
+) => {
+  return `/api/v1/temporal/schedules/${scheduleRef}/placement-lock`;
+};
+
+/**
+ * @summary Set Self Schedule Placement Lock
+ */
+export const temporalSetSelfSchedulePlacementLock = async (
+  scheduleRef: string,
+  placementLockRequest: PlacementLockRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalSetSelfSchedulePlacementLockResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalSetSelfSchedulePlacementLockUrl(scheduleRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(placementLockRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalSetSelfSchedulePlacementLockResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalSetSelfSchedulePlacementLockResponse;
+};
+
+export type temporalGetScheduleReminderResponse200 = {
+  data: ScheduleReminderResponse;
+  status: 200;
+};
+
+export type temporalGetScheduleReminderResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalGetScheduleReminderResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalGetScheduleReminderResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalGetScheduleReminderResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetScheduleReminderResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalGetScheduleReminderResponseSuccess =
+  temporalGetScheduleReminderResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetScheduleReminderResponseError = (
+  | temporalGetScheduleReminderResponse400
+  | temporalGetScheduleReminderResponse401
+  | temporalGetScheduleReminderResponse404
+  | temporalGetScheduleReminderResponse422
+  | temporalGetScheduleReminderResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalGetScheduleReminderResponse =
+  | temporalGetScheduleReminderResponseSuccess
+  | temporalGetScheduleReminderResponseError;
+
+export const getTemporalGetScheduleReminderUrl = (scheduleRef: string) => {
+  return `/api/v1/temporal/schedules/${scheduleRef}/reminder`;
+};
+
+/**
+ * @summary Get Schedule Reminder
+ */
+export const temporalGetScheduleReminder = async (
+  scheduleRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetScheduleReminderResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalGetScheduleReminderUrl(scheduleRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetScheduleReminderResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetScheduleReminderResponse;
+};
+
+export type temporalConfigureScheduleReminderResponse200 = {
+  data: ScheduleReminderResponse;
+  status: 200;
+};
+
+export type temporalConfigureScheduleReminderResponse201 = {
+  data: ScheduleReminderResponse;
+  status: 201;
+};
+
+export type temporalConfigureScheduleReminderResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type temporalConfigureScheduleReminderResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type temporalConfigureScheduleReminderResponse403 = {
+  data: ProblemDetails;
+  status: 403;
+};
+
+export type temporalConfigureScheduleReminderResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type temporalConfigureScheduleReminderResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type temporalConfigureScheduleReminderResponse422 = {
+  data: ProblemDetails;
+  status: 422;
+};
+
+export type temporalConfigureScheduleReminderResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type temporalConfigureScheduleReminderResponseSuccess = (
+  | temporalConfigureScheduleReminderResponse200
+  | temporalConfigureScheduleReminderResponse201
+) & {
+  headers: Headers;
+};
+export type temporalConfigureScheduleReminderResponseError = (
+  | temporalConfigureScheduleReminderResponse400
+  | temporalConfigureScheduleReminderResponse401
+  | temporalConfigureScheduleReminderResponse403
+  | temporalConfigureScheduleReminderResponse404
+  | temporalConfigureScheduleReminderResponse409
+  | temporalConfigureScheduleReminderResponse422
+  | temporalConfigureScheduleReminderResponse500
+) & {
+  headers: Headers;
+};
+
+export type temporalConfigureScheduleReminderResponse =
+  | temporalConfigureScheduleReminderResponseSuccess
+  | temporalConfigureScheduleReminderResponseError;
+
+export const getTemporalConfigureScheduleReminderUrl = (
+  scheduleRef: string,
+) => {
+  return `/api/v1/temporal/schedules/${scheduleRef}/reminder`;
+};
+
+/**
+ * @summary Configure Schedule Reminder
+ */
+export const temporalConfigureScheduleReminder = async (
+  scheduleRef: string,
+  scheduleReminderRequest: ScheduleReminderRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalConfigureScheduleReminderResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalConfigureScheduleReminderUrl(scheduleRef),
+    {
+      ...options,
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(scheduleReminderRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalConfigureScheduleReminderResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalConfigureScheduleReminderResponse;
+};
+
+export type unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse200 =
+  {
+    data: UnscheduledScheduleResponse;
+    status: 200;
+  };
+
+export type unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse422 =
+  {
+    data: HTTPValidationError;
+    status: 422;
+  };
+
+export type unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponseSuccess =
+  unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse200 & {
+    headers: Headers;
+  };
+export type unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponseError =
+  unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse422 & {
+    headers: Headers;
+  };
+
+export type unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse =
+  | unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponseSuccess
+  | unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponseError;
+
+export const getUnscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostUrl =
+  (scheduleRef: string) => {
+    return `/api/v1/temporal/schedules/${scheduleRef}/unschedule`;
+  };
+
+/**
+ * @summary Unschedule Schedule
+ */
+export const unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePost =
+  async (
+    scheduleRef: string,
+    unscheduleScheduleRequest: UnscheduleScheduleRequest,
+    options?: RequestInit,
+    fetchFn?: typeof globalThis.fetch,
+  ): Promise<unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse> => {
+    const getHeaders = (
+      h?: NonNullable<RequestInit['headers']>,
+    ): Record<string, string | readonly string[]> => {
+      if (!h) return {};
+      if (h instanceof Headers) return Object.fromEntries(h.entries());
+      if (Array.isArray(h)) return Object.fromEntries(h);
+      return h;
+    };
+    const res = await (fetchFn ?? fetch)(
+      getUnscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostUrl(
+        scheduleRef,
+      ),
+      {
+        ...options,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getHeaders(options?.headers),
+        },
+        body: JSON.stringify(unscheduleScheduleRequest),
+      },
+    );
+
+    const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+    const data: unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse['data'] =
+      body ? JSON.parse(body) : {};
+    return {
+      data,
+      status: res.status,
+      headers: res.headers,
+    } as unscheduleScheduleApiV1TemporalSchedulesScheduleRefUnschedulePostResponse;
+  };
+
+export type undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse200 =
+  {
+    data:
+      | RestoredScheduleResponse
+      | RestoredScheduleDateSpanResponse
+      | RestoredScheduleNamedZoneResponse
+      | RestoredScheduleAbsoluteResponse
+      | RestoredScheduleCoarseResponse;
+    status: 200;
+  };
+
+export type undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse422 =
+  {
+    data: HTTPValidationError;
+    status: 422;
+  };
+
+export type undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponseSuccess =
+  undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse200 & {
+    headers: Headers;
+  };
+export type undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponseError =
+  undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse422 & {
+    headers: Headers;
+  };
+
+export type undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse =
+  | undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponseSuccess
+  | undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponseError;
+
+export const getUndoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostUrl =
+  (scheduleRef: string) => {
+    return `/api/v1/temporal/schedules/${scheduleRef}/unschedule/undo`;
+  };
+
+/**
+ * @summary Undo Schedule Unschedule
+ */
+export const undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPost =
+  async (
+    scheduleRef: string,
+    undoScheduleUnscheduleRequest: UndoScheduleUnscheduleRequest,
+    options?: RequestInit,
+    fetchFn?: typeof globalThis.fetch,
+  ): Promise<undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse> => {
+    const getHeaders = (
+      h?: NonNullable<RequestInit['headers']>,
+    ): Record<string, string | readonly string[]> => {
+      if (!h) return {};
+      if (h instanceof Headers) return Object.fromEntries(h.entries());
+      if (Array.isArray(h)) return Object.fromEntries(h);
+      return h;
+    };
+    const res = await (fetchFn ?? fetch)(
+      getUndoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostUrl(
+        scheduleRef,
+      ),
+      {
+        ...options,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getHeaders(options?.headers),
+        },
+        body: JSON.stringify(undoScheduleUnscheduleRequest),
+      },
+    );
+
+    const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+    const data: undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse['data'] =
+      body ? JSON.parse(body) : {};
+    return {
+      data,
+      status: res.status,
+      headers: res.headers,
+    } as undoScheduleUnscheduleApiV1TemporalSchedulesScheduleRefUnscheduleUndoPostResponse;
+  };
+
+export type temporalGetSessionPanelResponse200 = {
+  data: SessionPanelResponse;
+  status: 200;
+};
+
+export type temporalGetSessionPanelResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetSessionPanelResponseSuccess =
+  temporalGetSessionPanelResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetSessionPanelResponseError =
+  temporalGetSessionPanelResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalGetSessionPanelResponse =
+  temporalGetSessionPanelResponseSuccess | temporalGetSessionPanelResponseError;
+
+export const getTemporalGetSessionPanelUrl = (
+  params?: TemporalGetSessionPanelParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/session-panel?${stringifiedParams}`
+    : `/api/v1/temporal/session-panel`;
+};
+
+/**
+ * @summary Get Session Panel
+ */
+export const temporalGetSessionPanel = async (
+  params?: TemporalGetSessionPanelParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetSessionPanelResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalGetSessionPanelUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetSessionPanelResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetSessionPanelResponse;
+};
+
+export type temporalGetSessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalGetSessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalGetSessionResponseSuccess =
+  temporalGetSessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalGetSessionResponseError = temporalGetSessionResponse422 & {
+  headers: Headers;
+};
+
+export type temporalGetSessionResponse =
+  temporalGetSessionResponseSuccess | temporalGetSessionResponseError;
+
+export const getTemporalGetSessionUrl = (sessionRef: string) => {
+  return `/api/v1/temporal/sessions/${sessionRef}`;
+};
+
+/**
+ * @summary Get Session
+ */
+export const temporalGetSession = async (
+  sessionRef: string,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalGetSessionResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalGetSessionUrl(sessionRef), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalGetSessionResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalGetSessionResponse;
+};
+
+export type temporalEndSessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalEndSessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalEndSessionResponseSuccess =
+  temporalEndSessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalEndSessionResponseError = temporalEndSessionResponse422 & {
+  headers: Headers;
+};
+
+export type temporalEndSessionResponse =
+  temporalEndSessionResponseSuccess | temporalEndSessionResponseError;
+
+export const getTemporalEndSessionUrl = (sessionRef: string) => {
+  return `/api/v1/temporal/sessions/${sessionRef}/end`;
+};
+
+/**
+ * @summary End Session
+ */
+export const temporalEndSession = async (
+  sessionRef: string,
+  sessionEndCommand: SessionEndCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalEndSessionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalEndSessionUrl(sessionRef), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(sessionEndCommand),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalEndSessionResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalEndSessionResponse;
+};
+
+export type temporalPauseSessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalPauseSessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalPauseSessionResponseSuccess =
+  temporalPauseSessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalPauseSessionResponseError =
+  temporalPauseSessionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalPauseSessionResponse =
+  temporalPauseSessionResponseSuccess | temporalPauseSessionResponseError;
+
+export const getTemporalPauseSessionUrl = (sessionRef: string) => {
+  return `/api/v1/temporal/sessions/${sessionRef}/pause`;
+};
+
+/**
+ * @summary Pause Session
+ */
+export const temporalPauseSession = async (
+  sessionRef: string,
+  sessionEndCommand: SessionEndCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalPauseSessionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalPauseSessionUrl(sessionRef), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(sessionEndCommand),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalPauseSessionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalPauseSessionResponse;
+};
+
+export type temporalResumeSessionResponse200 = {
+  data: SessionResponse;
+  status: 200;
+};
+
+export type temporalResumeSessionResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalResumeSessionResponseSuccess =
+  temporalResumeSessionResponse200 & {
+    headers: Headers;
+  };
+export type temporalResumeSessionResponseError =
+  temporalResumeSessionResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalResumeSessionResponse =
+  temporalResumeSessionResponseSuccess | temporalResumeSessionResponseError;
+
+export const getTemporalResumeSessionUrl = (sessionRef: string) => {
+  return `/api/v1/temporal/sessions/${sessionRef}/resume`;
+};
+
+/**
+ * @summary Resume Session
+ */
+export const temporalResumeSession = async (
+  sessionRef: string,
+  sessionEndCommand: SessionEndCommand,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalResumeSessionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalResumeSessionUrl(sessionRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(sessionEndCommand),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalResumeSessionResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalResumeSessionResponse;
+};
+
+export type temporalListSubjectSessionsResponse200 = {
+  data: SessionResponse[];
+  status: 200;
+};
+
+export type temporalListSubjectSessionsResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalListSubjectSessionsResponseSuccess =
+  temporalListSubjectSessionsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListSubjectSessionsResponseError =
+  temporalListSubjectSessionsResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalListSubjectSessionsResponse =
+  | temporalListSubjectSessionsResponseSuccess
+  | temporalListSubjectSessionsResponseError;
+
+export const getTemporalListSubjectSessionsUrl = (
+  params: TemporalListSubjectSessionsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['subject_ref'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/subject-session-lists?${stringifiedParams}`
+    : `/api/v1/temporal/subject-session-lists`;
+};
+
+/**
+ * Ordered sessions for distinct owned subjects. Empty lists contribute no rows.
+ * @summary List Subject Sessions
+ */
+export const temporalListSubjectSessions = async (
+  params: TemporalListSubjectSessionsParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListSubjectSessionsResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalListSubjectSessionsUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListSubjectSessionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListSubjectSessionsResponse;
+};
+
+export type temporalListProductTagsResponse200 = {
+  data: ProductTagResponse[];
+  status: 200;
+};
+
+export type temporalListProductTagsResponseSuccess =
+  temporalListProductTagsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListProductTagsResponse =
+  temporalListProductTagsResponseSuccess;
+
+export const getTemporalListProductTagsUrl = () => {
+  return `/api/v1/temporal/tags`;
+};
+
+/**
+ * @summary List Tags
+ */
+export const temporalListProductTags = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListProductTagsResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListProductTagsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListProductTagsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListProductTagsResponse;
+};
+
+export type temporalCreateProductTagResponse201 = {
+  data: ProductTagResponse;
+  status: 201;
+};
+
+export type temporalCreateProductTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalCreateProductTagResponseSuccess =
+  temporalCreateProductTagResponse201 & {
+    headers: Headers;
+  };
+export type temporalCreateProductTagResponseError =
+  temporalCreateProductTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalCreateProductTagResponse =
+  | temporalCreateProductTagResponseSuccess
+  | temporalCreateProductTagResponseError;
+
+export const getTemporalCreateProductTagUrl = () => {
+  return `/api/v1/temporal/tags`;
+};
+
+/**
+ * @summary Create Tag
+ */
+export const temporalCreateProductTag = async (
+  createProductTagRequest: CreateProductTagRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalCreateProductTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalCreateProductTagUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createProductTagRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalCreateProductTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalCreateProductTagResponse;
+};
+
+export type temporalListItemTagsResponse200 = {
+  data: ProductTagEdgeResponse[];
+  status: 200;
+};
+
+export type temporalListItemTagsResponseSuccess =
+  temporalListItemTagsResponse200 & {
+    headers: Headers;
+  };
+export type temporalListItemTagsResponse = temporalListItemTagsResponseSuccess;
+
+export const getTemporalListItemTagsUrl = () => {
+  return `/api/v1/temporal/tags/assignments`;
+};
+
+/**
+ * @summary List Item Tags
+ */
+export const temporalListItemTags = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalListItemTagsResponse> => {
+  const res = await (fetchFn ?? fetch)(getTemporalListItemTagsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalListItemTagsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalListItemTagsResponse;
+};
+
+export type temporalArchiveProductTagResponse200 = {
+  data: ProductTagMutationResponse;
+  status: 200;
+};
+
+export type temporalArchiveProductTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalArchiveProductTagResponseSuccess =
+  temporalArchiveProductTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalArchiveProductTagResponseError =
+  temporalArchiveProductTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalArchiveProductTagResponse =
+  | temporalArchiveProductTagResponseSuccess
+  | temporalArchiveProductTagResponseError;
+
+export const getTemporalArchiveProductTagUrl = (tagRef: string) => {
+  return `/api/v1/temporal/tags/${tagRef}/archive`;
+};
+
+/**
+ * @summary Archive Tag
+ */
+export const temporalArchiveProductTag = async (
+  tagRef: string,
+  archiveProductTagRequest: ArchiveProductTagRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalArchiveProductTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(
+    getTemporalArchiveProductTagUrl(tagRef),
+    {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(archiveProductTagRequest),
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalArchiveProductTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalArchiveProductTagResponse;
+};
+
+export type temporalRenameProductTagResponse200 = {
+  data: ProductTagMutationResponse;
+  status: 200;
+};
+
+export type temporalRenameProductTagResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalRenameProductTagResponseSuccess =
+  temporalRenameProductTagResponse200 & {
+    headers: Headers;
+  };
+export type temporalRenameProductTagResponseError =
+  temporalRenameProductTagResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalRenameProductTagResponse =
+  | temporalRenameProductTagResponseSuccess
+  | temporalRenameProductTagResponseError;
+
+export const getTemporalRenameProductTagUrl = (tagRef: string) => {
+  return `/api/v1/temporal/tags/${tagRef}/name`;
+};
+
+/**
+ * @summary Rename Tag
+ */
+export const temporalRenameProductTag = async (
+  tagRef: string,
+  renameProductTagRequest: RenameProductTagRequest,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalRenameProductTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getTemporalRenameProductTagUrl(tagRef), {
+    ...options,
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(renameProductTagRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalRenameProductTagResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalRenameProductTagResponse;
+};
+
+export type getTimelineWindowApiV1TemporalTimelineWindowGetResponse200 = {
+  data: TimelineWindowEmptyResponse | TimelineWindowItemsResponse;
+  status: 200;
+};
+
+export type getTimelineWindowApiV1TemporalTimelineWindowGetResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type getTimelineWindowApiV1TemporalTimelineWindowGetResponseSuccess =
+  getTimelineWindowApiV1TemporalTimelineWindowGetResponse200 & {
+    headers: Headers;
+  };
+export type getTimelineWindowApiV1TemporalTimelineWindowGetResponseError =
+  getTimelineWindowApiV1TemporalTimelineWindowGetResponse422 & {
+    headers: Headers;
+  };
+
+export type getTimelineWindowApiV1TemporalTimelineWindowGetResponse =
+  | getTimelineWindowApiV1TemporalTimelineWindowGetResponseSuccess
+  | getTimelineWindowApiV1TemporalTimelineWindowGetResponseError;
+
+export const getGetTimelineWindowApiV1TemporalTimelineWindowGetUrl = (
+  params: GetTimelineWindowApiV1TemporalTimelineWindowGetParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/timeline/window?${stringifiedParams}`
+    : `/api/v1/temporal/timeline/window`;
+};
+
+/**
+ * @summary Get Timeline Window
+ */
+export const getTimelineWindowApiV1TemporalTimelineWindowGet = async (
+  params: GetTimelineWindowApiV1TemporalTimelineWindowGetParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<getTimelineWindowApiV1TemporalTimelineWindowGetResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getGetTimelineWindowApiV1TemporalTimelineWindowGetUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTimelineWindowApiV1TemporalTimelineWindowGetResponse['data'] =
+    body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getTimelineWindowApiV1TemporalTimelineWindowGetResponse;
 };

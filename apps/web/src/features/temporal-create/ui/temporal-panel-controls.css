@@ -1,0 +1,681 @@
+:root {
+  /* One authoring scale for Create and Edit. A future user preference can
+     override these properties without changing the individual controls. */
+  /* Muted navy shared by Quick, Advanced, Edit and Inspector. */
+  --dante-temporal-editor-modal-surface: #0d1524;
+  --dante-temporal-editor-section-surface: #111c2d;
+  --dante-temporal-editor-field-surface: #172438;
+  --dante-temporal-editor-border: #4a5e76;
+  --dante-temporal-form-text-size: 16px;
+  --dante-temporal-form-label-size: 15px;
+  --dante-temporal-form-helper-size: 13px;
+  --dante-temporal-section-title-size: 18px;
+  --dante-temporal-kind-title-size: 18px;
+  --dante-temporal-action-text-size: 16px;
+  --dante-temporal-action-height: 44px;
+  --dante-temporal-control-height: 44px;
+  --dante-temporal-recurrence-setting-size: 17px;
+  --dante-temporal-menu-surface: #111b2d;
+  --dante-temporal-menu-selected: #2c3b53;
+  --dante-temporal-menu-text: #f3f0ea;
+  --dante-temporal-menu-option-size: 17px;
+  /* Preserve older recurrence overrides while all native menus converge. */
+  --dante-temporal-recurrence-menu-surface: var(--dante-temporal-menu-surface);
+  --dante-temporal-recurrence-menu-selected: var(
+    --dante-temporal-menu-selected
+  );
+  --dante-temporal-recurrence-menu-text: var(--dante-temporal-menu-text);
+  --dante-temporal-zone-menu-width: 340px;
+}
+
+/* Scope the warm neutral text and chrome to temporal panels. Timeline cards,
+   Life Area accents and runtime/error colors retain their own semantics. */
+:is(
+  .temporal-create-composer,
+  .timeline-event-modal--edit,
+  .timeline-event-modal--inspector,
+  .temporal-create-timezone-panel.is-config-dialog
+) {
+  --dante-semantic-color-home-surface-primary: var(
+    --dante-temporal-editor-modal-surface
+  );
+  --dante-semantic-color-home-surface-raised: var(
+    --dante-temporal-editor-section-surface
+  );
+  --dante-semantic-color-home-surface-control: var(
+    --dante-temporal-editor-field-surface
+  );
+  --dante-semantic-color-home-surface-overlay: var(
+    --dante-temporal-editor-modal-surface
+  );
+  --dante-semantic-color-home-text-primary: #f3f0ea;
+  --dante-semantic-color-home-text-secondary: #cbd3dc;
+  --dante-semantic-color-home-text-muted: #aab8c8;
+  --dante-semantic-color-home-border-subtle: #34445c;
+  --dante-semantic-color-home-border-strong: var(
+    --dante-temporal-editor-border
+  );
+  --dante-surface: var(--dante-temporal-editor-section-surface);
+}
+
+/* The same compact zone picker accompanies the time mode in Create and Edit. */
+.temporal-time-mode-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px 12px;
+  min-width: 0;
+}
+.temporal-time-mode-toolbar > :first-child {
+  min-width: 0;
+}
+.temporal-time-mode-toolbar > .temporal-create-timezone-control {
+  justify-self: end;
+}
+@media (max-width: 420px) {
+  .temporal-time-mode-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .temporal-time-mode-toolbar > .temporal-create-timezone-control {
+    justify-self: end;
+  }
+}
+
+.temporal-create-composer:not(.is-advanced) .temporal-create-timing-section {
+  display: contents;
+}
+
+.temporal-create-composer.is-advanced .temporal-create-timing-section {
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--dante-semantic-color-home-border-subtle);
+  border-radius: 12px;
+  background: var(--dante-temporal-editor-section-surface);
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-control {
+  position: relative;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-trigger {
+  display: flex;
+  width: auto !important;
+  max-width: 100%;
+  min-height: var(--dante-temporal-control-height);
+  height: auto !important;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+.temporal-time-mode-toolbar .temporal-create-timezone-trigger svg {
+  flex: none;
+  color: #8bd3ef;
+}
+
+.temporal-time-mode-toolbar .temporal-create-timezone-chevron {
+  flex: none;
+  margin-left: 4px;
+}
+
+:is(
+    .temporal-create-composer,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-panel {
+  box-sizing: border-box;
+  right: 0;
+  left: auto;
+  width: min(var(--dante-temporal-zone-menu-width), calc(100vw - 32px));
+  max-width: none;
+}
+
+.temporal-create-timezone-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--dante-temporal-control-height);
+  padding: 0 12px;
+  border: 1px solid var(--dante-semantic-color-home-border-subtle);
+  border-radius: 8px;
+  color: var(--dante-semantic-color-home-text-primary);
+  background: var(--dante-temporal-editor-field-surface);
+  font: inherit;
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+.temporal-time-mode-toolbar .temporal-create-timezone-list > button {
+  min-height: var(--dante-temporal-control-height);
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+.temporal-create-timezone-empty {
+  margin: 8px 10px;
+  color: var(--dante-semantic-color-home-text-muted);
+  font-size: var(--dante-temporal-form-helper-size);
+}
+
+.temporal-create-composer.is-advanced,
+.timeline-activity-editor,
+.timeline-event-modal--edit,
+.timeline-recurring-series-editor {
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-create-timezone-control {
+  width: 100%;
+  min-width: 0;
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-create-timezone-trigger {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-height: var(--dante-temporal-control-height);
+  height: auto;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-create-timezone-label {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-create-timezone-divider {
+  align-self: stretch;
+  flex: none;
+  width: 1px;
+  margin: 2px 12px;
+  background: var(--dante-semantic-color-home-border-subtle);
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-create-timezone-chevron {
+  flex: none;
+  margin-left: 12px;
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-create-timezone-list
+  > button {
+  min-height: var(--dante-temporal-control-height);
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+.dante-temporal-panel-close.dante-temporal-panel-close {
+  display: grid;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-control, #151f2e) 72%,
+    transparent
+  );
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dante-temporal-panel-close.dante-temporal-panel-close:hover:not(:disabled) {
+  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-control, #151f2e) 90%,
+    white 3%
+  );
+}
+
+.dante-temporal-panel-actions > button {
+  min-height: var(--dante-temporal-action-height);
+  padding: 0 16px;
+  border: 1px solid
+    var(
+      --dante-semantic-color-home-chrome-active-border,
+      rgba(234, 92, 18, 0.26)
+    );
+  border-radius: 999px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: var(--dante-semantic-color-home-surface-control, #151f2e);
+  font: inherit;
+  font-size: var(--dante-temporal-action-text-size);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dante-temporal-panel-actions > button.is-primary {
+  border-color: var(
+    --dante-semantic-color-home-chrome-active-border,
+    rgba(234, 92, 18, 0.255)
+  );
+  color: #fff2e9;
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-chrome-active, #ea5c12) 19%,
+    rgba(9, 17, 29, 0.94)
+  );
+}
+
+.dante-temporal-panel-actions > button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+/* Temporal errors: visually red borders/labels only, but keep descriptions accessible. */
+.temporal-create-timing-section .temporal-create-field-error,
+.timeline-event-schedule-editor .temporal-create-field-error,
+.timeline-activity-editor__interval-fields > .temporal-create-field-error {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:is(.temporal-create-timing-section, .timeline-event-schedule-editor)
+  .temporal-create-time-control[data-time-invalid='true']
+  .temporal-create-time-control__field {
+  outline: 2px solid var(--dante-timeline-tone-urgent, #ff5b64);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+.temporal-create-date-picker__trigger[data-date-invalid='true'] {
+  outline: 2px solid var(--dante-timeline-tone-urgent, #ff5b64);
+  outline-offset: -2px;
+}
+.temporal-create-timing-section
+  .temporal-create-activity-interval[data-create-invalid='true']
+  .temporal-create-activity-interval__fields,
+.timeline-activity-editor
+  .temporal-create-activity-interval[data-edit-invalid='true']
+  .temporal-create-activity-interval__fields,
+.timeline-recurring-series-editor
+  .temporal-create-activity-interval[data-edit-invalid='true']
+  .temporal-create-activity-interval__fields {
+  outline: 2px solid var(--dante-timeline-tone-urgent, #ff5b64);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.temporal-create-timing-section
+  .temporal-create-activity-interval[data-create-invalid='true']
+  > .temporal-create-activity-interval__label,
+.timeline-activity-editor
+  .temporal-create-activity-interval[data-edit-invalid='true']
+  > .temporal-create-activity-interval__label,
+.timeline-recurring-series-editor
+  .temporal-create-activity-interval[data-edit-invalid='true']
+  > .temporal-create-activity-interval__label,
+.temporal-create-primary-interval-label[data-primary-invalid='true'] {
+  color: var(--dante-timeline-tone-urgent, #ff5b64);
+}
+
+/* The optional boundary timezone is inside the existing clock popover. */
+.temporal-create-time-picker__zone {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--dante-semantic-color-home-border-subtle);
+}
+.temporal-create-time-picker__zone > label {
+  color: var(--dante-semantic-color-home-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.temporal-create-time-picker__zone .temporal-create-timezone-control {
+  width: 100%;
+  min-width: 0;
+}
+.temporal-create-time-picker__zone .temporal-create-timezone-trigger {
+  width: 100%;
+  min-height: 34px;
+}
+.temporal-create-time-picker__zone .temporal-create-timezone-panel {
+  position: absolute;
+  z-index: 5;
+  width: min(340px, calc(100vw - 32px));
+  max-width: none;
+}
+
+/* Single/dual interval layout is shared across Advanced Create and every Edit.
+   The sixth remove column is present only for removable interval rows.
+   Quick Create keeps its existing compact geometry. */
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-schedule-time-grid.temporal-schedule-time-grid {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns:
+    minmax(92px, 0.8fr) minmax(132px, 1.2fr) 22px
+    minmax(132px, 1.2fr) minmax(92px, 0.8fr) !important;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  gap: 6px 8px;
+  align-items: center;
+}
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-schedule-time-grid.temporal-schedule-time-grid.has-remove-track {
+  grid-template-columns:
+    minmax(92px, 0.8fr) minmax(132px, 1.2fr) 22px
+    minmax(132px, 1.2fr) minmax(92px, 0.8fr) 28px !important;
+}
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-schedule-time-grid
+  :is(
+    .temporal-create-date-picker__trigger,
+    .temporal-create-time-control__field
+  ) {
+  box-sizing: border-box;
+  min-height: 46px;
+}
+
+/* The time mode and zone selector share one 40px visual rhythm. */
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  :is(
+    .temporal-create-choice-row,
+    .timeline-activity-editor__placement,
+    .timeline-event-schedule-editor__modes
+  )
+  > button {
+  box-sizing: border-box;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  > .temporal-create-timezone-control
+  > .temporal-create-timezone-trigger {
+  box-sizing: border-box;
+  width: auto !important;
+  min-width: 156px;
+  min-height: 40px;
+  height: 40px !important;
+  padding: 0 14px;
+  gap: 9px;
+  font-size: 14px;
+}
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-time-mode-toolbar
+  .temporal-create-timezone-label {
+  font-size: 14px;
+}
+
+/* Keep Aggiungi intervallo inset without moving the actual date/time grid. */
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-event-modal--edit,
+    .timeline-recurring-series-editor
+  )
+  .temporal-create-activity-intervals
+  > .temporal-create-activity-intervals__add {
+  margin-left: 24px !important;
+}
+
+@media (max-width: 720px) and (min-width: 561px) {
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid.temporal-schedule-time-grid {
+    grid-template-columns:
+      minmax(74px, 0.8fr) minmax(104px, 1fr) 18px
+      minmax(104px, 1fr) minmax(74px, 0.8fr) !important;
+    gap: 4px;
+  }
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid.temporal-schedule-time-grid.has-remove-track {
+    grid-template-columns:
+      minmax(74px, 0.8fr) minmax(104px, 1fr) 18px
+      minmax(104px, 1fr) minmax(74px, 0.8fr) 28px !important;
+  }
+}
+@media (max-width: 560px) {
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid.temporal-schedule-time-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px;
+  }
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid.temporal-schedule-time-grid.has-remove-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 28px !important;
+  }
+  .temporal-create-composer.is-advanced
+    .temporal-create-u2-when.temporal-schedule-time-grid
+    > .temporal-create-u2-date-field {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .temporal-create-composer.is-advanced
+    .temporal-create-u2-when.temporal-schedule-time-grid
+    > .temporal-create-u2-date-field
+    + .temporal-create-time-control {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .temporal-create-composer.is-advanced
+    .temporal-create-u2-when.temporal-schedule-time-grid
+    > .temporal-create-time-control:has([data-create-path='endTime']) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .temporal-create-composer.is-advanced
+    .temporal-create-u2-when.temporal-schedule-time-grid
+    > .temporal-create-date-picker {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .temporal-create-composer.is-advanced
+    .temporal-create-u2-when.temporal-schedule-time-grid
+    > .temporal-create-time-band-control {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+  :is(.timeline-event-modal--edit, .timeline-recurring-series-editor)
+    .temporal-schedule-time-grid
+    > .temporal-create-activity-interval__arrow {
+    display: none;
+  }
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid
+    > .temporal-create-date-picker:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid
+    > .temporal-create-time-control:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid
+    > .temporal-create-time-control:nth-child(4) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid
+    > .temporal-create-date-picker:nth-child(5) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  :is(.timeline-event-modal--edit, .timeline-recurring-series-editor)
+    .temporal-schedule-time-grid
+    > .temporal-create-time-band-control {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-event-modal--edit,
+      .timeline-recurring-series-editor
+    )
+    .temporal-schedule-time-grid
+    > .temporal-create-activity-interval__remove {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+/* Native menus use one popup palette in Quick, Advanced and every Edit. */
+:is(.temporal-create-composer, .timeline-event-modal--edit) select {
+  color-scheme: dark;
+}
+
+:is(.temporal-create-composer, .timeline-event-modal--edit) select option {
+  color: var(--dante-temporal-menu-text);
+  background: var(--dante-temporal-menu-surface);
+  font-size: var(--dante-temporal-menu-option-size);
+}
+
+:is(.temporal-create-composer, .timeline-event-modal--edit)
+  select
+  option:checked {
+  background: var(--dante-temporal-menu-selected);
+}

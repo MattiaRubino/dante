@@ -1,0 +1,227 @@
+/* The first and additional Activity intervals share one grid, with a reserved
+   remove track on the first row. The label is an actual row, not a pseudo
+   element that shifts individual controls out of alignment. */
+.temporal-create-composer.is-advanced
+  .temporal-create-timing-section.is-activity {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--dante-semantic-color-home-border-subtle);
+  border-radius: 12px;
+  background: var(--dante-temporal-editor-section-surface);
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-timing-section.is-activity
+  .temporal-create-u2-when.temporal-create-u2-when,
+.temporal-create-composer.is-advanced
+  .temporal-create-timing-section.is-activity
+  .temporal-create-activity-interval__fields.temporal-create-activity-interval__fields {
+  grid-template-columns:
+    minmax(110px, 1fr) minmax(150px, 1.4fr) 20px
+    minmax(150px, 1.4fr) minmax(110px, 1fr) 28px;
+  max-width: none;
+  column-gap: 8px;
+}
+
+.temporal-create-primary-interval-label {
+  grid-column: 1 / -1;
+  margin-left: 12px;
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  font-size: var(--dante-temporal-form-helper-size);
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.temporal-create-composer:not(.is-advanced)
+  .temporal-create-primary-interval-label {
+  display: none;
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-timing-section.is-activity
+  .temporal-create-activity-interval__label {
+  margin-left: 12px;
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-inline-time-editor,
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-interval__fields
+  .temporal-create-inline-time-editor {
+  grid-template-columns: minmax(0, 1fr) 7px minmax(0, 1fr);
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.temporal-create-composer.is-advanced
+  .temporal-create-u2-when
+  .temporal-create-time-segment,
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-interval__fields
+  .temporal-create-time-segment {
+  min-width: 0;
+}
+
+/* Duration is derivable from start/end and does not deserve a second visual
+   line under the primary interval. Removing it also keeps interval 1 aligned
+   with interval 2+ vertically. */
+.temporal-create-composer.is-advanced
+  .temporal-create-time-control:has(
+    > .temporal-create-time-raw-input[data-create-path='endTime']
+  )
+  > small {
+  display: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-intervals {
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 0;
+}
+
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-interval {
+  gap: 4px;
+}
+
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-interval__label {
+  margin-left: 2px;
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  font-size: var(--dante-temporal-form-helper-size);
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  line-height: 12px;
+  text-transform: uppercase;
+}
+
+/* The action follows the whole interval row with its own tap target. Keep
+   the actual localized button text visible in both Create and Edit. */
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-intervals
+  > .temporal-create-activity-intervals__add {
+  display: inline-flex;
+  min-height: var(--dante-temporal-action-height);
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--dante-semantic-color-home-border-subtle) !important;
+  border-radius: 9px;
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  background: color-mix(
+    in srgb,
+    var(--dante-semantic-color-home-surface-control, #151f2e) 68%,
+    transparent
+  ) !important;
+  font-size: var(--dante-temporal-action-text-size);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.temporal-create-timing-section.is-activity
+  .temporal-create-activity-intervals__add {
+  margin-left: 32px !important;
+}
+
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-intervals
+  > .temporal-create-activity-intervals__add:hover,
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-activity-intervals
+  > .temporal-create-activity-intervals__add:focus-visible {
+  border-color: color-mix(in srgb, #ea5c12 55%, transparent) !important;
+  color: var(--dante-semantic-color-home-chrome-active-text, #f0a06f);
+  background: color-mix(in srgb, #ea5c12 5%, transparent) !important;
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .temporal-create-composer.is-advanced .temporal-create-u2-when {
+    grid-template-columns:
+      minmax(92px, 1fr) minmax(118px, 0.82fr) 18px
+      minmax(118px, 0.82fr) minmax(92px, 1fr);
+    gap: 4px;
+  }
+
+  :is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+    .temporal-create-activity-interval__fields {
+    grid-template-columns:
+      minmax(92px, 1fr) minmax(118px, 0.82fr) 18px
+      minmax(118px, 0.82fr) minmax(92px, 1fr) 28px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 560px) {
+  .temporal-create-composer.is-advanced
+    .temporal-create-timing-section.is-activity
+    .temporal-create-u2-when.temporal-create-u2-when,
+  .temporal-create-composer.is-advanced
+    .temporal-create-timing-section.is-activity
+    .temporal-create-activity-interval__fields.temporal-create-activity-interval__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 28px;
+  }
+
+  .temporal-create-timing-section.is-activity
+    .temporal-create-u2-when:not(.is-quick-date-rows)
+    > .temporal-create-u2-date-field {
+    grid-column: 1;
+  }
+
+  .temporal-create-timing-section.is-activity
+    .temporal-create-u2-when:not(.is-quick-date-rows)
+    > .temporal-create-u2-date-field
+    + .temporal-create-time-control {
+    grid-column: 2;
+  }
+
+  .temporal-create-timing-section.is-activity
+    .temporal-create-u2-when:not(.is-quick-date-rows)
+    > .temporal-create-time-control:has([data-create-path='endTime']) {
+    grid-column: 1;
+  }
+
+  .temporal-create-timing-section.is-activity
+    .temporal-create-u2-when:not(.is-quick-date-rows)
+    > .temporal-create-date-picker {
+    grid-column: 2;
+  }
+
+  :is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+    .temporal-create-activity-interval__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 28px;
+  }
+
+  :is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+    .temporal-create-activity-interval__arrow {
+    display: none;
+  }
+
+  :is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+    .temporal-create-activity-interval__fields
+    > .temporal-create-date-picker:first-child {
+    grid-column: 1;
+  }
+
+  :is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+    .temporal-create-activity-interval__fields
+    > .temporal-create-time-control:nth-child(2) {
+    grid-column: 2;
+  }
+
+  :is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+    .temporal-create-activity-interval__fields
+    > .temporal-create-time-control:nth-child(4) {
+    grid-column: 1;
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "experiment": "EXP-06a",
+  "python": "3.13.5",
+  "seed": 20261215,
+  "grid_size": 97,
+  "center_index": 48,
+  "pairwise_order_checks": 4656,
+  "comparisons": {
+    "exhaustive_11_position_subsets": 6144,
+    "random_full_grid_subsets": 15000,
+    "boundary_cases": 15
+  },
+  "total_top_k_comparisons": 21159,
+  "mismatches": 0,
+  "limitations": [
+    "Compares exact mathematical argmin, not CP-SAT runtime or actual status.",
+    "Inputs already valid; no business rule, snapshot, version/fingerprint or failure-mode equivalence established.",
+    "No performance claim or DANTE change."
+  ]
+}

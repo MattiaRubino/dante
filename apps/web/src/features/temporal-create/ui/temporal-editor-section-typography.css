@@ -1,0 +1,230 @@
+/* Shared advanced authoring typography; no impact on Timeline cards.
+ * Sessioni attività and Scaletta headings stay conditional on the first row. */
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit
+  )
+  .temporal-editor-section-heading.temporal-editor-section-heading,
+.timeline-event-modal--edit
+  .timeline-activity-editor__body
+  .temporal-editor-section-heading.temporal-editor-section-heading {
+  color: var(--dante-semantic-color-home-text-primary, #f1f5f7);
+  font-size: var(--dante-temporal-section-title-size);
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit
+  )
+  .temporal-create-description-section
+  h3 {
+  color: var(--dante-semantic-color-home-text-primary, #f1f5f7);
+  font-size: var(--dante-temporal-section-title-size);
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit
+  )
+  :is(
+    .temporal-create-tree-add,
+    .temporal-create-objectives__add,
+    .temporal-create-activity-intervals__add,
+    .temporal-create-event-participants__add button,
+    .temporal-create-event-participants__new-person button
+  ) {
+  min-height: var(--dante-temporal-control-height);
+  padding-inline: 12px;
+  font-size: var(--dante-temporal-action-text-size);
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit
+  )
+  :is(
+    .temporal-create-tree-row__actions button,
+    .temporal-create-event-agenda__actions button,
+    .temporal-create-objective__actions button
+  ) {
+  min-width: var(--dante-temporal-control-height);
+  min-height: var(--dante-temporal-control-height);
+  font-size: var(--dante-temporal-action-text-size);
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit
+  )
+  :is(
+    .temporal-create-event-agenda__part > input,
+    .temporal-create-event-participants__row,
+    .temporal-create-event-participants__row select,
+    .temporal-create-event-participants__add select,
+    .temporal-create-event-participants__new-person input
+  ) {
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit
+  )
+  .temporal-create-event-participants__heading
+  span {
+  font-size: var(--dante-temporal-form-helper-size);
+  line-height: 1.5;
+}
+
+@media (max-width: 620px) {
+  :is(
+      .temporal-create-composer.is-advanced,
+      .timeline-activity-editor,
+      .timeline-event-modal--edit
+    )
+    :is(
+      .temporal-create-tree-add,
+      .temporal-create-objectives__add,
+      .temporal-create-activity-intervals__add
+    ) {
+    padding-inline: 10px;
+  }
+}
+
+/* The same Description surface in Create and Edit: one readable title and
+ * one inner input, not a second nested panel or a different spacing scheme. */
+
+/* Advanced Create and the Edit variants share the same Area section. Quick
+ * keeps its compact field without adding another bordered panel. */
+.temporal-create-composer:not(.is-advanced) .temporal-editor-area-section {
+  display: contents;
+}
+
+.temporal-create-composer:not(.is-advanced)
+  .temporal-editor-area-section
+  > .temporal-editor-section-heading {
+  display: none;
+}
+
+:is(
+    .temporal-create-composer.is-advanced,
+    .timeline-activity-editor,
+    .timeline-event-modal--edit
+  )
+  .temporal-editor-area-section.temporal-editor-area-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 16px 14px;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 14px;
+  background: var(--dante-temporal-editor-section-surface);
+}
+
+.temporal-editor-area-section > .temporal-editor-section-heading {
+  display: block;
+  margin: 0;
+  color: var(--dante-semantic-color-home-text-primary, #f1f5f7);
+  font-size: var(--dante-temporal-section-title-size);
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.timeline-event-modal--edit
+  .timeline-activity-editor__description.temporal-create-description-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: 14px;
+  background: var(--dante-temporal-editor-section-surface);
+}
+
+.timeline-event-modal--edit
+  .timeline-activity-editor__description.temporal-create-description-section
+  h3 {
+  margin: 0;
+}
+
+/* Writable descriptions use the same field surface in Create and Edit. */
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  textarea.temporal-create-advanced-description.temporal-create-advanced-description {
+  background: var(--dante-temporal-editor-field-surface);
+  color: var(--dante-semantic-color-home-text-primary, #f2f4f2);
+}
+
+/* Win over older Create/Edit form-specific headings with one shared scale. */
+.temporal-create-backdrop.is-advanced
+  .temporal-create-composer.is-advanced
+  :is(
+    .temporal-editor-section-heading.temporal-editor-section-heading,
+    .temporal-create-description-section.temporal-create-description-section h3
+  ),
+.timeline-event-modal--edit
+  :is(
+    .temporal-editor-section-heading.temporal-editor-section-heading,
+    .temporal-create-description-section.temporal-create-description-section h3
+  ) {
+  color: var(--dante-semantic-color-home-text-primary, #f1f5f7);
+  font-size: var(--dante-temporal-section-title-size);
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+/* Location and Reminder remain single-line fields. Align their frame, text
+ * and spacing in Advanced Create and every Edit without changing Quick. */
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-u2-location.temporal-create-u2-location {
+  height: var(--dante-temporal-control-height);
+  min-height: var(--dante-temporal-control-height);
+  margin-top: 0;
+  border-color: var(--dante-temporal-editor-border);
+  color: var(--dante-semantic-color-home-text-primary, #f2f4f2);
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-quick-reminder.temporal-create-quick-reminder {
+  min-height: var(--dante-temporal-control-height);
+  margin-top: 0;
+  color: var(--dante-semantic-color-home-text-primary, #f2f4f2);
+  font-size: var(--dante-temporal-form-text-size);
+}
+
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  .temporal-create-description-section.temporal-create-description-section {
+  gap: 10px;
+  min-width: 0;
+  margin-top: 0;
+  padding: 10px 16px 14px;
+}
+
+:is(.temporal-create-composer.is-advanced, .timeline-event-modal--edit)
+  textarea.temporal-create-advanced-description.temporal-create-advanced-description {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  margin-top: 0;
+  padding: 11px 12px;
+  border-color: var(--dante-temporal-editor-border);
+  border-radius: 11px;
+  font-size: var(--dante-temporal-form-text-size);
+  resize: vertical;
+}

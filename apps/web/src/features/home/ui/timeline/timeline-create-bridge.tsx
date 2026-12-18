@@ -11,7 +11,14 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import type { TemporalPlacement } from '../../../temporal';
+import type {
+  TemporalAuthoredActivityResult,
+  TemporalAuthoredEventResult,
+} from '../../../temporal/authoring-data-source';
+import type { DraftVaultItem } from '../../../temporal-create/application/remote-draft-vault';
+import { subscribeTemporalCreateDuplicate } from '../../../temporal-create/ui/temporal-create-duplicate-request';
 import {
+  createB14TemporalCreateRuntime,
   TemporalCreateContextCatalogProvider,
   TemporalCreateEntry,
   temporalCreateTimelineProjectionFromEffect,
@@ -20,6 +27,7 @@ import {
   type TemporalCreateContextOption,
   type TemporalCreateInvocation,
   type TemporalCreateMutationEffect,
+  type TemporalCreateRuntime,
   type TemporalCreateTimelineProjection,
 } from '../../../temporal-create';
 import { TIMELINE_POLICY } from './model/timeline-policy';
@@ -30,6 +38,8 @@ import type {
   TimelineGroupId,
   TimelineSemanticTone,
 } from './model/timeline-types';
+import { LEGACY_UNASSIGNED_GROUP } from './timeline-organization';
+import { TimelineDraftVault } from './timeline-draft-vault';
 import {
   TimelinePlanningTray,
   type TimelinePlanningTrayItem,
@@ -41,6 +51,7 @@ type TimelineCreateBridgeProps = Readonly<{
   defaultDate: PlainDate;
   groups: readonly TimelineGroup[];
   filters: ReadonlySet<TimelineGroupId>;
+  runtime?: TemporalCreateRuntime;
   onRevealDate: (date: PlainDate) => void;
   onCreateContext: (label: string, tone: TimelineSemanticTone) => TimelineGroup;
   onMaterializeCreatedEvent: (dateKey: string, event: TimelineEvent) => void;
@@ -48,6 +59,7 @@ type TimelineCreateBridgeProps = Readonly<{
   onRemoveCreatedEvent: (eventId: TimelineEvent['id']) => void;
   onRemoveCreatedAllDay: (itemId: string) => void;
   onBeforeOpen?: () => void;
+  creationEnabled?: boolean;
 }>;
 
 type PortalTarget = Readonly<{
@@ -248,6 +260,43 @@ function timelineAllDayFromProjection(
   });
 }
 
+/** U2 returns accepted Schedule identity without a local undo effect. */
+export function timelineAllDayFromAuthoredDateSpan(
+  kind: 'activity' | 'event',
+  authored: TemporalAuthoredActivityResult | TemporalAuthoredEventResult,
+): TimelineAllDayItem | null {
+  const schedule = authored.schedule;
+  if (!schedule || schedule.placement.kind !== 'date-span') return null;
+  const placement = schedule.placement;
+  return Object.freeze({
+    id: schedule.scheduleRef,
+    startDateKey: placement.startDate.toString(),
+    endDateExclusiveKey: placement.endDateExclusive.toString(),
+    title: authored.item.title,
+    groupId: authored.item.lifeAreaRef ?? LEGACY_UNASSIGNED_GROUP,
+    ...(authored.item.colorCode
+      ? { appearanceColorCode: authored.item.colorCode }
+      : {}),
+    canonicalBasis:
+      kind === 'activity'
+        ? {
+            kind: 'scheduled-activity' as const,
+            activityRef: authored.item.subjectRef,
+            scheduleRef: schedule.scheduleRef,
+            placementMaterialStateRef: schedule.placementMaterialStateRef,
+            placement,
+          }
+        : {
+            kind: 'scheduled-event' as const,
+            eventRef: authored.item.subjectRef,
+            scheduleRef: schedule.scheduleRef,
+            placementMaterialStateRef: schedule.placementMaterialStateRef,
+            placement,
+          },
+    origin: 'create' as const,
+  });
+}
+
 function isNativeMaterializedProjection(
   projection: TemporalCreateTimelineProjection,
 ): boolean {
@@ -304,6 +353,7 @@ export function TimelineCreateBridge({
   defaultDate,
   groups,
   filters,
+  runtime: runtimeOverride,
   onRevealDate,
   onCreateContext,
   onMaterializeCreatedEvent,
@@ -311,14 +361,23 @@ export function TimelineCreateBridge({
   onRemoveCreatedEvent,
   onRemoveCreatedAllDay,
   onBeforeOpen,
+  creationEnabled = true,
 }: TimelineCreateBridgeProps) {
   const { t } = useTranslation('common');
+  const [runtime] = useState(
+    () => runtimeOverride ?? createB14TemporalCreateRuntime(),
+  );
   const [effects, setEffects] = useState<
     readonly TemporalCreateAppliedEffect[]
   >([]);
   const [preview, setPreview] =
     useState<TemporalCreateTimelineProjection | null>(null);
   const [request, setRequest] = useState<TemporalCreateInvocation | null>(null);
+  const [draftRequest, setDraftRequest] = useState<{
+    id: number;
+    item: DraftVaultItem;
+    duplicate: boolean;
+  } | null>(null);
   const [layoutRevision, setLayoutRevision] = useState(0);
   const [undoEffect, setUndoEffect] =
     useState<TemporalCreateAppliedEffect | null>(null);
@@ -326,18 +385,40 @@ export function TimelineCreateBridge({
   const [planningFeedback, setPlanningFeedback] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
   const requestIdRef = useRef(0);
+  useEffect(
+    () =>
+      subscribeTemporalCreateDuplicate((duplicate) => {
+        setRequest({
+          id: ++requestIdRef.current,
+          date: duplicate.fields.date
+            ? Temporal.PlainDate.from(duplicate.fields.date)
+            : defaultDate,
+          seed: duplicate.fields,
+          duplicate,
+        });
+      }),
+    [defaultDate],
+  );
   const layoutFrameRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const rangeGestureRef = useRef<RangeGesture | null>(null);
 
   const contextOptions = useMemo<readonly TemporalCreateContextOption[]>(
     () =>
-      groups.map((group) => ({
-        id: group.id,
-        label: group.label,
-        tone: group.tone,
-        local: group.id.startsWith('local-context:'),
-      })),
+      groups
+        .filter((group) => !group.archived)
+        .map((group) => ({
+          id: group.id,
+          label: group.label,
+          tone: group.tone,
+          ...(group.organizationRevision === undefined
+            ? {}
+            : { revision: group.organizationRevision }),
+          ...(group.colorCode === undefined
+            ? {}
+            : { colorCode: group.colorCode }),
+          local: group.id.startsWith('local-context:'),
+        })),
     [groups],
   );
 
@@ -602,11 +683,17 @@ export function TimelineCreateBridge({
   const applied = useCallback(
     (effect: TemporalCreateAppliedEffect) => {
       const projection = temporalCreateTimelineProjectionFromEffect(effect);
-      const meta = projection.recurring
+      const kindMeta = projection.recurring
         ? t(($) => $.common.home.timeline.create.recurrence.recurringBadge)
         : projection.kind === 'activity'
           ? t(($) => $.common.home.timeline.create.kind.activity)
           : t(($) => $.common.home.timeline.create.kind.event);
+      // Keep the selected Life Area visible on the actual Timeline card,
+      // not only in the Create editor and colour picker.
+      const contextLabel = groups.find(
+        (group) => group.id === projection.contextId,
+      )?.label;
+      const meta = contextLabel ? `${kindMeta} · ${contextLabel}` : kindMeta;
       const timed = timelineEventFromProjection(projection, meta);
       const allDay = timelineAllDayFromProjection(projection, meta);
       if (timed) {
@@ -614,7 +701,17 @@ export function TimelineCreateBridge({
       } else if (allDay) {
         onMaterializeCreatedAllDay(allDay);
       }
-      setEffects((current) => [...current, effect]);
+      setEffects((current) =>
+        current.some(
+          (candidate) => candidate.projection.id === effect.projection.id,
+        )
+          ? current.map((candidate) =>
+              candidate.projection.id === effect.projection.id
+                ? effect
+                : candidate,
+            )
+          : [...current, effect],
+      );
       setPreview(null);
       showCreateFeedback(effect);
       return reveal(projection);
@@ -624,6 +721,7 @@ export function TimelineCreateBridge({
       onMaterializeCreatedEvent,
       reveal,
       showCreateFeedback,
+      groups,
       t,
     ],
   );
@@ -899,19 +997,43 @@ export function TimelineCreateBridge({
           defaultDate={defaultDate}
           contexts={contextOptions}
           request={request}
+          draftRequest={draftRequest}
+          runtime={runtime}
           onPreview={setPreview}
           onApplied={applied}
+          onAuthoredDateSpan={(kind, authored) => {
+            const item = timelineAllDayFromAuthoredDateSpan(kind, authored);
+            if (item) {
+              onMaterializeCreatedAllDay(item);
+              onRevealDate(Temporal.PlainDate.from(item.startDateKey));
+            }
+          }}
           onBeforeOpen={onBeforeOpen}
+          creationEnabled={creationEnabled}
         />
       </TemporalCreateContextCatalogProvider>
 
-      <TimelinePlanningTray
-        items={planningItems}
-        defaultDate={defaultDate}
-        onBeforeOpen={onBeforeOpen}
-        onPlace={placePlanningItem}
-        onDelete={deletePlanningItem}
+      {/* The real Draft Vault must remain present in the browser fixture
+          build: its HTTP boundary is explicitly mocked by Draft Vault E2E
+          tests. Only the legacy planning projection is test-only. */}
+      <TimelineDraftVault
+        onOpen={(item, duplicate) =>
+          setDraftRequest({
+            id: Date.now(),
+            item,
+            duplicate,
+          })
+        }
       />
+      {import.meta.env.MODE === 'test' ? (
+        <TimelinePlanningTray
+          items={planningItems}
+          defaultDate={defaultDate}
+          onBeforeOpen={onBeforeOpen}
+          onPlace={placePlanningItem}
+          onDelete={deletePlanningItem}
+        />
+      ) : null}
 
       {portalTargets.map(({ projection, host, style, tone }) =>
         createPortal(

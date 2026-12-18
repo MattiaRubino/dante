@@ -14,6 +14,7 @@ import { CentralStage } from './central-stage/central-stage';
 import { ContextRail } from './context-rail/context-rail';
 import { DayContextStrip } from './orientation/day-context-strip';
 import { Orientation } from './orientation/orientation';
+import { TimelineOrganizationProvider } from './timeline/timeline-organization';
 import { TimelineSurface } from './timeline/timeline-surface';
 
 type TimelineExpansionMetrics = Readonly<{
@@ -41,6 +42,7 @@ type WorldFocusPointerPress = {
 };
 
 const WORLD_FOCUS_CLICK_TRAVEL_THRESHOLD = 7;
+const HOME_CONTEXT_RAIL_FALLBACK_WIDTH_PX = 475;
 
 function getWorldButton(target: EventTarget | null) {
   if (!(target instanceof Element)) {
@@ -249,7 +251,9 @@ export function HomeShell({
         computed.getPropertyValue('--home-today-gap'),
       );
       timelineExpansionMetricsRef.current = {
-        railWidth: Number.isFinite(railWidth) ? railWidth : 306,
+        railWidth: Number.isFinite(railWidth)
+          ? railWidth
+          : HOME_CONTEXT_RAIL_FALLBACK_WIDTH_PX,
         gap: Number.isFinite(gap) ? gap : 16,
       };
     }
@@ -325,15 +329,17 @@ export function HomeShell({
           data-home-layout="today"
           data-expanded={isTimelineExpanded ? 'true' : 'false'}
         >
-          <TimelineSurface
-            expanded={isTimelineExpanded}
-            onExpandedChange={setIsTimelineExpanded}
-            onExpansionProgress={applyTimelineExpansionProgress}
-            viewedDateIso={localViewedDateIso}
-            onViewedDateChange={mirrorTimelineViewedDate}
-            onDateNavigation={navigateViewedDate}
-          />
-          <ContextRail />
+          <TimelineOrganizationProvider>
+            <TimelineSurface
+              expanded={isTimelineExpanded}
+              onExpandedChange={setIsTimelineExpanded}
+              onExpansionProgress={applyTimelineExpansionProgress}
+              viewedDateIso={localViewedDateIso}
+              onViewedDateChange={mirrorTimelineViewedDate}
+              onDateNavigation={navigateViewedDate}
+            />
+            <ContextRail />
+          </TimelineOrganizationProvider>
         </section>
       </main>
     </div>

@@ -5,6 +5,59 @@ import {
   temporalCreateEndDateTime,
 } from './temporal-create-field-shared';
 
+describe('precise minute authoring', () => {
+  it('preserves every positive minute instead of coercing the end to five minutes', () => {
+    for (const duration of [1, 2, 3, 4, 5, 7, 13, 16, 31, 59]) {
+      const end = temporalCreateEndDateTime(
+        '2026-10-16',
+        '10:30',
+        duration,
+        'floating',
+        'Europe/Rome',
+      );
+      expect(
+        temporalCreateDurationFromEndDateTime(
+          '2026-10-16',
+          '10:30',
+          end.date,
+          end.time,
+          'floating',
+          'Europe/Rome',
+        ),
+      ).toBe(duration);
+    }
+    expect(
+      temporalCreateDurationFromEndDateTime(
+        '2026-10-16',
+        '10:30',
+        '2026-10-16',
+        '10:31',
+      ),
+    ).toBe(1);
+    expect(temporalCreateEndDateTime('2026-10-16', '10:30', 1)).toEqual({
+      date: '2026-10-16',
+      time: '10:31',
+      dayOffset: 0,
+    });
+    expect(
+      temporalCreateDurationFromEndDateTime(
+        '2026-10-16',
+        '23:59',
+        '2026-10-17',
+        '00:00',
+      ),
+    ).toBe(1);
+    expect(
+      temporalCreateDurationFromEndDateTime(
+        '2026-10-16',
+        '10:30',
+        '2026-10-16',
+        '10:30',
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('Temporal Create Event end semantics', () => {
   it('keeps floating local time independent from zone transitions', () => {
     expect(
@@ -28,7 +81,7 @@ describe('Temporal Create Event end semantics', () => {
     ).toEqual({ date: '2026-03-29', time: '03:30', dayOffset: 0 });
   });
 
-  it('uses exact elapsed time across the Europe/Rome spring-forward transition', () => {
+  it('keeps named-zone authoring wall-clock based across the Europe/Rome spring-forward transition', () => {
     expect(
       temporalCreateDurationFromEndDateTime(
         '2026-03-29',
@@ -38,19 +91,19 @@ describe('Temporal Create Event end semantics', () => {
         'zoned',
         'Europe/Rome',
       ),
-    ).toBe(60);
+    ).toBe(120);
     expect(
       temporalCreateEndDateTime(
         '2026-03-29',
         '01:30',
-        60,
+        120,
         'zoned',
         'Europe/Rome',
       ),
     ).toEqual({ date: '2026-03-29', time: '03:30', dayOffset: 0 });
   });
 
-  it('uses exact elapsed time across the Europe/Rome fall-back transition', () => {
+  it('keeps named-zone authoring wall-clock based across the Europe/Rome fall-back transition', () => {
     expect(
       temporalCreateDurationFromEndDateTime(
         '2026-10-25',
@@ -60,12 +113,12 @@ describe('Temporal Create Event end semantics', () => {
         'zoned',
         'Europe/Rome',
       ),
-    ).toBe(180);
+    ).toBe(120);
     expect(
       temporalCreateEndDateTime(
         '2026-10-25',
         '01:30',
-        180,
+        120,
         'zoned',
         'Europe/Rome',
       ),
@@ -94,7 +147,7 @@ describe('Temporal Create Event end semantics', () => {
     ).toBe(1080);
   });
 
-  it('rejects invalid or non-forward zoned end values', () => {
+  it('rejects non-forward wall-clock values without performing zone validation', () => {
     expect(
       temporalCreateDurationFromEndDateTime(
         '2026-08-04',
@@ -114,6 +167,6 @@ describe('Temporal Create Event end semantics', () => {
         'zoned',
         'Not/AZone',
       ),
-    ).toBeNull();
+    ).toBe(60);
   });
 });

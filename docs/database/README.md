@@ -1,18 +1,17 @@
 # DANTE Database System of Record
 
 - **Status:** CURRENT / AUTHORITATIVE DATABASE REFERENCE
-- **Last reconciled:** 2026-09-06
+- **Last reconciled:** 2026-12-18 ([candidate 199](../workstreams/timeline-temporal-operational-map.md#b155-local-closure), protected-main baseline unchanged)
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20260906_18`
 - **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
-- **Pre-vertical integration:** PR #66 / merge `1ecd58145860aebfaaa3dc1bd356b90f7a8eb19b`
-- **Authenticated DANTE context authority:** `../architecture/authenticated-dante-context.md`
-- **Access/Auth reference:** `access-auth.md`
-- **Shared Email Platform authority:** `../architecture/email-platform.md`
-- **Recovery operator authority:** `../operations/postgres-recovery-runbook.md`
+- **Timeline candidate branch:** `feature/timeline-temporal-operational`
+- **Timeline candidate Alembic head:** `20261216_199` — recurring profile inventory after recurring profile reads. Candidate topology stays `249|5|280|111|506|450|621`. See [the database record](timeline-temporal-operational.md) for this change and earlier recording evidence.
+- **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; historical `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
+- **Timeline candidate DB overlay:** `timeline-temporal-operational.md`
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
-- **Pre-vertical closure:** `../workstreams/pre-vertical-foundation-closure-2026-09-06.md`
+- **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
 
 ## 1. Authority model
 
@@ -21,9 +20,9 @@ Product / Domain / Logical / Physical
 → PostgreSQL Persistence Constitution / ADR-010
 → current human DB reference + Dictionary semantic contract
 → Alembic forward evolution
-→ SQLAlchemy mappings/MetaData
+→ SQLAlchemy mappings / MetaData
 → real PostgreSQL catalog
-→ direct tests / recovery proof
+→ direct tests
 ```
 
 Permanent invariant:
@@ -37,45 +36,62 @@ CURRENT DB REFERENCE
 ≈ DIRECT TESTS
 ```
 
-Protected `main` is the integration authority. Candidate truth becomes protected-main truth only after its applicable exact-head recovery/integration gates and protected-main merge/readback.
+Protected `main` remains integration authority. Candidate truth is never relabeled as protected-main truth before merge/readback.
 
-## 2. Current migration graph
+## 2. Historical Timeline migration graph through B10-C
 
-Recovery and Access/Auth originated as sibling children of `20260826_08`; both accepted histories are preserved. The pre-vertical foundation evolved forward from their protected-main merge head without rewriting either history:
+This graph records the September checkpoint only. For the later candidate use the [database overlay](timeline-temporal-operational.md), the actual migration tree and the [Dictionary scope](dictionary/scope.json).
 
 ```text
-20260826_08
-├── 20260830_09 recovery_material_state_retirement
-└── 20260827_09 Account/Auth
-    → 20260827_10 security lock
-    → 20260829_11 signup/recovery
-    → 20260830_12 multi-authenticator
-    → 20260831_13 lifecycle ACL
-    → 20260903_14 shared Email Platform
-    → 20260903_15 Email ACL
-    → 20260904_16 shared Email vocabulary
-
-20260830_09 + 20260904_16
-            ↓
-        20260904_17
-            ↓
-        20260906_18 account_application_context   [current protected-main head]
+20260906_18 protected-main baseline
+    ↓
+20260908_19 B01 Activity
+    ↓
+20260909_20 → 20260915_26 B02 Schedule
+    ↓
+20260916_27 → 20260917_29 B03 Event
+    ↓
+20260918_30 → 20260920_42 B04 Temporal Constraint + Movement Policy
+    ↓
+20260920_43 → 20260921_48 B05 Product Organization
+    ↓
+20260921_49 → 20260923_57 B06 Routine / Recurrence / Occurrence
+    ↓
+20260924_58 → 20260924_65 B08 Session Runtime
+    ↓
+20260925_66 → 20260925_69 B09 Responsibility / Participation
+    ↓
+20260925_70 B10-A guarded Actual realization authoring/read
+    ↓
+20260925_71 B10-A exact Activity/Event/Occurrence subject-family authority
+    ↓
+20260925_72 B10-A Actual/scoped-address owner creation-order repair
+    ↓
+20260925_73 B10-A canonical family-aware Actual function signatures
+    ↓
+20260925_74 B10-A current-history qualification + canonical receipt FK name
+    ↓
+20260925_75 → 20260925_78 B10-B Outcome disposition
+    ↓
+20260925_79 B10-C Confirmation attestation
 ```
 
-`20260904_17` is the accepted no-DDL merge revision. `20260906_18` is the current protected-main DDL head for authenticated DANTE application context. No accepted migration was rebased, renumbered or flattened.
+No accepted historical migration was edited, rebased, renumbered or flattened. B10-A/B10-B acceptance repairs are forward-only. `_79` is the proven B10-C candidate head.
 
-## 3. Current topology
+## 3. Historical B10-C proven topology (2026-09-26)
 
-Current protected-main topology:
+At the historical `_142` checkpoint the branch-candidate topology was **238 tables, 5 views, 228 routines, 103 triggers, 486 indexes, 421 FKs, 596 CHECK**; the targeted catalog gate passed on 2026-10-11. The full 2026-10-12 repository gate remains RED.
+
+### Historical topology
 
 ```text
-89 tables
+167 tables
 5 views
-18 routines
-77 triggers
-173 physical indexes
-91 foreign keys
-272 CHECK constraints
+123 routines
+93 triggers
+329 physical indexes
+279 foreign keys
+446 CHECK constraints
 0 enums/domains
 0 sequences
 0 materialized views
@@ -83,154 +99,166 @@ Current protected-main topology:
 0 RLS policies
 ```
 
-The pre-vertical delta over the former `20260904_17 / 88|5|16|76|172|89|270|0|0|0` baseline is exactly one `account_application_context` table, two routines, one trigger, one PK-backed index, two foreign keys and two CHECK constraints.
-
-Dictionary, SQLAlchemy and Alembic are aligned against `20260906_18 / 89|5|18|77|173|91|272|0|0|0`.
-
-Platform Observability does **not** add a DANTE business table, view, routine, Alembic revision or SQLAlchemy business mapping. Its database contribution is a provisioning-owned operational observer identity described below.
-
-## 4. Acceptance boundary
-
-Current protected-main database acceptance includes:
+User-run PostgreSQL/application/catalog proof on 2026-09-25 established B10-A `_74` at `159|5|115|93|305|258|435`:
 
 ```text
-fresh/current migration paths                      PASS
-head → base → head where semantically valid        PASS
-Alembic currentness / drift checks                 PASS
-Dictionary ↔ SQLAlchemy ↔ live catalog             PASS
-live topology 89|5|18|77|173|91|272               PASS
-owners / ACL                                       PASS
-runtime ACL: generic Person INSERT remains denied  PASS
-bounded ensure_account_application_context         PASS
-concurrent first-use/idempotence                    PASS
-timezone policy integrity                           PASS
-full PostgreSQL 18.6 marked suite                  PASS — 165 tests
-exact-head pre-vertical LOCAL Recovery             PASS
-Backend CI Gate                                    PASS
-Dependency Review                                  PASS
-Frontend CI Gate                                   PASS
-protected-main merge/readback                      PASS
+14 passed in 25.06s
+POSTGRES TEST EXIT: 0
 ```
 
-The exact recovery candidate was `21353469464f1371f9913dc78933f4ee42698f33`; PR #66 integrated it through merge `1ecd58145860aebfaaa3dc1bd356b90f7a8eb19b`.
+The accepted B10-A vertical also passed repository generation/check, API-client typecheck, web typecheck, focused web tests and OpenAPI inventory during the same local acceptance cycle. Generated OpenAPI/Orval artifacts are committed at `780c612d`. No CI/GitHub Actions were used.
 
-Historical CP6, Recovery and Access/Auth checkpoints remain evidence in Git, archived branch records and dated validation records. They do not override current protected-main truth.
+User-run local proof on 2026-09-26 established B10-C `_79` at `167|5|123|93|329|279|446`. That cycle passed generation/check (339 files), API-client typecheck, web typecheck, focused web tests, OpenAPI inventory, B10-C Confirmation, and B10-B/B10-A/B09/B08/current-catalog regressions. Generated OpenAPI/Orval artifacts are committed at `30f15adf`. No CI/GitHub Actions were used.
 
-## 5. Application role model
+## 4. Timeline persistence classification
 
-Application roles remain explicitly separated:
+### B01 Activity
+
+Activity is a NativeRef owner and may exist without Schedule. Activity identity is not Schedule identity.
+
+### B02 Schedule
+
+`dante.schedule` is the shared accepted-placement authority. Current/history/CAS/idempotency/Undo remain independent from the subject identity.
+
+### B03 Event
+
+Event remains a distinct NativeRef owner while reusing shared Schedule authority.
+
+### B04 Temporal Constraint / Movement Policy
+
+Constraint, policy, solver proposal and accepted placement remain separate concepts.
 
 ```text
-dante_owner      NOLOGIN ownership identity
-dante_migrator   LOGIN migration identity
-dante_runtime    LOGIN application runtime identity
-dante_observer   LOGIN statistics-only collector identity
+Schedule != Temporal Constraint
+Schedule != Movement Policy
+Movement Policy != solver result
+proposal != accepted effect
 ```
 
-Ownership, migration and runtime privileges remain independently tested. Application runtime does not inherit migration/owner authority.
+### B05 Product Organization
 
-`20260906_18` does not grant generic runtime `INSERT` on `Person`. `dante_runtime` receives only the bounded capability needed to establish an absent authenticated Account application context; direct Person DML remains governed by the existing CP6 posture.
+Life Area and Tags are actor-local product organization, not Domain identity owners.
 
-## 6. Platform Observability observer role
-
-<!-- DANTE-OBSERVABILITY-OBSERVER-README-ROUTING v1 -->
-
-`dante_observer` is a provisioning-owned technical role for aggregate PostgreSQL operational statistics. It is not an Account, Principal, Actor, business entity, SQLAlchemy model or Alembic-managed application object.
-
-Exact posture:
+### B06 Routine / Recurrence / Occurrence
 
 ```text
-LOGIN / NOINHERIT
-NOSUPERUSER / NOCREATEDB / NOCREATEROLE / NOREPLICATION / NOBYPASSRLS
-CONNECT dante
-NO database CREATE / TEMP
-search_path = pg_catalog
-pg_read_all_stats membership only (INHERIT TRUE / SET FALSE / ADMIN FALSE)
-NO dante/public schema usage
-NO DANTE business-object privileges
-NO DANTE application-role membership
+Routine != Recurrence != Occurrence
+Occurrence != Schedule
 ```
 
-The canonical detailed contract is in `dante-postgresql-database-part-12.md`, Section 46, marked by:
+Canonical Occurrences reuse the existing shared Schedule engine. No `occurrence_schedule` authority exists.
+
+### B08 Session Runtime
+
+B08 reuses the CP6 Session timing substrate and adds bounded subject/operation persistence and capabilities.
 
 ```text
-<!-- DANTE-OBSERVABILITY-OBSERVER-CONTRACT v1 -->
+Activity   → Session subject
+Occurrence → Session subject
+Schedule   ≠ Session subject/owner
 ```
 
-Provisioning, live PostgreSQL tests and the Alloy/Postgres-exporter configuration must remain aligned with that contract. The observer credential is secret even though its authority is read-only statistics access.
+Session START on an unplaced Activity is valid and does not fabricate Schedule. Session END creates no Activity completion, Occurrence resolution, Actual or Outcome.
 
-## 7. Access/Auth and authenticated DANTE context persistence
+### B09 Person referents / Responsibility / Participation
 
-Account is the durable security serialization root. Principal is runtime-derived. Provider identity authority is issuer+subject, never provider email. Password is optional; passkeys and external authenticators converge on canonical DANTE AuthSession.
+`_66`–`_69` materialize typed responsibility/expected-participation relations and owner-local Person referents without collapsing Person into Account. The local Person label is presentation, not universal identity. B09-D adds no database objects.
 
-The permanent distinction remains:
+### B10-A Actual realization — closed / proven
+
+B10-A activates explicit Actual realization over the existing CP6 Actual substrate for Activity, Event and Occurrence.
+
+Canonical family:
 
 ```text
-Person != Account != Principal != Actor
-AuthSession != DANTE Session
+actual
+actual_realization_state
+actual_realization_timing
+actual_realization_session_basis
+actual_realization_current_history
+actual_current_realization
+actual_realization_operation
 ```
 
-`dante.account_application_context` is the explicit application-facing bridge from one authenticated Account to its `self_person_ref` plus user/default timezone policy. It is not a generic user/profile/preferences framework and does not make Account a Domain native owner.
+The new `actual_realization_operation` table is an immutable self-scoped idempotency receipt. Runtime does not receive raw mutation authority over the Actual realization family; consequential writes remain behind bounded `SECURITY DEFINER` capabilities.
 
-Detailed authority: `../architecture/authenticated-dante-context.md`.
-
-## 8. Shared Email Platform persistence
+Canonical semantics:
 
 ```text
-dante.email_delivery_intent
-dante.email_delivery_attempt
-dante.email_provider_event
-dante.email_recipient_suppression
+Actual owner identity is stable for the subject realization context
+realization state is append-only MaterialState truth
+current accepted realization is explicit current binding/history
+no Actual = unknown
+realization_occurred=false = known non-realization
+optional timing = instant | start_only | interval
+optional Session evidence preserves exact Session + exact Session timing MaterialState
 ```
 
-These are shared technical delivery structures, not Account semantic children and not MaterialState.
-
-Core doctrine:
+Permanent boundaries:
 
 ```text
-feature mutation + EmailIntent atomically coordinated
-provider network I/O after COMMIT
-bounded idempotency / claim / lease
-explicit ambiguous outcome
-no blind retry after ambiguity
-short-lived AES-256-GCM protected payload
-terminal/unsafe-state wipe
-provider evidence distinct from DANTE intent truth
-suppression distinct from EmailIdentity ownership/verification
+Schedule != Session != Actual
+Session END != Actual
+Session evidence != Actual identity
+Actual != Outcome != Confirmation
+Expected outcome != Outcome
+current accepted state != latest row
+idempotency key != Domain identity
 ```
 
-## 9. Dictionary contract
-
-`dictionary/scope.json` keeps the frozen CP6 baseline separate from `current_materialization`. Post-CP6 provenance lives on object entries rather than inventing fictitious CP6 stages.
-
-Current materialization is `20260906_18 / 89|5|18|77|173|91|272`. The former protected-main `20260904_17 / 88|5|16|76|172|89|270` is retained only as historical integration context.
-
-Operational cluster roles such as `dante_observer` are deliberately not fake business objects; their security contract is carried by technical-role/provisioning references and live ACL tests.
-
-## 10. Recovery boundary
-
-The accepted LOCAL recovery model keeps database-local proof distinct from application/Email reopen and from future production/cloud recovery.
+## 5. Permanent non-collapse invariants
 
 ```text
-historical CP07 database-local reopen              PASS FOR EXECUTED HISTORICAL SCOPE
-historical CP08 Email/application reopen            PASS FOR EXECUTED HISTORICAL SCOPE
-pre-vertical exact-head database-local recovery     PASS @ 21353469464f1371f9913dc78933f4ee42698f33
-remote backup provider                              TBD / NOT ACTIVATED
-production/cloud recovery                           NOT CLAIMED
+Activity != Event != Routine
+Routine != Recurrence != Occurrence
+Occurrence != Schedule
+Schedule != Temporal Constraint
+Schedule != Movement Policy
+Schedule != Session != Actual
+Session != Actual != Outcome
+Actual != Outcome != Confirmation
+Expected outcome != Outcome
+Responsibility != Participation
+planned Schedule duration != Session duration
+window != placement
+preference != accepted Schedule
+evaluation != solver decision
+solver proposal != accepted Schedule
+current accepted state != newest row
+idempotency key != Domain identity
+projection != canonical truth
 ```
 
-The final pre-vertical rehearsal proved the current `20260906_18` database-local Recovery contract, including observer provisioning, structural/security acceptance, deterministic PITR, MaterialState anti-resurrection reconciliation and database-local reopen. It did **not** silently relabel historical CP08 application/Email reopen evidence as newly executed.
+## 6. Proof state
 
-Current operator authority is `../operations/postgres-recovery-runbook.md`; executable recovery truth lives under `../../infra/local/postgres/recovery/`.
+```text
+B01–B06                               CLOSED / PROVEN
+B08                                   CLOSED / USER-REPORTED / PROVEN SUBBLOCKS
+B09-A `_66` persistence              ✅ CLOSED / PROVEN 2026-09-25
+B09-B `_67`–`_68` authoring         ✅ CLOSED / PROVEN 2026-09-25
+B09-C `_69` Person referents         ✅ CLOSED / PROVEN 2026-09-25
+B09-D whole-block integration         ✅ CLOSED / USER-REPORTED 2026-09-25
+B10-A `_70`–`_74` Actual core        ✅ CLOSED / PROVEN 2026-09-25
+B10-B `_75`–`_78` Outcome            ✅ CLOSED / PROVEN 2026-09-25
+B10-C `_79` Confirmation             ✅ CLOSED / PROVEN 2026-09-26
+```
 
-## 11. Same-change rule
+B10-A closure evidence is recorded in `../workstreams/timeline-temporal-operational-validation.md#b10-a`. B10-B closure evidence is recorded in `../workstreams/timeline-temporal-operational-validation.md#b10-b`. B10-C closure evidence is recorded in `../workstreams/timeline-temporal-operational-validation.md#b10-c`. The integrated B10 real-app walkthrough remains deferred until B10-E.
 
-A structural database change is incomplete until the reviewed slice aligns semantic authority, forward Alembic, SQLAlchemy, Dictionary, current human reference, direct tests and real PostgreSQL proof.
+## 7. Current database cursor
 
-For operational-role changes, the equivalent same-change rule applies to the database reference, provisioning, collector configuration and live privilege tests.
+**Active candidate:** see the current header, [Dictionary scope](dictionary/scope.json) and [database overlay](timeline-temporal-operational.md). The latest owner catalog evidence cited above is at `c13c35e0e`; the B15.1 Web run does not repeat those database assertions. At `9ce740743`, the static Dictionary tree contains 249 tables, 5 views and 280 routines (534 standalone entries), consistent with the declared scope. No backend, migration, Dictionary or generated API changes occurred between the B15.0 reference `bd3515e9f` and this Web audit candidate. This is static source consistency, not a fresh live catalog PASS. Current sequencing is in the [B15 plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan); generated drift and the complete catalog gate remain B15.5 obligations.
 
-No future vertical may bypass these contracts merely because its data is “technical” or “observability” data.
+**Historical B14 cursor (2026-10-11):** `_141` and topology `238|5|228|103|486|421|596` were the earlier local technical gate. The B14 Logical/Physical overlays and generated publication `a9a8353a` remain historical evidence, not the current frontier.
 
-## 12. Reachability rule
+**Historical B10-C cursor (2026-09-26):** Confirmation was proven at `_79`; the instruction to await B10-D approval was only valid at that checkpoint.
 
-`20260906_18` is reachable from protected `main` through PR #66 and is current protected-main truth. Future candidate schema changes remain candidates until their own reviewed integration/recovery obligations are complete.
+Do not infer a generic Outcome status enum from UI labels alone.
+
+```text
+Actual != Outcome
+Expected outcome != Outcome
+Outcome != Confirmation
+Session END != Outcome
+absence of Outcome != implicit success/failure
+```

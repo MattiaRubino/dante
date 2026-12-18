@@ -42,6 +42,10 @@ CLOSED
 
 The Domain Model remains closed for the accepted kernel.
 
+## Downstream B14 logical overlay — historical implementation checkpoint (2026-10-11)
+
+The integrated Whole Logical Model remains closed and is **not** rewritten by later vertical implementation. At Alembic `20261010_141` the Timeline branch added an approved bounded representation at `slices/b14-session-objective-home-workspace-2026-10-11.md`, qualifying the earlier `slices/activity-subactivity-session-bounded-v1.md` policy: `disabled` prevents the **main Activity clock**, not separately owned, explicitly planned internal Sessions. The overlay also models provisional Objective value versus confirmed Observation/Result and three bounded Home read projections. That checkpoint had a cumulative technical gate green. Later approved candidate behavior is indexed by the [current Temporal product contracts](../product/README.md#current-temporal-product-behavior), [Session lifecycle](../domain/decisions/activity-session-operational-lifecycle-v2.md), [database reference](../database/README.md) and [active B15 plan](../workstreams/timeline-temporal-operational-roadmap.md#b15-execution-plan). Do not use the October migration cursor or cumulative gate as current acceptance evidence. The integrated Logical Model remains closed.
+
 ## 2. Authority and reading order
 
 For the current Logical Model, read in this order:

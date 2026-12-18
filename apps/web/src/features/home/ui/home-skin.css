@@ -424,3 +424,8 @@
     background: var(--dante-theme-home-surface-panel-soft);
   }
 }
+
+/* Preserve canonical Activity/Event color after the generic rail skin. */
+.home-m1 .home-resolution-list article.home-past-card {
+  border-color: var(--home-past-accent);
+}

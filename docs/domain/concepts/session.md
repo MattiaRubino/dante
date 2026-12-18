@@ -5,6 +5,15 @@
 **Meaning of accepted:** best current decision; reopenable with better evidence  
 **Workstream:** Core Domain Model v0 — Time cluster
 
+## Current Activity implementation profile
+
+The complete accepted Activity Session product contract is consolidated in
+[Activity and Session operational lifecycle](../decisions/activity-session-operational-lifecycle-v2.md).
+It owns current live/retrospective controls, non-performance, review,
+correction/deletion and planning locks. This broader concept does not imply
+that every import, split/merge or recovery possibility below is implemented
+in the current Activity vertical.
+
 ## Canonical definition
 
 > **A Session is a persistent record of a bounded episode of actual execution or performed behavior, representing one logically continuous execution attempt whose elapsed and active time may be tracked separately. A Session describes when execution actually took place; it is not the planned temporal placement, the intended work identity, or the broader execution outcome.**
@@ -1216,6 +1225,8 @@ When exact start/end and pause intervals are known:
 elapsed_duration = end - start
 active_duration  = elapsed_duration - paused_duration
 ```
+
+Across an autumn repeated hour, a manually started Session records its actual start and end instants, including which passage through the local hour each instant represents. Its elapsed and active durations use those instants and pause intervals. For example, 02:50 on the first passage to 02:10 on the second is 20 real minutes, even though the displayed clock label decreases. It is still one execution attempt, not a second Session caused by the clock change. The planned Activity slot remains at its original wall-clock time; the factual Session does not create a second planned slot.
 
 These are derived quantities.
 

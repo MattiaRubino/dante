@@ -1,24 +1,30 @@
 export const TIMELINE_MINUTES_PER_DAY = 24 * 60;
 
+const CARD_TITLE_PREVIEW_LENGTH = 72;
+const cardTitleSegmenter = new Intl.Segmenter(undefined, {
+  granularity: 'grapheme',
+});
+
+export function timelineCardTitlePreview(title: string): string {
+  let end = 0;
+  let count = 0;
+  for (const { index, segment } of cardTitleSegmenter.segment(title)) {
+    if (count === CARD_TITLE_PREVIEW_LENGTH) {
+      return `${title.slice(0, end).trimEnd()}…`;
+    }
+    end = index + segment.length;
+    count += 1;
+  }
+  return title;
+}
+
 export const TIMELINE_POLICY = {
   density: {
-    slotMinutes: 15,
     baseScale: 0.72,
-    minScale: 0.72,
-    maxScale: 2.85,
     maxLocalScale: 6.2,
     smoothingRadiusMinutes: 7,
-    burstWindowMinutes: 60,
-    eventPressureBaselineCount: 5,
-    concurrencyPressureBaselineCount: 1,
-    burstPressureBaselineCount: 3,
     activeOverlapBaselineCount: 1,
     nearbyStartBaselineCount: 2,
-    eventPressurePerItem: 0.045,
-    concurrencyPressurePerItem: 0.15,
-    overlapPressureFactor: 0.28,
-    shortEventPressurePerItem: 0.032,
-    burstPressurePerItem: 0.085,
     activeOverlapFactor: 0.24,
     nearbyStartFactor: 0.095,
     shortActiveFactor: 0.1,
@@ -35,7 +41,7 @@ export const TIMELINE_POLICY = {
     controlStepFactor: 1.18,
   },
   drag: {
-    defaultSnapMinutes: 5,
+    defaultSnapMinutes: 15,
     precisionSnapMinutes: 1,
     activationDistancePx: 7,
     autoScrollEdgePx: 56,
@@ -52,6 +58,8 @@ export const TIMELINE_POLICY = {
       upTo60Minutes: 60,
       upTo90Minutes: 90,
     },
+    activityMinimumHeightPx: 118,
+    eventMinimumHeightPx: 118,
     readableHeightPx: {
       upTo5Minutes: 50,
       upTo15Minutes: 68,
@@ -61,12 +69,9 @@ export const TIMELINE_POLICY = {
       upTo90Minutes: 96,
       longer: 102,
     },
-    subitemsMinimumHeightPx: 98,
+    subitemsMinimumHeightPx: 128,
     expandedSubitemsBaseExtraHeightPx: 18,
     expandedSubitemExtraHeightPx: 27,
-    longTitleThreshold: 34,
-    longTitleMaxDurationMinutes: 30,
-    longTitleExtraHeightPx: 6,
   },
   window: {
     pastBufferDays: 1,
@@ -109,15 +114,12 @@ export const TIMELINE_POLICY = {
     settledProgress: 0.98,
     dragActivationDistancePx: 4,
     settleThreshold: 0.5,
-    defaultContextRailWidthPx: 190,
+    defaultContextRailWidthPx: 475,
     minDragDistancePx: 110,
   },
   grid: {
-    minorLineIntervalMinutes: 30,
+    minorLineIntervalMinutes: 15,
     majorLineIntervalMinutes: 60,
-    milestoneMinutes: [9 * 60, 18 * 60],
-    marginLabelCutoffMinute: 20 * 60,
-    marginLabelOffsetPx: 4,
   },
   layout: {
     rulerWidthPx: 84,
@@ -134,7 +136,7 @@ export const TIMELINE_POLICY = {
 
     compactLeftInsetPercent: 1.4,
     compactLaneRegionPercent: 91.6,
-    compactTargetLaneWidthPercent: 18,
+    compactTargetLaneWidthPercent: 24,
     compactMaxLeftPercent: 64,
     compactMaxRightPercent: 94,
     compactMultiLaneGapPercent: 1,
@@ -145,11 +147,21 @@ export const TIMELINE_POLICY = {
      * for arbitrary titles/locales while preventing both postage-stamp cards
      * and giant empty slabs on wide timelines.
      */
-    compactIntrinsicMinWidthPx: 190,
-    compactIntrinsicMaxWidthPx: 480,
+    compactIntrinsicMinWidthPx: 280,
+    compactIntrinsicMaxWidthPx: 520,
     compactIntrinsicResponsiveMaxFloorPx: 280,
     compactIntrinsicMaxViewportRatio: 0.42,
     compactIntrinsicHorizontalBreathingPx: 32,
+
+    // Identity-only card sizing. Time changes, Play/Pause/Stop, lane count and
+    // Timeline expansion must NEVER change an individual card's width.
+    activityCardMinimumWidthPx: 352,
+    eventCardMinimumWidthPx: 292,
+    cardMaximumWidthPx: 456,
+    cardLongTitleThreshold: 44,
+    cardLongTitleGrowthPerCharacterPx: 3,
+    cardLaneGapPx: 12,
+    weekCardMinimumWidthPx: 172,
   },
 } as const;
 
@@ -160,6 +172,11 @@ export function clampTimelineZoom(value: number): number {
   );
 }
 
+export function stepTimelineZoom(current: number, factor: number): number {
+  if (!Number.isFinite(factor) || factor <= 0) return current;
+  return clampTimelineZoom(current * factor);
+}
+
 export function timelineDragSnapMinutes(zoom: number): number {
   return zoom >= TIMELINE_POLICY.zoom.precisionThreshold
     ? TIMELINE_POLICY.drag.precisionSnapMinutes
@@ -168,4 +185,23 @@ export function timelineDragSnapMinutes(zoom: number): number {
 
 export function timelineSupportsExpandedLayout(viewportWidth: number): boolean {
   return viewportWidth >= TIMELINE_POLICY.viewport.expandedMinWidthPx;
+}
+
+/**
+ * Immutable presentation width for one Activity/Event. The title is permitted
+ * to enlarge a card within a hard cap; excessively long titles are ellipsized
+ * by CSS. Session state, Schedule position and overlap lanes are not inputs.
+ */
+export function timelineStableCardWidth(
+  title: string,
+  activity: boolean,
+): number {
+  const policy = TIMELINE_POLICY.layout;
+  const minimum = activity
+    ? policy.activityCardMinimumWidthPx
+    : policy.eventCardMinimumWidthPx;
+  const additional =
+    Math.max(0, title.length - policy.cardLongTitleThreshold) *
+    policy.cardLongTitleGrowthPerCharacterPx;
+  return Math.min(policy.cardMaximumWidthPx, minimum + additional);
 }

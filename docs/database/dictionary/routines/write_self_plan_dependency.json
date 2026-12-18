@@ -1,0 +1,126 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "routine:dante.write_self_plan_dependency",
+    "type": "routine",
+    "schema": "dante",
+    "name": "write_self_plan_dependency",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Guarded self-owned create, revise and retire operation with replay and expected-current checks.",
+  "classification": {
+    "persistence_role": "plan_dependency_capability",
+    "canonicality": "capability_surface",
+    "family": "PlanDependency"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/workstreams/timeline-temporal-operational-b13-b-scope-2026-09-28.md",
+      "docs/database/timeline-temporal-operational.md"
+    ],
+    "domain_concepts": [
+      "Plan",
+      "Step",
+      "Activity",
+      "Dependency"
+    ],
+    "logical_families": [
+      "LR-03 typed association/relation"
+    ],
+    "reference_families": [
+      "NativeRef",
+      "ScopedRecordRef"
+    ],
+    "material_facets": [
+      "actual.realization",
+      "outcome.disposition"
+    ]
+  },
+  "implementation": {
+    "introducing_stage": "B13-B",
+    "alembic_revision": "20260928_90",
+    "sqlalchemy": {
+      "mode": "none",
+      "module": null,
+      "symbol": null
+    },
+    "runtime_acl_stage": "B13-B"
+  },
+  "structure": {
+    "columns": [],
+    "primary_key": null,
+    "foreign_keys": [],
+    "unique_constraints": [],
+    "check_constraints": [],
+    "indexes": [],
+    "triggers": [],
+    "table": null,
+    "view": null,
+    "routine": {
+      "routine_kind": "function",
+      "language": "plpgsql",
+      "argument_types": [
+        "uuid",
+        "text",
+        "text",
+        "uuid",
+        "uuid",
+        "uuid",
+        "uuid",
+        "uuid",
+        "uuid",
+        "text",
+        "text",
+        "boolean"
+      ],
+      "return_type": "TABLE(dependency_ref uuid, state_ref uuid, replayed boolean)",
+      "security": "DEFINER",
+      "volatility": "VOLATILE",
+      "parallel_safety": "UNSAFE",
+      "leakproof": false,
+      "function_search_path": [
+        "pg_catalog",
+        "dante",
+        "pg_temp"
+      ],
+      "direct_runtime_execute": true
+    }
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Uses explicit accepted-current relation state.",
+    "chronology": "Historical assertions and intervals remain queryable.",
+    "immutability_policy": "Guarded self-scoped relation capability."
+  },
+  "lifecycle": {
+    "retention": null,
+    "redaction": null,
+    "retirement_tombstone": null,
+    "delete_behavior": "No direct runtime delete."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "EXECUTE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Self ownership",
+      "Typed directional prerequisite",
+      "No inferred ordering"
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/temporal/test_b13_b_plan_dependency.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py"
+    ],
+    "staged_evidence": []
+  }
+}

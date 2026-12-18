@@ -1,0 +1,114 @@
+/* Clock and duration digits are independent of generic form input/button
+   defaults, including when a modal stylesheet is loaded after this one. */
+:is(.temporal-create-time-control__field, .temporal-duration)
+  .temporal-create-inline-time-editor
+  > .temporal-create-time-segment {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 8px 20px 8px;
+  place-items: center;
+}
+
+:is(.temporal-create-time-control__field, .temporal-duration)
+  .temporal-create-inline-time-editor
+  > .temporal-create-time-segment
+  > button {
+  display: grid;
+  width: 24px;
+  min-width: 0;
+  min-height: 0;
+  height: 8px;
+  box-shadow: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  color: var(--dante-semantic-color-home-text-muted, #7f8b9d);
+  background: transparent;
+  font-size: 5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+:is(.temporal-create-time-control__field, .temporal-duration)
+  .temporal-create-inline-time-editor
+  > .temporal-create-time-segment
+  > button:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--dante-semantic-color-home-chrome-active-text, #f0a06f);
+  background: var(
+    --dante-semantic-color-home-chrome-active-soft,
+    rgba(234, 92, 18, 0.095)
+  );
+}
+
+:is(.temporal-create-time-control__field, .temporal-duration)
+  .temporal-create-inline-time-editor
+  > .temporal-create-time-segment
+  > input {
+  width: 100%;
+  min-width: 0;
+  min-height: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  max-width: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--time-digit-size, 16px);
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+:is(.temporal-create-time-control__field, .temporal-duration)
+  .temporal-create-inline-time-editor
+  > .temporal-create-time-segment
+  > input:focus {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.temporal-create-inline-time-editor__separator {
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  font-size: 13px;
+  font-weight: 680;
+  text-align: center;
+}
+
+.temporal-duration {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  min-height: var(--dante-temporal-control-height, 44px);
+  border: 1px solid var(--dante-temporal-editor-border, #40546d);
+  border-radius: 8px;
+  background: var(--dante-temporal-editor-field-surface, #19283e);
+  --time-digit-size: 15px;
+}
+.temporal-duration > .temporal-create-inline-time-editor {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1.25fr) 6px minmax(0, 1fr) 6px minmax(0, 1fr);
+  padding: 2px 3px;
+  gap: 1px;
+}
+.temporal-duration:focus-within {
+  border-color: var(--dante-semantic-color-home-chrome-active, #ea5c12);
+}
+.temporal-duration[aria-invalid='true'] {
+  border-color: var(--dante-timeline-tone-urgent, #ff5b64);
+}
+.timeline-objective-controls__value > .temporal-duration {
+  width: min(190px, 100%);
+}
+.temporal-duration button:disabled {
+  cursor: default;
+}

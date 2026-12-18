@@ -4,18 +4,17 @@ import type {
   TimelineEvent,
   TimelineEventId,
   TimelineEventLayout,
-  TimelineGap,
   TimelineGroup,
   TimelineOverlapSlot,
   TimelineTimeMapper,
 } from './timeline-types';
 
-function groupOrderIndex(
-  groupId: string,
-  groups: readonly TimelineGroup[],
-): number {
-  const index = groups.findIndex((group) => group.id === groupId);
-  return index < 0 ? groups.length : index;
+function groupOrderIndex(groups: readonly TimelineGroup[]) {
+  const ranks = new Map<string, number>();
+  groups.forEach(({ id }, index) => {
+    if (!ranks.has(id)) ranks.set(id, index);
+  });
+  return (id: string) => ranks.get(id) ?? groups.length;
 }
 
 function timelineEventsOverlap(
@@ -31,12 +30,12 @@ export function computeTimelineOverlapLayout(
   events: readonly TimelineEvent[],
   groups: readonly TimelineGroup[] = [],
 ): ReadonlyMap<TimelineEventId, TimelineOverlapSlot> {
+  const rank = groupOrderIndex(groups);
   const chronological = [...events].sort((left, right) => {
     return (
       left.startMinute - right.startMinute ||
       left.endMinute - right.endMinute ||
-      groupOrderIndex(left.groupId, groups) -
-        groupOrderIndex(right.groupId, groups) ||
+      rank(left.groupId) - rank(right.groupId) ||
       left.id.localeCompare(right.id)
     );
   });
@@ -68,42 +67,36 @@ export function computeTimelineOverlapLayout(
      */
     const semanticOrder = [...cluster].sort((left, right) => {
       return (
-        groupOrderIndex(left.groupId, groups) -
-          groupOrderIndex(right.groupId, groups) ||
+        rank(left.groupId) - rank(right.groupId) ||
         left.startMinute - right.startMinute ||
         left.endMinute - right.endMinute ||
         left.id.localeCompare(right.id)
       );
     });
     const laneByEvent = new Map<TimelineEventId, number>();
-    const assigned: TimelineEvent[] = [];
+    const assigned: { event: TimelineEvent; rank: number; lane: number }[] = [];
+    // Stamp occupied lanes for this card during the same overlap scan that
+    // finds its group boundary. No per-lane rescan or clearing between cards.
+    const occupiedBy: number[] = [];
     let maxLane = 0;
 
     for (const event of semanticOrder) {
-      const eventGroupIndex = groupOrderIndex(event.groupId, groups);
+      const eventGroupIndex = rank(event.groupId);
+      const stamp = assigned.length + 1;
       let lane = 0;
 
       for (const previous of assigned) {
-        if (
-          timelineEventsOverlap(previous, event) &&
-          groupOrderIndex(previous.groupId, groups) < eventGroupIndex
-        ) {
-          lane = Math.max(lane, (laneByEvent.get(previous.id) ?? 0) + 1);
+        if (!timelineEventsOverlap(previous.event, event)) continue;
+        occupiedBy[previous.lane] = stamp;
+        if (previous.rank < eventGroupIndex) {
+          lane = Math.max(lane, previous.lane + 1);
         }
       }
 
-      while (
-        assigned.some(
-          (previous) =>
-            laneByEvent.get(previous.id) === lane &&
-            timelineEventsOverlap(previous, event),
-        )
-      ) {
-        lane += 1;
-      }
+      while (occupiedBy[lane] === stamp) lane += 1;
 
       laneByEvent.set(event.id, lane);
-      assigned.push(event);
+      assigned.push({ event, rank: eventGroupIndex, lane });
       maxLane = Math.max(maxLane, lane);
     }
 
@@ -124,14 +117,29 @@ export function computeTimelineEventLayouts(
   groups: readonly TimelineGroup[],
   mapper: TimelineTimeMapper,
 ): readonly TimelineEventLayout[] {
-  const compactLayout = computeTimelineOverlapLayout(events, groups);
+  // Collision lanes are assigned to the rectangles that will actually be
+  // painted. A short event can occupy more pixels than its clock duration.
+  const painted = events.map((event) => {
+    const top = mapper.map(event.startMinute);
+    return {
+      ...event,
+      startMinute: top,
+      endMinute:
+        top +
+        Math.max(
+          mapper.map(event.endMinute) - top,
+          timelineEventReadableHeight(event),
+        ),
+    };
+  });
+  const compactLayout = computeTimelineOverlapLayout(painted, groups);
   const groupLayouts = new Map<
     TimelineEventId,
     Readonly<{ groupIndex: number; groupLane: number; groupLaneCount: number }>
   >();
 
   groups.forEach((group, groupIndex) => {
-    const groupEvents = events.filter((event) => event.groupId === group.id);
+    const groupEvents = painted.filter((event) => event.groupId === group.id);
     const overlap = computeTimelineOverlapLayout(groupEvents, groups);
     for (const event of groupEvents) {
       const slot = overlap.get(event.id) ?? { lane: 0, laneCount: 1 };
@@ -197,42 +205,4 @@ export function computeTimelineEventLayouts(
       ...group,
     };
   });
-}
-
-export function computeTimelineGaps(
-  events: readonly TimelineEvent[],
-): readonly TimelineGap[] {
-  const sorted = [...events].sort(
-    (left, right) => left.startMinute - right.startMinute,
-  );
-  const clusters: Array<{ startMinute: number; endMinute: number }> = [];
-
-  for (const event of sorted) {
-    const previous = clusters.at(-1);
-    if (previous && event.startMinute < previous.endMinute) {
-      previous.endMinute = Math.max(previous.endMinute, event.endMinute);
-    } else {
-      clusters.push({
-        startMinute: event.startMinute,
-        endMinute: event.endMinute,
-      });
-    }
-  }
-
-  const gaps: TimelineGap[] = [];
-  for (let index = 0; index < clusters.length - 1; index += 1) {
-    const cluster = clusters[index];
-    const next = clusters[index + 1];
-    if (!cluster || !next) {
-      continue;
-    }
-
-    gaps.push({
-      fromMinute: cluster.endMinute,
-      toMinute: next.startMinute,
-      durationMinutes: next.startMinute - cluster.endMinute,
-    });
-  }
-
-  return gaps;
 }

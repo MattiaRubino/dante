@@ -1,0 +1,109 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "routine:dante.get_self_activity_profile",
+    "type": "routine",
+    "schema": "dante",
+    "name": "get_self_activity_profile",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Self-owned effective Activity profile: avoid invoking strict Occurrence access for one-off Activities; overlay accepted scoped profile corrections on Routine-materialized Activities.",
+  "classification": {
+    "persistence_role": "activity_capability",
+    "canonicality": "capability_surface",
+    "family": "temporal_activity"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/domain/concepts/activity.md",
+      "docs/workstreams/timeline-temporal-operational-b14-ui-consolidation-2026-09-30.md"
+    ],
+    "domain_concepts": [
+      "Activity"
+    ],
+    "logical_families": [
+      "Activity"
+    ],
+    "reference_families": [
+      "NativeRef"
+    ],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "B14-ACTIVITY-INSPECTOR",
+    "alembic_revision": "20261008_124",
+    "sqlalchemy": {
+      "mode": "none",
+      "module": null,
+      "symbol": null
+    },
+    "runtime_acl_stage": "B14-ACTIVITY-INSPECTOR"
+  },
+  "structure": {
+    "columns": [],
+    "primary_key": null,
+    "foreign_keys": [],
+    "unique_constraints": [],
+    "check_constraints": [],
+    "indexes": [],
+    "triggers": [],
+    "table": null,
+    "view": null,
+    "routine": {
+      "routine_kind": "function",
+      "language": "plpgsql",
+      "argument_types": [
+        "uuid",
+        "uuid"
+      ],
+      "return_type": "TABLE(activity_ref uuid, title text, description text, location text, color_code text, revision bigint)",
+      "security": "DEFINER",
+      "volatility": "STABLE",
+      "parallel_safety": "RESTRICTED",
+      "leakproof": false,
+      "function_search_path": [
+        "pg_catalog",
+        "dante",
+        "pg_temp"
+      ],
+      "direct_runtime_execute": true
+    }
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Activity baseline profile plus canonical accepted Occurrence override patch for its bound Routine Occurrence.",
+    "chronology": null,
+    "immutability_policy": "Read-only derived projection; underlying authored Activity revisions and accepted scoped edit history remain intact."
+  },
+  "lifecycle": {
+    "retention": "Session read capability.",
+    "redaction": null,
+    "retirement_tombstone": null,
+    "delete_behavior": "No runtime deletion."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "EXECUTE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Self scope",
+      "Runtime has function execute but no direct Activity mutation",
+      "One-off Activity profile cannot call the Occurrence lookup with NULL"
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/temporal/test_b14_activity_inspector.py",
+      "apps/backend/tests/integration/temporal/test_b14_m1_activity_profile_guard.py"
+    ],
+    "staged_evidence": []
+  }
+}

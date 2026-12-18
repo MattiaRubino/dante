@@ -339,11 +339,11 @@ class RoutineRecurrenceElapsedStateRow(Base):
             name="elapsed_positive",
         ),
         CheckConstraint(
-            "anchor_mode_code IN ('fixed_anchor','previous_expected')",
+            "anchor_mode_code IN ('fixed_anchor','previous_expected','previous_completion','anchor_stream')",
             name="anchor_mode",
         ),
         CheckConstraint(
-            "isfinite(anchor_at)",
+            "((anchor_mode_code IN ('fixed_anchor','previous_expected') AND anchor_at IS NOT NULL AND isfinite(anchor_at)) OR (anchor_mode_code IN ('previous_completion','anchor_stream') AND anchor_at IS NULL))",
             name="anchor_at",
         ),
         ForeignKeyConstraint(
@@ -360,7 +360,7 @@ class RoutineRecurrenceElapsedStateRow(Base):
     material_state_ref: Mapped[MaterialStateRef] = mapped_column(primary_key=True)
     elapsed_seconds: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
     anchor_mode_code: Mapped[str] = mapped_column(Text, nullable=False)
-    anchor_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    anchor_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class RoutineRecurrenceQuotaStateRow(Base):
@@ -782,11 +782,11 @@ class EventRecurrenceElapsedStateRow(Base):
             name="elapsed_positive",
         ),
         CheckConstraint(
-            "anchor_mode_code IN ('fixed_anchor','previous_expected')",
+            "anchor_mode_code IN ('fixed_anchor','previous_expected','previous_completion','anchor_stream')",
             name="anchor_mode",
         ),
         CheckConstraint(
-            "isfinite(anchor_at)",
+            "((anchor_mode_code IN ('fixed_anchor','previous_expected') AND anchor_at IS NOT NULL AND isfinite(anchor_at)) OR (anchor_mode_code IN ('previous_completion','anchor_stream') AND anchor_at IS NULL))",
             name="anchor_at",
         ),
         ForeignKeyConstraint(
@@ -803,7 +803,7 @@ class EventRecurrenceElapsedStateRow(Base):
     material_state_ref: Mapped[MaterialStateRef] = mapped_column(primary_key=True)
     elapsed_seconds: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
     anchor_mode_code: Mapped[str] = mapped_column(Text, nullable=False)
-    anchor_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    anchor_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class EventRecurrenceQuotaStateRow(Base):
@@ -907,3 +907,203 @@ class EventRecurrenceCyclePositionRow(Base):
     material_state_ref: Mapped[MaterialStateRef] = mapped_column(primary_key=True)
     position_index: Mapped[int] = mapped_column(Integer, primary_key=True)
     generates_expected: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class RoutineRecurrenceCalendarDstPolicyRow(Base):
+    """Historical named-zone DST disposition for one Routine Recurrence state."""
+
+    __tablename__ = "routine_recurrence_calendar_dst_policy"
+    __table_args__ = (
+        CheckConstraint("nonexistent_local_time_policy='skip_civil_candidate'", name="nonexistent"),
+        CheckConstraint("ambiguous_local_time_policy IN ('earlier','later')", name="ambiguous"),
+        ForeignKeyConstraint(
+            ["material_state_ref"],
+            ["dante.routine_recurrence_state.material_state_ref"],
+            name="fk_routine_recurrence_calendar_dst_policy_state",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+    )
+
+    material_state_ref: Mapped[MaterialStateRef] = mapped_column(primary_key=True)
+    nonexistent_local_time_policy: Mapped[str] = mapped_column(Text, nullable=False)
+    ambiguous_local_time_policy: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class EventRecurrenceCalendarDstPolicyRow(Base):
+    """Historical named-zone DST disposition for one Event Recurrence state."""
+
+    __tablename__ = "event_recurrence_calendar_dst_policy"
+    __table_args__ = (
+        CheckConstraint("nonexistent_local_time_policy='skip_civil_candidate'", name="nonexistent"),
+        CheckConstraint("ambiguous_local_time_policy IN ('earlier','later')", name="ambiguous"),
+        ForeignKeyConstraint(
+            ["material_state_ref"],
+            ["dante.event_recurrence_state.material_state_ref"],
+            name="fk_event_recurrence_calendar_dst_policy_state",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+    )
+
+    material_state_ref: Mapped[MaterialStateRef] = mapped_column(primary_key=True)
+    nonexistent_local_time_policy: Mapped[str] = mapped_column(Text, nullable=False)
+    ambiguous_local_time_policy: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class RoutineRecurrenceOperationRow(Base):
+    """Owner-specific idempotency receipt for immutable Routine Recurrence replacement."""
+
+    __tablename__ = "routine_recurrence_operation"
+    __table_args__ = (
+        CheckConstraint(
+            "operation_id=btrim(operation_id) AND operation_id<>'' AND char_length(operation_id)<=200",
+            name="operation_id",
+        ),
+        CheckConstraint("intent_fingerprint ~ '^[0-9a-f]{64}$'", name="fingerprint"),
+        ForeignKeyConstraint(
+            ["self_person_ref"],
+            ["dante.person.person_ref"],
+            name="fk_routine_recurrence_operation_person",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+        ForeignKeyConstraint(
+            ["routine_ref"],
+            ["dante.routine.routine_ref"],
+            name="fk_routine_recurrence_operation_routine_ref",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+        ForeignKeyConstraint(
+            ["accepted_material_state_ref"],
+            ["dante.routine_recurrence_state.material_state_ref"],
+            name="fk_routine_recurrence_operation_accepted",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+        Index("ix_routine_recurrence_operation_routine_ref_accepted", "routine_ref", "accepted_at"),
+    )
+
+    self_person_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    operation_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    intent_fingerprint: Mapped[str] = mapped_column(Text, nullable=False)
+    routine_ref: Mapped[NativeRef] = mapped_column(nullable=False)
+    expected_material_state_ref: Mapped[MaterialStateRef | None] = mapped_column()
+    accepted_material_state_ref: Mapped[MaterialStateRef] = mapped_column(nullable=False)
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EventRecurrenceOperationRow(Base):
+    """Owner-specific idempotency receipt for immutable Event Recurrence replacement."""
+
+    __tablename__ = "event_recurrence_operation"
+    __table_args__ = (
+        CheckConstraint(
+            "operation_id=btrim(operation_id) AND operation_id<>'' AND char_length(operation_id)<=200",
+            name="operation_id",
+        ),
+        CheckConstraint("intent_fingerprint ~ '^[0-9a-f]{64}$'", name="fingerprint"),
+        ForeignKeyConstraint(
+            ["self_person_ref"],
+            ["dante.person.person_ref"],
+            name="fk_event_recurrence_operation_person",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+        ForeignKeyConstraint(
+            ["event_ref"],
+            ["dante.event.event_ref"],
+            name="fk_event_recurrence_operation_event_ref",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+        ForeignKeyConstraint(
+            ["accepted_material_state_ref"],
+            ["dante.event_recurrence_state.material_state_ref"],
+            name="fk_event_recurrence_operation_accepted",
+            match="SIMPLE",
+            onupdate="NO ACTION",
+            ondelete="NO ACTION",
+            deferrable=False,
+        ),
+        Index("ix_event_recurrence_operation_event_ref_accepted", "event_ref", "accepted_at"),
+    )
+
+    self_person_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    operation_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    intent_fingerprint: Mapped[str] = mapped_column(Text, nullable=False)
+    event_ref: Mapped[NativeRef] = mapped_column(nullable=False)
+    expected_material_state_ref: Mapped[MaterialStateRef | None] = mapped_column()
+    accepted_material_state_ref: Mapped[MaterialStateRef] = mapped_column(nullable=False)
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class OpenRecurrenceAllowanceRow(Base):
+    """Renewable generation budget for one owner-scoped open calendar source."""
+
+    __tablename__ = "open_recurrence_allowance"
+    __table_args__ = (
+        CheckConstraint("owner_code IN ('routine','event')", name="owner"),
+        CheckConstraint("allowed_count >= 730 AND allowed_count % 730 = 0", name="count"),
+        CheckConstraint("revision >= 0", name="revision"),
+        ForeignKeyConstraint(
+            ["self_person_ref"],
+            ["dante.person.person_ref"],
+            name="fk_open_recurrence_allowance_person",
+        ),
+        ForeignKeyConstraint(
+            ["source_ref"],
+            ["dante.native_address.native_ref"],
+            name="fk_open_recurrence_allowance_source",
+        ),
+    )
+    self_person_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    owner_code: Mapped[str] = mapped_column(Text, primary_key=True)
+    source_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    epoch_state_ref: Mapped[MaterialStateRef] = mapped_column(nullable=False)
+    allowed_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    declined: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class OpenRecurrenceAllowanceOperationRow(Base):
+    """Actor-local idempotent renewal receipt."""
+
+    __tablename__ = "open_recurrence_allowance_operation"
+    __table_args__ = (
+        CheckConstraint("decision IN ('extend','decline')", name="decision"),
+        CheckConstraint("length(operation_id) BETWEEN 1 AND 200", name="id"),
+        ForeignKeyConstraint(
+            ["self_person_ref", "owner_code", "source_ref"],
+            [
+                "dante.open_recurrence_allowance.self_person_ref",
+                "dante.open_recurrence_allowance.owner_code",
+                "dante.open_recurrence_allowance.source_ref",
+            ],
+            name="fk_open_recurrence_allowance_operation_allowance",
+        ),
+    )
+    self_person_ref: Mapped[NativeRef] = mapped_column(primary_key=True)
+    operation_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    owner_code: Mapped[str] = mapped_column(Text, nullable=False)
+    source_ref: Mapped[NativeRef] = mapped_column(nullable=False)
+    expected_state_ref: Mapped[MaterialStateRef] = mapped_column(nullable=False)
+    expected_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    decision: Mapped[str] = mapped_column(Text, nullable=False)
+    accepted_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

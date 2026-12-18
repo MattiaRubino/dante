@@ -1,0 +1,126 @@
+.timeline-objective-controls {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.timeline-objective-controls > strong {
+  font-size: 12px;
+}
+
+.timeline-objective-controls__list {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.timeline-objective-controls__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 8px 12px;
+}
+
+.timeline-objective-controls__details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
+.timeline-objective-controls__body > .timeline-objective-controls__value {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+.timeline-event-modal--inspector .timeline-objective-controls__summary {
+  padding-bottom: 8px;
+  border-bottom: 1px solid
+    var(--dante-semantic-color-home-border-subtle, #42546c);
+}
+
+.timeline-objective-controls__item {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.timeline-objective-controls__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.timeline-objective-controls__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-objective-controls__details small {
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-objective-controls__summary em {
+  color: var(--dante-semantic-color-home-chrome-active-text, #f0a06f);
+  font-style: normal;
+  font-size: 10px;
+}
+
+.timeline-objective-controls__actions,
+.timeline-objective-controls__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.timeline-objective-controls button,
+.timeline-objective-controls select,
+.timeline-objective-controls input {
+  min-height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.025);
+  font: inherit;
+  font-size: 10px;
+}
+
+.timeline-objective-controls button {
+  padding: 0 9px;
+  cursor: pointer;
+}
+
+.timeline-objective-controls input {
+  width: 110px;
+  padding: 0 7px;
+}
+
+.timeline-objective-controls select {
+  width: fit-content;
+  min-width: 150px;
+  padding: 0 7px;
+}
+
+.timeline-objective-controls__value > span,
+.timeline-objective-controls__observation,
+.timeline-objective-controls > [role='alert'] {
+  color: var(--dante-semantic-color-home-text-muted, #8f9bad);
+  font-size: 9px;
+}

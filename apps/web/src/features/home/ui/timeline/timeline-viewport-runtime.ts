@@ -1,4 +1,7 @@
 import type { PlainDate } from '@dante/time';
+import { Temporal } from '@dante/time';
+
+import type { SessionVisual } from '../../../temporal/use-session-panel';
 
 import { createTimelineTimeMapper } from './model/timeline-density';
 import { createTimelinePrototypeEventsForDate } from './model/timeline-fixtures';
@@ -11,6 +14,7 @@ import {
 import type { TimelineState } from './model/timeline-state';
 import {
   addTimelineDays,
+  buildIsoWeek,
   parseTimelineDate,
   timelineDateKey,
 } from './model/timeline-temporal';
@@ -37,12 +41,27 @@ type TimelineRenderedDayInputs = Readonly<{
   groups: readonly TimelineGroup[];
   zoom: number;
   expandedEventIds: ReadonlySet<TimelineEventId>;
+  cardContentHeights?: ReadonlyMap<TimelineEventId, number>;
 }>;
 
-type TimelineCardContentMeasurement = Readonly<{
-  signature: string;
-  width: number;
-}>;
+function reserveCardContentHeight(
+  events: readonly TimelineEvent[],
+  heights: ReadonlyMap<TimelineEventId, number> | undefined,
+): readonly TimelineEvent[] {
+  if (!heights?.size) return events;
+  return events.map((event) => {
+    const measured = heights.get(event.id);
+    return measured === undefined
+      ? event
+      : {
+          ...event,
+          visualMinimumHeightPx: Math.max(
+            event.visualMinimumHeightPx ?? 0,
+            measured,
+          ),
+        };
+  });
+}
 
 type TimelineCardGeometry = Readonly<{
   card: HTMLElement;
@@ -57,11 +76,6 @@ export type TimelineExpandedTrackGeometry = Readonly<{
   groupWidth: number;
   groupHeaderTrackWidth: number;
 }>;
-
-const timelineCardContentWidthCache = new WeakMap<
-  HTMLElement,
-  TimelineCardContentMeasurement
->();
 
 export function clampTimelineRuntime(
   value: number,
@@ -108,36 +122,18 @@ export function timelineIntrinsicCardWidth(
 }
 
 /**
- * Compact width is content-driven regardless of overlap. A collision lane is
- * a maximum available slot, never a reason to inflate a short card. This keeps
- * an event visually stable when it moves into or out of an overlap cluster.
+ * Compatibility helper for compact intrinsic widths: an overlap lane may
+ * increase track scroll width, but must never shrink an individual card.
+ * The production renderer uses the stricter identity-derived width above.
  */
 export function timelineCompactCardWidth(
   renderedContentWidth: number,
   availableWidth: number,
   slotMaximumWidth: number | null,
 ): number {
-  const intrinsic = timelineIntrinsicCardWidth(
-    renderedContentWidth,
-    availableWidth,
-  );
-  if (slotMaximumWidth === null || !Number.isFinite(slotMaximumWidth)) {
-    return intrinsic;
-  }
-
-  const safeAvailableWidth = Number.isFinite(availableWidth)
-    ? Math.max(1, availableWidth)
-    : 1;
-  const minimumVisibleWidth = Math.min(
-    TIMELINE_POLICY.expansion.cardMinWidthPx,
-    safeAvailableWidth,
-  );
-  const safeSlotMaximum = Math.max(
-    minimumVisibleWidth,
-    Math.min(safeAvailableWidth, slotMaximumWidth),
-  );
-
-  return Math.max(minimumVisibleWidth, Math.min(intrinsic, safeSlotMaximum));
+  // The lane is a positioning constraint; it is not a card-size constraint.
+  void slotMaximumWidth;
+  return timelineIntrinsicCardWidth(renderedContentWidth, availableWidth);
 }
 
 /**
@@ -149,6 +145,7 @@ export function timelineCompactCardWidth(
 export function timelineExpandedTrackGeometry(
   viewportWidth: number,
   groupCount: number,
+  minimumGroupWidth: number = TIMELINE_POLICY.layout.groupMinWidthPx,
 ): TimelineExpandedTrackGeometry {
   const layout = TIMELINE_POLICY.layout;
   const safeViewportWidth = Number.isFinite(viewportWidth)
@@ -161,7 +158,7 @@ export function timelineExpandedTrackGeometry(
   const compactInnerWidth = Math.max(1, safeViewportWidth - chromeWidth);
   const expandedInnerWidth = Math.max(
     compactInnerWidth,
-    safeGroupCount * layout.groupMinWidthPx,
+    safeGroupCount * Math.max(layout.groupMinWidthPx, minimumGroupWidth),
   );
   const expandedTrackWidth = chromeWidth + expandedInnerWidth;
   const groupWidth = expandedInnerWidth / safeGroupCount;
@@ -202,9 +199,11 @@ export function buildTimelineRenderedDays(
   for (let offset = -pastDays; offset <= futureDays; offset += 1) {
     const date = addTimelineDays(anchor, offset);
     const dateKey = timelineDateKey(date);
-    const events =
+    const events = reserveCardContentHeight(
       inputs.eventsByDate[dateKey] ??
-      createTimelinePrototypeEventsForDate(dateKey);
+        createTimelinePrototypeEventsForDate(dateKey),
+      inputs.cardContentHeights,
+    );
     const mapper = createTimelineTimeMapper(events, inputs.zoom, {
       expandedEventIds: inputs.expandedEventIds,
     });
@@ -223,6 +222,195 @@ export function buildTimelineRenderedDays(
   }
 
   return days;
+}
+
+/** Keep the planned source available while a main Session is painted on another day. */
+export function buildTimelineDayProjectionDays(
+  selected: PlainDate,
+  inputs: TimelineRenderedDayInputs,
+  visuals: readonly SessionVisual[],
+  zone: string,
+): readonly TimelineRenderedDay[] {
+  const selectedKey = timelineDateKey(selected);
+  const dateKeys = new Set([selectedKey]);
+  // Only Sessions starting on the selected day need a search across plans.
+  // For starts elsewhere, only a plan on the selected day can matter.
+  const startedHere = new Set<string>();
+  const startedElsewhere = new Map<string, Set<string>>();
+  for (const visual of visuals) {
+    if (visual.planned_schedule_ref !== null) continue;
+    let actualKey: string;
+    try {
+      actualKey = Temporal.Instant.from(visual.started_at)
+        .toZonedDateTimeISO(zone)
+        .toPlainDate()
+        .toString();
+    } catch {
+      continue;
+    }
+    if (actualKey === selectedKey) {
+      startedHere.add(visual.activity_ref);
+    } else {
+      const dates =
+        startedElsewhere.get(visual.activity_ref) ?? new Set<string>();
+      dates.add(actualKey);
+      startedElsewhere.set(visual.activity_ref, dates);
+    }
+  }
+  if (startedElsewhere.size) {
+    for (const { canonicalBasis: basis } of inputs.eventsByDate[selectedKey] ??
+      []) {
+      if (basis?.kind !== 'scheduled-activity') continue;
+      const dates = startedElsewhere.get(basis.activityRef);
+      if (!dates) continue;
+      for (const key of dates) dateKeys.add(key);
+      startedElsewhere.delete(basis.activityRef);
+    }
+  }
+  if (startedHere.size) {
+    for (const [key, events] of Object.entries(inputs.eventsByDate)) {
+      if (
+        key !== selectedKey &&
+        events.some(
+          ({ canonicalBasis: basis }) =>
+            basis?.kind === 'scheduled-activity' &&
+            startedHere.has(basis.activityRef),
+        )
+      )
+        dateKeys.add(key);
+    }
+  }
+  let offsetTop = 0;
+  return [...dateKeys].sort().map((key) => {
+    const day = buildTimelineRenderedDays(
+      parseTimelineDate(key),
+      0,
+      0,
+      inputs,
+    )[0]!;
+    const rendered = { ...day, offsetTop };
+    offsetTop += day.height;
+    return rendered;
+  });
+}
+
+/** Find planned sources for Sessions that started inside the rendered days. */
+export function buildTimelineSessionSourceDays(
+  days: readonly TimelineRenderedDay[],
+  inputs: TimelineRenderedDayInputs,
+  visuals: readonly Pick<
+    SessionVisual,
+    'activity_ref' | 'planned_schedule_ref' | 'started_at'
+  >[],
+  zone: string,
+): readonly TimelineRenderedDay[] {
+  const visibleKeys = new Set(days.map((day) => day.dateKey));
+  const activityRefs = new Set<string>();
+  for (const visual of visuals) {
+    if (visual.planned_schedule_ref !== null) continue;
+    try {
+      const actualKey = Temporal.Instant.from(visual.started_at)
+        .toZonedDateTimeISO(zone)
+        .toPlainDate()
+        .toString();
+      if (visibleKeys.has(actualKey)) activityRefs.add(visual.activity_ref);
+    } catch {
+      // A malformed visual cannot provide a date for a source lookup.
+    }
+  }
+  if (!activityRefs.size) return [];
+  return Object.entries(inputs.eventsByDate)
+    .filter(
+      ([key, events]) =>
+        !visibleKeys.has(key) &&
+        events.some(
+          (event) =>
+            event.canonicalBasis?.kind === 'scheduled-activity' &&
+            activityRefs.has(event.canonicalBasis.activityRef),
+        ),
+    )
+    .map(
+      ([key]) =>
+        buildTimelineRenderedDays(parseTimelineDate(key), 0, 0, inputs)[0]!,
+    );
+}
+
+/** The week shares one elastic minute scale so 10:30 aligns in all columns. */
+export function buildTimelineRenderedWeek(
+  selected: PlainDate,
+  inputs: TimelineRenderedDayInputs,
+): readonly TimelineRenderedDay[] {
+  const dates = buildIsoWeek(selected);
+  const contents = dates.map((date) => {
+    const dateKey = timelineDateKey(date);
+    return {
+      date,
+      dateKey,
+      events:
+        inputs.eventsByDate[dateKey] ??
+        createTimelinePrototypeEventsForDate(dateKey),
+    };
+  });
+  const mapper = createTimelineSharedWeekMapper(
+    contents.map((day) => day.events),
+    inputs.zoom,
+    inputs.expandedEventIds,
+  );
+  return contents.map((day) => ({
+    ...day,
+    mapper,
+    layouts: computeTimelineEventLayouts(day.events, inputs.groups, mapper),
+    offsetTop: 0,
+    height: mapper.height,
+  }));
+}
+
+export function createTimelineSharedWeekMapper(
+  dailyEvents: readonly (readonly TimelineEvent[])[],
+  zoom: number,
+  expandedEventIds: ReadonlySet<TimelineEventId>,
+): TimelineTimeMapper {
+  const dailyMappers = dailyEvents.map((events) =>
+    createTimelineTimeMapper(events, zoom, { expandedEventIds }),
+  );
+  // The seven dates must align, but seven independent days must not count as
+  // seven simultaneous crowds. At each minute use the most spacious day's
+  // local slope, preserving readable card bounds without multiplying density.
+  const cumulative = new Float64Array(TIMELINE_MINUTES_PER_DAY + 1);
+  for (let minute = 0; minute < TIMELINE_MINUTES_PER_DAY; minute += 1) {
+    const slope = Math.max(
+      ...dailyMappers.map(
+        (candidate) => candidate.map(minute + 1) - candidate.map(minute),
+      ),
+    );
+    cumulative[minute + 1] = (cumulative[minute] ?? 0) + slope;
+  }
+  const map = (minute: number): number => {
+    const bounded = clampTimelineRuntime(minute, 0, TIMELINE_MINUTES_PER_DAY);
+    const whole = Math.floor(bounded);
+    if (whole === TIMELINE_MINUTES_PER_DAY)
+      return cumulative[TIMELINE_MINUTES_PER_DAY] ?? 0;
+    return (
+      (cumulative[whole] ?? 0) +
+      (bounded % 1) * ((cumulative[whole + 1] ?? 0) - (cumulative[whole] ?? 0))
+    );
+  };
+  const mapper: TimelineTimeMapper = {
+    height: map(TIMELINE_MINUTES_PER_DAY),
+    map,
+    inv: (pixel) => {
+      let low = 0;
+      let high = TIMELINE_MINUTES_PER_DAY;
+      for (let i = 0; i < 28; i += 1) {
+        const middle = (low + high) / 2;
+        if (map(middle) < pixel) low = middle;
+        else high = middle;
+      }
+      return (low + high) / 2;
+    },
+    pxPerMinute: Math.max(...dailyMappers.map((day) => day.pxPerMinute)),
+  };
+  return mapper;
 }
 
 export function findTimelineDayAtOffset(
@@ -303,36 +491,28 @@ export function timelineScrollTopForViewportAnchor(
   return Math.max(0, day.offsetTop + day.mapper.map(minute) - viewportOffset);
 }
 
-function measureTimelineCardContentWidth(card: HTMLElement): number {
-  /*
-   * Only the stable top-level identity/time/context rows participate in compact
-   * width. Subitem expansion must not resize the card horizontally. The top
-   * text plus explicit height form a cheap invalidation key for locale/content
-   * and zoom changes while expansion frames reuse the cached measurement.
-   */
-  const top = card.querySelector<HTMLElement>('.timeline-event-card__top');
-  const signature = `${card.style.height}\u0000${top?.textContent ?? ''}`;
-  const cached = timelineCardContentWidthCache.get(card);
-  if (cached?.signature === signature) {
-    return cached.width;
-  }
-
-  const elements = top?.querySelectorAll<HTMLElement>(
-    [
-      '.timeline-event-card__title',
-      '.timeline-event-card__time',
-      '.timeline-event-card__meta',
-    ].join(', '),
-  );
-  let maximum = 0;
-  if (elements) {
-    for (const element of elements) {
-      maximum = Math.max(maximum, element.scrollWidth);
-    }
-  }
-
-  timelineCardContentWidthCache.set(card, { signature, width: maximum });
-  return maximum;
+/**
+ * Independent of card content measurement and runtime states: each card gets
+ * its immutable authored width, while the cluster/group determines only X.
+ * Both endpoints have a collision-free ordering for cards that overlap in
+ * painted time; linear interpolation preserves their left-to-right ordering.
+ */
+export function timelinePackedCardGeometry(
+  stableWidth: number,
+  compactLane: number,
+  groupIndex: number,
+  groupLane: number,
+  lanePitch: number,
+  groupWidth: number,
+  progress: number,
+): Readonly<{ left: number; width: number }> {
+  const factor = clampTimelineRuntime(progress, 0, 1);
+  const compactLeft = compactLane * lanePitch;
+  const groupedLeft = groupIndex * groupWidth + groupLane * lanePitch;
+  return {
+    left: compactLeft + (groupedLeft - compactLeft) * factor,
+    width: stableWidth,
+  };
 }
 
 function setPixelStyle(
@@ -364,15 +544,70 @@ export function applyTimelineExpansion(
     ? clampTimelineRuntime(progress, 0, 1)
     : 0;
   const viewportWidth = Math.max(1, grid.clientWidth);
-  const expanded = timelineExpandedTrackGeometry(viewportWidth, groupCount);
-  const trackWidth =
-    viewportWidth +
-    (expanded.expandedTrackWidth - viewportWidth) * normalizedProgress;
-  const compactInner = Math.max(1, viewportWidth - expanded.chromeWidth);
+  const cards = Array.from(
+    root.querySelectorAll<HTMLElement>('.timeline-event-card'),
+  );
+  // Measurements of rendered text are not stable when Session controls come
+  // and go (and can form a width feedback loop with scrollWidth). Identity
+  // dimensions are fixed on the card when it is rendered.
+  const stableWidths = cards.map((card) => {
+    const raw = Number(card.dataset.stableWidth);
+    return Number.isFinite(raw) && raw > 0
+      ? raw
+      : layout.activityCardMinimumWidthPx;
+  });
+  const maxStableWidth = Math.max(
+    layout.activityCardMinimumWidthPx,
+    ...stableWidths,
+  );
+  const lanePitch = maxStableWidth + layout.cardLaneGapPx;
+  const maxCompactLane = Math.max(
+    0,
+    ...cards.map((card) => Math.max(0, Number(card.dataset.compactLane ?? 0))),
+  );
+  const maxGroupLaneCount = Math.max(
+    1,
+    ...cards.map((card) => Math.max(1, Number(card.dataset.groupLanes ?? 1))),
+  );
+  // Never squeeze overlapping cards into the same physical space. More lanes
+  // mean more horizontal scrollable track, not smaller, colliding rectangles.
+  const expanded = timelineExpandedTrackGeometry(
+    viewportWidth,
+    groupCount,
+    Math.max(layout.groupMinWidthPx, maxGroupLaneCount * lanePitch),
+  );
+  const compactTrackWidth =
+    expanded.chromeWidth +
+    maxCompactLane * lanePitch +
+    maxStableWidth +
+    expansion.cardInsetPx * 2;
+  const trackWidth = Math.max(
+    viewportWidth,
+    compactTrackWidth +
+      (expanded.expandedTrackWidth - compactTrackWidth) * normalizedProgress,
+  );
   const safeGroupCount = Number.isFinite(groupCount)
     ? Math.max(1, Math.floor(groupCount))
     : 1;
-
+  const week = root.dataset.timelineView === 'week';
+  const maxWeekLanes = Math.max(
+    1,
+    ...cards.map((card) => Math.max(1, Number(card.dataset.compactLanes ?? 1))),
+  );
+  const weekPitch = layout.weekCardMinimumWidthPx + layout.cardLaneGapPx;
+  const weekTrackWidth = week
+    ? Math.max(
+        viewportWidth,
+        7 * (maxWeekLanes * weekPitch + expansion.cardInsetPx * 2),
+      )
+    : trackWidth;
+  // Compact mode normally hides horizontal scrolling. Crowded lanes are
+  // different: clipping the extra fixed-width track would hide real cards.
+  // Expose horizontal scroll only while the current geometry needs it.
+  grid.classList.toggle(
+    'is-overflowing',
+    (week ? weekTrackWidth : trackWidth) > viewportWidth + syncTolerance,
+  );
   root.style.setProperty(
     '--timeline-group-opacity',
     String(
@@ -408,59 +643,53 @@ export function applyTimelineExpansion(
 
   const nextTrackWidth = `${trackWidth}px`;
   const stream = root.querySelector<HTMLElement>('.timeline-day-stream');
-  if (stream && stream.style.minWidth !== nextTrackWidth) {
-    stream.style.minWidth = nextTrackWidth;
+  if (
+    stream &&
+    stream.style.minWidth !== (week ? `${weekTrackWidth}px` : nextTrackWidth)
+  ) {
+    stream.style.minWidth = week ? `${weekTrackWidth}px` : nextTrackWidth;
   }
   root
     .querySelectorAll<HTMLElement>('.timeline-day-section')
     .forEach((section) => {
-      if (section.style.minWidth !== nextTrackWidth) {
-        section.style.minWidth = nextTrackWidth;
+      const width = week ? `${weekTrackWidth / 7}px` : nextTrackWidth;
+      if (section.style.minWidth !== width) {
+        section.style.minWidth = width;
       }
     });
 
-  /*
-   * Read phase first, write phase second. Interleaving scrollWidth reads with
-   * left/width writes forces repeated synchronous layouts and becomes visibly
-   * expensive during expansion or repeated move operations.
-   */
+  // Geometry reads immutable data attributes, not computed DOM widths;
+  // calculate every card first, then apply all coordinate/width writes.
   const geometries: TimelineCardGeometry[] = [];
-  const cards = root.querySelectorAll<HTMLElement>('.timeline-event-card');
   for (const card of cards) {
-    const compactLeft = Number(
-      card.dataset.compactLeft ?? layout.compactLeftInsetPercent,
-    );
-    const compactWidthPercent = Number(card.dataset.compactWidth ?? 0);
+    if (week) {
+      const lane = Math.max(0, Number(card.dataset.compactLane ?? 0));
+      geometries.push({
+        card,
+        left: expansion.cardInsetPx + lane * weekPitch,
+        width: layout.weekCardMinimumWidthPx,
+      });
+      continue;
+    }
+    const width = Number(card.dataset.stableWidth);
+    const stableWidth =
+      Number.isFinite(width) && width > 0
+        ? width
+        : layout.activityCardMinimumWidthPx;
+    const lane = Math.max(0, Number(card.dataset.compactLane ?? 0));
     const groupIndex = Math.max(0, Number(card.dataset.groupIndex ?? 0));
     const groupLane = Math.max(0, Number(card.dataset.groupLane ?? 0));
-    const groupLanes = Math.max(1, Number(card.dataset.groupLanes ?? 1));
-
-    const leftA = (compactLeft / 100) * compactInner;
-    const availableA = Math.max(
-      1,
-      compactInner - leftA - expansion.cardInsetPx,
-    );
-    const slotMaximumA =
-      compactWidthPercent > 0
-        ? Math.min(availableA, (compactWidthPercent / 100) * compactInner)
-        : null;
-    const widthA = timelineCompactCardWidth(
-      measureTimelineCardContentWidth(card),
-      availableA,
-      slotMaximumA,
-    );
-    const leftB =
-      groupIndex * expanded.groupWidth +
-      (groupLane / groupLanes) * expanded.groupWidth;
-    const widthB = Math.max(
-      expansion.cardMinWidthPx,
-      expanded.groupWidth / groupLanes - expansion.cardLaneGapPx,
-    );
-
     geometries.push({
       card,
-      left: leftA + (leftB - leftA) * normalizedProgress,
-      width: widthA + (widthB - widthA) * normalizedProgress,
+      ...timelinePackedCardGeometry(
+        stableWidth,
+        lane,
+        groupIndex,
+        groupLane,
+        lanePitch,
+        expanded.groupWidth,
+        normalizedProgress,
+      ),
     });
   }
 
@@ -473,7 +702,10 @@ export function applyTimelineExpansion(
     );
   }
 
-  if (normalizedProgress < expansion.settledProgress) {
+  if (
+    normalizedProgress < expansion.settledProgress &&
+    trackWidth <= viewportWidth + syncTolerance
+  ) {
     if (Math.abs(grid.scrollLeft) > syncTolerance) {
       grid.scrollLeft = 0;
     }

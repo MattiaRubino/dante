@@ -1,4 +1,4 @@
-import type { PlainDate } from '@dante/time';
+import { Temporal, type PlainDate } from '@dante/time';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -7,16 +7,31 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
+  useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { computeTimelineGaps } from './model/timeline-layout';
+import { formatDateWithCapitalizedMonth } from '../../../../platform/format-localized-date';
+
+import { ActivitySessionCardControls } from '../../../temporal/activity-session-card-controls';
+import {
+  ActivityCardReadsContext,
+  createActivityCardReads,
+} from '../../../temporal/activity-card-reads';
+import { TemporalKindMarker } from '../../../temporal-create/ui/temporal-kind-marker';
+import { ActivityPlannedSessionsCardDetail } from '../../../temporal/activity-planned-sessions-card-detail';
+import { timelineSecondaryRulerTick } from '../../../temporal/timeline-view-zone';
+import { timelineCardIdentity } from './model/timeline-card-identity';
 import {
   TIMELINE_MINUTES_PER_DAY,
   TIMELINE_POLICY,
+  timelineCardTitlePreview,
   timelineDragSnapMinutes,
+  timelineStableCardWidth,
 } from './model/timeline-policy';
+import { timelineRulerLabels } from './model/timeline-density';
 import { findTimelineEvent, type TimelineState } from './model/timeline-state';
 import {
   addTimelineDays,
@@ -27,10 +42,13 @@ import {
 import type {
   TimelineEvent,
   TimelineEventLayout,
+  TimelineAllDayItem,
   TimelineGroup,
   TimelineTimeMapper,
 } from './model/timeline-types';
 import { TimelineAllDayLane } from './timeline-all-day-layer';
+import { useTimelineCardDetails } from './timeline-card-details';
+import { LEGACY_UNASSIGNED_GROUP } from './timeline-organization';
 
 export type TimelineRenderedDay = Readonly<{
   date: PlainDate;
@@ -52,6 +70,10 @@ type TimelineEventMove = Readonly<{
 
 type TimelineDayStreamProps = Readonly<{
   days: readonly TimelineRenderedDay[];
+  view?: 'timeline' | 'day' | 'week';
+  /** View-only comparison rulers. The original drag and Session geometry is unchanged. */
+  primaryZoneId?: string;
+  secondaryZoneIds?: readonly string[];
   today: PlainDate;
   nowMinute: number;
   state: TimelineState;
@@ -62,18 +84,23 @@ type TimelineDayStreamProps = Readonly<{
   onFocusEvent: (eventId: string) => void;
   onToggleSubitems: (eventId: string) => void;
   onOpenEventDetail: (event: TimelineEvent, opener: HTMLElement) => void;
+  onOpenDateLaneDetail?: (
+    item: TimelineAllDayItem,
+    opener: HTMLElement,
+    point?: Readonly<{ clientX: number; clientY: number }>,
+  ) => void;
+  expandedDateLaneKeys?: ReadonlySet<string>;
+  onExpandedDateLaneChange?: (dateKey: string, expanded: boolean) => void;
   onOpenSubitemDetail: (
     event: TimelineEvent,
     subitem: string,
     opener: HTMLElement,
   ) => void;
-  onOpenTimeEditor: (
-    dateKey: string,
-    event: TimelineEvent,
-    anchor: HTMLButtonElement,
-  ) => void;
   onMoveEvent: (move: TimelineEventMove) => void;
   onMoveFeedback: (message: string) => void;
+  onCardContentHeight?: (eventId: string, height: number) => void;
+  /** Freeze the parent ruler, scroll anchoring and day recycling during drag. */
+  onDragActiveChange?: (active: boolean) => void;
 }>;
 
 type DragRuntime = {
@@ -88,9 +115,16 @@ type DragRuntime = {
   anchorX: number;
   anchorY: number;
   overlay: HTMLElement | null;
+  rulerMarker: HTMLElement | null;
   dragging: boolean;
   lastAutoFrame: number;
 };
+
+type DragPreview = Readonly<{
+  day: TimelineRenderedDay;
+  startMinute: number;
+  viewportTop: number;
+}>;
 
 type TemporalScrubberRuntime = {
   pointerId: number;
@@ -110,6 +144,52 @@ function groupForEvent(
   return groups.find((group) => group.id === event.groupId);
 }
 
+function eventOrganizationKey(event: TimelineEvent): string | null {
+  const basis = event.canonicalBasis;
+  if (!basis) return null;
+  if (basis.kind === 'scheduled-activity') {
+    return `activity:${basis.activityRef}`;
+  }
+  if (basis.kind === 'scheduled-event') {
+    return `event:${basis.eventRef}`;
+  }
+  return `${basis.sourceKind}:${basis.sourceNativeRef}`;
+}
+
+export function timelineCardPlannedIntervalLabel(
+  dateKey: string,
+  startMinute: number,
+  endMinute: number,
+  locale: string,
+): string {
+  const day = Temporal.PlainDate.from(dateKey);
+  const formatter = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+  const endpoint = (minute: number) => {
+    const rounded = Math.round(minute);
+    const endpointDay = day.add({
+      days: Math.floor(rounded / TIMELINE_MINUTES_PER_DAY),
+    });
+    const clock = rounded % TIMELINE_MINUTES_PER_DAY;
+    const date = new Date(
+      Date.UTC(endpointDay.year, endpointDay.month - 1, endpointDay.day, 12),
+    );
+    return {
+      date: formatDateWithCapitalizedMonth(formatter, date),
+      clock: formatTimelineMinute(clock),
+      dayKey: endpointDay.toString(),
+    };
+  };
+  const start = endpoint(startMinute);
+  const end = endpoint(endMinute);
+  return start.dayKey === end.dayKey
+    ? `${start.clock} – ${end.clock} (${start.date})`
+    : `${start.clock} (${start.date}) – ${end.clock} (${end.date})`;
+}
+
 function TimelineEventCard({
   dateKey,
   layout,
@@ -121,10 +201,11 @@ function TimelineEventCard({
   onToggleSubitems,
   onOpenEventDetail,
   onOpenSubitemDetail,
-  onOpenTimeEditor,
   onPointerPress,
   onKeyboardMove,
   suppressClickRef,
+  openActivityRefs,
+  onCardContentHeight,
 }: Readonly<{
   dateKey: string;
   layout: TimelineEventLayout;
@@ -140,11 +221,6 @@ function TimelineEventCard({
     subitem: string,
     opener: HTMLElement,
   ) => void;
-  onOpenTimeEditor: (
-    dateKey: string,
-    event: TimelineEvent,
-    anchor: HTMLButtonElement,
-  ) => void;
   onPointerPress: (
     pointerEvent: ReactPointerEvent<HTMLElement>,
     dateKey: string,
@@ -156,11 +232,62 @@ function TimelineEventCard({
     direction: 'earlier' | 'later' | 'previous-day' | 'next-day',
   ) => void;
   suppressClickRef: RefObject<string | null>;
+  openActivityRefs: ReadonlySet<string>;
+  onCardContentHeight?: (eventId: string, height: number) => void;
 }>) {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const event = layout.event;
+  const [mainNotPerformed, setMainNotPerformed] = useState(false);
+  const details = useTimelineCardDetails(event);
+  const cardRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    if (!onCardContentHeight) return;
+    const card = cardRef.current;
+    const top = card?.querySelector<HTMLElement>('.timeline-event-card__top');
+    const indicators = card?.querySelector<HTMLElement>(
+      '.timeline-event-card__indicators',
+    );
+    if (!top || !indicators) return;
+    const measure = () => {
+      // The drag zone is elastic; only the real copy and footer need a floor.
+      const contentHeight = Math.ceil(
+        top.getBoundingClientRect().height +
+          indicators.getBoundingClientRect().height +
+          8,
+      );
+      if (contentHeight > 0) onCardContentHeight(event.id, contentHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(top);
+    observer.observe(indicators);
+    return () => observer.disconnect();
+  }, [event.id, onCardContentHeight, details]);
+  const plannedDateKey = layout.plannedDateKey ?? dateKey;
   const group = groupForEvent(event, groups);
   const tone = event.appearanceTone ?? group?.tone ?? 'personal';
+  const organizationKey = eventOrganizationKey(event);
+  const itemColorCode =
+    event.appearanceColorCode ??
+    (organizationKey === null
+      ? undefined
+      : group?.itemColorCodes?.[organizationKey]) ??
+    group?.colorCode;
+  const areaRef = details?.lifeAreaRef;
+  const groupLabel =
+    details !== null
+      ? areaRef === null
+        ? null
+        : (groups.find((entry) => entry.id === areaRef)?.label ?? null)
+      : event.groupId === LEGACY_UNASSIGNED_GROUP
+        ? null
+        : (group?.label ?? null);
+  const cardMeta = [groupLabel, event.canonicalBasis ? null : event.meta]
+    .filter(Boolean)
+    .join(' · ');
+  const agendaCount = details?.agendaCount ?? event.subitems?.length ?? 0;
   const isFocused = focusedEvent?.id === event.id;
   const isGroupmate =
     focusedEvent !== null &&
@@ -168,17 +295,58 @@ function TimelineEventCard({
     focusedEvent.groupId === event.groupId;
   const isDim = focusedEvent !== null && !isFocused && !isGroupmate;
   const inlineActionsEnabled = focusedEvent === null || isFocused;
+  const sessionActivityRef =
+    event.canonicalBasis?.kind === 'scheduled-activity'
+      ? event.canonicalBasis.activityRef
+      : null;
+
+  const identity = timelineCardIdentity(event.canonicalBasis);
+  const isActivity = identity.kind === 'activity';
+  const recurringInstance = identity.recurringInstance;
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? 'it';
+  const english = locale.toLowerCase().startsWith('en');
+  const kindLabel = isActivity
+    ? english
+      ? 'Activity'
+      : 'Attività'
+    : english
+      ? 'Event'
+      : 'Evento';
+  const recurringLabel = english ? 'Recurring instance' : 'Istanza ricorrente';
+  const plannedIntervalLabel = useMemo(
+    () =>
+      timelineCardPlannedIntervalLabel(
+        plannedDateKey,
+        event.startMinute,
+        event.endMinute,
+        locale,
+      ),
+    [plannedDateKey, event.startMinute, event.endMinute, locale],
+  );
+  const siblingSessionOpen =
+    sessionActivityRef !== null &&
+    layout.sessionReality === undefined &&
+    openActivityRefs.has(sessionActivityRef);
+  // The immutable title/category determines card width. Running Session state,
+  // planned/actual time, move and overlap cluster may only change position.
+  const stableWidth = timelineStableCardWidth(event.title, isActivity);
+  const titlePreview = timelineCardTitlePreview(event.title);
 
   if (filtered) {
     return null;
   }
 
-  const style = {
+  const style: CSSProperties & { '--timeline-group-color'?: string } = {
     top: layout.top,
     height: layout.height,
-    left: `${layout.compactLeftPercent}%`,
-    width: `${layout.compactWidthPercent}%`,
-  } satisfies CSSProperties;
+    // Usable even before the layout effect runs: never render 0%-wide cards.
+    left:
+      layout.compactLane *
+      (TIMELINE_POLICY.layout.cardMaximumWidthPx +
+        TIMELINE_POLICY.layout.cardLaneGapPx),
+    width: stableWidth,
+    ...(itemColorCode ? { '--timeline-group-color': itemColorCode } : {}),
+  };
 
   const keyboardMove = (keyboardEvent: KeyboardEvent<HTMLElement>) => {
     if (!keyboardEvent.altKey) {
@@ -205,28 +373,36 @@ function TimelineEventCard({
       return;
     }
     keyboardEvent.preventDefault();
-    onKeyboardMove(event, dateKey, direction);
+    onKeyboardMove(event, plannedDateKey, direction);
   };
 
   return (
     <article
-      className={`timeline-event-card${expandedSubitems ? ' is-expanded' : ''}${isFocused ? ' is-focused' : ''}${isGroupmate ? ' is-groupmate' : ''}${isDim ? ' is-dim' : ''}`}
+      ref={cardRef}
+      className={`timeline-event-card${isActivity ? ' timeline-event-card--activity' : ' timeline-event-card--event'}${sessionActivityRef ? ' timeline-event-card--has-session-controls' : ''}${expandedSubitems ? ' is-expanded' : ''}${isFocused ? ' is-focused' : ''}${isGroupmate ? ' is-groupmate' : ''}${isDim ? ' is-dim' : ''}`}
       data-timeline-event={event.id}
       data-timeline-tone={tone}
       data-compact-left={layout.compactLeftPercent}
       data-compact-width={layout.compactWidthPercent}
+      data-compact-lane={layout.compactLane}
+      data-compact-lanes={layout.compactLaneCount}
+      data-stable-width={stableWidth}
       data-group-index={layout.groupIndex}
       data-group-lane={layout.groupLane}
       data-group-lanes={layout.groupLaneCount}
+      data-session-reality={layout.sessionReality?.state}
+      data-timeline-kind={isActivity ? 'activity' : 'event'}
+      data-recurring-instance={recurringInstance ? 'true' : 'false'}
+      data-planned-date={plannedDateKey}
       style={style}
       draggable={false}
       tabIndex={0}
-      aria-label={`${event.title}, ${formatTimelineMinute(event.startMinute)}–${formatTimelineMinute(event.endMinute)}`}
+      aria-label={`${kindLabel}${recurringInstance ? `, ${recurringLabel}` : ''}: ${event.title}, ${layout.sessionReality ? `${english ? 'actual' : 'reale'} ${layout.sessionReality.actualLabel}, ${english ? 'planned' : 'previsto'} ` : ''}${plannedIntervalLabel}`}
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
       onDragStart={(dragEvent) => dragEvent.preventDefault()}
       onKeyDown={keyboardMove}
       onPointerDown={(pointerEvent) =>
-        onPointerPress(pointerEvent, dateKey, event)
+        onPointerPress(pointerEvent, plannedDateKey, event)
       }
       onClick={(clickEvent) => {
         if ((clickEvent.target as Element).closest('button')) {
@@ -238,46 +414,86 @@ function TimelineEventCard({
         }
         onFocusEvent(event.id);
       }}
+      onDoubleClick={(clickEvent) => {
+        if ((clickEvent.target as Element).closest('button')) return;
+        clickEvent.stopPropagation();
+        onOpenEventDetail(event, clickEvent.currentTarget);
+      }}
     >
+      {layout.sessionReality && layout.sessionReality.state !== 'ended' ? (
+        <div
+          className="timeline-event-card__reality-fill"
+          aria-hidden="true"
+          style={{ backgroundImage: layout.sessionReality.fill }}
+        />
+      ) : null}
       <div className="timeline-event-card__top">
-        <button
-          className="timeline-event-card__title"
-          type="button"
-          tabIndex={inlineActionsEnabled ? 0 : -1}
-          onClick={(clickEvent) => {
-            clickEvent.stopPropagation();
-            if (!inlineActionsEnabled) {
-              onFocusEvent(event.id);
-              return;
-            }
-            onOpenEventDetail(event, clickEvent.currentTarget);
-          }}
-        >
-          {event.title}
-        </button>
-        <button
-          className="timeline-event-card__time"
-          type="button"
-          tabIndex={inlineActionsEnabled ? 0 : -1}
-          onClick={(clickEvent) => {
-            clickEvent.stopPropagation();
-            if (!inlineActionsEnabled) {
-              onFocusEvent(event.id);
-              return;
-            }
-            onOpenTimeEditor(dateKey, event, clickEvent.currentTarget);
-          }}
-          aria-label={t(($) => $.common.home.timeline.timeEditor.open, {
-            title: event.title,
-          })}
-        >
-          {formatTimelineMinute(event.startMinute)}–
-          {formatTimelineMinute(event.endMinute)}
-        </button>
-        <div className="timeline-event-card__meta">
-          {group?.label ?? event.groupId}
-          {event.meta ? ` · ${event.meta}` : ''}
+        <div className="timeline-event-card__heading">
+          <div className="timeline-event-card__identity">
+            <button
+              className="timeline-event-card__title"
+              type="button"
+              aria-label={event.title}
+              title={event.title}
+              onClick={(clickEvent) => {
+                clickEvent.stopPropagation();
+                if (suppressClickRef.current === event.id) {
+                  suppressClickRef.current = null;
+                  return;
+                }
+                onOpenEventDetail(event, clickEvent.currentTarget);
+              }}
+            >
+              <TemporalKindMarker kind={identity.kind} />
+              <span className="timeline-event-card__title-text">
+                {titlePreview}
+              </span>
+            </button>
+          </div>
+          {sessionActivityRef === null ? null : (
+            <ActivitySessionCardControls
+              activityRef={sessionActivityRef}
+              onNotPerformedChange={setMainNotPerformed}
+              label={event.title}
+              interactive={inlineActionsEnabled}
+              showPlanned={false}
+              shareCardSnapshot
+              completed={
+                layout.sessionReality?.state === 'ended' || siblingSessionOpen
+              }
+              visibleSessionRefs={layout.sessionReality?.sessionRefs ?? []}
+            />
+          )}
         </div>
+        <div className="timeline-event-card__time" title={plannedIntervalLabel}>
+          {layout.sessionReality
+            ? english
+              ? 'Planned '
+              : 'Pianificata '
+            : null}
+          {plannedIntervalLabel}
+        </div>
+        {mainNotPerformed ? (
+          <div className="timeline-event-card__reality-status">
+            Sessione attività: non svolta
+          </div>
+        ) : null}
+        {layout.sessionReality ? (
+          <div
+            className="timeline-event-card__reality-status"
+            title={`Sessione dell'attività: ${layout.sessionReality.actualLabel}`}
+          >
+            Sessione attività · {layout.sessionReality.actualLabel}
+          </div>
+        ) : null}
+        {siblingSessionOpen ? (
+          <div className="timeline-event-card__reality-status">
+            Sessione attività già in corso
+          </div>
+        ) : null}
+        {cardMeta ? (
+          <div className="timeline-event-card__meta">{cardMeta}</div>
+        ) : null}
       </div>
 
       {event.subitems?.length && expandedSubitems ? (
@@ -304,6 +520,36 @@ function TimelineEventCard({
       ) : null}
 
       <div className="timeline-event-card__drag-zone" aria-hidden="true" />
+
+      <div
+        className={`timeline-event-card__indicators${event.subitems?.length ? ' has-subitems' : ''}`}
+      >
+        {sessionActivityRef === null ? null : (
+          <ActivityPlannedSessionsCardDetail
+            activityRef={sessionActivityRef}
+            visible
+            variant="indicator"
+          />
+        )}
+        {details && details.objectiveCount > 0 ? (
+          <div
+            className="timeline-event-card__indicator"
+            aria-label={`${details.objectiveCount} obiettivi impostati`}
+          >
+            <span>Obiettivi</span>
+            <strong>{details.objectiveCount}</strong>
+          </div>
+        ) : null}
+        {!isActivity && agendaCount > 0 ? (
+          <div
+            className="timeline-event-card__indicator"
+            aria-label={`${agendaCount} voci in scaletta`}
+          >
+            <span>Scaletta</span>
+            <strong>{agendaCount}</strong>
+          </div>
+        ) : null}
+      </div>
 
       {event.subitems?.length ? (
         <button
@@ -345,11 +591,15 @@ function TimelineDay({
   onFocusEvent,
   onToggleSubitems,
   onOpenEventDetail,
+  onOpenDateLaneDetail,
+  expandedDateLaneKeys,
+  onExpandedDateLaneChange,
   onOpenSubitemDetail,
-  onOpenTimeEditor,
   onPointerPress,
   onKeyboardMove,
   suppressClickRef,
+  openActivityRefs,
+  onCardContentHeight,
 }: Readonly<{
   day: TimelineRenderedDay;
   today: PlainDate;
@@ -359,15 +609,17 @@ function TimelineDay({
   onFocusEvent: (eventId: string) => void;
   onToggleSubitems: (eventId: string) => void;
   onOpenEventDetail: (event: TimelineEvent, opener: HTMLElement) => void;
+  onOpenDateLaneDetail?: (
+    item: TimelineAllDayItem,
+    opener: HTMLElement,
+    point?: Readonly<{ clientX: number; clientY: number }>,
+  ) => void;
+  expandedDateLaneKeys?: ReadonlySet<string>;
+  onExpandedDateLaneChange?: (dateKey: string, expanded: boolean) => void;
   onOpenSubitemDetail: (
     event: TimelineEvent,
     subitem: string,
     opener: HTMLElement,
-  ) => void;
-  onOpenTimeEditor: (
-    dateKey: string,
-    event: TimelineEvent,
-    anchor: HTMLButtonElement,
   ) => void;
   onPointerPress: (
     pointerEvent: ReactPointerEvent<HTMLElement>,
@@ -380,20 +632,27 @@ function TimelineDay({
     direction: 'earlier' | 'later' | 'previous-day' | 'next-day',
   ) => void;
   suppressClickRef: RefObject<string | null>;
+  openActivityRefs: ReadonlySet<string>;
+  onCardContentHeight?: (eventId: string, height: number) => void;
 }>) {
   const { t, i18n } = useTranslation('common');
   const isToday = day.date.equals(today);
-  const label = day.date.toLocaleString(i18n.language, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-  });
+  const label = useMemo(
+    () =>
+      formatDateWithCapitalizedMonth(
+        new Intl.DateTimeFormat(i18n.language, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'long',
+          timeZone: 'UTC',
+        }),
+        new Date(Date.UTC(day.date.year, day.date.month - 1, day.date.day, 12)),
+      ),
+    [day.date.year, day.date.month, day.date.day, i18n.language],
+  );
   const fullLabel = isToday
     ? `${t(($) => $.common.home.timeline.todayPrefix)} · ${label}`
     : label;
-  const gaps = state.viewOptions.showMargins
-    ? computeTimelineGaps(day.events)
-    : [];
   const gridPolicy = TIMELINE_POLICY.grid;
 
   return (
@@ -407,9 +666,22 @@ function TimelineDay({
 
       <TimelineAllDayLane
         dateKey={day.dateKey}
+        todayKey={today.toString()}
         items={state.allDayItems}
         groups={state.groups}
         filters={state.filters}
+        {...(expandedDateLaneKeys
+          ? { expanded: expandedDateLaneKeys.has(day.dateKey) }
+          : {})}
+        {...(onExpandedDateLaneChange
+          ? {
+              onExpandedChange: (isExpanded: boolean) =>
+                onExpandedDateLaneChange(day.dateKey, isExpanded),
+            }
+          : {})}
+        {...(onOpenDateLaneDetail
+          ? { onOpenItemDetail: onOpenDateLaneDetail }
+          : {})}
       />
 
       {Array.from(
@@ -427,50 +699,21 @@ function TimelineDay({
         />
       ))}
 
-      {isToday && state.viewOptions.showNow ? (
+      {isToday ? (
         <div
           className="timeline-now-line"
           style={{ top: day.mapper.map(nowMinute) }}
           aria-hidden="true"
         >
-          <span>{formatTimelineMinute(nowMinute)}</span>
+          <span>{formatTimelineMinute(Math.floor(nowMinute))}</span>
         </div>
       ) : null}
-
-      {isToday && state.viewOptions.showMilestones
-        ? gridPolicy.milestoneMinutes.map((minute) => (
-            <span
-              className="timeline-milestone"
-              key={minute}
-              style={{ top: day.mapper.map(minute) }}
-              aria-hidden="true"
-            >
-              ⚑
-            </span>
-          ))
-        : null}
 
       <div className="timeline-split-columns" aria-hidden="true">
         {state.groups.map((group) => (
           <span data-timeline-tone={group.tone} key={group.id} />
         ))}
       </div>
-
-      {gaps
-        .filter((gap) => gap.fromMinute <= gridPolicy.marginLabelCutoffMinute)
-        .map((gap) => (
-          <span
-            className="timeline-margin-label"
-            key={`${gap.fromMinute}-${gap.toMinute}`}
-            style={{
-              top:
-                day.mapper.map(gap.fromMinute) + gridPolicy.marginLabelOffsetPx,
-            }}
-            aria-hidden="true"
-          >
-            {gap.durationMinutes} min
-          </span>
-        ))}
 
       <div className="timeline-events-layer">
         {day.layouts.map((layout) => (
@@ -488,10 +731,11 @@ function TimelineDay({
             onToggleSubitems={onToggleSubitems}
             onOpenEventDetail={onOpenEventDetail}
             onOpenSubitemDetail={onOpenSubitemDetail}
-            onOpenTimeEditor={onOpenTimeEditor}
             onPointerPress={onPointerPress}
             onKeyboardMove={onKeyboardMove}
             suppressClickRef={suppressClickRef}
+            openActivityRefs={openActivityRefs}
+            {...(onCardContentHeight ? { onCardContentHeight } : {})}
           />
         ))}
       </div>
@@ -499,8 +743,20 @@ function TimelineDay({
   );
 }
 
+function formatRulerLocalDate(dateKey: string, locale: string): string {
+  const date = Temporal.PlainDate.from(dateKey);
+  const month = formatDateWithCapitalizedMonth(
+    new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }),
+    new Date(Date.UTC(date.year, date.month - 1, date.day)),
+  ).replace(/\.$/, '');
+  return `${month}-${date.day}`;
+}
+
 export function TimelineDayStream({
   days,
+  view = 'timeline',
+  primaryZoneId = 'Europe/Rome',
+  secondaryZoneIds = [],
   today,
   nowMinute,
   state,
@@ -511,19 +767,117 @@ export function TimelineDayStream({
   onFocusEvent,
   onToggleSubitems,
   onOpenEventDetail,
+  onOpenDateLaneDetail,
+  expandedDateLaneKeys,
+  onExpandedDateLaneChange,
   onOpenSubitemDetail,
-  onOpenTimeEditor,
   onMoveEvent,
   onMoveFeedback,
+  onDragActiveChange,
+  onCardContentHeight,
 }: TimelineDayStreamProps) {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
+  const rulerLocale = i18n.resolvedLanguage ?? i18n.language;
+  const [cardReads] = useState(createActivityCardReads);
   const rulerStreamRef = useRef<HTMLDivElement | null>(null);
   const runtimeRef = useRef<DragRuntime | null>(null);
+  // Counter reads can resize a different card and move the pressed title
+  // before the browser delivers click. Keep the last measurement per card
+  // and let the existing drag snapshot own the geometry once dragging.
+  const heldHeights = useRef(new Map<string, number>());
+  const heightFrame = useRef<number | null>(null);
+  const measureHeight = useCallback(
+    (id: string, height: number) => {
+      if (
+        (runtimeRef.current && !runtimeRef.current.dragging) ||
+        heightFrame.current !== null
+      ) {
+        heldHeights.current.set(id, height);
+        return;
+      }
+      onCardContentHeight?.(id, height);
+    },
+    [onCardContentHeight],
+  );
+
+  const releaseHeights = () => {
+    if (!heldHeights.current.size || heightFrame.current !== null) return;
+    heightFrame.current = requestAnimationFrame(() => {
+      heightFrame.current = null;
+      if (runtimeRef.current && !runtimeRef.current.dragging) return;
+      const measurements = heldHeights.current;
+      heldHeights.current = new Map();
+      for (const [id, height] of measurements)
+        onCardContentHeight?.(id, height);
+    });
+  };
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const scrubberThumbRef = useRef<HTMLSpanElement | null>(null);
   const scrubberRuntimeRef = useRef<TemporalScrubberRuntime | null>(null);
   const scrubberFrameRef = useRef<number | null>(null);
   const daysRef = useRef(days);
+  // Keep a stable immutable map and rendered heights for one pointer gesture.
+  // Live Session reality / the current-time tick may otherwise rebuild the
+  // nonlinear mapper during drag and cause a sudden target-minute jump.
+  const [dragGeometry, setDragGeometry] = useState<{
+    days: readonly TimelineRenderedDay[];
+    nowMinute: number;
+  } | null>(null);
+  const dragGeometryRef = useRef<readonly TimelineRenderedDay[] | null>(null);
+  const displayedDays = dragGeometry?.days ?? days;
+  const rulerDays = useMemo(() => {
+    const visibleDays =
+      view === 'week' ? displayedDays.slice(0, 1) : displayedDays;
+    return visibleDays.map((day) => {
+      // Timeline midnight belongs to the following day's 00:00. A standalone
+      // Day ends after 23:00 without a terminal clock label. Keep Week as is.
+      const ticks = timelineRulerLabels(day.mapper, state.zoom).filter(
+        ({ minute }) => view === 'week' || minute < TIMELINE_MINUTES_PER_DAY,
+      );
+      return { day, ticks };
+    });
+  }, [displayedDays, view, state.zoom]);
+  const secondaryRulers = useMemo(
+    () =>
+      secondaryZoneIds.map((zone) => ({
+        zone,
+        days: rulerDays.map(({ day, ticks: primaryTicks }) => {
+          const ticks = primaryTicks.map(({ minute, minor }) => {
+            const tick = timelineSecondaryRulerTick(
+              day.dateKey,
+              minute,
+              primaryZoneId,
+              zone,
+            );
+            return { minute, minor, ...tick, showDate: tick.time === '00:00' };
+          });
+          return {
+            dateKey: day.dateKey,
+            height: day.height,
+            mapper: day.mapper,
+            ticks,
+          };
+        }),
+      })),
+    [secondaryZoneIds, rulerDays, primaryZoneId],
+  );
+  const openActivityRefs = useMemo(
+    () =>
+      new Set(
+        displayedDays.flatMap((day) =>
+          day.layouts.flatMap((layout) => {
+            const basis = layout.event.canonicalBasis;
+            return basis?.kind === 'scheduled-activity' &&
+              layout.sessionReality &&
+              layout.sessionReality.state !== 'ended'
+              ? [basis.activityRef]
+              : [];
+          }),
+        ),
+      ),
+    [displayedDays],
+  );
+  const displayedNowMinute = dragGeometry?.nowMinute ?? nowMinute;
   const stateRef = useRef(state);
   const autoScrollFrameRef = useRef<number | null>(null);
   const revealFrameRef = useRef<number | null>(null);
@@ -579,7 +933,9 @@ export function TimelineDayStream({
   );
 
   useLayoutEffect(() => {
-    daysRef.current = days;
+    // The React view and inverse mapping must agree while a drag is active.
+    // The fresh data is rendered again immediately after the gesture ends.
+    if (dragGeometryRef.current === null) daysRef.current = days;
     stateRef.current = state;
   }, [days, state]);
 
@@ -606,13 +962,103 @@ export function TimelineDayStream({
     }
   };
 
+  /* Preview and final drop use the same elastic inverse map and 15m snap. */
+  const resolveDragPreview = (
+    clientX: number,
+    clientY: number,
+  ): DragPreview | null => {
+    const runtime = runtimeRef.current;
+    const grid = gridRef.current;
+    if (!runtime || !grid) return null;
+    const gridRect = grid.getBoundingClientRect();
+    const contentTop =
+      grid.scrollTop + (clientY - runtime.anchorY - gridRect.top);
+    const overlayHeight = runtime.overlay?.getBoundingClientRect().height ?? 0;
+    const week =
+      daysRef.current.length === 7 &&
+      daysRef.current.every((day) => day.offsetTop === 0);
+    const day = week
+      ? (daysRef.current.find((candidate) => {
+          const section = Array.from(
+            grid.querySelectorAll<HTMLElement>('[data-timeline-date]'),
+          ).find(
+            (element) => element.dataset.timelineDate === candidate.dateKey,
+          );
+          const rect = section?.getBoundingClientRect();
+          return Boolean(rect && clientX >= rect.left && clientX < rect.right);
+        }) ?? null)
+      : (daysRef.current.find(
+          (candidate) =>
+            contentTop >= candidate.offsetTop &&
+            contentTop < candidate.offsetTop + candidate.height,
+        ) ?? null);
+    if (!day) return null;
+    const rawLocalY = contentTop - day.offsetTop;
+    const timedCanvasTop = day.mapper.map(0);
+    if (rawLocalY < timedCanvasTop) return null;
+    const localY = clamp(
+      rawLocalY,
+      timedCanvasTop,
+      Math.max(timedCanvasTop, day.height - overlayHeight),
+    );
+    const minute = day.mapper.inv(localY);
+    const snap = timelineDragSnapMinutes(stateRef.current.zoom);
+    const duration = runtime.event.endMinute - runtime.event.startMinute;
+    const latestSlot =
+      Math.floor(Math.max(0, TIMELINE_MINUTES_PER_DAY - duration) / snap) *
+      snap;
+    const startMinute = clamp(Math.round(minute / snap) * snap, 0, latestSlot);
+    return {
+      day,
+      startMinute,
+      viewportTop:
+        gridRect.top +
+        day.offsetTop +
+        day.mapper.map(startMinute) -
+        grid.scrollTop,
+    };
+  };
+
   const updateOverlay = () => {
     const runtime = runtimeRef.current;
-    if (!runtime?.dragging || !runtime.overlay) {
-      return;
-    }
+    if (!runtime?.dragging || !runtime.overlay) return;
     runtime.overlay.style.left = `${runtime.clientX - runtime.anchorX}px`;
     runtime.overlay.style.top = `${runtime.clientY - runtime.anchorY}px`;
+
+    const preview = resolveDragPreview(runtime.clientX, runtime.clientY);
+    if (!preview) {
+      if (runtime.rulerMarker) runtime.rulerMarker.style.display = 'none';
+      return;
+    }
+    const duration = runtime.event.endMinute - runtime.event.startMinute;
+    const label = `${formatTimelineMinute(preview.startMinute)}–${formatTimelineMinute(preview.startMinute + duration)}`;
+    const overlayTime = runtime.overlay.querySelector<HTMLElement>(
+      '.timeline-event-card__time',
+    );
+    if (overlayTime) overlayTime.textContent = label;
+    runtime.overlay.setAttribute('data-drag-preview-time', label);
+    runtime.overlay.setAttribute('data-drag-preview-date', preview.day.dateKey);
+    if (runtime.rulerMarker) {
+      // Anchor the preview to the primary clock, not the outermost
+      // comparison ruler; dragging still uses the original grid geometry.
+      const ruler =
+        gridRef.current?.parentElement?.querySelector<HTMLElement>(
+          '.timeline-ruler-column--primary',
+        ) ??
+        gridRef.current?.parentElement?.querySelector<HTMLElement>(
+          '.timeline-ruler',
+        );
+      if (ruler) {
+        runtime.rulerMarker.textContent = formatTimelineMinute(
+          preview.startMinute,
+        );
+        runtime.rulerMarker.style.top = `${preview.viewportTop}px`;
+        runtime.rulerMarker.style.left = `${ruler.getBoundingClientRect().left + 4}px`;
+        runtime.rulerMarker.style.display = 'block';
+      } else {
+        runtime.rulerMarker.style.display = 'none';
+      }
+    }
   };
 
   const autoScrollTick = (time: number) => {
@@ -674,9 +1120,20 @@ export function TimelineDayStream({
     overlay.style.height = `${rect.height}px`;
     overlay.style.position = 'fixed';
     document.body.appendChild(overlay);
+    const rulerMarker = document.createElement('span');
+    rulerMarker.className = 'timeline-drag-ruler-marker';
+    rulerMarker.setAttribute('data-timeline-drag-ruler-marker', '');
+    rulerMarker.setAttribute('aria-hidden', 'true');
+    rulerMarker.style.display = 'none';
+    document.body.appendChild(rulerMarker);
 
     runtime.overlay = overlay;
+    runtime.rulerMarker = rulerMarker;
+    dragGeometryRef.current = daysRef.current;
+    onDragActiveChange?.(true);
+    setDragGeometry({ days: daysRef.current, nowMinute });
     runtime.dragging = true;
+    releaseHeights();
     runtime.lastAutoFrame = performance.now();
     runtime.card.classList.add('is-drag-source');
     updateOverlay();
@@ -686,11 +1143,16 @@ export function TimelineDayStream({
   const finishDragVisual = () => {
     const runtime = runtimeRef.current;
     runtime?.overlay?.remove();
+    runtime?.rulerMarker?.remove();
     runtime?.card.classList.remove('is-drag-source');
     if (runtime) {
       runtime.overlay = null;
+      runtime.rulerMarker = null;
     }
     stopAutoScroll();
+    if (dragGeometryRef.current !== null) onDragActiveChange?.(false);
+    dragGeometryRef.current = null;
+    setDragGeometry(null);
   };
 
   const cancelDrag = () => {
@@ -701,72 +1163,43 @@ export function TimelineDayStream({
     dragCleanupRef.current?.();
     dragCleanupRef.current = null;
     runtimeRef.current = null;
+    releaseHeights();
   };
 
-  const commitDrag = (clientY: number) => {
+  const commitDrag = (clientX: number, clientY: number) => {
     const runtime = runtimeRef.current;
-    const grid = gridRef.current;
-    if (!runtime || !grid || !runtime.dragging) {
+    if (!runtime?.dragging) {
       finishDragVisual();
       return;
     }
-
-    const gridRect = grid.getBoundingClientRect();
-    const contentTop =
-      grid.scrollTop + (clientY - runtime.anchorY - gridRect.top);
-    const overlayHeight = runtime.overlay?.getBoundingClientRect().height ?? 0;
-    const targetDay =
-      daysRef.current.find(
-        (day) =>
-          contentTop >= day.offsetTop &&
-          contentTop < day.offsetTop + day.height,
-      ) ?? null;
-
-    if (!targetDay) {
-      finishDragVisual();
-      return;
-    }
-
-    const rawLocalY = contentTop - targetDay.offsetTop;
-    const timedCanvasTop = targetDay.mapper.map(0);
-    if (rawLocalY < timedCanvasTop) {
-      finishDragVisual();
-      return;
-    }
-
-    const localY = clamp(
-      rawLocalY,
-      timedCanvasTop,
-      Math.max(timedCanvasTop, targetDay.height - overlayHeight),
-    );
-    const minute = targetDay.mapper.inv(localY);
-    const snap = timelineDragSnapMinutes(stateRef.current.zoom);
-    const snappedMinute = Math.round(minute / snap) * snap;
-    const duration = runtime.event.endMinute - runtime.event.startMinute;
-    const bounded = clamp(
-      snappedMinute,
-      0,
-      TIMELINE_MINUTES_PER_DAY - duration,
-    );
-
+    const preview = resolveDragPreview(clientX, clientY);
     suppressClickRef.current = runtime.event.id;
+    if (!preview) {
+      finishDragVisual();
+      return;
+    }
+    const unchangedPlacement =
+      preview.day.dateKey === runtime.fromDateKey &&
+      preview.startMinute === runtime.event.startMinute;
     if (
-      targetDay.dateKey === runtime.fromDateKey &&
-      bounded === runtime.event.startMinute
+      unchangedPlacement &&
+      runtime.event.canonicalBasis?.kind !== 'scheduled-activity'
     ) {
       finishDragVisual();
       return;
     }
-
+    const duration = runtime.event.endMinute - runtime.event.startMinute;
     onMoveEvent({
       fromDateKey: runtime.fromDateKey,
-      toDateKey: targetDay.dateKey,
+      toDateKey: preview.day.dateKey,
       eventId: runtime.event.id,
-      startMinute: bounded,
+      startMinute: preview.startMinute,
     });
-    onMoveFeedback(
-      `${t(($) => $.common.home.timeline.feedback.moved)} ${formatTimelineMinute(bounded)}–${formatTimelineMinute(bounded + duration)}`,
-    );
+    if (runtime.event.canonicalBasis === undefined) {
+      onMoveFeedback(
+        `${t(($) => $.common.home.timeline.feedback.moved)} ${formatTimelineMinute(preview.startMinute)}–${formatTimelineMinute(preview.startMinute + duration)}`,
+      );
+    }
     finishDragVisual();
   };
 
@@ -784,7 +1217,9 @@ export function TimelineDayStream({
     const target = pointerEvent.target;
     if (
       target instanceof Element &&
-      target.closest('button,input,textarea,select,a')
+      target.closest(
+        'button:not(.timeline-event-card__title),input,textarea,select,a',
+      )
     ) {
       return;
     }
@@ -815,6 +1250,7 @@ export function TimelineDayStream({
       anchorX: pointerEvent.clientX - rect.left,
       anchorY: pointerEvent.clientY - rect.top,
       overlay: null,
+      rulerMarker: null,
       dragging: false,
       lastAutoFrame: 0,
     };
@@ -846,11 +1282,20 @@ export function TimelineDayStream({
         return;
       }
       if (runtime.dragging) {
-        commitDrag(eventUp.clientY);
+        commitDrag(eventUp.clientX, eventUp.clientY);
+        // Native click (if emitted after pointerup) must be suppressed, but a
+        // future independent title click must still open the Inspector.
+        const draggedEventId = runtime.event.id;
+        window.setTimeout(() => {
+          if (suppressClickRef.current === draggedEventId) {
+            suppressClickRef.current = null;
+          }
+        }, 0);
       }
       dragCleanupRef.current?.();
       dragCleanupRef.current = null;
       runtimeRef.current = null;
+      releaseHeights();
     };
     const cancel = (eventCancel: PointerEvent) => {
       if (runtimeRef.current?.pointerId === eventCancel.pointerId) {
@@ -903,8 +1348,10 @@ export function TimelineDayStream({
         startMinute,
         undoGroup: 'keyboard-nudge',
       });
-      onMoveFeedback(feedback);
-      scheduleEventReveal(event.id, true);
+      if (event.canonicalBasis === undefined) {
+        onMoveFeedback(feedback);
+        scheduleEventReveal(event.id, true);
+      }
     };
 
     const snap = timelineDragSnapMinutes(state.zoom);
@@ -926,9 +1373,12 @@ export function TimelineDayStream({
     const candidateStart = event.startMinute + delta;
 
     if (candidateStart < 0) {
+      const lastSlot =
+        Math.floor(Math.max(0, TIMELINE_MINUTES_PER_DAY - duration) / snap) *
+        snap;
       commitKeyboardMove(
         timelineDateKey(addTimelineDays(parseTimelineDate(dateKey), -1)),
-        Math.max(0, TIMELINE_MINUTES_PER_DAY - duration),
+        lastSlot,
         t(($) => $.common.home.timeline.feedback.movedDay),
       );
       return;
@@ -953,6 +1403,8 @@ export function TimelineDayStream({
   useEffect(() => {
     return () => {
       dragCleanupRef.current?.();
+      if (heightFrame.current !== null)
+        cancelAnimationFrame(heightFrame.current);
       if (autoScrollFrameRef.current !== null) {
         cancelAnimationFrame(autoScrollFrameRef.current);
       }
@@ -963,6 +1415,7 @@ export function TimelineDayStream({
         cancelAnimationFrame(scrubberFrameRef.current);
       }
       runtimeRef.current?.overlay?.remove();
+      runtimeRef.current?.rulerMarker?.remove();
       runtimeRef.current?.card.classList.remove('is-drag-source');
     };
   }, []);
@@ -1164,32 +1617,56 @@ export function TimelineDayStream({
     >
       <div className="timeline-ruler" aria-hidden="true">
         <div ref={rulerStreamRef} className="timeline-ruler-stream">
-          {days.map((day) => (
+          {secondaryRulers.map(({ zone, days: rulerDays }) => (
             <div
-              className="timeline-ruler-day"
-              key={day.dateKey}
-              style={{ height: day.height }}
+              className="timeline-ruler-column timeline-ruler-column--secondary"
+              data-secondary-time-zone={zone}
+              key={zone}
             >
-              {Array.from(
-                {
-                  length:
-                    TIMELINE_MINUTES_PER_DAY /
-                      TIMELINE_POLICY.grid.majorLineIntervalMinutes +
-                    1,
-                },
-                (_, index) =>
-                  index * TIMELINE_POLICY.grid.majorLineIntervalMinutes,
-              ).map((minute) => (
-                <span
-                  className="timeline-ruler-label"
-                  key={minute}
-                  style={{ top: day.mapper.map(minute) }}
+              {rulerDays.map((day) => (
+                <div
+                  className="timeline-ruler-day"
+                  key={day.dateKey}
+                  style={{ height: day.height }}
                 >
-                  {formatTimelineMinute(minute)}
-                </span>
+                  {day.ticks.map((tick) => (
+                    <span
+                      className={`timeline-ruler-label${tick.minor ? ' is-minor' : ''}`}
+                      key={tick.minute}
+                      title={zone + ' · ' + tick.date + ' ' + tick.time}
+                      style={{ top: day.mapper.map(tick.minute) }}
+                    >
+                      {tick.time}
+                      {tick.showDate ? (
+                        <small className="timeline-ruler-label__day-shift">
+                          {formatRulerLocalDate(tick.date, rulerLocale)}
+                        </small>
+                      ) : null}
+                    </span>
+                  ))}
+                </div>
               ))}
             </div>
           ))}
+          <div className="timeline-ruler-column timeline-ruler-column--primary">
+            {rulerDays.map(({ day, ticks }) => (
+              <div
+                className="timeline-ruler-day"
+                key={day.dateKey}
+                style={{ height: day.height }}
+              >
+                {ticks.map(({ minute, minor }) => (
+                  <span
+                    className={`timeline-ruler-label${minor ? ' is-minor' : ''}`}
+                    key={minute}
+                    style={{ top: day.mapper.map(minute) }}
+                  >
+                    {formatTimelineMinute(minute)}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -1226,7 +1703,10 @@ export function TimelineDayStream({
             return;
           }
 
-          startPointerPress(pointerEvent, dateKey, event);
+          const planDateKey =
+            day?.layouts.find((layout) => layout.event.id === eventId)
+              ?.plannedDateKey ?? dateKey;
+          startPointerPress(pointerEvent, planDateKey, event);
         }}
         onClickCapture={(clickEvent) => {
           const target = clickEvent.target;
@@ -1245,7 +1725,11 @@ export function TimelineDayStream({
             return;
           }
 
-          if (!focusedEvent || pointerIsInsideFocusedCard(target)) {
+          if (
+            !focusedEvent ||
+            targetCard !== null ||
+            pointerIsInsideFocusedCard(target)
+          ) {
             return;
           }
           clickEvent.stopPropagation();
@@ -1272,28 +1756,42 @@ export function TimelineDayStream({
           }
         }}
       >
-        <div className="timeline-day-stream">
-          {days.map((day) => (
-            <TimelineDay
-              day={day}
-              today={today}
-              nowMinute={nowMinute}
-              state={state}
-              focusedEvent={focusedEvent}
-              key={day.dateKey}
-              onFocusEvent={onFocusEvent}
-              onToggleSubitems={onToggleSubitems}
-              onOpenEventDetail={onOpenEventDetail}
-              onOpenSubitemDetail={onOpenSubitemDetail}
-              onOpenTimeEditor={onOpenTimeEditor}
-              onPointerPress={startPointerPress}
-              onKeyboardMove={keyboardMove}
-              suppressClickRef={suppressClickRef}
-            />
-          ))}
-          <div className="timeline-stream-loading">
-            {t(($) => $.common.home.timeline.streamHint)}
-          </div>
+        <div
+          className={`timeline-day-stream${view === 'week' ? ' is-week' : ''}`}
+        >
+          <ActivityCardReadsContext.Provider value={cardReads}>
+            {displayedDays.map((day) => (
+              <TimelineDay
+                day={day}
+                today={today}
+                nowMinute={displayedNowMinute}
+                state={state}
+                focusedEvent={focusedEvent}
+                key={day.dateKey}
+                onFocusEvent={onFocusEvent}
+                onToggleSubitems={onToggleSubitems}
+                onOpenEventDetail={onOpenEventDetail}
+                {...(onOpenDateLaneDetail ? { onOpenDateLaneDetail } : {})}
+                {...(expandedDateLaneKeys ? { expandedDateLaneKeys } : {})}
+                {...(onExpandedDateLaneChange
+                  ? { onExpandedDateLaneChange }
+                  : {})}
+                onOpenSubitemDetail={onOpenSubitemDetail}
+                onPointerPress={startPointerPress}
+                onKeyboardMove={keyboardMove}
+                suppressClickRef={suppressClickRef}
+                openActivityRefs={openActivityRefs}
+                {...(view === 'week' || !onCardContentHeight
+                  ? {}
+                  : { onCardContentHeight: measureHeight })}
+              />
+            ))}
+          </ActivityCardReadsContext.Provider>
+          {view === 'timeline' ? (
+            <div className="timeline-stream-loading">
+              {t(($) => $.common.home.timeline.streamHint)}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -1342,6 +1840,7 @@ export function TimelineDayStream({
       >
         <button
           type="button"
+          disabled={state.zoom <= TIMELINE_POLICY.zoom.min}
           onClick={() => {
             const grid = gridRef.current;
             if (grid) {
@@ -1358,6 +1857,7 @@ export function TimelineDayStream({
         </button>
         <button
           type="button"
+          disabled={state.zoom >= TIMELINE_POLICY.zoom.max}
           onClick={() => {
             const grid = gridRef.current;
             if (grid) {

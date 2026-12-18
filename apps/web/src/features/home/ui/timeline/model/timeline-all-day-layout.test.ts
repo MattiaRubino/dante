@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TIMELINE_ALL_DAY_ITEM_ROW_HEIGHT_PX,
   TIMELINE_ALL_DAY_LANE_HEADER_HEIGHT_PX,
+  TIMELINE_ALL_DAY_OVERFLOW_ROW_HEIGHT_PX,
   offsetTimelineTimeMapper,
   timelineAllDayItemsForVisibleDate,
   timelineAllDayLaneHeightPx,
@@ -61,15 +62,29 @@ describe('Timeline all-day layout', () => {
   });
 
   it('owns exact lane geometry without adding height when the lane is empty', () => {
+    // CSS and the scroll/drag mapper share this contract: visible rows
+    // must never grow the ruler differently from their painted bars.
+    expect(TIMELINE_ALL_DAY_LANE_HEADER_HEIGHT_PX).toBe(34);
+    expect(TIMELINE_ALL_DAY_ITEM_ROW_HEIGHT_PX).toBe(42);
+    expect(TIMELINE_ALL_DAY_OVERFLOW_ROW_HEIGHT_PX).toBe(32);
     expect(timelineAllDayLaneHeightPx(0)).toBe(0);
     expect(timelineAllDayLaneHeightPx(1)).toBe(
       TIMELINE_ALL_DAY_LANE_HEADER_HEIGHT_PX +
         TIMELINE_ALL_DAY_ITEM_ROW_HEIGHT_PX,
     );
+    expect(timelineAllDayLaneHeightPx(2)).toBe(118);
     expect(timelineAllDayLaneHeightPx(3)).toBe(
       TIMELINE_ALL_DAY_LANE_HEADER_HEIGHT_PX +
-        3 * TIMELINE_ALL_DAY_ITEM_ROW_HEIGHT_PX,
+        2 * TIMELINE_ALL_DAY_ITEM_ROW_HEIGHT_PX +
+        TIMELINE_ALL_DAY_OVERFLOW_ROW_HEIGHT_PX,
     );
+    expect(timelineAllDayLaneHeightPx(3)).toBe(150);
+    expect(timelineAllDayLaneHeightPx(25)).toBe(timelineAllDayLaneHeightPx(3));
+    expect(timelineAllDayLaneHeightPx(3, true)).toBe(192);
+    expect(timelineAllDayLaneHeightPx(8, true)).toBe(402);
+    expect(timelineAllDayLaneHeightPx(25, true)).toBe(402);
+    expect(timelineAllDayLaneHeightPx(2, true)).toBe(118);
+    expect(timelineAllDayLaneHeightPx(0, true)).toBe(0);
   });
 
   it('classifies single/start/middle/end segments from one canonical date span', () => {

@@ -1,0 +1,114 @@
+{
+  "experiment": "EXP-02",
+  "scope": "synthetic asyncio only, not a DANTE benchmark",
+  "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "pool": [
+    {
+      "capacity": 15,
+      "outer_holders": 1,
+      "inner_acquired_first_wave": 1,
+      "inner_waiting": 0,
+      "no_progress_without_release_or_cancellation": false,
+      "completed_without_cancellation": true
+    },
+    {
+      "capacity": 15,
+      "outer_holders": 4,
+      "inner_acquired_first_wave": 4,
+      "inner_waiting": 0,
+      "no_progress_without_release_or_cancellation": false,
+      "completed_without_cancellation": true
+    },
+    {
+      "capacity": 15,
+      "outer_holders": 7,
+      "inner_acquired_first_wave": 7,
+      "inner_waiting": 0,
+      "no_progress_without_release_or_cancellation": false,
+      "completed_without_cancellation": true
+    },
+    {
+      "capacity": 15,
+      "outer_holders": 8,
+      "inner_acquired_first_wave": 7,
+      "inner_waiting": 1,
+      "no_progress_without_release_or_cancellation": false,
+      "completed_without_cancellation": true
+    },
+    {
+      "capacity": 15,
+      "outer_holders": 14,
+      "inner_acquired_first_wave": 1,
+      "inner_waiting": 13,
+      "no_progress_without_release_or_cancellation": false,
+      "completed_without_cancellation": true
+    },
+    {
+      "capacity": 15,
+      "outer_holders": 15,
+      "inner_acquired_first_wave": 0,
+      "inner_waiting": 15,
+      "no_progress_without_release_or_cancellation": true,
+      "completed_without_cancellation": false
+    }
+  ],
+  "fanout": {
+    "task_per_item": [
+      {
+        "mode": "task_per_item",
+        "tasks_created": 10000,
+        "jobs_completed": 10000,
+        "peak_active_jobs": 8,
+        "peak_traced_bytes": 15416936,
+        "elapsed_with_tracemalloc_ms": 429.757
+      },
+      {
+        "mode": "task_per_item",
+        "tasks_created": 10000,
+        "jobs_completed": 10000,
+        "peak_active_jobs": 8,
+        "peak_traced_bytes": 14864836,
+        "elapsed_with_tracemalloc_ms": 265.041
+      },
+      {
+        "mode": "task_per_item",
+        "tasks_created": 10000,
+        "jobs_completed": 10000,
+        "peak_active_jobs": 8,
+        "peak_traced_bytes": 14865116,
+        "elapsed_with_tracemalloc_ms": 328.007
+      }
+    ],
+    "fixed_workers": [
+      {
+        "mode": "fixed_workers",
+        "tasks_created": 8,
+        "jobs_completed": 10000,
+        "peak_active_jobs": 8,
+        "peak_traced_bytes": 13544,
+        "elapsed_with_tracemalloc_ms": 38.772
+      },
+      {
+        "mode": "fixed_workers",
+        "tasks_created": 8,
+        "jobs_completed": 10000,
+        "peak_active_jobs": 8,
+        "peak_traced_bytes": 13528,
+        "elapsed_with_tracemalloc_ms": 39.375
+      },
+      {
+        "mode": "fixed_workers",
+        "tasks_created": 8,
+        "jobs_completed": 10000,
+        "peak_active_jobs": 8,
+        "peak_traced_bytes": 13512,
+        "elapsed_with_tracemalloc_ms": 40.594
+      }
+    ]
+  },
+  "median_peak_traced_bytes": {
+    "task_per_item": 14865116,
+    "fixed_workers": 13528
+  }
+}

@@ -1,7 +1,42 @@
 import { access } from './access';
 import { home } from './home';
 import { shell } from './shell';
+import { temporalRuntime } from './temporal-runtime';
 import { worldFocus } from './world-focus';
+
+const homeWithB02D = {
+  ...home,
+  timeline: {
+    ...home.timeline,
+    create: {
+      ...home.timeline.create,
+      eventDetails: {
+        ...home.timeline.create.eventDetails,
+        agendaSave: 'Salva',
+        agendaCancel: 'Annulla',
+      },
+    },
+    feedback: {
+      ...home.timeline.feedback,
+      activityRescheduled: 'Attività riprogrammata per',
+      eventRescheduled: 'Evento riprogrammato per',
+      scheduleRevisionConflict:
+        'La pianificazione è cambiata altrove. Nessuna modifica è stata sovrascritta.',
+      scheduleRevisionUnavailable:
+        'Impossibile aggiornare questa pianificazione in sicurezza.',
+      scheduleUndoUpdated:
+        'Modifica precedente della pianificazione ripristinata.',
+      scheduleUndoConflict:
+        'Una modifica successiva impedisce l’annullamento. Nulla è stato sovrascritto.',
+      scheduleUndoUnavailable:
+        'Impossibile annullare questa modifica della pianificazione.',
+      eventAgendaConflict:
+        'La Scaletta è cambiata altrove. È stata ricaricata la versione corrente senza sovrascrivere nulla.',
+      eventAgendaUnavailable:
+        'Impossibile aggiornare la Scaletta in sicurezza. È stata ricaricata la versione corrente.',
+    },
+  },
+} as const;
 
 export const common = {
   runtime: {
@@ -41,7 +76,8 @@ export const common = {
   },
   access,
   shell,
-  home,
+  home: homeWithB02D,
+  temporalRuntime,
   worldFocus,
 } as const;
 

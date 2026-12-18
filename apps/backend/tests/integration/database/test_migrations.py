@@ -13,12 +13,56 @@ from sqlalchemy.exc import DBAPIError
 
 pytestmark = pytest.mark.postgres
 
-_EXPECTED_HEAD = "20260906_18"
+# The current head is forward-only; the earlier B01/B02 downgrade guard
+# fixtures intentionally exercise the last historically reversible snapshot.
+_CURRENT_HEAD = "20261216_199"
+_HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
+_B02_REVISION_PARENT = "20260909_21"
+_B02_SCHEMA_HEAD = "20260909_20"
+_PRE_B02_HEAD = "20260908_19"
+_PRE_B01_HEAD = "20260906_18"
 _PRE_VERTICAL_BASE_HEAD = "20260904_17"
 _CP6_HEAD = "20260826_08"
 _RECOVERY_HEAD = "20260830_09"
 _ACCESS_HEAD = "20260904_16"
 _TRUSTED_SEARCH_PATH = "pg_catalog,dante,pg_temp"
+
+
+def test_activity_lifecycle_functions_expose_only_bounded_runtime_capabilities(
+    migrated_database: Any,
+) -> None:
+    with psycopg.connect(
+        **migrated_database.connection_kwargs(
+            "dante_migrator", migrated_database.cluster.migrator_password
+        )
+    ) as connection:
+        connection.execute("SET ROLE dante_owner")
+        grants = connection.execute("""
+            SELECT has_function_privilege(
+                       'dante_runtime',
+                       'dante.delete_self_activity_lifecycle_graph(uuid,uuid,text,uuid)',
+                       'EXECUTE'),
+                   has_function_privilege(
+                       'dante_runtime',
+                       'dante.delete_self_activity_sessions(uuid,uuid,text)',
+                       'EXECUTE'),
+                   has_function_privilege(
+                       'dante_runtime',
+                       'dante.delete_self_activity_hard(uuid,uuid,text)',
+                       'EXECUTE'),
+                   has_function_privilege(
+                       'dante_runtime',
+                       'dante.delete_self_activity_session_attempt(uuid,uuid,uuid,text)',
+                       'EXECUTE'),
+                   has_table_privilege('dante_runtime','dante.session','DELETE'),
+                   has_table_privilege('dante_runtime','dante.activity','DELETE')
+        """).fetchone()
+        assert grants == (False, True, True, True, False, False)
+
+
+def _floating_local(year: int, month: int, day: int, hour: int, minute: int) -> datetime:
+    # A floating-local Schedule value intentionally has no timezone/offset.
+    return datetime(year, month, day, hour, minute)  # noqa: DTZ001
 
 
 def _current_revisions(database: Any) -> set[str]:
@@ -117,31 +161,512 @@ def test_fresh_database_reaches_the_single_repository_head(
         assert before == (None,)
 
     script = ScriptDirectory.from_config(alembic_config)
-    assert script.get_heads() == [_EXPECTED_HEAD]
+    assert script.get_heads() == [_CURRENT_HEAD]
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
 
 
-def test_repository_head_round_trips_head_base_head(
+def test_historical_reversible_head_round_trips_to_base_and_back(
     provisioned_database: Any,
     alembic_config: Config,
 ) -> None:
-    command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    assert _current_revisions(provisioned_database) == {_HISTORICAL_REVERSIBLE_HEAD}
 
     command.downgrade(alembic_config, "base")
     assert _current_revisions(provisioned_database) == set()
 
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    assert _current_revisions(provisioned_database) == {_HISTORICAL_REVERSIBLE_HEAD}
+
+
+def test_current_repository_head_refuses_downgrade_by_design(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    """Protect the current forward-only migration and its canonical schema."""
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+    # The current forward-only head refuses rollback; older guards are
+    # exercised separately at their own historical revisions.
+    with pytest.raises(
+        RuntimeError, match="Recurring profile inventory requires a forward migration"
+    ):
+        command.downgrade(alembic_config, "-1")
+
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+def test_recurring_projection_still_refuses_downgrade(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, "20261216_198")
+    with pytest.raises(
+        RuntimeError, match="Recurring profile projection requires a forward migration"
+    ):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261216_198"}
+
+
+def test_activity_series_deletion_still_refuses_downgrade(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, "20261216_197")
+    with pytest.raises(RuntimeError, match="Activity series deletion requires a forward migration"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261216_197"}
+
+
+def test_staged_session_deletion_still_refuses_downgrade(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, "20261213_196")
+    with pytest.raises(
+        RuntimeError, match="Staged Session deletion history requires a forward migration"
+    ):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261213_196"}
+
+
+def test_previous_elapsed_anchor_forward_only_guard_remains_enforced(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    """Keep the historical _144 downgrade guard independently testable."""
+    command.upgrade(alembic_config, "20261013_144")
+    with pytest.raises(RuntimeError, match="Elapsed Recurrence anchors must remain non-null"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261013_144"}
+
+
+def test_relative_recurrence_anchor_and_policy_indexes_match_current_contract(
+    migrated_database: Any,
+) -> None:
+    """The conditional anchor shape and lookup indexes survive fresh migration."""
+    with psycopg.connect(
+        **migrated_database.connection_kwargs(
+            "dante_migrator", migrated_database.cluster.migrator_password
+        )
+    ) as connection:
+        connection.execute("SET ROLE dante_owner")
+        for prefix in ("routine", "event"):
+            elapsed = f"{prefix}_recurrence_elapsed_state"
+            policy = f"{prefix}_occurrence_policy"
+            nullable = connection.execute(
+                "SELECT attnotnull FROM pg_attribute "
+                "WHERE attrelid=%s::regclass AND attname='anchor_at'",
+                (f"dante.{elapsed}",),
+            ).fetchone()
+            assert nullable == (False,)
+            index = connection.execute(
+                "SELECT indisunique, pg_get_indexdef(indexrelid) FROM pg_index "
+                "WHERE indexrelid=%s::regclass",
+                (f"dante.ix_{policy}_{prefix}",),
+            ).fetchone()
+            assert index is not None
+            assert index[0] is False
+            assert f"({prefix}_ref)" in index[1]
+            assert "self_person_ref" not in index[1]
+
+
+def test_previous_routine_replay_forward_only_guard_remains_enforced(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    """Repaired Routine replay cannot be rolled back by newer heads."""
+    command.upgrade(alembic_config, "20261012_143")
+    assert _current_revisions(provisioned_database) == {"20261012_143"}
+    with pytest.raises(RuntimeError, match="Routine replay qualification must remain canonical"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261012_143"}
+
+
+def test_previous_forward_only_review_queue_guard_remains_enforced(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    """The prior review-queue migration still refuses rollback independently."""
+    command.upgrade(alembic_config, "20261011_142")
+    assert _current_revisions(provisioned_database) == {"20261011_142"}
+    with pytest.raises(RuntimeError, match="Owner-only derived review queue is forward-only"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261011_142"}
+
+
+def test_schedule_unschedule_downgrade_refuses_to_discard_receipts(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    person_ref = uuid7()
+    activity_ref = uuid7()
+    schedule_ref = uuid7()
+    first_state_ref = uuid7()
+    restored_state_ref = uuid7()
+    connection_kwargs = provisioned_database.connection_kwargs(
+        "dante_migrator",
+        provisioned_database.cluster.migrator_password,
+    )
+
+    with psycopg.connect(**connection_kwargs) as connection:
+        connection.execute("SET ROLE dante_owner")
+        connection.execute(
+            "INSERT INTO dante.person(person_ref) VALUES (%s)",
+            (person_ref,),
+        )
+        connection.execute(
+            "INSERT INTO dante.native_address(native_ref,owner_family) VALUES (%s,'person')",
+            (person_ref,),
+        )
+        connection.execute(
+            "SELECT activity_ref FROM dante.create_self_activity(%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-d-activity",
+                "a" * 64,
+                activity_ref,
+                "B02-D guard",
+            ),
+        )
+        connection.execute(
+            "SELECT schedule_ref FROM dante.establish_self_floating_schedule"
+            "(%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-d-establish",
+                "b" * 64,
+                activity_ref,
+                schedule_ref,
+                first_state_ref,
+                _floating_local(2026, 9, 9, 10, 0),
+                _floating_local(2026, 9, 9, 11, 0),
+            ),
+        )
+        connection.execute(
+            "SELECT schedule_ref FROM dante.unschedule_self_schedule(%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-d-unschedule",
+                "c" * 64,
+                schedule_ref,
+                first_state_ref,
+            ),
+        )
+        connection.execute(
+            "SELECT schedule_ref FROM dante.undo_self_schedule_unschedule(%s,%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-d-undo",
+                "d" * 64,
+                schedule_ref,
+                "migration-proof:b02-d-unschedule",
+                restored_state_ref,
+            ),
+        )
+
+    with pytest.raises(DBAPIError, match="B02-D downgrade refused"):
+        command.downgrade(alembic_config, "20260913_22")
+
+    assert _current_revisions(provisioned_database) == {_HISTORICAL_REVERSIBLE_HEAD}
+    with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
+        connection.execute("SET ROLE dante_owner")
+        preserved = connection.execute(
+            """
+            SELECT
+              (SELECT count(*) FROM dante.schedule_unschedule_operation
+                WHERE schedule_ref=%s),
+              (SELECT count(*) FROM dante.schedule_unschedule_undo_operation
+                WHERE schedule_ref=%s AND material_state_ref=%s),
+              (SELECT count(*) FROM dante.schedule_placement_current_history
+                WHERE schedule_ref=%s),
+              (SELECT count(*) FROM dante.scoped_current_material_state
+                WHERE scoped_owner_ref=%s
+                  AND facet_code='schedule.placement'
+                  AND material_state_ref=%s)
+            """,
+            (
+                schedule_ref,
+                schedule_ref,
+                restored_state_ref,
+                schedule_ref,
+                schedule_ref,
+                restored_state_ref,
+            ),
+        ).fetchone()
+    assert preserved == (1, 1, 2, 1)
+
+
+def test_schedule_revision_downgrade_refuses_to_discard_revision_receipts(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    person_ref = uuid7()
+    activity_ref = uuid7()
+    schedule_ref = uuid7()
+    first_state_ref = uuid7()
+    revised_state_ref = uuid7()
+    connection_kwargs = provisioned_database.connection_kwargs(
+        "dante_migrator",
+        provisioned_database.cluster.migrator_password,
+    )
+
+    with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
+        connection.execute("SET ROLE dante_owner")
+        connection.execute(
+            "INSERT INTO dante.person(person_ref) VALUES (%s)",
+            (person_ref,),
+        )
+        connection.execute(
+            "INSERT INTO dante.native_address(native_ref,owner_family) VALUES (%s,'person')",
+            (person_ref,),
+        )
+        connection.execute(
+            "SELECT activity_ref FROM dante.create_self_activity(%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-c-activity",
+                "a" * 64,
+                activity_ref,
+                "B02-C guard",
+            ),
+        )
+        connection.execute(
+            "SELECT schedule_ref FROM dante.establish_self_floating_schedule"
+            "(%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-c-establish",
+                "b" * 64,
+                activity_ref,
+                schedule_ref,
+                first_state_ref,
+                _floating_local(2026, 9, 9, 10, 0),
+                _floating_local(2026, 9, 9, 11, 0),
+            ),
+        )
+        revised = connection.execute(
+            "SELECT schedule_ref,previous_material_state_ref,material_state_ref "
+            "FROM dante.revise_self_floating_schedule"
+            "(%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-c-revise",
+                "c" * 64,
+                schedule_ref,
+                first_state_ref,
+                revised_state_ref,
+                _floating_local(2026, 9, 9, 12, 0),
+                _floating_local(2026, 9, 9, 13, 30),
+            ),
+        ).fetchone()
+        assert revised == (schedule_ref, first_state_ref, revised_state_ref)
+
+    with pytest.raises(DBAPIError, match="B02-C downgrade refused"):
+        command.downgrade(alembic_config, _B02_REVISION_PARENT)
+
+    assert _current_revisions(provisioned_database) == {_HISTORICAL_REVERSIBLE_HEAD}
+    with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
+        connection.execute("SET ROLE dante_owner")
+        preserved = connection.execute(
+            """
+            SELECT
+              (SELECT count(*) FROM dante.schedule_revision_operation
+                WHERE schedule_ref=%s AND material_state_ref=%s),
+              (SELECT count(*) FROM dante.scoped_current_material_state
+                WHERE scoped_owner_ref=%s AND facet_code='schedule.placement'
+                  AND material_state_ref=%s),
+              (SELECT count(*) FROM dante.schedule_placement_current_history
+                WHERE schedule_ref=%s)
+            """,
+            (
+                schedule_ref,
+                revised_state_ref,
+                schedule_ref,
+                revised_state_ref,
+                schedule_ref,
+            ),
+        ).fetchone()
+    assert preserved == (1, 1, 2)
+
+
+def test_schedule_downgrade_refuses_to_discard_canonical_history(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    person_ref = uuid7()
+    activity_ref = uuid7()
+    schedule_ref = uuid7()
+    material_state_ref = uuid7()
+    starts_local_at = _floating_local(2026, 9, 9, 18, 0)
+    ends_local_at = _floating_local(2026, 9, 9, 19, 0)
+    connection_kwargs = provisioned_database.connection_kwargs(
+        "dante_migrator",
+        provisioned_database.cluster.migrator_password,
+    )
+
+    with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
+        connection.execute("SET ROLE dante_owner")
+        connection.execute("INSERT INTO dante.person(person_ref) VALUES (%s)", (person_ref,))
+        connection.execute(
+            "INSERT INTO dante.native_address(native_ref,owner_family) VALUES (%s,'person')",
+            (person_ref,),
+        )
+        created = connection.execute(
+            "SELECT activity_ref FROM dante.create_self_activity(%s,%s,%s,%s,%s)",
+            (
+                person_ref,
+                "migration-proof:b02-activity",
+                "a" * 64,
+                activity_ref,
+                "B02 guard",
+            ),
+        ).fetchone()
+        assert created == (activity_ref,)
+        scheduled = connection.execute(
+            """
+            SELECT subject_native_ref,schedule_ref,material_state_ref,starts_local_at,ends_local_at,replayed
+            FROM dante.establish_self_floating_schedule(%s,%s,%s,%s,%s,%s,%s,%s)
+            """,
+            (
+                person_ref,
+                "migration-proof:b02-schedule",
+                "b" * 64,
+                activity_ref,
+                schedule_ref,
+                material_state_ref,
+                starts_local_at,
+                ends_local_at,
+            ),
+        ).fetchone()
+        assert scheduled == (
+            activity_ref,
+            schedule_ref,
+            material_state_ref,
+            starts_local_at,
+            ends_local_at,
+            False,
+        )
+
+    with pytest.raises(DBAPIError, match="B02-A downgrade refused"):
+        command.downgrade(alembic_config, _PRE_B02_HEAD)
+
+    # A failed multi-revision downgrade may already have reverted the ACL-only child.
+    # Re-upgrade to the historical reversible head and prove B02 state survived.
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    assert _current_revisions(provisioned_database) == {_HISTORICAL_REVERSIBLE_HEAD}
+    with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
+        connection.execute("SET ROLE dante_owner")
+        preserved = connection.execute(
+            """
+            SELECT
+              (SELECT count(*) FROM dante.schedule_establish_operation
+                 WHERE self_person_ref=%s AND operation_id='migration-proof:b02-schedule'
+                   AND schedule_ref=%s AND material_state_ref=%s),
+              (SELECT count(*) FROM dante.schedule WHERE schedule_ref=%s AND subject_native_ref=%s),
+              (SELECT count(*) FROM dante.scoped_current_material_state
+                 WHERE scoped_owner_ref=%s AND facet_code='schedule.placement'
+                   AND material_state_ref=%s)
+            """,
+            (
+                person_ref,
+                schedule_ref,
+                material_state_ref,
+                schedule_ref,
+                activity_ref,
+                schedule_ref,
+                material_state_ref,
+            ),
+        ).fetchone()
+    assert preserved == (1, 1, 1)
+
+
+def test_activity_downgrade_refuses_to_discard_canonical_intention(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    command.downgrade(alembic_config, _PRE_B02_HEAD)
+    assert _current_revisions(provisioned_database) == {_PRE_B02_HEAD}
+
+    person_ref = uuid7()
+    activity_ref = uuid7()
+    connection_kwargs = provisioned_database.connection_kwargs(
+        "dante_migrator",
+        provisioned_database.cluster.migrator_password,
+    )
+
+    with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
+        connection.execute("SET ROLE dante_owner")
+        connection.execute(
+            "INSERT INTO dante.person(person_ref) VALUES (%s)",
+            (person_ref,),
+        )
+        connection.execute(
+            "INSERT INTO dante.native_address(native_ref,owner_family) VALUES (%s,'person')",
+            (person_ref,),
+        )
+        created = connection.execute(
+            """
+            SELECT activity_ref,title,replayed
+            FROM dante.create_self_activity(%s,%s,%s,%s,%s)
+            """,
+            (
+                person_ref,
+                "migration-proof:b01",
+                "a" * 64,
+                activity_ref,
+                "Canonical downgrade guard",
+            ),
+        ).fetchone()
+        assert created == (activity_ref, "Canonical downgrade guard", False)
+
+    with pytest.raises(DBAPIError, match="B01 downgrade refused"):
+        command.downgrade(alembic_config, _PRE_B01_HEAD)
+
+    assert _current_revisions(provisioned_database) == {_PRE_B02_HEAD}
+    with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
+        connection.execute("SET ROLE dante_owner")
+        preserved = connection.execute(
+            """
+            SELECT
+              (SELECT count(*) FROM dante.activity WHERE activity_ref=%s),
+              (SELECT count(*) FROM dante.native_address
+                 WHERE native_ref=%s AND owner_family='activity'),
+              (SELECT count(*) FROM dante.activity_intention
+                 WHERE activity_ref=%s AND self_person_ref=%s),
+              (SELECT count(*) FROM dante.activity_create_operation
+                 WHERE activity_ref=%s AND self_person_ref=%s
+                   AND operation_id='migration-proof:b01')
+            """,
+            (
+                activity_ref,
+                activity_ref,
+                activity_ref,
+                person_ref,
+                activity_ref,
+                person_ref,
+            ),
+        ).fetchone()
+    assert preserved == (1, 1, 1, 1)
 
 
 def test_context_downgrade_refuses_to_orphan_live_account_person_binding(
     provisioned_database: Any,
     alembic_config: Config,
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, _HISTORICAL_REVERSIBLE_HEAD)
+    assert _current_revisions(provisioned_database) == {_HISTORICAL_REVERSIBLE_HEAD}
+
+    command.downgrade(alembic_config, _PRE_B01_HEAD)
+    assert _current_revisions(provisioned_database) == {_PRE_B01_HEAD}
+
     account_ref = uuid7()
     person_ref = uuid7()
     created_at = datetime(2026, 9, 6, 12, 0, tzinfo=UTC)
@@ -171,7 +696,7 @@ def test_context_downgrade_refuses_to_orphan_live_account_person_binding(
     with pytest.raises(DBAPIError, match="PV-02 downgrade refused"):
         command.downgrade(alembic_config, _PRE_VERTICAL_BASE_HEAD)
 
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    assert _current_revisions(provisioned_database) == {_PRE_B01_HEAD}
     with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
         connection.execute("SET ROLE dante_owner")
         preserved = connection.execute(
@@ -210,7 +735,7 @@ def test_existing_access_head_converges_forward_to_current_head(
     assert _current_revisions(provisioned_database) == {_ACCESS_HEAD}
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
 
 
 def test_existing_recovery_head_converges_forward_to_current_head(
@@ -221,7 +746,7 @@ def test_existing_recovery_head_converges_forward_to_current_head(
     assert _current_revisions(provisioned_database) == {_RECOVERY_HEAD}
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
 
 
 def test_existing_pre_vertical_base_converges_forward_to_current_head(
@@ -232,7 +757,7 @@ def test_existing_pre_vertical_base_converges_forward_to_current_head(
     assert _current_revisions(provisioned_database) == {_PRE_VERTICAL_BASE_HEAD}
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
 
 
 def test_existing_recovery_rows_survive_forward_convergence_to_current_head(
@@ -345,7 +870,7 @@ def test_existing_recovery_rows_survive_forward_convergence_to_current_head(
     )
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_EXPECTED_HEAD}
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
 
     with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
         connection.execute("SET ROLE dante_owner")

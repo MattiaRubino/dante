@@ -1,19 +1,23 @@
 # DANTE Database Dictionary
 
-- **Status:** CURRENT / MATERIALIZED
+- **Status:** CURRENT candidate `_142` Dictionary/PostgreSQL/SQLAlchemy/Alembic catalog gate user-locally verified; historical `_86` proof preserved below
 - **Schema version:** 1
 - **Serialization:** JSON
 - **PostgreSQL:** 18.6
-- **Alembic head:** `20260904_17`
+- **Protected-main Alembic head:** `20260906_18`
+- **Protected-main topology:** `89|5|18|77|173|91|272|0|0|0`
+- **Current candidate branch:** `feature/timeline-temporal-operational`
+- **Current candidate Alembic source head:** `20261021_164` (post-materialization structural exception classification; PostgreSQL acceptance pending)
+- **Measured whole-catalog topology:** `20261011_142` / `238|5|228|103|486|421|596|0|0|0`. **Current `_164` candidate expectation:** `238|5|243|104|486|421|597|0|0|0`; the current head still needs a fresh PostgreSQL cross-representation check.
 - **Frozen CP6 head:** `20260826_08`
-- **Last reconciled:** 2026-09-05
+- **Last exact Dictionary/catalog gate:** B14 `_142` / 2026-10-11 (cumulative user-local gate; final current-catalog test 1 PASS)
 
 ## 1. Purpose
 
 Machine-readable companion to the current DANTE Database System of Record.
 
 ```text
-Current DB Reference
+Current checked-out DB Reference
 ≈ Database Dictionary
 ≈ SQLAlchemy MetaData / mappings
 ≈ Alembic
@@ -21,94 +25,180 @@ Current DB Reference
 ≈ direct tests
 ```
 
-A mismatch is a defect.
+A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
-## 2. Current business-schema inventory
+## 2. Current checked-out business-schema inventory
+
+**Current `_142` candidate** recorded in `scope.json` and verified against live PostgreSQL: **238 tables, 5 views, 228 routines, 103 triggers, 486 indexes, 421 foreign keys, 596 CHECK**; **471 standalone Dictionary object entries**. The Database/Domain/Logical/Physical overlay authority lives in `../timeline-temporal-operational.md`, `../../logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md`, and `../../physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
+
+**Historical `_86` inventory (2026-09-27), retained as dated evidence:**
 
 ```text
-tables       88
+tables      184
 views         5
-routines     16
-standalone  109
-triggers     76
-indexes      172
-FKs           89
-CHECKs       270
+routines    144
+standalone  333
+triggers    100
+indexes     370
+FKs         323
+CHECKs      480
 ```
 
-This is the current Recovery + Access/Auth + shared Email Platform business-schema materialization at `20260904_17`.
+No enum/domain, sequence, materialized view, partitioned table or RLS policy exists in the DANTE business-schema inventory.
 
-Platform Observability adds no Dictionary business object, Alembic revision or SQLAlchemy business mapping.
-
-## 3. Frozen CP6 baseline vs current materialization
-
-`expected_baseline` remains exactly:
+## 3. Post-CP6 Timeline evolution
 
 ```text
-68 tables / 5 views / 14 routines / 87 standalone
-75 triggers / 95 indexes / 68 FKs / 120 CHECKs
+B01 / 20260908_19
+  Activity intention/create capability
+
+B02 / 20260909_20 → 20260915_26
+  shared Schedule establishment/revision/unschedule/Undo
+  accepted placement forms + DST/source-intent hardening
+
+B03 / 20260916_27 → 20260917_29
+  Event expectation/shared Schedule authorization/Agenda
+
+B04 / 20260918_30 → 20260920_42
+  Temporal Constraint core, boundary/window/planned-duration semantics,
+  deterministic evaluation, Movement Policy and Schedule hard-constraint guards
+
+B05 / 20260920_43 → 20260921_48
+  Life Area lifecycle, typed primary assignment, secondary Tags,
+  postponed Event discovery/replan composition
+
+B06-A / 20260921_49 → 20260921_51
+  Routine source core, lifecycle and initial Recurrence companion corrections
+
+B06-B / 20260922_52 → 20260922_54
+  immutable Routine/Event Recurrence authoring, current/history/CAS,
+  explicit DST policy and current-state reader validation
+
+B06-C / 20260922_55
+  bounded Occurrence checkpoint, explicit extra, skip, structural exclusion,
+  62-day horizon and 10,000-Occurrence checkpoint cap
+
+B06-D / 20260922_56 → 20260923_57
+  self-owned Occurrence authorization in shared Schedule capabilities
+  bounded execute-only expected-Occurrence Timeline read
+  scheduled Occurrence composition through existing get_self_occurrence + Schedule
+  Routine presentation through existing list_self_routines
+
+B08-A / 20260924_58 → 20260924_61
+  Session execution subject, immutable START/END transitions, exact Activity/Occurrence subject family
+
+B08-B / 20260924_62 → 20260924_64
+  Pause/Resume replay-safe transitions and elapsed/paused/active runtime metrics
+
+B08-C / 20260924_65
+  TC-009 direct Activity Session active-duration soft minimum; existing duration mutation routine forward-renamed, no object-count delta
+
+B09-A / 20260925_66
+  typed current Responsibility and expected Event Participation relations
+
+B09-B / 20260925_67 → 20260925_68
+  guarded authoring receipts and SECURITY DEFINER capabilities over the B09-A relations; `_68` forward-repairs qualified Event Participation function bodies without an object-count delta
+
+B09-C / 20260925_69
+  owner-local Person referent catalog and create/rename receipts, three bounded capabilities and widened guarded Person admissibility; user-run PostgreSQL/catalog proof passed 2026-09-25
 ```
 
-`current_materialization` is:
+B06-E whole-block closure required no new migration. The local `_86` probe measured B10-D Reconciliation `_80`, B11-A advanced Recurrence `_81`, B11-B conditional temporal `_82`–`_85`, and B11-C personal Schedule Reminder `_86`. Their 17 additional table and 21 routine entries are materialized. The first exact catalog gate exposed five CHECK-name mismatches (repaired at `a332a592`); its rerun then exposed five unregistered B10-D SQLAlchemy mappings (registered at `3fe447af`). The user-run rerun of both exact catalog tests passed on 2026-09-27; see `../timeline-temporal-operational.md` and `../../workstreams/timeline-temporal-operational-validation.md`.
+
+The object tree and `scope.json` describe the directly measured `_86` topology. Exact names, ACLs and mapping membership passed the local catalog gate.
+
+## 4. Persistence classification
+
+### Activity / Event / Routine
+
+Distinct canonical owners. No repeated-Activity shortcut replaces Routine; no Event-specific or Occurrence-specific Schedule engine exists.
+
+### Schedule
+
+`dante.schedule` remains the single accepted temporal-placement authority reused by Activity/Event/Occurrence where authorized.
+
+### Temporal Constraint / Movement Policy
+
+Constraint and Movement Policy remain independent from accepted Schedule state and from solver output.
 
 ```text
-88 tables / 5 views / 16 routines / 109 standalone
-76 triggers / 172 indexes / 89 FKs / 270 CHECKs
+Schedule != Temporal Constraint
+Schedule != Movement Policy
+Temporal Constraint != Movement Policy
+Movement Policy != solver result
+proposal != accepted effect
 ```
 
-`completed_stages` remains CP6 provenance only. Recovery, Access/Auth and Email provenance is represented per object through `implementation.introducing_stage`, `alembic_revision` and `runtime_acl_stage`.
+### Life Area / Tag
 
-## 4. Post-CP6 evolution
+Actor-local product organization structures; not new Domain roots and not generic relationship/EAV mechanisms.
+
+### Recurrence / Occurrence
 
 ```text
-RECOVERY
-20260830_09
-
-ACCESS/AUTH
-20260827_09
-20260827_10
-20260829_11
-20260830_12
-20260831_13
-
-SHARED EMAIL PLATFORM
-20260903_14
-20260903_15
-20260904_16
-
-CONVERGENCE
-20260904_17
-  no-DDL Alembic merge revision
+Routine != Recurrence != Occurrence
+Occurrence != Schedule
 ```
 
-Recovery does not become a fictitious CP6 stage and Email does not become CP6 provenance.
+Occurrence provenance remains private. Runtime exposure is through bounded self-scoped capabilities rather than direct table SELECT grants.
 
-## 5. Object contract
+## 5. Permanent non-collapse
 
-Every standalone business-schema object records object identity, purpose, classification, semantic traceability, implementation provenance, exact structure, lifecycle/state-history semantics, security/ACL and proof obligations.
+```text
+Activity != Event != Routine
+Routine != Recurrence != Occurrence
+Occurrence != Schedule
+Schedule != Temporal Constraint
+Schedule != Movement Policy
+Schedule != Session != Actual
+Session != Actual != Outcome
+Actual != Outcome != Confirmation
+Responsibility != Participation
+planned Schedule duration != Activity estimated effort
+planned Schedule duration != Session duration
+planned Schedule duration != Actual duration
+Movement Policy != solver result
+proposal != accepted effect
+evaluation != solver decision
+solver proposal != accepted Schedule
+current accepted state != newest row
+idempotency key != Domain identity
+projection != canonical truth
+```
 
-Embedded table objects remain PK/FK/UQ/CHECK/index/trigger attachments. Routines remain standalone because signature/security/search-path/ACL are independently governed.
+## 6. Proof state
 
-## 6. Shared Email classification
+```text
+B01 Activity Core                     CLOSED / PROVEN
+B02 Schedule Core                     CLOSED / PROVEN
+B03 Event Core                        CLOSED / PROVEN
+B04 overall                           CLOSED / PROVEN through `_42`
+B05 overall                           CLOSED / PROVEN through `_48`
+B06-A Routine core                    CLOSED / PROVEN at `_51`
+B06-B Recurrence authoring            CLOSED / PROVEN at `_54`
+B06-C Occurrence checkpoint           CLOSED / PROVEN at `_55`
+B06-D Schedule + Timeline             CLOSED / PROVEN at `_57`
+B06-E whole-block closure             CLOSED / PROVEN at `_57`
+B06 overall                           CLOSED / PROVEN
+B08-A/B                              CLOSED / USER-REPORTED
+B08-C                                CLOSED / PROVEN `_65` — user-run local automated gate
+B08-D                                CLOSED / USER-REPORTED
+B09-A                                CLOSED / PROVEN `_66`
+B09-B                                CLOSED / PROVEN `_68`
+B09-C                                CLOSED / PROVEN `_69` — user-run local gate 2026-09-25
+```
 
-Email delivery objects are `family=email_platform` shared technical infrastructure. Access/Auth is a consumer, not platform owner. They are not MaterialState and are not a generic event-bus/outbox root.
+Final B06 closure evidence is owned by `../../workstreams/timeline-temporal-operational-validation.md#b06-e`. Whole-B06 closure did not change the catalog after `_57`.
 
-## 7. Operational observer scope
+## 7. Object contract
 
-`dante_observer` is deliberately **outside the business-object inventory above**. It is a provisioning-owned PostgreSQL operational role, not a table/view/routine/model and therefore must not be represented as fake Dictionary business materialization.
+Every standalone business-schema object records semantic traceability, implementation provenance, exact structure, lifecycle/currentness semantics, ACL and proof obligations. Embedded indexes/FKs/CHECKs/triggers remain attached to their owning tables; routines remain standalone because signature/security/search-path/ACL are independently governed.
 
-Its exact security contract is current authority in:
-
-- `../dante-postgresql-database-part-12.md` — Section 46 / `DANTE-OBSERVABILITY-OBSERVER-CONTRACT v1`
-- `../README.md` — observer-role routing
-- `../../../infra/observability/README.md` — collector usage
-- provisioning and live PostgreSQL ACL tests
-
-Required posture remains `LOGIN NOINHERIT`, `pg_read_all_stats` membership with `INHERIT TRUE / SET FALSE / ADMIN FALSE`, `search_path=pg_catalog`, no database `CREATE`/`TEMP`, no DANTE/public business-object access and no DANTE application-role membership.
+Shared entries retain original introducing provenance even when later slices extend bounded dispatchers. Later semantics/proof are updated without falsifying historical provenance.
 
 ## 8. Validation
 
-Required:
+Required validation remains:
 
 ```text
 JSON Schema consistency
@@ -119,13 +209,41 @@ Dictionary ↔ SQLAlchemy ↔ Alembic ↔ PostgreSQL
 owner/ACL parity
 routine search_path/security parity
 extension-owned objects excluded correctly
-observer technical-role/provisioning/live-ACL parity
 ```
-
-`test_current_catalog.py` and `test_database_current_catalog.py` are current live cross-representation gates. Historical CP6 tests independently prove the frozen CP6 baseline. Platform Observability PostgreSQL acceptance additionally proves the exact observer-role boundary.
 
 ## 9. Same-change rule
 
-No real business object → no ceremonial Dictionary entry. Every real current DANTE business object requires a matching Dictionary entry and same-change reconciliation.
+No real object → no ceremonial Dictionary entry. Every real current DANTE business object requires matching Dictionary/Alembic/SQLAlchemy/current-human-reference/direct-PostgreSQL proof in the same reviewed slice.
 
-Operational-role contracts remain same-change governed through their dedicated technical-role reference, provisioning and live privilege tests rather than by inventing business Dictionary objects.
+## 10. Historical next-boundary checkpoint (2026-09-27)
+
+**Current next gate:** B14 Home/Session/Objective real-app user acceptance; database technical tests already passed. The following B09-C and B10 wording is historical, not a current work queue.
+
+B09-C Person-referent implementation is closed on the user-run 2026-09-25 PostgreSQL catalog proof: `_69` topology `158|5|109|93|303|254|433`, reconciled with Dictionary and SQLAlchemy. B09-D has no schema/Dictionary delta; integrated tests and the user's B09 real-app walkthrough passed on 2026-09-25. B09 is closed; B10 follows.
+
+Provider integration, native/offline, broad analytics and account collaboration are outside this vertical and must not create speculative Dictionary entries.
+
+## 2026-11-22 — Open calendar renewal (`20261122_188`)
+
+Two self-scoped state/receipt tables and three SECURITY DEFINER capabilities
+persist renewable 730-coordinate allowances for open Activity/Event calendar
+series. The candidate catalog expectation in `scope.json` is 245 tables,
+5 views, 267 routines, 105 triggers, 502 indexes, 440 foreign keys and
+613 CHECK constraints. Verify those numbers against fresh PostgreSQL before
+calling the migration accepted.
+
+B08-C / 20260924_65 reuses existing Temporal Constraint duration tables and mutation capability. It adds no physical object count; the current facet CHECK and deferred totality/mutation functions admit only the Activity-owned soft-minimum Session active-duration subset.
+
+## 2026-11-07 — Objective verification candidate (`20261107_178`)
+
+The independent per-Objective verification vertical adds two append-only
+tables and three owner-scoped SECURITY DEFINER functions. The corresponding
+Database Dictionary object entries and SQLAlchemy mappings accompany
+migration `20261107_178`. The **candidate catalog expectations** in
+`scope.json` are 243 tables, 5 views, 259 routines, 104 triggers, 500
+physical indexes, 437 foreign keys and 608 CHECK constraints. Those
+figures are *derived from migration definitions*, not yet measured against
+live PostgreSQL. Run the fresh-database, Alembic drift and Database Dictionary
+current-catalog checks on the same Git SHA before marking this stage accepted.
+The older measured baseline above remains historical evidence, not a claim
+that `_178` has passed.

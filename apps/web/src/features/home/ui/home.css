@@ -7,7 +7,7 @@
   --home-orientation-height: 190px;
   --home-hero-height: 650px;
   --home-hero-bottom: 18px;
-  --home-today-rail-width: 306px;
+  --home-today-rail-width: 380px;
   --home-today-gap: 16px;
 
   min-height: 100dvh;
@@ -1131,10 +1131,10 @@
 
 .home-context-rail {
   display: grid;
-  grid-template-rows: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 14px;
   align-self: stretch;
-  min-width: 306px;
+  min-width: 380px;
   min-height: 0;
   margin-bottom: 10px;
   overflow: hidden;
@@ -1153,7 +1153,7 @@
 }
 
 .home-context-rail > section {
-  min-width: 306px;
+  min-width: 380px;
   min-height: 0;
   height: 100%;
   padding: 16px;
@@ -1665,3 +1665,49 @@
   }
 }
 /* === H1B DESKTOP COLLAPSED AUTHORITY END === */
+
+/* Home B14 three-view work rail. Tabs fit the existing fixed context column. */
+.home-resolution-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin: 10px 0;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  background: rgba(4, 8, 16, 0.2);
+  min-width: 0;
+}
+.home-resolution-tabs button {
+  min-width: 0;
+  padding: 7px 2px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dante-semantic-color-home-text-secondary, #a7b2c1);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.home-resolution-tabs button.is-active {
+  background: rgba(234, 92, 18, 0.15);
+  color: #f7c9b2;
+}
+.home-resolution-tabs button:focus-visible {
+  outline: 2px solid #ea5c12;
+  outline-offset: -2px;
+}
+.home-resolution-panel .timeline-objective-controls {
+  max-width: 100%;
+  min-width: 0;
+}
+.home-resolution-panel .timeline-objective-controls__value {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.home-resolution-panel .timeline-objective-controls__value input,
+.home-resolution-panel .timeline-objective-controls__value select {
+  min-width: 0;
+  max-width: 100%;
+}

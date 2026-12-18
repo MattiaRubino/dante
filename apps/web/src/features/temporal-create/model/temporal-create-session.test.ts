@@ -2,6 +2,7 @@ import { Temporal } from '@dante/time';
 import { describe, expect, it } from 'vitest';
 
 import {
+  capTemporalRecurrenceCount,
   buildTemporalCreatePlacement,
   continueTemporalCreateEditing,
   createTemporalCreateFields,
@@ -15,6 +16,103 @@ import {
   updateTemporalCreateTitle,
   validateTemporalCreateFields,
 } from './temporal-create-session';
+
+describe('Dopo X count editor cap', () => {
+  it('caps only values above 730 while leaving other input values to existing form validation', () => {
+    expect(capTemporalRecurrenceCount(5)).toBe(5);
+    expect(capTemporalRecurrenceCount(730)).toBe(730);
+    expect(capTemporalRecurrenceCount(731)).toBe(730);
+    expect(capTemporalRecurrenceCount(9999)).toBe(730);
+    expect(capTemporalRecurrenceCount(0)).toBe(0);
+    expect(capTemporalRecurrenceCount(-5)).toBe(-5);
+  });
+});
+
+describe('timed one-minute Activity/Event validation', () => {
+  it.each(['activity', 'event'] as const)(
+    'chooses one first-fold %s instant without duplicating the wall-clock slot',
+    (kind) => {
+      const fields = createTemporalCreateFields({
+        kind,
+        title: 'Ora locale',
+        date: '2026-10-25',
+        startTime: '02:15',
+        durationMinutes: 30,
+        timeMode: 'zoned',
+        timeZoneId: 'Europe/Rome',
+      });
+      expect(fields.timeDisambiguation).toBe('reject');
+      expect(validateTemporalCreateFields(fields)).toEqual([]);
+      const placement = buildTemporalCreatePlacement(fields);
+      expect(placement).toMatchObject({
+        kind: 'zoned',
+        disambiguation: 'earlier',
+      });
+      if (placement?.kind !== 'zoned') {
+        throw new Error('Expected named-zone interval.');
+      }
+      expect(placement.start.toInstant().toString()).toBe(
+        '2026-10-25T00:15:00Z',
+      );
+      expect(placement.end.toInstant().toString()).toBe('2026-10-25T00:45:00Z');
+    },
+  );
+
+  it('resolves the repeated hour when switching from Activity to Event', () => {
+    const switched = updateTemporalCreateFields(
+      createTemporalCreateSession(
+        createTemporalCreateFields({
+          date: '2026-10-25',
+          startTime: '02:15',
+          durationMinutes: 30,
+          timeMode: 'zoned',
+          timeZoneId: 'Europe/Rome',
+        }),
+      ),
+      { kind: 'event' },
+    );
+    expect(switched.draft.current.timeDisambiguation).toBe('reject');
+    expect(buildTemporalCreatePlacement(switched.draft.current)?.kind).toBe(
+      'zoned',
+    );
+    expect(
+      validateTemporalCreateFields({
+        ...switched.draft.current,
+        title: 'Evento',
+      }),
+    ).toEqual([]);
+  });
+
+  it.each(['activity', 'event'] as const)(
+    'accepts a one-minute %s but rejects a zero/negative interval',
+    (kind) => {
+      const oneMinute = createTemporalCreateFields({
+        kind,
+        title: 'Precise clock',
+        date: '2026-10-16',
+        startTime: '10:30',
+        durationMinutes: 1,
+      });
+      expect(validateTemporalCreateFields(oneMinute)).toEqual([]);
+      const placement = buildTemporalCreatePlacement(oneMinute);
+      if (placement?.kind !== 'floating-local') {
+        throw new Error('Expected precise floating-local placement.');
+      }
+      expect(placement.start.toString()).toContain('10:30');
+      expect(placement.end.toString()).toContain('10:31');
+
+      for (const minutes of [0, -1]) {
+        const invalid = createTemporalCreateFields({
+          ...oneMinute,
+          durationMinutes: minutes,
+        });
+        expect(
+          validateTemporalCreateFields(invalid).map((issue) => issue.code),
+        ).toContain('temporal.create.duration.invalid');
+      }
+    },
+  );
+});
 
 describe('temporal create session', () => {
   it('starts with a clean structured draft', () => {
@@ -57,7 +155,7 @@ describe('temporal create session', () => {
     expect(restored.draft.editRevision).toBe(2);
   });
 
-  it('normalizes Event agenda into ordered non-empty internal parts', () => {
+  it('preserves Event Scaletta draft rows, including a newly added blank row', () => {
     const baseline = createTemporalCreateFields({
       title: 'Lezione inglese',
       kind: 'event',
@@ -77,21 +175,33 @@ describe('temporal create session', () => {
       },
     });
 
-    expect(fields.event.agendaParts).toEqual(['Listening', 'Orale', 'Scritto']);
+    expect(fields.event.agendaParts).toEqual([
+      ' Listening ',
+      '',
+      'Orale',
+      '  ',
+      'Scritto ',
+    ]);
     expect(Object.isFrozen(fields.event.agendaParts)).toBe(true);
 
     const session = createTemporalCreateSession(fields);
     const edited = updateTemporalCreateFields(session, {
       event: {
         ...session.draft.current.event,
-        agendaParts: Object.freeze(['Listening', 'Scritto', 'Orale']),
+        agendaParts: Object.freeze([
+          ...session.draft.current.event.agendaParts,
+          '',
+        ]),
       },
     });
 
     expect(edited.draft.current.event.agendaParts).toEqual([
-      'Listening',
-      'Scritto',
+      ' Listening ',
+      '',
       'Orale',
+      '  ',
+      'Scritto ',
+      '',
     ]);
     expect(edited.draft.dirty).toBe(true);
   });
@@ -164,7 +274,7 @@ describe('temporal create session', () => {
     ]);
   });
 
-  it('normalizes Event creation away from Activity-only unscheduled/flexible states', () => {
+  it('keeps an intentionally unplaced Event while removing Activity-only flexible constraints', () => {
     const activity = createTemporalCreateFields({
       title: 'Leggere',
       kind: 'activity',
@@ -185,8 +295,12 @@ describe('temporal create session', () => {
     expect(temporalCreateHasFlexibleIntent(activity)).toBe(true);
     expect(buildTemporalCreatePlacement(activity)).toBeNull();
     expect(eventSession.draft.current.kind).toBe('event');
-    expect(eventSession.draft.current.timeSemantics).toBe('timed');
+    expect(eventSession.draft.current.timeSemantics).toBe('unscheduled');
     expect(eventSession.draft.current.scheduling.constraintKind).toBe('none');
+    expect(buildTemporalCreatePlacement(eventSession.draft.current)).toBeNull();
+    expect(validateTemporalCreateFields(eventSession.draft.current)).toEqual(
+      [],
+    );
   });
 
   it('drops Event-owned recurrence when switching to Activity without explicit Routine ownership', () => {
@@ -239,18 +353,24 @@ describe('temporal create session', () => {
     expect(repeated.eventRecurrence.quotaPeriodKind).toBe('week');
   });
 
-  it('still rejects an externally malformed Event without placement', () => {
+  it('accepts an intentionally unplaced Event but still rejects the legacy coarse Event shortcut', () => {
     const activity = createTemporalCreateFields({
       title: 'Leggere',
       kind: 'activity',
       timeSemantics: 'unscheduled',
       date: '2026-09-01',
     });
-    const malformedEvent = { ...activity, kind: 'event' as const };
+    const unplacedEvent = { ...activity, kind: 'event' as const };
+    const coarseEvent = {
+      ...activity,
+      kind: 'event' as const,
+      timeSemantics: 'coarse' as const,
+    };
 
     expect(validateTemporalCreateFields(activity)).toEqual([]);
+    expect(validateTemporalCreateFields(unplacedEvent)).toEqual([]);
     expect(
-      validateTemporalCreateFields(malformedEvent).map((issue) => issue.code),
+      validateTemporalCreateFields(coarseEvent).map((issue) => issue.code),
     ).toContain('temporal.create.event.requires_placement');
   });
 
@@ -267,6 +387,28 @@ describe('temporal create session', () => {
     if (placement?.kind === 'date-span') {
       expect(placement.startDate.toString()).toBe('2026-09-05');
       expect(placement.endDateExclusive.toString()).toBe('2026-09-06');
+    }
+  });
+
+  it('builds coarse Activity precision without manufacturing a clock interval', () => {
+    const fields = createTemporalCreateFields({
+      title: 'Scrivere relazione',
+      kind: 'activity',
+      date: '2026-09-05',
+      timeSemantics: 'coarse',
+      coarsePeriod: 'evening',
+    });
+    const placement = buildTemporalCreatePlacement(fields);
+
+    expect(validateTemporalCreateFields(fields)).toEqual([]);
+    expect(placement).toMatchObject({
+      kind: 'coarse-local-period',
+      period: 'evening',
+    });
+    if (placement?.kind === 'coarse-local-period') {
+      expect(placement.localDate.toString()).toBe('2026-09-05');
+      expect('start' in placement).toBe(false);
+      expect('end' in placement).toBe(false);
     }
   });
 
@@ -287,21 +429,57 @@ describe('temporal create session', () => {
     }
   });
 
-  it('builds DST-safe zoned placement through the named timezone', () => {
-    const fields = createTemporalCreateFields({
-      title: 'DST test',
+  it('flags a spring gap on the visible end clock and retains explicitly imported resolution', () => {
+    const rejected = createTemporalCreateFields({
+      title: 'DST gap',
       date: '2026-03-29',
       startTime: '01:30',
       durationMinutes: 60,
       timeMode: 'zoned',
       timeZoneId: 'Europe/Rome',
+      timeDisambiguation: 'reject',
     });
-    const placement = buildTemporalCreatePlacement(fields);
+    expect(validateTemporalCreateFields(rejected)).toContainEqual(
+      expect.objectContaining({
+        code: 'temporal.create.dst_resolution.required',
+        path: ['durationMinutes'],
+      }),
+    );
 
+    for (const kind of ['activity', 'event'] as const) {
+      const startsInGap = createTemporalCreateFields({
+        ...rejected,
+        kind,
+        startTime: '02:30',
+        durationMinutes: 30,
+      });
+      expect(validateTemporalCreateFields(startsInGap)).toContainEqual(
+        expect.objectContaining({
+          code: 'temporal.create.dst_resolution.required',
+          path: ['startTime'],
+        }),
+      );
+    }
+
+    const explicit = createTemporalCreateFields({
+      ...rejected,
+      timeDisambiguation: 'later',
+    });
+    expect(validateTemporalCreateFields(explicit)).toEqual([]);
+
+    const placement = buildTemporalCreatePlacement(explicit);
     expect(placement?.kind).toBe('zoned');
     if (placement?.kind === 'zoned') {
-      expect(placement.start.hour).toBe(1);
-      expect(placement.end.hour).toBe(3);
+      expect(placement.sourceStartsLocalAt?.toString()).toBe(
+        '2026-03-29T01:30:00',
+      );
+      expect(placement.sourceEndsLocalAt?.toString()).toBe(
+        '2026-03-29T02:30:00',
+      );
+      expect(placement.disambiguation).toBe('later');
+      expect(placement.end.toPlainDateTime().toString()).toBe(
+        '2026-03-29T03:30:00',
+      );
       expect(
         Temporal.Instant.compare(
           placement.end.toInstant(),
@@ -359,7 +537,7 @@ describe('temporal create session', () => {
       execution: {
         ...baseline.execution,
         sessionMode: 'splittable',
-        minSessionMinutes: 120,
+        minSessionMinutes: 0,
       },
     });
     const valid = createTemporalCreateFields({
@@ -369,12 +547,62 @@ describe('temporal create session', () => {
         minSessionMinutes: 30,
       },
     });
+    const minimumMayExceedEstimatedEffort = createTemporalCreateFields({
+      ...baseline,
+      durationMinutes: 90,
+      execution: {
+        ...baseline.execution,
+        sessionMode: 'splittable',
+        minSessionMinutes: 120,
+      },
+    });
 
     expect(
       validateTemporalCreateFields(invalid).map((issue) => issue.code),
     ).toContain('temporal.create.minimum_session.invalid');
-    expect(validateTemporalCreateFields(valid)).toEqual([]);
+    for (const minutes of [1, 26, 31]) {
+      expect(
+        validateTemporalCreateFields(
+          createTemporalCreateFields({
+            ...valid,
+            execution: { ...valid.execution, minSessionMinutes: minutes },
+          }),
+        ),
+      ).toEqual([]);
+    }
+    expect(
+      validateTemporalCreateFields(minimumMayExceedEstimatedEffort),
+    ).toEqual([]);
   });
+
+  it.each(['activity', 'event'] as const)(
+    'accepts the existing count boundary for %s and rejects values beyond it',
+    (kind) => {
+      const baseline = createTemporalCreateFields({
+        kind,
+        title: 'Serie',
+        date: '2026-09-01',
+        timeZoneId: 'Europe/Rome',
+      });
+      const issuesFor = (count: number) =>
+        validateTemporalCreateFields({
+          ...baseline,
+          eventRecurrence: {
+            ...baseline.eventRecurrence,
+            patternKind: 'calendar-wall-clock',
+            endMode: 'count',
+            count,
+          },
+        }).filter(
+          (issue) => issue.code === 'temporal.create.recurrence.count_invalid',
+        );
+
+      expect(issuesFor(1)).toEqual([]);
+      expect(issuesFor(730)).toEqual([]);
+      expect(issuesFor(731)).toHaveLength(1);
+      expect(issuesFor(999)).toHaveLength(1);
+    },
+  );
 
   it('validates all four CP6 Event recurrence families', () => {
     const baseline = createTemporalCreateFields({

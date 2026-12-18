@@ -91,8 +91,8 @@
   color: var(--dante-timeline-text-secondary);
   background: transparent;
   box-shadow: none;
-  font-size: 11px;
-  font-weight: 660;
+  font-size: 19px;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
@@ -121,8 +121,67 @@
 }
 
 /* v43 exact orange chrome recolor. */
-.dante-timeline-now {
+.dante-timeline-primary-actions {
+  position: relative;
   grid-area: now;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dante-timeline-view-trigger {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(234, 92, 18, 0.38);
+  border-radius: var(--dante-timeline-control-radius);
+  color: var(--dante-timeline-accent-text);
+  background: rgba(234, 92, 18, 0.11);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dante-timeline-view-trigger:hover,
+.dante-timeline-view-trigger[aria-expanded='true'] {
+  color: #fff;
+  background: rgba(234, 92, 18, 0.2);
+}
+
+.dante-timeline-view-menu {
+  position: absolute;
+  z-index: 90;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  width: max-content;
+  min-width: 124px;
+  padding: 5px;
+  border: 1px solid rgba(234, 92, 18, 0.32);
+  border-radius: 11px;
+  background: #101a29;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+
+.dante-timeline-view-menu button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--dante-timeline-text-muted);
+  background: transparent;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dante-timeline-view-menu button:hover,
+.dante-timeline-view-menu button[aria-checked='true'] {
+  color: #fff;
+  background: rgba(234, 92, 18, 0.18);
+}
+
+.dante-timeline-now {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -233,16 +292,16 @@
 
 .dante-timeline-week b {
   color: inherit;
-  font-size: 8px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   line-height: 1;
 }
 
 .dante-timeline-week strong {
   color: inherit;
-  font-size: 10px;
-  font-weight: 680;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -263,6 +322,8 @@
 }
 
 .dante-timeline-actions {
+  --timeline-action-size: 44px;
+  --timeline-action-icon-size: 21px;
   grid-area: actions;
   position: relative;
   display: flex;
@@ -273,9 +334,9 @@
 
 .dante-timeline-actions > button {
   display: grid;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: var(--timeline-action-size);
+  min-width: var(--timeline-action-size);
+  height: var(--timeline-action-size);
   place-items: center;
   padding: 0;
   border: 0;
@@ -296,7 +357,52 @@
   background: rgba(234, 92, 18, 0.11);
 }
 
-.dante-timeline-actions svg,
+.dante-timeline-actions [data-timeline-tooltip] {
+  position: relative;
+}
+
+.dante-timeline-actions [data-timeline-tooltip]::after {
+  content: attr(data-timeline-tooltip);
+  position: absolute;
+  z-index: 1405;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 9px;
+  border: 1px solid #ffffff2b;
+  border-radius: 7px;
+  background: #f4f6fa;
+  color: #152033;
+  box-shadow: 0 4px 14px #0005;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.dante-timeline-actions
+  [data-timeline-tooltip]:is(:hover, :focus-visible):not(
+    [aria-expanded='true']
+  )::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+.dante-timeline-actions > button > svg,
+.dante-timeline-actions .timeline-session-panel__toggle > svg,
+.dante-timeline-actions .timeline-planning-trigger > svg,
+.dante-timeline-actions .timeline-renewals > button > svg {
+  width: var(--timeline-action-icon-size);
+  height: var(--timeline-action-icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .dante-timeline-group-reset svg {
   width: 14px;
   height: 14px;
@@ -309,6 +415,10 @@
 
 /* Prototype v7 group geometry: ruler | reset | groups | handle. */
 .dante-timeline-group-row {
+  /* Keep the filter controls above tall draggable cards whose visible
+   * geometry can extend into the header when the ruler is elastic. */
+  position: relative;
+  z-index: 60;
   display: grid;
   grid-template-columns:
     var(--dante-timeline-ruler-width) 44px minmax(0, 1fr)
@@ -455,9 +565,16 @@
  * Timeline cannot win on specificity. */
 .home-m1 .home-timeline--production .timeline-ruler-label {
   right: 12px;
-  color: var(--dante-timeline-ruler-text);
-  font-size: 9px;
+  color: #c2d2e1;
+  font-size: 14px;
+  font-weight: 650;
   line-height: 1;
+}
+
+.home-m1 .home-timeline--production .timeline-ruler-label.is-minor {
+  color: #aec1d1;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .home-m1 .home-timeline--production .timeline-event-card,
@@ -533,7 +650,7 @@
   padding: 4px 5px;
   border-radius: 6px;
   color: var(--dante-timeline-text-tertiary);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.25;
 }
 
@@ -546,18 +663,13 @@
   border-radius: 6px;
   color: var(--dante-timeline-text-subtle);
   background: rgba(6, 14, 26, 0.72);
-  font-size: 9.5px;
+  font-size: 11.5px;
   font-weight: 650;
 }
 
 /* v43 exact now chrome. */
 .home-m1 .home-timeline--production .timeline-now-line {
-  background: linear-gradient(
-    90deg,
-    var(--dante-timeline-accent),
-    rgba(234, 92, 18, 0.6),
-    transparent
-  );
+  background: color-mix(in srgb, var(--dante-timeline-accent) 72%, transparent);
 }
 
 .home-m1 .home-timeline--production .timeline-now-line::before {
@@ -569,7 +681,7 @@
 .home-m1 .home-timeline--production .timeline-now-line > span {
   color: #fff;
   background: var(--dante-timeline-accent-strong);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
 }
 
@@ -599,22 +711,59 @@
   }
 }
 
-@media (max-width: 760px) {
+/* The Home Context Rail reduces the Timeline's available width well before
+ * the viewport reaches the mobile breakpoint. Give the week strip its own
+ * row instead of letting it overlap the view selector and intercept clicks. */
+@media (min-width: 761px) and (max-width: 1450px) {
   .dante-timeline-header {
     min-height: 176px;
   }
 
   .dante-timeline-header-row {
-    grid-template-columns: 56px auto auto 1fr auto;
+    grid-template-columns: 56px auto minmax(0, 1fr) auto;
     grid-template-rows: 56px 68px;
     grid-template-areas:
-      'add month now spacer actions'
-      'week week week week week';
+      'add month now actions'
+      'week week week week';
     height: 124px;
-    padding: 0 10px;
+    min-height: 124px;
   }
 
   .dante-timeline-week-nav {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .dante-timeline-month {
+    font-size: 16px;
+  }
+
+  .dante-timeline-header {
+    min-height: 176px;
+  }
+
+  .dante-timeline-header-row {
+    /* A zero-width 'now' track let the toolbar cover both view controls.
+       Keep the same groups and let full-size actions wrap as they mount. */
+    display: flex;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 124px;
+    padding: 0 10px;
+  }
+
+  .dante-timeline-primary-actions,
+  .dante-timeline-actions {
+    flex: none;
+  }
+
+  .dante-timeline-actions {
+    margin-inline-start: auto;
+  }
+
+  .dante-timeline-week-nav {
+    order: 1;
     width: 100%;
     justify-content: center;
   }

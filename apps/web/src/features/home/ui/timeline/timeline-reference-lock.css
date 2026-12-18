@@ -52,6 +52,14 @@
     var(--timeline-events-left-inset, 44px);
 }
 
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-events-layer {
+  right: 0;
+  left: 0;
+}
+
 /* Event cards are explicitly sized by the temporal layout engine, therefore a
  * size container is safe here and lets typography breathe progressively with
  * the real rendered card height instead of using one fixed scale everywhere. */
@@ -71,14 +79,72 @@
 
 .home-m1 .home-timeline--production .timeline-event-card__top,
 .timeline-event-drag-overlay .timeline-event-card__top {
-  padding-top: clamp(6px, calc(4.8px + 1.6cqh), 8.5px);
+  padding-top: clamp(3px, calc(2px + 1.2cqh), 5px);
   padding-bottom: clamp(2px, calc(1.2px + 0.9cqh), 3.5px);
 }
 
-/* Title, time and metadata expose intrinsic content width to the compact-card
- * measurement runtime. Keeping metadata shrink-wrapped is important: a normal
- * block would report the card's current width as scrollWidth, creating a
- * positive feedback loop where repeated moves progressively widened the card. */
+/* The title, planned time and metadata stay bounded inside the stable
+ * card width. Runtime widths never depend on scrollWidth or Session text. */
+/* Identity-sized Activity headings reserve the runtime-actions slot before
+ * Play and after Stop. A missing control never steals title space or triggers
+ * an intrinsic-width re-measure. The title is ellipsized within its own cell. */
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream:not(.is-week)
+  .timeline-event-card--has-session-controls
+  .timeline-event-card__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  align-items: start;
+  gap: 8px;
+}
+
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream:not(.is-week)
+  .timeline-event-card--has-session-controls
+  .timeline-event-card__heading
+  .timeline-event-card__identity {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream:not(.is-week)
+  .timeline-event-card--has-session-controls
+  .timeline-event-card__heading
+  .timeline-event-card__title {
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream:not(.is-week)
+  .timeline-event-card--has-session-controls
+  .timeline-event-card__heading
+  .timeline-activity-session-card-controls {
+  grid-column: 2;
+  justify-self: end;
+  max-width: 74px;
+  min-width: 0;
+}
+
+.home-m1 .home-timeline--production .timeline-event-card__reality-status,
+.home-m1
+  .home-timeline--production
+  .timeline-activity-planned-sessions__indicator {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .home-m1 .home-timeline--production .timeline-event-card__title,
 .home-m1 .home-timeline--production .timeline-event-card__time,
 .home-m1 .home-timeline--production .timeline-event-card__meta,
@@ -92,23 +158,57 @@
 
 .home-m1 .home-timeline--production .timeline-event-card__title,
 .timeline-event-drag-overlay .timeline-event-card__title {
-  font-size: clamp(10.5px, calc(9px + 2cqh), 12px);
+  font-size: clamp(15px, calc(13.5px + 2cqh), 17px);
+  font-weight: 700;
+}
+
+.home-m1
+  .home-timeline--production
+  .timeline-event-card--activity
+  .timeline-event-card__title {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* This production rule has higher specificity than timeline.css: keep the
+ * symbol and the ellipsized name in separate flex items at every zoom level. */
+.home-m1
+  .home-timeline--production
+  .timeline-event-card__heading
+  .timeline-event-card__title,
+.timeline-event-drag-overlay
+  .timeline-event-card__heading
+  .timeline-event-card__title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.home-m1
+  .home-timeline--production
+  .timeline-event-card__title
+  .temporal-kind-marker,
+.timeline-event-drag-overlay .timeline-event-card__title .temporal-kind-marker {
+  width: 1em;
+  height: 1em;
+  font-size: 1em;
 }
 
 .home-m1 .home-timeline--production .timeline-event-card__time,
 .timeline-event-drag-overlay .timeline-event-card__time {
   margin-top: clamp(2.5px, calc(1.5px + 1.1cqh), 4.5px);
-  font-size: clamp(8.5px, calc(7.7px + 1.3cqh), 9.75px);
-}
-
-.home-m1 .home-timeline--production .timeline-event-card__time:hover {
-  color: color-mix(in srgb, var(--timeline-group-color) 54%, white);
+  font-size: clamp(12px, calc(11px + 1.3cqh), 13px);
+  font-weight: 550;
 }
 
 .home-m1 .home-timeline--production .timeline-event-card__meta,
 .timeline-event-drag-overlay .timeline-event-card__meta {
   margin-top: clamp(2.5px, calc(1.5px + 1cqh), 4.5px);
-  font-size: clamp(8px, calc(7.4px + 1.1cqh), 9.25px);
+  font-size: clamp(12px, calc(11px + 1.1cqh), 12.5px);
 }
 
 /* Pointer grammar: the card body is a neutral selectable/draggable canvas.
@@ -119,15 +219,34 @@
   cursor: default;
 }
 
+/* Session control's empty wrapper is card canvas, only real action buttons
+ * intercept the pointer. Title remains click-to-Inspector and drag-capable. */
 .home-m1
   .home-timeline--production
-  :is(
-    .timeline-event-card__title,
-    .timeline-event-card__time,
-    .timeline-event-card__subitem,
-    .timeline-event-card__expander
-  ) {
+  .timeline-event-card__heading
+  .timeline-activity-session-card-controls {
+  pointer-events: none;
+}
+
+.home-m1
+  .home-timeline--production
+  .timeline-event-card__heading
+  .timeline-activity-session-card-controls
+  button {
+  pointer-events: auto;
+}
+
+.home-m1
+  .home-timeline--production
+  :is(.timeline-event-card__subitem, .timeline-event-card__expander) {
   cursor: pointer;
+}
+
+/* Title supports click-to-Inspector AND pointer drag. Neither action should
+ * display the link/button hand. The existing .is-drag-source rule shows
+ * grabbing only after the pointer has crossed the drag threshold. */
+.home-m1 .home-timeline--production .timeline-event-card__title {
+  cursor: default;
 }
 
 .home-m1
@@ -174,6 +293,103 @@
     justify-self: auto;
     transform: translate(-50%, -50%);
   }
+}
+
+/* Each accepted piece of card information owns one compact row. The
+ * separators follow the content, so absent Life Areas or panels leave no
+ * empty band behind. */
+.home-m1 .home-timeline--production .timeline-event-card__heading {
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.home-m1 .home-timeline--production .timeline-event-card__time {
+  display: block;
+  width: 100%;
+  margin-top: 0;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: default;
+}
+
+/* A bare card ends at its time. There is no separator for absent details. */
+.home-m1
+  .home-timeline--production
+  .timeline-event-card:not(
+    :has(
+      .timeline-event-card__meta,
+      .timeline-event-card__reality-status,
+      .timeline-event-card__indicator,
+      .timeline-activity-planned-sessions__indicator,
+      .timeline-event-card__subitems
+    )
+  )
+  .timeline-event-card__time {
+  border-bottom: 0;
+}
+
+.home-m1 .home-timeline--production .timeline-event-card__reality-status,
+.home-m1 .home-timeline--production .timeline-event-card__meta {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 0;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.home-m1 .home-timeline--production .timeline-event-card__indicator,
+.home-m1
+  .home-timeline--production
+  .timeline-activity-planned-sessions__indicator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 18px;
+  margin-top: 3px;
+  padding: 1px 8px;
+  border-left: 2px solid var(--timeline-group-color);
+  border-radius: 3px;
+  color: var(--dante-semantic-color-home-text-secondary, #b2bdc1);
+  background: color-mix(in srgb, var(--timeline-group-color) 11%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.home-m1 .home-timeline--production .timeline-event-card__indicator strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Seven narrow columns retain their compact labels and the existing week
+ * geometry; only Timeline and Day reserve extra room for loaded detail rows. */
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-event-card__title {
+  font-size: 13px;
+}
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-event-card__time,
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-event-card__meta {
+  font-size: 11px;
+}
+
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-event-card__indicator,
+.home-m1
+  .home-timeline--production
+  .timeline-day-stream.is-week
+  .timeline-activity-planned-sessions__indicator {
+  display: none;
 }
 
 /* Desktop Home owns the row height. Timeline and Context Rail are peers in

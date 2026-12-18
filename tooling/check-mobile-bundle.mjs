@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { access, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
@@ -8,6 +10,32 @@ import { fileURLToPath } from 'node:url';
 const thisFile = fileURLToPath(import.meta.url);
 const repoRoot = resolve(dirname(thisFile), '..');
 const mobileRoot = join(repoRoot, 'apps', 'mobile');
+
+// Expo Router currently loads a CommonJS query parser backed by an ESM
+// decoder. A successful export alone does not exercise this boundary.
+function checkRouterQueryDecoding() {
+  const mobile = createRequire(join(mobileRoot, 'package.json'));
+  const router = createRequire(mobile.resolve('expo-router/package.json'));
+  const query = router('query-string');
+  const parsed = query.parse(
+    'title=Caff%C3%A8+%26+T%C3%A8&tag=uno&tag=due&empty=&raw=100%25&zone=Europe%2FRome',
+  );
+  assert.deepEqual(
+    { ...parsed },
+    {
+      title: 'Caffè & Tè',
+      tag: ['uno', 'due'],
+      empty: '',
+      raw: '100%',
+      zone: 'Europe/Rome',
+    },
+  );
+  assert.equal(query.parse('x=%ZZ').x, '%ZZ');
+  assert.equal(
+    query.parse(query.stringify({ x: 'è /+ 12:05' })).x,
+    'è /+ 12:05',
+  );
+}
 
 async function collectFiles(root) {
   const files = [];
@@ -78,6 +106,7 @@ let failure;
 let bundleEvidence;
 
 try {
+  checkRouterQueryDecoding();
   runExpoExport(outputDir);
 
   const files = await collectFiles(outputDir);

@@ -1,0 +1,41 @@
+.temporal-create-reality-objectives {
+  display: grid;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 16px 14px;
+  border: 1px solid
+    var(--dante-semantic-color-home-border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 14px;
+  background: var(--dante-temporal-editor-section-surface);
+}
+
+.temporal-create-reality-objectives.timeline-activity-editor__outcome {
+  padding-top: 10px;
+}
+
+.temporal-create-reality-objectives__block.is-objectives {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 0 10px;
+}
+
+.temporal-create-reality-objectives__block-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.temporal-create-reality-objectives__block-copy strong {
+  color: var(--dante-semantic-color-home-text-secondary, #b7c0cf);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.temporal-create-reality-objectives__block.is-objectives
+  .temporal-create-objectives {
+  min-width: 0;
+}

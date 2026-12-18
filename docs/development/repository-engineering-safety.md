@@ -1,14 +1,6 @@
-> **CURRENT MAIN + CP6 RECONCILIATION — 2026-08-26**
-> Protected `main` anchor imported by this alignment is `87fe668c2ade78b17e0326d635e4d7a67920ae8a`. Its post-merge truth is preserved: frontend materialization/integration is **CLOSED / INTEGRATED via PR #28**, deterministic Frontend CI compatibility repair is integrated via PR #37, and the clean Home B2 v27 React handoff is integrated via PR #36. The main-only frontend contracts, fixtures, tokens and pre-production guard remain byte-identical to that protected-main anchor.
-> Backend CP6 is independently **CLOSED / CONCRETE POSTGRESQL DATABASE PASS**. Accepted implementation HEAD is `22bbc078391d52c43665474bf465593d6225106e`; closure-documentation branch anchor before this alignment is `8c33c897ff57cfff9130fe00db1854470aa06bb5`; persistent LOCAL PostgreSQL 18.6 is at Alembic `20260826_08`; verified topology remains `68 tables / 5 views / 14 routines / 75 triggers / 95 indexes / 68 FKs / 120 CHECKs`.
-> This overlay supersedes only contradictory **current status, routing, branch and next-step prose** later in this file. Historical evidence, accepted architecture, frontend product contracts, failed-run/repair evidence and phase-time records remain historical truth and are not rewritten. The aligned feature branch is only a candidate for protected-main integration: **no final merge into `main` is authorized by this overlay**. Protected-main integration still requires the normal PR, current-head required checks and a separate final merge gate.
-
-> **CURRENT INTEGRATION RECONCILIATION — 2026-08-24**  
-> PR #28 is **MERGED** into protected `main` at `f1aacb0724088e0b4b086008a5219c2fba5ce0cf`; frontend materialization/integration is therefore no longer an active merge gate. The Frontend CI Gate calibration evidence, exact restore/recovery evidence, owner-confirmed required-check promotion classification, Dependency Review exceptions and accepted-risk review deadline remain valid as recorded. Any later wording below that says PR #28 READY / ACTIVE / FINAL MERGE GATE is preserved pre-merge evidence and is superseded only for current status. Backend `feature/logical-postgresql` has incorporated current `main` and remains the active CP6 branch.  
-
 # Repository Engineering Safety
 
-- Status: **CURRENT — FRONTEND MATERIALIZATION + INTEGRATION CLOSED / REQUIRED-CHECK PROMOTION OWNER-CONFIRMED**
+- Status: **CURRENT — LOCAL VERIFICATION POLICY, 2026-12-18**
 - Repository: `MattiaRubino/dante`
 - Default branch: `main`
 - Main ruleset: `lifeos-main-safety`
@@ -41,30 +33,33 @@ remote evidence required before PASS / CLOSED
 branches != environments
 ```
 
-## Current protected-main posture — owner-confirmed GitHub state
+## Current protected-main posture
 
-The repository owner has confirmed applying the staged `Frontend CI Gate` promotion in the `lifeos-main-safety` ruleset. The GitHub connector available to this workstream does not expose direct ruleset readback, so the administrative application is classified **OWNER-CONFIRMED / DIRECT API READBACK UNAVAILABLE**, not independently API-verified.
+The owner adopted [local verification](branching-and-environments.md#local-verification-policy)
+for all PRs on 2026-12-18. GitHub API readback of `lifeos-main-safety`
+(20953821) and the effective rules on `main` confirmed an active ruleset,
+no bypass actors, deletion and force-push protection, PRs with merge commits
+only, zero required approvals and mandatory discussion resolution.
+The [ruleset file](github-main-ruleset.json) records those settings.
 
-The protected-main policy is therefore recorded as:
+Backend CI, Frontend CI and Dependency Review were individually disabled.
+No hosted check or automatic freshness requirement remains. Compare the live
+base and head again before merging. Preserve local evidence and state any
+coverage limitations. Dependabot and unrelated repository settings are unchanged.
 
-```text
-main deletion                         blocked
-main force push / non-fast-forward   blocked
-pull request before merge            required
-required approving reviews           0
-review-thread resolution             required
-allowed merge method                 merge
-required checks                      Backend CI Gate
-                                     Dependency Review
-                                     Frontend CI Gate
-required-check source                GitHub Actions
-branch up to date                    required
-merge queue                          not enabled
-```
+## Earlier calibration and integration history
 
-Zero approvals remains intentional while one regular maintainer exists. Add real human-review enforcement only when independent ownership/review responsibility exists.
+The following dated records document the former hosted policy. They preserve
+the reasons for past decisions. The policy above supersedes their instructions
+on required checks, automatic runs and branch freshness enforcement.
 
-The canonical definition in `docs/development/github-main-ruleset.json` matches this intended three-check state. Administrative application was confirmed by the repository owner after the calibrated promotion decision; connector limitations remain an evidence boundary, not a reason to invent direct verification.
+> **HISTORICAL MAIN + CP6 RECONCILIATION — 2026-08-26**
+> Protected `main` anchor imported by this alignment is `87fe668c2ade78b17e0326d635e4d7a67920ae8a`. Its post-merge truth is preserved: frontend materialization/integration is **CLOSED / INTEGRATED via PR #28**, deterministic Frontend CI compatibility repair is integrated via PR #37, and the clean Home B2 v27 React handoff is integrated via PR #36. The main-only frontend contracts, fixtures, tokens and pre-production guard remain byte-identical to that protected-main anchor.
+> Backend CP6 is independently **CLOSED / CONCRETE POSTGRESQL DATABASE PASS**. Accepted implementation HEAD is `22bbc078391d52c43665474bf465593d6225106e`; closure-documentation branch anchor before this alignment is `8c33c897ff57cfff9130fe00db1854470aa06bb5`; persistent LOCAL PostgreSQL 18.6 is at Alembic `20260826_08`; verified topology remains `68 tables / 5 views / 14 routines / 75 triggers / 95 indexes / 68 FKs / 120 CHECKs`.
+> This overlay supersedes only contradictory **current status, routing, branch and next-step prose** later in this file. Historical evidence, accepted architecture, frontend product contracts, failed-run/repair evidence and phase-time records remain historical truth and are not rewritten. The aligned feature branch is only a candidate for protected-main integration: **no final merge into `main` is authorized by this overlay**. Protected-main integration still requires the normal PR, current-head required checks and a separate final merge gate.
+
+> **HISTORICAL INTEGRATION RECONCILIATION — 2026-08-24**
+> PR #28 is **MERGED** into protected `main` at `f1aacb0724088e0b4b086008a5219c2fba5ce0cf`; frontend materialization/integration is therefore no longer an active merge gate. The Frontend CI Gate calibration evidence, exact restore/recovery evidence, owner-confirmed required-check promotion classification, Dependency Review exceptions and accepted-risk review deadline remain valid as recorded. Any later wording below that says PR #28 READY / ACTIVE / FINAL MERGE GATE is preserved pre-merge evidence and is superseded only for current status. Backend `feature/logical-postgresql` has incorporated current `main` and remains the active CP6 branch.
 
 ## Backend CI calibration — established precedent
 
@@ -206,7 +201,7 @@ eligible for required-check promotion  YES
 required on GitHub main                OWNER-CONFIRMED / DIRECT API READBACK UNAVAILABLE
 ```
 
-## Frontend required-check promotion decision
+## Historical frontend required-check promotion decision
 
 Promotion is approved for exactly:
 
@@ -251,9 +246,9 @@ The available connector's commit-workflow lookup exposes PR-associated runs only
 
 The integration branch was observed absent after merge. No manual branch deletion was performed during the merge operation; do not invent an auto-delete cause or recreate the branch without a new explicit gate.
 
-## Dependency Review posture
+## Former Dependency Review posture
 
-Dependency Review remains fail-closed:
+Before deactivation, Dependency Review used these settings.
 
 ```text
 fail-on-severity   moderate
@@ -285,7 +280,7 @@ npm/pnpm workspace /
 GitHub Actions /
 ```
 
-Dependabot proposes updates; Dependency Review evaluates them. Native/framework updates are never auto-accepted merely because Dependabot produced them.
+Dependabot proposes updates. Review changes locally. Native/framework updates are never auto-accepted merely because Dependabot produced them.
 
 ## GitHub Actions full-SHA policy
 
@@ -345,7 +340,7 @@ DANTE preserves useful checkpoint/evidence history and permits merge commits. PR
 
 The final protected-main merge commit `f1aacb0724088e0b4b086008a5219c2fba5ce0cf` has exactly the expected two parents and the same tree as final PR head `a6607ceabd35f874dc9e5f63fe8f57f71a92bf80`.
 
-## Current verification classification
+## Historical verification classification
 
 ```text
 main deletion protection                  PASS / preserved

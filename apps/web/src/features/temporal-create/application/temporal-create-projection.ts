@@ -98,6 +98,25 @@ function projectPlacement(
     });
   }
 
+  if (placement.kind === 'coarse-local-period') {
+    return Object.freeze({
+      id,
+      title,
+      kind: metadata.kind,
+      contextId: metadata.contextId,
+      appearanceTone,
+      dateKey: placement.localDate.toString(),
+      endDateExclusiveKey: null,
+      startMinute: null,
+      endMinute: null,
+      allDay: false,
+      flexible,
+      recurring,
+      agendaParts,
+      preview,
+    });
+  }
+
   const start =
     placement.kind === 'absolute'
       ? placement.start.toZonedDateTimeISO(metadata.timeZoneId)
@@ -149,10 +168,13 @@ export function temporalCreateTimelinePreviewFromFields(
     return null;
   }
 
+  const recurring = fields.eventRecurrence.patternKind !== 'none';
   return projectPlacement(
     'temporal-create-preview',
     fields.title.trim(),
-    buildTemporalCreatePlacement(fields),
+    // Recurrence authors an expected source, not an accepted per-Occurrence
+    // Schedule. Drawing the legacy one-shot duration here would fabricate truth.
+    recurring ? null : buildTemporalCreatePlacement(fields),
     Object.freeze({
       kind: fields.kind,
       contextId: fields.contextId,

@@ -11,6 +11,8 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { TimeControl } from '../../../temporal-create/ui/temporal-create-core-u2';
+import { clockMinutes } from '../../../temporal/time-segment';
 import { TIMELINE_POLICY } from './model/timeline-policy';
 import type { TimelineSemanticTone } from './model/timeline-types';
 import { timelinePlanningCopy } from './timeline-planning-copy';
@@ -124,19 +126,6 @@ function formatMinute(minute: number): string {
   return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(
     minute % 60,
   ).padStart(2, '0')}`;
-}
-
-function parseTimeInput(value: string): number | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(value);
-  if (!match) {
-    return null;
-  }
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-    return null;
-  }
-  return hour * 60 + minute;
 }
 
 function constraintLabel(
@@ -505,8 +494,8 @@ export function TimelinePlanningTray({
   };
 
   const submitQuickPlacement = async (item: TimelinePlanningTrayItem) => {
-    const minute = parseTimeInput(quickTime);
-    if (minute === null || !quickDate) {
+    const minute = clockMinutes(quickTime);
+    if (minute === null || minute % 15 !== 0 || !quickDate) {
       setErrorItemId(item.id);
       return;
     }
@@ -729,15 +718,16 @@ export function TimelinePlanningTray({
                         onChange={(event) => setQuickDate(event.target.value)}
                       />
                     </label>
-                    <label>
+                    <div className="timeline-planning-quick-place__clock">
                       <span>{copy.time}</span>
-                      <input
-                        type="time"
-                        step={900}
+                      <TimeControl
+                        label={copy.time}
+                        dataPath="quickTime"
                         value={quickTime}
-                        onChange={(event) => setQuickTime(event.target.value)}
+                        onChange={setQuickTime}
+                        invalid={(clockMinutes(quickTime) ?? -1) % 15 !== 0}
                       />
-                    </label>
+                    </div>
                     <div className="timeline-planning-quick-place__actions">
                       <button
                         type="button"

@@ -1,0 +1,336 @@
+.temporal-create-life-area-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.temporal-create-life-area-field__color-cell,
+.temporal-create-life-area-field__area-cell {
+  position: relative;
+  min-width: 0;
+}
+
+.temporal-create-life-area-field__color-trigger,
+.temporal-create-life-area-field__area-cell > input[type='text'],
+.temporal-create-life-area-field__area-cell > select {
+  box-sizing: border-box;
+  height: var(--dante-temporal-control-height);
+  border: 1px solid var(--dante-temporal-editor-border);
+  border-radius: 11px;
+  color: inherit;
+  background: var(--dante-temporal-editor-field-surface);
+  font: inherit;
+}
+
+.temporal-create-life-area-field__color-trigger {
+  display: grid;
+  width: 54px;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* The assigned-area indicator is informational. Its color is owned by
+   the Life Area, not a writable item-color override. */
+.temporal-create-life-area-field__color-trigger[role='img'] {
+  cursor: default;
+}
+
+.temporal-create-life-area-field__color-trigger > span {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgb(255 255 255 / 28%);
+  border-radius: 50%;
+  box-shadow: 0 2px 9px rgb(0 0 0 / 24%);
+}
+
+.temporal-create-life-area-field__color-trigger:hover,
+.temporal-create-life-area-field__color-trigger[aria-expanded='true'],
+.temporal-create-life-area-field__color-trigger:focus-visible,
+.temporal-create-life-area-field__area-cell > input[type='text']:focus,
+.temporal-create-life-area-field__area-cell > select:focus {
+  border-color: color-mix(in srgb, #ea5c12 62%, transparent);
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #ea5c12 18%, transparent);
+}
+
+.temporal-create-life-area-field__area-cell > input[type='text'],
+.temporal-create-life-area-field__area-cell > select {
+  width: 100%;
+  min-width: 0;
+  padding: 0 38px 0 12px;
+}
+
+.temporal-create-life-area-field__area-cell > button {
+  position: absolute;
+  z-index: 2;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.temporal-create-life-area-field__area-cell > button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  opacity: 0.9;
+}
+
+.temporal-create-life-area-field__color-popover,
+.temporal-create-life-area-field__options {
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 13px;
+  background: var(--dante-temporal-menu-surface);
+  box-shadow: 0 16px 42px rgb(0 0 0 / 30%);
+}
+
+.temporal-create-life-area-field__color-popover.is-floating {
+  position: fixed;
+  z-index: 10020;
+  box-sizing: border-box;
+  display: grid;
+  gap: 9px;
+  width: 270px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 11px;
+  color: var(--dante-semantic-color-home-text-primary, #edf2f8);
+}
+
+.temporal-create-life-area-field__palette {
+  display: grid;
+  grid-template-columns: repeat(6, 30px);
+  justify-content: start;
+  gap: 7px;
+  align-items: center;
+}
+
+.temporal-create-life-area-field__color-swatch,
+.temporal-create-life-area-field__custom-trigger {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.temporal-create-life-area-field__color-swatch > span,
+.temporal-create-life-area-field__custom-trigger > span {
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 50%;
+  box-shadow: 0 2px 7px rgb(0 0 0 / 22%);
+}
+
+.temporal-create-life-area-field__custom-trigger > span {
+  background: conic-gradient(
+    from 90deg,
+    #ff3b30,
+    #ffd60a,
+    #30d158,
+    #64d2ff,
+    #0a84ff,
+    #bf5af2,
+    #ff375f,
+    #ff3b30
+  );
+}
+
+.temporal-create-life-area-field__color-swatch:hover,
+.temporal-create-life-area-field__color-swatch:focus-visible,
+.temporal-create-life-area-field__color-swatch[aria-pressed='true'],
+.temporal-create-life-area-field__custom-trigger:hover,
+.temporal-create-life-area-field__custom-trigger:focus-visible,
+.temporal-create-life-area-field__custom-trigger[aria-expanded='true'] {
+  border-color: color-mix(in srgb, #ea5c12 52%, transparent);
+  outline: none;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.temporal-create-life-area-field__color-swatch[aria-pressed='true'] > span {
+  box-shadow:
+    0 2px 7px rgb(0 0 0 / 22%),
+    0 0 0 2px color-mix(in srgb, #ea5c12 42%, transparent);
+}
+
+.temporal-create-life-area-field__recent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.temporal-create-life-area-field__recent > small {
+  font-size: 0.66rem;
+  opacity: 0.56;
+}
+
+.temporal-create-life-area-field__recent > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.temporal-create-life-area-field__recent button {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.temporal-create-life-area-field__recent button:hover,
+.temporal-create-life-area-field__recent button:focus-visible {
+  outline: 1px solid color-mix(in srgb, #ea5c12 46%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.temporal-create-life-area-field__recent button > span {
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 50%;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 24%);
+}
+
+.temporal-create-life-area-field__custom-picker.is-embedded {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.temporal-create-life-area-field__custom-picker .react-colorful {
+  width: 100%;
+  height: 176px;
+}
+
+.temporal-create-life-area-field__custom-picker .react-colorful__saturation {
+  border-radius: 10px 10px 6px 6px;
+  border-bottom: 0;
+}
+
+.temporal-create-life-area-field__custom-picker .react-colorful__hue {
+  height: 16px;
+  margin-top: 8px;
+  border-radius: 999px;
+}
+
+.temporal-create-life-area-field__custom-picker .react-colorful__pointer {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 50%);
+}
+
+.temporal-create-life-area-field__custom-picker > label {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.temporal-create-life-area-field__custom-picker > label > span {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+}
+
+.temporal-create-life-area-field__custom-picker input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 8px;
+  color: inherit;
+  background: rgb(255 255 255 / 4%);
+  font: inherit;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+}
+
+.temporal-create-life-area-field__custom-picker input:focus {
+  border-color: color-mix(in srgb, #ea5c12 55%, transparent);
+  outline: none;
+  box-shadow: none;
+}
+
+.temporal-create-life-area-field__options {
+  position: absolute;
+  z-index: 82;
+  top: calc(100% + 7px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: 238px;
+  overflow: auto;
+  padding: 7px;
+}
+
+.temporal-create-life-area-field__options > button {
+  position: static;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  opacity: 1;
+  cursor: pointer;
+}
+
+.temporal-create-life-area-field__options > button:hover,
+.temporal-create-life-area-field__options > button[aria-selected='true'] {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.temporal-create-life-area-field__swatch,
+.temporal-create-life-area-field__options .is-empty {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.temporal-create-life-area-field__new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 0.76rem;
+  opacity: 0.72;
+}

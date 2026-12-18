@@ -2,7 +2,39 @@ import type { CommonResource } from '../it/common';
 import { access } from './access';
 import { home } from './home';
 import { shell } from './shell';
+import { temporalRuntime } from './temporal-runtime';
 import { worldFocus } from './world-focus';
+
+const homeWithB02D = {
+  ...home,
+  timeline: {
+    ...home.timeline,
+    create: {
+      ...home.timeline.create,
+      eventDetails: {
+        ...home.timeline.create.eventDetails,
+        agendaSave: 'Save',
+        agendaCancel: 'Cancel',
+      },
+    },
+    feedback: {
+      ...home.timeline.feedback,
+      activityRescheduled: 'Activity rescheduled for',
+      eventRescheduled: 'Event rescheduled for',
+      scheduleRevisionConflict:
+        'The Schedule changed elsewhere. No change was overwritten.',
+      scheduleRevisionUnavailable: 'This Schedule could not be updated safely.',
+      scheduleUndoUpdated: 'Previous Schedule change restored.',
+      scheduleUndoConflict:
+        'A later Schedule change prevents this undo. Nothing was overwritten.',
+      scheduleUndoUnavailable: 'This Schedule change could not be undone.',
+      eventAgendaConflict:
+        'The run of show changed elsewhere. The current version was reloaded without overwriting anything.',
+      eventAgendaUnavailable:
+        'The run of show could not be updated safely. The current version was reloaded.',
+    },
+  },
+} as const;
 
 export const common = {
   runtime: {
@@ -41,6 +73,7 @@ export const common = {
   },
   access,
   shell,
-  home,
+  home: homeWithB02D,
+  temporalRuntime,
   worldFocus,
 } as const satisfies CommonResource;

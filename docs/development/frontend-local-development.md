@@ -94,7 +94,7 @@ Architecture
 dependency-cruiser            18.2.0
 
 Unit testing
-Vitest                        4.1.11
+Vitest                        4.1.12
 
 Web E2E
 @playwright/test              1.62.1
@@ -102,18 +102,18 @@ Web E2E
 Web
 React                         19.2.8
 React DOM                     19.2.8
-Vite                          8.2.1
+Vite                          8.2.4
 @vitejs/plugin-react          6.1.0
 @tanstack/react-router        1.170.31
 @tanstack/router-plugin       1.168.34
 
 Mobile
 Expo specifier                57.0.9
-Expo clean-install resolution 57.0.15
-React Native                  0.86.2
+Expo lockfile resolution      57.0.34
+React Native                  0.86.3
 React                         19.2.3
 Expo Router specifier         57.0.9
-Expo Router resolution        57.0.15
+Expo Router resolution        57.0.32
 Gesture Handler               2.32.0
 Reanimated                    4.5.1
 Safe Area Context             5.7.0
