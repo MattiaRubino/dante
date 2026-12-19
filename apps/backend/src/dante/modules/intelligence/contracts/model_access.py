@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from itertools import pairwise
 from uuid import UUID
 
 from dante.modules.intelligence.contracts.route_config import RouteConfigIdentity
@@ -145,6 +146,21 @@ class StructuredOutputContract:
 
 
 @dataclass(frozen=True, slots=True)
+class ConversationExchange:
+    """A complete, published pair. Roles and order are assigned by the server."""
+
+    position: int
+    user: str = field(repr=False)
+    assistant: str = field(repr=False)
+
+    def __post_init__(self) -> None:
+        if self.position < 1:
+            raise ValueError("invalid exchange position")
+        _require_text(self.user, name="user")
+        _require_text(self.assistant, name="assistant")
+
+
+@dataclass(frozen=True, slots=True)
 class ModelInvocationRequest:
     """Provider-neutral logical cognition request supplied to ModelAccess."""
 
@@ -163,8 +179,10 @@ class ModelInvocationRequest:
     required_capabilities: tuple[str, ...] = ()
     required_feature_modes: tuple[str, ...] = ()
     max_provider_attempts: int = 1
+    history: tuple[ConversationExchange, ...] = ()
 
     def __post_init__(self) -> None:
+        _check_history(self.history)
         _require_uuid7(self.model_invocation_id, name="model_invocation_id")
         _require_uuid7(self.work_id, name="work_id")
         if self.work_revision <= 0:
@@ -208,8 +226,10 @@ class ProviderInvocationRequest:
     provider_endpoint: str | None = None
     provider_api_revision: str | None = None
     provider_service_tier: str | None = None
+    history: tuple[ConversationExchange, ...] = ()
 
     def __post_init__(self) -> None:
+        _check_history(self.history)
         for name, uuid_value in (
             ("provider_attempt_id", self.provider_attempt_id),
             ("model_invocation_id", self.model_invocation_id),
@@ -241,6 +261,11 @@ class ProviderInvocationRequest:
             raise ValueError("max_output_tokens must be positive")
         _require_texts(self.feature_modes, name="feature_modes")
         _require_texts(self.security_basis_refs, name="security_basis_refs")
+
+
+def _check_history(history: tuple[ConversationExchange, ...]) -> None:
+    if any(left.position >= right.position for left, right in pairwise(history)):
+        raise ValueError("dialogue positions must be strictly increasing")
 
 
 @dataclass(frozen=True, slots=True)

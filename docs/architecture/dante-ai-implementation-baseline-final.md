@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** **Fase 1.1 conclusa sul piano documentale.** L'architettura del turno e i contratti tra componenti sono definiti. La fase successiva prevista è la **1.1.1**, dedicata alle fondamenta eseguibili prima del laboratorio modelli. Questa revisione è esclusivamente documentale.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La 1.2 riguarda la verifica dei modelli, la 1.3 il collegamento alla Home.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -85,6 +85,21 @@ Realizzare un percorso interno minimo ma completo per il dialogo di sola lettura
 | 4 | Distinguere accettazione, consumo, verifica, pubblicazione ed effetto. Raccogliere tempi e ricevute minimizzate. | Risposta completa ammessa o trattenuta con motivo, `NO_EFFECT` sul dominio. Provare arresto, revoca, esito incerto, ricezione tardiva, doppio invio e riconciliazione ripetuta. |
 
 Usare scenari sintetici riutilizzabili in 1.2, con esiti attesi stabiliti prima dell'esecuzione. Eseguire i controlli del backend e registrare versione, esiti e limiti. Le simulazioni provano la logica interna. La compatibilità dal vivo, il recupero su storage reale e l'esperienza browser richiedono prove separate. Prima della prima chiamata onerosa della 1.2 dimostrare la protezione del budget anche dopo un riavvio. La 1.1.1 lascia fuori Home, API pubbliche, cronologia utente persistente, dati privati, Timeline, memoria personale, Mondi e assistente proattivo. La separazione fra 1.1.1 e 1.2 non deve bloccare il laboratorio con astrazioni per casi futuri: effettuare la prova di conformità di ogni nuovo adattatore nel laboratorio, dopo il percorso simulato comune. Il limite prima dello spend è l'ammissione verificata, con riserva e recupero durevoli per i tentativi onerosi; un registro isolato di laboratorio non diventa il database canonico della chat. Non estendere il perimetro per rendere esaustivi tutti i contratti futuri.
+
+#### Riscontro eseguibile
+
+Sul candidato locale basato su `1e73aef64`, [create_simulated_dialogue](../../apps/backend/src/dante/bootstrap/intelligence.py) carica la [configurazione di laboratorio](../../apps/backend/config/intelligence/lab/dialogue-synthetic-v1.json) separata dalle revisioni di sviluppo. Richiede un trasporto simulato, una decisione di accesso del server e un verificatore deterministico per scenario. Il modello non decide se pubblicare la propria risposta.
+
+| Prova | Implementazione e criterio osservabile |
+|---|---|
+| 1 · Conversazione | [Dialogue.run e project](../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) controllano account, conversazione, lavoro, revisione, posizione e destinatario. La chiave del turno condivide l'esito tra invii identici. La finestra contiene coppie complete pubblicate e ammesse. Se manca un antecedente obbligatorio il turno si ferma prima dell'invio. |
+| 2 · Ammissione | Il percorso nativo conta gli scambi visibili senza modello. Il dialogo richiede la configurazione ammessa, un limite per turno e uno per sessione. Prima della trasmissione il runtime rivalida identità, proiezione e scadenza. [SimulationBudget](../../apps/backend/src/dante/modules/intelligence/application/attempts.py) riserva il massimo in decimali e vincola l'invio a un solo tentativo per invocazione. |
+| 3 · Trasporto | [ChatAdapter](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/chat.py) trasmette solo modello, ruoli con testo e limite di output. La convenzione sintetica v1 conta i byte UTF-8 più quattro unità per ruolo in ingresso. Il laboratorio dovrà usare il conteggio specifico della configurazione reale. I vecchi adattatori a testo singolo rifiutano la cronologia. |
+| 4 · Esito | La ricevuta distingue riserva, accettazione, quantità, importo e conflitto. L'uso ignoto rimane impegnato anche dopo interruzione. La riconciliazione tardiva non pubblica testo. Solo il testo completo verificato con accesso ancora valido entra nella cronologia. Tempi monotoni per ammissione, contesto, autorizzazione di spesa, modello unario e verifica finale. Effetto di dominio sempre `NO_EFFECT`. |
+
+**Prove riproducibili.** In WSL, da `apps/backend`, eseguire `uv run --locked pytest -q --no-cov tests/unit/modules/intelligence`. I [casi sintetici](../../apps/backend/tests/unit/modules/intelligence/test_dialogue_turn.py) comprendono il riferimento alla seconda opzione, saturazione, collisioni, revoca prima e dopo l'invio, interruzione prima del consolidamento e ricevute discordanti. I [test del runtime](../../apps/backend/tests/unit/modules/intelligence/test_model_access_runtime.py) controllano anche la corrispondenza degli identificativi. La regressione sulla cancellazione ha riprodotto il cambio di UUID prima della correzione.
+
+**Confine delle prove.** La sessione seriale vive in un unico ciclo di eventi. Le interruzioni simulate conservano lo stato del processo. La ripresa dopo riavvio e la riconciliazione con fatture reali restano da dimostrare prima della spesa. Le risposte attese sono fissate nei casi sintetici. La qualità semantica, il tempo al primo frammento in streaming e la compatibilità con modelli reali richiedono misure successive.
 
 ### Fase 1.2 — Cosa misuriamo
 
@@ -201,9 +216,9 @@ Riscontro sulla copia di lavoro al consolidamento. La [chiusura della fondazione
 |---|---|---|
 | Home e Mondi | [Pannello AI](../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx) dimostrativo e [World Focus](../frontend/home/world-focus-current-checkpoint.md) con dati di prova | Collegare il pannello al backend e definire le operazioni sulle conversazioni. |
 | Accesso ai modelli | [Runtime](../../apps/backend/src/dante/modules/intelligence/application/model_access.py) con un tentativo per invocazione, validazione strutturata, scadenze e cancellazione. [Composizione di sviluppo](../../apps/backend/src/dante/bootstrap/intelligence.py) vincolata a Gemini. [Trasporto OpenAI](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/openai_sdk.py) con retry SDK disattivati, store e stream disabilitati. | Verificare singolarmente modello, configurazione, dialogo libero, strumenti, dati ammessi e streaming. La [qualifica storica](../workstreams/ai-foundation-closure-2026-09-05.md) riguarda lo sviluppo. |
-| Correlazione dei tentativi | Nel [runtime](../../apps/backend/src/dante/modules/intelligence/application/model_access.py), `_synthetic_attempt` genera un UUID anche nei percorsi di timeout e cancellazione che seguono la creazione della richiesta al provider. | 1.1.1 · conservare anche dopo l’invio il `provider_attempt_id` assegnato prima della trasmissione e verificare la [riconciliazione tardiva](#identità-del-tentativo). |
-| Dialogo | La [porta applicativa](../../apps/backend/src/dante/modules/intelligence/ports/model_access.py) espone `invoke` con segnale di cancellazione. Il [contratto attuale](../../apps/backend/src/dante/modules/intelligence/contracts/model_access.py) passa `input_text` e `instructions`. | 1.1.1 · rappresentare provenienza e sequenza. Verificare che gli adattatori traducano o rifiutino le parti in modo esplicito. Streaming e cancellazione diretta presso il provider restano da qualificare. |
-| Interpretazione | [Work](../../apps/backend/src/dante/modules/intelligence/contracts/work.py) ammette sola lettura, continuazione e sostituzione. [Context](../../apps/backend/src/dante/modules/intelligence/contracts/context.py) e [References](../../apps/backend/src/dante/modules/intelligence/contracts/references.py) distinguono provenienza, fuso e riferimenti ambigui. | Implementare il collegamento tra interpretazione, dati autorizzati, verifica e risposta. La presenza dei contratti non prova il percorso completo. |
+| Correlazione dei tentativi | Il [runtime](../../apps/backend/src/dante/modules/intelligence/application/model_access.py) conserva l'ID del tentativo nei timeout e nelle cancellazioni. Una risposta con identificativi diversi lascia l'esito incerto. | Verificare [ricevute e recupero](#ricevute-e-recupero) su registro durevole prima di consumare credito. |
+| Dialogo | La [porta applicativa](../../apps/backend/src/dante/modules/intelligence/ports/model_access.py) include il controllo immediatamente precedente all'invio. Il [contratto](../../apps/backend/src/dante/modules/intelligence/contracts/model_access.py) separa testo, istruzioni e cronologia ordinata. | Qualificare ciascun adattatore reale. Streaming e cancellazione diretta presso il provider restano da verificare. |
+| Interpretazione | [Work](../../apps/backend/src/dante/modules/intelligence/contracts/work.py) ammette sola lettura, continuazione e sostituzione. [Context](../../apps/backend/src/dante/modules/intelligence/contracts/context.py) e [References](../../apps/backend/src/dante/modules/intelligence/contracts/references.py) distinguono provenienza, fuso e riferimenti ambigui. | Il percorso sintetico riceve operazione e dipendenze esplicite. Valutare in 1.2 l'interpretazione semantica e in fase 2 le fonti di dominio. |
 | Timeline | [Finestra temporale](../../apps/backend/src/dante/modules/temporal/api.py) con limite finale escluso e fuso di visualizzazione. [CP-SAT](../../apps/backend/src/dante/modules/temporal/plan_candidate_solver.py) seleziona posizioni per un passo, senza valutare la capacità. | Fase 2, prima lettura I6. Per I8 vedere [confronto e limiti](#pianificazione-intelligente-ai-20). Per effetti I9 serve un comando reale con esito verificabile. |
 | Persistenza | PostgreSQL è la fonte canonica. La [baseline §§27, 32–33](#contratti-tecnici) richiede motivazioni distinte per continuità, memoria, esecuzione durevole e contabilità. | AI-01 motiva la cronologia. AI-24 motiva separatamente la riconciliazione minima dei tentativi onerosi. Definire schema e conservazione prima di migrare. Verificare il contratto [OpenAPI](../../packages/api-client/openapi/dante-v1.openapi.json) prima di progettare gli endpoint. |
 
@@ -306,7 +321,7 @@ Il [manifest](../../apps/backend/pyproject.toml) vincola OpenAI a 3.7.x e il [lo
 
 ### Contratto conversazionale
 
-Il [contratto di invocazione attuale](../../apps/backend/src/dante/modules/intelligence/contracts/model_access.py) distingue testo e istruzioni. La 1.1.1 deve poter rappresentare anche più turni con provenienza verificabile. Il formato interno appartiene a DANTE. Gli adattatori trasformano questo contratto logico nel formato specifico di ciascun modello.
+Il [contratto di invocazione attuale](../../apps/backend/src/dante/modules/intelligence/contracts/model_access.py) distingue testo, istruzioni e scambi pubblicati ordinati per posizione. Il formato interno appartiene a DANTE. Gli adattatori trasformano questo contratto logico nel formato specifico di ciascun modello.
 
 | Parte | Origine e vincolo | Cosa può vedere il modello |
 |---|---|---|
@@ -2123,7 +2138,7 @@ HTTP Ask
 
 ### 18. ModelAccessPort and auxiliary inference
 
-Target application-owned port. The candidate currently exposes only `invoke` with a cancellation signal. The other operations below are conditional extensions.
+The base port exposes `invoke` with cancellation. The admitted path adds a synchronous dispatch check bound to an immutable route snapshot. Streaming and direct provider cancellation below remain conditional extensions.
 
 ```text
 ModelAccessPort.invoke(ModelInvocationRequest, CancellationSignal)

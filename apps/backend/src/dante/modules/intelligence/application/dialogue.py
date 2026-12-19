@@ -1,0 +1,410 @@
+"""Internal read-only conversation composition. One event loop, synthetic sources only."""
+
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
+from decimal import Decimal
+from time import monotonic_ns
+from typing import Literal
+from uuid import UUID, uuid7
+
+from dante.modules.intelligence.application.attempts import SimulationBudget
+from dante.modules.intelligence.contracts.context import (
+    BasisManifest,
+    RealityScope,
+    RealityScopeKind,
+)
+from dante.modules.intelligence.contracts.effects import EffectDisposition
+from dante.modules.intelligence.contracts.model_access import (
+    ConversationExchange,
+    ModelInvocationOutcome,
+    ModelInvocationRequest,
+    ModelTarget,
+    ProviderInvocationRequest,
+)
+from dante.modules.intelligence.contracts.publication import PublicationResultStatus
+from dante.modules.intelligence.contracts.verification import VerificationResult, VerificationStatus
+from dante.modules.intelligence.contracts.work import WorkContract
+from dante.modules.intelligence.ports.model_access import (
+    AdmittedModelAccessPort,
+    CancellationSignal,
+)
+
+_INSTRUCTIONS = (
+    "Use only this dialogue. Do not claim access to external data or completion of actions."
+)
+_MODES = (
+    "streaming:off",
+    "background:off",
+    "provider_native_tools:off",
+    "provider_storage:off",
+    "provider_continuation:off",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Scope:
+    account: UUID
+    conversation: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class Turn:
+    scope: Scope
+    key: UUID
+    position: int
+    work: WorkContract
+    text: str = field(repr=False)
+    local_only: bool = False
+    required_position: int | None = None
+    operation: Literal["dialogue", "history_count"] = "dialogue"
+
+    def __post_init__(self) -> None:
+        if self.position < 1 or not self.text.strip():
+            raise ValueError("invalid turn")
+        if self.required_position is not None and not 0 < self.required_position < self.position:
+            raise ValueError("invalid dependency")
+        if self.operation not in ("dialogue", "history_count"):
+            raise ValueError("unsupported operation")
+
+
+@dataclass(frozen=True, slots=True)
+class Access:
+    """Immutable snapshot from the server. Change epoch on any material revocation."""
+
+    scope: Scope
+    work_id: UUID
+    epoch: int
+    expires: datetime
+    revision: int
+    allowed_positions: frozenset[int]
+    allowed_routes: frozenset[str]
+    active: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    context_tokens: int
+    output_tokens: int
+    input_bytes: int
+    turn_usd: Decimal
+
+    def __post_init__(self) -> None:
+        if (
+            min(self.context_tokens, self.output_tokens, self.input_bytes) < 1
+            or not self.turn_usd.is_finite()
+            or self.turn_usd < 0
+        ):
+            raise ValueError("invalid limits")
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    reason: str
+    text: str | None = field(default=None, repr=False)
+    invocation: UUID | None = None
+    attempt: UUID | None = None
+    basis: BasisManifest | None = None
+    verification: VerificationResult | None = None
+    timings_ns: tuple[tuple[str, int], ...] = ()
+    effect: EffectDisposition = field(default=EffectDisposition.NO_EFFECT, init=False)
+
+    @property
+    def publication(self) -> PublicationResultStatus:
+        return (
+            PublicationResultStatus.PUBLISHED
+            if self.text is not None
+            else PublicationResultStatus.WITHHELD
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Window:
+    pairs: tuple[ConversationExchange, ...]
+    tokens: int
+    trimmed: bool
+
+
+def project(turn: Turn, pairs: tuple[ConversationExchange, ...], limits: Limits) -> Window | None:
+    """Synthetic tokenizer v1: one token per UTF-8 byte plus four per role."""
+    size = len(_INSTRUCTIONS.encode()) + len(turn.text.encode())
+    tokens = size + 8
+    if size > limits.input_bytes or tokens + limits.output_tokens > limits.context_tokens:
+        return None
+    selected = []
+    for pair in reversed(pairs):
+        extra = len(pair.user.encode()) + len(pair.assistant.encode())
+        if (
+            size + extra > limits.input_bytes
+            or tokens + extra + 8 + limits.output_tokens > limits.context_tokens
+        ):
+            break
+        size += extra
+        tokens += extra + 8
+        selected.append(pair)
+    if turn.required_position is not None and not any(
+        p.position == turn.required_position for p in selected
+    ):
+        return None
+    return Window(tuple(reversed(selected)), tokens, len(selected) < len(pairs))
+
+
+@dataclass(slots=True)
+class _Record:
+    turn: Turn
+    access: Access
+    result: asyncio.Future[Answer]
+
+
+class Dialogue:
+    """One bounded simulation session. No live bindings or persistent user data."""
+
+    def __init__(
+        self,
+        runtime: AdmittedModelAccessPort,
+        budget: SimulationBudget,
+        limits: Limits,
+        access: Callable[[Turn], Access | None],
+        verify: Callable[[Turn, str], bool],
+    ) -> None:
+        self.runtime = runtime
+        self.budget = budget
+        self.limits = limits
+        self.access = access
+        self.verify = verify
+        self._records: dict[tuple[Scope, UUID], _Record] = {}
+        self._history: dict[Scope, tuple[ConversationExchange, ...]] = {}
+        self._busy = False
+
+    def _allowed(self, turn: Turn, access: Access | None) -> bool:
+        return (
+            access is not None
+            and access.scope == turn.scope
+            and access.work_id == turn.work.work_id
+            and access.active
+            and access.expires > datetime.now(UTC)
+            and access.revision == turn.work.revision
+            and turn.work.principal_binding == str(turn.scope.account)
+            and turn.work.recipient == str(turn.scope.account)
+            and turn.work.surface == "synthetic-chat"
+            and turn.work.requested_capabilities == (turn.operation,)
+        )
+
+    async def run(self, turn: Turn, cancellation: CancellationSignal | None = None) -> Answer:
+        start = monotonic_ns()
+        access = self.access(turn)
+        if access is None or not self._allowed(turn, access):
+            return Answer("access_denied", timings_ns=(("admission", monotonic_ns() - start),))
+        key = (turn.scope, turn.key)
+        record = self._records.get(key)
+        if record:
+            if record.turn != turn:
+                return Answer(
+                    "idempotency_conflict", timings_ns=(("admission", monotonic_ns() - start),)
+                )
+            answer = await asyncio.shield(record.result)
+            current = self.access(turn)
+            if current != record.access or not self._allowed(turn, current):
+                return Answer("access_changed")
+            return answer
+
+        history = self._history.get(turn.scope, ())
+        if turn.position != len(history) + 1:
+            return Answer("position_conflict", timings_ns=(("admission", monotonic_ns() - start),))
+        if self._busy:
+            return Answer("saturated", timings_ns=(("admission", monotonic_ns() - start),))
+        self._busy = True
+        record = _Record(turn, access, asyncio.get_running_loop().create_future())
+        self._records[key] = record
+        try:
+            visible = tuple(p for p in history if p.position in access.allowed_positions)
+            result = await self._execute(record, visible, cancellation, start)
+            # No suspension between final checks, append and completion of the shared result.
+            if result.text is not None:
+                self._history[turn.scope] = (
+                    *history,
+                    ConversationExchange(turn.position, turn.text, result.text),
+                )
+            record.result.set_result(result)
+            return result
+        finally:
+            if not record.result.done():
+                record.result.set_result(Answer("interrupted"))
+            self._busy = False
+
+    async def _execute(
+        self,
+        record: _Record,
+        history: tuple[ConversationExchange, ...],
+        cancellation: CancellationSignal | None,
+        start: int,
+    ) -> Answer:
+        turn = record.turn
+        work = turn.work
+        intervals: list[tuple[str, int]] = []
+        last = start
+
+        def mark(stage: str) -> None:
+            nonlocal last
+            now = monotonic_ns()
+            intervals.append((stage, now - last))
+            last = now
+
+        def blocked() -> str | None:
+            if cancellation is not None and cancellation.cancelled:
+                return "cancelled"
+            if datetime.now(UTC) >= work.execution_deadline:
+                return "expired"
+            current = self.access(turn)
+            if current != record.access or not self._allowed(turn, current):
+                return "access_changed"
+            return None
+
+        mark("admission")
+        reason = blocked()
+        if reason:
+            return Answer(reason, timings_ns=tuple(intervals))
+        if turn.operation == "history_count":
+            return Answer("native", str(len(history)), timings_ns=tuple(intervals))
+
+        snapshot = self.runtime.route_config
+        if snapshot.identity.content_sha256 not in record.access.allowed_routes:
+            return Answer("route_denied", timings_ns=tuple(intervals))
+        route = next(
+            (
+                r
+                for r in snapshot.document.target_routes
+                if r.target_ref == ModelTarget.GENERAL_REASONING.value
+            ),
+            None,
+        )
+        binding = next(
+            (
+                b
+                for b in snapshot.document.provider_binding_definitions
+                if route and b.ref == route.champion_binding_ref
+            ),
+            None,
+        )
+        if (
+            binding is None
+            or binding.provider != "synthetic"
+            or "synthetic-only" not in binding.security_profiles
+            or (turn.local_only and binding.data_zone != "local")
+        ):
+            return Answer("no_eligible_route", timings_ns=tuple(intervals))
+        harness = next(
+            h
+            for h in snapshot.document.harness_definitions
+            if route and h.ref == route.harness_profile_ref
+        )
+        limits = replace(
+            self.limits, output_tokens=min(self.limits.output_tokens, harness.max_output_tokens)
+        )
+        window = project(turn, history, limits)
+        mark("context")
+        if window is None:
+            return Answer("missing_context", timings_ns=tuple(intervals))
+        basis = BasisManifest(
+            uuid7(),
+            work.work_id,
+            work.revision,
+            (),
+            (
+                "prompt:v1",
+                "selection:suffix-v1",
+                "tokenizer:synthetic-v1",
+                f"epoch:{record.access.epoch}",
+                f"position:{turn.position}",
+                f"route:{snapshot.identity.content_sha256}",
+                *(f"pair:{p.position}" for p in window.pairs),
+            ),
+            RealityScope(RealityScopeKind.SCENARIO, scenario_ref="synthetic-dialogue"),
+            datetime.now(UTC),
+            "one-authorized-window",
+            "same-epoch-and-revision",
+            ("window_trimmed",) if window.trimmed else (),
+        )
+        invocation = ModelInvocationRequest(
+            uuid7(),
+            work.work_id,
+            work.revision,
+            ModelTarget.GENERAL_REASONING,
+            work.purpose,
+            turn.text,
+            work.execution_deadline,
+            limits.output_tokens,
+            instructions=_INSTRUCTIONS,
+            history=window.pairs,
+            required_route_config_identity=snapshot.identity,
+            required_capabilities=("text", "dialogue"),
+            required_feature_modes=_MODES,
+            security_basis_refs=(f"basis:{basis.basis_id}",),
+        )
+        answer = Answer("withheld", invocation=invocation.model_invocation_id, basis=basis)
+        attempt: UUID | None = None
+
+        def admit(request: ProviderInvocationRequest) -> str | None:
+            nonlocal attempt
+            error = blocked()
+            if error is None and (
+                request.route_config_identity != snapshot.identity
+                or request.provider_binding_ref != binding.ref
+                or request.provider_model != binding.model
+                or request.model_invocation_id != invocation.model_invocation_id
+                or request.work_id != work.work_id
+                or request.work_revision != work.revision
+                or request.history != window.pairs
+                or request.rendered_input != turn.text
+                or request.rendered_instructions != _INSTRUCTIONS
+                or request.max_output_tokens > limits.output_tokens
+            ):
+                error = "projection_mismatch"
+            if error is None:
+                error = self.budget.admit(request, window.tokens, limits.turn_usd)
+            mark("dispatch_admission")
+            if error is None:
+                attempt = request.provider_attempt_id
+            return error
+
+        result = await self.runtime.invoke(invocation, cancellation, admit=admit)
+        mark("model" if attempt else "preflight")
+        answer = replace(answer, attempt=attempt, timings_ns=tuple(intervals))
+        if attempt is None:
+            return replace(answer, reason=result.error_code or "not_dispatched")
+        if len(result.attempts) != 1 or result.attempts[0].provider_attempt_id != attempt:
+            return replace(answer, reason="unmatched_attempt")
+        receipt = self.budget.reconcile(attempt, result.attempts[0].acceptance, result.usage)
+        if receipt.conflict:
+            return replace(answer, reason="usage_conflict")
+        if result.outcome is not ModelInvocationOutcome.COMPLETED or not result.output_text:
+            return replace(answer, reason=result.outcome.value)
+        reason = blocked()
+        if reason:
+            return replace(answer, reason=reason)
+        text = result.output_text
+        valid = (
+            len(text.encode()) <= invocation.max_output_tokens
+            and result.structured_output_json is None
+            and self.verify(turn, text)
+        )
+        verification = VerificationResult(
+            uuid7(),
+            work.work_id,
+            work.revision,
+            f"answer:{invocation.model_invocation_id}",
+            basis.basis_id,
+            VerificationStatus.VERIFIED if valid else VerificationStatus.REJECTED,
+            datetime.now(UTC),
+            evidence_refs=("synthetic-oracle:v1",),
+        )
+        reason = blocked() or (None if valid else "verification_failed")
+        mark("verification_publication")
+        return replace(
+            answer,
+            reason=reason or "published",
+            text=None if reason else text,
+            verification=verification,
+            timings_ns=tuple(intervals),
+        )

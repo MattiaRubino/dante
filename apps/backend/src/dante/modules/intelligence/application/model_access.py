@@ -7,10 +7,10 @@ provider attempt. Retry/fallback remain deliberately off until independently qua
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 from dante.modules.intelligence.application.structured_output import (
     StructuredOutputValidationError,
@@ -117,6 +117,7 @@ def _usage_metrics(usage: ProviderUsageEvidence) -> tuple[RuntimeEvidenceMetric,
 def _synthetic_attempt(
     request: ModelInvocationRequest,
     *,
+    attempt_id: UUID | None = None,
     started_at: datetime,
     outcome: ProviderAttemptOutcome,
     acceptance: ProviderAcceptanceCertainty,
@@ -124,7 +125,7 @@ def _synthetic_attempt(
     error_code: str,
 ) -> ProviderAttemptResult:
     return ProviderAttemptResult(
-        provider_attempt_id=uuid7(),
+        provider_attempt_id=attempt_id or uuid7(),
         model_invocation_id=request.model_invocation_id,
         outcome=outcome,
         acceptance=acceptance,
@@ -226,12 +227,14 @@ class ModelAccessRuntime:
         provider_request: ProviderInvocationRequest,
         adapter: ProviderAdapter,
         cancellation: CancellationSignal | None,
+        admit: Callable[[ProviderInvocationRequest], str | None] | None,
     ) -> ProviderAttemptResult:
         dispatched_at = _utc_now()
         remaining_seconds = (provider_request.deadline - dispatched_at).total_seconds()
         if remaining_seconds <= 0:
             return _synthetic_attempt(
                 request,
+                attempt_id=provider_request.provider_attempt_id,
                 started_at=dispatched_at,
                 outcome=ProviderAttemptOutcome.PRE_ACCEPTANCE_FAILURE,
                 acceptance=ProviderAcceptanceCertainty.NOT_ACCEPTED,
@@ -241,6 +244,7 @@ class ModelAccessRuntime:
         if cancellation is not None and cancellation.cancelled:
             return _synthetic_attempt(
                 request,
+                attempt_id=provider_request.provider_attempt_id,
                 started_at=dispatched_at,
                 outcome=ProviderAttemptOutcome.PRE_ACCEPTANCE_FAILURE,
                 acceptance=ProviderAcceptanceCertainty.NOT_ACCEPTED,
@@ -248,7 +252,45 @@ class ModelAccessRuntime:
                 error_code="cancelled_before_provider_dispatch",
             )
 
-        provider_task = asyncio.create_task(adapter.invoke(provider_request))
+        async def dispatch() -> ProviderAttemptResult:
+            # Last check inside the scheduled task, with no yield before the adapter.
+            reason: str | None
+            failure = ProviderErrorClass.PERMISSION
+            if cancellation is not None and cancellation.cancelled:
+                reason = "cancelled_before_provider_dispatch"
+                failure = ProviderErrorClass.CANCELLATION
+            elif _utc_now() >= provider_request.deadline:
+                reason = "deadline_before_provider_dispatch"
+                failure = ProviderErrorClass.DEADLINE
+            else:
+                reason = admit(provider_request) if admit is not None else None
+            if reason:
+                return _synthetic_attempt(
+                    request,
+                    attempt_id=provider_request.provider_attempt_id,
+                    started_at=dispatched_at,
+                    outcome=ProviderAttemptOutcome.PRE_ACCEPTANCE_FAILURE,
+                    acceptance=ProviderAcceptanceCertainty.NOT_ACCEPTED,
+                    error_class=failure,
+                    error_code=reason,
+                )
+            result = await adapter.invoke(provider_request)
+            if (
+                result.provider_attempt_id != provider_request.provider_attempt_id
+                or result.model_invocation_id != request.model_invocation_id
+            ):
+                return _synthetic_attempt(
+                    request,
+                    attempt_id=provider_request.provider_attempt_id,
+                    started_at=dispatched_at,
+                    outcome=ProviderAttemptOutcome.INDETERMINATE,
+                    acceptance=ProviderAcceptanceCertainty.POSSIBLE,
+                    error_class=ProviderErrorClass.INVALID_RESPONSE,
+                    error_code="attempt_mismatch",
+                )
+            return result
+
+        provider_task = asyncio.create_task(dispatch())
         cancellation_task: asyncio.Task[None] | None = None
         if cancellation is not None:
             cancellation_task = asyncio.create_task(cancellation.wait())
@@ -256,11 +298,17 @@ class ModelAccessRuntime:
         wait_set: set[asyncio.Task[object]] = {provider_task}
         if cancellation_task is not None:
             wait_set.add(cancellation_task)
-        done, pending = await asyncio.wait(
-            wait_set,
-            timeout=remaining_seconds,
-            return_when=asyncio.FIRST_COMPLETED,
-        )
+        try:
+            done, pending = await asyncio.wait(
+                wait_set,
+                timeout=remaining_seconds,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        except asyncio.CancelledError:
+            for task in wait_set:
+                task.cancel()
+            await asyncio.gather(*wait_set, return_exceptions=True)
+            raise
 
         if provider_task in done:
             if cancellation_task is not None:
@@ -281,6 +329,7 @@ class ModelAccessRuntime:
         if cancellation_task is not None and cancellation_task in done:
             return _synthetic_attempt(
                 request,
+                attempt_id=provider_request.provider_attempt_id,
                 started_at=dispatched_at,
                 outcome=ProviderAttemptOutcome.CANCELLED,
                 acceptance=ProviderAcceptanceCertainty.POSSIBLE,
@@ -290,6 +339,7 @@ class ModelAccessRuntime:
 
         return _synthetic_attempt(
             request,
+            attempt_id=provider_request.provider_attempt_id,
             started_at=dispatched_at,
             outcome=ProviderAttemptOutcome.INDETERMINATE,
             acceptance=ProviderAcceptanceCertainty.POSSIBLE,
@@ -301,6 +351,8 @@ class ModelAccessRuntime:
         self,
         request: ModelInvocationRequest,
         cancellation: CancellationSignal | None = None,
+        *,
+        admit: Callable[[ProviderInvocationRequest], str | None] | None = None,
     ) -> ModelInvocationResult:
         """Execute one champion attempt; fallback/retry remain intentionally disabled."""
         invocation_started_at = _utc_now()
@@ -371,6 +423,8 @@ class ModelAccessRuntime:
         harness = self._harness(route.harness_profile_ref)
 
         required_capabilities = set(request.required_capabilities)
+        if request.history:
+            required_capabilities.add("dialogue")
         if request.structured_output is not None:
             required_capabilities.add("structured_output")
         if not required_capabilities.issubset(binding.capabilities):
@@ -406,6 +460,18 @@ class ModelAccessRuntime:
                 harness=harness,
             )
 
+        if ("dialogue" in required_capabilities or "dialogue" in binding.capabilities) and (
+            admit is None or getattr(adapter, "supports_dialogue", False) is not True
+        ):
+            return self._pre_dispatch_result(
+                request,
+                started_at=invocation_started_at,
+                outcome=ModelInvocationOutcome.UNAVAILABLE,
+                error_class=ModelAccessErrorClass.CAPABILITY_UNAVAILABLE,
+                error_code="dialogue_not_admitted",
+                binding=binding,
+                harness=harness,
+            )
         now = _utc_now()
         effective_deadline = min(
             request.deadline,
@@ -422,6 +488,7 @@ class ModelAccessRuntime:
             harness_profile_ref=harness.ref,
             purpose=request.purpose,
             rendered_input=request.input_text,
+            history=request.history,
             rendered_instructions=request.instructions,
             deadline=effective_deadline,
             max_output_tokens=min(request.max_output_tokens, harness.max_output_tokens),
@@ -467,6 +534,7 @@ class ModelAccessRuntime:
         )
 
         attempt = await self._execute_attempt(
+            admit=admit,
             request=request,
             provider_request=provider_request,
             adapter=adapter,

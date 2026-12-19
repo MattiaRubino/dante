@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import override
 from uuid import uuid7
 
 import pytest
@@ -19,6 +21,7 @@ from dante.modules.intelligence.adapters.outbound.model.gemini_interactions impo
 )
 from dante.modules.intelligence.application.model_access import ModelAccessRuntime
 from dante.modules.intelligence.contracts.model_access import (
+    ConversationExchange,
     ModelAccessErrorClass,
     ModelInvocationOutcome,
     ModelInvocationRequest,
@@ -326,3 +329,28 @@ async def test_cancellation_after_dispatch_preserves_acceptance_uncertainty() ->
     assert result.attempts[0].outcome is ProviderAttemptOutcome.CANCELLED
     assert result.attempts[0].acceptance is ProviderAcceptanceCertainty.POSSIBLE
     assert result.error_code == "local_cancellation_after_dispatch_acceptance_unknown"
+    assert result.attempts[0].provider_attempt_id == adapter.requests[0].provider_attempt_id
+
+
+@pytest.mark.parametrize("positions", [(2, 1), (1, 1)])
+def test_reordered_or_duplicate_exchanges_are_invalid(positions: tuple[int, int]) -> None:
+    history = tuple(ConversationExchange(i, "question", "answer") for i in positions)
+    with pytest.raises(ValueError, match="strictly increasing"):
+        replace(_request(), history=history)
+
+
+@pytest.mark.asyncio
+async def test_mismatched_response_id_keeps_original_attempt_pending() -> None:
+    class WrongId(_CompletedAdapter):
+        @override
+        async def invoke(self, request: ProviderInvocationRequest) -> ProviderAttemptResult:
+            response = await super().invoke(request)
+            return replace(response, provider_attempt_id=uuid7())
+
+    adapter = WrongId()
+    runtime = ModelAccessRuntime(_snapshot(), {GEMINI_INTERACTIONS_BINDING_REF: adapter})
+    result = await runtime.invoke(_request())
+    assert result.error_code == "attempt_mismatch"
+    assert result.attempts[0].provider_attempt_id == adapter.requests[0].provider_attempt_id
+    assert result.attempts[0].acceptance is ProviderAcceptanceCertainty.POSSIBLE
+    assert result.structured_output_json is None

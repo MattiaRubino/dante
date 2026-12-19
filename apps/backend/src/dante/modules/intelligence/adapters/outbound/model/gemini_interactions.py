@@ -305,7 +305,8 @@ class GeminiInteractionsAdapter:
                 error_code="deadline_before_dispatch",
             )
         admitted = (
-            request.provider_binding_ref == GEMINI_INTERACTIONS_BINDING_REF
+            not request.history
+            and request.provider_binding_ref == GEMINI_INTERACTIONS_BINDING_REF
             and request.provider_model == GEMINI_INTERACTIONS_MODEL
             and request.harness_profile_ref == GEMINI_INTERACTIONS_HARNESS_REF
             and request.route_config_identity.revision == GEMINI_INTERACTIONS_ROUTE_REVISION

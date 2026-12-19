@@ -1,0 +1,96 @@
+{
+  "schema_version": 3,
+  "revision": "dialogue-synthetic-v1",
+  "model_targets": [
+    "general_reasoning"
+  ],
+  "harness_profiles": [
+    "dialogue-v1"
+  ],
+  "provider_bindings": [
+    "offline-chat"
+  ],
+  "route_policies": [
+    "champion:config-owned"
+  ],
+  "feature_modes": [
+    "provider_storage:off",
+    "streaming:off",
+    "provider_native_tools:off",
+    "provider_continuation:off",
+    "background:off"
+  ],
+  "qualification_requirements": [
+    "simulation-only"
+  ],
+  "control_profiles": [
+    "tool-choice:none"
+  ],
+  "retry_profiles": [
+    "off"
+  ],
+  "fallback_profiles": [
+    "off"
+  ],
+  "resource_profiles": [
+    "single-attempt"
+  ],
+  "security_profiles": [
+    "synthetic-only",
+    "private-data:ineligible"
+  ],
+  "rollout_profiles": [
+    "production:off"
+  ],
+  "target_routes": [
+    {
+      "target_ref": "general_reasoning",
+      "state": "active",
+      "champion_binding_ref": "offline-chat",
+      "harness_profile_ref": "dialogue-v1",
+      "challenger_binding_refs": [],
+      "fallback_binding_refs": []
+    }
+  ],
+  "harness_definitions": [
+    {
+      "ref": "dialogue-v1",
+      "reasoning_level": "low",
+      "max_output_tokens": 256,
+      "timeout_seconds": 10,
+      "feature_modes": [
+        "provider_storage:off",
+        "streaming:off",
+        "provider_native_tools:off",
+        "provider_continuation:off",
+        "background:off"
+      ]
+    }
+  ],
+  "provider_binding_definitions": [
+    {
+      "ref": "offline-chat",
+      "provider": "synthetic",
+      "serving_platform": "in-process",
+      "protocol_family": "chat",
+      "endpoint": "https://synthetic.invalid/chat",
+      "model": "synthetic-chat",
+      "region": "local",
+      "state": "development",
+      "capabilities": [
+        "text",
+        "dialogue"
+      ],
+      "security_profiles": [
+        "synthetic-only",
+        "private-data:ineligible"
+      ],
+      "api_revision": "1",
+      "service_tier": "simulation",
+      "model_version": "1",
+      "versioning_posture": "pinned",
+      "data_zone": "local",
+      "retention_mode": "none"
+    }
+  ]
+}

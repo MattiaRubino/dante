@@ -7,9 +7,15 @@ not attached to FastAPI lifecycle until a real product integration seam is activ
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from dante.modules.intelligence.adapters.outbound.model.chat import (
+    ChatAdapter,
+    ChatRequest,
+    ChatResponse,
+)
 from dante.modules.intelligence.adapters.outbound.model.gemini_http import (
     GeminiInteractionsHttpTransport,
 )
@@ -17,10 +23,30 @@ from dante.modules.intelligence.adapters.outbound.model.gemini_interactions impo
     GEMINI_INTERACTIONS_BINDING_REF,
     GeminiInteractionsAdapter,
 )
+from dante.modules.intelligence.application.attempts import SimulationBudget
+from dante.modules.intelligence.application.dialogue import Access, Dialogue, Limits, Turn
 from dante.modules.intelligence.application.model_access import ModelAccessRuntime
 from dante.modules.intelligence.contracts.route_config import ProviderBindingState
 from dante.modules.intelligence.ports.runtime_evidence import RuntimeEvidencePort
 from dante.modules.intelligence.route_config import load_route_config
+
+
+def create_simulated_dialogue(
+    *,
+    lab_root: Path,
+    transport: Callable[[ChatRequest], Awaitable[ChatResponse]],
+    budget: SimulationBudget,
+    limits: Limits,
+    access: Callable[[Turn], Access | None],
+    verify: Callable[[Turn, str], bool],
+    evidence: RuntimeEvidencePort | None = None,
+) -> Dialogue:
+    """Build the offline path independently of development credentials and active routes."""
+    snapshot = load_route_config(lab_root, "dialogue-synthetic-v1")
+    runtime = ModelAccessRuntime(
+        snapshot, {"offline-chat": ChatAdapter(transport)}, evidence=evidence
+    )
+    return Dialogue(runtime, budget, limits, access, verify)
 
 
 @dataclass(slots=True)

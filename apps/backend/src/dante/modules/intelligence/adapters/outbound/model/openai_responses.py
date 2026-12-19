@@ -292,8 +292,10 @@ class OpenAIResponsesAdapter:
             (request.route_config_identity.revision, OPENAI_TERRA_ROUTE_CONFIG_REVISION),
         )
         feature_modes = frozenset(request.feature_modes)
-        if any(observed != expected for observed, expected in expected_values) or (
-            feature_modes != _REQUIRED_FEATURE_MODES
+        if (
+            request.history
+            or any(observed != expected for observed, expected in expected_values)
+            or (feature_modes != _REQUIRED_FEATURE_MODES)
         ):
             return ProviderAttemptResult(
                 provider_attempt_id=request.provider_attempt_id,

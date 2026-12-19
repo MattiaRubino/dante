@@ -3,6 +3,7 @@
   "baseline_commit": "181c58049c95d4914987a9c22f1d2cd6bc3c2f17",
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
+    "AI-DIALOGUE": "docs/architecture/dante-ai-implementation-baseline-final.md",
     "T01": "docs/development/temporal-regression-testing.md",
     "T02": "docs/development/temporal-regression-testing.md",
     "T03": "docs/development/temporal-regression-testing.md",
@@ -2601,6 +2602,14 @@
       "invariant": "",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_turn.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise synthetic read-only turns through typed projection, ModelAccess, admission, transport, settlement and publication.",
+      "invariant": "No cross-scope context, unapproved dispatch, duplicate settlement, domain effect or publication of stale or unverified output.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_model_access_contracts.py",
