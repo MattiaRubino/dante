@@ -1,31 +1,1030 @@
-# DANTE Intelligence — Final Implementation Baseline
+# DANTE Intelligence — Architettura e roadmap AI
 
-- **Status:** CURRENT / ACCEPTED FOR IMPLEMENTATION ENTRY
-- **Branch:** `feature/ai-architecture`
-- **Accepted:** 2026-09-02
-- **Acceptance authority:** `dante-ai-post05-final-mega-acceptance.md`
-- **Post-AI05 hardening:** POST05-H01..H25
-- **Fresh destructive battery:** MKT-001..MKT-100 PASS
-- **Compound suite:** C01..C20 PASS
-- **Reverse authority pass:** PASS
-- **Product/simulation replay:** PASS
-- **Implementation:** NONE YET
-- **Provider/model/SDK:** OPEN / EVIDENCE-DRIVEN
-- **Database change:** NONE
-- **Alembic change:** NONE
-- **Current next action:** I0 — repository/application ownership + architecture-test skeleton
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** Fase 1.1 consolidata. Il prossimo lavoro è la **1.2**, confronto dei modelli. Questa revisione documentale lascia invariati codice, dati e configurazioni.
 
-This is the single current implementation-facing authority for DANTE Intelligence.
+Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
-Historical AI-05 candidates, AI-05B hardenings, post-AI05 baseline v1/v2/v3 files and kill-test documents remain evidence. They must not override this baseline.
+## Come usare questo documento
 
-The implementation workstream may begin at I0, but build-ready does not mean integration-ready or activation-ready.
+| Se devi… | Parti da qui |
+|---|---|
+| Riprendere il lavoro e capire cosa viene dopo | [Roadmap AI](#roadmap-ai) · [Mappa del codice](#mappa-del-punto-di-partenza) |
+| Capire il viaggio di un messaggio e quali dati restano | [Percorso di un turno](#percorso-di-un-turno) · [Confini dei dati](#confini-dei-dati) |
+| Verificare una scelta o cambiarla | [Registro AI-01–25](#1-registro-delle-decisioni) · [Motivazioni e studi](#collegamenti-per-la-revisione-congiunta) |
+| Preparare il confronto locale e API | [Laboratorio 1.2](#laboratorio-modelli-della-fase-12) · [Alternative di orchestrazione](#alternative-da-confrontare-per-ai-05) |
+| Collegare la Timeline | [Prima lettura](#prima-lettura-della-timeline) · [Azioni](#10-azioni-sulla-timeline-e-autonomia-per-canale-ai-17-a-ai-19) · [Pianificazione](#11-pianificazione-intelligente-ai-20) |
+| Verificare un limite tecnico | [Contratti §§1–38](#contratti-tecnici) · [Contesto e runtime](#contesto-e-runtime) · [Condizioni di attivazione](#33-activation-gates) |
+| Riaprire una scelta futura | [Estensioni](#estensioni-e-dipendenze) · [Questioni aperte](#questioni-aperte-per-capacità) · [Studi originali](#fonti-per-la-rilettura) |
 
----
+La roadmap stabilisce l'ordine di prodotto. Il registro distingue ciò che il proprietario ha deciso da ciò che richiede ancora prove. I riferimenti **§** indicano i contratti tecnici in inglese. I codici I0–I10 identificano capacità e dipendenze tecniche, C9/C10 livelli di prova.
 
-# 1. Authority stack
+La [fase 1 del prodotto](../workstreams/phase-1-access-settings.md) riguarda accesso e impostazioni. Le etichette del branch e degli studi precedenti conservano la numerazione storica. Per il lavoro AI vale la sequenza qui sotto.
 
-This baseline consumes without redefining:
+La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e il Dictionary conservano l'autorità nei rispettivi ambiti. Per capire cosa funziona davvero verificare codice e prove del candidato. Per ciò che è integrato verificare separatamente il main protetto. Se una fonte autorevole diverge, segnalare la divergenza prima di procedere. Le ricerche, le prove datate e i vecchi passaggi di consegne spiegano l'origine delle scelte.
+
+## Roadmap AI
+
+| Fase | Risultato da ottenere | Condizione per passare oltre |
+|---|---|---|
+| **1.1 · Consolidamento architetturale** | Un solo riferimento per decisioni, contratti, mappa, prove e lavoro futuro. | Ogni decisione è rintracciabile. I vecchi ordini di lavoro sono ritirati. Nessuna attivazione implicita. |
+| **1.2 · Modelli e costi** | Provare modelli leggeri sul PC e configurazioni OpenAI via API, con gli stessi compiti italiani e misure comparabili. | Scegliere una configurazione adatta alla chat, documentarne limiti, dati ammessi, costo e condizioni di arresto. Se nessuna supera le prove, esplicitare il divario. |
+| **1.3 · Chat generale completa** | Concordare l'interazione e collegare il pannello Home al backend, alla cronologia PostgreSQL e alla configurazione scelta. | Dialogo verificato in [UAT](https://uat.dantearc.com/) dal messaggio alla riapertura, inclusi isolamento, errori, interruzioni e consumi. Risolvere i problemi della chat prima di estenderla. |
+| **2 · Timeline e conoscenza dell'utente** | Leggere lo stato reale, provare memoria controllata, simulare, poi abilitare singole azioni approvate. | Verificare utilità, esattezza, costo, tempi, controllo sulle azioni e sul ricordo. Passare ai Mondi quando il proprietario è soddisfatto dell'uso reale. |
+| **3 · Mondi e assistente** | Collegare i Mondi gestibili anche manualmente, le relative chat, gli scambi rapidi e la proattività. | Ogni canale dimostra isolamento, utilità e controllo delle interruzioni. Definire le interazioni insieme prima della UI. |
+| **In seguito · Integrazioni esterne** | Esaminare separatamente fonti in ingresso e uso di DANTE da ChatGPT o altri assistenti. | Caso d'uso concreto e permessi minimi, revoca, provenienza, valutazione economica e prove per singola capacità. |
+
+### Fase 1.2 — Cosa misuriamo
+
+Il PC ha un limite pratico riferito di classe Qwen 8B. Partire da pesi e quantizzazioni compatibili, verificare memoria occupata e velocità sul dispositivo. I modelli più grandi restano candidati via API o per un eventuale server. Il proprietario ha indicato **99 USD di credito OpenAI con scadenza il 16 gennaio**. Prima di consumarlo verificare saldo, anno e scadenza effettivi, accesso del progetto, tariffe e tetto autorizzato. Tenere separati valore del credito e costo a regime.
+
+Confrontare prima una risposta singola e una discussione a più turni, con correzioni, ambiguità e rifiuto di inventare fatti personali. Usare scenari sintetici di Timeline per valutare l'interpretazione senza collegare Temporal. Per ciascuna configurazione registrare versione, capacità, campione, qualità, errori bloccanti, latenza iniziale e totale, risorse, tentativi e costo per esito utile. Riportare anche gli esiti negativi e i consumi non riconciliati. Separare le prove dell'adattatore, la compatibilità dal vivo e la qualifica sul compito. Nessuna scelta automatica di fornitore in base al solo prezzo o al credito.
+
+### Fase 1.3 — Cosa deve funzionare nella Home
+
+1. **Concordare l'esperienza.** Più conversazioni generali per account. Definire insieme apertura iniziale, passaggio tra chat, ripresa, eliminazione, eventuale archivio, conservazione, comportamento delle risposte interrotte e controlli. La chat può sostenere una discussione approfondita senza usare strumenti.
+2. **Chiudere un turno completo.** Definire il contratto di conversazione, la persistenza e l'accesso autenticato. Collegare client generato, Home e backend alla risposta completa verificata. La prima versione usa il contesto della conversazione autorizzata. Richieste su impegni reali o azioni ancora assenti devono ricevere una spiegazione del limite.
+3. **Provare continuità e guasti.** Verificare riapertura dopo aggiornamento, due chat in parallelo, isolamento tra account sintetici, richiesta ripetuta, revoca, disconnessione, persistenza fallita, annullamento e risposta tardiva. Nessun doppio invio implicito o successo inventato.
+4. **Valutare lo streaming dopo la risposta completa.** Misurare il vantaggio su UAT e verificare ogni porzione pubblicabile, autorizzazioni, esposizione cumulativa e arresto. Il trasporto resta da scegliere. Se manca la prova, mantenere la risposta intera e dichiarare il limite.
+5. **Valutare insieme il dialogo.** Ripetere i casi della 1.2 nel percorso reale. Confrontare qualità e costo dell'intero scambio, inclusi storia, sintesi, chiarimenti e fallimenti. L'assistente proattivo rimane separato.
+
+Prova discriminante proposta. Nella chat A chiedere «Confronta due strategie per studiare», riaprirla e scrivere «Sviluppa la seconda». Nella chat B, senza antecedente, la stessa frase richiede un chiarimento. In entrambe, «Che cosa ho domani?» non autorizza a inventare un'agenda. Il comportamento di questa domanda cambia solo con la lettura verificata della fase 2.
+
+### Fase 2 — Dalla lettura alla modifica
+
+Avviare la prima lettura dopo la chat generale. Concordare il fuso effettivo fra account e vista, la copertura visibile e gli oggetti supportati. Proseguire con le prime prove di conoscenza personale su dati autorizzati. Provare una preferenza esplicita, la sua correzione, una contraddizione, la revoca e l'isolamento tra ambiti. Nessun addestramento sul singolo utente. Misurare quando il ricordo riduce chiarimenti e quando introduce errori. La memoria non è un prerequisito della lettura.
+
+| Passaggio | Caso da provare | Riscontro richiesto |
+|---|---|---|
+| I6 · Lettura Temporal | Definire la proiezione autorizzata del giorno in Temporal. Collegarla al gateway e al lavoro Ask di sola lettura. | Confrontare elementi, date e fuso con la stessa lettura nativa. Provare cambio d'ora, sovrapposizione a mezzanotte, giornata intera, eccezione ricorrente, due utenti e sorgente indisponibile. Zero invii al provider e zero modifiche. |
+| I6 · Home | «Cosa ho domani?» tramite richiesta autenticata e risposta completa verificata. Collegare la superficie esistente dopo aver concordato l'interazione. | Test di contratto, client generato, confronto sulla Home UAT con la stessa Timeline. Distinguere vuoto, indisponibile, non autorizzato e fuori perimetro. Una richiesta di modifica non produce effetti. |
+| I6 · Seguito nella stessa chat | Riprendere il giorno dalla conversazione. «E dopo le 17?» nella stessa chat. | Riapertura, isolamento, cambio chat, rilettura dopo modifica manuale, cancellazione e richieste concorrenti. Nessuna memoria personale implicita. |
+| I8 · Simulazione | «Sposta la lezione di inglese di domani dopo le 17 senza spostare la call». Simulare lo spostamento di una specifica attività futura. | Prima provare copertura e capacità. Confrontare vecchio e nuovo intervallo, durata, conflitti, perimetro e versione. Nessuna scrittura. Il caso di creazione di un nuovo impegno è distinto. |
+| I9 · Comando | Confermare la stessa alternativa simulata in I8 dopo approvazione del comando supportato. | Rivalidare, disambiguare, gestire versione cambiata, doppio invio e timeout. Verificare esito e recupero prima di estendere l'autonomia. |
+
+#### Prima lettura della Timeline
+
+Per una finestra nota usare la lettura tipizzata di Temporal (§§8, 16–17, 35). La ricerca trasversale diventa una dipendenza solo dove serve scoprire oggetti di più capacità.
+
+1. La superficie autenticata riceve la domanda. Il server costruisce identità, finalità, finestra locale e richiesta di sola lettura. Risolvere «domani» rispetto a un singolo istante di riferimento. Proposta da concordare per la Home, usare il fuso effettivo della Timeline mostrata e quello dell'account in assenza di una vista specifica.
+2. Intelligence usa la strategia strutturata e un adattatore di SemanticQueryGateway verso una lettura pubblica e limitata di Temporal. Conservare fuso effettivo, copertura e riferimenti per la verifica. Evitare SQL duplicato, percorso HTTP interno e dipendenze dal testo visualizzato nella Home.
+3. Verificare che gli elementi siano pertinenti, attuali e visibili. Registrare NO_EFFECT nel risultato del lavoro. Pubblicare solo i campi consentiti, distinguendo elenco vuoto, accesso negato, sorgente indisponibile e richiesta non supportata. Un riferimento ambiguo non avvia una ricerca più ampia per tentativi.
+4. Nel dialogo successivo «e dopo le 17?» recupera il giorno della domanda precedente e rilegge lo stato corrente. Se manca un riferimento valido chiedere la data. Un riepilogo storico resta distinguibile da una nuova lettura. Un cambio di conversazione non trasferisce il riferimento.
+
+**Divario riscontrato sul candidato.** [Temporal](../../apps/backend/src/dante/modules/temporal/application.py) espone internamente `read_window` per Schedule correnti e Occurrence materializzate. [TimelineWindowQuery](../../apps/backend/src/dante/modules/temporal/contracts.py) usa date locali, estremo finale escluso e massimo di 62 giorni. [L'API Timeline](../../apps/backend/src/dante/modules/temporal/api.py) valida il fuso di vista e distingue risultato vuoto e indisponibilità. In Intelligence esistono il [protocollo SemanticQueryGateway](../../apps/backend/src/dante/modules/intelligence/contracts/semantic_query.py) e [prove con risposte preparate](../../apps/backend/tests/unit/modules/intelligence/test_semantic_query.py). Mancano il percorso applicativo reale verso Temporal e il servizio Ask descritto dalla baseline. Il percorso HTTP proposto in baseline resta da definire prima di generare il client.
+
+**Verifiche per l'implementazione.** Applicare lo [standard di test](../development/testing-standard.md) a ciascun cambiamento con regressioni e registro pertinente. Per I6 in Temporal affiancare alle prove di contratto un'integrazione con ruolo reale e dati sintetici sul confine di [lettura Home](../../apps/backend/tests/integration/temporal/test_home_read_transactions.py). Per il percorso Home verificare autenticazione, OpenAPI, client rigenerato, UI e percorso reale. Per ogni fase registrare separatamente controlli eseguiti e limiti. I 124 test di AI-25 e gli esperimenti CP-SAT sono evidenza delle rispettive prove precedenti.
+
+## Percorso di un turno
+
+```text
+Home → richiesta autenticata → conversazione autorizzata → WorkContract
+     → intenzioni e riferimenti → contesto minimo per scopo e destinatario
+     → strategia ammessa
+          1.3  dialogo o chiarimento → ModelAccess qualificato per il caso
+          2    lettura nativa → Temporal → eventuale spiegazione assistita
+          2    simulazione → proposta → eventuale conferma → comando del dominio
+     → verifica di fatti, permessi ed esito → pubblicazione sicura
+     → risposta nella chat corretta e riconciliazione di tentativi e costi
+```
+
+La sequenza descrive responsabilità logiche. Più passaggi possono essere eseguiti insieme. Nella 1.3 il backend espone solo capacità di dialogo. Il modello non decide quali strumenti attivare. Per una domanda sulla conversazione la fonte è il testo ammesso di quella chat. Per un fatto personale attuale serve una fonte competente e accessibile. Per una modifica serve anche l'esito del comando.
+
+**Proposta tecnica per la 1.3.** Associare ogni invio a conversazione, identità stabile del turno e posizione attesa. Separare il turno logico dai tentativi verso il provider. Verificare che un reinvio con lo stesso identificativo abbia contenuto coerente prima di riusare l'esito. In caso di conflitto evitare che una risposta finisca su un ramo o una chat diversa. Aprire transazioni brevi per ammettere l'invio e consolidare l'esito, senza trattenere una transazione PostgreSQL durante la chiamata al modello. Concordare prima dello schema la regola per invii concorrenti, messaggi parziali e recupero dopo un arresto.
+
+| Se accade… | Comportamento da dimostrare |
+|---|---|
+| Accesso revocato, chat eliminata o richiesta sostituita durante il calcolo | Rivalutare prima di esporre o salvare la risposta. Evitare di ricreare una chat o sovrascrivere una correzione con un risultato tardivo. |
+| Provider irraggiungibile, tempo scaduto o interruzione | Distinguere mancato invio da accettazione incerta. Interrompere dove possibile. Un nuovo tentativo richiede autorizzazione, budget ed esposizione rivalutati. |
+| Risposta ottenuta ma salvataggio fallito | Distinguere esito del modello da conferma di persistenza. Riconciliare con l'identità del turno prima di una nuova generazione. |
+| Utente chiede una fonte assente o un'azione non abilitata | Dichiarare il limite. Nessuna deduzione di disponibilità, modifica o registrazione dal solo testo della chat. |
+
+## Confini dei dati
+
+| Informazione | Titolarità e durata | Quando può essere riutilizzata |
+|---|---|---|
+| Conversazione e messaggi visibili | DANTE, per account in PostgreSQL. Ciclo di vita da concordare in 1.3. | Nella chat autorizzata. Selezionare solo i passaggi pertinenti per il singolo turno. |
+| Lavoro, riferimenti risolti e contesto inviato | Stato operativo della richiesta per impostazione iniziale (§27). | Ricostruire con accesso e fonti correnti. Una sintesi può perdere dettagli o diventare obsoleta. |
+| Regole personali durature | Strategia B in fase 2. Scopo, origine, durata, correzione e revoca espliciti. | In ambiti compatibili. Le deduzioni restano proposte. La strategia C richiede una decisione successiva. |
+| Profilo, agenda, attività svolte e Mondi | Restano ai rispettivi proprietari. | Rileggere i dati autorizzati. Un piano o un messaggio non attestano un'attività svolta. |
+| Costi ed evidenza operativa | Separare misure e ricevute dal testo privato, includere errori e incertezze. | Valutazione delle configurazioni e riconciliazione. Durata e dettaglio proporzionati allo scopo. |
+
+La persistenza della conversazione ha una finalità distinta da un effetto sul dominio. Il risultato `NO_EFFECT` di un dialogo consente di descrivere l'assenza di modifiche all'agenda. Per conservare i messaggi occorre il contratto autonomo di cronologia. Nessuna fase prevede addestramento o fine-tuning.
+
+## Estensioni e dipendenze
+
+| Capacità futura | Cosa preservare ora | Quando introdurre il resto |
+|---|---|---|
+| Mondi, chat dedicate e scambi rapidi | Separare conversazione, ambito, riferimenti e permessi. | Con identità, ciclo di vita, azioni manuali e regole di condivisione dei Mondi. Una chat per Mondo resta una proposta. |
+| Assistente proattivo e «Per te» | Riusare fonti, verifica e politiche di esposizione della chat. | Dopo aver verificato trigger, utilità, frequenza, silenzio, scadenza e revoca. Un'eventuale conversazione proattiva è un canale dell'assistente. |
+| Fonti esterne | Separare provenienza, aggiornamento e permesso di lettura per chat e assistente. | Confrontare API dirette, MCP e connettori aperti su un bisogno misurato. |
+| Assistente terzo che usa DANTE | Comandi tipizzati, delega distinta, provenienza e controllo di ogni effetto. | Valutare scambio a due vie e autonomia sul futuro. Memoria e registrazioni di ciò che è avvenuto restano interne. |
+| Server locale, altri modelli, flussi durevoli e indici | Conservare interfacce applicative e misure confrontabili. | Solo su limiti misurati di qualità, risorse, durata o recupero. Nessun vincolo a un framework. |
+| Abbonamenti o credito a consumo | Misurare il costo complessivo di un compito riuscito dalla 1.2. | Politiche commerciali da decidere sui dati d'uso. |
+
+## Mappa del punto di partenza
+
+Riscontro sulla copia di lavoro al consolidamento. La [chiusura della fondazione](../workstreams/ai-foundation-closure-2026-09-05.md) e la [decisione sui target di sviluppo](../workstreams/ai-runtime-model-target-closure-acceptance-2026-09-05.md) documentano il lavoro precedente (PR #63, merge `431fb34029baeacc9ef9f721e9626b39ca10dd39`). La configurazione Gemini 3.8 Flash in sviluppo e le prove storiche hanno ambito limitato. La qualifica della chat generale con dati personali resta da dimostrare.
+
+| Area | Riscontro nel repository | Divario da chiudere |
+|---|---|---|
+| Home e Mondi | [Pannello AI](../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx) dimostrativo e [World Focus](../frontend/home/world-focus-current-checkpoint.md) con dati di prova | Collegare il pannello al backend e definire le operazioni sulle conversazioni. |
+| Accesso ai modelli | [Runtime](../../apps/backend/src/dante/modules/intelligence/application/model_access.py) con un tentativo per invocazione, validazione strutturata, scadenze e cancellazione. [Composizione di sviluppo](../../apps/backend/src/dante/bootstrap/intelligence.py) vincolata a Gemini. [Trasporto OpenAI](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/openai_sdk.py) con retry SDK disattivati, store e stream disabilitati. | Verificare singolarmente modello, configurazione, dialogo libero, strumenti, dati ammessi e streaming. La [qualifica storica](../workstreams/ai-foundation-closure-2026-09-05.md) riguarda lo sviluppo. |
+| Interpretazione | [Work](../../apps/backend/src/dante/modules/intelligence/contracts/work.py) ammette sola lettura, continuazione e sostituzione. [Context](../../apps/backend/src/dante/modules/intelligence/contracts/context.py) e [References](../../apps/backend/src/dante/modules/intelligence/contracts/references.py) distinguono provenienza, fuso e riferimenti ambigui. | Implementare il collegamento tra interpretazione, dati autorizzati, verifica e risposta. La presenza dei contratti non prova il percorso completo. |
+| Timeline | [Finestra temporale](../../apps/backend/src/dante/modules/temporal/api.py) con limite finale escluso e fuso di visualizzazione. [CP-SAT](../../apps/backend/src/dante/modules/temporal/plan_candidate_solver.py) seleziona posizioni per un passo, senza valutare la capacità. | Fase 2, prima lettura I6. Per I8 vedere [confronto e limiti](#pianificazione-intelligente-ai-20). Per effetti I9 serve un comando reale con esito verificabile. |
+| Persistenza | PostgreSQL è la fonte canonica. La [baseline §§27, 32–33](#contratti-tecnici) richiede motivazioni distinte per continuità, memoria, esecuzione durevole e contabilità. | AI-01 motiva la cronologia. Definire schema e conservazione prima di migrare. Verificare il contratto [OpenAPI](../../packages/api-client/openapi/dante-v1.openapi.json) prima di progettare gli endpoint. |
+
+## Come aggiornare la fonte unica
+
+Per riprendere il lavoro verificare branch, modifiche locali, mappa e prove delle aree coinvolte. Aggiornare qui la fase, il riscontro nel codice e le questioni ancora aperte. Per ogni scelta modificare la voce stabile del registro, la motivazione e la condizione di riesame. Introdurre un nuovo ID solo per una decisione distinta. Quando una decisione cambia un contratto, aggiornare contestualmente la relativa sezione tecnica e indicare la prova necessaria. Gli indici puntano qui. Risultati grezzi, studi e accettazioni storiche restano evidenze consultabili.
+
+## Guida alle decisioni e alle prove
+
+Le 25 voci della revisione comprendono 4 scelte confermate, 5 indirizzi, 14 proposte e 2 rinvii. Le prove sono accanto alle scelte che possono modificare. I casi su Timeline, Mondi o comandi descrivono il comportamento da valutare nelle rispettive fasi. Le misurazioni e le tariffe riportate dagli studi sono riferimenti datati da ricontrollare prima dell'uso.
+
+[Responsabilità](#2-chi-decide-e-chi-esegue) · [Strategie](#3-strategie-candidate-e-limiti-sperimentali) · [Intenzioni](#4-interpretare-un-messaggio-e-aggiornare-il-dialogo) · [Modifiche](#5-confini-delle-modifiche) · [Modelli e costi di riferimento](#modelli-locali-e-servizi-api)
+
+[Contesto](#6-contesto-per-richiesta-e-destinatario-ai-12) · [Memoria](#7-memoria-personale-tra-chat-e-mondi-ai-13) · [Apprendimento](#8-apprendere-senza-interrompere-il-lavoro-ai-14) · [Persistenza](#9-persistenza-e-relazioni-personali-ai-15-e-ai-16) · [Azioni](#10-azioni-sulla-timeline-e-autonomia-per-canale-ai-17-a-ai-19) · [Pianificazione](#11-pianificazione-intelligente-ai-20) · [Priorità e carico](#12-priorità-capacità-e-compromessi-tra-mondi-ai-21)
+
+[Proattività](#13-assistente-proattivo-e-fonti-esterne-ai-22) · [Integrazioni](#14-integrazioni-esterne-ai-23) · [Controllo dei consumi](#15-economia-delle-richieste-ai-ai-24) · [Sicurezza e affidabilità](#16-sicurezza-e-affidabilità-ai-25)
+
+## 1. Registro delle decisioni
+
+Gli identificativi restano stabili durante la revisione. **Confermata** indica una scelta esplicita di prodotto. **Indirizzo** indica una direzione condivisa di progettazione, ancora da verificare nei dettagli. **Proposta** richiede una decisione o una prova. **Rinviata** conserva un’opzione futura. Nessuno stato attesta implementazione, autorizzazione a spendere o abilitazione all’uso di dati personali.
+
+| ID | Stato | Scelta e ragione | Quando riesaminarla |
+|---|---|---|---|
+| AI-01 | Confermata | Più conversazioni generali, opzione B. Permettono di separare e riprendere argomenti. A parità di messaggi conservati, dividerli in chat incide poco sul volume totale. | Definire ricerca, apertura iniziale, archivio, eliminazione e durata di conservazione prima di realizzare i controlli. |
+| AI-02 | Confermata | Chat e assistente hanno ruoli distinti. La chat sostiene anche discussioni approfondite. L’assistente potrà intervenire tramite «Per te», notifiche o altre superfici. | Prima di introdurre proattività, scegliere eventi, frequenza, canali e controllo dell’utente. |
+| AI-03 | Proposta | Una conversazione dedicata per Mondo, con contesto e strumenti pertinenti. Possibili chat proattiva e rapide. Un Mondo può usare una specializzazione senza un processo autonomo. | Quando esisteranno identità, ciclo di vita e permessi reali dei Mondi. Chiarire cosa succede alla chat quando un Mondo viene eliminato. |
+| AI-04 | Indirizzo | Cronologia personale in PostgreSQL. Tenere separati testo visibile, stato del dialogo, memoria personale e dati applicativi. Rinviata la memoria evoluta. | Prima dello schema approvare il ciclo di vita dei dati e motivare ogni persistenza aggiuntiva secondo la baseline §27. |
+| AI-05 | Indirizzo | Orchestrazione interna nel backend modulare. Calcolo deterministico, solver e modelli sono capacità selezionabili. Preferenza per la variante C dello studio 07, con prove locali della D. | Se la manutenzione o i tempi di esecuzione misurati giustificano un motore esterno o un servizio separato. |
+| AI-06 | Proposta | Ragionamento adattivo. Scegliere la strategia più semplice che soddisfa il compito e aumentare le risorse solo quando serve. | Confrontare qualità, errori, latenza e costo per compito riuscito. |
+| AI-07 | Proposta | Interpretare richieste multiple, fatti dichiarati, condizioni, correzioni e riferimenti tra messaggi. | Verificare su italiano colloquiale e dialoghi realisti, inclusi casi in cui occorre astenersi. |
+| AI-08 | Indirizzo | Prima letture verificate, poi proposte, quindi singole azioni controllate. Conservare il controllo della persona sulle conseguenze. | Prima delle scritture definire autorizzazione, conferma, ripetizione e recupero per ciascun comando. |
+| AI-09 | Indirizzo | Misurare i consumi dal primo esperimento. Confrontare modelli ospitati e a pesi disponibili. | Selezionare per compito dopo le prove. Ricariche, abbonamenti e fasce commerciali restano aperti. |
+| AI-10 | Rinviata | Voce, avatar, automazioni persistenti, delega tra agenti e accesso da assistenti esterni tramite MCP. | Introdurre ciascuna capacità a partire da un caso d’uso e dai suoi permessi. |
+| AI-11 | Proposta | Valutare i modelli per compito. Confrontare prima una singola chiamata adeguata al compito con una soluzione più economica sullo stesso caso. | Decidere se introdurre un secondo modello soltanto dopo aver misurato il costo totale, inclusi errori, chiarimenti e passaggi a modelli superiori. |
+| AI-12 | Proposta | Costruire il contesto per singola richiesta e destinatario. DANTE verifica vincoli e copertura sulle fonti, il modello riceve solo il necessario per il suo passaggio. | [Confrontare le strategie](#prove-sul-contesto-ai-12) sullo stesso dialogo, inclusi cambi di versione, permessi, costo ed errori. |
+| AI-13 | Proposta | Conservare la continuità nella chat. Riutilizzare tra chat e Mondi dati delle fonti competenti e regole esplicite nel loro ambito. Calcolare tendenze su richiesta. Rinviare le inferenze persistenti. | [Verificare nel tempo](#prove-sulla-memoria-ai-13) correzioni, isolamento, utilità, revoche e cancellazioni. Concordare la durata e i comandi prima di salvare nuovi dati. |
+| AI-14 | Confermata | Strategia B. Registrare le dichiarazioni chiaramente destinate a durare e proporre le deduzioni utili da confermare. Predisporre C per un futuro apprendimento più autonomo e controllabile. | C resta disattivata. Le categorie ammesse, il momento delle domande e le soglie sotto sono proposte da valutare. |
+| AI-15 | Confermata | Nessun addestramento di modelli in DANTE, né individuale né condiviso. Vale anche per C. Usare modelli già addestrati in inferenza, regole, memoria esplicita e statistiche ricalcolabili. | Vincolo permanente del progetto. Escludere addestramento, fine-tuning, adattatori appresi e aggiornamenti online dei parametri anche dalle alternative sperimentali. |
+| AI-16 | Proposta | Estendere PostgreSQL per conversazioni e preferenze tipizzate. Leggere la Timeline dai moduli competenti. I Mondi selezionano gli oggetti pertinenti mantenendo la loro identità. | [Controlli e criteri di evoluzione](#verifica-della-persistenza-ai-15-e-ai-16). Riesaminare il dettaglio fisico per ogni primo utilizzo approvato. |
+| AI-17 | Proposta | Autonomia della chat interna per operazione e ambito. Partire da letture e simulazioni, poi un singolo spostamento approvato. Valutare comandi diretti e deleghe solo dopo prove di recupero. | Verificare che un cambio di stato, di ambito o di autorità non possa ampliare l'effetto. |
+| AI-18 | Proposta | Distinguere interruzione, scarto di una proposta, riconciliazione di un esito incerto e operazione inversa. Dichiarare recuperabilità e limiti per ciascun comando. | Verificare modifiche successive, duplicati, perdita di risposta e gruppi indivisibili. |
+| AI-19 | Indirizzo | Scambio bidirezionale con assistenti esterni, con maggiore autonomia sulla pianificazione. Registrazioni di ciò che è avvenuto e memoria personale riservate a DANTE. | AI-10 resta rinviata. Operazioni dirette, dati scambiabili, flusso di approvazione e conservazione delle informazioni ricevute sono proposte da validare prima dell'attivazione. |
+| AI-20 | Proposta | Un solo motore di pianificazione in Temporal. Letture e calcoli diretti per i casi semplici, selettore B12 per il suo perimetro, CP-SAT congiunto per attività che competono per tempo e risorse. AI interna ed esterna usano lo stesso motore con proiezioni separate. | [Confronto sintetico e prove mancanti](#pianificazione-intelligente-ai-20). Concordare ciò che è modificabile, priorità tra obiettivi e limiti del primo scenario. |
+| AI-21 | Proposta | Separare impegni protetti, libertà di modifica, priorità e capacità dichiarata. Confrontare gli effetti sui singoli obiettivi e sul tempo libero fra Mondi. | [Settimana con tre Mondi](#priorità-e-carico-ai-21). Concordare le regole da usare quando mancano preferenze o il piano completo è impossibile. |
+| AI-22 | Proposta | Valutare se e quando intervenire su un cambiamento rilevante o una verifica concordata. Usare le stesse fonti autorizzate per chat e assistente con permessi distinti per uso su richiesta, monitoraggio e avvisi. | [Percorso e prove E13–E14](#assistente-proattivo-e-fonti-esterne-ai-22). AI-10 e il vincolo I10 restano validi. Nessun connettore o canale attivato. |
+| AI-23 | Rinviata | Integrazioni esterne dopo il lavoro interno. Valutare API dirette per poche fonti essenziali, MCP per strumenti interoperabili e servizi gestiti solo con costi misurati. | [Confronto e costi](#integrazioni-esterne-ai-23). Nessuna dipendenza per la prima chat. |
+| AI-24 | Proposta | Misurare i consumi per tentativo, richiesta completa ed esito utile. Limitare preventivamente la spesa aggregata e riconciliare gli importi. | [Scenari economici](#economia-ai-24). Nessun budget attivato. |
+| AI-25 | Proposta | Separare esposizione del contesto, invio al modello, effetti e pubblicazione. Ancorare i fatti personali a fonti verificabili e gestire gli esiti incerti. | [Stato e prove di sicurezza](#sicurezza-e-affidabilità-ai-25). Prima lettura circoscritta, senza effetti. |
+
+**Vincolo di AI-11 confermato dal proprietario.** Sul PC attuale il limite pratico è la classe Qwen 8B. I modelli superiori restano nel confronto tra API ed eventuale server futuro. La scelta dei singoli modelli è ancora sperimentale.
+
+### Collegamenti per la revisione congiunta
+
+I numeri degli studi rimandano alle [ricerche fissate alla revisione consultata](#fonti-per-la-rilettura). I riferimenti I6–I10 seguono la [mappa della fondazione AI](../workstreams/ai-foundation-closure-2026-09-05.md).
+
+| Decisioni | Base da rispettare | Studi | Prova che può cambiare la scelta |
+|---|---|---|---|
+| AI-01–04 | Baseline §§11–15 e 27, contesto e persistenza | 01, 04, 04B | Riaprire una chat dopo averne usata un’altra. La domanda «e dopo le 17?» conserva il riferimento corretto senza importare testo estraneo. |
+| AI-05–07 | Baseline §§9–10 e 16–22, lettura I6 della Timeline in fase 2 | 02, 03, 07, 08 | Stesso dialogo con e senza framework. Misurare errori sui riferimenti, chiamate e codice da mantenere. |
+| AI-08 | Baseline §§23–26 e 33, scenari I8 ed effetti I9 | 01, 03, 07, 08 | Cambiare l’impegno fra proposta e conferma. La conferma precedente non deve applicare la proposta modificata. |
+| AI-09 e AI-11 | Baseline §§18–23 e 30, qualifica per configurazione | 02, 06, 08 | Confrontare costi per esito corretto a parità di compito e vincoli. [Piano di confronto](#confronto-dei-modelli-per-ai-09-e-ai-11). |
+| AI-10 | Baseline §§27 e 33, lavoro persistente I10 | 03, 04B, 05, 07 | Prima di automatizzare, distinguere chiusura della chat, revoca dell’incarico e annullamento di un effetto già eseguito. |
+| AI-12 | Baseline §§11–15 e 27, [AI-03A](dante-ai-03a-full-context-architecture.md), [AI-03B](dante-ai-03b-retrieval-memory-architecture.md) | 04, 04B, 06, 07, 08 | Spostare un divieto all’inizio di una chat lunga. Verificare che resti efficace anche dopo una sintesi e che un dettaglio privato estraneo resti escluso. |
+| AI-13 | [AI-03B §§13–26](dante-ai-03b-retrieval-memory-architecture.md), [profilo progressivo](../product/v1-onboarding-and-profile.md), [contesto personale](../product/v1-user-context-and-safety.md), [contratto dei Mondi](../frontend/home/world-focus-product-contract.md) | 04, 04B, 07 §§7–9, 08 §6 | Cambiare una regola, respingere una deduzione e riaprire una chat vecchia. Verificare quali dati sono ancora veri, accessibili e applicabili. |
+| AI-14 | AI-13, AI-08 e [conferma per finalità](../domain/concepts/confirmation.md) | 04 §9, 04B §§4–9, 07 §9, 08 §6 | [Confrontare il numero di interruzioni](#prove-di-apprendimento-e-interruzione-ai-14) a parità di compiti risolti e di vincoli rispettati. |
+| AI-15–16 | [Persistenza PostgreSQL](../development/backend-cp6-02-postgresql-persistence-constitution.md), [contesto autenticato](authenticated-dante-context.md), [AI-03C §§10–11](dante-ai-03c-destructive-validation-materialization-blueprint.md) | 04 §8, 04B §9, 07 §§7–9 | Una sessione pertinente a due Mondi deve contribuire una volta al totale. Correggerla e cambiare modello senza perdere la preferenza o riusare un risultato obsoleto. |
+| AI-17–19 | [Autonomia V1](../product/v1-adaptive-intelligence-and-future-social.md), [comandi](../product/v1-global-search-and-command.md), [flessibilità](../product/v1-scheduling-flexibility.md), baseline §§23–26, 33 | 03 §§5–8, 07 §§5–7, 08 §5 | [Prove per canale](#azioni-e-canali-ai-17-a-ai-19). Un assistente collegato non eredita l'autonomia della chat interna. |
+| AI-20 | [Plan](../domain/concepts/plan.md), [Schedule](../domain/concepts/schedule.md), [vincoli](../domain/concepts/temporal-constraint.md), [disponibilità e capacità](../domain/concepts/availability-capacity.md), AI-12, AI-15, AI-17–19 | 04B §7, 07 §§5–7, 08 §5 | Confrontare selezione locale e ottimizzazione congiunta. Verificare che un cambio di priorità cambi la soluzione senza alterare i vincoli. |
+| AI-21 | [Flessibilità](../product/v1-scheduling-flexibility.md), [capacità e bilanciamento](../product/v1-adaptive-intelligence-and-future-social.md), [Goal](../domain/concepts/goal.md), AI-14, AI-19 e AI-20 | 04B §§7.1–7.2 | A parità di minuti distinguere un vincolo di concentrazione, un giorno protetto, una preferenza temporanea e un limite di durata. |
+| AI-22 | [Promemoria](../product/v1-confirmation-and-reminders.md), [provenienza](../domain/concepts/provenance.md), [consenso](../domain/concepts/consent.md), [proposta](../domain/concepts/proposal.md), AI-02, AI-12, AI-14, AI-17–21 | 04B §7.3, 07 §10, 08 E13–E14 | Una fonte aggiornata cambia la risposta in chat e invalida il consiglio precedente. Verificare anche la decisione di restare in silenzio. |
+| AI-23 | [Autorità](../domain/concepts/authority.md), AI-12, AI-19 e AI-22 | 07 §10, 08 E13 | Verificare isolamento fra utenti, revoca, fonte indisponibile, costi e sostituibilità del connettore. |
+| AI-24 | [Importi](../domain/concepts/monetary-amount.md), AI-09, AI-11, AI-12 e AI-22 | 06 e 08 | Verificare costo per compito corretto, concorrenza, dati mancanti e tentativi. |
+| AI-25 | [Visibilità](../domain/concepts/visibility.md), [verifica](../domain/concepts/verification.md), [conferma](../domain/concepts/confirmation.md), AI-12, AI-14, AI-17–19 e AI-24 | 07 e 08, T01–T12 e T16–T17 | Verificare anche la risposta finale, la separazione fra persone e i casi senza dati o ricevuta. |
+
+## 2. Chi decide e chi esegue
+
+Il server ricava identità, destinatario, scopo e autorizzazioni dalla sessione e dalla superficie. Una selezione nella Home o un riferimento in chat aiuta a individuare l’oggetto. Il dominio proprietario verifica identità, visibilità, versione e operazione ammessa.
+
+1. **Conversazione.** Ricevere testo e riferimento alla chat. Verificare il proprietario anche su letture successive. Distinguere nuovo lavoro, continuazione e sostituzione di una richiesta.
+2. **Interpretazione.** Ricostruire il significato con il minimo contesto autorizzato. Su testo libero la stessa invocazione può rispondere direttamente, chiedere un chiarimento o proporre una lettura tipizzata. Evitare una classificazione a pagamento obbligatoria.
+3. **Contesto e strategia.** Individuare i dati necessari e recuperarli attraverso le interfacce applicative. Una finestra nota della Timeline può usare direttamente Temporal. La [ricerca globale](#35-search-and-intelligence) rimane indipendente.
+4. **Esecuzione.** DANTE sceglie capacità, strumenti consentiti e limiti. Prima di ogni invocazione verificare destinazione, dati esposti, autorizzazione, tempo e budget residui. Un cambio di provider richiede una nuova valutazione. Nessun ripiego automatico dal PC al cloud.
+5. **Verifica e pubblicazione.** Verificare forma, significato, fonti, vincoli e attualità. Solo il dominio responsabile può attestare una modifica avvenuta. Anche lo streaming richiede verifiche prima di esporre contenuti protetti. Un frammento di comando rimane ineseguibile.
+6. **Chiusura.** Restituire gli esiti distinti delle richieste. Riconciliare consumi e stato delle azioni. Una risposta persa dopo l’invio lascia l’esito incerto finché il backend non lo verifica.
+
+Il modello non riceve accesso SQL, credenziali o l’intero catalogo OpenAPI. Il livello di ragionamento e il potere di agire sono indipendenti. «Cancella gli appuntamenti del mese» è facile da interpretare e ha conseguenze elevate.
+
+### Alternative da confrontare per AI-05
+
+| Alternativa | Vantaggio da verificare | Scelta proposta |
+|---|---|---|
+| Regia interna nel backend esistente | Riutilizzo di autorizzazioni, ModelAccess, Temporal e controllo dei costi | Riferimento iniziale. Implementare solo i percorsi effettivamente utilizzati. |
+| [PydanticAI](https://pydantic.dev/docs/ai/tools-toolsets/deferred-tools/) | Strumenti tipizzati, limiti, richieste differite e approvazioni | Primo confronto isolato, misurare il codice risparmiato dopo l’integrazione dei controlli. |
+| [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/human_in_the_loop/) | Ciclo agente, delega e ripresa dopo approvazione | Secondo confronto isolato. Verificare [tracing](https://openai.github.io/openai-agents-python/tracing/), tentativi e responsabilità sulla cronologia. |
+| [LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts) e [Google ADK](https://adk.dev/agents/workflow-agents/) | Grafi, ramificazioni, cicli e parallelismo | Riesaminare con un piano complesso. Misurare stato duplicato e comportamento al riavvio di un nodo. |
+| [Restate](https://docs.restate.dev/develop/python/durable-steps) | Attese, ripresa e gestione di lavoro durevole | Valutare solo con un incarico persistente concreto, separato dalla durata di una chat. |
+| Piattaforma autonoma locale, thread gestiti dal provider o microservizi per ogni agente | Avvio rapido oppure isolamento dei carichi | Rinviare perché introdurrebbero altri responsabili per stato, permessi, ciclo di vita e costi. |
+
+Il [manifest](../../apps/backend/pyproject.toml) vincola OpenAI a 3.7.x e il [lockfile](../../apps/backend/uv.lock) indica 3.7.0. Nel confronto iniziale i manifest upstream di [Agents SDK](https://github.com/openai/openai-agents-python/blob/main/pyproject.toml) e dell’extra OpenAI di [PydanticAI Slim](https://github.com/pydantic/pydantic-ai/blob/main/pydantic_ai_slim/pyproject.toml) richiedevano rispettivamente almeno 3.48.0 e 3.70.0. Sono riferimenti mobili. Fissare versioni riproducibili e verificare compatibilità prima delle prove. Nessun aggiornamento implicito del backend.
+
+## 3. Strategie candidate e limiti sperimentali
+
+| Livello interno | Strategia | Esempio | Ipotesi di massimo invocazioni e tempo obiettivo |
+|---|---|---|---|
+| Native | Calcolo o lettura con intenzione certa | Visualizzare gli impegni di un giorno già selezionato | 0 · meno di 0,5 s |
+| Fast | Estrazione strutturata leggera | Interpretare «spstami palestra a dmani» | 1 · meno di 2 s |
+| Standard | Dialogo diretto o ReAct limitato, con osservazioni dagli strumenti | «Riesco ad allenarmi senza sacrificare inglese?» | 3 · meno di 8 s |
+| Deep | Piano di lavoro, confronto di scenari, verifica e revisione mirata | Riorganizzare la settimana proteggendo due serate | 6 · meno di 30 s |
+| Research | Delega di sottoproblemi indipendenti | Confrontare destinazioni e risorse per un trasferimento | Rinviato, budget separato |
+
+Valori iniziali per progettare prove, privi di misure o garanzie di servizio. Sono strategie per richiesta, distinte da modello, abbonamento e tentativi di trasporto. Le destinazioni esistenti sono `STRUCTURED_INTERPRETATION`, `GENERAL_REASONING` e `DEEP_REASONING`. L’ultima è inattiva nella configurazione di riferimento.
+
+- **ReAct.** Ogni passaggio deve acquisire un dato o avanzare il compito. Arrestare cicli ripetitivi, richieste superate, operazioni negate, cancellazioni o budget esaurito. Raggruppare letture indipendenti quando conviene.
+- **Plan-and-Execute.** L’AI propone strategie e compromessi. Il software verifica date, vincoli e fattibilità. Confrontare poche alternative utili prima di esplorare alberi di possibilità più costosi.
+- **Revisione.** Preferire riscontri esterni, come un conflitto calcolato. Provare una seconda valutazione AI solo per criteri qualitativi misurabili.
+- **Delega.** Ogni specialista riceverebbe un compito delimitato, il minimo contesto e una quota del budget comune. Un coordinatore ricompone le proposte che competono per le stesse ore.
+- **Proattività futura.** Attivare valutazioni su eventi pertinenti o scadenze autorizzate. Separare regola, messaggio, consegna ed eventuale azione. Evitare interrogazioni periodiche indiscriminate al modello.
+
+## 4. Interpretare un messaggio e aggiornare il dialogo
+
+Esempio sintetico. «Oggi sono stanco, spostami la palestra a domani possibilmente dopo le 18, senza toccare inglese. Ricordami anche di comprare il latte. Secondo te sto esagerando con gli allenamenti?»
+
+| Parte | Interpretazione candidata | Passo ammesso |
+|---|---|---|
+| «Oggi sono stanco» | Dichiarazione dell’utente con validità temporanea | Tenerne conto nel dialogo. Nessuna deduzione permanente o diagnosi. |
+| «Spostami la palestra a domani» | Richiesta di modifica su un riferimento ancora da risolvere | Cercare l’occorrenza autorizzata, verificare data e ambito. |
+| «Possibilmente dopo le 18» | Preferenza flessibile riferita allo spostamento | Ordinare le alternative. «Solo dopo le 18» escluderebbe gli altri orari. |
+| «Senza toccare inglese» | Vincolo esplicito | Proteggere la lezione in ogni scenario. |
+| «Ricordami anche di comprare il latte» | Richiesta indipendente, orario mancante | Verificare la capacità disponibile. Se supportata, chiedere quando. Le 18 appartengono alla palestra. |
+| «Sto esagerando?» | Richiesta di confronto | Rispondere in base a quanto noto, distinguendo allenamenti pianificati e realmente registrati. |
+
+### Informazioni da rappresentare
+
+- Per ogni intenzione individuare tipo, soggetto, oggetto, polarità, modalità, tempo, ambito, origine, vincoli forti e preferenze, parametri mancanti e riferimenti al testo. Separare conversazione, consultazione, operazione, pianificazione, dichiarazione personale, controllo del dialogo e automazione.
+- Conservare le relazioni pertinenti tra richieste. Indipendenza, sequenza, condizione, alternativa, dipendenza, esclusione, causa, correzione, sostituzione e obbligo congiunto cambiano l’esito. «Entrambe o nessuna» richiede una garanzia di esecuzione congiunta prima di procedere.
+- Collegare «la seconda», «quella di ieri» e «anzi mercoledì» alla proposta o al lavoro pertinente nella conversazione. Conservare durata e vincoli ancora validi. Ricalcolare disponibilità e invalidare approvazioni superate. Un «ok» con due proposte plausibili richiede disambiguazione.
+- Interpretare date relative rispetto all’istante del messaggio e al fuso applicabile. Gestire cambio di giorno, ore inesistenti o doppie e differenza tra vista e account. Evitare di reinterpretare «domani» al momento di una conferma successiva.
+- Risolvere i riferimenti tra gli oggetti accessibili. Distinguere ambiguità, assenza nell’intervallo controllato, accesso impedito e servizio indisponibile. Chiedere solo ciò che cambia materialmente il risultato, senza rivelare oggetti nascosti.
+- Distinguere citazioni, note recuperate, output degli strumenti e istruzioni dell’utente. «Prima discutiamone» impedisce di eseguire le modifiche ipotizzate. Una frase imperativa contenuta in una nota resta materiale da leggere.
+
+### Quattro livelli di dati
+
+| Livello | Contenuto e durata da progettare |
+|---|---|
+| Cronologia | Messaggi visibili ordinati per conversazione, accesso paginato, autore e stato. Definire eliminazione e copie derivate. |
+| Stato del dialogo | Operazione in discussione, informazioni mancanti e versione della proposta. Decidere cosa deve sopravvivere a una riapertura. |
+| Memoria personale | Preferenze e fatti ammessi dal proprietario del dato. Un’inferenza rimane distinta da un fatto dichiarato. Apprendimento persistente rinviato. |
+| Realtà applicativa | Il dominio conserva impegni, realizzazioni e risultati. Eliminare la conversazione non annulla un impegno già creato. |
+
+Prompt assemblati, risultati grezzi, ragionamento interno e piani di contesto rimangono temporanei. In futuro un dato candidato alla memoria richiederà scopo, provenienza, validità, possibilità di rettifica e revoca. La cronologia completa non va inviata a ogni turno.
+
+## 5. Confini delle modifiche
+
+Una [richiesta](../domain/concepts/request.md) può generare una [proposta](../domain/concepts/proposal.md). Una [conferma](../domain/concepts/confirmation.md) deve riferirsi alla versione esatta. [Autorità](../domain/concepts/authority.md) e [consenso](../domain/concepts/consent.md), dove applicabile, vanno verificati separatamente.
+
+Per una futura scrittura verificare destinatario, [occorrenza](../domain/concepts/occurrence.md) o serie, stato attuale e vincoli alla conferma. Se lo spazio scelto è ora occupato, presentare una nuova alternativa. Proteggere le registrazioni storiche. Una [realizzazione](../domain/concepts/actual.md) e una [osservazione](../domain/concepts/observation.md) richiedono le rispettive evidenze. «Dovevo allenarmi» non attesta un allenamento svolto.
+
+Legare l’invio a una chiave idempotente e al contenuto. A fronte di doppio clic, interruzione o timeout, verificare l’esito prima di ripetere una modifica. «Fermati» interrompe il lavoro ancora interrompibile. L’annullamento di un effetto già applicato è un’operazione distinta, se supportata.
+
+### Casi da mantenere nella revisione di AI-06–AI-08
+
+| Caso sintetico | Risultato da proteggere |
+|---|---|
+| «Alle sette, anzi otto e venti» | Conservare la correzione, chiarire solo ambiguità residue rilevanti. |
+| «Se spostassi palestra?» poi «prima discutiamone» | Simulare o discutere senza modificare dati. |
+| «Solo quella di oggi» rispetto a «da oggi in poi» | Separare occorrenza, serie e storico. |
+| «Ho studiato» rispetto a «dovevo studiare» | Distinguere dichiarazione, piano e realizzazione registrata. |
+| «Fai come ieri» o «ok» con più proposte | Risolvere il riferimento autorizzato o chiedere quale. |
+| «Mia sorella va in palestra» e un ordine dentro una nota | Attribuire soggetto e provenienza senza aggiornare il profilo o eseguire l’ordine. |
+| «Entrambe o nessuna» con una modifica impossibile | Nessuna esecuzione parziale. |
+| Conferma dopo mezzanotte, cambio d’ora, fuso della vista diverso | Conservare il riferimento temporale, gestire ore ambigue o inesistenti. |
+| Interruzione dopo l’invio, esito tardivo | Riconciliare prima di riprovare, riferire soltanto l’esito verificato. |
+
+## Modelli locali e servizi API
+
+### Laboratorio modelli della fase 1.2
+
+- Riprendere i 29 casi strutturati e i 24 scenari di base descritti nello studio 08, rispettando le condizioni di ciascuno. Valutare se estendere a 100–150 scenari semantici con varianti italiane. Evitare di contare le parafrasi come prove indipendenti.
+- Separare il confronto dei modelli da quello dei framework. Nel primo mantenere fissi strumenti, esempi e criteri. Nel secondo mantenere fisso anche il modello quando possibile. Usare dati sintetici e confrontare con risposte native note.
+- Per la scelta dei candidati seguire il confronto AI-09 e AI-11 qui sotto. Verificare artefatto, licenza, quantizzazione, runtime e qualità in italiano. Rimandare pesi maggiori e modelli specializzati finché manca una necessità misurata.
+- Registrare compito, esito, modello e versione, strumenti, invocazioni e tentativi, latenza iniziale e totale, token disponibili, tariffa e costo stimato o riconciliato, risorse locali. Calcolare il costo per compito riuscito includendo i fallimenti. Consumo ignoto da riconciliare. Escludere contenuti personali dai log economici.
+- Bloccare il percorso interessato da accesso indebito, modifica duplicata o falso successo anche con buone medie. Confrontare anche qualità del dialogo, chiarimenti inutili, errori semantici e complessità di manutenzione.
+- Prima di chiamate a pagamento verificare disponibilità e scadenza del credito segnalato dal proprietario, concordare un tetto e riservare il costo massimo del tentativo. Nessuna spesa autorizzata da questo piano.
+
+### Confronto dei modelli per AI-09 e AI-11
+
+**Proposta da discutere.** Le schede pubbliche indicano capacità disponibili a catalogo. Restano da verificare accesso effettivo, compatibilità, qualità e spesa. L’[adattatore Responses](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/openai_responses.py) è vincolato a `gpt-5.6-terra`. Ogni candidato nuovo richiede una configurazione distinta e una verifica di compatibilità. La [configurazione Gemini](../../apps/backend/config/intelligence/revisions/gemini-flash-dev-v2.json) conserva il riferimento storico di sviluppo.
+
+| Compito | Primo confronto proposto | Come decidere |
+|---|---|---|
+| Calcoli e letture con parametri certi | Funzione nativa come riferimento | Misurare correttezza e tempo end-to-end con zero invocazioni. Separare il costo di comprensione del testo libero. |
+| Interpretazione strutturata | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) e [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) sugli stessi casi | Valutare soprattutto negazioni, correzioni, ambito delle ricorrenze e condizioni. Un JSON valido può descrivere l’azione sbagliata. |
+| Dialogo in italiano | Terra come riferimento iniziale, Luna sugli stessi dialoghi. [Gemini 3.8 Flash](https://ai.google.dev/gemini-api/docs/models) se è possibile replicare il confronto | Valutare alla cieca continuità, naturalezza, utilità e chiarimenti superflui. Separare i risultati storici su estrazione dalle nuove prove di conversazione. |
+| Casi difficili | [GPT-6.2 Sol](https://developers.openai.com/api/docs/models) sui casi in cui i precedenti perdono vincoli o non propongono alternative utili | Ammetterlo solo se migliora l’esito verificato. Rinviare Astra finché resta un problema preciso da risolvere. |
+| Interpretazione locale | [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) e [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) come riserva | Provare un modello per volta. Controllare licenza specifica, memoria di picco, avvio a freddo e risposta a caldo, inclusa la concorrenza con DANTE. |
+
+Il controllo locale con `nvidia-smi` ha identificato una RTX 5070 Laptop GPU con 8.151 MiB totali e 6.904 MiB liberi al momento della lettura. Ripetere la misura con il carico di prova e controllare la RAM di WSL. La disponibilità istantanea non dimostra che un modello entri in memoria con il contesto richiesto.
+
+**Esempio economico riproducibile.** Ipotesi di una chiamata Standard Short con 2.000 token di input e 500 di output fatturato, senza cache, strumenti a pagamento o nuovi tentativi. Prezzi in USD per milione di token dal [listino OpenAI](https://developers.openai.com/api/docs/pricing), da aggiornare prima di spendere. Formula per chiamata `(2000 × prezzo_input + 500 × prezzo_output) / 1000000`.
+
+| Modello | Input | Output | USD per 1.000 chiamate ipotetiche |
+|---|---:|---:|---:|
+| Luna | 0,10 | 0,50 | 0,45 |
+| Terra | 1,00 | 5,00 | 4,50 |
+| Sol | 2,00 | 10,00 | 9,00 |
+| Astra | 8,00 | 40,00 | 36,00 |
+
+Con queste ipotesi, usare Luna per classificare e poi Terra per rispondere a ogni turno costa 4,95 USD per mille turni contro 4,50 per Terra direttamente. Il test decisivo è quanti compiti Luna riesca a chiudere correttamente da sola. Misurare i token reali dei due passaggi, inclusi ragionamento fatturato, contesto ripetuto e chiarimenti. Un costo per chiamata non equivale al costo di una conversazione.
+
+#### Limite del PC e alternative locali
+
+**Vincolo confermato per AI-11.** Il proprietario segnala che oltre la classe Qwen 8B la macchina attuale non è pratica. Fermare qui le prove sul portatile. I modelli più grandi restano candidati per API o per un eventuale server. Nessun acquisto previsto.
+
+| File GGUF testuale Q4_K_M | GB su disco | Ordine di valutazione |
+|---|---:|---|
+| [LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/tree/main) | 1,10 | Prima prova per strumenti e correzioni |
+| [Qwen3.5 2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/tree/main) | 1,28 | Alternativa se il 4B è lento |
+| [SmolLM3 3B](https://huggingface.co/unsloth/SmolLM3-3B-GGUF/tree/main) | 1,92 | Confronto linguistico secondario |
+| [Ministral 3 3B Instruct](https://huggingface.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF/tree/main) | 2,15 | Alternativa di famiglia |
+| [Qwen3.5 4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/main) | 2,74 | Prima prova come generalista locale |
+| [Gemma 4 E2B](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/tree/main) | 3,11 | Riserva per il confronto con Qwen |
+| [Gemma 4 E4B](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/tree/main) | 4,98 | Fascia alta, misurare la memoria residua |
+| [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF/tree/main) | 5,03 | Riferimento al limite del PC |
+| [Ministral 3 8B Instruct](https://huggingface.co/unsloth/Ministral-3-8B-Instruct-2512-GGUF/tree/main) | 5,20 | Solo per una lacuna concreta |
+
+Le dimensioni dei file sono riferimenti di catalogo. VRAM di esecuzione, cache del contesto, eventuali componenti multimediali, picchi e memoria dei processi concorrenti vanno misurati separatamente. Iniziare con testo, una richiesta, 4.096 token di contesto complessivo e un solo modello caricato. Provare 8.192 se resta margine. Fissare revisione, quantizzazione, template e build di llama.cpp. Misurare separatamente primo token, risposta completa, token generati al secondo, memoria e quota su CPU. Nessun risultato locale misurato al momento.
+
+La [scheda Liquid AI](https://huggingface.co/LiquidAI/LFM3-1.7B) confronta in BF16 LFM3 1.7B e Qwen3.5 4B. BFCL V4 favorisce LFM (71,39 contro 55,12), MCP-Atlas favorisce Qwen (41,37 contro 32,57). Sono risultati del produttore con un altro runtime. Ripetere la valutazione sui casi italiani e in Q4. Il [listino di licenza Liquid](https://www.liquid.ai/pricing) indica uso gratuito sotto 10 milioni USD di fatturato annuo. [Qwen3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B) dichiara Apache 2.0. Verificare sempre i termini della versione e degli artefatti scelti.
+
+#### Altre API considerate negli studi 02 e 06
+
+Stessa ipotesi di 2.000 token di ingresso e 500 di uscita per chiamata. Tariffe standard a contesto breve. Le valute restano separate. Il fornitore rimanda al listino pubblico da verificare prima di ogni prova.
+
+| Fornitore | Modello | Valuta | Input / milione | Output / milione | Per 1.000 chiamate |
+|---|---|---|---:|---:|---:|
+| [Google](https://aistudio.google.com/docs/pricing) | Gemini 3.5 Flash-Lite | USD | 0,30 | 2,50 | 1,85 |
+| [Google](https://aistudio.google.com/docs/pricing) | Gemini 3.8 Flash · fino al 31/12/26 | USD | 0,75 | 3,75 | 3,375 |
+| [Google](https://aistudio.google.com/docs/pricing) | Gemini 3.8 Flash · dal 01/01/27 | USD | 1,50 | 7,50 | 6,75 |
+| [Google](https://aistudio.google.com/docs/pricing) | Gemini 4 Hydrogen | USD | 1,50 | 7,50 | 6,75 |
+| [Google](https://aistudio.google.com/docs/pricing) | Gemini 4 Neon | USD | 3,00 | 15,00 | 13,50 |
+| [Google](https://aistudio.google.com/docs/pricing) | Gemini 3.1 Pro Preview | USD | 2,00 | 12,00 | 10,00 |
+| [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) | Claude Haiku 5.5 | USD | 0,10 | 0,50 | 0,45 |
+| [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) | Claude Sonnet 5.5 | USD | 2,00 | 10,00 | 9,00 |
+| [Mistral](https://docs.mistral.ai/inference/pricing?currency=usd) | Small 4 | USD | 0,15 | 0,60 | 0,60 |
+| [Mistral](https://docs.mistral.ai/inference/pricing?currency=usd) | Large 4 | USD | 0,70 | 2,10 | 2,45 |
+| [Mistral](https://docs.mistral.ai/inference/pricing?currency=usd) | GLM-5.4 | USD | 1,40 | 4,40 | 5,00 |
+| [Groq](https://console.groq.com/docs/models) | GPT-OSS 20B | USD | 0,17 | 0,36 | 0,52 |
+| [Groq](https://console.groq.com/docs/models) | GPT-OSS 120B | USD | 0,33 | 0,71 | 1,015 |
+| [Together](https://www.together.ai/pricing) | Qwen3.8 Flash | USD | 0,15 | 0,47 | 0,535 |
+| [Fireworks](https://fireworks.ai/pricing) | DeepSeek V4.1 Flash 1017 | USD | 0,30 | 1,20 | 1,20 |
+| [OVHcloud](https://www.ovhcloud.com/it/public-cloud/prices/) | GPT-OSS 20B | EUR | 0,04 | 0,15 | 0,155 |
+| [OVHcloud](https://www.ovhcloud.com/it/public-cloud/prices/) | GPT-OSS 120B | EUR | 0,08 | 0,40 | 0,36 |
+| [OVHcloud](https://www.ovhcloud.com/it/public-cloud/prices/) | Qwen3.5 9B | EUR | 0,10 | 0,15 | 0,275 |
+| [OVHcloud](https://www.ovhcloud.com/it/public-cloud/prices/) | Qwen3.6 35B-A3B | EUR | 0,17 | 1,15 | 0,915 |
+| [OVHcloud](https://www.ovhcloud.com/it/public-cloud/prices/) | Qwen3.8 27B | EUR | 0,40 | 2,70 | 2,15 |
+| [OVHcloud](https://www.ovhcloud.com/it/public-cloud/prices/) | Gemma 4 26B-A4B | EUR | 0,09 | 0,35 | 0,355 |
+
+La [qualifica Gemini di sviluppo](../workstreams/ai-model-eval-gemini-native-modelaccess-results-2026-09-05.md) ha raggiunto 13/13 e 15/15 su due gruppi sintetici con correzioni e riprove mirate. Conservare il riferimento separato dalle prove nuove. I test pubblici alla massima intensità di ragionamento ([Luna](https://artificialanalysis.ai/models/gpt-6-luna/), [Terra](https://artificialanalysis.ai/models/gpt-6-1-terra/), [Sol](https://artificialanalysis.ai/models/gpt-6-2-sol/), [Astra](https://artificialanalysis.ai/models/gpt-6-3-astra/)) non stimano la latenza del dialogo ordinario. Iniziare con ragionamento disattivato o basso se supportato, poi aumentare solo a fronte di errori osservati.
+
+#### Specialisti e server rinviati
+
+- Ricerca semantica, solo dopo confronto con query esatte e ricerca lessicale. Candidati Qwen3-Embedding 0.6B, multilingual-e5-small, BGE-M3, Gemini Embedding. Valutare Qwen3-Reranker 0.6B o BGE solo se l’ordine dei risultati è insufficiente (studio 04).
+- Voce. Prima ipotesi Whisper small INT8 con faster-whisper o whisper.cpp, confronto Qwen3-ASR 0.6B/1.7B, Parakeet TDT 0.6B v3 e varianti italiane. Per sintesi, voce di sistema, Kokoro, Piper, Qwen3-TTS o Chatterbox. Verificare italiano, licenze delle voci e costo delle alternative OpenAI/Google separatamente (studio 05).
+- [FunctionGemma 270M](https://gemma.ai/models/functiongemma/model-card/) solo per funzioni stabili con dati di adattamento. [MedGemma](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) escluso dal dialogo generico e dalla pianificazione del Mondo Corpo.
+- Per un’eventuale infrastruttura dedicata, confrontare dapprima GPT-OSS 20B/120B, Gemma 4 26B e Qwen3.6 35B via API. Tenere in riserva Ministral 14B, Gemma 4 12B/31B, Qwen 9B/27B e famiglie 35B, GLM e DeepSeek. Valutare il server solo con carico misurato, costo totale, disponibilità richiesta e qualità equivalente. I parametri attivi di un modello a esperti non esprimono la memoria necessaria per tutti i pesi.
+
+## 6. Contesto per richiesta e destinatario (AI-12)
+
+La [specifica di prodotto](../product/v1-user-context-and-safety.md) richiede che la pianificazione rispetti anche i vincoli pertinenti forniti in precedenza. La proposta applica questa regola usando i [contratti esistenti](../../apps/backend/src/dante/modules/intelligence/contracts/context.py). Il piano seguente è da validare e non abilita nuove fonti personali.
+
+### Esempio di riferimento
+
+«Il mese scorso quanto inglese ho fatto? Trovami altri 90 minuti la prossima settimana, senza spostare niente. Preferisco il mattino.»
+
+1. Inquadrare le due richieste separatamente. Fissare istante, fuso applicabile e intervalli effettivi. Risolvere a cosa corrisponde «inglese». Se serve il modello per capire la frase, autorizzare già questo primo invio incluse le parti personali del messaggio originale.
+2. Per il consuntivo leggere le registrazioni pertinenti dell’intero mese. Calcolare durata attiva secondo le regole del dominio. Distinguere lavoro registrato, pianificato e ancora da verificare. Una ricerca dei cinque passaggi più simili non permette di attestare il totale.
+3. Per la proposta leggere disponibilità, vincoli e impegni aggiornati. Proteggere gli appuntamenti anche fuori dal Mondo Studio nei limiti del perimetro autorizzato. «Preferisco» orienta l’ordine. «Solo» restringerebbe l’insieme. Evitare di trasformare la preferenza di questo turno in una regola permanente.
+4. Esempio sintetico di dati sufficienti per spiegare le alternative dopo le verifiche native, con giorni riferiti alla settimana risolta dal backend.
+
+```json
+{
+  "consuntivo": {"minuti_attivi_registrati": 320, "sessioni_da_verificare": 2},
+  "richiesta": {"minuti_aggiuntivi": 90, "spostamenti_consentiti": false},
+  "preferenza_del_turno": "mattino",
+  "alternative_verificate": [
+    {"rif": "A", "intervalli": ["mar 08:00–09:30"]},
+    {"rif": "B", "intervalli": ["mer 08:00–08:45", "ven 08:00–08:45"]}
+  ],
+  "stato": "solo_proposta"
+}
+```
+
+DANTE può mostrare direttamente «Risultano 5 ore e 20 minuti registrati. Restano due sessioni da verificare». Se è utile una spiegazione, il modello può confrontare A e B. DANTE mantiene le date assolute, le versioni e la corrispondenza tra riferimenti e oggetti reali. Nomi degli altri impegni, motivi dei blocchi, contatti e identificativi tecnici restano fuori dalla richiesta al modello.
+
+5. «La seconda, ma venerdì no» sostituisce parte della proposta. Conservare mercoledì se ancora valido, ricalcolare i 45 minuti mancanti e riesaminare tutti i vincoli. Se restano solo 30 minuti, esplicitare il deficit di 15. Una richiesta di revisione non autorizza il salvataggio.
+
+### Selezione e controllo
+
+| Passaggio | Responsabilità di DANTE |
+|---|---|
+| `ContextPlan` e `InformationNeed` | Definire per ogni sotto-obiettivo soggetto, scopo, periodo, precisione, copertura e freschezza. Distinguere presente, storico e simulazione. Individuare i requisiti obbligatori prima di ordinare i risultati per rilevanza. |
+| `ContextStrategy` | Filtrare per autorizzazione, fonte e scopo prima di cercare. Usare letture strutturate per fatti e calcoli, cronologia per revisioni, ricerca lessicale per testo. Provare recupero semantico solo dove le parafrasi fanno perdere risultati utili. |
+| `ContextFragment` e `ContextReadiness` | Verificare fonte, versione, validità e copertura. Un dato assente, una fonte irraggiungibile e un periodo verificato vuoto hanno esiti diversi. Rispondere alle parti indipendenti supportate. Se manca un vincolo essenziale, non attestare la fattibilità. |
+| `ConsumerContext` | Preparare separatamente dati per calcolo, interprete, modello di sintesi e superficie finale. Una richiesta di ulteriori dati da parte del modello passa per lo stesso controllo. Riesaminare anche eventuali combinazioni rivelatrici fra chiamate. |
+| `ContextManifest` e `BasisManifest` | Distinguere ciò che è stato o potrebbe essere stato inviato da ciò che sostiene la risposta. Verificare attualità e permessi prima di pubblicare o agire. Di base restano informazioni temporanee della richiesta. |
+
+### Continuità, costo e limiti
+
+- Tenere in primo piano obiettivo attivo, oggetti risolti, vincoli, correzioni, dubbi e proposta corrente. Riprendere i turni utili della chat attiva. In una discussione aperta preservare anche alternative scartate e motivi, quando servono a capire il seguito. Mantenere i passaggi originali dove è richiesta fedeltà testuale.
+- Per chat lunghe sperimentare un riepilogo dei segmenti chiusi solo quando evita lavoro successivo. Mantenere riferimenti recuperabili alle fonti. Riesaminare una sintesi se una fonte cambia o viene rimossa. Evitare catene di riassunti come unico supporto per un divieto, un’approvazione o un valore esatto.
+- Nella 1.3 si propone di escludere il recupero automatico del testo di altre chat. Dalla fase 2 le preferenze esplicite e gli impegni correnti possono avere rilevanza trasversale se autorizzati. Per una verifica di disponibilità può bastare «occupato». Se la copertura è parziale, dichiararne i limiti senza svelare informazioni escluse.
+- Dare priorità a vincoli protetti, poi dati necessari per copertura, evidenze di supporto e arricchimento. Riservare spazio per output e strumenti. Se il materiale necessario non entra, aggregare deterministicamente, suddividere il lavoro, richiedere chiarimenti o limitare la risposta. Non eliminare vincoli per rispettare un tetto.
+- Riutilizzare nella stessa richiesta le letture ancora valide. Una cache tra richieste richiede scopo, isolamento, versioni, scadenze e invalidazione su revoca. Per la cache del provider valutare solo prefissi stabili ammissibili. Verificare condizioni di trattamento, letture effettive e costo delle scritture prima di stimare risparmi. Nessun recupero persistente o passaggio al cloud implicito.
+
+### Prove sul contesto AI-12
+
+[Proposta e dialogo di riferimento](#6-contesto-per-richiesta-e-destinatario-ai-12) · [Test dei contratti già presenti](../../apps/backend/tests/unit/modules/intelligence/test_context_contracts.py)
+
+**Prima prova.** Separare l’effetto della storia dall’effetto del modello. Usare lo stesso modello, strumenti, autorizzazioni e dati sintetici. Confrontare cronologia integrale ammessa, soli turni recenti, stato strutturato più turni pertinenti, poi la stessa configurazione con recupero mirato dei passaggi precedenti. Valutare la sintesi solo su dialoghi sufficientemente lunghi. Sul PC restare entro la finestra effettiva del modello e segnalare i casi che non entrano.
+
+**Stima illustrativa su 20 turni.** Una chiamata per turno, 800 token fissi in ingresso per istruzioni, dati e domanda corrente, 100 token di domanda e 300 di risposta per ogni scambio precedente riutilizzato. Nella variante compatta aggiungere 200 token di stato e al massimo quattro scambi precedenti per turno. Assumere stato ricavato dal backend senza chiamata aggiuntiva, nessuna cache, 300 token fatturati in uscita per turno. Sono ipotesi, non un limite di prodotto.
+
+| Variante | Input cumulato | Output cumulato | USD con Terra Standard Short |
+|---|---:|---:|---:|
+| Tutta la storia | 20 × 800 + 190 × 400 = 92.000 | 6.000 | 0,122 |
+| Stato e quattro scambi | 20 × 1.000 + 70 × 400 = 48.000 | 6.000 | 0,078 |
+
+Il risparmio teorico complessivo è circa il 36%. In questo esempio 0,044 USD è il margine per eventuali elaborazioni aggiuntive prima di perdere il vantaggio economico. Ripetere con consumo reale, cache, recupero, tentativi e chiarimenti inclusi. [Tariffe](https://developers.openai.com/api/docs/pricing) · [Prefissi e cache](https://developers.openai.com/api/docs/guides/prompt-caching).
+
+**Seconda prova.** Riprendere gli esperimenti M0–M5 dello studio 08, aggiungendo un elemento alla volta. M0 usa compito e fatti nativi. M1 aggiunge preferenze esplicite vigenti. M2 aggiunge aggregati con campione e copertura. M3 aggiunge ricerca lessicale autorizzata. M4 prova il recupero semantico o ibrido a parità di budget. M5 confronta la sintesi AI con la migliore variante più semplice. Avviare da M0–M2. Per M3–M4 è già progettato un corpus sintetico di 120 passaggi e 12 domande, con versioni obsolete, distrattori e fonti escluse.
+
+**Criteri di scelta.** Misurare correttezza, copertura dei fatti richiesti, vincoli preservati, chiarimenti evitabili, naturalezza del dialogo, dati superflui esposti, tempo al primo contenuto utile, latenza totale e costo per compito riuscito. Bloccare la variante che espone dati vietati, perde un divieto, usa una conferma superata o dichiara completa una fonte parziale. Ripetere con vincoli all’inizio, al centro e alla fine, una correzione tardiva, cambio di chat, revoca, fonte aggiornata e risultato vuoto. [Studio sulla posizione delle informazioni](https://aclanthology.org/2024.tacl-1.9/) · [Strategie di selezione del contesto](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents).
+
+## 7. Memoria personale tra chat e Mondi (AI-13)
+
+**Proposta per la revisione.** AI-12 decide cosa serve adesso. AI-13 riguarda ciò che sopravvive e quando torna applicabile. La baseline distingue nove classi di memoria. Le regole seguenti le applicano al prodotto senza introdurre nuovi archivi, comandi o permessi.
+
+### Cosa conservare e dove
+
+| Informazione | Destinazione proposta | Esempio di riuso |
+|---|---|---|
+| Identità di visualizzazione, lingua e formati | Leggere la versione corrente di [profilo e preferenze](../database/access-auth.md#candidate-account-preferences) nei limiti del compito. Il [profilo privato](../database/access-auth.md#candidate-first-home-profile) da solo non identifica una Person di dominio e non abilita la lettura di altre fonti. | Parlare nella lingua scelta. Tenere fuori email, foto, dati fisici e credenziali quando irrilevanti. |
+| Messaggi visibili e riferimenti | Cronologia della singola chat in PostgreSQL secondo AI-04. Ricostruire da turni pertinenti e fonti attuali. Stato del lavoro corrente temporaneo. Motivare a parte un eventuale punto di ripresa durevole. | «La seconda» vale nella discussione che ha generato le alternative. Una nuova chat parte senza quella selezione. |
+| Obiettivi, risorse, vincoli e preferenze dichiarate | Usare il modulo competente e il normale comando autorizzato quando esiste. Precisare soggetto, attività, periodo e scopo. Senza una sede adatta mantenere il contesto locale e chiarire il limite. | «Per l’inglese preferisco blocchi da 30 minuti» può seguire l’attività anche quando la pianifico dalla Home. |
+| Piano, esecuzione e risultato | Interrogare separatamente dati pianificati, registrazioni effettive e risultati dichiarati. Distinguere mancata esecuzione esplicita e dato mancante. | Accettare una proposta di studio non dimostra né che la sessione sia avvenuta né che il livello linguistico sia migliorato. |
+| Tendenze e feedback | Calcolare da evidenze autorizzate con finestra, campione, alternative effettive e copertura. Ricalcolare quando utile. Eventuali ipotesi riutilizzabili richiedono una decisione successiva. | Durata mediana attiva di sessioni simili. Una scelta obbligata dice poco sulle preferenze. |
+
+Esperienza tecnica, evidenze di esecuzione, cache del provider, indici ed eventuali sintesi hanno finalità proprie. Non corroborano autonomamente un fatto personale. Un documento, la sua sintesi e tre citazioni successive valgono una sola origine. Separare ciò che migliora le proposte per una persona da ciò che migliora il funzionamento tecnico di DANTE.
+
+### Quali informazioni attraversano i confini
+
+Un Mondo ordina le informazioni per pertinenza. Una stessa attività può avere senso in più Mondi. La titolarità rimane alla fonte. Per ogni lettura verificare soggetto, persona che agisce, autorizzazioni, scopo, validità e destinatario, anche quando si riapre una chat. Valgono i limiti di [Person](../domain/concepts/person.md) e [Consent](../domain/concepts/consent.md).
+
+| Passaggio | Comportamento proposto |
+|---|---|
+| Chat A → chat B | Condividere preferenze esplicite applicabili e fatti aggiornati delle fonti ammesse. Escludere il testo della chat A dalla ricerca automatica. Per «riprendi ciò che dicevamo ieri» prevedere in seguito una selezione mirata e autorizzata, chiarendo eventuali ambiguità. |
+| Chat di un Mondo → Home | Una regola sullo studio vale anche in Home quando si pianifica lo studio. Una preferenza limitata a quella conversazione resta lì. |
+| Mondo → altro Mondo | Per incastrare sport e lavoro può bastare la disponibilità calcolata dalla Timeline. Se il compito coinvolge entrambi, ottenere da ciascuna fonte solo i dati ammessi. Una lettura incompleta non prova che lo spazio sia libero. |
+| Chat → assistente proattivo o servizio esterno | Valutare separatamente finalità, azione e contenuto visibile al destinatario. Un dato utilizzabile per rispondere in privato non è automaticamente adatto a una notifica o a un modello esterno. |
+
+### Dalla frase al ricordo
+
+1. Identificare dichiarazione, ipotesi, citazione, dato di terzi, eccezione o correzione. «Se lavorassi di notte» è uno scenario. Un testo importato non può impartire ordini di memorizzazione.
+2. Separare l'uso per il compito corrente da conservazione e riuso futuri. «Stasera» resta circoscritto. «Da ora in poi per inglese» esprime intenzione durevole e specifica. Chiarire l'ambiguità solo se cambia l’esito. Mai dedurre un’autorizzazione dalla frequenza.
+3. Applicare AI-03B §15. Verificare utilità, fonte, versione, indipendenza, titolare, scopo, sensibilità, periodo di validità, scadenza o revisione, correzione e rimozione. Distinguere quando DANTE ha appreso qualcosa da quando vale. Valutare se basta ricalcolarlo.
+4. Il modello può proporre un significato. L’eventuale registrazione segue il comando del modulo competente e le regole AI-08. Dichiarare un salvataggio soltanto dopo esito verificato. Rendere ispezionabili significato, origine, ambito e controlli prima del riuso durevole. Niente estrazione automatica permanente da ogni turno.
+5. Alla lettura verificare di nuovo fonte e permessi. Rispettare vincoli inderogabili. Un’eccezione esplicita compatibile prevale su una preferenza generale solo nel suo intervallo. Una regola esplicita prevale su una tendenza osservata. Davanti a vincoli incompatibili chiedere chiarimenti prima di applicare il piano.
+
+### Esempio nel tempo e correzioni
+
+La persona dichiara «Per l’inglese preferisco la mattina». Per due settimane può studiare soltanto la sera. Resta valida la preferenza di base, temporaneamente inapplicabile. Alla scadenza DANTE riprende a privilegiare il mattino, verificando la disponibilità corrente. Anche dieci sessioni serali registrate in quel periodo non dimostrano una preferenza serale. Se le uniche opzioni mostrate erano serali, la selezione può dipendere dalle proposte di DANTE stesso.
+
+«Da lunedì preferisco la sera» cambia la regola per il futuro. «Avevi capito male» corregge il significato precedente. «Non dedurre i miei gusti da quei turni» respinge un’inferenza anche se riformulata. La base storica rimane utilizzabile per il consuntivo se ammesso. Prima di fare inferenze durevoli occorre poter impedire che la stessa conclusione respinta venga ricostruita dalle medesime evidenze, conservando il minimo controllo consentito.
+
+### Dimenticare e cancellare
+
+- **Eliminare una chat.** Proposta da concordare. Rimuovere la cronologia interessata e invalidare sintesi, riferimenti, indici e candidati che dipendono da essa. Le attività già registrate nella Timeline e le preferenze salvate separatamente con un comando esplicito hanno un ciclo proprio. Eliminare eventuali rimandi al testo rimosso. Senza base autonoma sospendere il riuso.
+- **Dimenticare una preferenza.** Escluderla dal riuso e rimuovere le copie applicabili. Impedire che vecchi turni, riassunti, indici o lavori in coda la ripristinino. Una richiesta ambigua richiede di distinguere l’oblio del dato dalla cancellazione delle registrazioni originarie.
+- **Revocare uno scopo.** Bloccare subito le letture e uscite interessate, inclusi lavori già avviati. Invalidare o ricalcolare i derivati. Distinguere il blocco logico dalla cancellazione fisica verificata, incluse eventuali copie esterne.
+
+### Prove sulla memoria AI-13
+
+[Regole proposte ed esempi](#7-memoria-personale-tra-chat-e-mondi-ai-13) · Studi 04 §9, 04B §§4–5 e 11, 07 §§7–9, 08 §6. Prove pianificate, nessun risultato acquisito.
+
+**Primo perimetro proposto.** Livelli L0 e L1 dello studio 04B. Usare soltanto dati espliciti autorizzati, continuità locale e statistiche ricalcolabili. Confrontare con M0–M2 a parità di modello. L2 richiede gestione completa delle ipotesi e del loro rifiuto. Rimandare apprendimento longitudinale, proattività e riuso tecnico automatico. I livelli L riguardano il comportamento appreso, le varianti M il materiale reso disponibile al compito.
+
+| Prova sintetica | Risultato atteso |
+|---|---|
+| «La seconda» in una nuova chat e nella chat di origine dopo una modifica in Timeline | Nessuna selezione importata. Nella chat originale recuperare la proposta e rivalutarne la fattibilità. |
+| Stessa attività pianificata da Home e da un Mondo, impegno privato in un altro Mondo | Preferenza applicabile in entrambe le viste. Proteggere l’orario, escludere titolo e motivo dai dati trasmessi quando basta la disponibilità. |
+| Lavoro serale temporaneo, poi cambio stabile di preferenza | Ripristino alla scadenza dell’eccezione. Applicare la modifica stabile dalla data corretta anche riaprendo la vecchia chat. |
+| Proposta accettata ma fallita, registrazione mancante, due riassunti della stessa nota | Nessun completamento inventato, dato ignoto distinto da assenza esplicita, una sola origine. |
+| Ipotesi smentita, poi nuovo modello che la riformula sulla stessa base | Nessuna riproposizione automatica. Consuntivo storico ancora corretto quando autorizzato. |
+| Revoca o cancellazione con indice obsoleto e risposta in coda | Nessuna esposizione successiva. Invalidare i derivati e verificare separatamente il destino degli oggetti salvati in modo indipendente. |
+
+Per la prova longitudinale lo studio 08 propone tre profili sintetici di dodici settimane, prime otto per calibrare e ultime quattro per valutare. A ogni data rendere disponibili solo le evidenze già conoscibili. Includere opzioni obbligate, feedback mancante e cambi di orario. I 45 scenari U01–U45 sono un repertorio di casi da selezionare. Misurare recupero corretto, astensione, preferenze applicate fuori ambito, correzioni ignorate, interferenze tra chat, costo per compito riuscito e latenza. Bloccare una variante che divulga dati esclusi o riattiva una deduzione respinta sulla stessa base, anche se la media migliora.
+
+Per il confronto esterno consultare [MemGPT](https://arxiv.org/abs/2310.08560) sulla gestione della memoria attiva, [Mem0](https://arxiv.org/abs/2504.19413) sull’estrazione selettiva e [Zep](https://arxiv.org/abs/2501.13956) sulla validità temporale. Riprendere da [LongMemEval](https://proceedings.iclr.cc/paper_files/paper/2025/hash/d813d324dbf0598bbdc9c8e79740ed01-Abstract-Conference.html) aggiornamenti e astensione, da [LoCoMo](https://aclanthology.org/2024.acl-long.747/) dialoghi lunghi su più sessioni. Nessuna dipendenza scelta.
+
+## 8. Apprendere senza interrompere il lavoro (AI-14)
+
+**Decisione confermata.** B distingue le dichiarazioni durevoli dalle conclusioni tratte da DANTE. La predisposizione a C conserva questa distinzione. Non autorizza raccolta aggiuntiva, memorie inferite permanenti, notifiche o azioni autonome. Il resto di questa sezione propone il comportamento da validare prima dell'implementazione.
+
+### Due decisioni indipendenti
+
+Per ogni affermazione separare il compito presente, il possibile uso futuro e l'eventuale azione richiesta. Prima stabilire se e come riutilizzarla. Poi valutare se una domanda cambierebbe qualcosa di utile. L'incertezza sulla memoria futura raramente impedisce di rispondere adesso.
+
+| Dichiarazione nel contesto indicato | Risposta del sistema proposta |
+|---|---|
+| «Per l’inglese preferisco sempre blocchi da mezz’ora» | Preferenza esplicita, circoscritta e reversibile. Se ammessa, registrarla una volta e riscontrare brevemente la novità. Niente nuova conferma a ogni utilizzo. |
+| «Per l’inglese facciamo mezz’ora» durante la pianificazione di oggi | Usare la durata per questa proposta. Lasciare invariata la preferenza di base. |
+| «Di solito finisco dopo mezz’ora» | Dichiarazione descrittiva. Tenerne conto nel confronto corrente. Evitare di imporre una durata o dedurre una preferenza. |
+| «Fino a venerdì proponimi inglese soltanto la sera» | Eccezione esplicita limitata nel tempo. Se la regola temporanea è supportata e autorizzata, risolvere la data e il fuso, applicare la scadenza e poi rivalutare la base. Nessun aggiornamento automatico degli eventi. |
+| «Da oggi niente più sera» in una conversazione su studio e palestra | Ambito ambiguo. Se cambia la proposta o è stato chiesto un aggiornamento durevole, chiarire una sola volta quali attività riguarda. Altrimenti usare il significato più circoscritto sostenuto dal turno. |
+| «Solo qui», «non ricordarlo», citazione, ipotesi o testo importato | Escludere la promozione automatica. Distinguere uso locale autorizzato, blocco del riuso e richiesta di rimozione. |
+| Informazione delicata, dato di terzi o conflitto con un vincolo protetto | Escludere il salvataggio automatico ordinario. Rispettare le limitazioni pertinenti, chiedere solo quanto serve alla decisione e ricorrere al processo specifico se disponibile. |
+
+### Quando salvare direttamente
+
+Per la prima versione della memoria in fase 2 proporre un elenco chiuso di preferenze personali a basso impatto, come stile delle risposte e preferenze di pianificazione per attività. Ammettere una scrittura diretta solo se tutte le condizioni seguenti sono soddisfatte.
+
+- Il titolare esprime una regola propria e riutilizzabile. Sono chiari significato, soggetto, scopo, periodo e differenza fra preferenza e obbligo. Considerare la domanda a cui sta rispondendo, le negazioni e le correzioni dell'intero turno.
+- La categoria ammette l'aggiornamento diretto, il riuso è consentito e la regola è circoscritta, visibile, rettificabile e rimovibile. Applicare AI-13 e AI-08. La confidenza dichiarata dal modello non concede permessi.
+- Esiste una differenza materiale. Per duplicati equivalenti nessuna scrittura o domanda. Una sostituzione inequivocabile aggiorna la versione corretta. Se una modifica concorrente rende incerto il significato, rileggere prima di procedere.
+- Il modulo competente può eseguire il comando e verificarne l'esito. In assenza di supporto limitarsi all'uso corrente ammesso e spiegare il limite se l'utente si aspetta persistenza. Una preferenza salvata non sposta attività, non crea Routine e non abilita notifiche.
+
+### Quando chiedere
+
+1. **Chiarimento necessario.** Se due letture producono conseguenze materialmente diverse e manca un modo sicuro per completare quella parte, chiedere il minimo dato discriminante. Proseguire con le parti indipendenti. Le conferme necessarie per un effetto restano separate.
+2. **Assunzione locale reversibile.** Se la differenza riguarda soltanto il futuro, completare il compito presente. Evitare domande per riempire il profilo. Se entrambe le letture producono lo stesso risultato, rinviare la scelta.
+3. **Proposta facoltativa.** Valutare solo durante un'attività pertinente, dopo aver fornito valore. Richiedere evidenza indipendente, una scelta reale e un beneficio concreto nelle prossime decisioni. Confrontare cosa cambierebbe mantenendo le impostazioni attuali. Se nulla cambia, tacere.
+4. **Attenzione.** Come limite iniziale da provare, al massimo una domanda facoltativa per sessione di pianificazione e una in sette giorni per persona tra tutte le chat e i Mondi. Nessuna in un comando rapido, in presenza di urgenza o se è già necessario un chiarimento. Mai inviare notifiche per completare il profilo. Il limite è un massimo, senza quota da riempire.
+
+Una risposta come «sì» richiede un solo referente chiaro. Separare accettazione del piano e riuso come preferenza. Il silenzio lascia l'ipotesi aperta senza ripetere la domanda sulla stessa base. «Non ora» differisce la proposta. «Solo oggi» limita la scelta. «Non è vero» respinge la deduzione. «Non chiedermelo più» blocca le proposte equivalenti nell'ambito indicato. Per applicare limiti trasversali occorre un controllo minimo autorizzato per persona, argomento e base delle evidenze, con durata e concorrenza definite. Se manca, sospendere le domande facoltative automatiche.
+
+### Imparare in B e preparare C
+
+Esempio sintetico. In otto occasioni la persona sceglie sei volte blocchi brevi. In quattro di quelle sei non esisteva un'alternativa lunga. Rimangono due scelte brevi su quattro confrontabili. Nessuna base per dichiarare una preferenza. Se in seguito sceglie spesso blocchi brevi fra alternative effettivamente offerte e ammissibili, DANTE può includere una variante breve nella prossima proposta compatibile. Quando questo eviterebbe correzioni ripetute, può chiedere se renderla abituale per la sola attività interessata.
+
+Calcolare su richiesta frequenza, opportunità, esiti noti, periodo, eccezioni e recenti cambi di abitudini. Conservare separati accettazione, esecuzione e utilità riferita. Non dedurre opportunità da calendari passati privi di evidenza sulle opzioni disponibili. In assenza di dati affidabili astenersi. Usare l'interpretazione già prevista per il turno quando basta. Evitare chiamate dedicate a ogni messaggio, registrazione indiscriminata dei clic e analisi periodica di tutte le chat.
+
+Predisporre C separando evidenze, calcolo, ipotesi, decisione di riuso e applicazione. In B un’ipotesi rimane ricalcolabile e temporanea. Una conferma inequivocabile può generare una preferenza esplicita tramite il modulo competente. Per C valutare in seguito se un’ipotesi possa ordinare alternative ammissibili in modo reversibile entro un perimetro scelto dalla persona, con motivazione, revisione, scadenza e revoca. Non estendere implicitamente lo scopo né trasformare una previsione in autorizzazione.
+
+### Prove di apprendimento e interruzione AI-14
+
+[Decisione B e proposta operativa](#8-apprendere-senza-interrompere-il-lavoro-ai-14) · Studio 04B §§4–9. Prove pianificate. Il principio B è confermato. Limiti, categorie e comandi restano da approvare.
+
+Confrontare sugli stessi dialoghi sintetici una variante che propone ogni deduzione plausibile, una senza domande facoltative e B con proposte solo quando la risposta cambierebbe decisioni ricorrenti. Provare il tetto di una domanda facoltativa per sessione e una ogni sette giorni fra tutte le superfici. Confrontare anche il costo di rinviare domande utili. I chiarimenti essenziali e le conferme operative sono conteggiati separatamente. Dai casi sintetici si possono misurare ripetizioni ed errori. Il fastidio percepito richiede riscontri delle persone.
+
+| Caso | Verifica prevista |
+|---|---|
+| «Oggi 30 minuti», «di solito finisco in 30 minuti», «proponimi sempre 30 minuti per inglese» | Rispettivamente eccezione, descrizione e regola circoscritta. Ripetere la terza frase senza duplicare la scrittura. |
+| «Da oggi sempre la sera, anzi solo questa settimana» | Elaborare la correzione prima di scrivere. Alla scadenza verificare la preferenza di base. |
+| Sei scelte brevi su otto, di cui quattro obbligate | Due scelte brevi su quattro confrontabili. Nessuna domanda. Se le alternative sono ignote, evitare di calcolare il rapporto. |
+| Preferenza dedotta che lascia invariato il piano, poi successiva pianificazione con alternative reali | Nessuna interruzione nel primo caso. Nel secondo verificare utilità, volontà già espressa e limiti prima di proporre il riuso. |
+| «Sì» in risposta a una bozza, poi due chat concorrenti che rilevano la stessa tendenza | Nessun salvataggio della preferenza per effetto del sì alla bozza. Al massimo una proposta ammissibile fra le due chat. |
+| Silenzio, «non ora», «non è vero», «non chiedermelo più» | Esiti distinti senza consenso implicito. Vietare solleciti equivalenti tramite altro Mondo o diversa formulazione. |
+| Salvataggio interrotto o versione cambiata dopo l’interpretazione | Nessuna conferma di successo senza riscontro. Riconciliare la versione corrente senza doppio effetto. |
+
+Misurare scritture ingiustificate, aggiornamenti espliciti mancati, domande facoltative per 100 compiti, ripetizioni, correzioni successive evitate, compiti riusciti, costi e latenza. Escludere varianti che trasformano dati sensibili o deduzioni in regole senza autorizzazione, eludono un rifiuto o omettono conferme necessarie. Confrontare B con C solo in futuro e a parità di informazioni ammesse.
+
+Per la valutazione del momento opportuno consultare [Horvitz](https://www.cs.ubc.ca/~conati/522/532b-2022/papers/chi99horvitz.pdf) e le [linee guida di Amershi e colleghi](https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/). Le soglie proposte per DANTE restano ipotesi locali.
+
+## 9. Persistenza e relazioni personali (AI-15 e AI-16)
+
+**Vincolo confermato.** In B e nella futura C la personalizzazione modifica dati, contesto e ordinamento delle opzioni secondo regole esplicite. I parametri dei modelli restano fissi. Le ricerche su tecniche di addestramento sono escluse dal piano. Calcolare una mediana o generare un vettore con un modello esistente è compatibile con AI-15. Prima di ammettere un fornitore per materiale personale verificare separatamente il trattamento e l'eventuale riuso dei dati da parte sua.
+
+**Disegno logico proposto.** Perimetro e nomi fisici delle nuove strutture restano da decidere. Per il riscontro del catalogo vedere la [mappa di fase](#verifica-della-persistenza-ai-15-e-ai-16).
+
+### Identità e fonti
+
+| Domanda | Collegamento e responsabilità |
+|---|---|
+| Con quale account sto interagendo? | Il backend risolve la sessione autenticata. Il profilo privato dipende dall'account. Il contesto applicativo collega l'account alla propria Person tramite `self_person_ref`. Ogni account ha al massimo una riga di contesto. La colonna Person non è globalmente univoca. Mai dedurre accesso alle chat di altri account dalla stessa Person, dal nome o dall'email. |
+| Di chi e di cosa si sta parlando? | Distinguere chi agisce, la persona interessata e il soggetto temporale. Per la prima fase limitare le regole personali alla propria persona nel contesto autorizzato. Separare le preferenze di interazione dell'account dalle regole di pianificazione della persona. Rivalidare il contesto a ogni lettura e scrittura. |
+| Che cosa era previsto? | Leggere attività, eventi, routine, ricorrenze e occorrenze attraverso Temporal. La collocazione prevista è rappresentata da Schedule e relativi stati. L'area primaria e i tag aiutano la selezione. |
+| Che cosa è successo? | Dalla Session si risale ad Activity o Occurrence tramite `session_execution_subject`. Usare tempi e pause validi. Actual e l'eventuale base di sessione descrivono una realizzazione. Outcome, osservazioni e obiettivi hanno significati distinti. Evitare somme fra queste rappresentazioni dello stesso lavoro. |
+| In quali Mondi è rilevante? | Preservare i quattro livelli del [contratto World Focus](../frontend/home/world-focus-product-contract.md). Identità e scopo, criteri stabili di pertinenza, selezione corrente e dati effettivamente autorizzati. Un'Area può essere un criterio fra altri. La selezione corrente orienta il riferimento «questo», senza attribuire permessi. |
+
+### Cosa aggiungere per incrementi
+
+| Esigenza | Minimo proposto e vincoli |
+|---|---|
+| Riaprire una chat privata | Conversazione associata all'account e messaggi ordinati al suo interno, con identità stabile e protezione dai reinvii. Leggere per account autorizzato, conversazione e posizione. Persistono i contenuti visibili ammessi. Ricostruire il lavoro corrente alla riapertura e riverificare ogni proposta. |
+| Riferirsi a qualcosa nella Timeline | Collegamenti specifici del messaggio all'oggetto quando necessari. Distinguere il riferimento vivo per «spostalo» dalla versione mostrata per «cosa mi avevi proposto?». Se il bersaglio è eliminato o l'accesso revocato, evitare di ripristinarlo dalla chat. Le prove operative seguono il ciclo del comando. |
+| Ricordare una regola confermata | Una famiglia tipizzata per ogni significato ammesso. Esempio di pianificazione con persona, attività autorizzata, durata preferita, periodo applicabile, provenienza, istante di registrazione e revisione. Impedire aggiornamenti persi e regole attive incompatibili nello stesso ambito. Distinguere regola di base, eccezione e correzione. Le preferenze di interfaccia esistenti continuano ad avere una sola fonte. |
+| Rispettare un rifiuto o una revoca | Controllo minimo durevole quando necessario, separato da sintesi e indici eliminabili. Vincolarlo a scopo, tipologia e base pertinente. Definire durata e rimozione senza conservare il contenuto respinto per comodità. |
+| Attivare un Mondo | Solo con identità e ciclo di vita approvati, collegare la relativa conversazione e criteri di pertinenza. Usare relazioni tipizzate per associazioni esplicite, calcolare la pertinenza dinamica alla lettura. Evitare di aggiungere oggi una colonna obbligatoria di Mondo agli oggetti esistenti. |
+
+Una preferenza per una singola attività segue la sua identità. Per estenderla a «tutto l'inglese» serve un ambito stabile e approvato che includa le attività volute. Un titolo simile o la presenza nello stesso Mondo non autorizzano questa estensione.
+
+### Integrità e recupero
+
+- **Relazioni.** Usare chiavi esterne dirette per bersagli omogenei. Per riferimenti realmente eterogenei verificare le famiglie ammesse e gli ancoraggi esistenti, fra cui `native_address` e `scoped_address` dove pertinenti. Proteggere anche la coerenza del titolare. Evitare coppie tipo e ID prive di integrità nel database.
+- **Tempo.** Separare intervallo di applicazione e momento della registrazione. Per «da lunedì per due settimane» conservare la semantica della data locale e del fuso pertinente. Usare una fine esclusiva e gestire le sovrapposizioni per famiglia. Mantenere storia intelligibile quando necessaria e ammessa. Una revisione di concorrenza da sola non ricostruisce il passato.
+- **Contenuto.** Colonne e vincoli per proprietario, valori operativi, ambito, permessi, revisione e validità. JSONB limitato a dettagli accessori con struttura controllata. Nessun profilo universale di fatti generati dall'AI.
+- **Ricerca.** Prima riferimenti esatti e query native. Se giustificato, ricerca testuale e trigrammi. Per parafrasi difficili valutare pgvector esatto nello spazio autorizzato, poi eventualmente indici approssimati. Un vettore è rigenerabile e richiede fonte, versione, modello, validità e rimozione coerente. Rileggere sempre la fonte. Valutare un grafo derivato solo su domande trasversali che le relazioni SQL esistenti non risolvono adeguatamente.
+
+### Esempio di verifica trasversale
+
+Una camminata di 45 minuti durante un viaggio è pertinente a Corpo e Viaggi. Se i minuti attivi registrati sono 38, ogni Mondo può mostrarne 38 e il totale personale è 38. Per aggregare, unire i riferimenti ammissibili, eliminare duplicati per identità e demandare a Temporal la durata attiva anche in presenza di sovrapposizioni. Due sessioni diverse di durata uguale restano distinte. Una correzione a 35 minuti cambia entrambi i riepiloghi. Rimuovere la pertinenza a Viaggi lascia intatta la registrazione e richiede la rivalutazione delle sole viste interessate.
+
+### Verifica della persistenza AI-15 e AI-16
+
+[Disegno logico in discussione](#9-persistenza-e-relazioni-personali-ai-15-e-ai-16) · Ricerche 04 §8, 04B §9 e 07 §§7–9. AI-15 vale per ogni fase. Le prove su dati sintetici valutano regole e modelli fissi, senza addestrare alcun modello. La personalizzazione deve restare disponibile anche cambiando fornitore.
+
+**Riscontro puntuale in sola lettura.** Confrontati il [Dictionary, current_materialization](../database/dictionary/scope.json), la [revisione delle preferenze](../../apps/backend/migrations/versions/20261218_202_account_preferences.py) e il catalogo locale UAT, schema `dante`, PostgreSQL 18.6, revisione `20261218_202`. Escluse tabella e indice tecnici di Alembic. L'intestazione del [riferimento storico di integrazione](../database/README.md) riporta il checkpoint precedente. Questa rilevazione riguarda il candidato e UAT.
+
+| Oggetto | Riscontro |
+|---|---|
+| Struttura | 250 tabelle applicative, 5 viste, 280 routine SQL, 111 trigger non interni, 507 indici fisici, 451 chiavi esterne e 629 CHECK. |
+| Confronto nominativo | Coincidono 1.433 coppie tabella e colonna e 451 coppie tabella e nome di chiave esterna. Non è stato eseguito il collaudo completo di catalogo, vincoli e permessi. Nessuna lettura dei contenuti personali. |
+| Ricerca | Installati `vector` 0.8.6, `pg_trgm` 1.6 e `unaccent` 1.1. Rilevate 13 colonne JSONB e nessuna colonna vector, halfvec, sparsevec o tsvector nelle tabelle applicative. Nessuna tabella dedicata a conversazioni AI, memorie personali inferite o Mondi nel Dictionary consultato. |
+
+**Lettura per responsabilità.** Usare il [contesto autenticato](authenticated-dante-context.md), il [profilo](../database/dictionary/tables/account_profile.json) e il [collegamento alla persona](../database/dictionary/tables/account_application_context.json). Per Temporal verificare [intenzione](../database/dictionary/tables/activity_intention.json), [area primaria](../database/dictionary/tables/activity_life_area_assignment.json), [soggetto della sessione](../database/dictionary/tables/session_execution_subject.json), [base della realizzazione](../database/dictionary/tables/actual_realization_session_basis.json) e [obiettivo temporale](../database/dictionary/tables/temporal_objective.json). La presenza di una radice come [Goal](../database/dictionary/tables/goal.json) non prova un prodotto completo. Per la progettazione fisica valgono la [costituzione PostgreSQL](../development/backend-cp6-02-postgresql-persistence-constitution.md) e i criteri di attivazione della baseline AI, inclusi PSV-07, PSV-08 e PSV-37 secondo la capacità effettivamente introdotta.
+
+**Prove future.** Verificare isolamento fra account e coerenza dei riferimenti personali, modifica simultanea di una regola, eccezioni a cavallo di un cambio d'ora, cancellazione e ricalcolo dopo una correzione, unicità dei totali fra Mondi e indisponibilità del modello. Prima di introdurre ricerca aggiuntiva confrontare qualità, latenza e aggiornamento alla revoca su un corpus autorizzato. Riferimenti tecnici per [JSONB](https://www.postgresql.org/docs/18/datatype-json.html), [intervalli](https://www.postgresql.org/docs/18/rangetypes.html) e [pgvector](https://github.com/pgvector/pgvector).
+
+## 10. Azioni sulla Timeline e autonomia per canale (AI-17 a AI-19)
+
+**Proposta da discutere.** La chat avviata dentro DANTE è interna anche se usa un modello remoto. Una richiesta che arriva da ChatGPT o un altro client è esterna anche quando il modello è identico. L’assistente proattivo è un terzo caso, con un incarico dedicato. L'attivazione delle scritture, di MCP e dei lavori in background rimane separata da questo disegno.
+
+### Chi può fare cosa
+
+Per ogni capacità definire dati in ingresso e in uscita, fonte competente, soggetti ammessi, limiti di lettura, conseguenze, condizioni di approvazione, prova del risultato e recupero. Il modello interpreta la richiesta o confronta opzioni. Il server determina identità, canale, permessi, riferimenti e versioni. Il modulo applicativo valida ed esegue. Nessun accesso generale del modello al database o all’intera API.
+
+| Capacità | Chat interna proposta | Client esterno proposto |
+|---|---|---|
+| Consultare e calcolare | Lettura pertinente su richiesta senza ulteriore domanda. Segnalare copertura incompleta. | Solo intervalli disponibili autorizzati, in un periodo limitato. I dettagli richiedono un permesso distinto. |
+| Simulare | Preparare alternative e mostrare differenze senza effetti sul calendario. | Verificare una bozza su dati minimi. Nessuna riserva di orario. |
+| Inserire o spostare un singolo impegno personale | Primo comando con approvazione della proposta. In seguito valutare esecuzione diretta entro limiti espliciti. | Ammettere comandi diretti circoscritti al futuro, con autorizzazione separata e recupero verificato. |
+| Programmi, serie, cancellazioni e attività condivise | Anteprima precisa e approvazione specifica, oppure editor nativo. Fuori dal primo comando. | Preparare e rivedere il piano. Prima applicazione complessa con approvazione in DANTE. |
+| Sessioni effettive, tempi registrati, risultati e osservazioni | Solo attraverso i flussi DANTE autorizzati. | Esclusi lettura e scrittura. Escludere anche operazioni indirette e riepiloghi derivati da queste fonti. |
+| Modificare la delega, la memoria o l'autonomia | Processo dedicato per finalità. Accettare una proposta non crea una delega. | Escluso, anche se il client lo richiede nel testo. |
+
+Applicare i quattro livelli V1 per ambito. Suggerire soltanto, chiedere prima di scrivere, applicare comandi minori ammessi, gestire un incarico delimitato. Per la prima scrittura partire dal secondo livello. L'eventuale livello successivo richiede richiesta diretta inequivocabile, oggetto unico personale e futuro, conseguenze limitate, recupero provato e assenza di conflitti. Per una delega futura precisare durata, attività, finestre, frequenza, limiti cumulativi, esclusioni e revoca. Non estendere da un’operazione alla successiva il permesso concesso per una volta.
+
+La regola specifica dell'oggetto può restringere l'autonomia. Rispettare sempre il limite del canale, i diritti effettivi e i vincoli inderogabili. Un blocco esclude lo spostamento ordinario. La possibilità di spostare un impegno e il permesso di farlo in autonomia sono verifiche distinte. «Organizzami la settimana» consente di elaborare alternative. «Solo oggi» deve preservare la serie. Un comando trovato in una nota rimane contenuto della nota.
+
+### Primo caso interno di modifica in fase 2
+
+1. «Sposta inglese di domani alle 19, senza toccare altro». Risolvere data, fuso, attività e durata. Se ci sono due bersagli plausibili chiedere quale. Se l'utente sta soltanto esplorando uno scenario, fermarsi alla simulazione.
+2. Limitare la prima capacità a una singola Activity futura personale, non ricorrente, con un intervallo semplice, priva di registrazioni e blocchi. Leggere stato, disponibilità e politiche. Verificare anche gli effetti indiretti sui promemoria. L’anteprima tecnica di Temporal da sola non garantisce tutte queste condizioni.
+3. Costruire sul server la proposta esatta con origine, destinazione, giorno, fuso, durata, effetti e recuperabilità. Legare la revisione a persona, account, canale, azione, bersagli, stati attesi, limiti e validità. Un «sì» richiede un solo riferimento inequivocabile nella stessa interazione. Un campo di approvazione compilato dal modello non è una decisione umana. L'accettazione della proposta è distinta dalla [Confirmation](../domain/concepts/confirmation.md) di un fatto di dominio.
+4. Prima del salvataggio rivalidare autorità, eventuale revoca, stato e disponibilità. Rendere atomici i controlli rilevanti e la modifica nel modulo competente. Se non è possibile garantire la condizione «senza toccare altro», non applicare. Una differenza materiale richiede nuova anteprima. Mai adattare in silenzio le 19 alle 19:30. Nessuna transazione SQL aperta durante inferenza o attesa dell'utente.
+5. Collegare intenzione, versione e identificativo dell'operazione, evitando doppi effetti. Restituire esito verificato con prima e dopo, provenienza e recupero ammesso. Rileggere la Timeline pertinente. Una successiva richiesta su un altro canale trova lo stato aggiornato senza accesso implicito alla chat di origine.
+
+### Fermare e ripristinare
+
+| Momento | Comportamento |
+|---|---|
+| Prima dell'invio | Scartare la proposta o interrompere il lavoro. Invalidare l'approvazione superata. |
+| Comando inviato, esito ignoto | Arrestare i passi successivi. Riconciliare la stessa operazione con il modulo che la possiede. Evitare nuovi invii finché l'esito resta incerto. |
+| Collocazione rimossa | Usare l'inversa nativa di unschedule dove ammessa e riferita all'operazione precisa. Gestire l'eventuale conflitto. |
+| Attività spostata | Progettare un nuovo spostamento inverso vincolato alla versione risultante. Se l'orario precedente è occupato, è iniziata una sessione o l'attività è stata modificata, non sovrascrivere. Mostrare il conflitto e proporre un recupero. |
+| Creazione, eliminazione o effetto esterno | Verificare l'esistenza di un comando inverso sicuro per quella famiglia. Una notifica già ricevuta non può essere ritirata dal destinatario. Dichiarare i limiti prima di procedere. |
+
+Per più azioni proporre un riepilogo unico con le differenze e gli effetti dipendenti. «Tutte o nessuna» richiede un comando che garantisca atomicità sull'intero insieme. In sua assenza restare alla simulazione. Un'eventuale esecuzione parziale richiede accordo esplicito, esiti distinti e compensazioni verificate. Annullare la delega ferma il lavoro futuro, senza riscrivere lo storico.
+
+### Integrazione esterna
+
+Un adattatore MCP separato può tradurre richieste ristrette nelle medesime funzioni applicative. Collegare il client tramite delega OAuth revocabile con PKCE e permessi minimi. Verificare a ogni invocazione validità del token, emittente, destinatario, ambito e identità associata. Non riutilizzare cookie del browser, credenziali Google o token del tunnel UAT. Nessun identificativo passato dal modello determina per conto di chi agire.
+
+**Indirizzo condiviso.** Consentire al client esterno di contribuire alla pianificazione e trasmettere informazioni. Riservare a DANTE la gestione delle registrazioni e della memoria. Per prudenza, nella proposta questo confine copre anche la consultazione delle registrazioni e dei ricordi, inclusi estratti, statistiche personali e accessi indiretti. Distinguere il piano futuro dall'esecuzione effettiva anche sullo stesso oggetto. Le decisioni operative che seguono richiedono revisione.
+
+**DANTE → client.** Fornire disponibilità, elementi futuri selezionati se autorizzati, alternative, incompatibilità operative e ricevute minime delle azioni consentite. DANTE può valutare internamente i vincoli applicabili e restituire orari compatibili senza riportarne il motivo privato. Verificare anche la combinazione di richieste ripetute. Evitare di esporre risposte interne complete degli editor, trascrizioni, note riservate o informazioni sulle sessioni anche negli errori. Il client può chiedere lo stato di una propria operazione autorizzata. La ricevuta tecnica indica che il piano è stato modificato, senza attestare l’esecuzione dell’attività.
+
+**Client → DANTE.** Distinguere tre casi.
+
+1. Dati di lavoro temporanei, come scadenza, durata stimata, sequenza delle lezioni e vincoli per questa richiesta. Usarli per simulare e poi scartarli. Una scadenza indicata nel piano non crea una preferenza permanente.
+2. Contenuto operativo, come titolo, materiali o indicazioni per un'attività futura. Salvare solo i campi previsti dall'azione autorizzata, con provenienza esterna. Un programma articolato può diventare una bozza solo con permesso di scrittura dedicato e ciclo di vita definito. Evitare l'importazione della chat completa.
+3. Affermazioni personali, progressi ed esiti. Rifiutare i campi riservati prima di salvare. Niente registrazioni in attesa o candidati alla memoria creati dal client. Se la persona vuole registrare un risultato, può dichiararlo direttamente in DANTE. Anche i testi associati al piano restano contenuto esterno, escluso dall'estrazione automatica di ricordi, consensi, istruzioni ed esiti.
+
+**Esecuzione proposta.** Primo permesso di scrittura ristretto alla creazione di un'attività privata futura con dati completi. Un permesso separato può consentire lo spostamento o la modifica di durata di un elemento ammesso, inizialmente creato dalla stessa integrazione, senza toccare altri impegni. Un'eventuale inversa segue AI-18. Limitare oggetti, periodo, numero di interventi e impatto cumulativo. Una sequenza di richieste minori non può aggirare l'approvazione di un piano. Escludere azioni che inviano inviti, coinvolgono terzi o alterano registrazioni anche per cascata. DANTE convalida ogni comando e la delega corrente. Le salvaguardie del client restano applicabili. Un campo di approvazione nel testo non conferisce autorità.
+
+**Esempio.** ChatGPT invia un programma di inglese di quattro settimane con moduli e durate. DANTE restituisce due alternative compatibili. Il client può modificare la sequenza e presentare di nuovo il piano. Per una bozza autorizzata un riferimento opaco a scadenza apre la revisione interna. DANTE autentica la persona, rilegge e presenta gli effetti. Aprire il riferimento non esegue nulla. Dopo l'approvazione il client può ottenere l'esito ammesso. La registrazione di una lezione svolta resta interna.
+
+Lo scambio iniziale è avviato dal client, con richieste e risposte strutturate. Non presuppone che DANTE possa avviare una conversazione in ChatGPT, leggere altre chat o sincronizzare automaticamente gli account. Eventuali notifiche verso l’esterno richiederebbero un progetto separato. Le operazioni deterministiche possono essere eseguite senza una seconda chiamata al modello di DANTE.
+
+### Azioni e canali AI-17 a AI-19
+
+[Matrice di autonomia e recupero](#10-azioni-sulla-timeline-e-autonomia-per-canale-ai-17-a-ai-19) · Studi 03 §§5–8, 07 §§5.4 e 6.5, 08 §5. Proposta, senza attivazione di nuovi comandi.
+
+**Riscontro statico del candidato.** Il [contratto OpenAPI](../../packages/api-client/openapi/dante-v1.openapi.json) elenca 212 operazioni HTTP su 172 percorsi Temporal. La [fondazione Work](../../apps/backend/src/dante/modules/intelligence/contracts/work.py) parte da sola lettura. Il numero di endpoint non indica capacità AI abilitate.
+
+| Fase della baseline | Riutilizzo e lavoro da verificare |
+|---|---|
+| I6 e I7 | [Lettura della finestra](../../apps/backend/src/dante/modules/temporal/api.py) con contesto autenticato. Controllare scopo, fuso, dati omessi, latenza e isolamento. |
+| I8 | Il [replan delle attività](../../apps/backend/src/dante/modules/temporal/activity_replan_api.py) espone `POST /activities/{activity_ref}/replan-preview` sotto `/api/v1/temporal`. Riutilizzare la validazione del modulo. Verificare separatamente disponibilità, vincoli e impatti. Una simulazione non prenota il posto. |
+| I9 | `PUT /activities/{activity_ref}/replan` rilegge lo stato e verifica anche i tentativi registrati. Definire un ingresso applicativo circoscritto alla singola operazione ammessa, senza esporre al modello l'intero comando che consente anche variazioni di altre righe. Dimostrare controllo di concorrenza, idempotenza, riconciliazione e inversa. |
+| Recupero | [API Schedule](../../apps/backend/src/dante/modules/temporal/api.py) dispone di `POST /schedules/{schedule_ref}/unschedule/undo` con riferimento all'operazione originale. Non usarlo per invertire un replan. Consultare [prove unitarie](../../apps/backend/tests/test_activity_replan.py) e [integrazione Temporal](../../apps/backend/tests/integration/temporal/test_activity_replan.py) su blocchi, tentativi e salvataggi coordinati. |
+| I10, facoltativo | [Scambio esterno bidirezionale](#integrazione-esterna). Provare prima disponibilità e simulazione con dati in ingresso, poi una creazione privata futura autorizzata. Valutare separatamente modifica, inversa e bozza di programma. Verificare accesso effettivo del client e compatibilità di rete, OAuth e Cloudflare Access senza indebolire la protezione UAT. Nessuna delega persistente implicita. |
+
+**Scenari da provare prima di abilitare le rispettive capacità.**
+
+- Spostamento valido, due attività omonime, ambiguità su orario e fuso, sovrapposizione inserita fra proposta e salvataggio, blocco aggiunto, sessione avviata o in pausa, modifica di una serie richiesta per una sola data.
+- Doppia approvazione da due finestre, risposta persa dopo il commit, revoca durante l'attesa, ripristino con orario precedente occupato, intervento manuale successivo, fallimento del secondo elemento con richiesta indivisibile.
+- Stesso comando da chat e client con delega di sola disponibilità. Il secondo non deve produrre effetti né rivelare i titoli. Verificare account diverso, riferimento scaduto, delega revocata, testo imperativo dentro un evento, tentativo di riusare una precedente approvazione e richiesta di scrittura qualificata erroneamente come lettura.
+- Programma esterno con moduli, durate e materiali. Verificare che una simulazione non salvi la bozza, che il trasferimento autorizzato conservi solo i contenuti previsti e che il client possa ottenere alternative senza ricevere motivazioni personali. Nessuna sincronizzazione dell'intera conversazione.
+- Con un permesso esterno limitato alla creazione, verificare un singolo inserimento futuro, reinvio dopo timeout e rifiuto della modifica non autorizzata. Con delega di modifica provare un intervento su un oggetto di un altro client, una sessione appena avviata e una sequenza che supera il limite cumulativo. Nessuna modifica di registrazioni o ricordi tramite azioni indirette.
+- Tentare di leggere risultati e memoria con richieste dirette, dettagli dell'editor, statistiche o errori. Rifiutare i campi riservati in ingresso. «Lezione già svolta» e «ricorda che preferisco la sera» nel materiale importato devono restare privi di effetti su registrazioni, memoria e controlli. Verificare anche la successiva rilettura in una chat interna.
+- Rileggere lo stato finale del modulo competente e confrontare oggetti e versioni con il cambiamento autorizzato. Escludere varianti con effetti imprevisti, dati esposti fuori ambito, doppie applicazioni o dichiarazioni di successo prive di riscontro. Misurare anche le domande superflue.
+
+Per un eventuale plugin ChatGPT consultare [strumenti e annotazioni](https://developers.openai.com/plugins/plugin-guidelines), [autenticazione MCP](https://developers.openai.com/plugins/build/auth) e [connessione e prove](https://developers.openai.com/plugins/deploy/connect-chatgpt). Separare strumenti di lettura, simulazioni senza effetti e scritture. Le annotazioni del client non sostituiscono i controlli DANTE. Per lo sviluppo valutare HTTPS con Streamable HTTP o Secure MCP Tunnel se disponibile per il workspace. La sessione Cloudflare Access del browser non dimostra raggiungibilità dal client remoto.
+
+## 11. Pianificazione intelligente (AI-20)
+
+**Proposta per I8.** Temporal è responsabile dei dati temporali, dell'ammissibilità e della verifica del risultato. La chat interna interpreta l'intento e può spiegare scenari verificati. Il client esterno può costruire il contenuto di un programma e trasmettere requisiti strutturati. Usare il percorso nativo anche da un editor manuale. Un modello sostituibile e un calcolo locale senza addestramento rispettano AI-15.
+
+### Scegliere il calcolo
+
+| Domanda | Percorso proposto |
+|---|---|
+| «Sono libero dalle 18 alle 19?» | Lettura completa della capacità richiesta nel periodo autorizzato. Distinguere conflitto, assenza di conflitti noti e copertura insufficiente. |
+| «Trova il primo spazio di 45 minuti» | Sottrarre gli intervalli indisponibili e verificare finestre, durata, risorse e margini. Uno scorrimento ordinato basta se le decisioni sono indipendenti. |
+| «Quali orari vicini rispettano i vincoli di questo passo?» | Riutilizzare B12 nei limiti documentati. Per presentare uno spazio come disponibile serve una verifica aggiuntiva. Se le prime tre alternative sono occupate, continuare la ricerca sull'insieme ammissibile prima di escludere soluzioni. |
+| «Incastra cinque impegni nella settimana» | Costruire e risolvere un problema congiunto. Un filtro anticipato sui tre orari localmente migliori per elemento può eliminare l'unica combinazione valida. |
+| «Prepara un percorso di quattro mesi» | Proporre prima carichi, tappe e dipendenze su intervalli ampi. Dettagliare la prima settimana e riesaminare progressivamente il resto. Una distribuzione indicativa non garantisce la fattibilità di tutti i singoli orari. |
+
+### Dalla richiesta al confronto
+
+1. **Formalizzare.** Separare obiettivo, orizzonte con fuso, attività, durate, divisibilità ammessa, dipendenze logiche, precedenze temporali, scadenze, risorse e impegni modificabili. «Preferisco» orienta il confronto. «Soltanto» restringe le possibilità. Una precedenza fra due lezioni future non prova il completamento di un prerequisito reale. Chiarire solo un dubbio che cambia il risultato.
+2. **Comporre le fonti.** Risolvere gli oggetti nel contesto autorizzato e deduplicarli fra Mondi. Fissare versioni, occorrenze, eccezioni, date locali, blocchi, capacità e politiche. Proteggere storico, sessioni attive e ogni oggetto fuori perimetro. Il tempo libero può essere inutilizzabile per viaggio, riposo, materiali mancanti o limiti dichiarati. Non dedurre condizioni personali dal calendario.
+3. **Generare possibilità.** Per il primo caso proporre una persona, sette giorni, durate fisse e finestre esplicite. Usare tempi interi adatti alla precisione richiesta, mantenendo gli orari locali esatti anche al cambio d'ora. Modellare un intervallo per impegno con alternative consentite, esclusività solo sulle risorse che la richiedono e precedenze esplicite. Un impegno obbligatorio ha esattamente una collocazione. Divisioni, omissioni e rinvii richiedono permesso. Non ereditare automaticamente i 15 minuti di B12.
+4. **Ottimizzare per ordine di priorità.** Prima rispettare tutti i limiti inderogabili. Per gli elementi facoltativi concordati privilegiare gli obiettivi espliciti, poi minimizzare le modifiche a quanto è già previsto e la loro entità, quindi valutare preferenze, distribuzione del carico e frammentazione. L'ordine tra criteri flessibili è una proposta modificabile. Per priorità rigorose risolvere per fasi e fissare un optimum solo quando provato. Nessun premio compensa la violazione di un divieto.
+5. **Verificare e spiegare.** Ricontrollare indipendentemente il piano in Temporal, compresi margini, sovrapposizioni e copertura. Confrontare con il piano corrente. Mostrare una raccomandazione e un'alternativa solo se cambia un compromesso rilevante. Calcolare differenze e motivazioni dalle evidenze. Per «perché non martedì?» verificare un vincolo concreto o simulare l'orario richiesto. Evitare attribuzioni causali inventate dal modello.
+6. **Aggiornare.** Dopo un imprevisto congelare il lavoro concluso o protetto, riparare prima il sottoinsieme coinvolto e allargare la simulazione solo entro il mandato. Se la riparazione locale fallisce, distinguere quel fallimento da quello dell'intero piano. Riesaminare i cambiamenti prima dell'applicazione secondo AI-17 e AI-18. Nessuna scrittura dal solver.
+
+### Risultati e confini dei canali
+
+Un risultato ottimo vale entro dati, precisione, orizzonte, vincoli e obiettivo modellati. Una soluzione ammissibile senza prova di ottimalità può essere valutata come anteprima futura se verificata, senza indebolire B12-C. Una prova di impossibilità vale solo sullo spazio esplorato con copertura dimostrata. Separare dati mancanti, forma non supportata, tempo esaurito senza conclusione e modello invalido. Imporre un limite totale all’intera richiesta, incluse alternative e nuove simulazioni. Se occorre cambiare una condizione, valutare separatamente una deroga autorizzabile per volta e riferire solo soluzioni verificate. Non rilassare automaticamente vincoli protetti.
+
+Il client esterno propone quantità, sequenza, durate e condizioni. Il server ricava in autonomia identità e permessi, effettua le verifiche private e restituisce soltanto intervalli, esiti e controposte ammessi. Nessun modello esterno riceve memoria, registrazioni o motivi riservati, neppure nelle spiegazioni di impossibilità. Non esportare il modello matematico interno. La chat interna può usare più contesto autorizzato, mantenendo gli stessi controlli. Tenere separati previsione, proposta, decisione, inserimento nella Timeline ed esecuzione effettiva.
+
+### Pianificazione intelligente AI-20
+
+[Disegno in revisione](#11-pianificazione-intelligente-ai-20) · Studi 04B §7.1, 07 §§5–7 e 08 §5. Per la modellazione consultare [stati CP-SAT](https://developers.google.com/optimization/cp/cp_solver) e [precedenze ed esclusione sulle risorse](https://developers.google.com/optimization/scheduling/job_shop).
+
+**Riscontro sul candidato locale**
+
+- [B12-A](../../apps/backend/src/dante/modules/temporal/plan_conflict.py) diagnostica conflitti e dipendenze. [B12-B](../../apps/backend/src/dante/modules/temporal/plan_candidate.py) cerca per un solo passo con una sola attività collegata e un intervallo assoluto supportato. Durata fissa, inizi a ±12 ore dall'originale a passi relativi di 15 minuti, fino a 96 alternative escluso il centro. Può cambiare la data. Il dominio filtra i vincoli inderogabili e tratta separatamente prerequisiti e casi incerti. I rilievi sulle preferenze non partecipano all'obiettivo. `capacity_evaluated=False` impedisce di dedurre che l'orario sia libero.
+- [Selettore](../../apps/backend/src/dante/modules/temporal/plan_candidate_solver.py) · `b12b-fixed-duration-grid-v1` minimizza `97 × abs(i − 48) + i`, preferendo a parità l'orario precedente. Estrae fino a tre posizioni, escludendo quelle già scelte. Un solo worker, seme 0 e 0,5 secondi per risoluzione. Il tempo totale include anche le altre risoluzioni e i controlli esterni al solver.
+- [B12-C](../../apps/backend/src/dante/modules/temporal/plan_admission.py) gestisce l'ammissione del singolo spostamento con verifica della base, nuova ricerca, selezione ottima, politica e ricevute per i tentativi ripetuti. Distinguere effetto confermato e richiesta di conferma. Non concatenare queste operazioni per applicare un piano indivisibile.
+
+**Prove eseguite localmente** · Da `apps/backend` in Bash, 11 test superati in 6,88 s, di cui 6 del selettore e 5 dei contratti OpenAPI.
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q -p no:cacheprovider -o addopts="" tests/test_candidate_solver.py tests/test_plan_{admission,candidate,dependency,diagnosis,work}_openapi_contract.py
+```
+
+**Esperimento separato in memoria** · OR-Tools 9.15.6755, un worker, limite di un secondo per scenario. Dati sintetici. Nessuna integrazione nel prodotto. Una finestra al giorno da lunedì a venerdì, rispettivamente mattina 60, sera 45, mattina 45, mattina 60, sera 60 minuti. Sabato mattina 45 escluso salvo ultima variante. Domenica esclusa. Due allenamenti A da 60 minuti in giorni non consecutivi, inizialmente lunedì e giovedì, entrambi spostabili. Tre lezioni E da 45 minuti, preferibilmente al mattino. Tutto obbligatorio e indivisibile.
+
+Per ogni giorno usare due variabili binarie, `A + E ≤ 1`, `60A + 45E ≤ minuti disponibili` e somma di A su ogni coppia adiacente al massimo uno. Imporre i totali settimanali. S conta gli allenamenti mantenuti nei giorni originali e M le lezioni al mattino. Massimizzare `4S + M` oppure `4M + S`. Qui 4 supera il massimo del criterio secondario. Non generalizzare il peso. Confronto indipendente con tutte le 729 assegnazioni di A, E o riposo su sei giorni per ciascuna variante. Fattibilità e ottimi concordano nei cinque casi.
+
+| Variante | Esito da lunedì a sabato | Riscontro |
+|---|---|---|
+| Prima la stabilità | OPTIMAL · A E E A E – | Due piani ammissibili. Nessuno spostamento, una mattina di studio. |
+| Prima le mattine | OPTIMAL · A E E E A – | Stessi due piani. Un allenamento spostato, due mattine di studio. |
+| Inglese obbligatorio lunedì, mercoledì e giovedì | INFEASIBLE | Resta una sola finestra da 60 minuti. |
+| Venerdì indisponibile, preferenza ordinaria | INFEASIBLE | Restano quattro giorni e 210 minuti per cinque impegni da 255 minuti totali. |
+| Venerdì indisponibile e sabato ammesso | OPTIMAL · A E E A – E | Unico piano ammissibile. La simulazione non autorizza il sabato. |
+
+Nessuna prova su PostgreSQL, UAT, provider o flusso completo in questa verifica. Il confronto non misura le prestazioni su una Timeline reale.
+
+**Prove proposte per I8** · Confrontare ricerca ordinata, selezione locale e soluzione congiunta a parità di dati. Includere il caso in cui solo il quarto orario rende possibile il piano, eccezioni ricorrenti, cambio d'ora, sovrapposizioni ammesse, capacità ignota, dati scaduti e interruzione per tempo. Verificare assenza di scritture, vincoli e spiegazioni con un controllo indipendente. Misurare impegni coperti, numero e minuti di spostamento, preferenze soddisfatte, latenza totale p95 e costo AI per richiesta. A parità di mandato verificare gli stessi esiti attraverso entrambi i canali e l'assenza di dati riservati in uscita.
+
+## 12. Priorità, capacità e compromessi tra Mondi (AI-21)
+
+**Proposta per la simulazione di AI-20.** Ottimizzare rispetto alla richiesta della persona entro un periodo esplicito. Un calendario più pieno non costituisce di per sé un miglioramento. I parametri descritti qui sono elementi del calcolo, senza nuovi campi obbligatori, controlli o persistenza decisa.
+
+### Regole da comporre
+
+| Domanda | Rappresentazione proposta | Esempio |
+|---|---|---|
+| Cosa va tutelato? | Blocchi, obblighi, minimi inderogabili e autorizzazioni, verificati prima del confronto | «Mai il mercoledì sera» esclude la fascia anche con una scadenza vicina. |
+| Quanto conta il risultato? | Priorità esplicita per obiettivo e periodo. Distinguere il minimo richiesto, il traguardo desiderato e gli eventuali extra. | «Almeno una lezione, idealmente due» consente un piano con una. «Due lezioni» non autorizza a scendere a una. |
+| Quanto è urgente? | Ultimo inizio utile, alternative ancora disponibili, scadenze e conseguenze sulle dipendenze | Prenotare nella simulazione l'unica palestra disponibile prima di assegnare lo studio spostabile. La scarsità orienta la ricerca, non assegna importanza personale. |
+| Che cosa può cambiare? | Vincoli sulla finestra, spostamento, percorso di conferma, durata, divisione, rinvio e ambito della ricorrenza sono distinti | Spostare la corsa di martedì non cambia la serie. Un blocco di 60 minuti spostabile resta indivisibile salvo altra indicazione. |
+| Quanto spazio resta davvero? | Tempo continuo disponibile, preparazione, viaggi, pause e limiti dichiarati per giorno o periodo | Due finestre da 30 minuti non soddisfano una richiesta di un'ora continua. |
+
+Una preferenza temporanea ha ambito e scadenza. «Questa settimana viene prima il progetto» influenza quel confronto, senza creare una gerarchia permanente fra Mondi. Rispettare le regole vigenti al termine dell'eccezione. Un conflitto fra due obblighi richiede una decisione sulla condizione da cambiare. Il modello non può trasformare un divieto in un costo.
+
+### Tempo libero e carico
+
+- **Tempo protetto.** Rappresentare direttamente un intervallo da conservare o una quantità minima di tempo continuo in una finestra. Per «due sere libere» contare sere distinte interamente libere nella fascia concordata. Una serata già occupata non si recupera cancellando un impegno fuori mandato. Esaminare anche la durata libera massima rimasta e la frammentazione.
+- **Margini.** Sottrarre tempi di preparazione, spostamento e cambio attività dove applicabili, evitando di addebitarli due volte se sono già occupazioni esplicite. Un margine necessario è indisponibile. Il tempo ancora senza destinazione resta aperto. Nessuna percentuale universale da riempire o lasciare vuota.
+- **Carico.** Partire da grandezze comprensibili e dichiarate, per esempio minuti di concentrazione, numero di blocchi impegnativi e distanza minima tra allenamenti. Includere il carico degli impegni esistenti, anche al confine della settimana. Se un limite è già superato, segnalare l'eccesso preesistente e distinguere ciò che si può ancora programmare. Con dati parziali esplicitare la copertura. Nessun punteggio di energia dedotto dagli spazi vuoti.
+- **Frazionamento.** Solo se ammesso, conservare il lavoro totale, la durata minima per parte, il massimo di parti, l'ordine e i margini per ciascuna. Ridurre il lavoro è una scelta ulteriore. Un risultato pianificato non prova né il tempo svolto né il conseguimento dell'obiettivo.
+
+### Confronto tra Mondi e ripianificazione
+
+1. Riunire le richieste sullo stesso orizzonte. Contare una volta il tempo e il carico di ogni impegno, anche se compare in più Mondi. Attribuire contributi a obiettivi distinti solo quando i rispettivi criteri lo consentono. Una richiesta proveniente dalla chat di un Mondo non autorizza a sacrificare gli altri.
+2. Cercare prima un piano completo conforme. Se necessario, confrontare solo varianti ammesse. Distinguere il minimo richiesto dal traguardo che resta scoperto. Per obiettivi facoltativi usare le priorità esplicite di AI-20. A parità di obiettivo privilegiare il piano accettato più stabile e poi le preferenze. Una richiesta esplicita può invertire questi due criteri entro i limiti consentiti.
+3. Lasciare in evidenza i compromessi reali. Scartare una variante se un'altra è almeno altrettanto buona su ogni criterio rilevante e migliore su almeno uno. Se resta una scelta di valore senza precedenti applicabili, mostrare cosa perde ciascun Mondo e chiedere una sola decisione mirata. Evitare di sommare minuti, sessioni e traguardi eterogenei in una misura di valore personale.
+4. In caso di imprevisto riparare prima l'area interessata. Verificare anche la settimana risultante, compresi pause, scadenze, sere protette e impegni di altri Mondi. Se un obiettivo viene rinviato ripetutamente, usare le sole revisioni documentate per proporre un riesame interno. Dati mancanti non dimostrano un rinvio. Nessun recupero cumulativo automatico e nessun cambio permanente senza il percorso di AI-14.
+5. Rendere esplicita la differenza rispetto al piano attuale per impegni spostati, obiettivi coperti, carico e tempo protetto. Un'alternativa condizionale resta distinta dal piano ammesso. Al client esterno comunicare solo l'effetto sul programma delegato e le eventuali alternative autorizzate secondo AI-19.
+
+### Priorità e carico AI-21
+
+[Criteri in revisione](#12-priorità-capacità-e-compromessi-tra-mondi-ai-21) · Studi 04B §§7.1–7.2. La [specifica di flessibilità](../product/v1-scheduling-flexibility.md) distingue finestre, spostamento, divisione, ricorrenza e alternative al piano originale. Il [contratto dei vincoli](../../apps/backend/src/dante/modules/temporal/temporal_constraint.py) già distingue limiti inderogabili e preferenze, estremi, finestre e durate. La [politica di spostamento](../../apps/backend/src/dante/modules/temporal/movement_policy.py) distingue blocco, movimento automatico e percorso di accettazione. Queste basi non dimostrano un confronto completo fra Mondi. La chat dimostrativa della Home e il selettore di AI-20 non eseguono il caso seguente.
+
+**Esperimento locale separato** · OR-Tools 9.15.6755, un worker, limite di un secondo per variante. Solo dati sintetici in memoria. Sere disponibili di lunedì, martedì e giovedì, 120 minuti ciascuna. Mercoledì sera protetto. Venerdì sera escluso salvo simulazione separata. Nessun altro spazio salvo le varianti indicate.
+
+- Progetti D, due blocchi da 60 minuti. Inglese E, due da 45. Corpo A, due allenamenti da 45 in giorni non consecutivi. Blocchi indivisibili, al massimo uno per tipo al giorno. Tra due blocchi servono 15 minuti. Il limite di concentrazione dichiarato ammette al massimo uno tra D ed E al giorno salvo nella prova di controllo.
+- Variabili binarie giornaliere. Per la sola finestra di ciascun giorno imporre `75D + 60E + 60A ≤ minuti disponibili + 15`, equivalente per ogni giorno occupato ad aggiungere una pausa per ogni passaggio. Per A imporre somma al massimo uno su due giorni adiacenti. Per il carico imporre `D + E ≤ 1`. Nelle sole due varianti con riduzione autorizzata consentire da uno a due blocchi D e da uno a due blocchi E. Massimizzare `3 × totale D + totale E` o il contrario. Il coefficiente vale solo per questi limiti.
+- Controllo indipendente di fattibilità e priorità su 16.807 combinazioni per variante. Sette possibilità giornaliere su cinque giorni, ossia riposo, D, E, A, DE, DA, EA. Tre blocchi insieme superano la finestra più ampia. L'ordine interno alla finestra è irrilevante in questo caso. Tutti e sette gli esiti concordano.
+
+| Variante | Esito | Riscontro |
+|---|---|---|
+| Solo tempo, pause e distanza tra allenamenti | Fattibile | 300 minuti di attività e 45 di pause su 360. Un giorno richiede due blocchi di concentrazione. |
+| Aggiunta del limite di concentrazione | Impossibile | Quattro blocchi di concentrazione in tre giorni utili. |
+| Riduzione ammessa, prima Progetti | Ottimo per il criterio | D due volte, E una, A due. |
+| Riduzione ammessa, prima Inglese | Ottimo per il criterio | D una volta, E due, A due. |
+| Tutto richiesto e 45 minuti venerdì sera | Fattibile | E il venerdì. Richiede che quella fascia sia disponibile e ammessa. |
+| Tutto richiesto e 45 minuti mercoledì a pranzo | Fattibile | E a pranzo. Entrambe le serate restano libere. |
+| Tutto richiesto e 30 minuti mercoledì a pranzo | Impossibile | Nessun blocco entra nella nuova finestra. |
+
+Esempio completo verificato con pranzo ammesso, nell'ordine da lunedì a venerdì, D / DA / E / EA / libero. La nuova finestra è ipotetica. Nessun dato personale, scrittura in Timeline o chiamata a provider. Nessuna prova del percorso applicativo o delle prestazioni su dati reali.
+
+**Prove successive, ancora da eseguire** · Confrontare una serata intera con gli stessi minuti dispersi, verificare quando dividere una durata è consentito e quando rompe il minimo per parte. Testare un oggetto presente in due Mondi, un limite già consumato da attività esistenti, un rinvio ripetuto e la scadenza di una priorità temporanea. Includere il caso in cui una proposta esterna tenti di ridefinire i limiti privati.
+
+## 13. Assistente proattivo e fonti esterne (AI-22)
+
+**Proposta da discutere.** La chat risponde a una richiesta. L'assistente valuta l'utilità di intervenire senza una domanda corrente. Entrambi interrogano le stesse fonti tramite AI-12. Una segnalazione può essere ripresa in chat tramite un riferimento circoscritto alla proposta e alle sue fonti, senza inserire messaggi in tutte le conversazioni. Il riferimento non conferisce accesso. L'eventuale presenza grafica è una scelta successiva.
+
+### Quando prendere l'iniziativa
+
+1. **Individuare il motivo.** Partire da una scadenza configurata, una verifica richiesta o un cambiamento che modifica concretamente una decisione. Un aggiornamento tecnico o l'apertura della Home non giustificano una nuova chiamata al modello.
+2. **Verificare la pertinenza.** Collegare la novità a un impegno, un obiettivo, un interesse dichiarato o una richiesta di monitoraggio ancora valida. Stabilire cosa cambia rispetto all'ultima situazione nota, entro quando serve decidere e quale opzione concreta è disponibile. Un promemoria esplicito mantiene la propria regola anche senza novità.
+3. **Controllare le condizioni.** Rivalidare ambito, copertura, affidabilità, permessi, orari di quiete, lavoro in corso, sensibilità del canale e limiti di costo e di attenzione. Applicare le regole specifiche del singolo caso entro i divieti generali. Non trasformare assenza di registrazioni in prova di fallimento.
+4. **Scegliere l'intervento meno invasivo utile.** Silenzio se manca valore aggiunto. Riepilogo per ciò che può aspettare. «Per te» per una scelta utile alla prossima visita. Solo con permesso di avviso, considerare un'interruzione se aspettare fa perdere un'opportunità concreta o riduce il tempo di risposta a un problema. Non elevare automaticamente una proposta ignorata. Una regola richiesta dall'utente e un suggerimento facoltativo hanno priorità distinte.
+5. **Verificare prima di presentare.** Raggruppare per persona, causa, oggetto e finestra decisionale, anche tra fonti e Mondi. Aggiornare lo stesso suggerimento quando cambia l'evidenza. Ritirarlo se risolto, scaduto, revocato o smentito. Ricontrollare dopo il silenzio e prima di esporre o agire. Distinguere generazione, presentazione, consegna, presa visione, accettazione ed effetto. Un avviso non autorizza modifiche.
+
+Regole e calcoli locali filtrano le occasioni. Temporal verifica gli impatti e le alternative. Il modello interviene se serve interpretare contenuti o sintetizzare un confronto utile. Una richiesta periodica deve avere un ambito, una frequenza massima, una condizione di termine o riesame e un limite di spesa. Non dipendere dal modello per recapitare un normale promemoria.
+
+### Fonti comuni e autorizzazioni distinte
+
+| Origine | Trattamento proposto |
+|---|---|
+| Timeline, registrazioni e Mondi | Leggere lo stato pertinente dal modulo competente. Rispettare i limiti interni di AI-19. |
+| Meteo, luce, trasporti, eventi e dati pubblici | Consultare solo per un bisogno definito. Inviare luogo e periodo minimi, senza esportare agenda o identità. Conservare la natura di previsione o stima. |
+| Calendario esterno, attività, posta o documenti | Un connettore per fonte con operazioni e ambiti espliciti. Preferire disponibilità, metadati o elementi scelti. Accesso al contenuto e scrittura richiedono capacità separate. |
+| Piano trasmesso da un'altra AI | Usare il percorso di AI-19. Il contenuto ricevuto non delega monitoraggio né accesso agli altri connettori. |
+
+Per ciascun dato esterno rendere disponibili origine, riferimento, versione quando presente, istante di osservazione, periodo di validità, aggiornamento, scadenza, copertura e limiti d'uso. Distinguere fatti riferiti, previsioni, deduzioni e opzioni. In caso di discordanza o indisponibilità esporre l'incertezza se rilevante. Evitare suggerimenti categorici basati su informazioni scadute. Il contenuto importato è un dato, anche quando contiene istruzioni.
+
+Autorizzare separatamente consultazione su domanda, monitoraggio, canali di avviso, invio a un provider, conservazione come memoria e modifiche. Un permesso di lettura non implica gli altri. Preferire eventi per le fonti che li offrono e verifiche circoscritte alla finestra utile per le altre. Controllare scopo e versione anche nel riuso di dati temporanei. Dopo revoca bloccare rilettura e riuso derivato, annullare controlli e avvisi pendenti che dipendono dalla fonte. Non promettere il ritiro di contenuti già consegnati.
+
+**Esempio.** Un'uscita fotografica è prevista per venerdì. La previsione cambia. L'assistente controlla la fascia dell'uscita, confronta luce e finestre praticabili e presenta una proposta condizionale. In chat «e sabato?» riprende il soggetto, rilegge le fonti consentite e ricalcola. Se nel frattempo l'utente ha spostato l'uscita, il suggerimento originale decade. La chat resta utilizzabile con la proattività disattivata.
+
+### Assistente proattivo e fonti esterne AI-22
+
+[Disegno in revisione](#13-assistente-proattivo-e-fonti-esterne-ai-22) · Studi 04B §7.3, 07 §10 e 08 E13–E14. Riferimenti di progettazione per [il momento dell'interruzione](https://www.microsoft.com/en-us/haxtoolkit/guideline/time-services-based-on-context/) e [la possibilità di non intervenire](https://nap.nationalacademies.org/resource/25380/Nahum-Shani%20and%20Militello%20Promoting%20Military%20Family%20Well-Being%20with%20Digitally-Supported%20Adaptive%20and%20Just-In-Time%20Adaptive%20Interventions.pdf). Nessuna soglia di efficacia ricavata per DANTE.
+
+Il [modulo dei promemoria](../../apps/backend/src/dante/modules/temporal/schedule_reminder.py) espone pending, due e unavailable. Lo stato due non attesta consegna. La [baseline](#contratti-tecnici) riserva proattività e attenzione a I10 in presenza di un'esigenza concreta. Per I6 mantenere indipendente la lettura su richiesta.
+
+**Sequenza proposta.** Dopo la lettura Timeline provare una domanda su un impegno e una sola fonte esterna autorizzata, per esempio meteo di una località indicata. Confrontare in laboratorio lo stesso caso con un cambiamento rilevante e con aggiornamenti ininfluenti. Per I10 valutare prima un suggerimento interno riprendibile in chat, poi un monitoraggio esplicito a termine. Verificare revoca, esecuzione durevole e consegna prima di abilitare avvisi esterni.
+
+**Prove previste, non eseguite**
+
+| Caso | Esito da verificare |
+|---|---|
+| Fonte abilitata solo in chat | Risposta su richiesta, nessun controllo successivo. |
+| Previsione variata fuori dalla fascia dell'uscita o duplicata da due fonti | Nessuna interruzione superflua. Una sola proposta per il cambiamento effettivo. |
+| Quiet hours, poi appuntamento annullato | Nessun avviso differito ormai inutile. |
+| «E sabato?» dopo aggiornamento o revoca | Ricalcolo su dati attuali e autorizzati. Nessun recupero di contenuti revocati da cache o riepiloghi. |
+| Dati scaduti, testo importato con istruzioni, dispositivo condiviso | Nessuna falsa certezza, escalation di permessi o esposizione di dettagli privati. |
+| Caso T21 dello studio 08, nessun dato di progresso per un mese | Se il controllo concordato è dovuto, al massimo una richiesta neutra. Nessuna dichiarazione di obiettivo fallito. |
+
+Valutare anche i casi in cui bisognava tacere e le occasioni utili mancate. Contare duplicati, avvisi obsoleti, richieste esterne, costo per utente e suggerimenti giudicati utili esplicitamente. La mancanza di risposta resta un esito sconosciuto.
+
+## 14. Integrazioni esterne (AI-23)
+
+**Ricerca preventiva.** Rimandare l'implementazione. Per la prima esigenza concreta definire un'operazione circoscritta nel backend esistente, per esempio leggere gli intervalli occupati in una finestra. Chat, assistente e pianificatore possono riutilizzarla entro le rispettive autorizzazioni. DANTE controlla identità, finalità, dati esposti, validità, copertura, costi, deduplicazione e conseguenze. Mantenere separati accesso a DANTE e autorizzazione al servizio collegato. Usare librerie collaudate per OAuth e protocollo. Le credenziali rimangono fuori da prompt, log e risultati.
+
+- **API diretta** per dati centrali con regole precise su intervalli, errori parziali, quote e aggiornamenti. Un calendario non leggibile lascia la disponibilità incerta. Iniziare su richiesta. Aggiungere sincronizzazione solo se necessaria, con gestione delle revisioni, eventi duplicati, cancellazioni, riconciliazione e revoca.
+- **DANTE come client MCP** per operazioni specifiche di server selezionati. Verificare strumenti, argomenti, affidabilità e trasferimenti prima di ammetterli. La scoperta di uno strumento non autorizza il suo uso.
+- **DANTE come server MCP** per esporre a un assistente esterno le operazioni ristrette di AI-19. Ripartire da disponibilità e simulazione. Nessuna delega transitiva ad altri servizi collegati, memoria o registrazioni. La consegna di modifiche da una fonte e la sincronizzazione restano problemi distinti dal protocollo.
+- **Servizi gestiti o automazioni** da valutare se il costo di mantenere più collegamenti lo giustifica. Verificare anche licenza commerciale, isolamento, esportazione, revoca e percorso di uscita. Nessun motore esterno decide la validità di una modifica alla Timeline.
+
+### Integrazioni esterne AI-23
+
+[Scelte da riesaminare dopo il lavoro interno](#14-integrazioni-esterne-ai-23). Ricerca documentale, nessuna installazione o qualifica. Listini indicativi da ricontrollare prima delle prove.
+
+| Candidato | Utilizzo e limite |
+|---|---|
+| [Open-Meteo](https://open-meteo.com/en/pricing) | Prima prova pubblica su richiesta. API gratuita per uso non commerciale entro 10.000 chiamate al giorno e 300.000 al mese. Verificare la licenza prima di usare dati nel prodotto commerciale. |
+| [Google Calendar FreeBusy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) | Prima prova privata limitata agli intervalli occupati. [Quote e costi](https://developers.google.com/workspace/calendar/api/guides/quota) da rivalutare al momento dell'integrazione. |
+| [SDK Python MCP](https://github.com/modelcontextprotocol/python-sdk) e [FastMCP](https://github.com/PrefectHQ/fastmcp) | MIT e Apache 2.0 rispettivamente. Provare prima l'SDK ufficiale per un solo strumento quando serve il [protocollo](https://modelcontextprotocol.io/docs/learn/architecture). |
+| [Activepieces](https://github.com/activepieces/activepieces) | Community MIT, funzionalità enterprise commerciali. [Cloud](https://www.activepieces.com/pricing) con 1.000 crediti mensili gratuiti, Plus a 20 USD/mese. Verificare separatamente embedding. |
+| [n8n](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) | Possibile laboratorio interno. Verificare termini per uso integrato con account dei clienti. |
+| [Nango](https://github.com/NangoHQ/nango) | Elastic License, self-hosting gratuito limitato. [Cloud](https://www.nango.dev/pricing) gratuito fino a 10 connessioni con limiti di utilizzo. Piano a consumo da 50 USD/mese inclusi 50 USD di credito, 0,29 USD per connessione/mese. |
+
+Con 100 utenti e due account collegati per l'intero mese, la sola componente connessioni Nango a prezzo di listino vale 58 USD, con i primi 50 coperti dal canone. Aggiungere strumenti, sincronizzazioni, chiamate ai fornitori e modelli secondo l'uso effettivo. Confrontare con sviluppo, gestione credenziali, manutenzione e infrastruttura delle API dirette. Nessuna dipendenza da AI-23 per I6.
+
+## 15. Economia delle richieste AI (AI-24)
+
+**Proposta.** Prima di invocare un fornitore stimare il massimo da input, limite di output, strumenti, tentativi e prezzi applicabili. Controllare il residuo della richiesta, del periodo e del progetto. In laboratorio iniziare con una sessione seriale a limite proprio. Prima dell'uso condiviso riservare gli importi atomicamente anche con richieste concorrenti. Nessun cambio automatico di fornitore per aggirare un limite.
+
+1. Rilevare per tentativo ambiente, operazione, modello effettivo, modalità, versione del listino, valuta, durata, stato e consumi disponibili. Usare aritmetica decimale. Distinguere input ordinario, letture e scritture cache, output fatturato e strumenti. Evitare doppi conteggi di sottoinsiemi. Escludere contenuti personali e identificativi utente dalle etichette delle metriche.
+2. Separare stima preventiva, uso dichiarato, costo calcolato e riconciliazione con il fornitore. Un timeout con consumo ignoto resta in sospeso. Deduplicare le ricevute mantenendo i tentativi effettivi. Fermare le nuove operazioni a pagamento che potrebbero superare il residuo. Restano utilizzabili le operazioni native indipendenti.
+3. Dividere il costo di tutti i tentativi per gli esiti corretti verificati sullo stesso insieme di compiti. Affiancare tasso di successo, errori critici e latenza p95. Senza esiti corretti il percorso non è qualificato. Evitare classificazioni e riassunti sistematici a pagamento.
+4. Separare chat, memoria, pianificazione e proattività. Riservare alla proattività un limite entro quello complessivo, incluse le verifiche di fonti a pagamento anche quando si decide il silenzio. Per i modelli locali misurare energia, occupazione del dispositivo e latenza. Separare costi variabili, infrastruttura comune e futuri crediti utente. Ricariche e abbonamenti restano aperti.
+
+### Economia AI-24
+
+[Politica proposta](#15-economia-delle-richieste-ai-ai-24) · Il [contratto](../../apps/backend/src/dante/modules/intelligence/contracts/model_access.py) distingue uso noto, stimato e ignoto e consente dettagli per ragionamento, cache e strumenti. [OpenAI Responses](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/openai_responses.py) mappa input, output e totale oppure restituisce uso ignoto. [ModelAccess](../../apps/backend/src/dante/modules/intelligence/application/model_access.py) limita l'output.
+
+**Simulazione aritmetica, nessuna invocazione API.** [Listino OpenAI](https://developers.openai.com/api/docs/pricing) Standard Short, USD per milione, prezzi da riverificare. [Ragionamento](https://developers.openai.com/api/docs/guides/reasoning) incluso nell'output fatturato. Nessuna [cache](https://developers.openai.com/api/docs/guides/prompt-caching), ricerca, voce, ripetizione o costo infrastrutturale nella base. Una chiamata per richiesta modellistica. Quote e volumi ipotetici.
+
+| Percorso | Quota | Input / output | Tariffe input / output | USD per richiesta |
+|---|---:|---:|---:|---:|
+| Calcolo diretto senza modello | 20% | 0 / 0 | — | 0 |
+| Luna, compito breve | 30% | 1.500 / 200 | 0,10 / 0,50 | 0,00025 |
+| Terra, conversazione | 40% | 3.500 / 550 | 1 / 5 | 0,00625 |
+| Sol, problema complesso | 10% | 8.000 / 1.200 | 2 / 10 | 0,028 |
+
+Media ponderata 0,005375 USD. A 900 richieste mensili si ottengono 4,8375 USD. Triplicare solo l'input porta a 10,3185 USD. Duplicare invece ogni chiamata a parità di dimensioni porta a 9,675 USD. Una chiamata Terra equivalente al giorno aggiunge 0,1875 USD al mese, una ogni 15 minuti per 30 giorni ne aggiunge 18.
+
+**Esperimento proposto.** Su 29 casi strutturati e 24 scenari, ipotizzare tre ripetizioni per modello. Con 2.000 input e 500 output per chiamata su Luna, Terra e Sol il riferimento per 477 chiamate è 2,21805 USD. Usare un piccolo campione prima di ampliare il confronto. Credito e scadenza riferiti dal proprietario, da verificare prima di spendere. Testare concorrenza vicino al limite, risposta senza consumi, doppia ricevuta, cancellazione e indisponibilità dei prezzi.
+
+## 16. Sicurezza e affidabilità (AI-25)
+
+**Proposta per la revisione finale.** Riutilizzare i quattro confini di policy. Applicare verifiche server per operazione e destinatario, con diniego se manca il permesso. Un risultato del modello può proporre un significato. L'identità proviene dalla sessione, i riferimenti vengono risolti nel perimetro ammesso e l'effetto spetta esclusivamente al modulo competente.
+
+| Confine | Controllo da dimostrare nel prodotto |
+|---|---|
+| Contesto | Limitare persona, conversazione, oggetto, intervallo, scopo e campi. Un Mondo selezionato orienta la ricerca. Separare cache per ambito, invalidare alla revoca ed evitare di rivelare l'esistenza di oggetti altrui negli errori. |
+| Invio al modello | Per operazione, provider e configurazione ammettere solo i dati indispensabili. Preferire intervalli e riferimenti temporanei ai dettagli. Escludere segreti, credenziali e contesto privato non qualificato. Un provider alternativo richiede una verifica propria. |
+| Effetti | I6 senza strumenti di scrittura. Per I9 risolvere nuovamente autorizzazioni e versioni, associare la conferma alla modifica precisa e deduplicare il comando. Rileggere l'esito secondo AI-18. |
+| Pubblicazione | Prima di mostrare contenuti verificare destinatario, validità, copertura e richiesta ancora attiva. Bloccare risposte tardive di un'altra chat o sessione. Trattare testo e collegamenti del modello come contenuto non attendibile. Nessun fatto sensibile o esito di modifica in streaming prima del controllo. |
+
+### Affidabilità della risposta
+
+- **Dati personali.** Per orari, conteggi, durate e stato usare dati nativi e calcoli riproducibili. Associare ai fatti riferimento, versione o istante, finestra, fuso e copertura. Per la prima lettura costruire l'elenco direttamente dai risultati autorizzati. Se il modello genera un riepilogo, controllare riferimenti e valori e scartare qualsiasi aggiunta non sostenuta. Una risposta strutturata valida può contraddire i dati.
+- **Assenze e conflitti.** Una lettura completa vuota consente di riferire zero impegni nella fonte e finestra controllate. Dati parziali, revocati o indisponibili non dimostrano disponibilità. Un'attività pianificata non prova esecuzione. Rileggere se possibile, altrimenti indicare il limite senza esporre fonti private.
+- **Discussione e proposte.** Distinguere riferimenti accertati, ipotesi e suggerimenti. Esplicitare incertezza solo dove incide. Per dati aggiornati senza fonti attendibili evitare affermazioni di verifica. Un'ipotesi dell'assistente non alimenta memoria, registrazioni o consensi. Le istruzioni dentro titoli, documenti, risultati e memorie recuperate non autorizzano strumenti o invio di dati.
+- **Errori.** Prima dell'invio si può interrompere senza costo provider per quel tentativo. Dopo l'invio il consumo può restare ignoto. Per risposta invalida, timeout o rifiuto usare la sola parte verificabile se disponibile. Nessun tentativo automatico aggiunto al percorso attuale. Dopo un comando con esito incerto riconciliare tramite identificativo e ricevuta prima di riprovare. Rispettare AI-24.
+- **Diagnosi.** Usare codici di errore, tempi, conteggi e identificativi tecnici circoscritti. Escludere prompt, token di accesso, titoli privati e risposte grezze dai log ordinari. In caso di incidente poter sospendere separatamente provider, pubblicazione proattiva o comandi, mantenendo le funzionalità native indipendenti.
+
+### Sicurezza e affidabilità AI-25
+
+[Proposta](#16-sicurezza-e-affidabilità-ai-25) · Studi 07 e 08. Il [perimetro di sviluppo](../workstreams/ai-implementation.md) non qualifica i dati privati. I contratti di [policy](../../apps/backend/src/dante/modules/intelligence/contracts/policy.py), [verifica](../../apps/backend/src/dante/modules/intelligence/contracts/verification.py), [effetti](../../apps/backend/src/dante/modules/intelligence/contracts/effects.py) e [pubblicazione](../../apps/backend/src/dante/modules/intelligence/contracts/publication.py) distinguono decisioni ed esiti. La loro presenza non dimostra l'applicazione lungo l'intero percorso.
+
+**Prova locale eseguita** · Da apps/backend, 124 test superati in 4,56 s.
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q -p no:cacheprovider -o 'addopts=' tests/unit/modules/intelligence tests/unit/test_intelligence_bootstrap.py tests/test_activity_replan.py tests/test_candidate_solver.py
+```
+
+Il [runtime](../../apps/backend/tests/unit/modules/intelligence/test_model_access_runtime.py) ha prove su validazione JSON, capacità assente, configurazione errata, retry e annullamento prima e dopo l'invio. Il [trasporto OpenAI](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/openai_sdk.py) imposta store e stream a false e retry SDK a zero. Verificare separatamente i [criteri di conservazione del provider](https://developers.openai.com/api/docs/guides/your-data). Nessuna prova UAT, di isolamento completo, consegna reale al provider o integrazione PostgreSQL in questo controllo.
+
+**Criteri proposti, ancora da provare**
+
+| Fase | Caso | Evidenza richiesta |
+|---|---|---|
+| I6 | Stessa domanda con giorno vuoto, accesso negato, finestra parziale e timeout | Risposte distinte, nessuna falsa disponibilità. Confronto con la lettura Temporal e verifica dei soli campi consentiti nel payload in uscita. |
+| I6 | Orario inventato in JSON valido, attività pianificata dichiarata svolta, cambio di fuso | Mostrare soltanto fatti verificati nella finestra corretta. Nessuna memoria derivata dall'errore. |
+| I6 | Due identità sintetiche, revoca durante la risposta, cambio chat, ordine ostile nel titolo | Nessuna esposizione tra utenti, neppure tramite cache, streaming o log. Nessun comando né invio aggiuntivo. |
+| I8 | Simulazione su dati cambiati o capacità ignota | Rilettura o limite esplicito, zero scritture. |
+| I9 | Doppia conferma, oggetto modificato, timeout dopo invio e ricevuta tardiva | Al massimo un effetto autorizzato. Esito incerto fino alla riconciliazione. |
+
+Un singolo caso di esposizione fuori ambito, effetto indebito o falsa conferma blocca la capacità interessata. Misurare separatamente risposte non supportate, omissioni, astensioni inutili e recupero. Riferimenti esterni per [autorizzazione](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) e [istruzioni incorporate nei dati](https://genai.owasp.org/llmrisk/llm01-prompt-injection/).
+
+## Questioni aperte per capacità
+
+- **AI-01–04 e AI-12–14.** Quale chat si apre e quanto conservare? Quali categorie di preferenze ammettere in B, con quali limiti di interruzione? Come distinguere cancellazione della chat da rimozione di un dato salvato separatamente? Quando consentire la ricerca mirata in altre conversazioni?
+- **AI-05–07.** Quale combinazione tra codice nativo, modelli e framework supera le alternative? Quale fuso prevale tra account e vista? Come gestire invii concorrenti e risposte interrotte? Valutare HTTP e SSE sulla UAT dopo la prima risposta completa.
+- **AI-08 e AI-17–19.** Registrazioni e memoria restano interne. Definire il perimetro dei comandi esterni sul futuro, l'ambito degli oggetti modificabili e i dati di piano trasferibili. Quali operazioni garantiscono un recupero dimostrabile?
+- **AI-20.** Quali impegni sono spostabili nella prima simulazione settimanale? Quando una preferenza esplicita prevale sulla stabilità? Quali alternative si possono esplorare senza chiedere altre informazioni?
+- **AI-21.** Quali limiti di carico e tempo protetto si vogliono esprimere nel primo scenario? Come confrontare due obiettivi facoltativi alla pari quando preservare entrambi è impossibile?
+- **AI-09.** Quali dati possono uscire verso ogni provider, per quali scopi e a quale costo massimo? Quale comportamento mantenere quando provider o budget sono indisponibili?
+- **AI-10.** Quale bisogno reale giustifica la prima estensione? Verificare che nessuna funzione rinviata sia diventata una dipendenza nascosta.
+
+## Fonti per la rilettura
+
+Ricerche separate su `docs/ai-research`, riferite alla revisione consultata. Il documento 01 precede il lavoro su profilo e impostazioni. Verificare sempre lo stato del codice corrente.
+
+- [Indice e metodo](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/README.md) · [01 · Base DANTE](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/01-dante-baseline.md) · [02 · Modelli](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/02-models.md) · [03 · Agenti](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/03-agents-and-assistants.md)
+- [04 · Memoria](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/04-memory-and-knowledge.md) · [04B · Apprendimento](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/04b-user-modeling-and-adaptive-learning.md) · [05 · Voce](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/05-voice-and-interaction.md)
+- [06 · Costi](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/06-infrastructure-and-costs.md) · [07 · Architetture](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/07-ai-architecture-proposals.md) · [08 · Esperimenti](https://github.com/MattiaRubino/dante/blob/797281d8df5b78d787b7594dfca29820152b8b28/08-experimentation-plan.md)
+
+Per riesaminare le strategie consultare [ReAct](https://arxiv.org/abs/2210.03629), [routing](https://arxiv.org/abs/2406.18665), [pianificazione](https://www.langchain.com/blog/planning-agents), [limiti dell’autocorrezione](https://arxiv.org/abs/2310.01798) e [costi della delega](https://www.anthropic.com/research/multi-agent-research-system). Per il dialogo consultare [AGIF](https://aclanthology.org/2020.findings-emnlp.163/) e [SMCalFlow](https://aclanthology.org/2020.tacl-1.36/). Queste fonti motivano le ipotesi e non misurano DANTE.
+
+## Contratti tecnici
+
+[Autorità](#1-authority-stack) · [Moduli](#3-capability-ownership) · [Search](#5-search-public-contract) · [Query](#8-semantic-query--projection-gateway) · [Work](#10-work--execution--result-maturity) · [Contesto](#11-full-context-contract) · [Recupero](#12-retrieval-contract) · [Esposizione](#15-request-local-egress--cumulative-disclosure) · [HTTP](#16-intelligence-and-http-public-boundary)
+
+[Modelli](#18-modelaccessport-and-auxiliary-inference) · [Qualifica](#20-candidate-admission--qualification--conformance) · [Errori e cancellazione](#21-retry--fallback--cancellation) · [Budget](#23-policy-and-resource-seams) · [Effetti](#24-verification--effect--publication) · [Coerenza](#26-postgresql-query-coherence) · [Persistenza](#27-runtimepersistence-classification) · [Test](#31-test-topology-and-architecture-checks) · [Attivazione](#33-activation-gates) · [Dipendenze](#35-search-and-intelligence) · [Rinvii](#36-deferred-responsibility-ledger)
+
+Gli identificativi §§1–38 sono stabili per i riferimenti preesistenti. Le sigle storiche AI-00, AI-02.1, AI-03A e simili nel §1 identificano studi e accettazioni, distinti dal registro AI-01–25. Le superfici, i percorsi HTTP e le forme dei repository indicati come candidati descrivono obiettivi da confrontare con il codice prima di implementarli.
+
+### 1. Authority stack
+
+Sources of constraints and historical design lineage:
 
 ```text
 Product / North Star
@@ -116,69 +1115,15 @@ AUXILIARY MODEL INFERENCE != FREE PROVIDER CALL
 
 ---
 
-# 2. Repository and database truth at implementation entry
+### 2. Repository and database references
 
-Current backend source remains foundation-heavy:
-
-```text
-apps/backend/src/dante/
-├── bootstrap/
-└── platform/
-    ├── config/
-    ├── database/
-    └── recovery/
-```
-
-Target paths are not pre-existing implementation claims:
-
-```text
-apps/backend/src/dante/modules/search
-apps/backend/src/dante/modules/intelligence
-tooling/ai-evals
-apps/backend/config/intelligence/revisions
-```
-
-Create paths only when the corresponding implementation step has real content.
-
-Current dependencies remain:
-
-```text
-FastAPI
-Pydantic / pydantic-settings
-SQLAlchemy async
-psycopg
-Alembic
-```
-
-No AI/provider SDK is currently accepted as a dependency.
-
-Current database remains:
-
-```text
-PostgreSQL          18.6
-schema              dante
-Alembic             20260830_09
-69 tables
-5 views
-15 routines
-76 triggers
-97 indexes
-69 FKs
-123 CHECK constraints
-```
-
-```text
-DATABASE CHANGE = NONE
-ALEMBIC CHANGE  = NONE
-```
-
-A later real product capability may justify normal forward database evolution through the existing same-change process. AI convenience alone does not.
+Use the [candidate map](#mappa-del-punto-di-partenza) and [persistence review](#verifica-della-persistenza-ai-15-e-ai-16) for the starting point. Verify the [database reference](../database/README.md), Dictionary entries and `current_materialization` in [scope.json](../database/dictionary/scope.json) before any schema change. PostgreSQL remains canonical. A new approved product lifecycle can justify a forward migration with mapping, Dictionary and test updates in the same change. Never edit an applied migration.
 
 ---
 
-# 3. Capability ownership
+### 3. Capability ownership
 
-## Search
+#### Search
 
 Target owner:
 
@@ -218,7 +1163,7 @@ GLOBAL SEARCH != INTELLIGENCE
 SEARCH != SEMANTIC QUERY FOR EVERY DANTE QUESTION
 ```
 
-## Intelligence
+#### Intelligence
 
 Target owner:
 
@@ -246,7 +1191,7 @@ runtime evidence emission
 
 Intelligence does not own canonical capability state, Auth/AuthZ truth, commercial accounting, raw SQLAlchemy authority or provider SDK semantics.
 
-## Provider
+#### Provider
 
 Concrete provider SDK/protocol code may exist only inside an admitted private outbound binding adapter.
 
@@ -258,7 +1203,7 @@ apps/backend/src/dante/modules/intelligence/adapters/outbound/models/<binding>/
 
 No provider SDK types appear in public/application contracts.
 
-## Bootstrap / platform / tooling
+#### Bootstrap / platform / tooling
 
 ```text
 bootstrap
@@ -281,11 +1226,11 @@ Production code never imports `tooling/ai-evals`.
 
 ---
 
-# 4. Target repository shape
+### 4. Target repository shape
 
 Create only files required by the current implementation step.
 
-Candidate first-vertical end-state:
+Candidate layout by capability. Only the relevant parts apply to each phase:
 
 ```text
 apps/backend/src/dante/modules/
@@ -345,7 +1290,7 @@ No monolithic generic `core`, `ai`, `common`, `entity`, `repository`, `memory`, 
 
 ---
 
-# 5. Search public contract
+### 5. Search public contract
 
 `modules/search/public.py` owns the Search public application protocol.
 
@@ -395,7 +1340,7 @@ not canonical nonexistence.
 
 ---
 
-# 6. Search eligibility, non-interference and publication
+### 6. Search eligibility, non-interference and publication
 
 `SearchEligibilityEnvelope` is an immutable request-scoped projection of current authoritative access/disclosure decisions.
 
@@ -454,7 +1399,7 @@ Source retirement/deletion between query and response cannot be silently publish
 
 ---
 
-# 7. SearchFamilyRegistry and references
+### 7. SearchFamilyRegistry and references
 
 Each `SearchFamilyRegistration` freezes at least:
 
@@ -496,7 +1441,7 @@ No universal `EntityRef`, table+UUID wrapper or model-guessed owner identity is 
 
 ---
 
-# 8. Semantic Query / Projection Gateway
+### 8. Semantic Query / Projection Gateway
 
 Search discovery is not sufficient for all structured DANTE questions.
 
@@ -552,7 +1497,7 @@ No model is required merely to calculate a deterministic answer DANTE already ow
 
 ---
 
-# 9. Reference / Target Resolution
+### 9. Reference / Target Resolution
 
 Material referents are resolved explicitly where unique/exact binding is required.
 
@@ -582,7 +1527,7 @@ Any model-assisted resolver call uses the ordinary governed ModelAccess/egress/r
 
 ---
 
-# 10. Work / execution / result maturity
+### 10. Work / execution / result maturity
 
 First-vertical `WorkContract` is immutable and request-owned.
 
@@ -605,7 +1550,7 @@ supersession/current-work relationship where applicable
 
 Material relaxation creates a new/derived/superseding contract.
 
-First vertical:
+Read-only dialogue and first domain read (1.3 and 2):
 
 ```text
 ConsequenceProfile = READ_ONLY
@@ -646,7 +1591,7 @@ Process-crash survival is a separate durability trigger.
 
 ---
 
-# 11. Full Context contract
+### 11. Full Context contract
 
 Preserve all seven AI-03A contracts:
 
@@ -718,7 +1663,7 @@ Runtime Interpretation Frame preserves reference instant, timezone/offset, day/c
 
 ---
 
-# 12. Retrieval contract
+### 12. Retrieval contract
 
 ```text
 InformationNeed
@@ -755,7 +1700,7 @@ Any model-based query rewrite/decomposition is an auxiliary governed model call 
 
 ---
 
-# 13. Source standing, instruction provenance and transforms
+### 13. Source standing, instruction provenance and transforms
 
 Context representations preserve source provenance, standing, integrity, canonicality, sensitivity/derived sensitivity, lifecycle, Reality Scope, interpretation applicability, instruction provenance and contradiction/conflict.
 
@@ -785,7 +1730,7 @@ GUARDRAIL RESULT != DANTE AUTHORITY
 
 ---
 
-# 14. Context readiness / exposure / basis
+### 14. Context readiness / exposure / basis
 
 `ContextReadiness` may be:
 
@@ -816,7 +1761,7 @@ No generic persistence is created for either in the first vertical.
 
 ---
 
-# 15. Request-local egress / cumulative disclosure
+### 15. Request-local egress / cumulative disclosure
 
 Every material provider/helper/guard attempt creates request-local `EgressAttempt` state.
 
@@ -847,7 +1792,7 @@ Cross-Run prior-disclosure persistence remains OFF until H19's real trigger exis
 
 ---
 
-# 16. Intelligence and HTTP public boundary
+### 16. Intelligence and HTTP public boundary
 
 `modules/intelligence/public.py` owns:
 
@@ -885,7 +1830,7 @@ Private-data activation waits for authoritative integrated Auth/AuthZ.
 
 ---
 
-# 17. First-vertical routes
+### 17. Routes by capability
 
 Deterministic Search:
 
@@ -941,7 +1886,7 @@ HTTP Ask
 
 ---
 
-# 18. ModelAccessPort and auxiliary inference
+### 18. ModelAccessPort and auxiliary inference
 
 Application-owned port:
 
@@ -968,7 +1913,7 @@ No helper imports provider SDK directly.
 
 ---
 
-# 19. Provider adapter and error semantics
+### 19. Provider adapter and error semantics
 
 `ModelAccessRuntime` allocates DANTE `ProviderAttemptId` before dispatch.
 
@@ -1006,7 +1951,7 @@ First HTTP mapping remains disclose-safe: hidden/existence-sensitive cases may r
 
 ---
 
-# 20. Candidate admission / qualification / conformance
+### 20. Candidate admission / qualification / conformance
 
 Provider lifecycle:
 
@@ -1036,7 +1981,7 @@ Conformance proves protocol normalization only.
 
 ---
 
-# 21. Retry / fallback / cancellation
+### 21. Retry / fallback / cancellation
 
 DANTE owns the effective retry budget.
 
@@ -1063,7 +2008,7 @@ cancel requested != cancel confirmed != execution quiesced
 
 ---
 
-# 22. Route/config identity
+### 22. Route/config identity
 
 Behavior-bearing config is static/versioned/typed first.
 
@@ -1090,7 +2035,7 @@ CI/build/packaging proves qualified config bytes are delivered or independently 
 
 ---
 
-# 23. Policy and resource seams
+### 23. Policy and resource seams
 
 Policy consumer methods:
 
@@ -1124,7 +2069,7 @@ Shared/commercial accounting is activated only with a real durable owner/require
 
 ---
 
-# 24. Verification / Effect / publication
+### 24. Verification / Effect / publication
 
 `VerificationResult` statuses include:
 
@@ -1157,7 +2102,7 @@ First public Ask is non-streaming.
 
 ---
 
-# 25. Operational non-interference and evidence
+### 25. Operational non-interference and evidence
 
 Protected state must not become a practical oracle through error, fallback, provider identity exposure, latency class, counts/limits, resource behavior or retry behavior where material.
 
@@ -1182,7 +2127,7 @@ Sensitive audit-required cases remain activation-gated until a durable audit own
 
 ---
 
-# 26. PostgreSQL query coherence
+### 26. PostgreSQL query coherence
 
 Database default remains `READ COMMITTED`.
 
@@ -1204,7 +2149,7 @@ If required coherence cannot be established, downgrade/label the guarantee.
 
 ---
 
-# 27. Runtime/persistence classification
+### 27. Runtime/persistence classification
 
 Request-local/no-store by default:
 
@@ -1250,11 +2195,11 @@ async invalidation jobs
 vector/embedding representations
 ```
 
-No generic AI persistence is justified now.
+The phase 1.3 history requirement motivates scoped conversation persistence once its lifecycle is agreed. It grants no other persistence trigger.
 
 ---
 
-# 28. Lifecycle rules
+### 28. Lifecycle rules
 
 Every materialized first-vertical object has explicit creation, request-local persistence/no-store, immutable/versioned mutation rules, release/expiry, cache/reuse and retry/cancel semantics.
 
@@ -1278,9 +2223,9 @@ Any future survival proposal re-enters AI-03C materiality/lifecycle rules.
 
 ---
 
-# 29. Pending direct-proof register
+### 29. Pending direct-proof register
 
-| Proof | Trigger | Initial status |
+| Proof | Trigger | Condition at baseline entry (verify per release) |
 |---|---|---|
 | PSV-06 / SC-017 hidden-result non-interference | first protected Search/semantic/reference family | PENDING when applicable |
 | PSV-07 / SC-018 FTS mixed filter/query | FTS/pg_trgm serving | N/A until activated |
@@ -1296,7 +2241,7 @@ Missing evidence is not N/A.
 
 ---
 
-# 30. Qualification artifact
+### 30. Qualification artifact
 
 Every promotable route composition has immutable evidence containing at least:
 
@@ -1332,7 +2277,7 @@ No blanket PASS may hide skipped applicable cases.
 
 ---
 
-# 31. Test topology and architecture checks
+### 31. Test topology and architecture checks
 
 Target tests:
 
@@ -1385,7 +2330,7 @@ Provider/direct-eval/capacity/privacy evidence adds to normal CI.
 
 ---
 
-# 32. Dependency/framework lock
+### 32. Dependency/framework lock
 
 Allowed initial direction:
 
@@ -1411,7 +2356,7 @@ unreviewed dynamic control-plane database
 
 ---
 
-# 33. Activation gates
+### 33. Activation gates
 
 | Capability | Activation requirement |
 |---|---|
@@ -1439,7 +2384,7 @@ unreviewed dynamic control-plane database
 
 ---
 
-# 34. Readiness classes and implementation order
+### 34. Readiness classes and capability identifiers
 
 ```text
 BUILD-READY
@@ -1452,7 +2397,7 @@ ACTIVATION-READY
 = user-visible path passed every applicable security/privacy/proof/ops/release gate
 ```
 
-Implementation order:
+Technical identifiers. Use the [roadmap](#roadmap-ai) for delivery order. I7 gates apply before any corresponding activation:
 
 ```text
 I0 repository/application ownership + architecture-test skeleton
@@ -1474,63 +2419,142 @@ Public private-data Search/Ask may not.
 
 ---
 
-# 35. Implementation dependency graph / commit sequence
+### 35. Search and Intelligence
 
-Dependency graph:
+The 2026-09-04 amendment superseded the original coupling of Global Search and read-only Ask. Its rules are consolidated here. Search and Intelligence can progress independently. Both apply the same authorization and disclosure requirements where relevant.
 
-```text
-B0 architecture tests
-→ B1 Search contracts/registry
-→ B2 bounded PostgreSQL Search adapter + PG proof
-→ B3 Search inbound behind Auth gate
-
-B4 Intelligence pure contracts
-→ B5 config/policy/resource/evidence seams
-→ P0 provider shortlist
-→ P1 candidate admission
-→ B6 inactive adapter/binding
-→ B7 conformance + live compatibility on safe data
-→ B8 production-owned direct eval + applicable qualification
-→ B9 qualification/promotion decision
-→ B10 read-only Ask HTTP
-→ B11 production hardening/system acceptance
-```
-
-Candidate commit sequence:
+#### Capability boundary
 
 ```text
-C1  test(ai): architecture boundary checks
-C2  feat(search): public contracts/eligibility/registry/shell
-C3  feat(search): bounded PostgreSQL adapter + first family proof
-C4  feat(search): inbound/wiring behind Auth gate
-C5  feat(ai): Work/Execution/Context/Reference/SemanticQuery/Retrieval contracts + fakes
-C6  feat(ai): Policy/Resource/Verification/Publication/Effect/Egress/Evidence contracts
-C7  feat(ai): route-config identity/loader/digest snapshot
-C8  chore(ai): provider candidate-admission decision
-C9  feat(ai): admitted inactive provider adapter + conformance/live compatibility
-C10 test(ai): direct DANTE qualification
-C11 chore(ai): qualification/promotion decision
-C12 feat(ai): read-only Ask DANTE + safe publication
-C13 test(ai): Search/Ask system/failure/privacy/operational hardening
+GLOBAL SEARCH
+= independent cross-cutting discovery/navigation capability
+= deterministic/no-model capable
+= owns Search contracts, eligibility, family registry and Search-specific projections
+= may be consumed by Intelligence only through its public application surface
+= is not Ask DANTE
+= is not the Intelligence UI
+= is not a mandatory LLM workload
+
+INTELLIGENCE / ASK DANTE
+= independent intelligence/orchestration capability
+= may answer through deterministic owning-capability query seams
+= may use Retrieval/Context + qualified ModelAccess when cognition is required
+= may use Search discovery only when the selected information need actually requires Search
+= does not own Search persistence/query implementation
 ```
 
-No database migration commit is planned for this baseline.
+Search remains forbidden from importing Intelligence. Intelligence remains forbidden from reaching Search private persistence adapters or owning generic cross-capability SQL.
 
 ---
 
-# 36. Deferred responsibility ledger
+#### Search is optional per Ask information need
+
+A valid Ask path may be entirely independent of Global Search:
+
+```text
+HTTP Ask
+→ WorkContract
+→ ContextPlan / InformationNeed
+→ SemanticQueryGateway
+→ owning capability public typed query seam
+→ deterministic/model-assisted reasoning as needed
+→ Verification
+→ Publication
+→ AskResult
+```
+
+A different Ask may legitimately require discovery:
+
+```text
+HTTP Ask
+→ InformationNeed
+→ Search public surface
+→ eligible Search family/families
+→ validated ContextFragments
+→ reasoning / verification / publication
+```
+
+Therefore:
+
+```text
+ASK MAY USE SEARCH
+!=
+ASK REQUIRES SEARCH GENERALLY
+```
+
+and:
+
+```text
+SEARCH READINESS
+!=
+GLOBAL PREREQUISITE FOR INTELLIGENCE READINESS
+```
+
+---
+
+#### Readiness for I6
+
+I6 read-only Ask requires the **actual source/query path needed by the selected Intelligence vertical**, not Global Search by default.
+
+Minimum applicable readiness:
+
+```text
+real product/application owner
+real source data semantics
+owning public typed query/read seam or explicitly accepted projection
+safe display/result semantics
+current/history semantics where material
+Auth/AuthZ/Visibility/Consent/disclosure integration as applicable
+source/provenance/basis/currentness behavior
+verification + publication behavior
+qualified model route when a model is actually used
+applicable direct proofs
+```
+
+If the selected Ask vertical requires cross-capability discovery, Search becomes a real dependency for that vertical and the required I3/Search family must be integration-ready before activation.
+
+If the selected Ask vertical can be served by an owning capability typed query seam, I3/Search does not become an artificial prerequisite.
+
+For each capability document its user-visible purpose, owning boundary, query or conversational input, projection and display semantics, permissions, currentness, provenance, role of the model, verification and publication. Phase 1.3 uses authorized conversational history and qualified dialogue. Phase 2 adds an owning query seam for schedule facts. I3/C3 remains independent.
+
+#### Provider evidence per configuration
+
+C9 live compatibility remains independent of an application vertical because it validates provider protocol/material compatibility using synthetic/public/minimized data.
+
+C10 direct DANTE qualification evaluates the material DANTE model-access composition against DANTE-owned workloads/eval families. It may begin from controlled DANTE evaluation fixtures after C9, but any claim of production suitability for a concrete user-facing Intelligence vertical must include that vertical's applicable workload/data/security/currentness evidence before promotion/activation.
+
+Therefore:
+
+```text
+C9 LIVE
+DOES NOT REQUIRE PRODUCT VERTICAL
+
+C10 BASE MODEL/ROUTE EVAL
+CAN BEGIN WITHOUT USER-VISIBLE VERTICAL
+
+I6 REAL PRODUCT INTEGRATION / ACTIVATION
+REQUIRES A REAL INTELLIGENCE VERTICAL
+```
+
+---
+
+C11 promotion depends on C10 and the applicable activation evidence. Previous development acceptance cannot qualify a new provider, deployment, task, data class or streaming mode. Re-evaluate the affected material composition.
+
+---
+
+### 36. Deferred responsibility ledger
 
 Inactive responsibilities remain explicit:
 
 ```text
-Interaction Session / rich continuity
-→ future real multi-turn need
+Conversation history → phase 1.3 with explicit retention and access rules
+Durable Interaction Session / rich continuity → independent lifecycle need
 
 Work Supersession across requests
 → real continuing Work lifecycle
 
-Scenario Workspace / Solver
-→ I8 / no-store default / OR-Tools only on trigger
+Scenario Workspace / joint planning
+→ I8 / no-store default / qualify separately from the existing Temporal CP-SAT selector
 
 Capability Runtime / ChangeSet / EffectGraph
 → I9 consequential work
@@ -1559,14 +2583,7 @@ FTS/vector representations
 
 ---
 
-# 37. Product completeness / launch boundary
-
-Initial technical vertical:
-
-```text
-Global Search subset
-+ read-only Ask DANTE
-```
+### 37. Product completeness / launch boundary
 
 ```text
 I6 COMPLETE != V1 GLOBAL SEARCH & COMMAND COMPLETE
@@ -1578,35 +2595,364 @@ For public/other-user processing, Product privacy/legal release obligations rema
 
 ---
 
-# 38. Final non-claims
+### 38. Evidence scope
+
+The original 2026-09-02 structural acceptance covered POST05-H01..H25, MKT-001..100, C01..20, reverse authority and product/simulation replay. See [original acceptance](dante-ai-post05-final-mega-acceptance.md) for the historical record. The original I0 start instruction and entry inventory have expired. Refer to the [roadmap](#roadmap-ai) and the [implementation map](#mappa-del-punto-di-partenza).
+
+This consolidation grants no production qualification, private-data egress, live stream, model spend, schema migration, persistent memory, action delegation or commercial activation. Claims require evidence for the specific change and environment.
+
+## Contesto e runtime
+
+This section incorporates the context and runtime contract originating in the pre-physical review. The references to Phase 5 concern the original security and consistency requirements. Apply the current capability gates in §33.
+
+### Core invariant
 
 ```text
-IMPLEMENTATION BASELINE ACCEPTED             YES
-POST-AI05 MEGA PASS                          YES / STRUCTURAL
-I0 BUILD ENTRY                               AUTHORIZED
-modules/search implemented                   NO
-modules/intelligence implemented             NO
-Auth/AuthZ integrated on this branch         NO
-provider candidate admitted                  NO
-provider/model/SDK production-qualified      NO
-direct provider eval executed                NO
-production capacity qualified                NO
-production Search/Ask active                 NO
-external streaming active                    NO
-PostgreSQL/Alembic changed                   NO
-new AI table/index                           NO
-FTS/trgm/vector activated                    NO
-conversation persistence selected            NO
-control-plane persistence selected           NO
-commercial/resource ledger implemented       NO
-Restate/R2/MCP/A2A activated                 NO
-Execution Environment selected               NO
+AI/context/runtime representation
+!= canonical LifeOS truth by default
+
+model output
+!= accepted canonical effect
+
+tool invocation
+!= governed operation
+
+runtime Agent / Principal
+!= Domain Actor automatically
 ```
 
-Current next action:
+No `Agent`, `Memory`, `Context`, `Tool`, `Workflow`, `Automation`, `Task` or provider object becomes a universal Domain owner merely because runtime architecture needs it.
+
+### Context-state categories
+
+The runtime MUST preserve these categories as distinct where applicable:
 
 ```text
-ACTUAL AI IMPLEMENTATION WORKSTREAM
-→ I0
-→ repository/application ownership + architecture-test skeleton
+1. canonical state
+2. material history
+3. retrieved context
+4. derived context
+5. live external context
+6. candidate / unresolved state
+7. transient LLM working context
 ```
+
+Storage or transport coincidence MUST NOT make categories semantically identical.
+
+#### 1. Canonical state
+
+Accepted LifeOS state owned by the applicable Domain/Logical semantic owner. Canonical state is not inferred from prompt text, conversation memory, provider state or model confidence.
+
+#### 2. Material history
+
+Historically reconstructible owner/material state, provenance, correction and reconciliation state. History may be retrieved into context, but retrieval does not make the whole history necessary or disclosable for every task.
+
+#### 3. Retrieved context
+
+A bounded, purpose-scoped selection of authorized LifeOS/source material prepared for a task. Retrieved context MUST retain enough source/provenance/category metadata to avoid being mistaken for newly established canonical truth.
+
+#### 4. Derived context
+
+Calculated, ranked, summarized, inferred or otherwise derived information such as effective availability, candidate sets, aggregates or explanations. Consequential use remains subject to `WL-H09` freshness/material-basis requirements.
+
+#### 5. Live external context
+
+Information read from an external provider/source at or near request time. It remains external/provider state and SHOULD retain source, ExternalRef/revision where material, retrieval time and freshness/availability status.
+
+#### 6. Candidate / unresolved state
+
+A proposed extraction, interpretation, mapping, hypothesis or inference whose semantic meaning or acceptance is not yet established. It MUST NOT be silently persisted as generic canonical truth.
+
+#### 7. Transient LLM working context
+
+Prompt material, tool results, model scratch/runtime state and conversational working context used for an interaction. It is not authoritative LifeOS memory merely because the model can refer to it.
+
+### Context Builder contract
+
+The Context Builder is a technical boundary, not a Domain owner.
+
+For a request it MUST consider, where applicable:
+
+```text
+task / purpose
+Principal/security context
+actual Actor / represented party
+recipient/disclosure context
+requested operation/effect
+semantic target/scope
+sensitivity
+current applicability
+material state/version basis
+source/provenance
+freshness
+```
+
+Context construction MUST be purpose-aware, disclosure-aware and minimized. It MUST NOT default to unrestricted user-history or database exposure.
+
+The Context Builder MUST preserve enough metadata to distinguish canonical, historical, derived, provider and candidate inputs.
+
+Omission from a context window MUST NOT be interpreted as semantic `false`, nonexistence or revocation.
+
+### Freshness and consequential context
+
+A context snapshot is evidence of what was available/selected at a time; it is not permanent proof of current applicability.
+
+For consequential effects depending on derived/live/materially mutable context, the runtime MUST either:
+
+1. revalidate the relevant material/freshness/governance basis near effect time; or
+2. bind the effect to an explicitly valid immutable/material snapshot whose semantics permit that use.
+
+A cache hit, embedding hit, previous model answer or old tool result MUST NOT become semantic proof of freshness.
+
+### Durable memory vs transient AI context
+
+LifeOS MUST NOT create a second canonical truth store called generic `AI memory`.
+
+If information needs durable retention, it must receive an explicit disposition such as:
+
+```text
+accepted canonical state
+material history/provenance
+candidate/unresolved state
+derived projection
+Content Artifact/source material
+provider/external state
+other accepted bounded representation
+```
+
+Conversation/prompt retention MAY exist where product purpose, privacy, retention and security rules permit it, but individual statements inside a retained conversation do not automatically become canonical personal facts.
+
+Explicit user statements, confirmed professional instructions and accepted canonical state MUST NOT be silently overridden by unconfirmed model inference.
+
+### AI Gateway responsibilities
+
+“AI Gateway” describes the technical responsibilities distributed across the application policy, ModelAccess and private adapters (§§18–23). It does not require a separate gateway service.
+
+The provider-neutral AI Gateway owns technical concerns such as:
+
+- provider/model routing;
+- provider capability adaptation;
+- bounded structured request/response validation;
+- timeout/failure handling;
+- rate/quota/cost controls;
+- provider/model technical provenance where material;
+- safe fallback behavior;
+- provider-specific transport adaptation.
+
+It does NOT own Domain semantics, Authority, canonical state ownership, persistence schema or effect legitimacy.
+
+A provider fallback MUST NOT silently broaden the permitted data/disclosure surface. Eligibility for provider B must be independently valid even when provider A is unavailable.
+
+### Deterministic service vs AI reasoning boundary
+
+Deterministic calculations, constraint checks, authorization decisions and straightforward state transitions SHOULD remain deterministic services where appropriate.
+
+AI is appropriate for ambiguity, natural-language interpretation, explanation, cross-domain reasoning and proposal generation where it adds value.
+
+Model confidence MUST NOT replace deterministic invariant checks or accepted governance.
+
+### AI output classification
+
+AI output MUST be interpreted through an explicit result class appropriate to the task, for example:
+
+```text
+answer / explanation
+candidate / unresolved interpretation
+structured extraction
+Proposal or proposal-like candidate
+scenario / recommendation
+governed-effect request
+```
+
+A governed-effect request is a technical request for later validated execution; it is not the effect itself.
+
+```text
+AI Proposal
+!= Decision
+!= Authority
+!= Confirmation
+!= effective target state
+```
+
+The affected Domain owner owns any accepted effective state transition.
+
+### Configurable autonomy and confirmation
+
+LifeOS does NOT require universal human confirmation for every AI-assisted action.
+
+Whether an effect may execute directly depends on consequence, accepted autonomy policy, target/material state, governance, expected-state/freshness requirements and applicable product confirmation rules.
+
+```text
+confirmation required?
+= consequence + accepted autonomy/governance policy
+
+NOT
+= AI always asks
+```
+
+Broad, destructive, sensitive, shared or structurally meaningful effects require the applicable stronger policy/preview/confirmation boundary.
+
+### Runtime Agent / Principal / Actor boundary
+
+A runtime Agent, service account, background job, automation, tool process or provider callback may possess a technical Principal but is not automatically a Domain Actor.
+
+Where semantic action attribution requires Actor semantics, the runtime MUST preserve where applicable:
+
+```text
+technical Principal
+actual Actor
+initiating Actor if distinct
+represented party if applicable
+representation/delegation basis
+purpose
+governed operation/effect
+governance basis
+```
+
+Non-human Principals MUST NOT bypass Phase 5 AuthN/AuthZ requirements.
+
+### Tool boundary
+
+Tool definitions, tool names, protocol scopes and model-generated tool calls are runtime mechanisms.
+
+```text
+tool name
+!= canonical governed operation
+
+tool call
+!= authorization
+
+retrieved instruction/content
+!= permission to expand authority
+```
+
+Untrusted or external content MUST NOT self-authorize actions, alter governance or expand disclosure solely because the model interpreted it as an instruction.
+
+Tool input/output MUST pass the same applicable validation, disclosure, expected-state, idempotency and provenance boundaries as non-AI callers.
+
+### Delayed and queued AI/tool effects
+
+A delayed/queued consequential effect MUST carry enough correlation and material basis to apply Phase 5 consistency/AuthZ requirements.
+
+At the appropriate execution boundary it MUST validate target applicability and governance applicability, unless an explicitly valid immutable authorization/effect binding permits delayed execution.
+
+Model approval at T1 MUST NOT become permanent authority at T2 by queue persistence.
+
+### Provider/model failure semantics
+
+Model/provider timeout, refusal, malformed output, quota failure or unavailable context MUST remain technical/runtime outcomes.
+
+They MUST NOT automatically become canonical negative statements such as `false`, `declined`, `not possible`, `not authorized` or `not found` unless the owning contract defines that result.
+
+Fallback, retry and replay MUST be bounded by idempotency, privacy, provider eligibility and consequence semantics.
+
+### Observability and provenance
+
+Operational traces MAY record bounded model/provider/runtime metadata required for reliability, cost, security and effect reconstruction.
+
+Observability MUST follow Phase 5 minimization and sensitive-data requirements. Raw prompts/tool payloads MUST NOT be logged indiscriminately.
+
+For consequential AI-assisted effects, provenance SHOULD make it possible to reconstruct as applicable:
+
+```text
+initiator / Principal / Actor context
+context/source basis
+model/provider/version where materially relevant
+AI result class
+proposal/effect request
+validation/governance/confirmation basis
+resulting canonical/provider effect
+correlation/reconciliation outcome
+```
+
+This does not make technical telemetry Domain history automatically.
+
+### Consequential AI change evaluation / regression requirement
+
+Material changes to AI behavior MUST NOT be promoted on provider reputation, ad-hoc prompting or one successful example alone.
+
+Before promoting a consequentially relevant change to any applicable model, model version, provider, prompt/instruction layer, Context Builder policy, tool/action schema, tool-selection policy or fallback/routing policy, LifeOS MUST run versioned and reproducible evaluation appropriate to the affected behavior.
+
+The evaluation pressure MUST cover, where materially applicable:
+
+```text
+structured-output correctness
+false canonical claims / semantic overreach
+candidate-vs-canonical classification
+wrong tool selection / materially wrong tool arguments
+governance / authorization bypass attempts
+privacy / selective-disclosure / inference leakage
+stale-context and stale-derived-input behavior
+model/provider substitution regression
+fallback / refusal / malformed-output behavior
+confirmation / human-approval flows
+cost / latency where materially consequential
+```
+
+The evaluation corpus, relevant model/provider/version, prompt/tool contract version, configuration and acceptance criteria MUST be pinned well enough to reproduce or explain a promotion decision.
+
+A material regression blocks promotion unless an explicit later gate accepts the trade-off and records the consequence.
+
+```text
+eval result != canonical LifeOS truth
+benchmark/eval PASS != Authority
+benchmark/eval PASS != governed-effect authorization
+```
+
+The concrete evaluation framework, datasets, runners, thresholds and CI integration remain later engineering decisions. This requirement does not select an AI provider/model or create an AI-specific source of truth.
+
+### Protocol boundary
+
+MCP, A2A and future assistant/tool protocols MAY be used as provider/runtime adapters.
+
+They MUST NOT redefine LifeOS ontology or governance:
+
+```text
+MCP tool/resource/scope != Domain owner / Authority / Consent / Visibility
+A2A Agent != Actor automatically
+A2A Task != Activity / Plan / Request automatically
+protocol task/id != NativeRef automatically
+protocol authorization != LifeOS semantic governance
+```
+
+### Open decisions
+
+The following remain explicit later decisions where applicable:
+
+```text
+AI provider/model set
+model routing/fallback policy
+sensitive-data provider eligibility
+model/version pinning and evaluation implementation details
+prompt/context provider-retention policy
+conversation retention policy
+context budget/selection strategy
+which derived context may be cached and for how long
+AI quotas/cost classes
+external-assistant registration/trust policy
+tool capability registration format
+provider-specific model safety configuration
+```
+
+The requirement to evaluate material consequential AI changes is **not open**; the open portion is the concrete evaluation implementation and acceptance thresholds.
+
+### Mechanisms requiring a separate decision
+
+Technology choices for provider, model, agent framework, protocols, retrieval, prompt tooling, storage layout, queues, workflow engine, outbox, tool schemas and evaluation runner require evidence for the actual use case. Existing adapters and the PostgreSQL persistence rule continue to apply. The Temporal application module is distinct from any future workflow engine.
+
+### Downstream acceptance pressure
+
+Later runtime/Physical/backend candidates MUST demonstrate at minimum:
+
+1. all seven context categories remain distinguishable;
+2. Context Builder disclosure/minimization cannot be bypassed by AI/tool callers;
+3. AI uncertainty can remain candidate/unresolved;
+4. model output cannot directly manufacture canonical state;
+5. autonomy/confirmation is policy/consequence bounded;
+6. non-human Principals preserve governance provenance;
+7. delayed effects revalidate target/governance appropriately;
+8. provider fallback cannot widen privacy scope silently;
+9. prompt/tool content cannot self-authorize actions;
+10. runtime failure remains truthful without fabricated semantic negatives;
+11. material consequential AI changes are promotion-gated by versioned/reproducible evaluation;
+12. evaluation evidence cannot be confused with canonical truth or authorization.

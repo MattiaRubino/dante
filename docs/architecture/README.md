@@ -36,29 +36,9 @@ Current protected-main application database truth is `20260906_18` with topology
 
 ## 3. AI / Intelligence
 
-Current AI architecture authority and durable evidence:
+[DANTE Intelligence — AI architecture and roadmap](dante-ai-implementation-baseline-final.md) is the single reference for decisions, technical contracts, delivery order, candidate implementation map and evidence.
 
-- `dante-ai-implementation-baseline-final.md` — final implementation architecture baseline
-- `dante-ai-search-intelligence-boundary-amendment-2026-09.md` — independent Search / Intelligence boundary
-- `../workstreams/ai-foundation-closure-2026-09-05.md` — deterministic foundation closure evidence
-- `../workstreams/ai-runtime-model-target-closure-acceptance-2026-09-05.md` — accepted development model-target/binding decision
-
-Permanent boundaries include:
-
-```text
-DANTE domain/application authority > model/provider authority
-Search != Intelligence
-Search remains deterministic and independently usable without AI runtime
-Intelligence consumes Search only through public Search surfaces
-provider/model output != canonical DANTE truth
-ModelTarget != ProviderBinding != model/deployment
-DEEP_REASONING may remain dormant without a physical binding
-production/private-data activation requires separate qualification
-```
-
-The current development binding uses Gemini 3.8 Flash through DANTE's application-owned `ModelAccess` boundary and native Gemini Interactions protocol. This is a development-foundation decision, not production/private-data qualification or permanent provider preference.
-
-The deterministic AI foundation is protected-main truth through PR #63 / merge `431fb34029baeacc9ef9f721e9626b39ca10dd39`.
+[Roadmap](dante-ai-implementation-baseline-final.md#roadmap-ai) · [Decision register](dante-ai-implementation-baseline-final.md#1-registro-delle-decisioni) · [Technical contracts](dante-ai-implementation-baseline-final.md#contratti-tecnici) · [Context and runtime](dante-ai-implementation-baseline-final.md#contesto-e-runtime)
 
 ## 4. Access/Auth and authenticated DANTE context
 

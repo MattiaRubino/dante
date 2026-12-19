@@ -46,7 +46,7 @@ possono aggiungere altri casi.
 
 Questo catalogo descrive l’implementazione HTTP. Nessuna rotta è abilitata automaticamente
 come strumento AI. Applicare la [governance delle capacità](dante-ai-04b-concrete-runtime-capability-architecture.md)
-e i [confini del contesto](ai-context-runtime-boundaries.md).
+e i [confini del contesto](dante-ai-implementation-baseline-final.md#contesto-e-runtime).
 
 1. Risolvere intenti, persona ammessa e soggetto. Se due card hanno lo stesso titolo o orario,
    disambiguare l’identità. Una modifica ricorrente richiede anche l’istanza e l’ambito.

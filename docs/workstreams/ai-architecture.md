@@ -1,6 +1,8 @@
 # DANTE AI Architecture Workstream
 
-- **Status:** CLOSED / STRUCTURALLY ACCEPTED / READY TO HAND OFF TO IMPLEMENTATION
+> Historical evidence only · 2026-09-02. Status, evidence and next steps below refer to that checkpoint. Use [DANTE Intelligence](../architecture/dante-ai-implementation-baseline-final.md#roadmap-ai) for the current plan and technical authority.
+
+- **Status at checkpoint:** CLOSED / STRUCTURALLY ACCEPTED / READY TO HAND OFF TO IMPLEMENTATION
 - **Branch:** `feature/ai-architecture`
 - **Closed:** 2026-09-02
 - **AI-02.1:** CLOSED / STRUCTURALLY ACCEPTED
@@ -40,7 +42,7 @@ Product/simulation replay                                    PASS
 
 No evidence required a Domain, Logical, Physical or PostgreSQL reopen.
 
-## 2. Current implementation authority
+## 2. Implementation authority at handoff
 
 A coder or agent starting implementation must begin from:
 
@@ -165,11 +167,11 @@ PSV-37           pgvector provenance when activated
 
 Missing applicable evidence is never treated as `N/A`.
 
-## 7. Current next action
+## 7. Original handoff to implementation
 
 The architecture workstream itself is closed.
 
-The next actual work is:
+The original handoff specified the following work.
 
 ```text
 ACTUAL AI IMPLEMENTATION WORKSTREAM

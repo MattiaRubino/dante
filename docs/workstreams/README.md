@@ -4,6 +4,10 @@
 - **Last reconciled:** 2026-12-18
 - **Rule:** current subsystem/workstream files describe present truth; Git/PR/archive preserve chronology
 
+## AI — DANTE Intelligence
+
+[Active handoff and execution plan](../architecture/dante-ai-implementation-baseline-final.md#roadmap-ai) · [Implementation map](../architecture/dante-ai-implementation-baseline-final.md#mappa-del-punto-di-partenza) · [Architecture and decisions](../architecture/dante-ai-implementation-baseline-final.md#1-registro-delle-decisioni)
+
 ## Phase 1 — Personal access, profile and settings
 
 - [Implementation map, 1.0 inventory and proposed sequence](phase-1-access-settings.md)

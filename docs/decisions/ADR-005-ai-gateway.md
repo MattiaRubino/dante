@@ -50,7 +50,7 @@ For consequential operations, a UI action, HTTP route, tool action or external p
 
 ## Phase 6 boundary qualification
 
-The current detailed runtime contract is [`../architecture/ai-context-runtime-boundaries.md`](../architecture/ai-context-runtime-boundaries.md), with provider/integration behavior in [`../architecture/integration-hub-boundaries.md`](../architecture/integration-hub-boundaries.md).
+The current detailed runtime contract is [DANTE Intelligence, context and runtime](../architecture/dante-ai-implementation-baseline-final.md#contesto-e-runtime), with provider/integration behavior in [`../architecture/integration-hub-boundaries.md`](../architecture/integration-hub-boundaries.md).
 
 The AI/runtime boundary keeps distinct:
 

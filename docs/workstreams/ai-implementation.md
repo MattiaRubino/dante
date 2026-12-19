@@ -1,11 +1,13 @@
 # DANTE AI Implementation Workstream
 
-- **Status:** LOW-LEVEL FOUNDATION CLOSED / MAIN-RECONCILED / PR-GREEN INTEGRATION CANDIDATE
+> Historical evidence only · 2026-09-05. Status, evidence and next steps below refer to that checkpoint. Use [DANTE Intelligence](../architecture/dante-ai-implementation-baseline-final.md#roadmap-ai) for the current plan and technical authority.
+
+- **Status at checkpoint:** LOW-LEVEL FOUNDATION CLOSED / MAIN-RECONCILED / PR-GREEN INTEGRATION CANDIDATE
 - **Branch:** `feature/ai-implementation`
 - **Started:** 2026-09-02
 - **Last reconciled:** 2026-09-05
 - **Architecture authority:** `../architecture/dante-ai-implementation-baseline-final.md`
-- **Search/Intelligence sequencing authority:** `../architecture/dante-ai-search-intelligence-boundary-amendment-2026-09.md`
+- **Search/Intelligence boundary:** [consolidated §35](../architecture/dante-ai-implementation-baseline-final.md#35-search-and-intelligence)
 - **Development binding acceptance:** `ai-runtime-model-target-closure-acceptance-2026-09-05.md`
 - **Foundation closure checkpoint:** `ai-foundation-closure-2026-09-05.md`
 - **Main-reconciliation merge:** `4a0a69d9f331a65dcf4f72f53f33f06babddca46`
@@ -14,9 +16,9 @@
 - **Private-data eligibility:** NO
 - **Database/Alembic change:** NONE
 
-Repository/code/tests outrank this workstream record. The deterministic low-level foundation is closed for its bounded scope. Required PR validation is also green. The only remaining branch lifecycle work is protected-main merge with owner authorization followed by post-merge acceptance and retirement of this active workstream record. Deferred product capabilities are not reopened to enlarge the integration scope.
+The deterministic low-level foundation was closed for its bounded scope. At this checkpoint PR validation was green and the merge was pending. See the [subsequent integration record](../architecture/dante-ai-implementation-baseline-final.md#mappa-del-punto-di-partenza).
 
-## 1. Current stage disposition
+## 1. Stage disposition at handoff
 
 ```text
 I0  repository/application ownership + architecture boundaries      CLOSED / PASS
@@ -157,7 +159,7 @@ deterministic eval tooling
 
 Detailed usage may preserve separately exposed input, output, reasoning, cached-input, tool-use and total token evidence. Unknown usage never fabricates zero.
 
-## 6. Current development binding profile
+## 6. Development binding profile at handoff
 
 ```text
 route revision             gemini-flash-dev-v2

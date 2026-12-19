@@ -657,12 +657,12 @@ search, richer multi-object simulations and saved-search suggestions.
 Natural language, voice or AI drafts must converge on the same
 authoritative application boundary as manual Create; no provider/model
 output is a write entitlement. Maintain owner/visibility/consent,
-retrieval scope and data minimization. Reopen through the existing
-Search/AI workstreams and their current implementation baseline, not a
-new parallel architecture or a blanket approval of research techniques.
+retrieval scope and data minimization. Follow the single AI architecture
+and delivery plan for sequencing and activation requirements. Research
+techniques require individual evaluation before adoption.
 Sources: [Global Search and Command](product/v1-global-search-and-command.md),
 [Search/Calendar/Solver boundaries](architecture/search-observability-calendar-solver-boundaries.md),
-[AI/Search boundary amendment](architecture/dante-ai-search-intelligence-boundary-amendment-2026-09.md).
+[AI architecture and roadmap](architecture/dante-ai-implementation-baseline-final.md#roadmap-ai).
 
 ### D20 — Typography preference and remaining design discussions
 
