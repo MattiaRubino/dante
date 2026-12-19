@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura del turno e i contratti tra componenti. La fase successiva prevista è la **1.1.1**, dedicata alle fondamenta eseguibili prima del laboratorio modelli. Questa revisione è esclusivamente documentale.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** **Fase 1.1 conclusa sul piano documentale.** L'architettura del turno e i contratti tra componenti sono definiti. La fase successiva prevista è la **1.1.1**, dedicata alle fondamenta eseguibili prima del laboratorio modelli. Questa revisione è esclusivamente documentale.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -10,6 +10,7 @@ Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse 
 |---|---|
 | Riprendere il lavoro e capire cosa viene dopo | [Roadmap AI](#roadmap-ai) · [Mappa del codice](#mappa-del-punto-di-partenza) |
 | Capire cosa è stato deciso prima di scrivere codice | [Architettura del turno](#fase-11--architettura-del-turno) · [Perimetro 1.1.1](#fase-111--fondamenta-eseguibili-prima-dei-modelli) |
+| Verificare il comportamento operativo | [Tracciabilità](#identità-del-tentativo) · [Dati modificati](#rivalidazione-delle-dipendenze) · [Promozione e ripristino](#promozione-e-ripristino) · [Continuità del servizio](#continuità-del-servizio) |
 | Capire il viaggio di un messaggio e quali dati restano | [Percorso di un turno](#percorso-di-un-turno) · [Confini dei dati](#confini-dei-dati) |
 | Verificare una scelta o cambiarla | [Registro AI-01–25](#1-registro-delle-decisioni) · [Studi e prove](#collegamenti-per-la-revisione-congiunta) |
 | Preparare il confronto locale e API | [Laboratorio 1.2](#laboratorio-modelli-della-fase-12) · [Alternative di orchestrazione](#alternative-da-confrontare-per-ai-05) |
@@ -57,6 +58,14 @@ Il backend DANTE orchestra un turno dalla richiesta autenticata alla risposta pu
 - **Lavoro.** Ogni risultato porta identità e revisione del lavoro. Una correzione che sostituisce esplicitamente una richiesta rende superato il lavoro precedente. Una normale domanda successiva, il cambio di pannello o l'apertura di un'altra chat non implicano di per sé cancellazione o sostituzione. Al ritorno di una risposta tardiva si riconciliano gli eventuali consumi, senza pubblicarla come esito della nuova richiesta.
 - **Invocazione e tentativo.** Un turno può concludersi senza modello. Quando serve il modello, ogni invocazione identifica un compito e ogni tentativo identifica una trasmissione con la propria ammissione. Il nuovo tentativo conserva il legame con il precedente.
 - **Consolidamento.** Prima di rendere visibile l'esito definitivo verificare la versione attesa, lo stato della conversazione e l'autorizzazione corrente. Salvare messaggio finale e avanzamento della conversazione nella stessa transazione. Una riconnessione recupera l'esito già consolidato.
+
+#### Identità del tentativo
+
+Un turno coordina uno o più lavori. Ogni lavoro collega le invocazioni del modello, le letture native e gli eventuali comandi ai rispettivi esiti. La pubblicazione fa riferimento alla rappresentazione verificata e alla revisione del lavoro. Un comando mantiene la propria chiave di idempotenza anche se cambia il modello che lo propone.
+
+`ModelAccessRuntime` assegna `ProviderAttemptId` una sola volta prima dell'invio. L'ammissione, il diritto esclusivo di invio, l'evento di esposizione, l'esito locale e la [ricevuta economica](#ricevute-e-recupero) devono poter essere correlati allo stesso tentativo. Un riferimento esterno può arrivare successivamente. Una cancellazione prima di qualsiasi trasmissione resta distinguibile da un invio possibile.
+
+**Prova di regressione 1.1.1.** Acquisire l'identificativo visto dall'adattatore, provocare separatamente timeout e cancellazione dopo l'invio, quindi consegnare due volte la ricevuta tardiva. L'esito locale conserva l'identificativo originario, il consumo viene conteggiato una volta e la risposta superata resta esclusa dalla pubblicazione. Solo una nuova trasmissione autorizzata ottiene un nuovo identificativo.
 
 #### Percorsi applicativi
 
@@ -192,6 +201,7 @@ Riscontro sulla copia di lavoro al consolidamento. La [chiusura della fondazione
 |---|---|---|
 | Home e Mondi | [Pannello AI](../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx) dimostrativo e [World Focus](../frontend/home/world-focus-current-checkpoint.md) con dati di prova | Collegare il pannello al backend e definire le operazioni sulle conversazioni. |
 | Accesso ai modelli | [Runtime](../../apps/backend/src/dante/modules/intelligence/application/model_access.py) con un tentativo per invocazione, validazione strutturata, scadenze e cancellazione. [Composizione di sviluppo](../../apps/backend/src/dante/bootstrap/intelligence.py) vincolata a Gemini. [Trasporto OpenAI](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/openai_sdk.py) con retry SDK disattivati, store e stream disabilitati. | Verificare singolarmente modello, configurazione, dialogo libero, strumenti, dati ammessi e streaming. La [qualifica storica](../workstreams/ai-foundation-closure-2026-09-05.md) riguarda lo sviluppo. |
+| Correlazione dei tentativi | Nel [runtime](../../apps/backend/src/dante/modules/intelligence/application/model_access.py), `_synthetic_attempt` genera un UUID anche nei percorsi di timeout e cancellazione che seguono la creazione della richiesta al provider. | 1.1.1 · conservare anche dopo l’invio il `provider_attempt_id` assegnato prima della trasmissione e verificare la [riconciliazione tardiva](#identità-del-tentativo). |
 | Dialogo | La [porta applicativa](../../apps/backend/src/dante/modules/intelligence/ports/model_access.py) espone `invoke` con segnale di cancellazione. Il [contratto attuale](../../apps/backend/src/dante/modules/intelligence/contracts/model_access.py) passa `input_text` e `instructions`. | 1.1.1 · rappresentare provenienza e sequenza. Verificare che gli adattatori traducano o rifiutino le parti in modo esplicito. Streaming e cancellazione diretta presso il provider restano da qualificare. |
 | Interpretazione | [Work](../../apps/backend/src/dante/modules/intelligence/contracts/work.py) ammette sola lettura, continuazione e sostituzione. [Context](../../apps/backend/src/dante/modules/intelligence/contracts/context.py) e [References](../../apps/backend/src/dante/modules/intelligence/contracts/references.py) distinguono provenienza, fuso e riferimenti ambigui. | Implementare il collegamento tra interpretazione, dati autorizzati, verifica e risposta. La presenza dei contratti non prova il percorso completo. |
 | Timeline | [Finestra temporale](../../apps/backend/src/dante/modules/temporal/api.py) con limite finale escluso e fuso di visualizzazione. [CP-SAT](../../apps/backend/src/dante/modules/temporal/plan_candidate_solver.py) seleziona posizioni per un passo, senza valutare la capacità. | Fase 2, prima lettura I6. Per I8 vedere [confronto e limiti](#pianificazione-intelligente-ai-20). Per effetti I9 serve un comando reale con esito verificabile. |
@@ -440,6 +450,19 @@ Valutare separatamente i tre livelli. Un buon punteggio sul primo non compensa u
 
 Fonti metodologiche: [OpenAI — Evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices), [Model optimization](https://developers.openai.com/api/docs/guides/model-optimization), [Anthropic — Building effective agents](https://www.anthropic.com/research/building-effective-agents). Questi riferimenti motivano il metodo, non sono punteggi per DANTE.
 
+#### Promozione e ripristino
+
+Applicare il ciclo P0–P8 del [§20](#20-candidate-admission--qualification--conformance) per compito, ambiente e categoria di dati. La decisione riguarda l'intera configurazione descritta nel [§22](#22-routeconfig-identity), con riferimento a prompt, adattatore, criteri di contesto, dataset e prove. I risultati della 1.2 alimentano la scelta di sviluppo. L'attivazione su dati privati richiede le verifiche della 1.3.
+
+| Passaggio | Operazione |
+|---|---|
+| Qualifica | Registrare revisione candidata e revisione di confronto, criteri di promozione, condizioni di arresto e configurazione di recupero. Valutare sui medesimi casi qualità, errori critici, costo per esito utile e latenza. |
+| Attivazione | Cambiare il riferimento attivo per il solo perimetro qualificato. Conservare revisioni immutabili. Ogni nuova invocazione risolve la revisione attiva una volta e ne conserva l'identità. |
+| Sorveglianza | Distinguere le misure per revisione e compito. Se cambia il modello effettivo dietro un alias, riesaminare le prove interessate. Sospendere la configurazione coinvolta in caso di esposizione indebita, effetto non autorizzato o falsa conferma. |
+| Ripristino | Verificare di nuovo disponibilità, idoneità dei dati e autorizzazioni della revisione precedente. Se idonea, ripristinare il riferimento per i nuovi lavori. Altrimenti disattivare il percorso coinvolto. Rivalidare le risposte in corso prima della pubblicazione e riconciliare separatamente i tentativi già partiti. |
+
+**Prova.** Durante un'invocazione sulla revisione B, ripristinare A. Verificare che gli esiti e i costi della richiesta originale restino attribuiti a B, senza reinvio. Una nuova richiesta usa A solo se ancora ammessa. Ripetere con A revocata e verificare il blocco.
+
 **Campione e misure operative**
 
 - Riprendere i 29 casi strutturati e i 24 scenari di base descritti nello studio 08, rispettando le condizioni di ciascuno. Valutare se estendere a 100–150 scenari semantici con varianti italiane. Evitare di contare le parafrasi come prove indipendenti.
@@ -570,6 +593,17 @@ DANTE può mostrare direttamente «Risultano 5 ore e 20 minuti registrati. Resta
 | `ContextFragment` e `ContextReadiness` | Verificare fonte, versione, validità e copertura. Un dato assente, una fonte irraggiungibile e un periodo verificato vuoto hanno esiti diversi. Rispondere alle parti indipendenti supportate. Se manca un vincolo essenziale, non attestare la fattibilità. |
 | `ConsumerContext` | Preparare separatamente dati per calcolo, interprete, modello di sintesi e superficie finale. Una richiesta di ulteriori dati da parte del modello passa per lo stesso controllo. Riesaminare anche eventuali combinazioni rivelatrici fra chiamate. |
 | `ContextManifest` e `BasisManifest` | Distinguere ciò che è stato o potrebbe essere stato inviato da ciò che sostiene la risposta. Verificare attualità e permessi prima di pubblicare o agire. Di base restano informazioni temporanee della richiesta. |
+
+### Rivalidazione delle dipendenze
+
+Per ogni parte di una risposta o proposta, il `BasisManifest` identifica le fonti che ne determinano la validità. Includere identità e versione degli oggetti, perimetro delle letture, copertura temporale, fuso, vincoli e autorizzazioni pertinenti. Una conclusione come «la sera è libera» dipende dalla copertura della finestra anche quando la lettura restituisce zero elementi.
+
+1. Prima della pubblicazione e di nuovo prima del comando, verificare revisione del lavoro, accesso e attualità tramite il modulo proprietario. Se la fonte non espone una versione affidabile dell'insieme, ripetere la lettura autorizzata.
+2. Invalidare le conclusioni dipendenti dal dato cambiato e le successive elaborazioni che le usano. Riutilizzare solo parti indipendenti ancora valide per lo stesso scopo e destinatario. Con dipendenze incomplete rivalutare l'intera proposta interessata.
+3. Ricalcolare entro la scadenza e le risorse residue. Se la modifica cambia l'effetto già presentato, ottenere una nuova conferma quando richiesta. Il comando del dominio verifica atomicamente lo stato atteso. In caso di conflitto fermare quella modifica e rileggere.
+4. Una revoca esclude anche i contenuti derivati che rivelerebbero il dato. Se non è possibile verificare l'attualità, lasciare la richiesta irrisolta senza dichiarare disponibilità o successo.
+
+**Prova di fase 2.** Durante una simulazione settimanale inserire manualmente una call nella fascia inizialmente vuota. Il secondo controllo deve rilevarla anche se nessun appuntamento letto in precedenza è cambiato. Ricalcolare tutte le giornate collegate da vincoli condivisi e conservare solo i risultati indipendenti. La conferma precedente non si trasferisce a uno spostamento diverso.
 
 ### Continuità e costo del contesto
 
@@ -1126,6 +1160,23 @@ Media ponderata 0,005375 USD. A 900 richieste mensili si ottengono 4,8375 USD. T
 | Invio al modello | Per operazione, provider e configurazione ammettere solo i dati indispensabili. Preferire intervalli e riferimenti temporanei ai dettagli. Escludere segreti, credenziali e contesto privato non qualificato. Un provider alternativo richiede una verifica propria. |
 | Effetti | I6 senza strumenti di scrittura. Per I9 risolvere nuovamente autorizzazioni e versioni, associare la conferma alla modifica precisa e deduplicare il comando. Rileggere l'esito secondo AI-18. |
 | Pubblicazione | Prima di mostrare contenuti verificare destinatario, validità, copertura e richiesta ancora attiva. Bloccare risposte tardive di un'altra chat o sessione. Trattare testo e collegamenti del modello come contenuto non attendibile. Nessun fatto sensibile o esito di modifica in streaming prima del controllo. |
+
+### Continuità del servizio
+
+Ogni richiesta dichiara le dipendenze necessarie e quelle facoltative. Se una dipendenza viene meno, completare le sole parti indipendenti che restano autorizzate e riportare separatamente quelle irrisolte. Per operazioni indivisibili mantenere l'unità dell'effetto.
+
+| Condizione | Comportamento di DANTE |
+|---|---|
+| Provider remoto indisponibile | Se è certo che il tentativo non è partito, valutare un'alternativa già qualificata con nuova proiezione e ammissione. Se l'accettazione è incerta, riconciliare il tentativo prima di riprovare. |
+| Modello locale saturo | Attendere entro la scadenza o restituire saturazione. Rispettare la scelta solo locale anche per le elaborazioni ausiliarie. |
+| Budget esaurito | Fermare i tentativi onerosi. Restano disponibili le operazioni native indipendenti. |
+| Memoria personale indisponibile | Proseguire con la conversazione ammessa quando il compito è autonomo. Sospendere le proposte che dipendono da vincoli personali non verificabili. |
+| Timeline indisponibile | Mantenere il dialogo generale. Lasciare irrisolte disponibilità, pianificazione e modifiche dipendenti dall'agenda. |
+| Solver indisponibile | Mantenere letture e operazioni manuali già supportate. Dichiarare la simulazione non completata. |
+| AI interamente offline | Lasciare accessibili Home, Timeline e funzioni manuali dei Mondi disponibili attraverso i moduli nativi. |
+| Autorizzazione, verifica o persistenza necessaria indisponibile | Bloccare il passaggio interessato. Evitare esposizioni, duplicati e conferme di salvataggio senza riscontro. |
+
+**Prova per capacità.** Simulare separatamente ogni interruzione e il successivo ripristino. Verificare le operazioni ancora utilizzabili, il risultato delle parti sospese, il numero di invii e l'assenza di effetti duplicati. Il ritorno del servizio non rilancia automaticamente richieste scadute o superate.
 
 ### Affidabilità della risposta
 
@@ -2099,7 +2150,7 @@ No helper imports provider SDK directly.
 
 ### 19. Provider adapter and error semantics
 
-`ModelAccessRuntime` allocates DANTE `ProviderAttemptId` before dispatch.
+`ModelAccessRuntime` allocates DANTE `ProviderAttemptId` before dispatch. Preserve that identity for synthetic outcomes after dispatch, including cancellation and timeout. See [attempt identity](#identità-del-tentativo).
 
 Private adapter:
 
