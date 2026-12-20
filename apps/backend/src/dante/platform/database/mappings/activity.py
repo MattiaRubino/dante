@@ -2,7 +2,15 @@
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKeyConstraint, Index, Text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKeyConstraint,
+    Index,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from dante.platform.database.metadata import Base
@@ -14,6 +22,7 @@ class ActivityIntentionRow(Base):
 
     __tablename__ = "activity_intention"
     __table_args__ = (
+        UniqueConstraint("activity_ref", "self_person_ref", name="uq_intention_owner_person"),
         CheckConstraint("profile_revision >= 0", name="profile_revision"),
         CheckConstraint(
             "(retired_at IS NULL) = (retired_operation_id IS NULL)", name="retired_pair"

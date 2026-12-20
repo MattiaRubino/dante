@@ -64,7 +64,7 @@ async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTas
     factory = sessions(request)
     async with factory.begin() as db:
         receipt, job = await admit(
-            db, ctx.principal, q, get_auth_service(request).session_idle_seconds
+            db, ctx.principal, q, get_auth_service(request).session_idle_seconds, identity=ctx
         )
     if job:
         tasks.add_task(complete, factory, job)

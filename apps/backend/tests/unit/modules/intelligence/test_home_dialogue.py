@@ -561,3 +561,96 @@ def test_strict_sorted_letter_contract_rejects_multiple_conflicting_answers() ->
     assert check("AC BD") == Check.REPAIR
     assert check("BA") == Check.REPAIR
     assert check("AB") == Check.ACCEPT
+
+
+@pytest.mark.parametrize(
+    ("question", "kind", "offset", "after", "before"),
+    [
+        ("Che cosa ho domani?", "agenda", 1, 0, 1440),
+        ("What do I have on 2027-03-07?", "agenda", 0, 0, 1440),
+        ("Ieri quali sessioni ho fatto?", "session", -1, 0, 1440),
+        ("When am I free tomorrow after 17:30?", "free", 1, 1050, 1440),
+        ("Domani ho impegni dalle 10 alle 11?", "agenda", 1, 600, 660),
+        ("Oggi quali eventi ho prima delle 12?", "event", 0, 0, 720),
+        ("Le mie attività oggi", "activity", 0, 0, 1440),
+        ("E dopo le 17?", "agenda", 3, 1020, 1440),
+    ],
+)
+def test_local_reads_resolve_one_day_and_preserve_wall_time(
+    question: str, kind: str, offset: int, after: int, before: int
+) -> None:
+    from datetime import date
+
+    from dante.modules.chat.ask import Ask, parse_ask
+
+    today = date(2027, 3, 7)
+    assert parse_ask(question, today, today + timedelta(days=3)) == Ask(
+        today + timedelta(days=offset), kind, after, before
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sposta la riunione oggi",
+        "Cosa ho domani? E cancella tutto",
+        "Traduci: che cosa ho domani?",
+        "If I preferred mornings",
+        "Oggi faccio un'ora",
+        "Per Inglese preferisco 70 minuti?",
+        "Se per Inglese preferisco sempre 20 minuti",
+        "Per Inglese preferisco sempre 0 minuti",
+        "For English I prefer 20 minutes and cancel tomorrow",
+        "What do I have today and tomorrow?",
+    ],
+)
+def test_untrusted_or_compound_text_cannot_issue_private_queries_or_preferences(text: str) -> None:
+    from datetime import date
+
+    from dante.modules.chat.ask import parse_ask
+    from dante.modules.chat.preferences import declaration
+
+    assert declaration(text) is None
+    assert parse_ask(text, date(2027, 3, 7), None) is None
+
+
+def test_private_memory_declarations_and_civil_week_expiry() -> None:
+    from dante.modules.chat.preferences import Choice, declaration, expiry
+
+    assert declaration("Per Inglese preferisco sempre 30 minuti al mattino") == Choice(
+        "inglese", 30, "morning", False
+    )
+    assert declaration("This week for English I prefer half an hour in the evening") == Choice(
+        "english", 30, "evening", True
+    )
+    assert expiry(datetime(2027, 3, 26, 21, tzinfo=UTC), "Europe/Rome") == datetime(
+        2027, 3, 28, 22, tzinfo=UTC
+    )
+    assert expiry(datetime(2026, 10, 24, 17, tzinfo=UTC), "Europe/Rome") == datetime(
+        2026, 10, 25, 23, tzinfo=UTC
+    )
+
+
+def test_free_time_requires_precise_intervals_and_suppresses_titles() -> None:
+    from datetime import date
+
+    from dante.modules.chat.ask import Ask, render
+    from dante.modules.chat.temporal_gateway import record
+    from dante.modules.intelligence.contracts.semantic_query import SemanticRecordSet
+
+    rows = SemanticRecordSet(
+        tuple(
+            record(title="PRIVATE", form="clock", kind="activity", start=a, end=b)
+            for a, b in [(600, 660), (660, 675), (650, 670), (550, 620), (680, 700)]
+        )
+    )
+    text = render(rows, Ask(date(2027, 3, 7), "free", 600, 720), "Europe/Rome", True, "Europe/Rome")
+    assert "11:15-11:20, 11:40-12:00" in text
+    assert "PRIVATE" not in text
+    assert "Non posso confermare" in render(
+        rows, Ask(date(2027, 3, 28), "free"), "Europe/Rome", True, "Europe/Rome"
+    )
+    unknown = SemanticRecordSet((record(title="PRIVATE", form="expected", kind="routine"),))
+    assert "prevent confirming" in render(
+        unknown, Ask(date(2027, 3, 7), "free"), "UTC", False, "UTC"
+    )

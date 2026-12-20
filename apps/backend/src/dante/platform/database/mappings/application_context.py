@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Integer, Text
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from dante.platform.database.metadata import Base
@@ -14,6 +14,7 @@ class AccountApplicationContextRow(Base):
 
     __tablename__ = "account_application_context"
     __table_args__ = (
+        UniqueConstraint("account_ref", "self_person_ref", name="uq_context_owner_person"),
         CheckConstraint(
             "timezone_mode IN ('follow_device','fixed')",
             name="timezone_mode",
@@ -62,3 +63,5 @@ class AccountApplicationContextRow(Base):
     date_style: Mapped[str | None] = mapped_column(Text, nullable=True)
     hour_cycle: Mapped[str | None] = mapped_column(Text, nullable=True)
     preferences_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    memory_paused: Mapped[bool | None]
+    memory_revision: Mapped[UUID | None]

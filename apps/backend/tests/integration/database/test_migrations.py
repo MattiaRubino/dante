@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261220_204"
+_CURRENT_HEAD = "20261221_205"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -205,6 +205,12 @@ def test_chat_upgrade_preserves_existing_account_and_is_replayable(
         assert connection.execute(
             "SELECT turn_ref,question,answer,charge,request_language,expected_head FROM dante.chat_turn"
         ).fetchall() == [(turn, "first", "second", 230, None, None)]
+        assert connection.execute("SELECT count(*) FROM dante.activity_preference").fetchone() == (
+            0,
+        )
+        assert connection.execute(
+            "SELECT timeline_day,proposal_revision FROM dante.chat_turn"
+        ).fetchone() == (None, None)
         assert connection.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)
     assert _current_revisions(db) == {_CURRENT_HEAD}
 
@@ -233,10 +239,19 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Attempt receipts require a forward migration"):
+    with pytest.raises(RuntimeError, match="Personal preferences require a forward migration"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+def test_chat_receipts_still_refuse_downgrade(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261220_204")
+    with pytest.raises(RuntimeError, match="Attempt receipts require a forward migration"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261220_204"}
 
 
 def test_private_chat_still_refuses_downgrade(

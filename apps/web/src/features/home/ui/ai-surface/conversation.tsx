@@ -32,6 +32,7 @@ import type {
   ChatItem,
 } from '@dante/api-client';
 import type { SurfaceProps } from './surface-types';
+import { useOptionalTemporalTimelineRuntime } from '../../../temporal/timeline-runtime-boundary';
 import { ChatFault, nextRead, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
 import type { Positions } from './reading';
@@ -160,6 +161,7 @@ function Workspace({
   const [error, warn] = useState('');
   const [away, setAway] = useState(false);
   const [pending, setPending] = useState<ChatSend>();
+  const timeline = useOptionalTemporalTimelineRuntime();
   const lock = useRef(false);
   const [uncertain] = useState(() => new Map<string, ChatSend>());
   const readTurn = useRef<string | null>(null);
@@ -391,6 +393,7 @@ function Workspace({
     const q: ChatSend = {
       id,
       request: crypto.randomUUID(),
+      view_zone_id: timeline?.viewZoneId ?? null,
       question: d.text.trim(),
       head: page?.head ?? null,
       source: d.source?.id ?? null,

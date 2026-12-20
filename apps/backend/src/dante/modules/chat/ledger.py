@@ -47,17 +47,21 @@ class Job:
 
 
 async def authorized(db: AsyncSession, job: Job) -> bool:
+    return home.allowed(job.owner.account_ref) and await session_active(db, job.owner, job.idle)
+
+
+async def session_active(db: AsyncSession, principal: Principal, idle: int) -> bool:
     now = datetime.now(UTC)
-    return home.allowed(job.owner.account_ref) and bool(
+    return bool(
         await db.scalar(
             select(AuthSessionRow.auth_session_ref)
             .join(AccountRow, AccountRow.account_ref == AuthSessionRow.account_ref)
             .where(
-                AuthSessionRow.auth_session_ref == job.owner.auth_session_ref,
-                AuthSessionRow.account_ref == job.owner.account_ref,
+                AuthSessionRow.auth_session_ref == principal.auth_session_ref,
+                AuthSessionRow.account_ref == principal.account_ref,
                 AuthSessionRow.revoked_at.is_(None),
                 AuthSessionRow.expires_at > now,
-                AuthSessionRow.last_user_activity_at > now - timedelta(seconds=job.idle),
+                AuthSessionRow.last_user_activity_at > now - timedelta(seconds=idle),
                 AccountRow.status_code == "active",
             )
             .with_for_update(read=True, of=AuthSessionRow)

@@ -303,6 +303,66 @@
         "meaning": "Exact head at client submission, including branch changes.",
         "semantic_type": null,
         "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "view_zone_id",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Requested view override for exact retry.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "timeline_day",
+        "postgres_type": "date",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Resolved civil day of a successful bounded read.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "read_zone",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Effective timezone of this local response.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "proposal_activity_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact target of a pending preference proposal.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "proposal_revision",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Single use approval generation bound to this owner.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
       }
     ],
     "primary_key": {
@@ -354,6 +414,29 @@
           ]
         },
         "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_chat_proposal_activity",
+        "columns": [
+          "proposal_activity_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "activity_intention",
+          "columns": [
+            "activity_ref"
+          ]
+        },
+        "on_delete": "SET NULL",
         "on_update": "NO ACTION",
         "match_type": "SIMPLE",
         "deferrable": false,
@@ -560,7 +643,12 @@
           "reasoning_tokens",
           "latency_ms",
           "finished_at",
-          "reserved"
+          "reserved",
+          "view_zone_id",
+          "timeline_day",
+          "read_zone",
+          "proposal_activity_ref",
+          "proposal_revision"
         ],
         "grant_option": false
       }

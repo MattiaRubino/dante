@@ -79,6 +79,7 @@ class ChatPage(BaseModel):
 
 
 class ChatSend(Input):
+    view_zone_id: str | None = Field(default=None, min_length=1, max_length=255)
     id: UUID
     request: UUID
     head: UUID | None = None

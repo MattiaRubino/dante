@@ -872,3 +872,187 @@ def test_context_source_rechecked_before_exposure_and_publication(
             await runtime.engine.dispose()
 
     asyncio.run(run())
+
+
+@pytest.mark.asyncio
+async def test_live_day_and_confirmed_memory_across_private_branches(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.context.service import DanteContextService
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import FloatingLocalIntervalPlacement
+    from dante.modules.temporal.session_runtime import SessionApplication
+    from dante.platform.database.mappings.chat import ActivityPreferenceRow
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    service = DanteContextService(factory)
+    author = TemporalAuthoringApplication(factory)
+    actor = _principal(migrated_database, monkeypatch)
+    other = _principal(migrated_database, monkeypatch)
+    ctx = await service.resolve(principal=actor, device_zone_id="Europe/Rome")
+    second = await service.resolve(principal=other, device_zone_id="Europe/Rome")
+    from unittest.mock import Mock
+
+    from dante.modules.chat import service as chat_service
+
+    # Freeze only civil-time resolution. Authentication and the session clock remain real.
+    clock = Mock(wraps=datetime)
+    clock.now.return_value = datetime(2027, 3, 5, 11, tzinfo=UTC)
+    monkeypatch.setattr(chat_service, "datetime", clock)
+    threads: dict[UUID, UUID] = {}
+
+    async def send(
+        key: UUID,
+        question: str,
+        *,
+        foreign: bool = False,
+        zone: str | None = None,
+        lang: str = "it",
+    ) -> str:
+        from typing import Literal, cast
+
+        person = second if foreign else ctx
+        parent = threads.get(key)
+        q = ChatSend(
+            id=key,
+            request=uuid4(),
+            question=question,
+            language=cast(Literal["it", "en"], lang),
+            head=parent,
+            parent=parent,
+            view_zone_id=zone,
+        )
+        async with factory.begin() as db:
+            receipt, job = await admit(db, person.principal, q, 3600, identity=person)
+            assert job is None
+            assert receipt.turn
+            threads[key] = receipt.turn
+        async with factory.begin() as db:
+            assert await admit(db, person.principal, q, 3600, identity=person) == (receipt, None)
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.answer
+            assert row.model == "boundary"
+            assert row.charge == 0
+            assert not await attempts(db, row)
+            return row.answer
+
+    try:
+        key = uuid4()
+        start = datetime(2027, 3, 7, 10, tzinfo=None)  # noqa: DTZ001 - floating wall clock
+        english = await author.create_activity(
+            self_person_ref=ctx.self_person_ref,
+            operation_id="study:one",
+            title="Inglese",
+            placement=FloatingLocalIntervalPlacement(start, start + timedelta(hours=1)),
+            session_capture_mode="live",
+        )
+        day = await send(key, "Che cosa ho il 2027-03-07?", zone="America/New_York")
+        assert "Inglese" in day
+        assert "10:00-11:00" in day
+        assert "Europe/Rome" in day
+        assert "America/New_York" in day
+        await author.create_activity(
+            self_person_ref=ctx.self_person_ref,
+            operation_id="study:two",
+            title="Lettura",
+            placement=FloatingLocalIntervalPlacement(
+                start + timedelta(hours=7), start + timedelta(hours=8)
+            ),
+        )
+        later = await send(key, "E dopo le 17?")
+        assert "Lettura" in later
+        assert "Inglese" not in later
+        assert "Lettura" not in await send(
+            uuid4(), "What do I have on 2027-03-07?", foreign=True, lang="en"
+        )
+        assert "Quale giorno" in await send(uuid4(), "E dopo le 17?")
+        assert "11:00-17:00" in await send(key, "Quando sono libero 2027-03-07?")
+        follow = await send(key, "E dopo le 17?")
+        assert "18:00-24:00" in follow
+        assert "Lettura" not in follow
+        assert "Intervalli" in await send(key, "E domani?")
+        assert "Nessuna sessione" in await send(key, "Sessioni 2027-03-07")
+        assert "Nessuna sessione" in await send(key, "E dopo le 17?")
+        from unittest.mock import AsyncMock
+
+        from dante.modules.temporal.application import (
+            TemporalTimelineApplication,
+            TimelinePersistenceError,
+        )
+
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                TemporalTimelineApplication,
+                "read_window",
+                AsyncMock(side_effect=TimelinePersistenceError()),
+            )
+            assert "Non riesco a leggere" in await send(key, "Che cosa ho oggi?")
+        assert "Quale giorno" in await send(key, "E dopo le 17?")
+        assert "Salvo" in await send(key, "Per Inglese preferisco sempre 30 minuti al mattino")
+        assert "Non ho preferenze" in await send(uuid4(), "Cosa ricordi?")
+        assert "salvata" in await send(key, "Sì")
+        async with factory.begin() as db:
+            page = await window(db, actor.account_ref, ChatWindow(id=key))
+            await change(
+                db,
+                actor.account_ref,
+                ChatChange(id=key, action="delete", revision=page.item.revision, turn=threads[key]),
+            )
+        fresh = uuid4()
+        assert "30 min" in await send(fresh, "Cosa ricordi per Inglese?")
+        assert "30 min" in await send(fresh, "Cosa ho dopodomani con le mie preferenze?")
+        assert "30 min" not in await send(fresh, "Cosa ho dopodomani?")
+        assert "30 min" not in await send(
+            uuid4(), "Cosa ho dopodomani con le mie preferenze?", foreign=True
+        )
+        assert "30 min" not in await send(uuid4(), "Cosa ricordi?", foreign=True)
+        assert "Salvo" in await send(fresh, "Per Inglese preferisco 45 minuti")
+        assert "non salvata" in await send(fresh, "No")
+        assert "Salvo" in await send(fresh, "Per Inglese preferisco 35 minuti")
+        assert "Non ho effettuato" in await send(fresh, "Sì?")
+        assert "30 min" in await send(fresh, "Preferenze per Inglese")
+        assert "30 min" in await send(fresh, "Cosa ricordi?")
+        assert "Salvo" in await send(
+            fresh, "Questa settimana per Inglese preferisco 60 minuti la sera"
+        )
+        assert "salvata" in await send(fresh, "Sì")
+        assert "60 min" in await send(fresh, "Cosa ricordi?")
+        assert "60 min" in await send(fresh, "Quanto tempo preferisco per Inglese?")
+        assert "30 min" not in await send(fresh, "Quanto tempo preferisco per Inglese?")
+        assert "Save this preference" in await send(
+            fresh, "For Inglese I prefer 25 minutes", lang="en"
+        )
+        assert "Preference saved" in await send(fresh, "Yes", lang="en")
+        assert "60 min" in await send(fresh, "Preferenze per Inglese")
+        assert "25 min" in await send(fresh, "Cosa ricordi?")
+        assert "60 min" in await send(
+            fresh, "What do I have on 2027-03-07 with my preferences?", lang="en"
+        )
+        clock.now.return_value = datetime(2027, 3, 7, 23, tzinfo=UTC)
+        assert "25 min" in await send(fresh, "Preferenze per Inglese")
+        assert "60 min" not in await send(fresh, "Cosa ricordi?")
+        assert "25 min" not in await send(fresh, "Cosa ho ieri con le mie preferenze?")
+        key = uuid4()
+        assert "sospesa" in await send(key, "Disattiva la memoria")
+        assert "Inglese" in await send(key, "Cosa ho 2027-03-07?")
+        assert "sospesa" in await send(fresh, "Cosa ricordi?")
+        assert "riattivata" in await send(fresh, "Riattiva la memoria")
+        assert "Salvo" in await send(fresh, "Per Inglese preferisco 40 minuti")
+        assert "conserverò" in await send(key, "Dimentica Inglese")
+        assert "non è più valida" in await send(fresh, "Sì")
+        async with factory.begin() as db:
+            assert await db.scalar(select(ActivityPreferenceRow)) is None
+        with pytest.raises(ProblemError):
+            await send(uuid4(), "Cosa ho oggi?", zone="Bad/Zone")
+        monkeypatch.setattr(chat_service, "datetime", datetime)
+        await SessionApplication(factory).start(
+            self_person_ref=ctx.self_person_ref,
+            subject_kind="activity",
+            subject_native_ref=english.item.subject_native_ref,
+            operation_id="study:live",
+        )
+        assert "Inglese" in await send(key, "Sessioni oggi")
+    finally:
+        await runtime.dispose()

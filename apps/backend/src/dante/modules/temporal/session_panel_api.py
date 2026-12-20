@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_dante_context
 from dante.modules.temporal.decomposition_api import ActivityScheduleResponse
+from dante.modules.temporal.execution_window import SESSION_VISUAL_READ, SessionPanelVisual
 from dante.modules.temporal.home_read_plan import prepare_home_read
 from dante.platform.http.problem import ProblemError
 
@@ -41,20 +42,6 @@ class SessionPanelGroup(BaseModel):
     rows: list[SessionPanelRow]
 
 
-class SessionPanelPauseRange(BaseModel):
-    started_at: datetime
-    ended_at: datetime | None
-
-
-class SessionPanelVisual(BaseModel):
-    activity_ref: UUID
-    session_ref: UUID
-    planned_schedule_ref: UUID | None
-    started_at: datetime
-    ended_at: datetime | None
-    pause_ranges: list[SessionPanelPauseRange]
-
-
 class SessionPanelResponse(BaseModel):
     evaluated_at: datetime
     next_change_at: datetime | None
@@ -64,9 +51,6 @@ class SessionPanelResponse(BaseModel):
 
 # The DEFINER capability owns the table access and performs the self check.
 _READ = text("SELECT * FROM dante.list_self_session_panel_inputs(:actor)")
-_VISUAL_READ = text(
-    "SELECT * FROM dante.list_self_activity_session_visuals(:actor,:start_at,:end_at)"
-)
 
 
 def _bounds(row: ActivityScheduleResponse, zone: ZoneInfo) -> tuple[datetime, datetime] | None:
@@ -336,7 +320,7 @@ async def get_session_panel(
             visuals = (
                 (
                     await session.execute(
-                        _VISUAL_READ,
+                        SESSION_VISUAL_READ,
                         {"actor": context.self_person_ref, "start_at": start_at, "end_at": end_at},
                     )
                 )
@@ -350,7 +334,7 @@ async def get_session_panel(
                 finished = (
                     (
                         await session.execute(
-                            _VISUAL_READ,
+                            SESSION_VISUAL_READ,
                             {
                                 "actor": context.self_person_ref,
                                 "start_at": now - timedelta(days=1),

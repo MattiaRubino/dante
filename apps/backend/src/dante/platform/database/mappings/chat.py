@@ -1,6 +1,6 @@
 """Private general dialogue. No domain subjects or cross-conversation parents."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import (
@@ -93,6 +93,17 @@ class ChatTurnRow(Base):
 
     request_language: Mapped[str | None] = mapped_column(Text)
     expected_head: Mapped[UUID | None]
+    view_zone_id: Mapped[str | None] = mapped_column(Text)
+    timeline_day: Mapped[date | None]
+    read_zone: Mapped[str | None] = mapped_column(Text)
+    proposal_activity_ref: Mapped[UUID | None] = mapped_column(
+        ForeignKey(
+            "dante.activity_intention.activity_ref",
+            name="fk_chat_proposal_activity",
+            ondelete="SET NULL",
+        )
+    )
+    proposal_revision: Mapped[UUID | None]
 
 
 class ChatAttemptRow(Base):
@@ -133,3 +144,43 @@ class ChatAttemptRow(Base):
     write_tokens: Mapped[int | None]
     reasoning_tokens: Mapped[int | None]
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ActivityPreferenceRow(Base):
+    __tablename__ = "activity_preference"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_preference_owner",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["activity_ref", "self_person_ref"],
+            ["dante.activity_intention.activity_ref", "dante.activity_intention.self_person_ref"],
+            name="fk_preference_activity",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "(minutes IS NOT NULL OR period IS NOT NULL) AND minutes BETWEEN 1 AND 1440 AND period IN ('morning','afternoon','evening')",
+            name="value",
+        ),
+        CheckConstraint(
+            "(temporary = (until_at IS NOT NULL)) AND (until_at IS NULL OR until_at > since_at) AND char_length(zone_id) BETWEEN 1 AND 255",
+            name="window",
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID]
+    activity_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    temporary: Mapped[bool] = mapped_column(primary_key=True)
+    minutes: Mapped[int | None]
+    period: Mapped[str | None] = mapped_column(Text)
+    zone_id: Mapped[str] = mapped_column(Text)
+    since_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    until_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revision: Mapped[UUID]

@@ -223,7 +223,19 @@
         "semantic_reason": "The authoring descriptor is self-scoped while preserving Person as a separate native owner."
       }
     ],
-    "unique_constraints": [],
+    "unique_constraints": [
+      {
+        "name": "uq_intention_owner_person",
+        "columns": [
+          "activity_ref",
+          "self_person_ref"
+        ],
+        "reason": "Preserve the exact self scope of every preference.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
     "check_constraints": [
       {
         "name": "ck_activity_intention_title",
@@ -303,6 +315,22 @@
         "include": [],
         "source": "explicit_index",
         "reason": "Deterministic self-scoped Activity ordering without using presentation state as canonical truth.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_intention_owner_person",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "activity_ref",
+          "self_person_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "One identity per scope.",
         "valid": true,
         "ready": true,
         "live": true

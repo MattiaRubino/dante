@@ -42,6 +42,24 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     expect(res.status()).toBe(200);
     expect(await res.headerValue('cache-control')).toContain('no-store');
   };
+  await test.step('reads a real day and resolves the follow-up after reload', async () => {
+    await send('Cosa ho il 2027-03-07?');
+    await expect(chat.locator('.answer')).toContainText('07/03/2027');
+    await page.reload();
+    await expect(field).toBeVisible();
+    await button('Espandi chat').click();
+    await send('E dopo le 17?');
+    await expect(chat.locator('.answer').last()).toContainText('07/03/2027');
+    await send('Cosa ricordi?');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Non ho preferenze',
+    );
+    await button('Riduci chat').click();
+    await chat.locator('.head .name').click();
+    await button('Elimina').click();
+    await button('Elimina definitivamente').click();
+    await expect(chat.locator('article')).toHaveCount(0);
+  });
   await send(question);
   await expect(chat.locator('article')).toHaveCount(1);
   await expect(chat.locator('.answer')).toContainText('non posso');

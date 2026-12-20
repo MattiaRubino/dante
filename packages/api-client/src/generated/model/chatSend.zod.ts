@@ -13,6 +13,7 @@ export const chatSendLanguageDefault = `it`;
 export const chatSendQuestionMax = 8000;
 
 export const chatSendQuestionRegExp = new RegExp('^[^\\x00]*$');
+export const chatSendViewZoneIdOneMax = 255;
 
 export const ChatSend = /*#__PURE__*/ zod.object({
   excerpt: /*#__PURE__*/ zod.optional(
@@ -57,6 +58,15 @@ export const ChatSend = /*#__PURE__*/ zod.object({
   source: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
       /*#__PURE__*/ zod.uuid(),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
+  view_zone_id: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod
+        .string()
+        .check(/*#__PURE__*/ zod.minLength(1))
+        .check(/*#__PURE__*/ zod.maxLength(chatSendViewZoneIdOneMax)),
       /*#__PURE__*/ zod.null(),
     ]),
   ),

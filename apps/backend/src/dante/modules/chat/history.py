@@ -222,6 +222,16 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
         await db.execute(
             update(Turn)
             .where(Turn.chat_ref == c.chat_ref)
-            .values(status="deleted", question="", answer=None, quotation=None)
+            .values(
+                status="deleted",
+                question="",
+                answer=None,
+                quotation=None,
+                view_zone_id=None,
+                read_zone=None,
+                timeline_day=None,
+                proposal_activity_ref=None,
+                proposal_revision=None,
+            )
         )
     return result
