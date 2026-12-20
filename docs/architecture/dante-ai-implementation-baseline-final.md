@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b) e il [contesto conversazionale 1.3 C](#implementazione-13-c). Il prossimo passaggio è la chat completa in 1.3 D.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b), il [contesto conversazionale 1.3 C](#implementazione-13-c) e la [chat nella Home 1.3 D](#implementazione-13-d). Seguono il riesame A–D e il collaudo 1.3 E.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -53,7 +53,7 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 
 #### Fase 1.3 · Integrazione e verifica
 
-**Punto di ripresa.** [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
+**Punto di ripresa.** [Implementazione 1.3 D](#implementazione-13-d) · [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
 
 **Stato della regia.** La Home e il laboratorio condividono la decisione e il percorso di inferenza. La Home affida a PostgreSQL ammissione, spesa e recupero.
 
@@ -380,7 +380,7 @@ Il [registro](../../apps/backend/src/dante/modules/chat/ledger.py) usa la [revis
 
 ## Implementazione 1.3 C
 
-**Candidato sul branch.** La [regia B](#implementazione-13-b) riceve il contesto costruito dal backend per entrambe le viste. I passaggi sono `918a0197c` (fonti e rivalidazione), `834d95d9c` (selezione, confronti e prove) e `b943b853c` (copertura delle opzioni e costo della lettura). Il punto successivo è la 1.3 D. La distribuzione e la qualifica sui modelli di servizio restano da verificare in 1.3 E.
+**Candidato sul branch.** La [regia B](#implementazione-13-b) riceve il contesto costruito dal backend per entrambe le viste. I passaggi sono `918a0197c` (fonti e rivalidazione), `834d95d9c` (selezione, confronti e prove) e `b943b853c` (copertura delle opzioni e costo della lettura). Le prove del client sono nella [sezione D](#implementazione-13-d). La distribuzione e la qualifica sui modelli di servizio restano da verificare in 1.3 E.
 
 ### Come viene ricostruita una conversazione
 
@@ -416,6 +416,17 @@ La composizione riporta la mediana delle mediane di cinque esecuzioni per caso. 
 - Sul codice `b943b853c` sono passati 1.025 test backend con `pytest -q --no-cov -m 'not postgres'` e 258 nel gruppo `pytest -q --no-cov tests/integration/database/test_home_chat.py tests/unit/modules/intelligence`. Le suite si sovrappongono. Passati anche Ruff e mypy. Controllati registro, nomi, dipendenze frontend e stile dello scenario browser.
 - Lo [scenario Chromium](../../apps/web/e2e/auth/home-chat.spec.ts) con account sintetico, sessione, API e database temporaneo ha verificato anche il chiarimento dopo eliminazione e ricarica. Il percorso browser usa risposte locali. La verifica qui è mirata, senza collaudo completo su più browser o distribuzione in DEV/UAT.
 - Proseguire con la [matrice della chat](../frontend/home/chat.md) in D. Verificare in particolare schede concorrenti, continuità sul dispositivo, accessibilità, prestazioni delle viste e pubblicazione. Conservare il confronto sui modelli di servizio per E.
+
+## Implementazione 1.3 D
+
+**Chat nella Home sul branch.** La vista normale e quella espansa condividono la stessa conversazione e la regia B con il contesto C. La compressione conserva il lavoro in corso. Il client usa le API autenticate esistenti. La [verifica della 1.3 D](../frontend/home/chat.md#verifica-della-13-d) raccoglie i guasti riprodotti, il perimetro delle simulazioni, le misure e i comandi.
+
+- `4e3c6d8f2` separa le bozze per percorso e recupera un invio ammesso anche quando si perde la ricevuta HTTP.
+- `5a647a0c5` conserva il punto di lettura durante il cambio di larghezza, distingue riconnessione e reinvio e propaga la cancellazione fra schede.
+- `0b9dc3847` verifica identità, continuità del ramo e stato di pubblicazione prima di inserire lo storico nella cache. `6dd71d4cf` verifica anche dove torna il focus dopo la compressione.
+- **Pubblicazione.** Si mantiene la risposta intera verificata. Un evento di disponibilità potrebbe abbreviare l'attesa della rilettura. L'emissione di testo parziale richiederebbe garanzie di autorizzazione, ordine e revoca prima di ogni esposizione. La 1.3 D ha misurato la rilettura con attesa controllata. Il confronto con un trasporto a eventi resta aperto.
+
+**Passaggio successivo.** Riesaminare insieme codice, scelte tecniche ed evidenze A–D prima del collaudo 1.3 E. Le prove locali Chromium usano identità sintetiche e un esito deterministico. Restano da qualificare la distribuzione DEV/UAT, il percorso con modello reale, la prova manuale di accessibilità e le misure sul dispositivo. Il caso Firefox rimane rinviato per la scelta di eseguire soltanto Chromium.
 
 ## Revisione 1.3 A
 

@@ -511,6 +511,38 @@ Questa matrice specifica **prove da eseguire**. Gli identificatori sono riferime
 4. **Browser reale.** Estendere le [prove strutturali Home](../../../apps/web/e2e/home-structure.spec.ts) e coprire il flusso della chat con cronologia reale. Verificare tastiera e dispositivi fisici per ciò che l'emulazione non dimostra.
 5. **UAT.** Eseguire il giro completo dall'invio alla riapertura su configurazione ammessa. Distinguere i risultati simulati da quelli con modello reale. Acquisire evidenze tecniche minimizzate, versione del candidato, ambiente, costi, tempi, esiti e anomalie residue. Nessun avanzamento automatico alla Timeline.
 
+### Verifica della 1.3 D
+
+**Candidato fino a `6dd71d4cf`.** Il [percorso Chromium](../../../apps/web/e2e/auth/home-chat.spec.ts) usa identità sintetiche, cookie, CSRF, client generato, API e PostgreSQL temporaneo. Le domande incontrano il limite deterministico della chat senza strumenti. Il test non chiama un modello a pagamento. Le sostituzioni di rete indicate sotto verificano il comportamento del client. Lo stato di una richiesta sul provider resta oggetto di prove separate.
+
+| Casi | Riscontro e regressione coperta |
+|---|---|
+| C01–C04 | [Compositore](../../../apps/web/src/features/home/ui/ai-surface/composer.tsx) e [conversazione](../../../apps/web/src/features/home/ui/ai-surface/conversation.tsx) conservano in memoria le bozze per chat e ramo, compresa quella della nuova conversazione che prima diventava irraggiungibile passando a un'altra chat. Verificati cambio vista, compressione, risposta di A mentre è aperta B, composizione IME, Maiusc+Invio e soglia di 8.000 e 8.001 caratteri con emoji. Larghezze di prova 320, 844, 900/901, 1120/1121 e 3440 px in Chromium desktop. |
+| C05–C07 | Storico con 22 turni e finestra da 20, navigazione nei due versi, ricerca del primo messaggio e ritorno in fondo. Il controllo di ritorno copriva il pulsante della pagina successiva. La prova ora richiede un clic effettivo. Rigenerazione, modifica intermedia, rimozione della citazione e ritorno alla versione originale conservano percorsi distinti. |
+| C10–C12 | Trattenuta la ricevuta HTTP dopo il salvataggio reale, la ricarica ritrova il turno con una sola richiesta di invio. La scheda conserva in `sessionStorage` il riferimento opaco al percorso e rilegge i dati con autorizzazione. La ricarica perde le bozze in memoria. Dopo un guasto di rete il ritorno online non spedisce nulla, il tentativo esplicito riutilizza la chiave e preserva la bozza successiva. La cancellazione da un'altra scheda invalida selezione, storico e bozze. Nella gara con Stop la risposta già completata prevale sullo stato di attesa simulato nel browser. |
+| C12–C13 | Una pagina simulata con testo in un turno ancora in corso esponeva la risposta. Il [trasporto](../../../apps/web/src/features/home/ui/ai-surface/remote.ts) ora scarta il testo non pubblicato prima della cache e controlla identità della conversazione, ramo, varianti e continuità fra turni. I [test di contratto](../../../apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts) coprono anche risposte incoerenti. Il browser riceve Markdown sintetico con HTML, link e immagini remote e verifica l'assenza di esecuzione e di download implicito. |
+| C14–C15 | Il cambio di larghezza spostava il passaggio in lettura di 767 px nel caso riprodotto. La [lettura](../../../apps/web/src/features/home/ui/ai-surface/reading.ts) salva al massimo 48 posizioni in memoria usando turno, blocco e scostamento relativo. Lo scarto verificato dopo i cambi di vista è inferiore a 6 px. Provati comandi da tastiera e ritorno del focus al pulsante di riapertura dopo la compressione. Restano da verificare lettore di schermo, zoom e touch fisico. |
+
+**C19 · Decisione sulla consegna.** Mantenere la risposta intera dopo la verifica di pubblicazione. Nel test il server aveva già completato il turno. Il browser ha ricevuto due pagine di attesa simulate e la pagina definitiva alla terza lettura. Sono trascorsi 2.276 ms fra la prima e l'ultima lettura, di cui 240 ms fra lo sblocco controllato e il ritorno della lettura definitiva. L'intervallo di rilettura durante l'attesa è 1.100 ms. Un avviso di disponibilità potrebbe ridurre l'attesa residua, mentre il testo continuerebbe a provenire dalla rilettura autorizzata. I 240 ms sono una singola osservazione. Il confronto con SSE, le interruzioni a metà flusso e il tempo al primo testo di un modello reale rimangono da misurare.
+
+**C20 · Misure locali.** Nel browser l'inserimento locale nel DOM ha richiesto 2,4 ms dal clic. La misura esclude il disegno a schermo. Su una chat con il primo turno già presente, 21 invii sequenziali hanno richiesto 3.391 ms, il passaggio alla pagina precedente e il ritorno 238 ms, la ricerca con apertura del risultato e il ritorno in fondo 679 ms. Il [test dello storico sul database](../../../apps/backend/tests/integration/database/test_home_chat.py) ha misurato separatamente i seguenti tempi, in millisecondi.
+
+| Messaggi | Apertura | Precedenti e successivi | Ricerca e posizione | Byte pagina |
+|---:|---:|---:|---:|---:|
+| 100 | 15 | 9 | 10 | 15.905 |
+| 1.000 | 17 | 48 | 36 | 15.905 |
+| 10.000 | 17 | 23 | 25 | 15.905 |
+| 50.000 | 19 | 76 | 86 | 15.905 |
+
+Questi campioni dipendono da macchina, dati sintetici e carico concorrente. Per lo storico di 50.000 messaggi la prova separata di costruzione del contesto ha impiegato 223 ms in lettura e 1 ms in composizione. Restano aperti la profilazione della memoria del browser con le quattro profondità, le distribuzioni di latenza e il collaudo IT/EN in DEV/UAT.
+
+**Riproduzione sul candidato**
+
+- Dalla radice, `python3 tooling/testing/run_real_stack_playwright.py --project chromium --workers 1 --grep 'Home chat keeps'` ha completato 1 percorso su 1. Il caso Firefox rimane rinviato.
+- Da `apps/web`, `pnpm exec vitest run` ha superato 1.742 test in 255 file. Nella prima esecuzione il test di interazione della Home superava i 5 secondi. Il [test della Home](../../../apps/web/src/features/home/ui/home-page.test.tsx) ora cerca i comandi nelle rispettive regioni e verifica il focus a parità di timeout.
+- Da `apps/backend`, `pytest -s -q --no-cov tests/integration/database/test_home_chat.py tests/unit/modules/intelligence/test_home_dialogue.py --tb=short` ha superato 52 test mirati.
+- Superati anche i controlli sui nomi e sull'integrità del registro, `pnpm architecture:check`, Prettier ed ESLint sui percorsi web interessati e `pnpm run typecheck` del web. I log della sessione sono locali in `temp/chatD/` (`vitFinal`, `verifyFinal`, `postgresFinal`, `browserFinal` e `chromeFinal/`).
+
 ## 17. Sequenza e decisioni aperte
 
 ### Responsabilità delle prove della Home
@@ -537,7 +569,7 @@ Il primo percorso deve coprire nuova chat, invio, risposta, seguito, cambio vist
 | AI-04 / AI-12 · Versioni | Modifica, rigenerazione, citazioni e rami | Preservare i percorsi precedenti. Verificare costo di ricerca e ricostruzione su storie profonde |
 | AI-01 / AI-25 · Scrittura | Invio da tastiera, bozze, errori e conflitti | Bozze in memoria, un turno attivo per chat, secondo invio esplicito. Valutare persistenza ulteriore dopo prova di usabilità e privacy |
 | AI-06 / AI-11 / AI-24 · Regia | Automatismo, eventuali preferenze visibili, costi e feedback | Regia automatica nella prima prova. Decisione separata su esposizione dei consumi e raccolta di valutazioni |
-| AI-12 / AI-25 · Pubblicazione | Stato interrotto, uso dei frammenti, scelta del trasporto | Prima risposta completa. Confrontare eventi e streaming con le stesse domande e le stesse garanzie |
+| AI-12 / AI-25 · Pubblicazione | Stato interrotto, uso dei frammenti, scelta del trasporto | [Risposta intera verificata in 1.3 D](#verifica-della-13-d). Riesaminare eventi e streaming con le stesse domande e le stesse garanzie |
 | AI-03 / AI-08 / AI-10 · Estensioni | Pannello di confronto, strumenti, voce, allegati, chat dei Mondi | Mantenere estensibili le parti. Definire ogni interazione con la capacità di dominio corrispondente |
 
 Quando una scelta viene approvata, aggiornare qui il comportamento e nella fonte AI il relativo stato, contratto o criterio di attivazione se cambia. Collegare l'evidenza eseguita alla voce stabile. Evitare copie parallele delle decisioni.
