@@ -3,7 +3,8 @@
 import argparse
 import asyncio
 import json
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
@@ -180,11 +181,34 @@ def packet(query: str, chosen: Selection) -> ChatRequest:
     return ChatRequest(WEIGHTS["qwen"].model, tuple(history), 64)
 
 
-async def compare(local: LocalChat | None, rankings: list[Ranking]) -> list[dict[str, Any]]:
+def position_cases() -> Iterator[tuple[int, str, Case]]:
+    """Move intact fact blocks through identical distractors. Never pass labels to retrieval."""
+    # Corrections with scoped exceptions, exact identifiers, then paraphrases (IT/EN).
+    for index in range(2, 8):
+        case = corpus(index)
+        facts = tuple(s for s in case.sources if s.ref in case.required)
+        other = tuple(s for s in case.sources if s.ref not in case.required)
+        for label, offset in (("start", 0), ("middle", 24), ("end", len(other)), ("evidence", 0)):
+            # An oracle control, once per case. This is never a serving strategy.
+            layout = facts if label == "evidence" else other[:offset] + facts + other[offset:]
+            sources = tuple(
+                replace(s, depth=len(layout) - k - 1, root=k == 0) for k, s in enumerate(layout)
+            )
+            yield index, label, replace(case, sources=sources)
+
+
+async def compare(
+    local: LocalChat | None, rankings: list[Ranking], *, positions: bool = False
+) -> list[dict[str, Any]]:
+    if positions and rankings:
+        raise ValueError("Original ranks cannot be reused after moving evidence")
     rows = []
-    for j in range(len(CASES)):
-        case = corpus(j)
-        for mode in MODES if rankings else MODES[:-1]:
+    cases = position_cases() if positions else ((j, "", corpus(j)) for j in range(len(CASES)))
+    for j, position, case in cases:
+        modes: tuple[str, ...] = MODES if rankings else MODES[:-1]
+        if positions:
+            modes = ("whole",) if position == "evidence" else ("summary", "whole")
+        for mode in modes:
             durations = []
             for _ in range(5):
                 started = perf_counter_ns()
@@ -193,7 +217,8 @@ async def compare(local: LocalChat | None, rankings: list[Ranking]) -> list[dict
             row: dict[str, Any] = {
                 "case": j,
                 "language": "en" if j % 2 else "it",
-                "mode": mode,
+                "mode": "evidence" if position == "evidence" else mode,
+                **({"position": position} if positions else {}),
                 "compose_ms": round(median(durations), 3),
             }
             rows.append(row)
@@ -236,7 +261,7 @@ async def compare(local: LocalChat | None, rankings: list[Ranking]) -> list[dict
 
 def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     result = {}
-    for mode in MODES:
+    for mode in (*MODES, "evidence"):
         cases = [r for r in rows if r["mode"] == mode]
         if not cases:
             continue
@@ -246,7 +271,7 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "n": len(cases),
             "basis": sum(bool(r.get("basis_ok")) for r in cases),
             "correct": sum(bool(r.get("correct")) for r in cases)
-            if "correct" in cases[0]
+            if any("correct" in r for r in cases)
             else None,
             "overflow": sum(bool(r.get("overflow")) for r in cases),
             "clarifications": sum(bool(r.get("clarified")) for r in cases),
@@ -265,10 +290,15 @@ def main() -> None:
     cli = argparse.ArgumentParser()
     cli.add_argument("--out", required=True, type=Path)
     cli.add_argument("--start-local", action="store_true")
+    cli.add_argument(
+        "--positions",
+        action="store_true",
+        help="Probe start, middle, end and evidence-only controls",
+    )
     args = cli.parse_args()
     args.out.mkdir()
     rankings = []
-    if args.start_local:
+    if args.start_local and not args.positions:
         stats: dict[str, Any] = {}
         with (
             serve(WEIGHTS["bge"], 4096, "off", stats) as server,
@@ -283,14 +313,19 @@ def main() -> None:
             rankings = [semantic(client, corpus(i)) for i in range(len(CASES))]
             stats["ranking_ms"] = (perf_counter_ns() - start) / 1e6
         (args.out / "bge.json").write_text(json.dumps(stats))
+    if args.start_local:
         stats = {}
         with serve(WEIGHTS["qwen"], 8192, "off", stats) as server:
             rows = asyncio.run(
-                compare(LocalChat(server.sock, WEIGHTS["qwen"].model, 8192), rankings)
+                compare(
+                    LocalChat(server.sock, WEIGHTS["qwen"].model, 8192),
+                    rankings,
+                    positions=args.positions,
+                )
             )
         (args.out / "qwen.json").write_text(json.dumps(stats))
     else:
-        rows = asyncio.run(compare(None, []))
+        rows = asyncio.run(compare(None, [], positions=args.positions))
     result = summary(rows)
     (args.out / "results.json").write_text(json.dumps({"summary": result, "rows": rows}, indent=2))
     print(json.dumps(result, indent=2))  # noqa: T201 - numeric evidence

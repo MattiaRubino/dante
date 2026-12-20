@@ -488,3 +488,31 @@ def test_pressure_never_truncates_mandatory_user_text_or_an_exact_referent() -> 
         _projection("Keep the second", ("Options", "1. East\n2. West\n" + "Note. " * 3100)),
         Resolution,
     )
+
+
+def test_position_probe_moves_intact_sources_and_separates_the_oracle() -> None:
+    from tooling.ai_lab.conversation import Ranking, compare, corpus, position_cases, summary
+
+    for j, location, case in position_cases():
+        original = corpus(j)
+        facts = [s for s in original.sources if s.ref in original.required]
+        assert case.query == original.query
+        assert case.sources[0].root
+        assert sum(s.root for s in case.sources) == 1
+        assert [s.depth for s in case.sources] == list(reversed(range(len(case.sources))))
+        if location == "evidence":
+            assert {s.ref for s in case.sources} == original.required
+        else:
+            assert {s.ref for s in case.sources} == {s.ref for s in original.sources}
+        offset = {"start": 0, "middle": 24, "end": 52 - len(facts), "evidence": 0}[location]
+        assert [s.ref for s in case.sources[offset : offset + len(facts)]] == [s.ref for s in facts]
+
+    with pytest.raises(ValueError, match="ranks"):
+        asyncio.run(compare(None, [Ranking(())], positions=True))
+    rows = asyncio.run(compare(None, [], positions=True))
+    results = summary(rows)
+    assert len(rows) == 42
+    assert results["evidence"]["n"] == 6
+    assert results["whole"]["basis"] == 18
+    assert results["summary"]["n"] == 18
+    assert all(v["correct"] is None for v in results.values())

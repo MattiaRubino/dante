@@ -534,7 +534,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references, synthetic retrieval comparisons, native boundaries, effect claims, separate routes and unary requests offline.",
+      "purpose": "Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references, synthetic retrieval comparisons including position and evidence-only controls, native boundaries, effect claims, separate routes and unary requests offline.",
       "invariant": "The user cannot add capabilities. Never repeat an uncertain generation or record prompt text in logs.",
       "status": "QUALIFIED"
     },
