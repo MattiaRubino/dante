@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4, uuid7
 
 import httpx2 as http
@@ -9,8 +10,15 @@ import pytest
 from pydantic import ValidationError
 
 from dante.modules.chat.contracts import ChatSend
-from dante.modules.chat.service import project
+from dante.modules.chat.planner import Plan, prepare
 from dante.modules.intelligence.adapters.outbound.model import home
+from dante.modules.intelligence.adapters.outbound.model.chat import (
+    ChatAdapter,
+    ChatRequest,
+    Message,
+)
+from dante.modules.intelligence.application.dispatch import Coverage, Resolution
+from dante.modules.intelligence.application.intent import coverage, safe_answer
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 
@@ -24,15 +32,23 @@ from dante.platform.http.problem import ProblemError
     ],
 )
 def test_private_route(question: str, model: str) -> None:
-    packet, _ = project(
+    plan = prepare(
         ChatSend(id=uuid4(), request=uuid4(), question=question),
         [
             ChatTurnRow(status="stopped", question="never project", answer=None),
             ChatTurnRow(status="completed", question="first", answer="visible"),
+            ChatTurnRow(
+                model="boundary", status="completed", question="never share", answer="local"
+            ),
         ],
+        uuid7(),
+        uuid7(),
+        datetime.now(UTC) + timedelta(seconds=30),
     )
-    assert packet.model == model
-    assert [m.content for m in packet.messages[1:]] == ["first", "visible", question]
+    assert isinstance(plan, Plan)
+    assert plan.model == model
+    assert [(pair.user, pair.assistant) for pair in plan.history] == [("first", "visible")]
+    assert plan.turn.text == question
 
 
 def test_projection_and_explicit_authorization(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -46,13 +62,21 @@ def test_projection_and_explicit_authorization(monkeypatch: pytest.MonkeyPatch) 
             {"id": uuid4(), "request": uuid4(), "question": "test", "tools": ["calendar"]}
         )
     with pytest.raises(ProblemError, match="length"):
-        project(ChatSend(id=uuid4(), request=uuid4(), question="漢" * 8000), [])
+        prepare(
+            ChatSend(id=uuid4(), request=uuid4(), question="漢" * 8000),
+            [],
+            uuid7(),
+            uuid7(),
+            datetime.now(UTC) + timedelta(seconds=30),
+        )
 
 
 def test_wire_boundary(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     marker = "synthetic-private-input-19"
     query = ChatSend(id=uuid4(), request=uuid4(), question=marker)
-    packet, _ = project(query, [])
+    packet = ChatRequest(
+        "gpt-6-luna", (Message("system", home.SYSTEM), Message("user", query.question)), home.OUTPUT
+    )
     calls = []
 
     def respond(request: http.Request) -> http.Response:
@@ -75,3 +99,102 @@ def test_wire_boundary(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptur
     assert marker not in caplog.text
     with pytest.raises(ValueError, match="unexpected"):
         home.parse_response({"model": "unexpected"}, packet.model)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Move it to tomorrow",
+        "What do I have today?",
+        "Sposta la riunione",
+        "Scrivi una bozza e sposta la riunione",
+        "Summarize this and then delete my meeting",
+        "Sono libero domani?",
+        "Use the other chat",
+        "Come nell'altra conversazione",
+    ],
+)
+def test_local_coverage(text: str) -> None:
+    for language in ("it", "en"):
+        result = coverage(text, language, quoted=False)
+        assert isinstance(result, Resolution)
+        assert result.text
+        assert result.reason == "native"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Explain JSON",
+        "Spiegami JSON",
+        "Come posso creare un evento?",
+        "Translate move the meeting",
+        "Scrivi una bozza per la riunione",
+    ],
+)
+def test_discussion_allowed(text: str) -> None:
+    assert coverage(text, "it", quoted=False) == Coverage.DIALOGUE
+
+
+@pytest.mark.parametrize(
+    ("text", "ok"),
+    [
+        ("Ho spostato la call", False),
+        ("Non ho spostato nulla", True),
+        ("I've rescheduled the meeting", False),
+        ("I have not scheduled anything", True),
+        ('{"changed":true}', False),
+        ('{"executed":false}', True),
+    ],
+)
+def test_effect_claims(text: str, ok: bool) -> None:
+    assert safe_answer(text) is ok
+
+
+def test_explicit_root_and_quote_separation() -> None:
+    owner = uuid7()
+    end = datetime.now(UTC) + timedelta(seconds=30)
+    rows = [
+        ChatTurnRow(status="completed", question="recent", answer="yes"),
+        ChatTurnRow(status="completed", question="large", answer="字" * 8000),
+        ChatTurnRow(status="completed", question="root", answer="visible"),
+    ]
+    plan = prepare(
+        ChatSend(
+            id=uuid4(),
+            request=uuid4(),
+            question="Repeat my first message",
+            quote=uuid7(),
+            excerpt="vincoli, solo numero",
+        ),
+        rows,
+        owner,
+        uuid7(),
+        end,
+    )
+    assert isinstance(plan, Plan)
+    assert plan.model == "gpt-6-luna"
+    assert [pair.user for pair in plan.history] == ["root", "recent"]
+    assert plan.turn.required_position == 1
+    assert "vincoli" in plan.turn.text
+    rows[-1].model = "boundary"
+    with pytest.raises(ProblemError, match="quote"):
+        prepare(
+            ChatSend(id=uuid4(), request=uuid4(), question="Repeat my first message"),
+            rows,
+            owner,
+            uuid7(),
+            end,
+        )
+
+
+def test_home_route_requires_an_exclusive_guard() -> None:
+    snap = home.snapshot("luna")
+    with pytest.raises(ValueError, match="durable"):
+        ChatAdapter(home.dispatch, home_route=snap)
+
+    async def deny(_: object) -> bool:
+        return False
+
+    with pytest.raises(ValueError, match="exclusive"):
+        ChatAdapter(home.dispatch, home_route=snap, authorize=deny, laboratory=snap)

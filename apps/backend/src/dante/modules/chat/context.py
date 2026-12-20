@@ -15,14 +15,6 @@ FIRST = re.compile(
     r"\b(?:prim[oa] (?:domanda|messaggio|risposta)|first (?:message|question|answer)|inizio (?:della |di questa )?(?:chat|conversazione))\b",
     re.I,
 )
-OTHER = re.compile(
-    r"\b(?:nell.altra chat|dall.altra chat|come nell.altra conversazione|the other chat|another conversation)\b",
-    re.I,
-)
-AGENDA = re.compile(
-    r"\b(?:cos['\u2019]ho|cosa (?:ho|c'è)|che impegni ho|what do i have|what.s on my (?:calendar|schedule))\s+(?:per |in programma |on )?(?:oggi|domani|stasera|today|tomorrow|tonight)\b",
-    re.I,
-)
 
 
 async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> list[Turn]:
@@ -35,6 +27,7 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> list[Turn]:
             quoted = await ancestor(db, chat, q.parent, q.quote)
         if (
             not quoted
+            or quoted.model == "boundary"
             or quoted.status != "completed"
             or not quoted.answer
             or q.excerpt not in quoted.answer

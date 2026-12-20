@@ -21,7 +21,8 @@ from .contracts import (
     ChatWindow,
     problem,
 )
-from .history import change, library, recover, window
+from .history import change, library, window
+from .ledger import recover
 from .service import admit, complete
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])

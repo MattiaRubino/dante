@@ -518,16 +518,16 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Verify chat history, simultaneous admissions, late results, erasure and deep links with the actual runtime role.",
-      "invariant": "Only the current authorized path can be published. Duplicate attempts are free. Deleted content cannot be restored.",
+      "purpose": "Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, restart, erasure and deep links with the runtime role.",
+      "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check bounded bilingual context and the exact unary request without network access.",
-      "invariant": "The user cannot add capabilities. Never retry a failed generation automatically or record prompt text in logs.",
+      "purpose": "Check bounded bilingual projections, native boundaries, effect claims, separate routes and unary requests offline.",
+      "invariant": "The user cannot add capabilities. Never repeat an uncertain generation or record prompt text in logs.",
       "status": "QUALIFIED"
     },
     {

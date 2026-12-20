@@ -1,35 +1,17 @@
 """Materialize lab revisions from checked templates with a digest of every effective choice."""
 
 import json
-from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from dante.modules.intelligence.application.attempts import Tariff
+from dante.modules.intelligence.adapters.outbound.model.pricing import ENDPOINT as ENDPOINT
+from dante.modules.intelligence.adapters.outbound.model.pricing import PRICES as PRICES
+from dante.modules.intelligence.adapters.outbound.model.pricing import tariff as tariff
 from dante.modules.intelligence.contracts.route_config import RouteConfigSnapshot
 from dante.modules.intelligence.route_config import load_route_config
 from tooling.ai_lab.hardware import ROOT, WEIGHTS
 
-# Standard, short context, USD per million (input, output, cached, cache write).
-PRICES = {
-    "luna": ("gpt-6-luna", "0.1", "0.5", "0.01", "0.125"),
-    "terra": ("gpt-6.1-terra", "1", "5", "0.05", "1.25"),
-    "sol": ("gpt-6.2-sol", "2", "10", "0.1", "2.5"),
-    "astra": ("gpt-6.3-astra", "8", "40", "0.4", "10"),
-}
 LOCAL = tuple(k for k, w in WEIGHTS.items() if w.task == "dialogue")
-ENDPOINT = "https://api.openai.com/v1/responses"
-
-
-def tariff(name: str) -> Tariff:
-    _, i, o, r, w = PRICES[name]
-    return Tariff(
-        "standard-short-2026-12-19-" + name,
-        Decimal(i) / 1000000,
-        Decimal(o) / 1000000,
-        Decimal(r) / 1000000,
-        Decimal(w) / 1000000,
-    )
 
 
 def candidate(name: str, *, live: bool = False, extended: bool = False) -> RouteConfigSnapshot:

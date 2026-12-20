@@ -1,4 +1,4 @@
-"""Single-event-loop admission and settlement for bounded synthetic lab turns."""
+"""Single-event-loop admission and settlement for bounded dialogue turns. Durable storage belongs to the caller."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -88,7 +88,7 @@ class Receipt:
         return self.amount
 
 
-class SimulationBudget:
+class AttemptBudget:
     """Atomic within one event loop. Missing outcomes keep their full reservation."""
 
     def __init__(
@@ -195,3 +195,7 @@ class SimulationBudget:
             self._checkpoint(tuple(entry if r.attempt == attempt else r for r in self.receipts))
         self._entries[attempt] = entry
         return entry
+
+
+# Original public name used by the synthetic campaigns.
+SimulationBudget = AttemptBudget

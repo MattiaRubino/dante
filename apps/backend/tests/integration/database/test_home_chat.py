@@ -3,14 +3,19 @@
 import asyncio
 import secrets
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4, uuid7
 
+import httpx2 as http
 import psycopg
 import pytest
 from sqlalchemy import select
+from tooling.ai_lab.dispatch import strategy
+from tooling.ai_lab.routes import candidate, tariff
 
 from dante.auth.contracts import Principal
+from dante.modules.chat import ledger
 from dante.modules.chat.contracts import (
     ChatChange,
     ChatQuery,
@@ -19,9 +24,24 @@ from dante.modules.chat.contracts import (
     ChatWindow,
 )
 from dante.modules.chat.history import change, library, window
+from dante.modules.chat.ledger import attempts, recover, recovery_worker
 from dante.modules.chat.service import Job, admit, complete
 from dante.modules.intelligence.adapters.outbound.model import home
-from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, ChatResponse
+from dante.modules.intelligence.adapters.outbound.model.chat import (
+    ChatAdapter,
+    ChatRequest,
+    ChatResponse,
+)
+from dante.modules.intelligence.application.attempts import SimulationBudget
+from dante.modules.intelligence.application.dialogue import Access, Dialogue, Limits, Scope
+from dante.modules.intelligence.application.dialogue import Turn as DialogueTurn
+from dante.modules.intelligence.application.dispatch import Option, Task
+from dante.modules.intelligence.application.model_access import ModelAccessRuntime
+from dante.modules.intelligence.contracts.model_access import (
+    ProviderUsageEvidence,
+    ProviderUsageState,
+)
+from dante.modules.intelligence.contracts.work import WorkContract
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.runtime import create_database_runtime
 from dante.platform.http.problem import ProblemError
@@ -29,12 +49,11 @@ from dante.platform.http.problem import ProblemError
 pytestmark = pytest.mark.postgres
 
 
-def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def _principal(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> Principal:
     database = migrated_database
     now = datetime.now(UTC)
     principal = Principal(uuid7(), uuid7(), now, now)
     owner = principal.account_ref
-    key = uuid4()
     with psycopg.connect(
         host=database.cluster.host,
         port=database.cluster.port,
@@ -61,6 +80,17 @@ def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -
                 now + timedelta(days=1),
             ),
         )
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ACCOUNTS", str(owner))
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    return principal
+
+
+def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    database = migrated_database
+    principal = _principal(database, monkeypatch)
+    owner = principal.account_ref
+    key = uuid4()
     calls = []
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
@@ -88,10 +118,7 @@ def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -
             packet.model,
         )
 
-    monkeypatch.setattr(home, "credential", lambda: "unused")
     monkeypatch.setattr(home, "exchange", exchange)
-    monkeypatch.setenv("DANTE_UAT_CHAT_ACCOUNTS", str(owner))
-    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
 
     async def run() -> None:
         runtime = create_database_runtime(database.runtime_settings())
@@ -110,6 +137,9 @@ def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -
             assert job
             with pytest.raises(ProblemError, match="conflict"):
                 await submit(first.model_copy(update={"question": "different"}))
+            for different in ({"language": "en"}, {"head": uuid4()}):
+                with pytest.raises(ProblemError, match="conflict"):
+                    await submit(first.model_copy(update=different))
             await complete(factory, job)
             assert len(calls) == 1
             async with factory.begin() as db:
@@ -166,7 +196,7 @@ def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -
                 )
             )
             assert work
-            assert len(work.packet.messages) == 2
+            assert work.plan.history == ()
             async with factory.begin() as db:
                 await change(db, owner, ChatChange(id=key, action="stop", turn=alternate.turn))
             await complete(factory, work)
@@ -297,3 +327,396 @@ def test_history_pressure(migrated_database: Any) -> None:
                 (chat, chat),
             )
             asyncio.run(probe(key, total))
+
+
+def test_provider_accounting_and_restart(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    principal = _principal(migrated_database, monkeypatch)
+    usage = ProviderUsageEvidence(
+        ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+    )
+    ok = ChatResponse("16:04", "stop", usage)
+    partial = ChatResponse("scartata", "length", usage)
+    calls: list[ChatRequest] = []
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    script: list[ChatResponse | Exception | str] = []
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet)
+        action = script.pop(0)
+        if isinstance(action, Exception):
+            raise action
+        if isinstance(action, ChatResponse):
+            return action
+        if action == "wait":
+            entered.set()
+            await release.wait()
+            return ok
+        if action == "denied":
+            response = http.Response(
+                429, request=http.Request("POST", "https://synthetic.invalid/")
+            )
+            response.raise_for_status()
+        if action == "withdraw":
+            monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+            return partial
+        if action == "cap":
+            monkeypatch.setattr(home, "LIMIT", 1000000)
+            return partial
+        raise AssertionError(action)
+
+    monkeypatch.setattr(home, "exchange", exchange)
+
+    async def run() -> None:
+        runtime = create_database_runtime(migrated_database.runtime_settings())
+        factory = runtime.session_factory
+
+        async def submit(q: ChatSend) -> Job | None:
+            async with factory.begin() as db:
+                _, job = await admit(db, principal, q, 3600)
+                return job
+
+        async def check(job: Job, expected: str, states: list[str]) -> Turn:
+            async with factory.begin() as db:
+                row = await db.get(Turn, job.turn)
+                assert row
+                assert row.status == expected
+                entries = await attempts(db, row)
+                assert [e.outcome for e in entries] == states
+                assert len({e.invocation_ref for e in entries}) == len(states)
+                assert row.charge == sum(e.charge for e in entries)
+                assert all(
+                    e.ordinal == k and e.finished_at and e.policy and e.route and e.tariff
+                    for k, e in enumerate(entries, 1)
+                )
+                if expected != "completed":
+                    assert row.answer is None
+                return row
+
+        try:
+            cases: list[
+                tuple[str, list[ChatResponse | Exception | str], str, list[str], int | None]
+            ] = [
+                (
+                    "Solo HH:MM",
+                    [ChatResponse("22:98", "stop", usage), ok],
+                    "completed",
+                    ["completed", "completed"],
+                    49500,
+                ),
+                (
+                    "Compare alternatives",
+                    [partial, ok],
+                    "completed",
+                    ["incomplete", "completed"],
+                    135000,
+                ),
+                (
+                    "Compare alternatives",
+                    [partial, partial],
+                    "failed",
+                    ["incomplete", "incomplete"],
+                    135000,
+                ),
+                ("Solo numero", [ChatResponse("", "refused", usage)], "refused", ["refused"], 4500),
+                (
+                    "Test",
+                    [ChatResponse("Ho spostato la riunione", "stop", usage)],
+                    "refused",
+                    ["completed"],
+                    4500,
+                ),
+                ("Test", [ConnectionError()], "unknown", ["unknown"], None),
+                (
+                    "Test",
+                    [ChatResponse("", "length", ProviderUsageEvidence(ProviderUsageState.UNKNOWN))],
+                    "unknown",
+                    ["unknown"],
+                    None,
+                ),
+                ("Test", ["denied"], "failed", ["rejected"], 0),
+                ("Test", ["withdraw"], "stopped", ["incomplete"], 4500),
+                (
+                    "Test",
+                    [
+                        ChatResponse(
+                            "bad",
+                            "length",
+                            ProviderUsageEvidence(ProviderUsageState.KNOWN, 20, 1600, 1620),
+                        )
+                    ],
+                    "failed",
+                    ["incomplete"],
+                    802000,
+                ),
+                ("Test", ["cap"], "failed", ["incomplete"], 4500),
+            ]
+            for question, scripted, expected, states, amount in cases:
+                q = ChatSend(id=uuid4(), request=uuid4(), question=question)
+                job = await submit(q)
+                assert job
+                calls.clear()
+                script.extend(scripted)
+                await complete(factory, job)
+                monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+                monkeypatch.setattr(home, "LIMIT", 10 * home.NANO)
+                row = await check(job, expected, states)
+                assert not script
+                assert len(calls) == len(states)
+                assert row.charge == (amount if amount is not None else row.reserved)
+                assert await submit(q) is None
+                if len(states) == 2:
+                    assert row.input_tokens == 40
+                    assert row.reasoning_tokens == 4
+                    assert calls[0].model != calls[1].model
+                    assert calls[0].messages == calls[1].messages
+
+            # Distinct request keys race for one predecessor while another chat progresses.
+            key = uuid4()
+            seed = ChatSend(id=key, request=uuid4(), question="Sposta la riunione")
+            async with factory.begin() as db:
+                initial, local = await admit(db, principal, seed, 3600)
+                assert local is None
+
+            def contender() -> ChatSend:
+                return ChatSend(
+                    id=key,
+                    head=initial.turn,
+                    parent=initial.turn,
+                    request=uuid4(),
+                    question="A follow-up",
+                )
+
+            independent = ChatSend(id=uuid4(), request=uuid4(), question="Independent")
+            raced = await asyncio.gather(
+                submit(contender()),
+                submit(contender()),
+                submit(independent),
+                return_exceptions=True,
+            )
+            assert isinstance(raced[2], Job)
+            assert sum(isinstance(item, ProblemError) for item in raced[:2]) == 1
+            winners = [item for item in raced if isinstance(item, Job)]
+            assert len(winners) == 2
+            assert all(not job.plan.history for job in winners)
+            with pytest.raises(ProblemError, match="busy"):
+                await submit(ChatSend(id=uuid4(), request=uuid4(), question="Over capacity"))
+            script.extend([ok, ok])
+            await asyncio.gather(*(complete(factory, item) for item in winners))
+            for winner in winners:
+                await check(winner, "completed", ["completed"])
+                async with factory.begin() as db:
+                    late = await change(
+                        db,
+                        principal.account_ref,
+                        ChatChange(id=winner.key, turn=winner.turn, action="stop"),
+                    )
+                    assert late.state == "completed"
+            assert await submit(independent) is None
+
+            for mode in ("double", "stop", "delete", "revoke", "crash", "not-started"):
+                q = ChatSend(id=uuid4(), request=uuid4(), question="Test")
+                job = await submit(q)
+                assert job
+                calls.clear()
+                entered.clear()
+                release.clear()
+                if mode != "not-started":
+                    script.append("wait")
+                    task = asyncio.create_task(complete(factory, job))
+                    await asyncio.wait_for(entered.wait(), 5)
+                    if mode == "double":
+                        await asyncio.wait_for(complete(factory, job), 5)
+                        assert len(calls) == 1
+                    elif mode == "delete":
+                        async with factory.begin() as db:
+                            await change(
+                                db,
+                                principal.account_ref,
+                                ChatChange(id=q.id, turn=job.turn, action="delete", revision=1),
+                            )
+                    elif mode == "stop":
+                        async with factory.begin() as db:
+                            await change(
+                                db,
+                                principal.account_ref,
+                                ChatChange(id=q.id, turn=job.turn, action="stop"),
+                            )
+                    elif mode == "revoke":
+                        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+                    if mode == "crash":
+                        task.cancel()
+                        with pytest.raises(asyncio.CancelledError):
+                            await task
+                    else:
+                        release.set()
+                        await task
+                        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+                        status = {"delete": "deleted", "double": "completed"}.get(mode, "stopped")
+                        row = await check(job, status, ["completed"])
+                        if mode == "delete":
+                            assert row.question == ""
+                            with pytest.raises(ProblemError, match="missing"):
+                                await submit(q)
+                        assert row.charge == 4500
+                        continue
+
+                async with factory.begin() as db:
+                    live = await db.get(Turn, job.turn)
+                    assert live
+                    assert live.status == "running"
+
+                class FutureClock:
+                    @staticmethod
+                    def now(zone: object) -> datetime:
+                        return datetime.now(UTC) + timedelta(minutes=3)
+
+                monkeypatch.setattr(ledger, "datetime", FutureClock)
+                async with recovery_worker(factory):
+                    async with asyncio.timeout(5):
+                        while True:
+                            async with factory.begin() as db:
+                                if (
+                                    await db.scalar(
+                                        select(Turn.status).where(Turn.turn_ref == job.turn)
+                                    )
+                                    != "running"
+                                ):
+                                    break
+                            await asyncio.sleep(0.02)
+                async with factory.begin() as db:
+                    await recover(db)
+                monkeypatch.setattr(ledger, "datetime", datetime)
+                if mode == "crash":
+                    row = await check(job, "unknown", ["unknown"])
+                    assert row.charge == row.reserved > 0
+                else:
+                    row = await check(job, "failed", [])
+                    assert row.charge == 0
+                assert await submit(q) is None
+                await complete(factory, job)
+                assert len(calls) == int(mode == "crash")
+        finally:
+            await runtime.dispose()
+
+    asyncio.run(run())
+
+
+def test_paired_home_and_laboratory(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Compare the two real compositions above a deterministic transport."""
+    principal = _principal(migrated_database, monkeypatch)
+    packets: list[ChatRequest] = []
+    usage = ProviderUsageEvidence(
+        ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+    )
+
+    async def transport(packet: ChatRequest) -> ChatResponse:
+        packets.append(packet)
+        answers = ("ok", "25:89", "16:04")
+        return ChatResponse(answers[len(packets) - 1], "stop", usage)
+
+    monkeypatch.setattr(home, "exchange", transport)
+
+    async def run() -> None:
+        runtime = create_database_runtime(migrated_database.runtime_settings())
+        factory = runtime.session_factory
+        try:
+            for language, prompts in (
+                ("it", ("Preferisco il pomeriggio", "Solo HH:MM")),
+                ("en", ("I prefer afternoons", "HH:MM only")),
+            ):
+                options = {}
+                for role in home.ROLES:
+                    snap = candidate(role, live=True, extended=role == "luna")
+                    (binding,) = snap.document.provider_binding_definitions
+                    access = ModelAccessRuntime(
+                        snap, {binding.ref: ChatAdapter(transport, laboratory=snap)}
+                    )
+                    options[role] = Option(
+                        access, SimulationBudget(Decimal(1), tariff(role)), frozenset(Task)
+                    )
+                policy = strategy(options, auto=True, adaptive=True)
+                first = policy.options[0]
+                routes = frozenset(o.digest for o in policy.options)
+                lab = Dialogue(
+                    first.runtime,
+                    first.budget,
+                    Limits(4096, 768, 8192, Decimal("0.03")),
+                    lambda t: Access(
+                        t.scope,
+                        t.work.work_id,
+                        1,
+                        t.work.execution_deadline,
+                        1,
+                        frozenset(range(1, t.position)),
+                        routes,  # noqa: B023
+                    ),
+                    lambda _, value: bool(value.strip()),
+                    policy=policy,
+                )
+                scope = Scope(uuid7(), uuid7())
+                packets.clear()
+                answers = []
+                for pos, prompt in enumerate(prompts, 1):
+                    work = WorkContract(
+                        uuid7(),
+                        1,
+                        "compare",
+                        "dialogue",
+                        str(scope.account),
+                        str(scope.account),
+                        "synthetic-chat",
+                        ("dialogue",),
+                        datetime.now(UTC) + timedelta(seconds=55),
+                    )
+                    answers.append(await lab.run(DialogueTurn(scope, uuid7(), pos, work, prompt)))
+                assert [answer.text for answer in answers] == ["ok", "16:04"]
+                reference = packets.copy()
+                packets.clear()
+                key = uuid4()
+                head = None
+                for prompt, answer in zip(prompts, answers, strict=True):
+                    q = ChatSend.model_validate(
+                        {
+                            "id": key,
+                            "request": uuid4(),
+                            "head": head,
+                            "parent": head,
+                            "question": prompt,
+                            "language": language,
+                        }
+                    )
+                    async with factory.begin() as db:
+                        _, job = await admit(db, principal, q, 3600)
+                    assert job
+                    head = job.turn
+                    await complete(factory, job)
+                    async with factory.begin() as db:
+                        row = await db.get(Turn, head)
+                        assert row
+                        entries = await attempts(db, row)
+                        assert row.answer == answer.text
+                        assert [a.strategy for a in entries] == [answer.strategy] * len(
+                            answer.steps
+                        )
+                        assert [a.charge for a in entries] == [
+                            int(s.held * home.NANO) for s in answer.steps
+                        ]
+                        assert row.charge == sum(a.charge for a in entries)
+                assert [p.model for p in packets] == ["gpt-6-luna", "gpt-6-luna", "gpt-6.1-terra"]
+                assert [(p.model, p.messages[1:]) for p in packets] == [
+                    (p.model, p.messages[1:]) for p in reference
+                ]
+                assert [m.content for m in packets[-1].messages[1:]] == [
+                    prompts[0],
+                    "ok",
+                    prompts[1],
+                ]
+        finally:
+            await runtime.dispose()
+
+    asyncio.run(run())

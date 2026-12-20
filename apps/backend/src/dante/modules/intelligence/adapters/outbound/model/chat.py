@@ -33,7 +33,7 @@ class ChatRequest:
 @dataclass(frozen=True, slots=True)
 class ChatResponse:
     text: str = field(repr=False)
-    finish: Literal["stop", "length"]
+    finish: Literal["stop", "length", "refused"]
     usage: ProviderUsageEvidence
 
 
@@ -49,11 +49,27 @@ class ChatAdapter:
         transport: Callable[[ChatRequest], Awaitable[ChatResponse]],
         *,
         laboratory: RouteConfigSnapshot | None = None,
+        home_route: RouteConfigSnapshot | None = None,
+        authorize: Callable[[ProviderInvocationRequest], Awaitable[bool]] | None = None,
     ) -> None:
         self.transport = transport
+        if (home_route is None) != (authorize is None) or (home_route and laboratory):
+            raise ValueError("Home dispatch requires exclusive durable admission")
+        self.home_route = home_route
+        self.authorize = authorize
         self.laboratory = laboratory
 
     def _matches(self, request: ProviderInvocationRequest) -> bool:
+        if self.home_route:
+            (binding,) = self.home_route.document.provider_binding_definitions
+            return (
+                request.route_config_identity == self.home_route.identity
+                and request.provider_endpoint == binding.endpoint
+                and request.provider_model == binding.model
+                and request.provider_binding_ref == binding.ref
+                and binding.provider == "openai-home"
+                and "home-uat-only" in binding.security_profiles
+            )
         if self.laboratory is None:
             return (
                 request.provider_endpoint == "https://synthetic.invalid/chat"
@@ -105,6 +121,10 @@ class ChatAdapter:
         messages.append(Message("user", request.rendered_input))
         wire = ChatRequest(request.provider_model, tuple(messages), request.max_output_tokens)
         try:
+            if self.authorize and (
+                not await self.authorize(request) or datetime.now(UTC) >= request.deadline
+            ):
+                raise ChatPreflightError("dispatch denied")
             response = await self.transport(wire)
         except ChatPreflightError:
             return ProviderAttemptResult(
@@ -131,6 +151,17 @@ class ChatAdapter:
                 if isinstance(exc, TimeoutError)
                 else ProviderErrorClass.CONNECTION,
                 error_code="chat_transport_uncertain",
+            )
+        if response.finish == "refused":
+            return ProviderAttemptResult(
+                request.provider_attempt_id,
+                request.model_invocation_id,
+                ProviderAttemptOutcome.REFUSED,
+                ProviderAcceptanceCertainty.ESTABLISHED,
+                response.usage,
+                start,
+                max(start, datetime.now(UTC)),
+                refusal_reason="provider_refusal",
             )
         if (not response.text.strip() and response.finish != "length") or response.finish not in (
             "stop",

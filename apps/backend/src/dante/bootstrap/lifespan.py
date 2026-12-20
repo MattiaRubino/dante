@@ -12,7 +12,8 @@ from dante.auth.email_runtime import create_email_platform_runtime
 from dante.auth.lifecycle_runtime import create_auth_lifecycle_runtime
 from dante.auth.provider_flow_runtime import create_provider_flow_runtime
 from dante.auth.service import create_auth_runtime
-from dante.platform.config.settings import Settings
+from dante.modules.chat.ledger import recovery_worker
+from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.runtime import create_database_runtime
 from dante.platform.observability.runtime import ObservabilityRuntime
 
@@ -37,6 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         stack.push_async_callback(database_runtime.dispose)
         app.state.database_runtime = database_runtime
+        if settings.env in {Environment.LOCAL, Environment.UAT}:
+            await stack.enter_async_context(recovery_worker(database_runtime.session_factory))
 
         auth_runtime = await create_auth_runtime(
             settings=settings.auth,

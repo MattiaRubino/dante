@@ -1,6 +1,6 @@
 """PostgreSQL projections. Traverse only references before loading a bounded page of text."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select, text, update
@@ -30,22 +30,6 @@ async def owned(db: AsyncSession, owner: UUID, key: UUID) -> Conversation | None
             .with_for_update()
         )
     ).one_or_none()
-
-
-async def recover(db: AsyncSession, owner: UUID) -> None:
-    now = datetime.now(UTC)
-    await db.execute(
-        update(Turn)
-        .where(
-            Turn.chat_ref.in_(
-                select(Conversation.chat_ref).where(Conversation.account_ref == owner)
-            ),
-            Turn.status == "running",
-            Turn.created_at < now - timedelta(seconds=90),
-        )
-        .values(status="unknown", finished_at=now)
-        .execution_options(synchronize_session=False)
-    )
 
 
 def item(c: Conversation, status: str) -> ChatItem:

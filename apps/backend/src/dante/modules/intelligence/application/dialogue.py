@@ -1,7 +1,7 @@
-"""Internal read-only conversation composition. One event loop, synthetic sources only."""
+"""Internal read-only conversation composition. Isolated synthetic sessions and request-local Home execution."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -9,7 +9,7 @@ from time import monotonic_ns
 from typing import Literal
 from uuid import UUID, uuid7
 
-from dante.modules.intelligence.application.attempts import SimulationBudget
+from dante.modules.intelligence.application.attempts import AttemptBudget, Receipt
 from dante.modules.intelligence.application.dispatch import Check, Policy, Request, Resolution, Step
 from dante.modules.intelligence.contracts.context import (
     BasisManifest,
@@ -22,6 +22,7 @@ from dante.modules.intelligence.contracts.model_access import (
     ModelInvocationOutcome,
     ModelInvocationRequest,
     ModelTarget,
+    ProviderAttemptOutcome,
     ProviderInvocationRequest,
 )
 from dante.modules.intelligence.contracts.publication import PublicationResultStatus
@@ -130,23 +131,46 @@ class Window:
     trimmed: bool
 
 
-def project(turn: Turn, pairs: tuple[ConversationExchange, ...], limits: Limits) -> Window | None:
-    """Synthetic tokenizer v1: one token per UTF-8 byte plus four per role."""
-    size = len(_INSTRUCTIONS.encode()) + len(turn.text.encode())
-    tokens = size + 8
+def project(
+    turn: Turn,
+    pairs: tuple[ConversationExchange, ...],
+    limits: Limits,
+    instructions: str = _INSTRUCTIONS,
+    framing: int = 4,
+) -> Window | None:
+    """Bound input conservatively in UTF-8 bytes with an explicit role allowance."""
+    size = len(instructions.encode()) + len(turn.text.encode())
+    tokens = size + 2 * framing
     if size > limits.input_bytes or tokens + limits.output_tokens > limits.context_tokens:
         return None
     selected = []
-    for pair in reversed(pairs):
+    # The Home may require the branch root plus the most recent contiguous tail.
+    # Reserve its space before packing; other callers require a full suffix.
+    root = (
+        pairs[0]
+        if pairs
+        and turn.required_position == pairs[0].position
+        and turn.work.surface == "home-chat"
+        else None
+    )
+    if root:
+        extra = len(root.user.encode()) + len(root.assistant.encode())
+        size += extra
+        tokens += extra + 2 * framing
+        if size > limits.input_bytes or tokens + limits.output_tokens > limits.context_tokens:
+            return None
+    for pair in reversed(pairs[1:] if root else pairs):
         extra = len(pair.user.encode()) + len(pair.assistant.encode())
         if (
             size + extra > limits.input_bytes
-            or tokens + extra + 8 + limits.output_tokens > limits.context_tokens
+            or tokens + extra + 2 * framing + limits.output_tokens > limits.context_tokens
         ):
             break
         size += extra
-        tokens += extra + 8
+        tokens += extra + 2 * framing
         selected.append(pair)
+    if root:
+        selected.append(root)
     if turn.required_position is not None and not any(
         p.position == turn.required_position for p in selected
     ):
@@ -155,26 +179,40 @@ def project(turn: Turn, pairs: tuple[ConversationExchange, ...], limits: Limits)
 
 
 @dataclass(slots=True)
-class _Record:
+class _Execution:
     turn: Turn
     access: Access
+
+
+@dataclass(slots=True)
+class _Record(_Execution):
     result: asyncio.Future[Answer]
 
 
 class Dialogue:
-    """One bounded synthetic session. Local inference needs explicit lab composition."""
+    """One synthetic session or one authorized Home projection with external receipts."""
 
     def __init__(
         self,
         runtime: AdmittedModelAccessPort,
-        budget: SimulationBudget,
+        budget: AttemptBudget,
         limits: Limits,
         access: Callable[[Turn], Access | None],
         verify: Callable[[Turn, str], bool],
         *,
         lab_route_digest: str | None = None,
         policy: Policy | None = None,
+        home_instructions: str | None = None,
+        settle: Callable[[Receipt, ProviderAttemptOutcome], Awaitable[None]] | None = None,
     ) -> None:
+        self.home = home_instructions is not None
+        if self.home != (settle is not None) or (
+            self.home
+            and (not policy or not policy.options or not all(o.home_only for o in policy.options))
+        ):
+            raise ValueError("incomplete Home execution")
+        self.instructions = home_instructions or _INSTRUCTIONS
+        self.settle = settle
         self.lab_route_digest = lab_route_digest
         self.policy = policy
         self._local_positions: set[tuple[Scope, int]] = set()
@@ -197,11 +235,43 @@ class Dialogue:
             and access.revision == turn.work.revision
             and turn.work.principal_binding == str(turn.scope.account)
             and turn.work.recipient == str(turn.scope.account)
-            and turn.work.surface == "synthetic-chat"
+            and turn.work.surface == ("home-chat" if self.home else "synthetic-chat")
             and turn.work.requested_capabilities == (turn.operation,)
         )
 
+    async def run_projected(
+        self,
+        turn: Turn,
+        history: tuple[ConversationExchange, ...],
+        cancellation: CancellationSignal | None = None,
+    ) -> Answer:
+        """The caller owns serialization, admission, authorized ancestry and publication."""
+        access = self.access(turn)
+        if (
+            not self.home
+            or not self.policy
+            or not access
+            or not self._allowed(turn, access)
+            or turn.operation != "dialogue"
+            or turn.position != len(history) + 1
+            or any(
+                p.position != n or n not in access.allowed_positions
+                for n, p in enumerate(history, 1)
+            )
+        ):
+            return Answer("access_denied")
+        return await self._route(
+            self.policy,
+            _Execution(turn, access),
+            history,
+            cancellation,
+            monotonic_ns(),
+            turn.local_only,
+        )
+
     async def run(self, turn: Turn, cancellation: CancellationSignal | None = None) -> Answer:
+        if self.home:
+            return Answer("access_denied")
         start = monotonic_ns()
         access = self.access(turn)
         if access is None or not self._allowed(turn, access):
@@ -265,7 +335,7 @@ class Dialogue:
     async def _route(
         self,
         policy: Policy,
-        record: _Record,
+        record: _Execution,
         history: tuple[ConversationExchange, ...],
         cancellation: CancellationSignal | None,
         start: int,
@@ -370,12 +440,12 @@ class Dialogue:
 
     async def _execute(
         self,
-        record: _Record,
+        record: _Execution,
         history: tuple[ConversationExchange, ...],
         cancellation: CancellationSignal | None,
         start: int,
         runtime: AdmittedModelAccessPort,
-        budget: SimulationBudget,
+        budget: AttemptBudget,
         bounds: Limits,
         lab_digest: str | None,
         local: bool,
@@ -429,11 +499,17 @@ class Dialogue:
             None,
         )
         lab = lab_digest == snapshot.identity.content_sha256
+        profiles = (
+            {"openai-home"}
+            if self.home
+            else {"llama.cpp", "openai-mock", "openai-lab"}
+            if lab
+            else {"synthetic"}
+        )
         if (
             binding is None
-            or binding.provider
-            not in ({"llama.cpp", "openai-mock", "openai-lab"} if lab else {"synthetic"})
-            or "synthetic-only" not in binding.security_profiles
+            or binding.provider not in profiles
+            or ("home-uat-only" if self.home else "synthetic-only") not in binding.security_profiles
             or (local and binding.data_zone != "local")
         ):
             return Answer("no_eligible_route", timings_ns=tuple(intervals))
@@ -443,7 +519,7 @@ class Dialogue:
             if route and h.ref == route.harness_profile_ref
         )
         limits = replace(bounds, output_tokens=min(bounds.output_tokens, harness.max_output_tokens))
-        window = project(turn, history, limits)
+        window = project(turn, history, limits, self.instructions, 32 if self.home else 4)
         mark("context")
         if window is None:
             return Answer("missing_context", timings_ns=tuple(intervals))
@@ -455,13 +531,15 @@ class Dialogue:
             (
                 "prompt:v1",
                 "selection:suffix-v1",
-                "projection:utf8-v1" if lab else "tokenizer:synthetic-v1",
+                "projection:utf8-v1" if lab or self.home else "tokenizer:synthetic-v1",
                 f"epoch:{record.access.epoch}",
                 f"position:{turn.position}",
                 f"route:{snapshot.identity.content_sha256}",
                 *(f"pair:{p.position}" for p in window.pairs),
             ),
-            RealityScope(RealityScopeKind.SCENARIO, scenario_ref="synthetic-dialogue"),
+            RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION)
+            if self.home
+            else RealityScope(RealityScopeKind.SCENARIO, scenario_ref="synthetic-dialogue"),
             datetime.now(UTC),
             "one-authorized-window",
             "same-epoch-and-revision",
@@ -476,7 +554,7 @@ class Dialogue:
             turn.text,
             work.execution_deadline,
             limits.output_tokens,
-            instructions=_INSTRUCTIONS,
+            instructions=self.instructions,
             history=window.pairs,
             required_route_config_identity=snapshot.identity,
             required_capabilities=("text", "dialogue"),
@@ -498,7 +576,7 @@ class Dialogue:
                 or request.work_revision != work.revision
                 or request.history != window.pairs
                 or request.rendered_input != turn.text
-                or request.rendered_instructions != _INSTRUCTIONS
+                or request.rendered_instructions != self.instructions
                 or request.max_output_tokens > limits.output_tokens
             ):
                 error = "projection_mismatch"
@@ -506,7 +584,9 @@ class Dialogue:
                 # The UTF-8 projection omits provider framing. Reserve the entire
                 # admitted input envelope for a live, fixed synthetic fixture.
                 inputs = (
-                    limits.context_tokens if binding.provider == "openai-lab" else window.tokens
+                    limits.context_tokens
+                    if binding.provider in {"openai-lab", "openai-home"}
+                    else window.tokens
                 )
                 error = budget.admit(request, inputs, limits.turn_usd)
             mark("dispatch_admission")
@@ -522,8 +602,17 @@ class Dialogue:
         if len(result.attempts) != 1 or result.attempts[0].provider_attempt_id != attempt:
             return replace(answer, reason="unmatched_attempt")
         receipt = budget.reconcile(attempt, result.attempts[0].acceptance, result.usage)
+        if self.settle:
+            await self.settle(receipt, result.attempts[0].outcome)
         if receipt.conflict:
             return replace(answer, reason="usage_conflict")
+        if self.home and (
+            receipt.amount is None
+            or (result.usage.output_tokens or 0) > invocation.max_output_tokens
+            or (result.usage.input_tokens or 0) + invocation.max_output_tokens
+            > limits.context_tokens
+        ):
+            return replace(answer, reason="usage_invalid")
         if result.outcome is not ModelInvocationOutcome.COMPLETED or not result.output_text:
             return replace(answer, reason=result.outcome.value)
         reason = blocked()
@@ -539,7 +628,7 @@ class Dialogue:
                     and result.usage.input_tokens + invocation.max_output_tokens
                     <= limits.context_tokens
                 )
-                if lab
+                if lab or self.home
                 else len(text.encode()) <= invocation.max_output_tokens
             )
             and result.structured_output_json is None
@@ -555,7 +644,13 @@ class Dialogue:
             basis.basis_id,
             VerificationStatus.VERIFIED if valid else VerificationStatus.REJECTED,
             datetime.now(UTC),
-            evidence_refs=("laboratory-oracle:v1" if lab else "synthetic-oracle:v1",),
+            evidence_refs=(
+                "home-dialogue:v1"
+                if self.home
+                else "laboratory-oracle:v1"
+                if lab
+                else "synthetic-oracle:v1",
+            ),
         )
         reason = blocked() or (
             None if valid else "repair_required" if check is Check.REPAIR else "verification_failed"

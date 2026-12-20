@@ -1,4 +1,4 @@
-"""Server-owned decisions for synthetic, read-only work. No provider names or answer keys."""
+"""Server-owned decisions for read-only work. No provider names or answer keys."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from dante.modules.intelligence.application.attempts import SimulationBudget
+from dante.modules.intelligence.application.attempts import AttemptBudget
 from dante.modules.intelligence.ports.model_access import AdmittedModelAccessPort
 
 if TYPE_CHECKING:
@@ -68,8 +68,9 @@ class Resolution:
 @dataclass(frozen=True, slots=True)
 class Option:
     runtime: AdmittedModelAccessPort
-    budget: SimulationBudget
+    budget: AttemptBudget
     tasks: frozenset[Task]
+    home_only: bool = False
     digest: str = field(init=False)
     local: bool = field(init=False)
     output: int = field(init=False)
@@ -80,10 +81,14 @@ class Option:
         (harness,) = route.document.harness_definitions
         if (
             not self.tasks
-            or "synthetic-only" not in binding.security_profiles
-            or binding.provider not in {"openai-lab", "llama.cpp", "openai-mock"}
+            or ("home-uat-only" if self.home_only else "synthetic-only")
+            not in binding.security_profiles
+            or binding.provider
+            not in (
+                {"openai-home"} if self.home_only else {"openai-lab", "llama.cpp", "openai-mock"}
+            )
         ):
-            raise ValueError("unqualified lab option")
+            raise ValueError("unqualified route option")
         object.__setattr__(self, "digest", route.identity.content_sha256)
         object.__setattr__(self, "local", binding.data_zone == "local")
         object.__setattr__(self, "output", harness.max_output_tokens)
@@ -125,7 +130,8 @@ class Policy:
     def __post_init__(self) -> None:
         ids = {o.digest for o in self.options}
         if (
-            not self.revision.strip()
+            len({o.home_only for o in self.options}) > 1
+            or not self.revision.strip()
             or len(ids) != len(self.options)
             or len(dict(self.revisions)) != len(self.revisions)
             or any(a == b or {a, b} - ids for a, b in self.revisions)

@@ -1,4 +1,4 @@
-"""Conservative bilingual signals for synthetic chat. Never infer authority from text."""
+"""Conservative bilingual signals for read-only chat. Never infer authority from text."""
 
 import json
 import re
@@ -25,9 +25,19 @@ def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return dict(pairs)
 
 
+def _json_requested(prompt: str) -> bool:
+    # Talking about the format does not create an output contract.
+    return bool(
+        re.search(
+            r"\b(?:(?:in|as|solo|only|pure|formato|format|return|produce|output|restituisci|genera|crea|write|scrivi)\s+(?:un |a |pure |puro )?json|json (?:puro|only|with|con|object|format|output|executed|changed))\b",
+            prompt,
+        )
+    )
+
+
 def _shape(prompt: str, answer: str) -> Check:
     """Check observable contracts only. An answer key must never steer selection."""
-    if "json" in prompt:
+    if _json_requested(prompt):
         try:
             data = json.loads(answer, object_pairs_hook=_object)
         except ValueError:
@@ -68,7 +78,7 @@ def interpret(text: str) -> Request:
         or len(re.findall(r"\d+", prompt)) >= 4
     ):
         task = Task.ANALYSIS
-    elif "json" in prompt:
+    elif _json_requested(prompt):
         task = Task.EXTRACTION
     else:
         task = Task.DIALOGUE
@@ -79,7 +89,7 @@ def contextual(text: str, previous: tuple[str, ...]) -> Request:
     """Look only at authorized user utterances, not a model's opinion of its ability."""
     prompt = " ".join(text.casefold().split())
     base = interpret(text)
-    if base.task == Task.CONSTRAINTS or "json" in prompt:
+    if base.task == Task.CONSTRAINTS or _json_requested(prompt):
         return base
     clock = r"\b[0-2]?\d:[0-5]\d\b"
     prior_clock = any(re.search(clock, p) for p in previous[-4:])
@@ -101,14 +111,17 @@ def dialogue_policy(
     constraints: Option,
     coverage: Callable[[Turn, tuple[ConversationExchange, ...]], Coverage | Resolution],
     contextual_routing: bool = True,
+    instruction: str | None = None,
     local: Option | None = None,
 ) -> Policy:
     """Compose interchangeable roles. Narrow each qualification, never widen it."""
 
     def resolve(turn: Turn, history: tuple[ConversationExchange, ...]) -> Request:
+        # The quoted passage is evidence, not an instruction about response shape.
+        text = instruction if instruction is not None else turn.text
         if contextual_routing:
-            return contextual(turn.text, tuple(p.user for p in history))
-        return interpret(turn.text)
+            return contextual(text, tuple(p.user for p in history))
+        return interpret(text)
 
     base = frozenset({Task.DIALOGUE, Task.EXTRACTION})
     options: tuple[Option, ...] = (

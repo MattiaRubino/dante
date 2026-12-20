@@ -1,0 +1,289 @@
+"""Short PostgreSQL transactions around a provider call. No network I/O under locks."""
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from dante.auth.contracts import Principal
+from dante.modules.intelligence.adapters.outbound.model import home
+from dante.modules.intelligence.application.attempts import Receipt
+from dante.modules.intelligence.contracts.model_access import (
+    ProviderAcceptanceCertainty,
+    ProviderAttemptOutcome,
+    ProviderInvocationRequest,
+)
+from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
+from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
+from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
+from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+
+from .planner import LIMITS, REVISION, Plan
+
+Factory = async_sessionmaker[AsyncSession]
+
+
+@dataclass(frozen=True, slots=True)
+class Job:
+    owner: Principal
+    plan: Plan
+    idle: int
+
+    @property
+    def turn(self) -> UUID:
+        return self.plan.turn.work.work_id
+
+    @property
+    def key(self) -> UUID:
+        return self.plan.turn.scope.conversation
+
+
+async def authorized(db: AsyncSession, job: Job) -> bool:
+    now = datetime.now(UTC)
+    return home.allowed(job.owner.account_ref) and bool(
+        await db.scalar(
+            select(AuthSessionRow.auth_session_ref)
+            .join(AccountRow, AccountRow.account_ref == AuthSessionRow.account_ref)
+            .where(
+                AuthSessionRow.auth_session_ref == job.owner.auth_session_ref,
+                AuthSessionRow.account_ref == job.owner.account_ref,
+                AuthSessionRow.revoked_at.is_(None),
+                AuthSessionRow.expires_at > now,
+                AuthSessionRow.last_user_activity_at > now - timedelta(seconds=job.idle),
+                AccountRow.status_code == "active",
+            )
+            .with_for_update(read=True, of=AuthSessionRow)
+        )
+    )
+
+
+async def lock_budget(db: AsyncSession) -> None:
+    await db.execute(text("SELECT pg_advisory_xact_lock(126581, 203)"))
+
+
+async def affordable(db: AsyncSession, extra: int) -> bool:
+    total = await db.scalar(select(func.sum(Turn.charge)))
+    return (total or 0) + extra <= home.LIMIT
+
+
+async def locked_turn(db: AsyncSession, job: Job) -> tuple[Conversation, Turn]:
+    result = await db.execute(
+        select(Conversation, Turn)
+        .join(Turn, Turn.chat_ref == Conversation.chat_ref)
+        .where(
+            Conversation.account_ref == job.owner.account_ref,
+            Conversation.client_ref == job.key,
+            Turn.turn_ref == job.turn,
+        )
+        .with_for_update()
+    )
+    c, row = result.one()
+    return c, row
+
+
+async def attempts(db: AsyncSession, row: Turn) -> list[Attempt]:
+    return list(
+        await db.scalars(
+            select(Attempt).where(Attempt.turn_ref == row.turn_ref).order_by(Attempt.ordinal)
+        )
+    )
+
+
+def aggregate(row: Turn, entries: list[Attempt]) -> None:
+    row.charge = sum(a.charge for a in entries)
+    if not entries:
+        return
+    row.reserved = sum(a.reserved for a in entries)
+    if all(a.input_tokens is not None for a in entries):
+        row.input_tokens = sum(a.input_tokens or 0 for a in entries)
+        row.output_tokens = sum(a.output_tokens or 0 for a in entries)
+        row.reasoning_tokens = sum(a.reasoning_tokens or 0 for a in entries)
+        row.cached_tokens = sum(a.cached_tokens or 0 for a in entries)
+    else:
+        row.input_tokens = row.output_tokens = row.reasoning_tokens = row.cached_tokens = None
+
+
+class Ledger:
+    def __init__(self, factory: Factory, job: Job):
+        self.factory = factory
+        self.job = job
+        self.claimed: list[UUID] = []
+
+    async def claim(self, request: ProviderInvocationRequest) -> bool:
+        """Only one worker can cross the dispatch boundary per ordinal."""
+        job = self.job
+        if (
+            request.work_id != job.turn
+            or request.rendered_input != job.plan.turn.text
+            or request.history != job.plan.history
+            or request.rendered_instructions != home.SYSTEM
+            or request.max_output_tokens != home.OUTPUT
+            or request.route_config_identity.content_sha256 not in job.plan.access.allowed_routes
+        ):
+            return False
+        async with self.factory.begin() as db:
+            await lock_budget(db)
+            c, row = await locked_turn(db, job)
+            if (
+                row.status != "running"
+                or c.deleted
+                or c.head_ref != job.turn
+                or request.deadline <= datetime.now(UTC)
+                or not await authorized(db, job)
+            ):
+                return False
+            entries = await attempts(db, row)
+            if len(entries) >= 2 or [a.attempt_ref for a in entries] != self.claimed:
+                return False
+            tariff = home.rate(request.provider_model)
+            maximum = int(
+                tariff.ceiling(LIMITS.context_tokens, request.max_output_tokens) * home.NANO
+            )
+            if not entries:
+                if (
+                    row.model != request.provider_model
+                    or row.reserved != maximum
+                    or not await affordable(db, 0)
+                ):
+                    return False
+            else:
+                if (
+                    entries[0].outcome not in {"completed", "incomplete"}
+                    or row.charge + maximum > int(LIMITS.turn_usd * home.NANO)
+                    or not await affordable(db, maximum)
+                ):
+                    return False
+                row.reserved += maximum
+                row.charge += maximum
+            db.add(
+                Attempt(
+                    attempt_ref=request.provider_attempt_id,
+                    turn_ref=job.turn,
+                    invocation_ref=request.model_invocation_id,
+                    ordinal=len(entries) + 1,
+                    policy=REVISION,
+                    strategy=job.plan.strategy,
+                    route=request.route_config_identity.content_sha256,
+                    model=request.provider_model,
+                    tariff=tariff.version,
+                    reserved=maximum,
+                    charge=maximum,
+                    outcome="dispatching",
+                    created_at=datetime.now(UTC),
+                )
+            )
+        self.claimed.append(request.provider_attempt_id)
+        return True
+
+    async def settle(self, receipt: Receipt, outcome: ProviderAttemptOutcome) -> None:
+        if receipt.attempt not in self.claimed:
+            return
+        async with self.factory.begin() as db:
+            _, row = await locked_turn(db, self.job)
+            entries = await attempts(db, row)
+            entry = next(a for a in entries if a.attempt_ref == receipt.attempt)
+            if (
+                entry.invocation_ref != receipt.invocation
+                or entry.route != receipt.route.content_sha256
+                or entry.tariff != receipt.tariff.version
+                or entry.reserved != int(receipt.reserved * home.NANO)
+            ):
+                raise ValueError("unmatched dispatch receipt")
+            if entry.outcome not in {"dispatching", "unknown"}:
+                return
+            entry.finished_at = datetime.now(UTC)
+            entry.charge = int(receipt.held * home.NANO)
+            if receipt.conflict:
+                entry.outcome = "conflict"
+            elif receipt.amount is None:
+                entry.outcome = "unknown"
+            elif receipt.acceptance is ProviderAcceptanceCertainty.NOT_ACCEPTED:
+                entry.outcome = "rejected"
+            else:
+                entry.outcome = (
+                    outcome.value
+                    if outcome
+                    in {
+                        ProviderAttemptOutcome.COMPLETED,
+                        ProviderAttemptOutcome.INCOMPLETE,
+                        ProviderAttemptOutcome.REFUSED,
+                    }
+                    else "invalid"
+                )
+                usage = receipt.usage
+                if usage:
+                    entry.input_tokens = usage.input_tokens
+                    entry.output_tokens = usage.output_tokens
+                    entry.cached_tokens = usage.cached_input_tokens or 0
+                    entry.reasoning_tokens = usage.reasoning_tokens or 0
+                    entry.write_tokens = usage.cache_write_tokens or 0
+            aggregate(row, entries)
+
+
+async def recover(db: AsyncSession, owner: UUID | None = None) -> None:
+    """No replay. An interrupted, unclaimed request never consumed provider credit."""
+    now = datetime.now(UTC)
+    stale = now - timedelta(seconds=90)
+    outstanding = select(Attempt.turn_ref).where(Attempt.outcome == "dispatching")
+    unclaimed = (
+        Turn.request_language.is_not(None)
+        & Turn.status.in_(("stopped", "deleted"))
+        & (Turn.charge > 0)
+        & ~select(Attempt.attempt_ref).where(Attempt.turn_ref == Turn.turn_ref).exists()
+    )
+    query = (
+        select(Conversation, Turn)
+        .join(Turn, Turn.chat_ref == Conversation.chat_ref)
+        .where(
+            Turn.created_at < stale,
+            (Turn.status == "running") | Turn.turn_ref.in_(outstanding) | unclaimed,
+        )
+    )
+    if owner:
+        query = query.where(Conversation.account_ref == owner)
+    for c, row in await db.execute(query.limit(100).with_for_update(skip_locked=True)):
+        entries = await attempts(db, row)
+        for a in entries:
+            if a.outcome == "dispatching":
+                a.outcome = "unknown"
+                a.finished_at = now
+        if entries or row.request_language is not None:
+            aggregate(row, entries)
+        if row.status == "running":
+            row.status = (
+                "unknown"
+                if row.request_language is None
+                or any(a.outcome in {"unknown", "conflict"} for a in entries)
+                else "failed"
+            )
+            row.finished_at = now
+            c.revision += 1
+
+
+@asynccontextmanager
+async def recovery_worker(factory: Factory) -> AsyncIterator[None]:
+    """Bounded, multi-worker-safe sweep independent of user traffic."""
+
+    async def sweep() -> None:
+        while True:
+            try:
+                async with factory.begin() as db:
+                    await recover(db)
+            except SQLAlchemyError:
+                # DB diagnostics can contain user identifiers or SQL parameters.
+                logging.getLogger(__name__).warning("chat.recovery_failed")
+            await asyncio.sleep(30)
+
+    task = asyncio.create_task(sweep(), name="chat-recovery")
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)

@@ -372,6 +372,13 @@ def load_route_config(revisions_root: Path, revision: str) -> RouteConfigSnapsho
     except OSError as exc:
         raise RouteConfigLoadError("route config revision could not be read") from exc
 
+    return parse_route_config(artifact_bytes, revision)
+
+
+def parse_route_config(artifact_bytes: bytes, revision: str) -> RouteConfigSnapshot:
+    """Apply the same bounded schema and digest to packaged and file-based revisions."""
+    if _REVISION_PATTERN.fullmatch(revision) is None:
+        raise RouteConfigLoadError("invalid revision")
     if not artifact_bytes:
         raise RouteConfigLoadError("route config artifact must not be empty")
     if len(artifact_bytes) > _MAX_ARTIFACT_BYTES:
