@@ -5,10 +5,7 @@ The API key is constructor-only and never enters DANTE contracts, route artifact
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Protocol, cast
-
-import httpx2
+from typing import cast
 
 from dante.modules.intelligence.adapters.outbound.model.gemini_interactions import (
     GeminiInteractionStatus,
@@ -18,25 +15,7 @@ from dante.modules.intelligence.adapters.outbound.model.gemini_interactions impo
     GeminiTransportErrorKind,
 )
 
-
-class _HttpResponse(Protocol):
-    status_code: int
-    headers: Mapping[str, str]
-
-    def json(self) -> object: ...
-
-
-class _AsyncHttpClient(Protocol):
-    async def post(
-        self,
-        url: str,
-        *,
-        headers: Mapping[str, str],
-        json: object,
-        timeout: float,  # noqa: ASYNC109
-    ) -> _HttpResponse: ...
-
-    async def aclose(self) -> None: ...
+from . import provider_http
 
 
 def _text(value: object, *, field: str) -> str:
@@ -160,12 +139,14 @@ def _request_payload(request: GeminiInteractionsWireRequest) -> dict[str, object
 class GeminiInteractionsHttpTransport:
     """Unary, stateless, no-retry Interactions API transport."""
 
-    def __init__(self, api_key: str, *, client: _AsyncHttpClient | None = None) -> None:
+    def __init__(
+        self, api_key: str, *, client: provider_http.AsyncHttpClient | None = None
+    ) -> None:
         if not api_key or not api_key.strip():
             raise ValueError("Gemini API key must be non-empty")
         self._api_key = api_key
         if client is None:
-            self._client = cast(_AsyncHttpClient, httpx2.AsyncClient())
+            self._client = provider_http.client()
             self._owns_client = True
         else:
             self._client = client
@@ -183,17 +164,16 @@ class GeminiInteractionsHttpTransport:
             "Api-Revision": request.api_revision,
         }
         try:
-            response = await self._client.post(
+            response = await provider_http.post(
+                self._client,
                 request.endpoint,
                 headers=headers,
                 json=_request_payload(request),
-                timeout=request.timeout_seconds,
+                seconds=request.timeout_seconds,
             )
-        except httpx2.TimeoutException as exc:
+        except TimeoutError as exc:
             raise GeminiTransportError(GeminiTransportErrorKind.TIMEOUT) from exc
-        except httpx2.ConnectError as exc:
-            raise GeminiTransportError(GeminiTransportErrorKind.CONNECTION) from exc
-        except httpx2.RequestError as exc:
+        except ConnectionError as exc:
             raise GeminiTransportError(GeminiTransportErrorKind.CONNECTION) from exc
 
         request_id = response.headers.get("x-request-id") or response.headers.get(

@@ -17,7 +17,7 @@ _ALLOWED_HTTPX2_PATHS = frozenset(
         / "adapters"
         / "outbound"
         / "model"
-        / "gemini_http.py",
+        / "provider_http.py",
     }
 )
 

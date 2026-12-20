@@ -2,20 +2,10 @@ import { lazy, Suspense, useRef, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import danteSymbolUrl from '../../../../../../../assets/brand/logo/master/dante-symbol-master-v0.svg?url';
 
-const Conversation = lazy(() => import('./conversation'));
-export type ChatSession = Readonly<{
-  account_ref: string;
-  auth_session_ref: string;
-  csrf_token: string;
-}>;
-export type SurfaceProps = {
-  collapsed: boolean;
-  wide: boolean;
-  session: ChatSession | undefined;
-  onToggleCollapsed: () => void;
-  onResize: () => void;
-};
+import type { SurfaceProps } from './surface-types';
+export type { ChatSession, SurfaceProps } from './surface-types';
 
+const Conversation = lazy(() => import('./conversation'));
 export function AISurface(props: SurfaceProps) {
   const { t } = useTranslation('common');
   const previous = useRef(props.collapsed);

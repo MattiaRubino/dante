@@ -14,6 +14,7 @@ from dante.modules.chat.planner import Plan, prepare
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import (
     ChatAdapter,
+    ChatPreflightError,
     ChatRequest,
     Message,
 )
@@ -93,7 +94,7 @@ def test_wire_boundary(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptur
 
     monkeypatch.setattr(home, "credential", lambda: "unused")
     monkeypatch.setattr(http, "AsyncHTTPTransport", lambda **_: http.MockTransport(respond))
-    with pytest.raises(http.HTTPError):
+    with pytest.raises(ChatPreflightError, match="provider rejected"):
         asyncio.run(home.exchange(packet))
     assert len(calls) == 1
     assert marker not in caplog.text
@@ -198,3 +199,23 @@ def test_home_route_requires_an_exclusive_guard() -> None:
 
     with pytest.raises(ValueError, match="exclusive"):
         ChatAdapter(home.dispatch, home_route=snap, authorize=deny, laboratory=snap)
+
+
+@pytest.mark.parametrize("status", [307, 408, 500, 503])
+def test_unconfirmed_responses_never_redirect_or_retry(
+    status: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    packet = ChatRequest(
+        "gpt-6-luna", (Message("system", home.SYSTEM), Message("user", "synthetic")), home.OUTPUT
+    )
+    calls = []
+
+    def respond(request: http.Request) -> http.Response:
+        calls.append(str(request.url))
+        return http.Response(status, headers={"Location": "https://synthetic.invalid/redirect"})
+
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setattr(http, "AsyncHTTPTransport", lambda **_: http.MockTransport(respond))
+    with pytest.raises(ConnectionError):
+        asyncio.run(home.dispatch(packet))
+    assert calls == ["https://api.openai.com/v1/responses"]

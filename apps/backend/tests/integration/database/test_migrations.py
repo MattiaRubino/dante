@@ -233,10 +233,19 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Private chat requires a forward migration"):
+    with pytest.raises(RuntimeError, match="Attempt receipts require a forward migration"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+def test_private_chat_still_refuses_downgrade(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261220_203")
+    with pytest.raises(RuntimeError, match="Private chat requires a forward migration"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261220_203"}
 
 
 def test_recurring_projection_still_refuses_downgrade(

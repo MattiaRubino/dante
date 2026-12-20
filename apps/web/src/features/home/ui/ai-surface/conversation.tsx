@@ -30,7 +30,7 @@ import type {
   ChatSend,
   ChatItem,
 } from '@dante/api-client';
-import type { SurfaceProps } from './ai-surface';
+import type { SurfaceProps } from './surface-types';
 import { ChatFault, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
 import { Thread } from './thread';

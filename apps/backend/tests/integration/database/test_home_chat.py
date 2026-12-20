@@ -7,7 +7,6 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4, uuid7
 
-import httpx2 as http
 import psycopg
 import pytest
 from sqlalchemy import select
@@ -29,6 +28,7 @@ from dante.modules.chat.service import Job, admit, complete
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import (
     ChatAdapter,
+    ChatPreflightError,
     ChatRequest,
     ChatResponse,
 )
@@ -355,10 +355,7 @@ def test_provider_accounting_and_restart(
             await release.wait()
             return ok
         if action == "denied":
-            response = http.Response(
-                429, request=http.Request("POST", "https://synthetic.invalid/")
-            )
-            response.raise_for_status()
+            raise ChatPreflightError("provider rejected request")
         if action == "withdraw":
             monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
             return partial

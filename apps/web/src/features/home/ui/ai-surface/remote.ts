@@ -12,7 +12,7 @@ import {
   type ChatQuery,
 } from '@dante/api-client';
 import { createWebFetch } from '../../../../platform/api/web-fetch';
-import type { ChatSession } from './ai-surface';
+import type { ChatSession } from './surface-types';
 
 export class ChatFault extends Error {}
 export function remote(

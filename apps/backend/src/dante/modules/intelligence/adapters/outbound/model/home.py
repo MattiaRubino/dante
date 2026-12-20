@@ -9,8 +9,6 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-import httpx2 as http
-
 from dante.modules.intelligence.adapters.outbound.model.chat import (
     ChatPreflightError,
     ChatRequest,
@@ -24,6 +22,8 @@ from dante.modules.intelligence.contracts.model_access import (
 )
 from dante.modules.intelligence.contracts.route_config import RouteConfigSnapshot
 from dante.modules.intelligence.route_config import parse_route_config
+
+from . import provider_http
 
 NANO = 1_000_000_000
 LIMIT = 10 * NANO
@@ -198,14 +198,12 @@ async def exchange(request: ChatRequest) -> ChatResponse:
         or sum(len(m.content.encode()) + 32 for m in request.messages) > INPUT
     ):
         raise ValueError("invalid request")
-    async with http.AsyncClient(
-        transport=http.AsyncHTTPTransport(retries=0, trust_env=False),
-        timeout=45,
-        follow_redirects=False,
-        trust_env=False,
-    ) as client:
-        response = await client.post(
-            ENDPOINT,
+    transport = provider_http.client()
+    try:
+        response = await provider_http.post(
+            transport,
+            seconds=45,
+            url=ENDPOINT,
             headers={"Authorization": "Bearer " + credential()},
             json={
                 "model": request.model,
@@ -221,17 +219,22 @@ async def exchange(request: ChatRequest) -> ChatResponse:
                 "max_output_tokens": request.max_tokens,
             },
         )
-        response.raise_for_status()
-        return parse_response(response.json(), request.model)
+        if response.status_code in {400, 401, 403, 404, 413, 422, 429}:
+            raise ChatPreflightError("provider rejected request")
+        if not 200 <= response.status_code < 300:
+            raise ConnectionError
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("invalid response")
+        return parse_response(data, request.model)
+    finally:
+        await transport.aclose()
 
 
 async def dispatch(packet: ChatRequest) -> ChatResponse:
-
     try:
         return await exchange(packet)
-    except http.HTTPStatusError as cause:
-        if cause.response.status_code in {400, 401, 403, 404, 413, 422, 429}:
-            raise ChatPreflightError("provider rejected request") from None
-        raise ConnectionError from None
-    except http.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError, OSError:
+    except ChatPreflightError:
+        raise
+    except ValueError, KeyError, TypeError, IndexError, AttributeError, OSError:
         raise ConnectionError from None
