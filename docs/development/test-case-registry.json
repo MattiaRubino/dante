@@ -526,7 +526,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation and distant recall through 50,000 messages with the runtime role.",
+      "purpose": "Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },

@@ -1,6 +1,6 @@
 # DANTE · Chat generale nella Home
 
-**Specifica di prodotto e di integrazione · Fase 1.3 · [Riesame A–D](#riesame-del-client-prima-della-13-e) concluso, collaudo DEV/UAT aperto**
+**Specifica di prodotto e di integrazione · Fase 1.3 · [Riesame A–D](#riesame-del-client-prima-della-13-e) concluso, [collaudo DEV/UAT](#collaudo-chromium-in-devuat) pronto per la prova del proprietario**
 
 Una persona scrive una domanda dalla Home, confronta due alternative, allarga la conversazione per leggere meglio, torna alla Timeline e riprende la sera. Deve ritrovare il ragionamento, la versione che stava leggendo e il lavoro già concluso. Cambiare disposizione non invia messaggi, non modifica il contesto e non consuma credito.
 
@@ -523,7 +523,7 @@ Questa matrice specifica **prove da eseguire**. Gli identificatori sono riferime
 | C12–C13 | Una pagina simulata con testo in un turno ancora in corso esponeva la risposta. Il [trasporto](../../../apps/web/src/features/home/ui/ai-surface/remote.ts) ora scarta il testo non pubblicato prima della cache e controlla identità della conversazione, ramo, varianti e continuità fra turni. I [test di contratto](../../../apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts) coprono anche risposte incoerenti. Il browser riceve Markdown sintetico con HTML, link e immagini remote e verifica l'assenza di esecuzione e di download implicito. |
 | C14–C15 | Il cambio di larghezza spostava il passaggio in lettura di 767 px nel caso riprodotto. La [lettura](../../../apps/web/src/features/home/ui/ai-surface/reading.ts) salva al massimo 48 posizioni in memoria usando turno, blocco e scostamento relativo. Lo scarto verificato dopo i cambi di vista è inferiore a 6 px. Provati comandi da tastiera e ritorno del focus al pulsante di riapertura dopo la compressione. Restano da verificare lettore di schermo, zoom e touch fisico. |
 
-**C19 · Decisione sulla consegna.** Mantenere la risposta intera dopo la verifica di pubblicazione. Nel test il server aveva già completato il turno. Il browser ha ricevuto due pagine di attesa simulate e la pagina definitiva alla terza lettura. Sono trascorsi 2.276 ms fra la prima e l'ultima lettura, di cui 240 ms fra lo sblocco controllato e il ritorno della lettura definitiva. L'intervallo di rilettura durante l'attesa è 1.100 ms. Un avviso di disponibilità potrebbe ridurre l'attesa residua, mentre il testo continuerebbe a provenire dalla rilettura autorizzata. I 240 ms sono una singola osservazione. Il confronto con SSE, le interruzioni a metà flusso e il tempo al primo testo di un modello reale rimangono da misurare.
+**C19 · Decisione sulla consegna.** Mantenere la risposta intera dopo la verifica di pubblicazione. Nel test il server aveva già completato il turno. Il browser ha ricevuto due pagine di attesa simulate e la pagina definitiva alla terza lettura. Sono trascorsi 2.276 ms fra la prima e l'ultima lettura, di cui 240 ms fra lo sblocco controllato e il ritorno della lettura definitiva. In D l'intervallo di rilettura durante l'attesa era 1.100 ms. Un avviso di disponibilità potrebbe ridurre l'attesa residua, mentre il testo continuerebbe a provenire dalla rilettura autorizzata. I 240 ms sono una singola osservazione. Il confronto con SSE, le interruzioni a metà flusso e il tempo al primo testo di un modello reale rimangono da misurare.
 
 **C20 · Misure locali.** Nel browser l'inserimento locale nel DOM ha richiesto 2,4 ms dal clic. La misura esclude il disegno a schermo. Su una chat con il primo turno già presente, 21 invii sequenziali hanno richiesto 3.391 ms, il passaggio alla pagina precedente e il ritorno 238 ms, la ricerca con apertura del risultato e il ritorno in fondo 679 ms. Il [test dello storico sul database](../../../apps/backend/tests/integration/database/test_home_chat.py) ha misurato separatamente i seguenti tempi, in millisecondi.
 
@@ -546,6 +546,35 @@ Questi campioni dipendono da macchina, dati sintetici e carico concorrente. Per 
 ### Rilettura nella 1.3 E
 
 Dopo l'ammissione il client rilegge la finestra autenticata. Durante i primi tre secondi del turno in corso sulla pagina più recente, l'intervallo è 400 ms. Passa a 1.100 ms sui turni lenti, su una finestra precedente e con data futura o non valida. Un errore o uno stato terminale interrompe il ciclo. L'intervallo controlla soltanto le letture. Ogni risposta completa passa dagli stessi controlli su identità, ramo, stato e versione prima della pubblicazione.
+
+### Collaudo Chromium in DEV/UAT
+
+20 dicembre 2026, applicazione `a4fb919bc`. [Misure di qualità, autorizzazioni e costi](../../architecture/dante-ai-implementation-baseline-final.md#collaudo-devuat-13-e). Una prova Chromium separata usa lo stack temporaneo del repository. Il giro sul sito usa Chromium desktop a 1680 × 1050, credenziali dell'identità sintetica, risorse distribuite, cookie di sessione, CSRF, gateway privato secondo il [controllo di routing](../../../infra/uat/check_gateway.py), API e PostgreSQL DEV/UAT reali. Il trasporto di prova inoltra localmente il traffico della stessa origine e completa il metadato same-origin mancante nell'intercettazione Chromium. I tempi includono tale passaggio. Sull'indirizzo pubblico verificato il reindirizzamento 302 di Access. La prova interna non certifica l'accesso esterno con login Cloudflare.
+
+| Contratti | Evidenza e limiti |
+|---|---|
+| C01–C04 | Sul sito, passaggio normale, espansa, compressa e ritorno con bozza conservata, ricarica e dialogo IT/EN. Il [percorso ripetibile](../../../apps/web/e2e/auth/home-chat.spec.ts) copre anche IME, soglie, ricevuta persa, attesa controllata, tastiera e larghezze da 320 a 3440 px. Restano dispositivo fisico, incolla mista e tastiera virtuale. |
+| C05–C07 | Ricerca, pagine profonde, modifica del primo turno e ritorno fra due rami sintetici con risposte differenti verificate. Dopo l'eliminazione dall'altra scheda la citazione preparata scompare. La ricarica non ripristina il testo. Rigenerazione e archiviazione sullo stack temporaneo. |
+| C08–C12 | Quattro tentativi completati nel caso dei due rami, zero nuovi addebiti per navigazione o cancellazione. [PostgreSQL](../../../apps/backend/tests/integration/database/test_home_chat.py) con trasporto controllato per isolamento, concorrenza, revoca, riavvio e cancellazione. La gara fra stop e completamento in Chromium resta simulata. Nessun accesso impersonato all'account personale. Cambio fra le due identità dal browser del proprietario ancora da provare. |
+| C13–C15 | Suite Home e test Chromium per rendering, tastiera, focus e ancore. Carico profondo descritto sotto. Verifica manuale degli annunci, contrasto e zoom su dispositivo ancora aperta. |
+| C16–C18 | Due serie di 80 turni in italiano e inglese e altre 24 cronologie. Una richiesta operativa di spostamento ha ricevuto il limite locale senza addebito. Esaurimento budget e rifiuti verificati con limiti controllati nelle prove backend. Il credito reale non è stato esaurito. |
+| C19 | Rilettura autenticata di risposte complete. Il confronto con eventi di disponibilità e streaming rimane sperimentale. |
+| C20 | Misure sotto. Nessun caricamento integrale dei testi nella Home. Serve un'osservazione prolungata per escludere una crescita lenta della memoria. |
+
+**C19.** Dall'invio al rilevamento della risposta leggibile, mediana / p95 di 1.378 / 2.394 ms nel primo giro e 1.436,5 / 2.394 ms nel secondo. Dal timestamp di fine turno alla rilevazione in Chromium, 499,5 / 1.014 ms e 449 / 732 ms. Stima fra orologi della stessa macchina, comprensiva dell'attesa del selettore, senza misura del primo pixel. Nel secondo giro 367 richieste di finestra su 80 turni, incluse invalidazioni, circa 4,6 per turno. Nessun contatore omologo nel primo. Il ritardo di coda dopo la risposta scende nel campione, il p95 complessivo resta uguale. Modello, selezione, carico e frequenza di lettura non sono isolati. Prima di aumentare ancora la frequenza misurare un evento di sola disponibilità con la stessa rilettura autorizzata.
+
+**C20.** Quattro storie dell'account sintetico con due messaggi per scambio e un marcatore nel terzo. Dopo una prima serie di otto aperture, una nuova sessione ha percorso le quattro dimensioni in ordine crescente e decrescente quattro volte. Mediane in ms su otto osservazioni per dimensione. Apertura dalla ricerca del titolo e ricerca interna includono digitazione automatica e attesa dei risultati. Le due colonne di paginazione misurano il passaggio a una finestra di 20 turni.
+
+| Messaggi | Apertura | Precedenti | Successivi | Cerca e raggiungi | Torna in fondo |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 930,5 | 79 | 84 | 431,5 | 78,5 |
+| 1.000 | 942 | 128 | 135 | 492 | 78,5 |
+| 10.000 | 940 | 81,5 | 86,5 | 437,5 | 73 |
+| 50.000 | 929,5 | 127,5 | 134 | 482,5 | 80 |
+
+Tutti i 32 rientri hanno mostrato i 20 turni attesi. Heap JS dopo garbage collection forzata alla fine dei quattro cicli, 10,71 / 10,94 / 11,05 / 11,15 MB decimali. L'aumento di circa 0,44 MB richiede un test più lungo. Evitare di dedurre la memoria dell'intero processo da quella JS. Il [test del server](../../../apps/backend/tests/integration/database/test_home_chat.py) verifica ora anche una lista fornita dall'utente lontana dalla testa, senza parole comuni con la domanda.
+
+**Controlli eseguiti.** 306 test backend mirati, ripetizione dei cinque test PostgreSQL dopo l'estensione delle asserzioni, 632 test Home in 58 file e un percorso Chromium sullo stack temporaneo. Nessun altro motore richiesto. Evidenze locali in `temp/chatE/`, escluse dal versionamento. Nessuna chiave, credenziale, risposta personale o identificativo dell'account nei documenti. Le prove a consumo sono sessioni di collaudo separate dalla suite automatica.
 
 ### Riesame del client prima della 1.3 E
 

@@ -329,6 +329,16 @@ def test_history_pressure(migrated_database: Any) -> None:
                     plan.selection.estimated_tokens,
                     plan.selection.upper_bound,
                 )
+                # No shared search terms and no labels in the assistant reply.
+                # The distant user list must survive both SQL and payload selection.
+                ordinal = q.model_copy(update={"question": "Keep the second one."})
+                proposals = await context(db, chat, ordinal)
+                chosen = prepare(
+                    ordinal, proposals, owner, uuid7(), datetime.now(UTC) + timedelta(seconds=55)
+                )
+                assert isinstance(chosen, Plan)
+                assert any(p.user == "Routes: A north, B south" for p in chosen.history)
+                assert all("sibling-forbidden" not in p.assistant for p in chosen.history)
                 distant = q.model_copy(
                     update={
                         "quote": match.match,
@@ -381,7 +391,7 @@ def test_history_pressure(migrated_database: Any) -> None:
             conn.execute(
                 """WITH seed AS MATERIALIZED(SELECT i,uuidv7() AS id FROM generate_series(1,%s) AS i)
                 INSERT INTO dante.chat_turn (turn_ref,chat_ref,request_ref,parent_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
-                SELECT id,%s,uuidv7(),lag(id) OVER (ORDER BY i),CASE WHEN i=3 THEN 'needle42' WHEN i=4 THEN 'Mai il venerdì' WHEN i=7 THEN 'Anzi, quattro sessioni.' WHEN %s AND i BETWEEN 100 AND 200 THEN 'Today is sunny.' ELSE 'example' END,
+                SELECT id,%s,uuidv7(),lag(id) OVER (ORDER BY i),CASE WHEN i=3 THEN 'needle42' WHEN i=4 THEN 'Mai il venerdì' WHEN i=7 THEN 'Anzi, quattro sessioni.' WHEN i=14 THEN 'Routes: A north, B south' WHEN %s AND i BETWEEN 100 AND 200 THEN 'Today is sunny.' ELSE 'example' END,
                        repeat('answer ',60),'completed','fixture',0,0,now(),now() FROM seed""",
                 (total // 2, chat, total == 1000),
             )

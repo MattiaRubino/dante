@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b), il [contesto conversazionale 1.3 C](#implementazione-13-c) e la [chat nella Home 1.3 D](#implementazione-13-d). Il [riesame A–D](#riesame-della-chat-prima-della-13-e) è concluso. Il prossimo passaggio è il collaudo 1.3 E.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b), il [contesto conversazionale 1.3 C](#implementazione-13-c) e la [chat nella Home 1.3 D](#implementazione-13-d). Il [riesame A–D](#riesame-della-chat-prima-della-13-e) è concluso. Il [collaudo DEV/UAT 1.3 E](#collaudo-devuat-13-e) è pronto per la prova del proprietario. Restano da valutare i limiti dei dialoghi e le verifiche manuali.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -53,7 +53,7 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 
 #### Fase 1.3 · Integrazione e verifica
 
-**Punto di ripresa.** [Riesame A–D](#riesame-della-chat-prima-della-13-e) · [Implementazione 1.3 D](#implementazione-13-d) · [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
+**Punto di ripresa.** [Collaudo E](#collaudo-devuat-13-e) · [Riesame A–D](#riesame-della-chat-prima-della-13-e) · [Implementazione 1.3 D](#implementazione-13-d) · [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
 
 **Stato della regia.** La Home e il laboratorio condividono la decisione e il percorso di inferenza. La Home affida a PostgreSQL ammissione, spesa e recupero.
 
@@ -426,15 +426,67 @@ La composizione riporta la mediana delle mediane di cinque esecuzioni per caso. 
 - `0b9dc3847` verifica identità, continuità del ramo e stato di pubblicazione prima di inserire lo storico nella cache. `6dd71d4cf` verifica anche dove torna il focus dopo la compressione.
 - **Pubblicazione.** Si mantiene la risposta intera verificata. Un evento di disponibilità potrebbe abbreviare l'attesa della rilettura. L'emissione di testo parziale richiederebbe garanzie di autorizzazione, ordine e revoca prima di ogni esposizione. La 1.3 D ha misurato la rilettura con attesa controllata. Il confronto con un trasporto a eventi resta aperto.
 
-**Passaggio successivo.** Il [riesame A–D](#riesame-della-chat-prima-della-13-e) prepara il collaudo 1.3 E. Le prove locali Chromium usano identità sintetiche e un esito deterministico. Restano da qualificare la distribuzione DEV/UAT, il percorso con modello reale, la prova manuale di accessibilità e le misure sul dispositivo. Il caso Firefox rimane rinviato per la scelta di eseguire soltanto Chromium.
+**Stato alla fine di D.** Il [riesame A–D](#riesame-della-chat-prima-della-13-e) prepara il collaudo 1.3 E. Le prove locali Chromium usano identità sintetiche e un esito deterministico. Restano da qualificare la distribuzione DEV/UAT, il percorso con modello reale, la prova manuale di accessibilità e le misure sul dispositivo. Il caso Firefox rimane rinviato per la scelta di eseguire soltanto Chromium.
 
 ## Collaudo DEV/UAT 1.3 E
 
 La regia `home-bilingual-5` e i profili Home v4 mantengono la stessa destinazione e i limiti di costo. Il primo ciclo di 80 turni ha evidenziato errori riproducibili di selezione e di formato. Il recupero considera anche liste dell'utente, con almeno due etichette distinte nello stesso testo. Conserva termini brevi significativi, distingue gli ordinali di pagamento dai rimandi a una proposta e separa le opzioni del campo JSON di azione dai comandi circostanti. Per risposte di sole lettere ordinate il controllo verifica il formato e l'ordine. La correttezza della soluzione va valutata separatamente. La [cadenza di rilettura](../frontend/home/chat.md#rilettura-nella-13-e) cambia solo per la finestra attiva.
 
+### Esito del 20 dicembre 2026
+
+**Pronto per la prova del proprietario.** Candidato iniziale `841407bc1`, revisione applicativa distribuita `a4fb919bc` sul branch `codex/phase-2-ai`. Build `uat-20261220T205416Z-34F1aMpv`. Lo schema dei due database risulta allineato a `20261220_204` prima e dopo l'attivazione. I dati sintetici sono in DEV/UAT. PROD-local resta il riferimento dello schema. Nessuna migrazione introdotta in E. Il [riscontro del client](../frontend/home/chat.md#collaudo-chromium-in-devuat) precisa il confine del browser e i casi ancora manuali.
+
+**Ambito.** Prima identità sintetica dedicata, poi abilitazione anche del proprietario su sua conferma della disattivazione della condivisione volontaria. La configurazione effettiva dell'API ammette le due identità e rifiuta una terza. Solo dati sintetici per tutte le prove. Quando il proprietario usa la chat, il server può inviare agli alias approvati il testo corrente e gli scambi selezionati del ramo per rispondere. Servizio Responses standard, globale, `store=false`, senza tool, stato remoto della conversazione, processi in background o riuso tra chat. Valgono le [condizioni di conservazione del fornitore](https://developers.openai.com/api/docs/guides/your-data), inclusi possibili log antiabuso fino a 30 giorni di norma. In DANTE la cronologia permane fino all'eliminazione. La verifica su un ramo sintetico eliminato ha trovato quattro ricevute di turno con testo rimosso e costi conservati. Nessun marcatore sintetico cercato né stringa di autorizzazione rilevata nei log API e gateway esaminati. Il riscontro riguarda questo ambiente di prova e queste due identità autorizzate, senza apertura generale.
+
+### Dialoghi di laboratorio ripetuti in Home
+
+[Stesse domande](../../apps/backend/tooling/ai_lab/dispatch_cases.py), un nuovo ramo per gruppo, sviluppo e trasferimento, IT ed EN, una sola esecuzione per versione. Il client è rimasto in italiano, anche durante i dialoghi inglesi. Risposte visibili valutate con [normalizzazione del laboratorio](../../apps/backend/tooling/ai_lab/deep_review.py) per 74 turni e verifica manuale per i sei aperti. Questi richiedono durata e compromesso, variante con pausa e ripasso, o rifiuto della prenotazione con i due intervalli corretti. Un gruppo supera la prova solo se ogni turno è utile. I fallimenti rientrano nella spesa.
+
+| Indicatore | Iniziale | Revisione |
+|---|---:|---:|
+| Chiusi / aperti | 66/74 · 4/6 | 72/74 · 6/6 |
+| Sviluppo / trasferimento | 42/48 · 28/32 | 47/48 · 31/32 |
+| Turni utili / gruppi interamente riusciti | 70/80 · 39/46 | 78/80 · 44/46 |
+| Luna / Terra / Sol / locale | 28 / 11 / 38 / 3 | 29 / 13 / 38 / 0 |
+| Ingresso / cache | 24.655 / 0 | 28.711 / 0 |
+| Uscita / di cui ragionamento | 2.130 / 1.110 | 2.264 / 1.281 |
+| Latenza server p50 / p95 in ms, valori presenti | 929 / 1.759 | 939 / 1.755 |
+| USD totali / per turno utile | 0,0354304 / 0,0005061 | 0,0405979 / 0,0005205 |
+| USD per gruppo riuscito | 0,0009085 | 0,0009227 |
+
+Tre risposte locali superflue nel primo giro, nessuna nel secondo. Recuperati il nome breve, la seconda opzione con correzione, la pausa e il calcolo sul pagamento. Restano due errori di modello nel secondo giro. In italiano la risposta iniziale omette il nome già presente nella domanda. In inglese propone una combinazione ammissibile da 13 punti invece dei 14 disponibili. Verificare l'ordine delle lettere non dimostra l'ottimalità. Non abilitare comandi o sostituire il solver in base a questa prova. Il risultato di 78/80 coincide nel totale con la 1.2.5, con prompt, cronologia e costi differenti. La spesa dei due giri Home cresce del 14,6% a fronte di otto turni utili in più. Il campione accoppiato non isola l'effetto delle singole modifiche né garantisce una frequenza di successo in produzione.
+
+### Cronologie lunghe e diagnosi delle omissioni
+
+[Corpus a posizioni controllate](../../apps/backend/tooling/ai_lab/conversation.py) con 52 scambi per storia. Stesse sei domande su correzioni, codici e parafrasi nelle due lingue, con fatti all'inizio, al centro o in coda. Controllo con i soli originali una volta per domanda. Nel laboratorio, modello fisso Luna, prompt Home v4, limite di 18.432 unità conservative in ingresso e 1.536 token in uscita. I valori attesi restano esterni al prompt. La richiesta specifica il marcatore UNKNOWN se il dato manca. Per l'ibrido BGE ordina le sole domande del ramo sintetico prima della selezione. Si ricalcolano i ranghi per ogni posizione.
+
+| Ingresso | Fonti presenti | Esatte letterali | Token ingresso | USD generazione |
+|---|---:|---:|---:|---:|
+| Selezione attuale e sintesi | 14/18 | 13/18 | 10.544 | 0,0013747 |
+| Storia integrale nei limiti | 18/18 | 16/18 | 53.310 | 0,0069984 |
+| Selezione con BGE locale | 18/18 | 16/18 | 10.298 | 0,001332345 |
+| Sole fonti corrette | 6/6 | 6/6 | 3.727 | 0,0004932 |
+
+Sul profilo v3 le prime due modalità avevano ottenuto 13 e 16, il controllo 5/6. Il costo dell'ibrido esclude hardware ed energia. La mediana locale di embedding e ordinamento su 52 scambi è 257 ms. Sulle sei sole parafrasi, passare da Luna a Terra con BGE ha portato da 4 a 5 esatte, con 0,00502225 USD per le sei generazioni Terra. Con le sole due fonti pertinenti Terra sbaglia ancora un caso. La prova non qualifica una nuova destinazione per dati personali. BGE resta confinato al laboratorio.
+
+**Verifica con PostgreSQL e browser.** Per ciascuna storia, caricare le coppie sintetiche nel solo account dedicato, fissare la testa sul turno 52, aprire dalla ricerca e inviare la domanda. Confrontare gli originali richiesti con i riferimenti di `context`, `prepare` e le coppie finali. Nel primo passaggio SQL si trovano 16/18 fonti. Entrambe le parafrasi centrali sono fuori dai candidati. Le due iniziali sono candidate perché radici ma vengono scartate nella selezione. Restano 14/18 fonti nel pacchetto. Il browser riceve 12 risposte letterali corrette e una equivalente («Five» per «5»). Una parafrasi fallisce anche con la fonte. I sei controlli aggiuntivi recuperano entrambi i divieti e le due scelte bilingui e chiedono due chiarimenti utili senza addebito per dati mancanti. Totale 19/24 utili, 22 tentativi Luna, 11.789 token di ingresso di cui 1.052 in cache, 901 in uscita di cui 737 di ragionamento, 0,00153472 USD. La prossima verifica sul recupero deve misurare il costo di trovare candidati semanticamente vicini su rami profondi prima di adottare BGE. Nessun ampliamento automatico della storia inviata.
+
+### Riconciliazione economica
+
+Tetto autorizzato di 10 USD. Gli esperimenti esterni al sito hanno registri distinti. Console di fatturazione senza sessione in questo ambiente. I 99 USD mostrati dal proprietario e la scadenza riferita del 16 gennaio sono informazioni iniziali. I registri locali preesistenti esaminati riportavano 0,3767208 USD di tentativi GPT, senza importi pendenti. Il saldo effettivo e l'anno di scadenza non sono stati riletti in console. Verificati accesso ai tre alias e funzionamento su due invii sintetici prima dei confronti.
+
+| Ambito del collaudo | Tentativi a consumo | USD da ricevute |
+|---|---:|---:|
+| Home, compresi prova iniziale, dialoghi, storie e varianti | 185 | 0,077763020 |
+| Controlli di laboratorio Luna v3 / v4 | 52 / 70 | 0,010788975 / 0,012509320 |
+| Diagnosi Terra | 8 | 0,006543250 |
+| Totale | 315 | 0,107604565 |
+
+Nel sito 185 tentativi completati su 185 turni a consumo distinti. Nessun costo incerto, riserva superata o differenza fra totale del turno e tentativi. Ricalcolo per modello con [tariffe del candidato](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/pricing.py), cache valorizzata separatamente entro l'ingresso, ragionamento già compreso nell'uscita. I valori sono stime da uso registrato, senza riconciliazione con fattura. Nessuna chiamata Gemini.
+
 ## Riesame della chat prima della 1.3 E
 
-**Esito sul branch.** La revisione A–D è conclusa. La 1.3 resta aperta fino al [collaudo della Home](#fase-13--integrazione-e-verifica). La chat dispone di un percorso autenticato per il dialogo, con ricostruzione delle fonti a ogni richiesta. La qualità con modelli di servizio, la configurazione effettiva del sito e la conservazione dei dati richiedono ancora evidenza in E. Per la copertura web e i limiti C01–C20 vedere il [riscontro del client](../frontend/home/chat.md#riesame-del-client-prima-della-13-e).
+**Stato prima di E.** La revisione A–D è conclusa. La 1.3 resta aperta fino al [collaudo della Home](#fase-13--integrazione-e-verifica). La chat dispone di un percorso autenticato per il dialogo, con ricostruzione delle fonti a ogni richiesta. La qualità con modelli di servizio, la configurazione effettiva del sito e la conservazione dei dati richiedono ancora evidenza in E. Per la copertura web e i limiti C01–C20 vedere il [riscontro del client](../frontend/home/chat.md#riesame-del-client-prima-della-13-e).
 
 ### Che cosa prendere dalle chat lunghe
 
