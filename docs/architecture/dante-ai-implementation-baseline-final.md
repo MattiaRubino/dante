@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. La [revisione 1.3 A](#revisione-13-a) è pronta per la discussione prima di integrare la regia nella Home. La qualifica sul dialogo reale resta aperta.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. La [regia condivisa 1.3 B](#implementazione-13-b) è implementata nel candidato. Il prossimo passaggio è il contesto conversazionale in 1.3 C.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -53,11 +53,11 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 
 #### Fase 1.3 · Integrazione e verifica
 
-**Punto di ripresa.** [Revisione 1.3 A](#revisione-13-a) · [Inventario e versioni](#quale-versione-è-stata-verificata) · [Proposta per la 1.3 B](#proposta-da-discutere-prima-della-13-b). Lo [schema delle conversazioni](../../apps/backend/migrations/versions/20261220_203_home_chat.py) è applicato ai [due database locali](../database/README.md#shared-pc-database-workflow).
+**Punto di ripresa.** [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
 
-**Divario principale.** Il laboratorio passa da [Dialogue](../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) e [ModelAccess](../../apps/backend/src/dante/modules/intelligence/application/model_access.py). Il servizio locale della Home (`adapters/home_chat/service.py` in Intelligence) riusa la classificazione ma sceglie direttamente il modello e invoca `home.exchange`. Una risposta riuscita dalla Home non dimostra che siano intervenuti la politica di scelta, il recupero e la contabilità del percorso comune.
+**Stato della regia.** La Home e il laboratorio condividono la decisione e il percorso di inferenza. La Home affida a PostgreSQL ammissione, spesa e recupero.
 
-**Riproducibilità.** I risultati della 1.2 riguardano la copia di lavoro. Verificare che gli script, le configurazioni e le prove censiti nella revisione siano disponibili prima di riprodurli. Tenere fuori dal repository credenziali, pesi e conversazioni private.
+**Riproducibilità.** Gli strumenti della 1.2 e il codice della chat sono versionati. Tenere fuori dal repository credenziali, pesi e conversazioni private.
 
 | Passaggio | Consegna | Prova di chiusura |
 |---|---|---|
@@ -346,9 +346,39 @@ Fotografia storica al consolidamento 1.1. Per lo stato successivo di Home, API e
 | Timeline | [Finestra temporale](../../apps/backend/src/dante/modules/temporal/api.py) con limite finale escluso e fuso di visualizzazione. [CP-SAT](../../apps/backend/src/dante/modules/temporal/plan_candidate_solver.py) seleziona posizioni per un passo, senza valutare la capacità. | Fase 2, prima lettura I6. Per I8 vedere [confronto e limiti](#pianificazione-intelligente-ai-20). Per effetti I9 serve un comando reale con esito verificabile. |
 | Persistenza | PostgreSQL è la fonte canonica. La [baseline §§27, 32–33](#contratti-tecnici) richiede motivazioni distinte per continuità, memoria, esecuzione durevole e contabilità. | AI-01 motiva la cronologia. AI-24 motiva separatamente la riconciliazione minima dei tentativi onerosi. Definire schema e conservazione prima di migrare. Verificare il contratto [OpenAPI](../../packages/api-client/openapi/dante-v1.openapi.json) prima di progettare gli endpoint. |
 
+## Implementazione 1.3 B
+
+**Candidato sul branch.** Il punto di partenza riproducibile è `3b7292362`, lo schema è `21a2ea7fe` e la regia con le sue prove è `4de494aff`. La [revisione A](#revisione-13-a) conserva le evidenze precedenti all'integrazione. Per riprodurre le prove usare il candidato. La qualifica sull'ambiente condiviso resta in E.
+
+### Dal messaggio alla pubblicazione
+
+1. La [Home](../../apps/backend/src/dante/modules/chat/api.py) autentica e applica il perimetro di ambiente. Il [servizio](../../apps/backend/src/dante/modules/chat/service.py) serializza l'ammissione in PostgreSQL. L'identità combina account, chat e chiave di invio. A parità di contenuto restituisce il turno già ammesso. Variazioni a testo, ramo, versione attesa, lingua o citazione danno conflitto. Le righe precedenti alla 204 senza identità completa non autorizzano un nuovo invio con quella chiave.
+2. Il [pianificatore](../../apps/backend/src/dante/modules/chat/planner.py) proietta coppie completate del ramo autorizzato. Esclude risposte locali dai dati inviabili e verifica gli estratti contro la fonte. La richiesta scritta determina il formato, la citazione rimane materiale da esaminare. Una richiesta esplicita sul primo messaggio riserva spazio alla radice e poi ai turni recenti. Se manca la fonte necessaria il sistema si ferma. Questa proiezione limitata precede la sintesi in C.
+3. Il [controllo delle capacità](../../apps/backend/src/dante/modules/intelligence/application/intent.py) può chiarire un riferimento esterno o spiegare localmente che Timeline e Mondi sono indisponibili. Il codice non concede strumenti in base al testo. I segnali linguistici e il filtro delle dichiarazioni di azione sono euristici. Anche una frase non riconosciuta incontra un percorso senza strumenti o accesso ai dati di dominio.
+4. [Dialogue](../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) condivide scelta, esecuzione e verifica. Il laboratorio usa la propria sessione sintetica. La Home passa a `run_projected` una proiezione e un'autorizzazione valide per quella richiesta. La [strategia](../../apps/backend/src/dante/modules/intelligence/application/strategy.py) assegna dialogo ed estrazione a Luna, analisi a Terra e vincoli a Sol. Può salire di **un solo livello**, esclusivamente per troncamento o formato riparabile, con nuova ammissione e identica base informativa. La bozza scartata rimane fuori dal secondo input. Nessuna escalation da Sol, su rifiuto, esito ambiguo, costo incerto o azione dichiarata indebitamente.
+5. [ModelAccess](../../apps/backend/src/dante/modules/intelligence/application/model_access.py) invoca l'adattatore associato alla configurazione scelta. La [configurazione Home](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py) fissa identità, istruzioni, limiti, tariffa e destinazione. Le configurazioni sintetiche restano separate. La Home usa testo completo, senza strumenti, archiviazione richiesta al provider, continuazione remota o ripetizioni automatiche del trasporto. Il contenuto compare nello storico soltanto dopo le verifiche di esito, titolarità, sessione, scadenza e versione corrente del ramo.
+
+### Durabilità e costi
+
+Il [registro](../../apps/backend/src/dante/modules/chat/ledger.py) usa la [revisione 204](../../apps/backend/migrations/versions/20261220_204_chat_attempts.py). La verifica dei [due cluster locali](../database/README.md#shared-pc-database-workflow) ha confermato lo stesso schema dopo il backup e l'aggiornamento. Il riferimento PROD locale resta privo di account. L'allineamento dello schema è indipendente dalla distribuzione del sito.
+
+| Momento | Stato e comportamento |
+| --- | --- |
+| Ammissione | Un turno in corso per chat e al massimo due per account. Il limite complessivo della Home è 10 USD sul registro del database, con 0,10 USD per turno. Sono limiti interni, separati dal saldo del provider e dagli esperimenti in laboratorio. |
+| Prima della rete | Il turno copre la prima riserva. Una transazione breve registra il diritto esclusivo di invio per turno e ordinale. La seconda richiesta rivalida disponibilità, autorizzazione, configurazione e proiezione. Nessun blocco SQL resta aperto durante la chiamata. |
+| Risposta o arresto | Ogni tentativo registra modello, politica, strategia, impronta, tariffa, istanti, esito e costo in miliardesimi di dollaro. Il modello sul turno è quello iniziale. Il totale somma anche gli scarti con consumo verificato. Cache e ragionamento sono dettagli dei token, senza secondo addebito. Stop, revoca ed eliminazione impediscono la pubblicazione tardiva. |
+| Interruzione | Una verifica all'avvio e ogni 30 secondi in LOCAL/UAT recupera lotti fino a 100 turni oltre 90 secondi. Anche invio e lettura della finestra possono recuperare i turni del proprietario. Prima della presa in carico si libera la riserva. Dopo un possibile invio senza ricevuta si conserva la quota e si registra l'incertezza. Una ricevuta valida tardiva può aggiornare il costo senza riaprire la pubblicazione. Nessuna rigenerazione implicita. |
+
+### Evidenza del candidato
+
+- [Prove PostgreSQL](../../apps/backend/tests/integration/database/test_home_chat.py) con ruolo applicativo e trasporto simulato. Il confronto in italiano e inglese usa due turni per lingua, storia autorizzata, formato orario invalido e recupero. Confronta dati utente e assistente, sequenza Luna, Luna, Terra, strategia, costo per tentativo e testo finale. Istruzioni, limiti tecnici e identità dei due ambienti restano distinti.
+- Concorrenza su chiavi uguali e distinte, altra conversazione, saturazione, seconda ammissione negata, risposta troncata due volte, rifiuto, 429, consumo mancante, doppio esecutore, stop, eliminazione, revoca e ripartenza del recupero con orologio controllato. Le [prove unitarie](../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py) coprono anche lingua, confini, proiezione, isolamento della configurazione e contratto HTTP.
+- Sul commit della regia, 247 prove mirate superate con `pytest -q --no-cov --tb=short tests/integration/database/test_home_chat.py tests/unit/test_architecture_boundaries.py tests/unit/modules/intelligence` da `apps/backend`. Superati anche Ruff e mypy. Costi e risposte delle prove sono sintetici. La prova della qualità dei modelli, l'interruzione reale della rete dal browser e il collaudo con eventuali dati privati restano distinti da queste evidenze.
+- **Prossima fase 1.3 C.** Verificare riferimenti distanti, correzioni e sintesi. La 1.3 D completa le prove fra schede, accessibilità e ripresa lato dispositivo. La 1.3 E verifica distribuzione, trattamento dati e qualità sui modelli reali. Lo storico autenticato continua a essere leggibile a inferenza disattivata. Il riuso presso il provider dei turni risolti localmente resta escluso.
+
 ## Revisione 1.3 A
 
-**20 dicembre 2026 · Esito da discutere.** La chat locale permette già di scrivere, riprendere e gestire conversazioni. Il percorso che ha ottenuto i risultati della 1.2.5 si interrompe però al confine con la Home. Prima di qualificare la chat privata servono la convergenza dei due percorsi, il recupero dei tentativi e la verifica dei dati trasmessi. La revisione riguarda il candidato. Nessuna modifica applicativa, attivazione, chiamata a pagamento o decisione di prodotto in questa verifica.
+**20 dicembre 2026 · Fotografia precedente alla 1.3 B.** La chat locale permette già di scrivere, riprendere e gestire conversazioni. Il percorso che ha ottenuto i risultati della 1.2.5 si interrompe però al confine con la Home. Prima di qualificare la chat privata servono la convergenza dei due percorsi, il recupero dei tentativi e la verifica dei dati trasmessi. La revisione riguarda il candidato. Nessuna modifica applicativa, attivazione, chiamata a pagamento o decisione di prodotto in questa verifica.
 
 ### Quale versione è stata verificata
 
