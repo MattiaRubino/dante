@@ -25,6 +25,7 @@ from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
+from .context import unchanged
 from .planner import LIMITS, REVISION, Plan
 
 Factory = async_sessionmaker[AsyncSession]
@@ -137,6 +138,7 @@ class Ledger:
                 or c.head_ref != job.turn
                 or request.deadline <= datetime.now(UTC)
                 or not await authorized(db, job)
+                or not await unchanged(db, c.chat_ref, job.plan.stamps)
             ):
                 return False
             entries = await attempts(db, row)

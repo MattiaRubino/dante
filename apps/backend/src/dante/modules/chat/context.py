@@ -1,11 +1,18 @@
-"""Reference resolution within an already owned branch, independent of viewport."""
+"""Read a bounded, authorized path before assembling any provider payload."""
 
-import re
+from dataclasses import dataclass, field
+from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.intelligence.application.conversation import (
+    CHOICE,
+    REVIEW,
+    RULES,
+    query_terms,
+)
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import coverage
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -13,55 +20,180 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from .contracts import ChatSend, problem
 from .history import path
 
-FIRST = re.compile(
-    r"\b(?:prim[oa] (?:domanda|messaggio|risposta)|first (?:message|question|answer)|inizio (?:della |di questa )?(?:chat|conversazione))\b",
-    re.I,
+RECENT = 24
+MAX_SIGNALS = 48
+# Route words are fixed application data. No user regular expression or SQL.
+_STATE = r"\m(?:" + "|".join(RULES.values()) + r")\M"
+_OPTIONS = r"(\m[1-4A-D][.):]\s.*\m[2-4B-D][.):]\s|\m(option|opzione|proposta) [2-4B-D]\M)"
+
+
+@dataclass(frozen=True, slots=True)
+class Branch:
+    rows: list[Turn] = field(repr=False)
+    depth: dict[UUID, int]
+    partial: bool
+    overflow: bool
+    quote: Turn | None = field(default=None, repr=False)
+    dependencies: tuple[Turn, ...] = field(default=(), repr=False)
+
+
+def fingerprint(row: Turn) -> bytes:
+    # Transient comparison only. No user text or stand-alone fingerprints in logs/receipts.
+    return sha256(
+        repr(
+            (
+                row.parent_ref,
+                row.question,
+                row.answer,
+                row.quotation,
+                row.quote_ref,
+                row.status,
+                row.model,
+            )
+        ).encode()
+    ).digest()
+
+
+async def unchanged(db: AsyncSession, chat: UUID, stamps: tuple[tuple[UUID, bytes], ...]) -> bool:
+    if not stamps:
+        return True
+    expected = dict(stamps)
+    rows = await db.scalars(
+        select(Turn)
+        .where(Turn.chat_ref == chat, Turn.turn_ref.in_(expected.keys()))
+        .with_for_update(read=True)
+    )
+    return {r.turn_ref: fingerprint(r) for r in rows} == expected
+
+
+# Walk only identifiers. Materialize text in Python for a bounded set of hits.
+# depth is measured on the *original* branch, including local and stopped turns.
+_DISTANT = text(r"""
+WITH RECURSIVE chain AS (
+    SELECT turn_ref,parent_ref,0 AS depth FROM dante.chat_turn
+    WHERE chat_ref=:chat AND turn_ref=:tip
+    UNION ALL
+    SELECT t.turn_ref,t.parent_ref,c.depth+1 FROM dante.chat_turn t
+    JOIN chain c ON t.turn_ref=c.parent_ref WHERE t.chat_ref=:chat
+), scored AS MATERIALIZED (
+    SELECT c.depth,c.turn_ref,c.parent_ref,
+      t.question ~* :signals AS important,
+      CASE WHEN :ordinal THEN t.answer ~* :options ELSE false END AS choices,
+      CASE WHEN :terms='' OR (t.question || ' ' || t.answer) !~* :needle THEN 0 ELSE ts_rank(
+          to_tsvector('simple', t.question || ' ' || t.answer),
+          to_tsquery('simple',:terms)) END AS relevance
+    FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
+    WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
+), protected AS (
+    SELECT depth FROM scored WHERE important ORDER BY depth LIMIT :marks
+), hits AS (
+    SELECT depth FROM scored WHERE relevance>0 OR choices
+    ORDER BY choices DESC,relevance DESC, depth LIMIT 12
+), selected AS (
+    SELECT depth FROM protected
+    UNION SELECT depth+1 FROM protected
+    UNION SELECT depth FROM hits
+    UNION SELECT depth-1 FROM hits
+    UNION SELECT depth+1 FROM hits
+    UNION SELECT depth FROM (SELECT min(depth) AS depth FROM scored
+        WHERE :review GROUP BY depth/16 ORDER BY depth LIMIT 12) samples
 )
+SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected) AS markers
+FROM chain c WHERE c.parent_ref IS NULL OR c.turn_ref=CAST(:quote AS uuid)
+ OR c.depth IN (SELECT depth FROM selected)
+ORDER BY c.depth
+""")
 
 
-async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> list[Turn]:
-    history = await path(db, chat, q.parent, limit=24) if q.parent else []
-    if q.quote or q.excerpt:
-        if not (q.parent and q.quote and q.excerpt):
-            raise problem("quote")
-        quoted = next((t for t in history if t.turn_ref == q.quote), None)
-        if not quoted and len(history) == 24:
-            quoted = await ancestor(db, chat, q.parent, q.quote)
+async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
+    local = isinstance(coverage(q.question, q.language, quoted=bool(q.quote)), Resolution)
+    if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
+        raise problem("quote")
+    if not q.parent or (local and not q.quote):
+        return Branch([], {}, False, False)
+    rows = await path(db, chat, q.parent, limit=RECENT)
+    depths = {r.turn_ref: j for j, r in enumerate(rows)}
+    partial = bool(rows[-1].parent_ref)
+    overflow = False
+    if partial and (not local or q.quote not in depths):
+        terms = " | ".join(query_terms(q.question))
+        found = await db.execute(
+            _DISTANT,
+            {
+                "chat": chat,
+                "tip": q.parent,
+                "quote": q.quote,
+                "recent": RECENT,
+                "signals": _STATE,
+                "options": _OPTIONS,
+                "ordinal": bool(CHOICE.search(q.question)),
+                "review": bool(REVIEW.search(q.question)),
+                "terms": terms,
+                "needle": "|".join(query_terms(q.question)),
+                "marks": MAX_SIGNALS + 1,
+            },
+        )
+        extra = {}
+        for ref, depth, marks in found:
+            overflow = marks > MAX_SIGNALS
+            if ref not in depths:
+                extra[ref] = depth
+        if extra:
+            loaded = await db.scalars(
+                select(Turn).where(Turn.chat_ref == chat, Turn.turn_ref.in_(extra.keys()))
+            )
+            rows.extend(sorted(loaded, key=lambda r: extra[r.turn_ref]))
+            depths.update(extra)
+    quoted = None
+    if q.quote and q.excerpt:
+        quoted = next((r for r in rows if r.turn_ref == q.quote), None)
         if (
             not quoted
-            # A local response can be quoted by another local request. Never
-            # send its excerpt over a provider route, even on a distant branch.
-            or (
-                quoted.model == "boundary"
-                and not isinstance(coverage(q.question, q.language, quoted=True), Resolution)
-            )
+            or (quoted.model == "boundary" and not local)
             or quoted.status != "completed"
             or not quoted.answer
             or q.excerpt not in quoted.answer
         ):
             raise problem("quote")
-    if q.parent and FIRST.search(q.question) and history[-1].parent_ref:
-        root = await ancestor(db, chat, q.parent, None)
-        if root:
-            history.append(root)
-    return history
-
-
-async def ancestor(db: AsyncSession, chat: UUID, tip: UUID, ref: UUID | None) -> Turn | None:
-    selected = await db.scalar(
-        text("""
-    WITH RECURSIVE chain AS (
-        SELECT turn_ref,parent_ref FROM dante.chat_turn WHERE chat_ref=:chat AND turn_ref=:tip
-        UNION ALL
-        SELECT t.turn_ref,t.parent_ref FROM dante.chat_turn t JOIN chain ON t.turn_ref=chain.parent_ref
-        WHERE t.chat_ref=:chat
-    ) SELECT turn_ref FROM chain
-      WHERE turn_ref=CAST(:ref AS uuid) OR (CAST(:ref AS uuid) IS NULL AND parent_ref IS NULL)
-    """),
-        {"chat": chat, "tip": tip, "ref": ref},
-    )
-    if selected is None:
-        return None
-    return (
-        await db.scalars(select(Turn).where(Turn.chat_ref == chat, Turn.turn_ref == selected))
-    ).one_or_none()
+    # A previous quotation may target a source outside the new retrieval set.
+    # Do not let a retained excerpt survive a removed or incompatible source.
+    historical = [
+        r for r in rows if r.quotation and r.model != "boundary" and r.status == "completed"
+    ]
+    missing = {r.quote_ref for r in historical if r.quote_ref not in depths}
+    extra_sources: tuple[Turn, ...] = ()
+    if missing and partial:
+        ancestors = await db.execute(
+            text("""
+            WITH RECURSIVE chain AS (
+                SELECT turn_ref,parent_ref,0 AS depth FROM dante.chat_turn
+                WHERE chat_ref=:chat AND turn_ref=:tip
+                UNION ALL
+                SELECT t.turn_ref,t.parent_ref,c.depth+1 FROM dante.chat_turn t
+                JOIN chain c ON t.turn_ref=c.parent_ref WHERE t.chat_ref=:chat
+            )
+            SELECT turn_ref,depth FROM chain WHERE turn_ref=ANY(CAST(:refs AS uuid[]))
+        """),
+            {"chat": chat, "tip": q.parent, "refs": list(missing)},
+        )
+        older = dict(ancestors.tuples().all())
+        depths.update(older)
+        extra_sources = tuple(
+            await db.scalars(
+                select(Turn).where(Turn.chat_ref == chat, Turn.turn_ref.in_(older.keys()))
+            )
+        )
+    available = {s.turn_ref: s for s in (*rows, *extra_sources)}
+    for item in historical:
+        origin = available.get(item.quote_ref) if item.quote_ref else None
+        if (
+            not origin
+            or origin.status != "completed"
+            or origin.model == "boundary"
+            or not origin.answer
+            or not item.quotation
+            or item.quotation not in origin.answer
+            or depths[origin.turn_ref] <= depths[item.turn_ref]
+        ):
+            raise problem("quote")
+    return Branch(rows, depths, partial, overflow, quoted, extra_sources)

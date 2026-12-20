@@ -112,6 +112,7 @@ def dialogue_policy(
     coverage: Callable[[Turn, tuple[ConversationExchange, ...]], Coverage | Resolution],
     contextual_routing: bool = True,
     instruction: str | None = None,
+    prior_instructions: tuple[str, ...] | None = None,
     local: Option | None = None,
 ) -> Policy:
     """Compose interchangeable roles. Narrow each qualification, never widen it."""
@@ -120,7 +121,12 @@ def dialogue_policy(
         # The quoted passage is evidence, not an instruction about response shape.
         text = instruction if instruction is not None else turn.text
         if contextual_routing:
-            return contextual(text, tuple(p.user for p in history))
+            return contextual(
+                text,
+                prior_instructions
+                if prior_instructions is not None
+                else tuple(p.user for p in history),
+            )
         return interpret(text)
 
     base = frozenset({Task.DIALOGUE, Task.EXTRACTION})

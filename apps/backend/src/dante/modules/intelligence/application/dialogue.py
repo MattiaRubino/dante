@@ -61,6 +61,9 @@ class Turn:
     local_only: bool = False
     required_position: int | None = None
     operation: Literal["dialogue", "history_count"] = "dialogue"
+    source_refs: tuple[UUID, ...] = ()
+    summary_refs: tuple[UUID, ...] = ()
+    history_partial: bool = False
 
     def __post_init__(self) -> None:
         if self.position < 1 or not self.text.strip():
@@ -530,7 +533,9 @@ class Dialogue:
             (),
             (
                 "prompt:v1",
-                "selection:suffix-v1",
+                "selection:branch-v2" if self.home else "selection:suffix-v1",
+                *(f"source:{ref}" for ref in turn.source_refs),
+                *(f"extract:{ref}" for ref in turn.summary_refs),
                 "projection:utf8-v1" if lab or self.home else "tokenizer:synthetic-v1",
                 f"epoch:{record.access.epoch}",
                 f"position:{turn.position}",
@@ -543,7 +548,7 @@ class Dialogue:
             datetime.now(UTC),
             "one-authorized-window",
             "same-epoch-and-revision",
-            ("window_trimmed",) if window.trimmed else (),
+            ("window_trimmed",) if window.trimmed or turn.history_partial else (),
         )
         invocation = ModelInvocationRequest(
             uuid7(),

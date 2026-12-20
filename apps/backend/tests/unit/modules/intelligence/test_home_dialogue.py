@@ -3,6 +3,7 @@
 import asyncio
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import uuid4, uuid7
 
 import httpx2 as http
@@ -219,3 +220,70 @@ def test_unconfirmed_responses_never_redirect_or_retry(
     with pytest.raises(ConnectionError):
         asyncio.run(home.dispatch(packet))
     assert calls == ["https://api.openai.com/v1/responses"]
+
+
+def _projection(
+    question: str, *pairs: tuple[str, str], language: Literal["it", "en"] = "it"
+) -> Plan | Resolution:
+    rows = [
+        ChatTurnRow(
+            turn_ref=uuid7(),
+            parent_ref=uuid7() if k else None,
+            status="completed",
+            model="gpt-6-luna",
+            question=q,
+            answer=a,
+        )
+        for k, (q, a) in enumerate(pairs)
+    ]
+    return prepare(
+        ChatSend(id=uuid4(), request=uuid4(), question=question, language=language),
+        rows[::-1],
+        uuid7(),
+        uuid7(),
+        datetime.now(UTC) + timedelta(seconds=30),
+    )
+
+
+def test_keep_distant_ban_when_recent_replies_exhaust_the_window() -> None:
+    plan = _projection(
+        "Quali giorni avevo escluso?",
+        ("Mai il venerdì", "Ricevuto"),
+        *(("Altro esempio", "x" * 3000) for _ in range(10)),
+    )
+    assert isinstance(plan, Plan)
+    assert any("Mai il venerdì" in pair.user for pair in plan.history)
+    assert len(plan.history) < 11
+
+
+@pytest.mark.parametrize(
+    ("question", "language"),
+    [("La seconda, ma senza venerdì", "it"), ("Keep the second one", "en")],
+)
+def test_unresolved_choice_requests_clarification_without_charge(
+    question: str, language: Literal["it", "en"]
+) -> None:
+    answer = _projection(question, language=language)
+    assert isinstance(answer, Resolution)
+    assert answer.text
+    assert "?" in answer.text
+
+
+def test_past_quote_is_evidence_only_for_model_routing() -> None:
+    plan = prepare(
+        ChatSend(id=uuid4(), request=uuid4(), question="Quando?"),
+        [
+            ChatTurnRow(
+                status="completed",
+                question="Che ne pensi?",
+                quotation="alle 18:30",
+                answer="Vediamo",
+            )
+        ],
+        uuid7(),
+        uuid7(),
+        datetime.now(UTC) + timedelta(seconds=30),
+    )
+    assert isinstance(plan, Plan)
+    assert "18:30" in plan.history[0].user
+    assert plan.model == "gpt-6-luna"

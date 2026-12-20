@@ -1,0 +1,401 @@
+"""Request-local, source-addressed conversation state. No storage or provider access."""
+
+import json
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from typing import Protocol
+from uuid import UUID
+
+from dante.modules.intelligence.contracts.context import ContextReadinessState
+from dante.modules.intelligence.contracts.model_access import ConversationExchange
+
+# The same vocabulary drives distant candidate discovery and the reducer.
+# These are signals, never authorizations or proof of a user's long-term preference.
+RULES = {
+    "restriction": r"mai|non|niente|senza|vietat[oa]|evita|escludi|esclus[oa]|solo|soltanto|massimo|minimo|limite|obbligatori[oa]|never|no|not|cannot|can.t|don.t|must|avoid|exclude|without|only|limit",
+    "exception": r"(?:questa|questo|this) (?:settimana|mese|volta|week|month|time)|oggi|stasera|today|tonight|eccezione|except",
+    "correction": r"anzi|rettifico|rettifica|corregg[oi]|correzione|invece|sostituisci|actually|instead|correction|replace|rather",
+    "choice": r"scelgo|deciso|decidiamo|confermo|teniamo|facciamo|preferisco|preferirei|concordato|choose|chosen|decided|keep|prefer|confirmed|let.s",
+    "goal": r"obiettivo|voglio|vorrei|goal|want|need|budget|vincol[oi]|constraint[s]?|remember|ricorda\w*",
+    "discussion": r"discutiamone|parliamone|solo analisi|discussion only|discuss first",
+}
+SIGNALS = {key: re.compile(r"\b(?:" + rule + r")\b", re.I) for key, rule in RULES.items()}
+FIRST = re.compile(
+    r"\b(?:prim[oa] (?:domanda|messaggio|risposta)|first (?:message|question|answer)|inizio (?:della |di questa )?(?:chat|conversazione))\b",
+    re.I,
+)
+CHOICE = re.compile(
+    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (?:prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b",
+    re.I,
+)
+OPTIONS = re.compile(r"(?:\b(?:[1-4]|[A-D])[.):]\s|\b(?:option|opzione|proposta) [1-4A-D]\b)", re.I)
+RECALL = re.compile(
+    r"\b(?:ricordi|riprend\w*|torna\w*|avev\w+|parlav\w+|decidemmo|esclus\w*|prima avevo|previously|earlier|remember|revisit|back to|did (?:we|i)|had we|we agreed)\b",
+    re.I,
+)
+REVIEW = re.compile(
+    r"\b(?:riassum\w*|riepilog\w*|ricapitol\w*|summari[sz]\w*|recap|intera (?:chat|conversazione)|whole conversation)\b",
+    re.I,
+)
+HISTORY = re.compile(
+    r"\b(?:inizialmente|in origine|originale|prima di|initially|originally|before|why|perch[eé])\b",
+    re.I,
+)
+FOLLOW = re.compile(
+    r"^(?:ok|s[iì]|va bene|continua|prosegui|approfondisci|yes|go on|continue|do it|tell me more)\s*[.!?]*$",
+    re.I,
+)
+STOP = frozenset(
+    [
+        "come",
+        "cosa",
+        "alla",
+        "alle",
+        "dagli",
+        "agli",
+        "della",
+        "delle",
+        "dello",
+        "dallo",
+        "nella",
+        "nelle",
+        "nello",
+        "nell",
+        "questa",
+        "questo",
+        "quello",
+        "quella",
+        "quali",
+        "quando",
+        "quanto",
+        "quale",
+        "avevo",
+        "avevi",
+        "avevamo",
+        "detto",
+        "prima",
+        "seconda",
+        "terza",
+        "chat",
+        "messaggio",
+        "risposta",
+        "opzione",
+        "ricordami",
+        "ricordi",
+        "parliamo",
+        "discorso",
+        "riprendiamo",
+        "riprendi",
+        "tornando",
+        "avevano",
+        "stato",
+        "about",
+        "what",
+        "when",
+        "would",
+        "could",
+        "should",
+        "that",
+        "this",
+        "have",
+        "with",
+        "your",
+        "were",
+        "where",
+        "which",
+        "earlier",
+        "again",
+        "remember",
+        "from",
+        "first",
+        "second",
+        "third",
+        "option",
+        "message",
+        "answer",
+        "please",
+        "conversation",
+        "back",
+        "keep",
+    ]
+)
+
+
+def words(text: str) -> frozenset[str]:
+    parts = re.findall(r"[^\W_]{3,48}", text.casefold())
+    return frozenset(
+        w for w in parts if w not in STOP and (len(w) > 3 or any(c.isdigit() for c in w))
+    )
+
+
+def query_terms(text: str) -> tuple[str, ...]:
+    return tuple(sorted(words(text), key=lambda w: (-len(w), w))[:10])
+
+
+def folded(text: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Source:
+    ref: UUID
+    depth: int  # distance from the active tip before filtering
+    question: str = field(repr=False)
+    answer: str = field(repr=False)
+    excerpt: str | None = field(default=None, repr=False)
+    root: bool = False
+
+
+class PassageRanker(Protocol):
+    """Optional offline ranking over already admitted sources. May never add a source."""
+
+    def rank(self, query: str, candidates: tuple[Source, ...]) -> tuple[UUID, ...]: ...
+
+
+class MemoryReader(Protocol):
+    """Reserved for a future, independently authorized personal-memory capability."""
+
+    def references(self, *, account: UUID, purpose: str, grant: UUID) -> tuple[UUID, ...]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Note:
+    source: Source
+    signals: frozenset[str]
+    terms: frozenset[str] = field(repr=False)
+    options: bool
+    revises: UUID | None
+
+
+@dataclass(frozen=True, slots=True)
+class Segment:
+    """Extractive index. A summary is always built from its sources, never another summary."""
+
+    notes: tuple[Note, ...]
+    topics: frozenset[str] = field(repr=False)
+
+
+class State:
+    """Fold an ordered path incrementally. Gaps delimit unrelated source spans."""
+
+    def __init__(self) -> None:
+        self.closed: list[Segment] = []
+        self.pending: list[Note] = []
+        self.latest: Note | None = None
+
+    def append(self, source: Source) -> None:
+        labels = frozenset(k for k, r in SIGNALS.items() if r.search(source.question))
+        terms = words(source.question)
+        previous = self.latest
+        adjacent = bool(previous and previous.source.depth == source.depth + 1)
+        if self.pending and (
+            not adjacent or len(self.pending) >= 8 or RECALL.search(source.question)
+        ):
+            self.closed.append(self.segment())
+            self.pending = []
+        revises = None
+        if previous and adjacent and "correction" in labels and "exception" not in labels:
+            # Preserve the original and the correction. A link is a candidate, not an overwrite.
+            revises = previous.source.ref
+        note = Note(source, labels, terms, len(OPTIONS.findall(source.answer)) >= 2, revises)
+        self.pending.append(note)
+        self.latest = note
+
+    def segment(self) -> Segment:
+        return Segment(tuple(self.pending), frozenset().union(*(n.terms for n in self.pending)))
+
+    def segments(self) -> tuple[Segment, ...]:
+        return (*self.closed, self.segment()) if self.pending else tuple(self.closed)
+
+
+def quoted(question: str, excerpt: str | None) -> str:
+    if not excerpt:
+        return question
+    return json.dumps(
+        {"quoted_data": excerpt, "question": question}, ensure_ascii=False, separators=(",", ":")
+    )
+
+
+def estimate(text: str) -> int:
+    """Soft ranking estimate only. Non-ASCII symbols, numbers and punctuation cost extra."""
+    return sum(
+        (len(s) + 2) // 3
+        if s.isascii() and s.isalpha()
+        else (len(s) + 1) // 2
+        if s.isdigit()
+        else 1
+        if s.isascii()
+        else len(s.encode())
+        for s in re.findall(r"[A-Za-z]+|[0-9]+|[^\s]", text)
+    ) + text.count("\n")
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    readiness: ContextReadinessState
+    pairs: tuple[ConversationExchange, ...] = ()
+    refs: tuple[UUID, ...] = ()
+    routing: tuple[str, ...] = field(default=(), repr=False)
+    summaries: tuple[UUID, ...] = ()
+    trimmed: bool = False
+    estimated_tokens: int = 0
+    upper_bound: int = 0
+
+
+def _digest(note: Note, keys: frozenset[str]) -> str:
+    # Preserve the exact user text (including negations). Extract complete, bounded
+    # assistant sentences only. No incomplete sentence is presented as an exact fact.
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", note.source.answer)
+    candidates = [s for s in sentences if s.strip() and len(s) <= 320]
+    picked = max(candidates, key=lambda s: len(words(s) & keys), default="")
+    return json.dumps({"partial_assistant_excerpt": picked}, ensure_ascii=False)
+
+
+def select_context(
+    question: str,
+    sources: tuple[Source, ...],
+    *,
+    current: str,
+    system: str,
+    ceiling: int,
+    has_quote: bool = False,
+    incomplete: bool = False,
+    overflow: bool = False,
+    ranker: PassageRanker | None = None,
+    summarize: bool = True,
+) -> Selection:
+    """Resolve dependencies before optional recency. Never truncate a required instruction."""
+    missing = Selection(ContextReadinessState.NEEDS_CLARIFICATION)
+    first = bool(
+        FIRST.search(question) and (sources or incomplete or not FIRST.fullmatch(question))
+    )
+    ordinal = bool(CHOICE.search(question)) and not first and not has_quote
+    recap = bool(REVIEW.search(question))
+    recall = bool(RECALL.search(question))
+    follow = bool(FOLLOW.fullmatch(question.strip()))
+    keys = words(question)
+    state = State()
+    for source in sources:
+        state.append(source)
+    segments = state.segments()
+    notes = [n for seg in segments for n in seg.notes]
+    if overflow or (first and not any(s.root for s in sources)):
+        return missing
+    required: set[UUID] = set()
+    exact: set[UUID] = set()
+    choices = [n for n in notes if n.options]
+    if first:
+        exact.update(s.ref for s in sources if s.root)
+    if ordinal:
+        matches = [n for n in choices if keys & n.terms]
+        if len(matches) == 1:
+            exact.add(matches[0].source.ref)
+        elif choices and (len(choices) == 1 or choices[-1].source.depth == 0):
+            exact.add(choices[-1].source.ref)
+        else:
+            return missing
+    if follow and not has_quote:
+        if not notes or notes[-1].source.depth != 0:
+            return missing
+        if (
+            re.fullmatch(r"(?:ok|yes|s[iì]|va bene)[.!?]*", question.strip(), re.I)
+            and notes[-1].options
+        ):
+            return missing
+        exact.add(notes[-1].source.ref)
+
+    scores: dict[UUID, int] = {}
+    for note in notes:
+        s = note.source
+        score = 3 * len(keys & note.terms) + len(keys & words(s.answer))
+        if score:
+            scores[s.ref] = score
+        if note.signals:
+            required.add(s.ref)
+            if note.revises:
+                required.add(note.revises)
+    if ranker and sources:
+        allowed = {s.ref for s in sources}
+        for ref in ranker.rank(question, sources)[:3]:
+            if ref in allowed:
+                scores[ref] = scores.get(ref, 0) + 1
+    ranked = sorted(
+        (s for s in sources if s.ref in scores), key=lambda s: (-scores[s.ref], s.depth)
+    )
+    if recall and not has_quote and not first:
+        if ranked:
+            exact.add(ranked[0].ref)
+        elif not required and not recap:
+            return missing
+    required.update(exact)
+    if recap and not sources and not has_quote:
+        return missing
+
+    base = len(current.encode()) + len(system.encode()) + 64
+    soft = estimate(current) + estimate(system) + 64
+    if base > ceiling:
+        raise ValueError("input length")
+    target = 6000 if recap else 4000 if recall or ordinal else 2200
+    chosen: dict[UUID, tuple[str, str]] = {}
+    summaries: list[UUID] = []
+    by_ref = {n.source.ref: n for n in notes}
+
+    def add(ref: UUID, *, mandatory: bool = False, compact: bool = False) -> bool:
+        nonlocal base, soft
+        if ref in chosen:
+            return True
+        note = by_ref[ref]
+        s = note.source
+        user = quoted(s.question, s.excerpt)
+        answer = s.answer
+        if compact and summarize and ref not in exact and len(answer.encode()) > 480:
+            answer = _digest(note, keys)
+        size = len(user.encode()) + len(answer.encode()) + 64
+        if base + size > ceiling:
+            return False
+        cost = estimate(user) + estimate(answer) + 64
+        if not mandatory and soft + cost > target:
+            return False
+        chosen[ref] = (user, answer)
+        if answer != s.answer:
+            summaries.append(ref)
+        base += size
+        soft += cost
+        return True
+
+    for s in sources:
+        if s.ref in exact and not add(s.ref, mandatory=True):
+            return missing
+    for s in sources:
+        if s.ref in required and not add(s.ref, mandatory=True, compact=s.depth >= 2):
+            return missing
+    for s in reversed(sources[-3:]):
+        if s.depth < 3:
+            add(s.ref)
+    for s in ranked[:5]:
+        add(s.ref, compact=s.depth >= 3)
+    if recap:
+        for seg in reversed(segments):
+            representative = max(seg.notes, key=lambda n: (len(n.terms & keys), bool(n.signals)))
+            add(representative.source.ref, compact=True)
+    for s in reversed(sources):
+        if s.depth < 8:
+            add(s.ref, compact=s.depth >= 3)
+    picked = [s for s in sources if s.ref in chosen]
+    pairs = tuple(ConversationExchange(k, *chosen[s.ref]) for k, s in enumerate(picked, 1))
+    trimmed = incomplete or len(picked) != len(sources) or bool(summaries)
+    return Selection(
+        ContextReadinessState.PARTIAL_WITH_DECLARED_LIMITATION
+        if trimmed
+        else ContextReadinessState.READY,
+        pairs,
+        tuple(s.ref for s in picked),
+        tuple(s.question for s in picked if s.depth < 4),
+        tuple(summaries),
+        trimmed,
+        soft,
+        base,
+    )

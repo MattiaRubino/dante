@@ -16,7 +16,7 @@ from dante.platform.database.mappings.chat import ChatConversationRow as Convers
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 
-from .context import context
+from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
 from .history import owned, tip_for
 from .ledger import (
@@ -38,6 +38,27 @@ async def admit(
     db: AsyncSession, principal: Principal, q: ChatSend, idle: int
 ) -> tuple[ChatReceipt, Job | None]:
     account = principal.account_ref
+    # Prepare a read-only candidate before the global monetary lock. The account,
+    # revision, expected head and ancestry checks below remain authoritative.
+    candidate = None
+    snapshot = None
+    if q.parent and q.head:
+        snapshot = (
+            await db.execute(
+                select(Conversation.chat_ref, Conversation.revision).where(
+                    Conversation.account_ref == account,
+                    Conversation.client_ref == q.id,
+                    Conversation.head_ref == q.head,
+                    ~Conversation.deleted,
+                    ~Conversation.archived,
+                    ~select(Turn.turn_ref)
+                    .where(Turn.chat_ref == Conversation.chat_ref, Turn.request_ref == q.request)
+                    .exists(),
+                )
+            )
+        ).one_or_none()
+        if snapshot:
+            candidate = await context(db, snapshot.chat_ref, q)
     # Serialize accounting across all UAT owners and workers. No provider I/O in this lock.
     await lock_budget(db)
     await recover(db, account)
@@ -89,7 +110,12 @@ async def admit(
                 raise problem("conflict")
         elif not q.parent or await tip_for(db, c.chat_ref, q.parent) != q.parent:
             raise problem("conflict")
-    history = await context(db, c.chat_ref, q)
+    if candidate is not None and snapshot is not None:
+        if (c.chat_ref, c.revision) != (snapshot.chat_ref, snapshot.revision):
+            raise problem("conflict")
+        history = candidate
+    else:
+        history = await context(db, c.chat_ref, q)
     now = datetime.now(UTC)
     turn = new_native_ref()
     plan = prepare(q, history, account, turn, now + timedelta(seconds=55))
@@ -155,7 +181,9 @@ async def active(factory: Factory, job: Job) -> bool:
 
 async def execute(ledger: Ledger) -> Answer:
     plan = ledger.job.plan
-    policy = policy_for(plan.question, plan.language, plan.quoted, ledger.claim)
+    policy = policy_for(
+        plan.question, plan.language, plan.quoted, ledger.claim, prior=plan.selection.routing
+    )
     option = policy.options[0]
     dialogue = Dialogue(
         option.runtime,
@@ -206,7 +234,11 @@ async def complete(factory: Factory, job: Job) -> None:
         row.latency_ms = round((monotonic() - started) * 1000)
         row.finished_at = datetime.now(UTC)
         c.revision += 1
-        if not await authorized(db, job) or answer.reason in {"cancelled", "access_changed"}:
+        if (
+            not await authorized(db, job)
+            or not await unchanged(db, c.chat_ref, job.plan.stamps)
+            or answer.reason in {"cancelled", "access_changed"}
+        ):
             row.status = "stopped"
         elif any(a.outcome in {"unknown", "dispatching", "conflict"} for a in entries):
             row.status = "unknown"

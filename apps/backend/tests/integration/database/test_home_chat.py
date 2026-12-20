@@ -15,6 +15,7 @@ from tooling.ai_lab.routes import candidate, tariff
 
 from dante.auth.contracts import Principal
 from dante.modules.chat import ledger
+from dante.modules.chat.context import context
 from dante.modules.chat.contracts import (
     ChatChange,
     ChatQuery,
@@ -24,6 +25,7 @@ from dante.modules.chat.contracts import (
 )
 from dante.modules.chat.history import change, library, window
 from dante.modules.chat.ledger import attempts, recover, recovery_worker
+from dante.modules.chat.planner import Plan, prepare
 from dante.modules.chat.service import Job, admit, complete
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import (
@@ -273,7 +275,7 @@ def test_history_pressure(migrated_database: Any) -> None:
     database = migrated_database
     owner = uuid7()
 
-    async def probe(key: UUID, total: int) -> None:
+    async def probe(key: UUID, total: int, chat: UUID, sibling: UUID) -> None:
         runtime = create_database_runtime(database.runtime_settings())
         try:
             async with runtime.session_factory.begin() as db:
@@ -294,13 +296,61 @@ def test_history_pressure(migrated_database: Any) -> None:
                 result = await window(db, owner, ChatWindow(id=key, branch=match.match))
                 assert result.tip == newest.tip
                 assert any(t.id == match.match for t in result.turns)
+                started_context = perf_counter()
+                q = ChatSend(
+                    id=key,
+                    request=uuid4(),
+                    parent=newest.tip,
+                    head=newest.head,
+                    question="Ricordi needle42?",
+                )
+                branch = await context(db, chat, q)
+                retrieved = perf_counter()
+                plan = prepare(q, branch, owner, uuid7(), datetime.now(UTC) + timedelta(seconds=55))
+                built = perf_counter()
+                assert isinstance(plan, Plan)
+                assert match.match in plan.selection.refs
+                assert len(branch.rows) <= 32
+                assert plan.selection.upper_bound <= home.INPUT
+                assert any(p.user == "Mai il venerdì" for p in plan.history)
+                assert any(p.user == "Anzi, quattro sessioni." for p in plan.history)
+                assert all("sibling-forbidden" not in p.assistant for p in plan.history)
+                assert len(plan.selection.refs) == len(set(plan.selection.refs))
+                assert plan.turn.history_partial
+                print(  # noqa: T201 - synthetic projection costs
+                    "C20-context",
+                    total,
+                    "messages, read/build ms, candidates, sent, estimate, ceiling",
+                    round((retrieved - started_context) * 1000),
+                    round((built - retrieved) * 1000),
+                    len(branch.rows),
+                    len(plan.history),
+                    plan.selection.estimated_tokens,
+                    plan.selection.upper_bound,
+                )
+                distant = q.model_copy(
+                    update={
+                        "quote": match.match,
+                        "excerpt": "answer",
+                        "question": "Translate this excerpt",
+                    }
+                )
+                assert (await context(db, chat, distant)).quote is not None
+                with pytest.raises(ProblemError, match="quote"):
+                    await context(
+                        db,
+                        chat,
+                        distant.model_copy(
+                            update={"quote": sibling, "excerpt": "sibling-forbidden"}
+                        ),
+                    )
                 print(  # noqa: T201 - bounded synthetic latency evidence
                     "C20",
                     total,
                     "messages, load/older+newer/search+anchor ms",
                     round(1000 * (opened - start)),
                     round(1000 * (searched - opened)),
-                    round(1000 * (perf_counter() - searched)),
+                    round(1000 * (started_context - searched)),
                     "page bytes",
                     len(newest.model_dump_json().encode()),
                 )
@@ -330,7 +380,7 @@ def test_history_pressure(migrated_database: Any) -> None:
             conn.execute(
                 """WITH seed AS MATERIALIZED(SELECT i,uuidv7() AS id FROM generate_series(1,%s) AS i)
                 INSERT INTO dante.chat_turn (turn_ref,chat_ref,request_ref,parent_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
-                SELECT id,%s,uuidv7(),lag(id) OVER (ORDER BY i),CASE WHEN i=3 THEN 'needle42' ELSE 'example' END,
+                SELECT id,%s,uuidv7(),lag(id) OVER (ORDER BY i),CASE WHEN i=3 THEN 'needle42' WHEN i=4 THEN 'Mai il venerdì' WHEN i=7 THEN 'Anzi, quattro sessioni.' ELSE 'example' END,
                        repeat('answer ',60),'completed','fixture',0,0,now(),now() FROM seed""",
                 (total // 2, chat),
             )
@@ -338,7 +388,13 @@ def test_history_pressure(migrated_database: Any) -> None:
                 "UPDATE dante.chat_conversation SET head_ref=(SELECT turn_ref FROM dante.chat_turn WHERE chat_ref=%s ORDER BY turn_ref DESC LIMIT 1) WHERE chat_ref=%s",
                 (chat, chat),
             )
-            asyncio.run(probe(key, total))
+            sibling = uuid7()
+            conn.execute(
+                """INSERT INTO dante.chat_turn (turn_ref,chat_ref,request_ref,parent_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
+                VALUES (%s,%s,uuidv7(),NULL,'Mai il venerdì','sibling-forbidden','completed','fixture',0,0,now(),now())""",
+                (sibling, chat),
+            )
+            asyncio.run(probe(key, total, chat, sibling))
 
 
 def test_provider_accounting_and_restart(
