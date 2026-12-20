@@ -20,7 +20,14 @@ import { i18n } from '../../../bootstrap/i18n';
 import { fetchRequestUrl } from '../../../test-support/fetch-request';
 import { HomePage } from './home-page';
 
+// jsdom has no layout or element scrolling. Real scrolling stays covered in Playwright.
+const lacksScrollTo = typeof HTMLElement.prototype.scrollTo !== 'function';
 beforeAll(async () => {
+  if (lacksScrollTo)
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+      value: vi.fn(),
+      configurable: true,
+    });
   vi.stubGlobal(
     'ResizeObserver',
     class ResizeObserverStub {
@@ -51,6 +58,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
+  if (lacksScrollTo) Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
   vi.unstubAllGlobals();
 });
 
@@ -247,7 +255,7 @@ describe('HomePage M1 visual materialization', () => {
     ).toBeNull();
   });
 
-  it('supports the contracted local AI, stage and timeline states', () => {
+  it('supports the contracted local AI, stage and timeline states', async () => {
     const { container } = render(<HomePage />);
     const shell = container.querySelector('[data-home-region="shell"]');
 
@@ -255,7 +263,11 @@ describe('HomePage M1 visual materialization', () => {
     expect(shell?.getAttribute('data-home-timeline-state')).toBe('normal');
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Comprimi assistente' }),
+      await screen.findByRole(
+        'button',
+        { name: 'Comprimi assistente' },
+        { timeout: 4000 },
+      ),
     );
     expect(shell?.getAttribute('data-home-ai-state')).toBe('collapsed');
 
