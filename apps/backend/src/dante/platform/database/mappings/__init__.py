@@ -17,6 +17,7 @@ from . import (
     application_context,
     auth,
     b14_create_closure,
+    chat,
     conditional_temporal,
     confirmation,
     draft_vault,
@@ -52,6 +53,8 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
     tuple[Table, ...],
     (
         identity.PersonRow.__table__,
+        chat.ChatConversationRow.__table__,
+        chat.ChatTurnRow.__table__,
         identity.LivingReferentRow.__table__,
         identity.AssetRow.__table__,
         identity.PlaceRow.__table__,

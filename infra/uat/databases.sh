@@ -1,0 +1,116 @@
+# Sourced by tooling/uat.sh, under its exclusive lock. Local machine only.
+prod_state="$HOME/.local/share/dante/prod-local"
+prod_keys="$HOME/.config/dante/secrets/prod-local"
+prod_volume=dante-prod-local_prod-pg
+prod() {
+    docker compose --env-file /dev/null -p dante-prod-local -f infra/compose/prod-local.yaml "$@"
+}
+db_sql() {
+    local target=$1
+    shift
+    if [[ $target == uat ]]; then
+        compose exec -T uat-db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d dante_uat "$@" </dev/null
+    elif [[ $target == prod ]]; then
+        prod exec -T prod-db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d dante_prod "$@" </dev/null
+    else
+        fail "Unknown database target."
+    fi
+}
+prod_identity() {
+    local id mounted
+    mounted=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{.Name}}{{end}}{{end}}' "$(prod ps -q prod-db)")
+    [[ $mounted == "$prod_volume" ]] || fail "Unexpected PROD local mount."
+    id=$(db_sql prod -c 'SELECT system_identifier FROM pg_control_system()')
+    [[ $id =~ ^[0-9]+$ && $id != "$(<"$state/cluster-id")" ]] || fail "Invalid or shared cluster."
+    if [[ $1 == init ]]; then
+        (set -C; printf '%s\n' "$id" > "$prod_state/cluster-id")
+    fi
+    [[ -f $prod_state/cluster-id && $id == "$(<"$prod_state/cluster-id")" ]] ||
+        fail "PROD local cluster changed. Restore the original volume and keys."
+}
+init_reference() {
+    verify_database
+    [[ ! -e $prod_state && ! -L $prod_state && ! -e $prod_keys && ! -L $prod_keys ]] ||
+        fail "Existing local reference state. Use db-update."
+    local volumes key
+    volumes=$(docker volume ls -q)
+    if grep -Fxq "$prod_volume" <<< "$volumes"; then
+        fail "Existing PROD local volume. Restore its keys."
+    fi
+    mkdir -m 700 "$prod_state" "$prod_keys"
+    for key in admin migrator observer runtime; do
+        python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$prod_keys/$key"
+    done
+    docker volume create "$prod_volume" >/dev/null
+    prod up -d --wait --wait-timeout 120 prod-db
+    prod_identity init
+}
+require_reference() {
+    local key
+    [[ -f $prod_state/cluster-id && ! -L $prod_state/cluster-id ]] ||
+        fail "Missing PROD local identity. Use db-init only for first setup."
+    docker volume inspect "$prod_volume" >/dev/null || fail "Missing PROD local volume."
+    [[ -d $prod_keys && ! -L $prod_keys && $(stat -c %u:%a "$prod_keys") == "$DANTE_UAT_UID:700" ]] ||
+        fail "Restore the local reference keys."
+    for key in admin migrator observer runtime; do
+        [[ -s $prod_keys/$key && ! -L $prod_keys/$key && $(stat -c %u:%a "$prod_keys/$key") == "$DANTE_UAT_UID:600" ]] ||
+            fail "Unsafe or missing PROD local key."
+    done
+}
+schema_digest() {
+    # PG18 adds random psql restriction markers. Preserve DDL, ownership and grants.
+    "$1" exec -T "$2" pg_dump -U postgres -d "$3" --schema-only </dev/null |
+        sed -E '/^\\(un)?restrict /d' | sha256sum | cut -d' ' -f1
+}
+repository_head() {
+    (cd apps/backend && .venv/bin/python -c 'from alembic.script import ScriptDirectory; from alembic.config import Config; print(ScriptDirectory.from_config(Config(toml_file="pyproject.toml")).get_current_head())')
+}
+check_pair() {
+    local head uat_revision prod_revision uat_schema prod_schema extensions
+    verify_database
+    require_reference
+    prod_identity check
+    head=$(repository_head)
+    uat_revision=$(db_sql uat -c 'SELECT version_num FROM dante.alembic_version')
+    prod_revision=$(db_sql prod -c 'SELECT version_num FROM dante.alembic_version')
+    [[ -n $head && $head == "$uat_revision" && $head == "$prod_revision" ]] ||
+        fail "Revision mismatch. Repository=$head DEV/UAT=$uat_revision PROD-local=$prod_revision"
+    uat_schema=$(schema_digest compose uat-db dante_uat)
+    prod_schema=$(schema_digest prod prod-db dante_prod)
+    [[ $uat_schema =~ ^[0-9a-f]{64}$ && $uat_schema == "$prod_schema" ]] ||
+        fail "Schema drift. Inspect both schema-only dumps before proceeding."
+    extensions='SELECT extname, extversion FROM pg_extension ORDER BY extname'
+    local left right
+    left=$(db_sql uat -c "$extensions")
+    right=$(db_sql prod -c "$extensions")
+    [[ -n $left && $left == "$right" ]] || fail "Extension versions differ."
+    [[ $(db_sql prod -c 'SELECT NOT EXISTS (SELECT FROM dante.account)') == t ]] ||
+        fail "Unexpected account in clean local reference."
+    printf 'DEV/UAT and PROD-local verified at %s. Schema SHA256 %s\n' "$head" "$uat_schema"
+}
+prepare_pair() {
+    verify_database
+    require_reference
+    prod up -d --wait --wait-timeout 120 prod-db
+    prod_identity check
+    (cd apps/backend && .venv/bin/python -m pytest -q --no-cov \
+        tests/integration/database/test_migrations.py::test_fresh_database_reaches_the_single_repository_head \
+        tests/integration/database/test_migrations.py::test_chat_upgrade_preserves_existing_account_and_is_replayable)
+    local deployed head
+    deployed=$(db_sql uat -c 'SELECT version_num FROM dante.alembic_version')
+    head=$(repository_head)
+    if [[ $deployed != "$head" ]]; then
+        backup
+    fi
+}
+migrate_pair() {
+    compose run --rm --no-deps -T provision </dev/null
+    prod run --rm --no-deps -T provision </dev/null
+    check_pair
+}
+update_pair() {
+    export UAT_IMAGE_TAG="db-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    docker build -f infra/uat/Dockerfile -t "dante-uat-api:$UAT_IMAGE_TAG" .
+    prepare_pair
+    migrate_pair
+}

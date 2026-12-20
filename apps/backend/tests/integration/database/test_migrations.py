@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261218_202"
+_CURRENT_HEAD = "20261220_203"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -167,6 +167,30 @@ def test_fresh_database_reaches_the_single_repository_head(
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
 
 
+def test_chat_upgrade_preserves_existing_account_and_is_replayable(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, "20261218_202")
+    db = provisioned_database
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    owner = uuid7()
+    with psycopg.connect(**credentials) as connection:
+        connection.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+            (owner,),
+        )
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**credentials) as connection:
+        assert connection.execute(
+            "SELECT account_ref,status_code FROM dante.account"
+        ).fetchall() == [(owner, "active")]
+        assert connection.execute("SELECT count(*) FROM dante.chat_conversation").fetchone() == (0,)
+        assert connection.execute("SELECT count(*) FROM dante.chat_turn").fetchone() == (0,)
+    assert _current_revisions(db) == {_CURRENT_HEAD}
+
+
 def test_historical_reversible_head_round_trips_to_base_and_back(
     provisioned_database: Any,
     alembic_config: Config,
@@ -191,7 +215,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Account preferences require a forward migration"):
+    with pytest.raises(RuntimeError, match="Private chat requires a forward migration"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}

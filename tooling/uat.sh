@@ -54,6 +54,7 @@ verify_database() {
         -c 'SELECT system_identifier FROM pg_control_system()' </dev/null)
     [[ $db_id =~ ^[0-9]+$ ]] || fail "Cannot identify UAT database."
     if [[ ! -e $state/cluster-id ]]; then
+        [[ ! -e $prod_state/cluster-id ]] || fail "Missing DEV/UAT identity for paired databases."
         (set -C; printf '%s\n' "$db_id" > "$state/cluster-id")
     fi
     [[ $(<"$state/cluster-id") == "$db_id" ]] || fail "UAT cluster changed. Check volume and keys before proceeding."
@@ -77,8 +78,18 @@ backup() (
     ln "$tmp" "$tmp.dump"
     printf 'Verified manual archive: %s\n' "$tmp.dump"
 )
+# shellcheck source=infra/uat/databases.sh
+source infra/uat/databases.sh
 [[ $# == 1 ]] || fail "Expected one UAT action."
 case ${1:-} in
+    db-init) require_volume; init_reference; update_pair; exit ;;
+    db-update)
+        require_volume
+        require_reference
+        compose up -d --no-recreate --wait --wait-timeout 120 uat-db
+        update_pair
+        exit ;;
+    db-check) check_pair; exit ;;
     stop)
         compose down
         if systemctl --user is-active --quiet dante-uat-mail.timer; then
@@ -90,7 +101,7 @@ case ${1:-} in
     backup) backup; exit ;;
     start|update) require_volume ;;
     build|init) ;;
-    *) echo "Usage: bash tooling/uat.sh {init|build|start|update|check|backup|status|stop}" >&2; exit 2 ;;
+    *) echo "Usage: bash tooling/uat.sh {init|build|start|update|check|backup|status|stop|db-init|db-update|db-check}" >&2; exit 2 ;;
 esac
 build_release() {
     select_google "${DANTE_UAT_GOOGLE_CLIENT_ID-$UAT_GOOGLE_CLIENT_ID}"
@@ -180,16 +191,23 @@ if [[ $1 == update ]]; then
     build_release
     UAT_IMAGE_TAG="$build" check_ses
     compose run --rm --no-deps -T gateway caddy validate --config /etc/caddy/Caddyfile </dev/null
+    prepare_pair
     compose stop cloudflared gateway api
-    activate_release
     export UAT_REVISION="$revision" UAT_BUILD="$build" UAT_IMAGE_TAG="$build" UAT_WEB_DIR="${out##*/}"
 else
     check_ses
 fi
 compose up -d --wait --wait-timeout 120 uat-db
 verify_database
-if [[ -z $(compose ps -q api) ]]; then
+if [[ $1 == update ]]; then
+    migrate_pair
+    activate_release
+elif [[ $1 == init ]]; then
     compose run --rm --no-deps -T provision
+else
+    require_reference
+    prod up -d --wait --wait-timeout 120 prod-db
+    check_pair
 fi
 compose up -d --wait --wait-timeout 120 api gateway
 check_gateway

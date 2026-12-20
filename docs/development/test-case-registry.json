@@ -2338,7 +2338,7 @@
       "suite": "test-infrastructure",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "disposable postgres harness cleanup",
-      "purpose": "Verify that a disposable PostgreSQL acceptance cluster removes its own anonymous data volume during teardown.",
+      "purpose": "Verify teardown and conservative recovery of abandoned browser and pytest databases by age, stopped state, image, mount, database name and test labels.",
       "invariant": "Cleanup targets only the uniquely named test container and includes Docker volume removal, leaving named LOCAL volumes untouched.",
       "status": "QUALIFIED",
       "audit_note": "Regression for retained anonymous PostgreSQL image volumes from disposable acceptance clusters."
@@ -6042,7 +6042,7 @@
       "path": "apps/backend/tests/test_uat_tunnel_config.py",
       "suite": "backend-unit",
       "contract_id": "P-PLATFORM",
-      "candidate_behavior": "WSL credential storage, private DEV/UAT topology and PostgreSQL volume and manual backup safeguards",
+      "candidate_behavior": "WSL credentials, private DEV/UAT and clean local PROD database separation, schema parity, volume identity and backup safeguards",
       "purpose": "Check token storage, Linux modes, DB isolation, manual archives, topology drift, release-bound Google client and API egress, opt-in SES service identity and payload isolation, and per-key sign-in burst limits.",
       "invariant": "Invalid credentials fail closed. The tunnel cannot directly reach PostgreSQL and the API has no administrative key or published port. Missing volumes stop startup and update. A different cluster or failed dump or validation cannot publish a backup.",
       "status": "QUALIFIED"

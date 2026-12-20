@@ -255,7 +255,88 @@ def test_uat_services_keep_admin_keys_and_database_off_the_tunnel_network() -> N
     )
 
 
-@pytest.mark.parametrize("action", ["start", "update"])
+def test_clean_reference_has_separate_storage_keys_and_no_external_route() -> None:
+    config = yaml.safe_load((ROOT / "infra/compose/prod-local.yaml").read_text())
+    assert config["name"] == "dante-prod-local"
+    assert config["networks"] == {"storage": {"internal": True}}
+    assert config["volumes"] == {"prod-pg": {"external": True, "name": "dante-prod-local_prod-pg"}}
+    assert set(config["services"]) == {"prod-db", "provision"}
+    for service in config["services"].values():
+        assert service["networks"] == ["storage"]
+        assert "ports" not in service
+        assert "network_mode" not in service
+    db = config["services"]["prod-db"]
+    assert db["volumes"] == ["prod-pg:/var/lib/postgresql"]
+    assert db["environment"]["POSTGRES_DB"] == "dante_prod"
+    assert config["services"]["provision"]["command"] == ["migrate-prod-local"]
+    assert set(config["secrets"]) == {"admin", "migrator", "runtime", "observer"}
+    for key, secret in config["secrets"].items():
+        assert secret["file"] == "${HOME}/.config/dante/secrets/prod-local/" + key
+
+
+@pytest.mark.parametrize(
+    ("drift", "expected"),
+    [
+        ("revision", "Revision mismatch"),
+        ("ddl", "Schema drift"),
+        ("extension", "Extension versions differ"),
+        ("account", "Unexpected account"),
+        ("none", "verified at head"),
+    ],
+)
+def test_database_check_detects_drift_without_reading_user_data(drift: str, expected: str) -> None:
+    # Exercise the real comparison with synthetic catalog values, never host Docker.
+    result = subprocess.run(
+        [
+            "/bin/bash",
+            "-ec",
+            """
+            source infra/uat/databases.sh
+            fail() { echo "$1" >&2; exit 1; }
+            verify_database() { :; }
+            require_reference() { :; }
+            prod_identity() { :; }
+            repository_head() { echo head; }
+            schema_digest() {
+                if [[ $1 == prod && $DRIFT == ddl ]]; then echo different; else printf '%064d' 1; fi
+            }
+            db_sql() {
+                case "$1 $3" in
+                    "prod SELECT NOT EXISTS"*) [[ $DRIFT == account ]] && echo f || echo t ;;
+                    "prod SELECT version_num"*) [[ $DRIFT == revision ]] && echo old || echo head ;;
+                    "uat SELECT version_num"*) echo head ;;
+                    "prod SELECT extname"*) [[ $DRIFT == extension ]] && echo old || echo current ;;
+                    "uat SELECT extname"*) echo current ;;
+                    *) exit 2 ;;
+                esac
+            }
+            check_pair
+            """,
+        ],
+        cwd=ROOT,
+        env={"DRIFT": drift, "PATH": "/nonexistent"},
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=5,
+    )
+    assert result.returncode == (0 if drift == "none" else 1)
+    assert expected in result.stdout + result.stderr
+
+
+def test_database_update_cannot_reinitialize_missing_reference(tmp_path: Path) -> None:
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/bash\necho "$*" >> "$HOME/calls"\nexit 0\n')
+    docker.chmod(0o700)
+    result = run_launcher(tmp_path, "db-update")
+    assert result.returncode != 0
+    assert "Missing PROD local identity" in result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == [
+        "volume inspect dante-uat-tunnel_uat-pg"
+    ]
+
+
+@pytest.mark.parametrize("action", ["start", "update", "db-init", "db-update"])
 def test_missing_volume_never_creates_a_replacement(tmp_path: Path, action: str) -> None:
     docker = tmp_path / "docker"
     docker.write_text('#!/bin/bash\necho "$*" >> "$HOME/calls"\nexit 1\n')

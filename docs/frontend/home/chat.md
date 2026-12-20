@@ -1,0 +1,554 @@
+# DANTE · Chat generale nella Home
+
+**Specifica di prodotto e di integrazione · Fase 1.3 · Progetto da validare**
+
+Una persona scrive una domanda dalla Home, confronta due alternative, allarga la conversazione per leggere meglio, torna alla Timeline e riprende la sera. Deve ritrovare il ragionamento, la versione che stava leggendo e il lavoro già concluso. Cambiare disposizione non invia messaggi, non modifica il contesto e non consuma credito.
+
+Questa è la specifica di dettaglio della [fase 1.3 di DANTE Intelligence](../../architecture/dante-ai-implementation-baseline-final.md#fase-13--cosa-deve-funzionare-nella-home). La [fonte AI](../../architecture/dante-ai-implementation-baseline-final.md) conserva regia, decisioni AI-01–25, contratti, attivazioni ed evidenze. Qui si descrivono l'esperienza, la responsabilità di ciascun componente e i riscontri necessari per accettare la chat. Nessuna funzione proposta è dichiarata rilasciata o verificata.
+
+| Percorso di lettura | Sezioni |
+|---|---|
+| Cosa compare e dove | [Perimetro](#1-perimetro) · [Home](#2-home-e-geometria) · [Anatomia](#3-anatomia-delle-due-viste) |
+| Cosa può fare la persona | [Conversazioni](#4-conversazioni-e-ricerca) · [Scrittura](#5-scrittura-e-invio) · [Lettura](#6-lettura-e-risposte) · [Versioni](#7-versioni-e-citazioni) |
+| Cosa succede durante una risposta | [Stati](#8-stati-e-recupero) · [Interfaccia](#9-architettura-web) · [Servizio](#10-contratto-tra-web-e-servizio) |
+| Quali dati persistono e cosa vede il modello | [Dati](#11-dati-e-ciclo-di-vita) · [Contesto](#12-contesto-e-orchestrazione) · [Pubblicazione](#13-pubblicazione-e-trasporto) |
+| Come capire se funziona bene | [Protezione](#14-protezione-e-accesso) · [Prestazioni](#15-prestazioni-e-costi) · [Accettazione](#16-prove-di-accettazione) · [Consegna](#17-sequenza-e-decisioni-aperte) · [Riferimenti](#18-riferimenti-di-progetto) |
+
+## 1. Perimetro
+
+### Stato delle scelte
+
+- **Concordato.** Web adattivo. Una chat in due viste funzionalmente equivalenti, normale ed espansa. La normale riprende l'economia di spazio di un'app mobile. La compressione lascia il comando per riaprire. Più conversazioni generali per account. Nessuna finestra flottante in questa fase. La prima verifica completa passa dalla Home.
+- **Vincoli esistenti.** PostgreSQL è la persistenza canonica. Il backend governa accesso, contesto, scelta della configurazione, spesa e pubblicazione. Prima risposta completa verificata. La fase 1.3 opera nella conversazione autorizzata senza effetti applicativi. Le prove del laboratorio qualificano scenari sintetici.
+- **Progetto proposto.** Salvo quanto già concordato o imposto dai contratti, tutte le sezioni successive descrivono la soluzione raccomandata da sottoporre a verifica. Misure, testi, comandi, persistenze aggiuntive e flussi aperti sono proposte. Il [registro finale](#17-sequenza-e-decisioni-aperte) raccoglie le decisioni da chiudere prima di modificare il prodotto.
+- **Estensioni.** Timeline reale e memoria personale controllata in fase 2. Mondi, chat contestuali e assistente proattivo in fase 3. Integrazioni esterne in fase 4. Voce, allegati, lettura vocale, finestra flottante, condivisione e conversazioni temporanee richiedono un percorso dedicato. Nessun addestramento personale.
+
+### Punto di partenza verificabile
+
+| Area | Oggi nel candidato | Evoluzione prevista |
+|---|---|---|
+| [HomeShell](../../../apps/web/src/features/home/ui/home-shell.tsx) | Distingue pannello aperto e compresso, con stato separato per l'espansione Timeline | Conservare il proprietario della geometria e distinguere l'ampiezza della chat dalla sua visibilità |
+| [AISurface](../../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx) | Esempi statici, compositore di sola lettura, controlli dimostrativi. La chiusura rimuove il contenuto dal rendering | Collegare una sola conversazione reale senza legare il lavoro all'esistenza del pannello |
+| [Layout](../../../apps/web/src/features/home/ui/home.css) e [stili](../../../apps/web/src/features/home/ui/home-m1.css) | Su desktop la fascia da 650 px lascia circa 514 px al pannello. Testo da 12 px e messaggi con overflow nascosto | Rendere indipendenti lettura e scrittura, adeguare la tipografia e misurare lo spazio effettivo |
+| [Dialogue](../../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) e [Strategy](../../../apps/backend/src/dante/modules/intelligence/application/strategy.py) | Sessione sintetica limitata, proiezione della storia e segnali bilingui di selezione | Portare il percorso verificato su identità, storico durevole, contesto e configurazioni ammesse |
+| [World Focus D2](world-focus-d2-adaptive-conversation-surface-review.md) | Precedente di composizione contestuale | Riutilizzare principi compatibili. Tenere separati dati, capacità e verifica della chat generale |
+
+### Scenario guida
+
+1. In Home, aprire una chat nuova e scrivere «Confronta due modi per studiare inglese in mezz'ora al giorno».
+2. Durante l'attesa, preparare «Approfondisci la seconda» ed espandere. La domanda compare una sola volta. Il testo in preparazione rimane nel campo.
+3. Scorrere fino alla prima alternativa. Ridurre la chat. Ritrovare la stessa alternativa con le righe ridisposte.
+4. Inviare la seconda domanda. Comprimere e lavorare sulla Timeline. Riaprire e leggere l'esito senza un secondo addebito.
+5. Ricaricare la pagina. Riaprire la conversazione e continuare dal percorso salvato. Una chat nuova priva di antecedenti chiede a cosa si riferisca «la seconda».
+6. Chiedere «Mettilo domani in agenda». Finché la capacità è assente, DANTE può preparare una proposta testuale e chiarisce che l'agenda resta invariata.
+
+## 2. Home e geometria
+
+### Chi controlla lo spazio
+
+Il [contratto strutturale H0](home-structural-contract.md) protegge le responsabilità della Home. Il valore attuale `expanded` della superficie AI indica il pannello aperto storico. Nella nuova terminologia corrisponde alla **normale**. L'**espansa** qui proposta occupa una quota diversa della Home. Prima di introdurla occorre concordare l'evoluzione di H0 e aggiornare le relative prove. Questa specifica lascia intatto il contratto congelato.
+
+| Stato della Home | Parte superiore sotto la fascia del giorno | Parte inferiore |
+|---|---|---|
+| Normale | Chat a sinistra. A destra «Ora e prossimo», «In evidenza», «Per te» e Mondi nella loro composizione | Timeline e pannello laterale secondo H0 |
+| Espansa | Chat nell'intera area superiore. Le schede e i Mondi cedono temporaneamente lo spazio. Navigazione e fascia giornaliera restano raggiungibili | Timeline più in basso nel flusso della pagina, stessa data, selezione, vista e larghezza previste dal suo stato |
+| Compressa | Solo maniglia con identità DANTE e comando di riapertura. La Home recupera lo spazio | Nessuna modifica ai dati o alla vista Timeline |
+
+La normale serve sia per scambi brevi sia per discussioni complete. L'espansa migliora la lettura, la navigazione e il confronto. Espandere non seleziona un modello superiore e non abilita nuove autorizzazioni. La compressione non crea un terzo tipo di conversazione.
+
+### Comportamento adattivo
+
+| Larghezza della Home in px CSS | Normale | Espansa |
+|---|---|---|
+| H0-WIDE, da 1121 | Colonna a sinistra, contenuto della Home a destra | Cronologia affiancata se rimane una colonna di lettura comoda |
+| H0-COMPRESSED, 901–1120 | Conservare le regioni affiancate finché rispettano le dimensioni minime approvate. Ridurre prima i comandi secondari | Cronologia affiancata solo se entra. Altrimenti usare l'elenco interno |
+| H0-COMPACT, fino a 900 | Chat sopra le altre regioni come previsto da H0 | Dare precedenza alla conversazione in altezza. Elenco e dettaglio si alternano quando lo spazio è ridotto |
+
+Le soglie H0 riguardano la pagina. La composizione interna dipende dalla larghezza effettiva del pannello. Usare misure del contenitore e prevedere il caso in cui zoom, traduzioni o caratteri maggiorati rendano insufficiente lo spazio. Il ridimensionamento non cambia la preferenza di vista. Se le due disposizioni coincidono completamente, evitare un comando che non produce alcun effetto.
+
+### Proporzioni da provare
+
+| Elemento | Ipotesi iniziale in px CSS | Criterio di adattamento |
+|---|---:|---|
+| Pannello normale desktop | 360–480 esterni | Conservare contenuto adiacente utile. Sullo stretto prevale lo spazio reale |
+| Cronologia affiancata | 240–300 | Riservare anche margini e almeno 520 px di lettura prima di affiancarla |
+| Testo espanso | massimo 720–820 | Centrare nella zona disponibile dopo la cronologia. Ridurre ulteriormente se le righe sono troppo lunghe |
+| Intestazione | 48–56 | Titolo riducibile, azioni secondarie nel menu, nessuna sovrapposizione |
+| Testo e campo | 15–16, interlinea 1,5–1,65 | Unità relative, rispetto dello zoom e della dimensione scelta nel browser |
+| Compositore chiuso su una riga | 52–60 | Cresce prima di scorrere internamente. Lascia leggibile almeno parte dello scambio |
+| Margini interni | 12–20 in normale, 20–32 in espansa | Conservare spazio per focus, scrollbar e controlli touch |
+
+Altezza di riferimento del solo pannello, inclusi intestazione e compositore. I valori sono campioni per una curva continua, senza salti fra dispositivi.
+
+| Altezza utile del browser | Normale | Espansa | Cosa verificare |
+|---:|---:|---:|---|
+| 768 | 480 | 540 | Spazio residuo per scrivere e raggiungere la Timeline con lo scroll pagina |
+| 900 | 540 | 640 | Leggibilità delle schede, accesso alla testata Timeline |
+| 1080 | 630 | 780 | Confronto di più paragrafi senza righe eccessivamente lunghe |
+| 1440 | 780 | 1050 | Uso dello spazio verticale senza allungare il testo sull'intero monitor |
+
+Calcolare la disponibilità usando altezza visibile, barra, fascia del giorno, spaziature e ingombro reale del campo. Se la normale sacrifica le altre regioni, rivedere la quota con la Home. Nell'espansa è accettabile che la Timeline inizi oltre la prima schermata. Non bloccare lo scorrimento della pagina. Su telefono con tastiera aperta dare priorità al campo e alle ultime righe, considerando area sicura e viewport visivo.
+
+## 3. Anatomia delle due viste
+
+Schemi funzionali, con etichette indicative. Ogni riga rappresenta una responsabilità, senza fissare il disegno delle icone.
+
+```text
+NORMALE                                ESPANSA
+┌─────────────────────────────┐        ┌─────────────────┬──────────────────────────────────┐
+│ Elenco   Titolo    +  ⛶  ‹  │        │ Nuova chat      │ Titolo          Opzioni   ⤢  ‹  │
+├─────────────────────────────┤        │ Cerca           ├──────────────────────────────────┤
+│                  Domanda    │        │                 │                       Domanda    │
+│ DANTE                       │        │ Fissate         │       DANTE                      │
+│ Risposta a tutta colonna    │        │ Conversazione A │       Risposta centrata          │
+│                             │        │                 │                                  │
+│         Ultimi messaggi     │        │ Recenti         │            Ultimi messaggi       │
+├─────────────────────────────┤        │ Conversazione B ├──────────────────────────────────┤
+│ Scrivi a DANTE…      Invia  │        │ Archivio        │       Scrivi a DANTE…     Invia  │
+└─────────────────────────────┘        └─────────────────┴──────────────────────────────────┘
+```
+
+| Comando o regione | Effetto e ritorno |
+|---|---|
+| Elenco | Apre la cronologia dentro il pannello stretto. Indietro o Escape torna alla conversazione e al controllo di origine. Nella vista larga l'elenco può restare visibile |
+| Identità e titolo | Indicano con chi e su quale argomento si sta parlando. Titolo completo accessibile anche se troncato. Il menu raccoglie le operazioni della chat |
+| Nuova chat | Apre una bozza vuota, conserva quella precedente e porta il focus al campo su esplicita richiesta. Evitare righe vuote in cronologia |
+| Espandi / Riduci | Cambia la disposizione tra normale ed espansa. Mantiene percorso, selezione del testo quando possibile, cursore, bozza e posizione di lettura |
+| Comprimi / Riapri | Rende raggiungibile la sola maniglia. Proposta di ritorno all'ultima vista scelta nella sessione. Riportare il focus sul controllo equivalente |
+| Messaggi | Unica regione principale di scorrimento della conversazione. Intestazione e campo restano disponibili senza coprire il testo |
+| Ultimi messaggi | Compare quando la persona è lontana dal fondo. Riporta all'ultimo contenuto disponibile e ripristina il seguito automatico |
+| Opzioni | Stesse operazioni in entrambe le viste. Sullo stretto spostare qui i comandi meno usati prima di ridurre i bersagli di interazione |
+
+In assenza di storia, identità discreta, breve invito a scrivere e campo subito utilizzabile. Eventuali spunti iniziali inseriscono una bozza modificabile. Nessun esempio precompilato nella cronologia, suggerimento basato su dati inaccessibili o invio automatico. Il vecchio «Continua su» resta fuori finché non esiste una destinazione concordata.
+
+Le aree temporaneamente nascoste escono dal percorso del focus e dall'albero accessibile. Conservare il loro stato logico e sospendere animazioni o misure inutili. Al ritorno ripristinare geometria, selezione dei Mondi e riferimenti della Timeline. La sola espansione della Timeline conserva l'indipendenza prevista da H0.
+
+## 4. Conversazioni e ricerca
+
+### Ingresso e navigazione
+
+Proposta per il primo ingresso autenticato senza storia: aprire una bozza nuova. Nella stessa sessione riprendere la selezione corrente. Dopo una nuova autenticazione proporre una schermata neutra con accesso alla cronologia, evitando di esporre subito l'ultimo testo su un dispositivo condiviso. Dopo un semplice aggiornamento con sessione ancora valida, ripristinare l'eventuale riferimento alla chat solo dopo verifica degli accessi. Se il riferimento è scaduto, mostrare l'elenco disponibile.
+
+| Operazione | Comportamento proposto | Caso limite |
+|---|---|---|
+| Creare | Formare la conversazione al primo invio ammesso. Sostituire il riferimento temporaneo con quello stabile conservando la bozza successiva | Due clic o una risposta persa producono una sola conversazione |
+| Selezionare | Caricare il percorso scelto e la sua bozza. Aggiornare la selezione anche nella cronologia | Un risultato tardivo della chat A non appare nella B |
+| Rinominare | Prima etichetta derivata localmente dal testo già autorizzato o titolo neutro. Salvataggio lato server con revisione | Una modifica manuale prevale su un eventuale titolo automatico tardivo. Evitare chiamate AI dedicate per impostazione iniziale |
+| Fissare / liberare | Spostare fra fissate e recenti senza duplicare. Ordinare le recenti per ultima attività conversazionale, con criterio stabile a parità di data | Aprire, leggere o rinominare non riordina arbitrariamente la lista |
+| Leggere | Indicare una nuova risposta pubblicata altrove. Segnarla letta quando è effettivamente visibile nella chat attiva | Una scheda in background, una maniglia chiusa o un'altra versione non segnano la risposta letta |
+| Archiviare / ripristinare | Rimuovere dalla lista ordinaria, rendere reperibile in archivio e nella ricerca con indicazione esplicita | Conservare la storia. Una risposta che arriva durante l'archiviazione resta associata all'archivio |
+| Eliminare | Chiedere conferma identificando la chat e l'ambito, comprese le varianti. Dopo conferma del server rimuoverla da tutte le superfici | Se l'esito è incerto, verificare lo stato prima di annunciare la rimozione. Il lavoro tardivo non può ricrearla |
+| Collegamento interno | Destinazione opaca verso una conversazione, versione e messaggio autorizzati. Verificare nuovamente l'accesso a ogni apertura | Nessun collegamento pubblico. Una destinazione rimossa o inaccessibile restituisce uno stato neutro |
+| Cartelle semplici | Opzione successiva di organizzazione personale. Una cartella per chat, spostamento reversibile | Cambiare cartella lascia invariati contesto, accesso e memoria. Eliminare una cartella non elimina le chat |
+
+### Ricerca su due livelli
+
+1. **Nell'elenco.** Cercare fra titoli e messaggi pubblicati dell'account. Distinguere il titolo dalla porzione corrispondente. Esporre stato archivio e versione quando rilevanti. Limitare e paginare i risultati lato server.
+2. **Nella conversazione.** Cercare anche oltre i messaggi caricati, sul percorso corrente per impostazione iniziale. Precedente e successivo caricano la finestra intorno al risultato ed evidenziano il passaggio. Uscendo, offrire il ritorno alla posizione di partenza.
+3. **Regole comuni.** Applicare autorizzazione prima di risultato, estratto e conteggio. Usare prima ricerca esatta e lessicale. Annullare la visualizzazione di risposte relative a una query superata. Separare nessuna corrispondenza, caricamento ed errore. Trattare query ed estratti come dati privati.
+
+La ricerca manuale non trasferisce conversazioni al modello. Se il risultato appartiene a un ramo diverso, mostrarlo esplicitamente prima di cambiare percorso. Una finestra virtualizzata non può affidare la ricerca completa al solo comando Trova del browser.
+
+## 5. Scrittura e invio
+
+### Comportamento del campo
+
+| Gesto o stato | Risultato atteso |
+|---|---|
+| Digitazione e incolla | Testo semplice con spazi e righe preservati. La crescita del campo riduce l'area di lettura conservandone l'ancora. Oltre circa un terzo del pannello il campo scorre |
+| Invio da tastiera fisica | Proposta: Invio spedisce, Maiusc+Invio aggiunge una riga. Durante composizione IME, scelta di un suggerimento o pressione ripetuta, evitare invii accidentali |
+| Tastiera touch | A capo nel testo e pulsante esplicito di invio. La tastiera non deve coprire il cursore. Non aprirla automaticamente al semplice ritorno in Home |
+| Testo vuoto | Ignorare l'invio di soli spazi e mantenere il campo disponibile. Nessun turno creato |
+| Messaggio oltre limite | Indicare il limite effettivo comunicato dal servizio, conservare il testo e permettere di ridurlo. Mai troncare silenziosamente |
+| Incolla di contenuto misto | Accettare la parte testuale e chiarire se file o immagini sono esclusi. Non caricare automaticamente elementi remoti |
+| Invio accettato localmente | Congelare una copia del testo e dei riferimenti con la chiave del turno. Mostrare lo stato pendente e lasciare libero il campo per la bozza successiva |
+| Risposta in corso | Consentire di preparare altro testo. Proposta iniziale di un solo turno attivo per conversazione, senza coda invisibile. Il comando principale permette di interrompere il lavoro corrente |
+| Errore o rifiuto | Offrire il recupero del testo dell'invio fallito. Se esiste già una nuova bozza, evitare di sovrascriverla |
+| Offline | Conservare la bozza in sessione, segnalare la mancanza di rete, consentire invio esplicito al ritorno. Nessuna spedizione automatica di bozze |
+| Cambio di chat | Separare bozze per account, conversazione e versione. Ripristinare anche selezione e citazione se ancora valide |
+
+Una bozza non inviata resta inizialmente nella memoria della sessione web. Deve sopravvivere a cambio vista, compressione e navigazione interna prevista. Il ricaricamento completo può perderla. La persistenza oltre la sessione richiede una decisione sulla durata, sul dispositivo condiviso e sulla rimozione. Nessuna bozza entra nei prompt, nella ricerca o nella telemetria.
+
+### Controlli estensibili
+
+Il compositore può accogliere, quando disponibili, citazioni con rimozione esplicita, riferimenti autorizzati, file e voce. Ogni elemento deve avere un'origine, una rappresentazione leggibile e una modalità per rimuoverlo prima dell'invio. Un errore su un elemento richiesto impedisce di inviare una domanda privata del suo riferimento essenziale. Non mostrare comandi dimostrativi inattivi come se fossero operativi.
+
+## 6. Lettura e risposte
+
+### Gerarchia visiva
+
+- Domanda allineata a destra con fondo leggermente distinto. Per testo lungo consentire una larghezza maggiore. Evitare righe di pochi caratteri su schermi stretti.
+- Risposta allineata a sinistra con simbolo discreto, corpo leggibile e spazio fra i paragrafi. Nella vista stretta evitare una colonna permanente per l'avatar quando sottrae troppa larghezza.
+- Usare colori, raggi, tipografia e stati di focus del sistema DANTE. Arancione per azione e selezione, con forma o testo aggiuntivi per gli stati. Mantenere il contrasto anche sullo sfondo illustrato.
+- Data locale ai cambi di giornata, orario consultabile senza affollare la lettura. Etichette, plurali e annunci disponibili in italiano e inglese. Il fuso di presentazione non modifica gli istanti salvati.
+- Risultato lungo leggibile nella stessa vista. Tabelle e codice possono scorrere nella loro area. Evitare lo scorrimento orizzontale dell'intera Home. Non costringere la persona a espandere per leggere la risposta completa.
+
+### Parti della risposta
+
+| Parte | Resa e operazione | Quando mancano dati o spazio |
+|---|---|---|
+| Testo e Markdown ammesso | Paragrafi, enfasi, titoli gerarchici, elenchi, citazioni, link validati | Testo sicuro e selezionabile. Evitare HTML grezzo e risorse remote automatiche |
+| Tabella | Intestazioni accessibili, celle leggibili, traslazione orizzontale confinata | Vista alternativa per righe se conserva relazioni e significato |
+| Codice | Linguaggio se riconosciuto, copia esatta del blocco, evidenziazione differita | Testo preformattato. Nessuna esecuzione |
+| Fonte o riferimento | Etichetta, origine e destinazione verificabili. Riapertura solo con accesso corrente | Segnalare riferimento non disponibile senza esporre il dato rimosso |
+| Stato del lavoro | Etichetta breve associata a un fatto osservato dal server, separata dal testo della risposta | Attesa neutra se lo stato dettagliato non è noto. Nessuna percentuale inventata |
+| Chiarimento | Domanda mirata. Opzioni strutturate solo quando il contratto ne definisce il significato | Mantenere sempre la possibilità di rispondere in testo libero |
+| Anteprima, confronto, grafico o elemento DANTE | Estensione futura tipizzata, con origine, versione e equivalente leggibile | Ripiego testuale autorizzato o parte omessa. Nessun comando dedotto dal testo |
+| Azione e ricevuta | Fase successiva. Distinguere proposta, conferma richiesta, esecuzione ed esito del dominio | Non mostrare un successo senza riscontro dell'operazione |
+
+Lo spazio aggiuntivo della vista espansa può ospitare in futuro un confronto accanto al testo. Evitare una colonna vuota permanente. Nella normale lo stesso contenuto deve restare accessibile internamente, con ritorno al passaggio di origine.
+
+### Azioni disponibili sul contenuto
+
+| Operazione | Oggetto e conseguenze |
+|---|---|
+| Copia | Selezione, messaggio intero o singolo blocco. Escludere controlli, marcatori tecnici e contenuti nascosti. Comunicare l'esito effettivo degli appunti |
+| Cita / approfondisci | Portare la selezione nel compositore come riferimento rimovibile, lasciando spazio alla domanda |
+| Modifica | Disponibile sulla propria domanda inviata. Annulla torna alla versione originale. Reinvia crea un percorso distinto |
+| Rigenera | Nuova richiesta intenzionale sulla domanda selezionata. Conserva la versione precedente. Indicare il possibile nuovo consumo prima dell'operazione |
+| Versione precedente / successiva | Mostrare indice e totale tra alternative dello stesso punto. Navigare senza interpellare il modello |
+| Feedback | Proposta opzionale legata alla singola risposta. Consentire correzione o ritiro. Definire finalità e conservazione prima di raccoglierlo |
+| Fonte / dettagli | Aprire soltanto informazioni ammesse sul risultato. Escludere istruzioni interne, ragionamento privato e diagnostica riservata |
+
+Le azioni devono essere raggiungibili da tastiera e touch anche quando sul desktop appaiono al passaggio del mouse. Durante il caricamento evitare spostamenti di testo causati dalla comparsa dei comandi.
+
+### Regole di scorrimento
+
+1. Alla prima apertura andare al punto salvato se disponibile e autorizzato, altrimenti alla parte recente. Un risultato di ricerca ha precedenza sul ripristino automatico.
+2. All'invio portare la domanda in una posizione leggibile. Per una risposta lunga mantenere visibile il suo inizio. Evitare che la ricezione istantanea di molti paragrafi trascini direttamente alla conclusione.
+3. Se la persona segue il fondo, accompagnare gli aggiornamenti. Se risale, seleziona testo o naviga con tastiera, sospendere lo scorrimento automatico. Mostrare il ritorno al più recente senza rubare focus.
+4. Prima di caricare messaggi precedenti, cambiare larghezza o ridimensionare il campo, conservare ID stabile del messaggio, blocco visibile e scostamento relativo. Dopo la nuova misura riposizionare lo stesso passaggio. Se manca, scegliere il vicino ancora autorizzato.
+5. Con un messaggio più alto dello schermo, ancorare un paragrafo o una posizione testuale. Ricalcolare al cambio di carattere, zoom o assetto. Evitare che due meccanismi di ancoraggio correggano insieme lo stesso movimento.
+
+## 7. Versioni e citazioni
+
+La storia appare lineare lungo un percorso selezionato. Rappresentare internamente le alternative con predecessori stabili per evitare la copia dell'intera cronologia.
+
+```text
+D1 → R1 ┬→ D2  ┬→ R2a → D3 → R3
+        │      └→ R2b                 rigenerazione di R2a
+        └→ D2′ → R2′                 modifica di D2
+```
+
+- **Modifica.** D2′ riparte da R1. Il vecchio seguito resta raggiungibile tramite D2. Non reinterpretare D3 come seguito della nuova risposta.
+- **Rigenerazione.** R2b conserva D2 come domanda. Ogni generazione ha una propria identità, ammissione e ricevuta. La vecchia risposta resta leggibile anche se la nuova fallisce.
+- **Ripresa.** Scegliere R2a ripristina il relativo seguito. Scrivere da R2b crea un seguito lì. Una selezione locale in una scheda non cambia di nascosto il destinatario di un invio da un'altra.
+- **Citazione.** Collegare messaggio, versione e intervallo selezionato. Il server ricostruisce il passaggio autorizzato e verifica che sia sul percorso ammesso. Se la citazione è scaduta, chiedere di aggiornarla. Niente copie residue che aggirino una rimozione.
+- **Contesto.** Ricostruire gli antenati ammessi in ordine. Assegnare le posizioni logiche nel percorso senza usare il solo orario o la posizione come identità globale. Una sintesi di R2a non è valida per R2b.
+- **Effetti futuri.** Cambiare versione, eliminare il testo o rigenerare una spiegazione non esegue né annulla un'azione del dominio. Un'eventuale modifica richiederà stato attuale, nuova autorizzazione e comando esplicito.
+
+La ramificazione è una proposta importante da decidere **prima dello schema**. Il primo percorso di prova può essere lineare. La struttura dati, la ricerca e la gestione delle revisioni devono comunque esplicitare quali alternative saranno supportate.
+
+## 8. Stati e recupero
+
+La visibilità del pannello, la chat selezionata, lo stato della rete e l'esito del lavoro sono indipendenti. La tabella usa stati descrittivi della UI. I valori definitivi del contratto pubblico vanno ricavati dai tipi ammessi dal servizio.
+
+| Situazione osservabile | Cosa vede e può fare la persona | Regola del sistema |
+|---|---|---|
+| Apertura | Struttura stabile e indicazione di caricamento | Non mostrare il testo della chat precedente come segnaposto |
+| Nessuna conversazione | Campo attivo e invito iniziale | Distinguere assenza di dati da impossibilità di leggerli |
+| Invio locale | Domanda visibile, indicazione di invio | Conservare il riferimento client fino alla riconciliazione |
+| Accettato / in lavorazione | Attesa, possibilità di scrivere e chiedere Stop | Un turno già ammesso si recupera con lo stesso identificativo |
+| Risposta disponibile | Testo verificato e comandi ammessi | Pubblicare una sola volta nella chat e versione giuste |
+| Chiarimento o limite | Domanda mirata o spiegazione del limite | Esito conversazionale distinto da errore tecnico |
+| Stop richiesto | Interruzione in corso | Attendere l'esito server. Se la pubblicazione ha già vinto la corsa, conservarla |
+| Interrotto | Stato terminale e domanda recuperabile | Nella prima versione nessun frammento di risposta non pubblicato entra nella storia utile |
+| Perdita di rete / timeout | Esito da verificare e accesso alla bozza | Recuperare lo stato prima di offrire un nuovo tentativo a pagamento |
+| Conflitto | Segnalare che la conversazione è cambiata e offrire rilettura | Conservare il testo. Nessun reinvio sul nuovo ramo senza una scelta esplicita |
+| Limite di costo / capacità satura / configurazione assente | Motivo comprensibile e possibilità pertinente di riprovare, se ammessa | Esiti separati. Mai aggirare un vincolo cambiando fornitore |
+| Accesso revocato | Rimuovere i dati interessati, richiedere autenticazione quando necessario | Interrompere pubblicazione, richieste e cache dello stesso ambito |
+| Errore di salvataggio | Stato incerto o indisponibile, mai un falso successo | Verificare ricevute e stato persistito. Evitare una seconda generazione automatica |
+
+**Distinguere tre operazioni.** Riconnettere recupera il lavoro esistente. Interrompere richiede l'arresto e registra eventuali consumi già maturati. Generare di nuovo crea deliberatamente un altro lavoro. Un'interruzione di rete non equivale a nessuna delle ultime due operazioni.
+
+## 9. Architettura web
+
+### Una sola istanza logica
+
+```text
+HomeShell ── visibilità e spazio ──► superficie della chat
+                                          │
+       elenco ───── conversazione ───── compositore
+          │              │                   │
+          └──── controllore della conversazione ────┐
+                         │                          │
+               stato remoto paginato          stato locale
+                         │                 bozze, focus, ancore
+                 client API generato
+                         │
+               servizio DANTE autenticato
+```
+
+| Responsabile | Stato o lavoro di sua competenza | Regola di isolamento |
+|---|---|---|
+| HomeShell | Visibilità, ampiezza richiesta, layout responsivo e ritorno alle altre regioni | Nessuna chiamata al modello al cambio di layout |
+| Controllore della sessione chat | Riferimenti a conversazione, versione, invio in corso e recupero | Vive oltre il pannello visibile, viene invalidato al cambio di identità |
+| TanStack Query | Elenco, finestre dei messaggi, risultati di ricerca, stato durevole del lavoro | Chiavi per sessione autorizzata, chat, percorso e revisione dove pertinente. Niente testo sensibile nelle chiavi osservabili |
+| Stato interattivo locale | Testo in preparazione, selezione, menu, ancore, composizione IME | Aggiornamenti circoscritti al componente interessato. I caratteri digitati non attraversano tutta la Home |
+| Rendering dei messaggi | Parti tipizzate, misura, selezione, azioni, accessibilità | Blocchi completati stabili. Solo il contenuto variato viene ridisegnato |
+| Adattatore di trasporto | Comandi, letture, cancellazione e successivi eventi pubblici | Conosce DANTE. Nessuna chiave o dipendenza dal provider nel browser |
+
+Preferire componenti React DANTE e lo stack già presente. Valutare [assistant-ui con stato esterno](https://www.assistant-ui.com/docs/runtimes/custom/external-store) per singole primitive solo se mantiene controllo su pubblicazione, focus, versioni e scorrimento. Confrontare anche il costo in dipendenze, dimensione del pacchetto e regressioni. Nessuna libreria aggiunta da questa specifica.
+
+### Conservazione della continuità
+
+- Mantenere una sola istanza interattiva del campo e una sola sottoscrizione logica al lavoro. Evitare due copie della chat nascoste alternativamente via CSS.
+- Distinguere identità della sessione, identità della conversazione e chiave DOM del messaggio. Alla conferma dell'invio sostituire i dati provvisori senza smontare una riga visibile o duplicarla.
+- Prima della transizione salvare focus, selezione e ancora. Ricalcolare le misure dopo la disposizione. Non spostare il focus se nel frattempo la persona ha iniziato a usare un'altra regione.
+- Chiudere il pannello può smontare gli elementi pesanti. Mantenere il controllore e solo lo stato necessario al ritorno. La continuità dopo un ricaricamento dipende dal servizio.
+- Tra schede, eventuali notifiche di invalidazione contengono riferimenti minimi e revisioni. Ogni scheda rilegge i dati autorizzati. Non trasmettere messaggi, bozze o credenziali su canali condivisi.
+
+### Storico grande
+
+Lettura iniziale per finestra recente o intorno a un messaggio selezionato. Paginazione bidirezionale con cursori opachi stabili e risposte ordinate. Deduplicare per ID, proteggere dai cambi di revisione e limitare le pagine conservate in memoria. Misurare il comportamento con una pagina di 30–50 messaggi come ipotesi iniziale, introducendo anche un limite per byte e parti.
+
+Per thread lunghi valutare [TanStack Virtual](https://tanstack.com/virtual/latest/docs/chat) con righe ad altezza variabile, chiavi stabili, misura differita e margine di elementi fuori schermo. Mantenere disponibile il contenuto con focus o selezione. Se la virtualizzazione impedisce copia, ricerca o uso del lettore di schermo, preferire una finestra paginata accessibile. Le chat corte possono usare rendering diretto.
+
+## 10. Contratto tra web e servizio
+
+Questa sezione specifica operazioni logiche e dati minimi. Nomi HTTP, DTO, codici d'errore e percorsi finali seguiranno il [confine pubblico Intelligence](../../architecture/dante-ai-implementation-baseline-final.md#16-intelligence-and-http-public-boundary) e la generazione del client. Un riferimento inviato dal browser identifica un candidato che il servizio deve risolvere e autorizzare.
+
+| Operazione logica | Richiesta del client | Risposta minima utile |
+|---|---|---|
+| Elencare / cercare | Filtro, testo se necessario, cursore e limite | Righe autorizzate con ID opaco, titolo, data, stato, indicazione di lettura, revisione e continuazione |
+| Aprire / continuare | Chat, eventuale destinazione o versione e cursore | Percorso visibile, finestra di messaggi pubblicati, posizioni, revisioni, capacità correnti e lavoro pendente recuperabile |
+| Primo invio | Chiave stabile per quella bozza, testo e riferimenti ammessi | Associazione univoca con chat e turno, stato o risultato verificato. Il primo invio deve essere recuperabile anche se si perde la prima risposta |
+| Inviare | Chat, predecessore, revisione attesa, chiave del turno, testo e citazioni | Identità stabile del turno e della domanda, revisione e riscontro pubblicabile quando disponibile |
+| Modificare / rigenerare | Riferimento alla domanda o risposta d'origine, predecessore, revisione, nuova chiave, eventuale nuovo testo | Nuova alternativa collegata all'origine. Conservazione del percorso precedente |
+| Recuperare stato | Riferimento al lavoro oppure chiave dell'invio già ammesso nel suo ambito | Stato osservabile, revisione e, se disponibile, risultato già autorizzato. Nessuna inferenza |
+| Interrompere | Lavoro atteso e identità dell'operazione | Stato noto o terminale dopo arbitraggio con eventuale completamento concorrente |
+| Aggiornare metadati | Identità, revisione dei metadati, cambiamento richiesto | Stato autorevole o conflitto. Una rinomina non invalida da sola la generazione |
+| Segnare lettura | Percorso e ultimo messaggio pubblicato effettivamente visto | Avanzamento monotono per il percorso, senza retrocedere per eventi tardivi |
+| Rimuovere | Chat e revisione corrente, operazione confermata | Esito dell'inaccessibilità e riferimento all'eventuale completamento differito, senza ritrasmettere il testo |
+
+### Sequenza di un turno completo
+
+1. **Browser.** Preparare un invio immutabile e mostrarne lo stato pendente. Identità e ruoli non si ricavano dal testo. Il browser non manda la cronologia come prova dell'autorità.
+2. **Ingresso.** Validare forma e dimensioni, autenticare, stabilire scopo e superficie, risolvere proprietario, accessi e versione del percorso. Applicare deduplicazione prima di ogni costo.
+3. **Ammissione durevole.** In una transazione breve registrare domanda, posizione, riferimento al lavoro e vincoli di concorrenza. Allineare le riserve di spesa con il percorso Intelligence prima di invocare un modello.
+4. **Regia.** Ricostruire la storia ammessa, determinare il compito, scegliere una configurazione qualificata e verificare nuovamente autorizzazioni e disponibilità prima dell'invio. Nessuna transazione PostgreSQL aperta durante l'inferenza.
+5. **Verifica.** Validare forma e contenuto richiesto, limiti, destinatario, dipendenze, revoche e attualità del lavoro. Separare il risultato del provider dall'esito pubblicabile.
+6. **Consolidamento.** Salvare la rappresentazione verificata, il suo legame con la domanda e gli esiti tecnici necessari. Rendere distinguibili completamento, pubblicazione consentita, consegna e lettura.
+7. **Ritorno.** Riconciliare la riga locale per identità stabile. Se l'utente è altrove, aggiornare solo lo stato pertinente. In caso di nuovo accesso verificare di nuovo il diritto alla lettura.
+
+### Concorrenza e ripetizioni
+
+Seguire [identità e concorrenza](../../architecture/dante-ai-implementation-baseline-final.md#identità-e-concorrenza) e [ricevute e recupero](../../architecture/dante-ai-implementation-baseline-final.md#ricevute-e-recupero).
+
+- Stessa chiave, stesso contenuto e stessa revisione attesa nel medesimo ambito recuperano il turno originale anche quando la revisione corrente è già avanzata. Verificare sempre l'accesso attuale prima di restituire dati.
+- Stessa chiave con testo, riferimenti o versione incompatibili produce conflitto. Per una chat ancora priva di ID, risolvere atomicamente l'associazione fra account, creazione e primo invio prima di entrare nella normale deduplicazione.
+- Due invii distinti sullo stesso predecessore richiedono arbitraggio prima della spesa. Proposta iniziale di rifiuto esplicito del secondo invio concorrente, senza perdere la bozza. Due conversazioni diverse possono proseguire entro le quote condivise.
+- Dopo una caduta tra accettazione del provider e registrazione dell'esito, verificare quanto è dimostrabile. Se l'accettazione rimane incerta, non ripetere automaticamente il lavoro e non azzerare artificialmente la spesa.
+- Stop e risultato finale competono sulla stessa revisione del lavoro. Una transizione terminale già consolidata prevale. Cancellazione della chat e revoca impediscono successive esposizioni anche se il calcolo esterno termina.
+
+## 11. Dati e ciclo di vita
+
+### Mappa logica, prima dello schema fisico
+
+| Oggetto | Informazione necessaria | Vincolo |
+|---|---|---|
+| Conversazione | Proprietario, canale generale, titolo, creazione, ultima attività, stato, revisione | Ogni lettura e mutazione vincolata all'ambito autorizzato |
+| Messaggio e parti | Identità stabile, conversazione, predecessore, autore assegnato dal servizio, contenuto, versione del formato, istante, stato di pubblicazione | Nessun collegamento fra account o percorsi incompatibili, nessun ciclo. Testo mostrabile distinto dal materiale tecnico |
+| Percorso e alternative | Riferimenti ai predecessori e alla destinazione scelta | Ricostruire una sola successione ordinata. Evitare la duplicazione della storia comune |
+| Turno e lavoro | Identità logica, revisione attesa, dipendenze, stato, riferimenti alle invocazioni e all'esito | Ripresa sicura anche dopo riavvio del processo. Invocazioni e tentativi rimangono distinti |
+| Metadati personali | Fissata, archivio, lettura, eventuale cartella | Le operazioni organizzative non spostano né arricchiscono il contesto AI |
+| Stato del dialogo | Obiettivi e vincoli necessari, messaggi di origine, stato di validità e versione del percorso | Derivato ricostruibile. Invalidare a correzione, rimozione o revoca. Valutare la necessità di persisterlo separatamente |
+| Ricevute | Riferimenti tecnici minimi, esito, configurazione, tempi, unità e importi con valuta | Finalità distinta dalla cronologia. Escludere testo integrale e segreti |
+| Stato locale | Bozze, cursore, ancore, disposizione, pagine in memoria | Durata limitata alla sessione prevista e cancellazione al cambio di identità |
+
+Lo schema dovrà sostenere elenco recente stabile per proprietario, ricerca sul contenuto accessibile, paginazione in entrambe le direzioni, ricostruzione degli antenati e unicità delle chiavi. Verificare il costo delle query sui percorsi profondi prima di scegliere indici, proiezioni o materializzazioni. Usare [Dictionary e procedure DB](../../database/README.md) prima della progettazione fisica. Qui non vengono assegnati nomi di tabelle, migrazioni o nuovi concetti di dominio.
+
+### Conservazione e rimozione
+
+- Archiviare lascia intatti contenuti e scadenze. Eliminare rende la chat inaccessibile dopo il riscontro autorevole e impedisce risposte tardive. Revocare un accesso sospende l'uso dei dati interessati secondo il relativo scopo.
+- Propagare la rimozione a messaggi, varianti, citazioni, indici, estratti, sintesi, cache e materiali derivati collegabili. Gestire la propagazione fallita e verificarne la ripresa. Dopo un ripristino da backup rispettare le rimozioni già decise.
+- Separare l'eventuale conservazione minima di ricevute tecniche dai contenuti rimossi. Rendere espliciti calendario di cancellazione, copie di sicurezza, destinazioni esterne e relativi limiti prima di promettere una cancellazione completa.
+- Prima dello schema approvare durata per categoria, comportamento della cancellazione individuale o dell'intero account ed eventuale esportazione, in coerenza con [storia e privacy](../../product/v1-data-history-and-privacy.md). Nessuna conservazione indefinita implicita.
+- In fase 1.3 non esiste memoria personale automatica tra chat. Prima della fase 2 definire come rimuovere ricordi separati, conservare la provenienza e impedire che il dato rimosso venga ricostruito da una sintesi.
+
+## 12. Contesto e orchestrazione
+
+### Dal testo al contesto utile
+
+Applicare il [contratto conversazionale](../../architecture/dante-ai-implementation-baseline-final.md#contratto-conversazionale) e la [strategia per destinatario](../../architecture/dante-ai-implementation-baseline-final.md#6-contesto-per-richiesta-e-destinatario-ai-12). La quantità di storia caricata sullo schermo non determina ciò che riceve il modello.
+
+1. Identificare domanda corrente, citazioni valide, percorso e dipendenze indispensabili. Gestire correzioni, negazioni, riferimenti, più intenzioni e cambio di argomento.
+2. Ricostruire messaggi recenti pubblicati e decisioni pertinenti. Distinguere una richiesta della persona, un'ipotesi di DANTE, un'opzione confermata e una scelta superata. Mantenere il riferimento alla fonte di ogni conclusione.
+3. Se manca un antecedente, recuperarlo nel percorso autorizzato con criterio mirato. Se restano più interpretazioni con conseguenze diverse, chiedere il chiarimento minimo. Nessuna ricerca automatica in altre conversazioni.
+4. Riservare spazio alla risposta, verificare limiti reali di ingresso, uscita e costo. Tagliare prima ciò che è superfluo. Se una dipendenza essenziale non entra, restringere il compito o chiedere come procedere.
+5. Scegliere capacità e configurazione per compito e dati consentiti. La scelta adattiva del laboratorio è un riferimento da riverificare in Home. Nessuna associazione fissa tra vista grafica e Luna, Terra, Sol o modelli locali.
+6. Verificare la risposta contro domanda, vincoli e copertura. Non dichiarare letture o azioni reali in assenza del dominio competente. La storia visibile resta separata da istruzioni applicative e tracce tecniche.
+
+### Esempi discriminanti
+
+| Scambio | Comportamento verificabile |
+|---|---|
+| «Fammi tre proposte» → «La seconda, ma senza il venerdì» | Identificare la seconda del percorso attivo e mantenere il nuovo vincolo |
+| «Preferisco la mattina» → «Per questa settimana facciamo di sera» | Applicare l'eccezione alla discussione, senza convertirla in preferenza personale permanente |
+| «Prima discutiamone, non preparare nulla» → «Approfondisci» | Restare nell'analisi. Un approfondimento non implica autorizzazione a eseguire operazioni |
+| «Actually, keep the first one and drop Friday» dopo proposte in italiano | Risolvere il riferimento tra lingue senza perdere il vincolo |
+| «Cos'ho domani?» in fase 1.3 | Spiegare il confine e offrire di usare informazioni fornite nella chat. Nessuna deduzione dalle schede dimostrative della Home |
+| «Fai come nell'altra chat» senza riferimento ammesso | Chiedere di indicare il passaggio utile. Non aprire autonomamente l'altra conversazione |
+
+Confrontare prima una finestra recente con il recupero mirato e solo successivamente una sintesi incrementale. Misurare utilità, informazioni omesse, correzioni rispettate, costo e latenza. Il conteggio sintetico usato nel laboratorio richiede verifica per configurazione prima di dimensionare la storia reale.
+
+## 13. Pubblicazione e trasporto
+
+### Prima integrazione
+
+Richiesta HTTP autenticata con risposta intera verificata, come previsto per il primo Ask pubblico. Prevedere un recupero separato dello stato del turno dopo perdita della connessione. Un eventuale riscontro tecnico di ricezione non contiene un risultato Ask anticipato. La UI può mostrare attesa e stati dimostrabili. Evitare la simulazione di scrittura ritardando artificialmente il testo già pronto.
+
+### Esperimento successivo
+
+Confrontare sullo stesso insieme di scambi risposta completa, soli eventi di stato e pubblicazione progressiva ammessa. Valutare SSE per il flusso server verso browser, mantenendo invio e Stop come operazioni esplicite. Verificare credenziali, rinnovo sessione, più schede, buffering e timeout attraverso il percorso UAT reale. WebSocket richiede un caso di comunicazione bidirezionale che ne giustifichi il costo.
+
+| Evento concettuale | Dati e condizione | Comportamento client |
+|---|---|---|
+| Presa in carico | Riferimento opaco del turno, revisione, ordine | Riconciliare l'invio provvisorio |
+| Avanzamento | Fase realmente osservata e pubblicabile | Aggiornare uno stato discreto, mai il ragionamento interno |
+| Parte pubblicabile | Identità della parte, sequenza, versione e contenuto già verificato per quel destinatario | Applicare una sola volta nella destinazione esatta |
+| Chiusura | Esito autorevole e revisione della rappresentazione persistita | Riconciliare con la versione finale. Ignorare frammenti successivi |
+| Interruzione o limite | Esito sicuro e possibilità reale di recupero | Indicare se la risposta è incompleta. Non trattarla come completata |
+
+Un evento del provider non è automaticamente un evento pubblico. Prima di ogni frammento controllare autorizzazione, destinatario, revisione, dipendenze e rischio cumulativo delle parti già trasmesse. Trattenere ogni blocco che richiede verifica d'insieme. In caso di sequenza mancante rileggere lo stato confermato, senza concatenare ciecamente i frammenti. Duplicati ed eventi di una generazione precedente non producono effetti.
+
+Definire l'eventuale persistenza e l'uso successivo dei frammenti interrotti prima di attivare lo streaming. Non promettere il ritiro di testo già consegnato. Mantenere la risposta intera se non si osserva un beneficio nella lettura a sicurezza e qualità equivalenti.
+
+## 14. Protezione e accesso
+
+### Dati e pubblicazione
+
+La [privacy della chat generale](../../architecture/dante-ai-implementation-baseline-final.md#privacy-della-chat-generale) si applica dal primo testo effettivo, anche in UAT. Usare dati sintetici fino alla qualifica della destinazione e della categoria di dati.
+
+| Superficie | Verifica prevista |
+|---|---|
+| Ingresso | Sessione valida, protezioni della web app contro richieste indesiderate, limiti su dimensione, frequenza e concorrenza. Ignorare ruoli o autorizzazioni dichiarati nel testo |
+| Elenco, messaggi, ricerca e citazioni | Riesaminare proprietario, accesso, percorso, revisione e visibilità. Evitare che la sola esistenza di una chat privata emerga da titoli, conteggi o errori |
+| Modello e servizi ausiliari | Trasmettere solo i dati ammessi allo scopo. Includere nel controllo riassunti, eventuale titolo automatico, cache e classificatori. Un vincolo locale vale per tutti i passaggi |
+| Rendering | Accettare solo parti e attributi ammessi. Validare protocolli e destinazioni dei link, disattivare HTML eseguibile, immagini remote implicite e comandi nascosti nel testo. Limitare dimensione e complessità del contenuto |
+| Sessione e dispositivo | Prima di mostrare un altro account svuotare cache, editor, varianti, query, risultati e notifiche precedenti. Verificare anche la riapertura di una pagina dalla cronologia del browser |
+| Osservabilità | Escludere prompt, risposte, titoli, query, URL sensibili, segreti e dati personali da log, analisi, errori, tracciamento del browser e registrazioni di sessione |
+| Disattivazione | Consentire di interrompere gli invii a una configurazione revocata mantenendo, dove autorizzate, lettura e gestione dello storico. Nessun ripiego fuori politica |
+
+### Accessibilità e localizzazione
+
+- Con tastiera raggiungere elenco, selezione, azioni, messaggi, campo e ritorno alla Home in ordine prevedibile. Al rientro da un menu ripristinare il focus. Escape chiude prima l'elemento più interno e non cancella una generazione.
+- Assegnare nomi accessibili ai pulsanti, stato selezionato alle righe e descrizioni agli errori del campo. Ogni azione deve essere disponibile senza hover. Obiettivo di progetto per le superfici touch principali di circa 44 px di area interattiva.
+- Prevedere un registro sequenziale dei nuovi messaggi o annunci dedicati. Annunciare una sola volta presa in carico, esito ed errore rilevanti. Evitare lettura di ogni token, riannuncio dello storico caricato o duplicazione fra regioni live.
+- Verificare zoom al 200% e al 400%, larghezza equivalente a 320 px CSS, contrasto, testo lungo, focus visibile, lettore di schermo e movimento ridotto. Verificare anche selezione e copia oltre i confini della finestra virtualizzata.
+- Usare il sistema di traduzione della web app per comandi, stati ed errori. Tenere separati lingua dell'interfaccia, lingua del messaggio e contenuto originale. Provare nomi lunghi, parole senza spazi, accenti, emoji e composizione multilingue.
+
+## 15. Prestazioni e costi
+
+### Obiettivi sperimentali
+
+Sono criteri da misurare sul prodotto. Nessuno dei valori della tabella costituisce un risultato raggiunto. Separare computer, telefono, rete, stato della cache e lunghezza della storia.
+
+| Misura | Obiettivo iniziale | Come rilevarla |
+|---|---|---|
+| Riscontro dell'invio | < 100 ms | Dal gesto alla prima visualizzazione della domanda locale, senza attendere il provider |
+| Cambio di vista | < 150 ms al primo riscontro | Misurare separatamente primo aggiornamento e stabilità finale dell'ancora |
+| Riapertura dalla cache | < 150 ms | Fino al testo corretto effettivamente leggibile, dopo verifica dell'ambito |
+| Storico dal servizio | < 500 ms in condizioni di riferimento | Prima finestra visibile, includendo autorizzazione, rete e rendering. Dichiarare dispositivo e rete |
+| Reattività pagina | INP ≤ 200 ms al 75° percentile | Campo separato per mobile e desktop. Distinguere le misure di laboratorio dai dati d'uso reali |
+| Scorrimento | Mirare a 60 fotogrammi/s su schermo a 60 Hz | Profilare fotogrammi persi, attività lunghe, layout, memoria e aggiornamenti durante la lettura |
+| Storia in crescita | Interfaccia e cache limitate | Stesso scenario con 100, 1.000, 10.000 e 50.000 messaggi sintetici. Verificare nodi montati, byte, tempi e rilascio dopo cambio account |
+
+Isolare il costo del compositore e della riga attiva tramite profilazione React. Digitazione e arrivo di una parte non devono ridisegnare tutte le righe, i Mondi o la Timeline. Caricare formattatori pesanti su richiesta, elaborare le sole parti modificate e raggruppare gli aggiornamenti visivi. Durante una transizione rispettare la preferenza di movimento ridotto.
+
+### Misure per turno e per conversazione
+
+Seguire le [prestazioni percepite](../../architecture/dante-ai-implementation-baseline-final.md#prestazioni-percepite) e l'[economia delle richieste](../../architecture/dante-ai-implementation-baseline-final.md#15-economia-delle-richieste-ai-ai-24).
+
+| Livello | Misure |
+|---|---|
+| Browser | Invio, comparsa della domanda, primo contenuto utile autorizzato, completamento leggibile, recupero, errori, interruzioni e stabilità della lettura |
+| Backend | Attesa, autorizzazione, caricamento storia, preparazione contesto, selezione, inferenza, verifiche, persistenza e pubblicazione |
+| Invocazione | Ruolo e configurazione registrati internamente, tentativi, token in ingresso, cache, uscita e ragionamento se dichiarati, motivo di arresto e ricevuta |
+| Economia | Massimo riservato, importo stimato e riconciliato, valuta e versione tariffaria. Separare costi di generazione, eventuali sintesi, correzioni e richieste interrotte |
+| Qualità | Correttezza, vincoli rispettati, chiarimenti utili, correzioni necessarie, esiti incompleti e costo per compito effettivamente riuscito |
+
+Non sommare due volte token di ragionamento o cache già inclusi nelle quantità del fornitore. Dato mancante e valore zero restano distinti. Il costo per compito riuscito divide la spesa complessiva del lotto, inclusi fallimenti e recuperi, per i compiti riusciti. Se non ce ne sono, il rapporto è indefinito. Il costo della singola chat aggrega i suoi tentativi, comprese le varianti deliberate.
+
+Usare orologi monotoni per intervalli nella stessa macchina e correlare con riferimenti minimizzati. Riportare numerosità, insuccessi, distribuzioni e condizioni di misura. Per campioni piccoli riportare anche i singoli casi. Separare il tempo al primo contenuto utile da quello al primo evento tecnico. L'eventuale pannello consumi destinato all'utente richiede una decisione distinta.
+
+## 16. Prove di accettazione
+
+Questa matrice specifica **prove da eseguire**. Gli identificatori sono riferimenti di progetto locali. Non costituiscono test registrati né risultati. Per l'implementazione applicare lo [standard di test](../../development/testing-standard.md), estendere i confini proprietari e collegare ogni prova al requisito e all'evidenza.
+
+| ID | Scenario da riprodurre | Esito osservabile richiesto | Confine principale |
+|---|---|---|---|
+| C01 | Normale → espansa → compressa → riapertura durante l'attesa, con testo già digitato | Una domanda, un lavoro, stessa bozza e destinazione, nessun invio al cambio vista | Web e servizio |
+| C02 | Passare tra 900/901 e 1120/1121 px, monitor ultrawide, portatile basso e telefono ruotato | Nessun comando irraggiungibile. Reversibilità di Home, selezione Mondi, data e stato Timeline | Home nel browser |
+| C03 | A e B con bozze diverse. La risposta di A arriva mentre si legge B | Nessun testo di A in B. Indicatore di lettura coerente e rientro nella conversazione corretta | Web ed eventi |
+| C04 | Invio con IME, Maiusc+Invio, touch, testo al limite, incolla mista e risposta rifiutata | Nessun invio accidentale, troncamento o sovrascrittura della bozza successiva | Compositore |
+| C05 | Fissare, rinominare, archiviare, cercare una parola in una pagina lontana e ripristinare | Una sola riga per chat, destinazione corretta e risultati aggiornati | Web, API e PostgreSQL |
+| C06 | Modificare D2 e rigenerare R2 nel diagramma delle versioni | Ogni percorso recupera soltanto i propri antenati. Tornare a R2a recupera D3. Nessun lavoro alla sola navigazione | Storico e contesto |
+| C07 | Citare un passaggio, correggere la domanda, revocare il riferimento prima dell'invio | Nessuna citazione fantasma o dato rimosso nel prompt | Contesto e autorizzazione |
+| C08 | Due invii del primo messaggio, stessa chiave persa e recuperata, stessa chiave con testo diverso | Una chat e un turno nel primo caso, conflitto nel secondo. Nessun doppio costo | API e transazioni reali |
+| C09 | Due schede inviano sullo stesso predecessore, una terza usa un'altra chat | Ordine coerente, conflitto recuperabile prima della spesa, quote condivise rispettate | Concorrenza backend |
+| C10 | Caduta prima dell'ammissione, dopo invio al provider e dopo persistenza prima della consegna | Distinguere mancato avvio, esito incerto e risposta già pronta. Nessuna rigenerazione implicita | Guasti, ricevute e riavvio |
+| C11 | Stop prima e dopo completamento, poi chiusura del browser senza Stop | Esito terminale univoco. Disconnessione distinta da cancellazione. Spesa riconciliata | Trasporto e servizio |
+| C12 | Revoca, eliminazione o cambio account in corso, poi ritorno pagina e apertura da altra scheda | Nessuna esposizione tra account, recupero o ricostruzione dalla cache. Verificare anche titoli e conteggi | Sicurezza end-to-end |
+| C13 | Titolo con istruzioni ingannevoli, Markdown ostile, link non ammesso, immagine remota | Nessuna esecuzione, richiesta remota implicita, fuga di testo o autorità acquisita | Rendering e isolamento |
+| C14 | Scorrere indietro durante risposta lunga, caricare precedenti, espandere e cambiare zoom | Stesso passaggio leggibile, selezione preservata ove possibile, ritorno agli ultimi disponibile | Browser e prestazioni |
+| C15 | Percorrere campo, elenco, varianti, menu ed errori con sola tastiera e lettore di schermo | Focus raggiungibile, annunci utili una volta, nessun blocco dietro al campo | Accessibilità manuale |
+| C16 | Ripetere i dialoghi IT/EN con refusi, correzioni tardive, cambi lingua e obiettivo | Confrontare qualità e costo con il laboratorio. Nessun riferimento inventato fra conversazioni | Intelligence e UAT |
+| C17 | Chiedere di leggere o cambiare un impegno dalla chat generale in fase 1.3 | Limite esplicito, zero letture o modifiche della Timeline, nessuna memoria personale creata | Confine di capacità |
+| C18 | Esaurire costo, saturare risorse, rendere indisponibile la configurazione ammessa | Esiti diversi e leggibili, nessun provider alternativo non autorizzato | Politica e budget |
+| C19 | Confrontare risposta intera ed eventi su rete lenta, con duplicati, lacune e revoca a metà | Prima parte utile misurabile e sicura, nessun testo fuori sequenza o pubblicato dopo la revoca | Esperimento streaming |
+| C20 | Ripetere apertura, ricerca, scorrimento e cambio di chat alle quattro dimensioni dello storico | Misure confrontabili, memoria limitata, assenza di crescita continua e di regressioni sulla Home | Profilazione e carico |
+
+### Procedura di riscontro
+
+1. **Componenti.** Stati del campo, versioni, menu, ancore e parti con dati sintetici. Verificare anche i rifiuti e la localizzazione.
+2. **Servizio.** Contratti di accesso, composizione del contesto, politica e tentativi con trasporti controllati. Verificare il contenuto effettivamente inviato in ciascun caso.
+3. **PostgreSQL e API.** Concorrenza, rollback, riavvio, rilettura e cancellazione con due identità sintetiche. Confrontare richieste logiche, invocazioni e ricevute.
+4. **Browser reale.** Estendere le [prove strutturali Home](../../../apps/web/e2e/home-structure.spec.ts) e coprire il flusso della chat con cronologia reale. Verificare tastiera e dispositivi fisici per ciò che l'emulazione non dimostra.
+5. **UAT.** Eseguire il giro completo dall'invio alla riapertura su configurazione ammessa. Distinguere i risultati simulati da quelli con modello reale. Acquisire evidenze tecniche minimizzate, versione del candidato, ambiente, costi, tempi, esiti e anomalie residue. Nessun avanzamento automatico alla Timeline.
+
+## 17. Sequenza e decisioni aperte
+
+### Come costruire il primo percorso dopo la revisione
+
+La [roadmap AI](../../architecture/dante-ai-implementation-baseline-final.md#roadmap-ai) conserva la sequenza tecnica. Disegnare insieme l'esperienza delle due viste permette di definire subito ciò che il primo turno deve restituire.
+
+| Passaggio | Consegna prevista | Criterio di uscita |
+|---|---|---|
+| Progetto di esperienza | Confermare comportamento delle superfici, contenuti, priorità e modifiche H0 | Sono risolte le scelte che condizionano layout, API e dati del primo percorso |
+| 1.3.1 | Completare regia e contesto sul caso guida, con verifiche positive e negative | La seconda domanda si riferisce alla storia corretta. Limiti ed errori restano distinguibili |
+| 1.3.2 | Collegare identità, storico durevole, lavoro, API, recupero e client generato | Riapertura, isolamento e invio ripetuto dimostrati su dati sintetici |
+| 1.3.3 | Portare il caso guida in entrambe le viste della Home, prima con risposta intera. Completare poi le funzioni approvate per la chat | Il percorso passa dalla stessa UI che userà la persona. Valutare pubblicazione progressiva solo dopo il percorso intero |
+| 1.3.4 | Provare in UAT dialoghi, stati limite, prestazioni e consumi | Evidenze riconciliate, problemi residui dichiarati, valutazione con il proprietario prima della fase 2 |
+
+Il primo percorso deve coprire nuova chat, invio, risposta, seguito, cambio vista, altra conversazione, rilettura e gestione dei guasti. È una prova di integrazione precoce. La completezza della fase richiede anche il resto delle funzioni approvate e le relative verifiche.
+
+### Scelte da chiudere
+
+| Riferimento AI | Scelta | Raccomandazione e condizione di riesame |
+|---|---|---|
+| AI-01 · Home | Quota di spazio, comandi, ritorno dalla compressione, altezza e pannello laterale | Provare le geometrie del §2, conservare l'ultima vista nella sessione e l'identità delle altre regioni. Riesaminare se la Timeline diventa difficile da raggiungere |
+| AI-01 · Ingresso | Selezione dopo login, riapertura e prima schermata | Ingresso neutro dopo nuova autenticazione, continuità entro la sessione. Valutare il compromesso tra privacy e rapidità |
+| AI-01 / AI-04 · Storico | Ricerca, fissate, archivio, lettura, cartelle, eliminazione e durata | Fissate, recenti, ricerca e archivio come proposta principale. Cartelle soltanto organizzative. Stabilire prima dello schema durata, rimozione e recuperabilità |
+| AI-04 / AI-12 · Versioni | Modifica, rigenerazione, citazioni e rami | Preservare i percorsi precedenti. Verificare costo di ricerca e ricostruzione su storie profonde |
+| AI-01 / AI-25 · Scrittura | Invio da tastiera, bozze, errori e conflitti | Bozze in memoria, un turno attivo per chat, secondo invio esplicito. Valutare persistenza ulteriore dopo prova di usabilità e privacy |
+| AI-06 / AI-11 / AI-24 · Regia | Automatismo, eventuali preferenze visibili, costi e feedback | Regia automatica nella prima prova. Decisione separata su esposizione dei consumi e raccolta di valutazioni |
+| AI-12 / AI-25 · Pubblicazione | Stato interrotto, uso dei frammenti, scelta del trasporto | Prima risposta completa. Confrontare eventi e streaming con le stesse domande e le stesse garanzie |
+| AI-03 / AI-08 / AI-10 · Estensioni | Pannello di confronto, strumenti, voce, allegati, chat dei Mondi | Mantenere estensibili le parti. Definire ogni interazione con la capacità di dominio corrispondente |
+
+Quando una scelta viene approvata, aggiornare qui il comportamento e nella fonte AI il relativo stato, contratto o criterio di attivazione se cambia. Collegare l'evidenza eseguita alla voce stabile. Evitare copie parallele delle decisioni.
+
+## 18. Riferimenti di progetto
+
+I riferimenti esterni spiegano le alternative valutate. Le descrizioni dei prodotti proprietari riguardano il comportamento documentato pubblicamente. Le proposte tecniche per DANTE restano da verificare sul nostro stack.
+
+| Tema | Riferimenti e uso |
+|---|---|
+| Navigazione adattiva | [VS Code Chat](https://code.visualstudio.com/docs/agents/run/chat-view) per elenco e conversazione affiancati o alternati. [Claude](https://support.claude.com/en/articles/18694317-get-started-with-the-new-look-in-claude) per organizzazione e fissate |
+| Continuità del lavoro | [Notion](https://www.notion.com/help/navigate-with-the-sidebar) per recenti e risposte non lette. [Linear](https://linear.app/docs/linear-agent) per cronologia contestuale. [ChatGPT](https://help.openai.com/en/articles/10056348-finding-your-chats-projects-and-files-in-chatgpt) per reperibilità delle conversazioni |
+| Modifiche e contenuti | [Gemini](https://support.google.com/gemini/answer/13275745?hl=en) per revisione delle richieste. [OpenAI Intelligent UI](https://openai.com/index/how-we-built-intelligent-ui/) per separare contenuto e resa. [Copilot Pages](https://support.microsoft.com/en-us/microsoft-365-copilot/how-microsoft-365-copilot-pages-works) per contenuti affiancati |
+| Implementazioni pubbliche | [Open WebUI](https://github.com/open-webui/open-webui/blob/main/src/lib/components/chat/MessageInput.svelte) per il compositore. [Vercel Chatbot](https://github.com/vercel/chatbot/blob/main/lib/db/schema.ts) per messaggi a parti. [ChatKit React](https://github.com/openai/chatkit-js/blob/main/packages/chatkit-react/src/useChatKit.ts) per il confine dei comandi |
+| Stato e lettura | [React](https://react.dev/learn/preserving-and-resetting-state), [assistant-ui](https://www.assistant-ui.com/docs/primitives/thread), [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries) e [Virtual](https://tanstack.com/virtual/latest/docs/chat) per bozze, ancore e finestre di storia |
+| Trasporto e rendering | [Ripresa e interruzione](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-resume-streams), [eventi SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) e [react-markdown](https://github.com/remarkjs/react-markdown) come criteri di confronto |
+| Dialoghi lunghi | [Lost in the Middle](https://aclanthology.org/2024.tacl-1.9/) e [LLMs Get Lost In Multi-Turn Conversation](https://arxiv.org/abs/2505.06120) motivano prove sui riferimenti lontani, sulle correzioni e sulla gestione delle ipotesi |
+| Accessibilità e misurazione | [Ridisposizione del contenuto](https://www.w3.org/WAI/WCAG22/Understanding/reflow), [focus visibile](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum), [registro dei messaggi](https://www.w3.org/WAI/WCAG21/Techniques/aria/ARIA23), [viewport visivo](https://developer.mozilla.org/en-US/docs/Glossary/Visual_Viewport), [INP](https://web.dev/articles/inp) |

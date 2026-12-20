@@ -108,21 +108,22 @@
       "B14-SELECTED-SERIES-PROTECTION",
       "B14-OPEN-RENEWAL",
       "B14-DRAFT-VAULT-CAPACITY",
-      "SESSION-RECORDING-EDITOR"
+      "SESSION-RECORDING-EDITOR",
+      "AI-1.3"
     ],
     "standalone_entries": {
-      "tables": 250,
+      "tables": 252,
       "views": 5,
       "routines": 280,
-      "total": 535
+      "total": 537
     },
     "embedded_objects": {
       "triggers": 111,
-      "physical_indexes": 507
+      "physical_indexes": 515
     },
     "constraints": {
-      "foreign_keys": 451,
-      "check_constraints": 629
+      "foreign_keys": 454,
+      "check_constraints": 634
     }
   },
   "technical_foundation": {

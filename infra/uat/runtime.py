@@ -37,10 +37,10 @@ def secret(name: str) -> SecretStr:
     return SecretStr(value)
 
 
-def migrate() -> None:
+def migrate(host: str = HOST, database: str = DB) -> None:
     settings = ProvisioningSettings(
-        host=HOST,
-        name=DB,
+        host=host,
+        name=database,
         admin_password=secret("admin"),
         migrator_password=secret("migrator"),
         runtime_password=secret("runtime"),
@@ -50,8 +50,8 @@ def migrate() -> None:
     config = Config(toml_file="pyproject.toml")
     config.attributes["database_url"] = URL.create(
         "postgresql+psycopg",
-        host=HOST,
-        database=DB,
+        host=host,
+        database=database,
         username="dante_migrator",
         password=settings.migrator_password.get_secret_value(),
     )
@@ -145,6 +145,8 @@ def serve() -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["migrate"]:
         migrate()
+    elif sys.argv[1:] == ["migrate-prod-local"]:
+        migrate("prod-db", "dante_prod")
     elif sys.argv[1:] == ["check-google"]:
         check_google()
     elif sys.argv[1:] == ["check-ses"]:
@@ -152,4 +154,4 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["serve"]:
         serve()
     else:
-        raise SystemExit("Expected migrate, check-google, check-ses or serve")
+        raise SystemExit("Expected migrate, migrate-prod-local, check-google, check-ses or serve")

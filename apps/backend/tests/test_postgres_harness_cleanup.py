@@ -2,11 +2,66 @@
 
 from __future__ import annotations
 
+import runpy
 import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
 from tests.integration import conftest as harness
+
+_CLEANUP = runpy.run_path(
+    str(Path(__file__).resolve().parents[3] / "tooling/testing/cleanup_postgres.py")
+)
+
+
+def test_stale_browser_cleanup_rejects_live_recent_and_persistent_storage() -> None:
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    mount = {"Name": "a" * 64, "Type": "volume", "Destination": "/var/lib/postgresql"}
+    cfg = {
+        "Image": "dante-postgres-local:18.6",
+        "Labels": {"dante.e2e.control_id": "id", "dante.e2e.smtp_control_port": "1234"},
+        "Env": ["POSTGRES_DB=dante_e2e"],
+    }
+    state = {"Status": "exited", "FinishedAt": "2026-12-19T15:00:00Z"}
+    item = {
+        "Name": "/dante-fullstack-012345abcdef",
+        "State": state,
+        "Config": cfg,
+        "Mounts": [mount],
+    }
+    eligible = _CLEANUP["eligible"]
+    assert eligible(item, now) == mount["Name"]
+    for changed in (
+        {"State": {**state, "Status": "running"}},
+        {"State": {**state, "FinishedAt": now.isoformat()}},
+        {"Config": {**cfg, "Labels": {}}},
+        {"Config": {**cfg, "Env": ["POSTGRES_DB=dante_uat"]}},
+        {"Mounts": [{**mount, "Name": "dante-prod-local_prod-pg"}]},
+        {"Mounts": [mount, mount]},
+    ):
+        assert eligible({**item, **changed}, now) is None
+
+
+def test_stale_named_test_volume_requires_owner_label(monkeypatch: pytest.MonkeyPatch) -> None:
+    volume = "dante-pytest-volume-012345abcdef"
+    item = {
+        "Name": "/dante-pytest-012345abcdef",
+        "State": {"Status": "exited", "FinishedAt": "2026-12-19T15:00:00Z"},
+        "Config": {"Image": "dante-postgres-local:18.6", "Env": ["POSTGRES_DB=dante"]},
+        "Mounts": [{"Name": volume, "Type": "volume", "Destination": "/var/lib/postgresql"}],
+    }
+    eligible = _CLEANUP["eligible"]
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    monkeypatch.setitem(eligible.__globals__, "docker", lambda *_: '[{"Labels":null}]')
+    assert eligible(item, now) is None
+    monkeypatch.setitem(
+        eligible.__globals__,
+        "docker",
+        lambda *_: '[{"Labels":{"dante.test.scope":"postgres-acceptance"}}]',
+    )
+    assert eligible(item, now) == volume
 
 
 def test_disposable_cluster_cleanup_removes_only_its_dedicated_volume(

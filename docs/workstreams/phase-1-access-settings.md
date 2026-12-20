@@ -1,6 +1,6 @@
 # Phase 1 — Personal access, profile and settings
 
-**2026-12-18 · Shared PC DEV/UAT, manual backup and release workflow**
+**Shared PC DEV/UAT, database recovery and release workflow**
 
 The owner wants to run DANTE on one PC while building the product. A private
 domain rehearsal should eventually exercise login, account, profile and
@@ -94,6 +94,7 @@ root. It combines the connector with [the isolated stack](../../infra/compose/ua
 Prerequisites include the existing DANTE PostgreSQL 18.6 Docker image,
 installed workspace dependencies and Node 24. On a fresh machine only,
 after token setup, use `build` then `init` once for a new empty environment.
+Then run `db-init` once as described in the [shared PC database workflow](../database/README.md#shared-pc-database-workflow).
 Never initialize to recover existing data. Build while stopped. Start
 reuses the built images and assets. Stop removes containers and networks
 while preserving the dedicated PostgreSQL volume and external key files.
@@ -122,8 +123,8 @@ Forward migrations require a recovery plan before upgrades with valued data.
 Each command above is independent. Use `update` with the database running.
 It builds the API and Web assets with a shared release ID before stopping
 the connector and application containers. A build failure leaves the
-selected release unchanged. After switching releases it applies migrations,
-checks the private gateway, starts the connector and audits the stack.
+selected release unchanged. It applies and verifies both database migrations
+before switching releases, checks the private gateway, starts the connector and audits the stack.
 If migration or startup fails, inspect the error and fix forward. Never
 assume rollback of schema changes. Old images and bundles remain on disk.
 
@@ -133,7 +134,8 @@ system identifier in `cluster-id` under the state directory. A mismatch stops
 the launcher before provisioning. Docker administrators can still delete data
 outside the launcher. Keep the state directory with the matching keys.
 
-Use `backup` manually before risky changes with the database running. It
+Database updates archive DEV/UAT before a revision change. Use `backup`
+manually for additional recovery points with the database running. It
 streams a PostgreSQL custom archive into a private directory, checks it
 with pg_restore and publishes a 0600 file in `~/.local/share/dante/uat/backups`.
 No schedule or retention job runs. Archives contain sensitive unencrypted

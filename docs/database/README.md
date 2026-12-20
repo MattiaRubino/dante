@@ -11,6 +11,57 @@
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
 
+## Shared PC database workflow
+
+The owner uses one persistent DEV/UAT database on the development PC. Apply each
+forward revision to two independent PostgreSQL clusters using the same migration
+image. The second cluster is a clean local reference for future production.
+The [launcher](../../tooling/uat.sh) and [pair checks](../../infra/uat/databases.sh)
+operate under the same exclusive lock. This workflow leaves remote deployment
+and protected-main promotion unchanged.
+
+| Purpose | Lifetime and data | Isolation |
+| --- | --- | --- |
+| Automated TEST | Each runner creates a disposable cluster, uses synthetic data and removes its own container and volume at teardown. | No persistent database credentials. |
+| DEV/UAT · `dante_uat` | Persistent working account, personal data and any deliberately retained synthetic account. The application uses this database. | [UAT stack](../../infra/compose/uat.yaml), external volume `dante-uat-tunnel_uat-pg`. |
+| Local PROD · `dante_prod` | Persistent schema plus migration-owned reference data. Keep it free of accounts, sessions, conversations and test fixtures. | [Separate Compose project](../../infra/compose/prod-local.yaml), internal network, external volume `dante-prod-local_prod-pg`, independent secrets. No application, tunnel or published port. |
+
+Use the WSL checkout, Docker, the local PostgreSQL 18.6 image and the backend
+virtual environment. Follow [shared PC setup](../workstreams/phase-1-access-settings.md)
+for the application. After the first UAT initialization, run `bash tooling/uat.sh db-init`
+**once** with UAT running. This creates the reference cluster and migrates both.
+Never use initialization to repair a missing database. Preserve each volume
+with its matching cluster identity and keys. PROD local keeps them under
+`~/.local/share/dante/prod-local/` and `~/.config/dante/secrets/prod-local/`.
+
+| Command from the repository root | Use |
+| --- | --- |
+| `bash tooling/uat.sh db-update` | Apply compatible database-only changes with the current application still serving. |
+| `bash tooling/uat.sh update` | Coordinate schema and application changes. Build first, then stop the application for migration and select the new release after verification. |
+| `bash tooling/uat.sh db-check` | Compare the repository head, both live revisions, cluster identities, volume names, schema-only dumps including ownership and grants, installed extension versions and absence of accounts in the reference. Both clusters must be running. |
+| `bash tooling/uat.sh backup` | Create an additional private DEV/UAT recovery archive. |
+
+Both update paths check a fresh database and a data-bearing upgrade on disposable
+PostgreSQL first. Before changing the DEV/UAT revision the launcher creates a
+private custom archive and verifies it with `pg_restore`. It upgrades DEV/UAT
+first and then local PROD. Only the migration code travels between environments.
+The comparison strips the random PostgreSQL 18 dump guards and preserves DDL
+and grants. It does not compare personal data. A clean reference cannot recover
+lost working data. Protect archives separately and rehearse restores in isolation.
+
+The two upgrades are separate transactions. On failure inspect the error and the
+two revisions, correct the cause and rerun the update. A committed migration
+requires a forward correction. Never reset a volume, stamp over drift or copy
+user data to make a check green. Stop and investigate unexpected identity changes.
+
+After an interrupted test run, preview abandoned databases with
+`apps/backend/.venv/bin/python -I tooling/testing/cleanup_postgres.py`.
+Repeat with `--apply` after the test runners exit. The tool selects only exited
+test containers at least six hours old with matching image, database, mount,
+name and test metadata. It refuses to force removal. Unidentified volumes,
+LOCAL development, recovery rehearsals and the two persistent clusters stay outside
+its scope. Never use global Docker volume pruning for this workflow.
+
 ## 1. Authority model
 
 ```text

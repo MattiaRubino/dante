@@ -1,0 +1,546 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.chat_turn",
+    "type": "table",
+    "schema": "dante",
+    "name": "chat_turn",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Branch-preserving private exchanges with operational receipts.",
+  "classification": {
+    "persistence_role": "chat_turn",
+    "canonicality": "canonical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/frontend/home/chat.md",
+      "docs/architecture/dante-ai-implementation-baseline-final.md"
+    ],
+    "domain_concepts": [
+      "Account"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-1.3",
+    "alembic_revision": "20261220_203",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.chat",
+      "symbol": "ChatTurnRow"
+    },
+    "runtime_acl_stage": "AI-1.3"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "turn_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Unique exchange identity.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "chat_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Internal conversation identity.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "request_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable command key within this conversation.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "parent_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Preceding exchange on this branch.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "source_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Edited or regenerated exchange.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "quote_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authorized answer reference.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "quotation",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact excerpt of the referenced answer.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "question",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Private user text.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "answer",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Validated public reply only.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "status",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Admission or terminal result.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "model",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Selected model ID or local boundary.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "reserved",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Maximum cost in USD nanodollars.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "charge",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Reconciled cost or conservative reservation in USD nanodollars.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "input_tokens",
+        "postgres_type": "integer",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Provider input count.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "cached_tokens",
+        "postgres_type": "integer",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Cached subset of input.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "output_tokens",
+        "postgres_type": "integer",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Provider output count.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "reasoning_tokens",
+        "postgres_type": "integer",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Reasoning subset of output.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "latency_ms",
+        "postgres_type": "integer",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Elapsed attempt time.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "created_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Admission timestamp.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "finished_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Final outcome timestamp.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_chat_turn",
+      "columns": [
+        "turn_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_chat_turn_parent",
+        "columns": [
+          "chat_ref",
+          "parent_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_turn",
+          "columns": [
+            "chat_ref",
+            "turn_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_chat_turn_chat_ref_chat_conversation",
+        "columns": [
+          "chat_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_conversation",
+          "columns": [
+            "chat_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_chat_turn_chat_ref_turn_ref",
+        "columns": [
+          "chat_ref",
+          "turn_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      },
+      {
+        "name": "uq_chat_turn_chat_ref_request_ref",
+        "columns": [
+          "chat_ref",
+          "request_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_chat_turn_publication",
+        "expression_contract": "status IN ('running','completed','stopped','failed','unknown','deleted','refused') AND ((answer IS NOT NULL) = (status = 'completed'))",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_chat_turn_uuidv7",
+        "expression_contract": "uuid_extract_version(turn_ref) IS NOT DISTINCT FROM 7",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_chat_turn_receipt",
+        "expression_contract": "charge >= 0 AND reserved >= 0 AND char_length(question) <= 8000 AND (status = 'deleted') = (question = '')",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_chat_turn",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "turn_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Primary-key lookup and enforcement.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_chat_turn_chat_ref_turn_ref",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "chat_ref",
+          "turn_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "One identity per scope.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_chat_turn_chat_ref_request_ref",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "chat_ref",
+          "request_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "One identity per scope.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_chat_running",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "chat_ref"
+        ],
+        "predicate": "status = 'running'",
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Support bounded lookup and concurrency.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_chat_path",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "chat_ref",
+          "parent_ref",
+          "turn_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Support bounded lookup and concurrency.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Branch-preserving private exchanges with operational receipts.",
+    "chronology": "Ordered within a private branch.",
+    "immutability_policy": "Ownership and identities immutable. Restricted lifecycle and publication changes."
+  },
+  "lifecycle": {
+    "retention": "Content until explicit deletion.",
+    "redaction": "Do not log content. Erase text and titles on deletion.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Retain minimal command and cost evidence."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "question",
+          "answer",
+          "quotation",
+          "status",
+          "charge",
+          "input_tokens",
+          "cached_tokens",
+          "output_tokens",
+          "reasoning_tokens",
+          "latency_ms",
+          "finished_at"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Account isolation, branch validity, idempotency and erasure."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_home_chat.py"
+    ],
+    "staged_evidence": []
+  }
+}

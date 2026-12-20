@@ -160,6 +160,11 @@ Backend process normally runs directly in WSL for reload/debug; Docker Compose o
 
 ## 8. DEV / UAT / PROD isolation
 
+During single-developer work the [shared PC database workflow](../database/README.md#shared-pc-database-workflow)
+uses DEV/UAT as the name of one private working environment. Its local PROD
+reference contains schema and seed data only. The isolation and promotion rules
+below apply to independent deployed environments when activated.
+
 ```text
 DEV state     != UAT state     != PROD state
 DEV identity  != UAT identity  != PROD identity
