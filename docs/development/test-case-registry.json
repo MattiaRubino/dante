@@ -3553,7 +3553,7 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home page",
-      "purpose": "Check the Da registrare label and Session surface. Exercise initial production organization ownership with window replies held.",
+      "purpose": "Check the Da registrare label and Session surface. Exercise initial production organization ownership with window replies held. Check Home region ownership and keyboard focus on chat collapse.",
       "invariant": "The dedicated Session queue remains independent of Objective work. Timeline and Context Rail start only one Areas request before the first window resolves. Unmount cancels it.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."

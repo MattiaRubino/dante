@@ -262,14 +262,20 @@ describe('HomePage M1 visual materialization', () => {
     expect(shell?.getAttribute('data-home-ai-state')).toBe('expanded');
     expect(shell?.getAttribute('data-home-timeline-state')).toBe('normal');
 
+    const chat = within(
+      container.querySelector('[data-home-region="ai-surface"]') as HTMLElement,
+    );
     fireEvent.click(
-      await screen.findByRole(
+      await chat.findByRole(
         'button',
         { name: 'Comprimi assistente' },
         { timeout: 4000 },
       ),
     );
     expect(shell?.getAttribute('data-home-ai-state')).toBe('collapsed');
+    expect(document.activeElement).toBe(
+      chat.getByRole('button', { name: 'Espandi assistente' }),
+    );
 
     const stage = container.querySelector('[data-home-region="central-stage"]');
     const stageScope = within(stage as HTMLElement);
@@ -282,7 +288,10 @@ describe('HomePage M1 visual materialization', () => {
     expect(stageScope.getByText('SONNO')).toBeTruthy();
     expect(stageScope.getByText('SPESA')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Espandi timeline' }));
+    const timeline = within(
+      container.querySelector('[data-home-region="timeline"]') as HTMLElement,
+    );
+    fireEvent.click(timeline.getByRole('button', { name: 'Espandi timeline' }));
     expect(shell?.getAttribute('data-home-timeline-state')).toBe('expanded');
   });
 });
