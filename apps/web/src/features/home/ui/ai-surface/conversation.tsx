@@ -197,7 +197,8 @@ function Workspace({
       q.state.data?.item.pending && !q.state.error ? 1100 : false,
   });
   const page =
-    result.isError && reason(result.error) === 'missing'
+    result.isError &&
+    ['missing', 'conflict', 'session'].includes(reason(result.error))
       ? undefined
       : result.data;
   const item = page?.item;
@@ -692,8 +693,12 @@ function Workspace({
                 controller={field}
                 disabled={stored && !page}
                 send={send}
-                busy={busy || !online}
-                pending={waiting}
+                busy={busy || !online || waiting}
+                pending={
+                  waiting &&
+                  last?.id === page?.head &&
+                  last?.status === 'running'
+                }
                 stop={() => void change('stop')}
               />
             )

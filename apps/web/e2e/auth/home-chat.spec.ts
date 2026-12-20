@@ -171,9 +171,29 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   });
   const marker = 'Sposta la riunione sintetica di mercoledì';
   await field.fill(marker);
+  await page.evaluate(() => {
+    const chat = document.querySelector('#dante-chat')!;
+    const start = () => performance.mark('chat-send');
+    const observer = new MutationObserver(() => {
+      if (chat.querySelector('.me')) {
+        performance.mark('chat-render');
+        observer.disconnect();
+      }
+    });
+    chat
+      .querySelector('.send')!
+      .addEventListener('click', start, { once: true });
+    observer.observe(chat, { childList: true, subtree: true });
+  });
   await button('Invia').click();
   await committed;
   await expect(chat.locator('.me')).toContainText(marker);
+  console.log(
+    'chat-local-dom-ms',
+    await page.evaluate(
+      () => performance.measure('local', 'chat-send', 'chat-render').duration,
+    ),
+  );
   await field.fill('Bozza non inviata');
   await button('Espandi chat').click();
   await button('Comprimi assistente').click();
@@ -236,7 +256,100 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     }
     await page.setViewportSize({ width: 1680, height: 1050 });
   });
-  // Only this rendering probe substitutes a long, untrusted reply. The
+  await test.step('pending snapshots, stop race and switching conversations', async () => {
+    // Fixture only for transport states: the real local turn is already
+    // complete. No credentials, account contents or prompts enter timings.
+    const windows = '**/api/v1/chat/window';
+    let probes = 0;
+    let pending = true;
+    let starts = 0;
+    let ready = 0;
+    let final = 0;
+    let reads = 0;
+    const change = '**/api/v1/chat/change';
+    await page.route(change, async (route) => {
+      const body = route.request().postDataJSON() as { action: string };
+      if (body.action === 'read') reads++;
+      await route.continue();
+    });
+    await page.route(windows, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        item: { pending: boolean; unread: boolean };
+        turns: { status: string; answer: string | null }[];
+      };
+      if (!pending) {
+        final = Date.now();
+        await route.fulfill({ response });
+        return;
+      }
+      probes++;
+      if (probes === 1) starts = Date.now();
+      if (probes <= 2 || !ready) {
+        body.item.pending = true;
+        body.item.unread = true;
+        for (const row of body.turns) {
+          row.status = 'running';
+          row.answer = 'UNPUBLISHED';
+        }
+        await route.fulfill({ response, json: body });
+      } else {
+        pending = false;
+        final = Date.now();
+        await route.fulfill({ response });
+      }
+    });
+    try {
+      await page.reload();
+      await expect(button('Interrompi')).toBeVisible();
+      await expect(chat.locator('.typing')).toContainText('Sto preparando');
+      await expect(chat).not.toContainText('UNPUBLISHED');
+      await field.fill('Bozza durante la risposta');
+      await expect.poll(() => probes).toBeGreaterThanOrEqual(2);
+      expect(reads).toBe(0);
+      ready = Date.now();
+      await expect(chat.locator('.response')).toHaveCount(1);
+      expect(final).toBeGreaterThanOrEqual(ready);
+      await expect(field).toHaveValue('Bozza durante la risposta');
+      console.log(
+        'chat-synthetic-poll-ms',
+        final - starts,
+        final - ready,
+        probes,
+      );
+      pending = true;
+      ready = 0;
+      await page.reload();
+      await expect(button('Interrompi')).toBeVisible();
+      await field.fill('Bozza della prima chat');
+      await button('Nuova chat').click();
+      await field.fill('Bozza della seconda chat');
+      pending = false;
+      await expect(chat.locator('.response')).toHaveCount(0);
+      await expect(field).toHaveValue('Bozza della seconda chat');
+      await button('Cronologia chat').click();
+      await chat.locator('.items .it').filter({ hasText: marker }).click();
+      await expect(field).toHaveValue('Bozza della prima chat');
+      await expect(chat.locator('.response')).toHaveCount(1);
+      pending = true;
+      await page.reload();
+      await expect(button('Interrompi')).toBeVisible();
+      pending = false;
+      const stop = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/v1/chat/change') &&
+          (r.request().postDataJSON() as { action: string }).action === 'stop',
+      );
+      await button('Interrompi').click();
+      expect(await (await stop).json()).toMatchObject({ state: 'completed' });
+      await expect(chat.locator('.response')).toHaveCount(1);
+      await expect(chat.locator('.typing')).toHaveCount(0);
+    } finally {
+      await page.unroute(windows);
+      await page.unroute(change);
+    }
+  });
+  // This rendering probe substitutes a long, untrusted reply. The
   // admission, cookie, storage, version and revocation tests use real data.
   await test.step('reader retains a passage across reflow and never downloads Markdown images', async () => {
     let external = 0;
@@ -364,6 +477,12 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     await expect(chat.locator('.hit .me')).toHaveText(marker);
     await button('Vai agli ultimi messaggi').click();
     await expect(chat.locator('.me').last()).toContainText('numero 21');
+    console.log(
+      'chat-history-ms',
+      older - start,
+      search - older,
+      Date.now() - search,
+    );
     await info.attach('history-timing.json', {
       body: JSON.stringify({
         turns: 22,

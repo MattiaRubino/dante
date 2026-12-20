@@ -515,6 +515,14 @@
   ],
   "tests": [
     {
+      "path": "apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts",
+      "suite": "web-unit-component",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise the generated chat window transport with deterministic responses, including revocation, unfinished text and invalid ancestry.",
+      "invariant": "The web cache receives only a window for the requested conversation and path. Incomplete answers never become visible. Authentication failures expire the view without retry.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
@@ -534,7 +542,7 @@
       "path": "apps/web/e2e/auth/home-chat.spec.ts",
       "suite": "browser-real-stack",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise authenticated chat from Home through the generated client and disposable PostgreSQL, Test branch edits, drafts, IME, responsive reflow, retry keys, paging, deletion across tabs and reload after a lost receipt. The long Markdown sample substitutes only the reply at the browser transport.",
+      "purpose": "Exercise authenticated chat from Home through the generated client and disposable PostgreSQL, Test branch edits, drafts, IME, responsive reflow, retry keys, paging, deletion across tabs and reload after a lost receipt. Separate browser fixtures inject pending snapshots and long Markdown, while stop reads the real committed state.",
       "invariant": "A view change never submits a turn. Only explicit sends create replies. Reload, archive, version and delete maintain ownership.",
       "status": "QUALIFIED"
     },

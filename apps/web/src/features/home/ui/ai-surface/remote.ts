@@ -15,6 +15,36 @@ import { createWebFetch } from '../../../../platform/api/web-fetch';
 import type { ChatSession } from './surface-types';
 
 export class ChatFault extends Error {}
+// Validate the full window before it enters the query cache. A syntactically
+// valid payload can still target another thread or skip an ancestor.
+function projectWindow(q: ChatWindow, page: ChatPage) {
+  const { turns } = page;
+  const seen = new Set<string>();
+  if (
+    page.item.id !== q.id ||
+    !turns.length ||
+    (!q.branch && page.tip !== page.head) ||
+    (!page.newer && turns.at(-1)?.id !== page.tip) ||
+    (q.after && turns[0]?.parent !== q.after) ||
+    (q.branch && !q.before && !q.after && !turns.some((t) => t.id === q.branch))
+  )
+    throw new ChatFault('conflict');
+  for (const [index, turn] of turns.entries()) {
+    if (
+      seen.has(turn.id) ||
+      !turn.variants.includes(turn.id) ||
+      (index > 0 && turn.parent !== turns[index - 1]?.id)
+    )
+      throw new ChatFault('conflict');
+    seen.add(turn.id);
+  }
+  return {
+    ...page,
+    turns: turns.map((turn) =>
+      turn.status === 'completed' ? turn : { ...turn, answer: null },
+    ),
+  };
+}
 export function remote(
   session: ChatSession | undefined,
   onExpired: () => void,
@@ -54,7 +84,10 @@ export function remote(
     library: async (q: ChatQuery, signal: AbortSignal) =>
       ChatLibrary.parse((await chatLibrary(q, { signal }, transport)).data),
     page: async (q: ChatWindow, signal: AbortSignal) =>
-      ChatPage.parse((await chatWindow(q, { signal }, transport)).data),
+      projectWindow(
+        q,
+        ChatPage.parse((await chatWindow(q, { signal }, transport)).data),
+      ),
     change: async (q: ChatChange) =>
       ChatReceipt.parse((await chatChange(q, {}, transport)).data),
     send: async (q: ChatSend) =>
