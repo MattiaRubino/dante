@@ -80,6 +80,11 @@ async function signIn(page: Page, email: string): Promise<void> {
   expect(response.status()).toBe(200);
   await expect(page).toHaveURL(/\/home(?:\?|$)/);
   await expect(page.locator('.home-shell')).toBeVisible();
+  // Finish the post-login read before arming the listener for a new
+  // navigation. Otherwise the first response can lose its body on reload.
+  await expect(
+    page.locator('[data-temporal-read-state="ready"]'),
+  ).toBeVisible();
 }
 
 async function openHomeAndWaitForTemporalRead(
