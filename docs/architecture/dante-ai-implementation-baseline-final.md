@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b), il [contesto conversazionale 1.3 C](#implementazione-13-c) e la [chat nella Home 1.3 D](#implementazione-13-d). Il [riesame A–D](#riesame-della-chat-prima-della-13-e) è concluso. Il [collaudo DEV/UAT 1.3 E](#collaudo-devuat-13-e) è pronto per la prova del proprietario. Restano da valutare i limiti dei dialoghi e le verifiche manuali.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **fase 2** è il prossimo lavoro di integrazione. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b), il [contesto conversazionale 1.3 C](#implementazione-13-c) e la [chat nella Home 1.3 D](#implementazione-13-d). Il [riesame A–D](#riesame-della-chat-prima-della-13-e) è concluso. Il [collaudo DEV/UAT 1.3 E](#collaudo-devuat-13-e) è la base di confronto. La [prova personale](#fase-2--intelligenza-personale-e-operativa) segue la 2.6.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -32,7 +32,7 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 | **1.1 · Consolidamento architetturale** | Un solo riferimento per decisioni, contratti, mappa, prove e lavoro futuro. | Per ogni passaggio sono definiti il responsabile, i dati scambiati e la verifica dell'esito. |
 | **1.1.1 · Fondamenta eseguibili** | Tradurre il percorso di un turno in codice interno riutilizzabile. Usare trasporti simulati e dati sintetici. | Dimostrare isolamento, ammissione, limiti di spesa, controllo dei ruoli, verifica e gestione dei guasti prima di confrontare fornitori. |
 | **1.2 · Modelli e costi** | Provare modelli locali e solo OpenAI via API, con compiti equivalenti in italiano e inglese e misure comparabili. | Scegliere una configurazione adatta alla chat, documentarne limiti, dati ammessi, costo e condizioni di arresto. Se nessuna supera le prove, esplicitare il divario. |
-| **1.3 · Chat generale completa** | Concordare l'interazione e collegare il pannello Home al backend, alla cronologia PostgreSQL e alla configurazione scelta. | Dialogo verificato in [UAT](https://uat.dantearc.com/) dal messaggio alla riapertura, inclusi isolamento, errori, interruzioni e consumi. Risolvere i problemi della chat prima di estenderla. |
+| **1.3 · Chat generale completa** | Concordare l'interazione e collegare il pannello Home al backend, alla cronologia PostgreSQL e alla configurazione scelta. | Dialogo verificato in [UAT](https://uat.dantearc.com/) dal messaggio alla riapertura, inclusi isolamento, errori, interruzioni e consumi. Riprendere i difetti residui nel collaudo integrato della fase 2. |
 | **2 · Timeline e conoscenza dell'utente** | Leggere lo stato reale, provare memoria controllata, simulare, poi abilitare singole azioni approvate. | Verificare utilità, esattezza, costo, tempi, controllo sulle azioni e sul ricordo. Passare alla proattività iniziale quando il proprietario è soddisfatto dell'uso reale. |
 | **3 · Assistente e Mondi** | Provare «Per te» sui dati interni, poi costruire i Mondi manuali, le chat specializzate e la proattività tra Mondi. | Ogni canale dimostra isolamento, utilità e controllo delle interruzioni. Definire le interazioni insieme prima della UI. |
 | **4 · Integrazioni esterne** | Esaminare separatamente fonti in ingresso e uso di DANTE da ChatGPT o altri assistenti. | Caso d'uso concreto e permessi minimi, revoca, provenienza, valutazione economica e prove per singola capacità. |
@@ -53,7 +53,7 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 
 #### Fase 1.3 · Integrazione e verifica
 
-**Punto di ripresa.** [Collaudo E](#collaudo-devuat-13-e) · [Riesame A–D](#riesame-della-chat-prima-della-13-e) · [Implementazione 1.3 D](#implementazione-13-d) · [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
+**Evidenze della chat.** [Collaudo E](#collaudo-devuat-13-e) · [Riesame A–D](#riesame-della-chat-prima-della-13-e) · [Implementazione 1.3 D](#implementazione-13-d) · [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
 
 **Stato della regia.** La Home e il laboratorio condividono la decisione e il percorso di inferenza. La Home affida a PostgreSQL ammissione, spesa e recupero.
 
@@ -71,7 +71,9 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 
 #### Fase 2 · Intelligenza personale e operativa
 
-Avviare 2.1 e 2.2 in parallelo dopo la verifica della chat. La lettura della Timeline deve funzionare anche con memoria personale disattivata. Il server conserva la responsabilità delle autorizzazioni e usa gli stessi servizi di dominio dell'interfaccia manuale.
+**Ordine concordato dopo la 1.3 E.** Il proprietario proverà il percorso completo al termine della 2.6. I controlli tecnici continuano durante ogni passaggio. La prova personale della sola chat è rinviata e non blocca l’avvio di 2.1 e 2.2. Prima di coinvolgere il proprietario, correggere e riprovare i difetti rilevati nei percorsi integrati, compresi quelli della chat emersi in E. Tenere distinti i casi ancora da verificare sul dispositivo e gli esperimenti differiti. La valutazione finale riguarda chat, Timeline, conoscenza personale e pianificazione nello stesso DEV/UAT.
+
+Avviare 2.1 e 2.2 in parallelo. La lettura della Timeline deve funzionare anche con memoria personale disattivata. Il server conserva la responsabilità delle autorizzazioni e usa gli stessi servizi di dominio dell'interfaccia manuale.
 
 | Passaggio | Obiettivo e verifica |
 |---|---|
@@ -83,6 +85,30 @@ Avviare 2.1 e 2.2 in parallelo dopo la verifica della chat. La lettura della Tim
 | **2.6 · Qualificazione** | Verificare sui percorsi reali utilità della memoria, interruzioni, correttezza, autonomia, recupero, latenza e costo per compito. Confrontare con 1.3 E e riesaminare insieme gli esiti prima della proattività. |
 
 La precedente 2.3 si divide fra 2.3 e 2.4. Pianificazione e valutazione passano rispettivamente da 2.4 e 2.5 a 2.5 e 2.6. I riferimenti tecnici I6, I8 e I9 mantengono il significato originario.
+
+##### Inventario iniziale della fase 2
+
+Al commit applicativo `a4fb919bc` lo [schema OpenAPI](../../packages/api-client/openapi/dante-v1.openapi.json) espone 212 operazioni con identificativo distinto sotto `/api/v1/temporal/`. La lettura [read_window](../../apps/backend/src/dante/modules/temporal/application.py) esiste. Il [contratto di interrogazione](../../apps/backend/src/dante/modules/intelligence/contracts/semantic_query.py) deve ancora essere collegato a Temporal e [MemoryReader](../../apps/backend/src/dante/modules/intelligence/application/conversation.py) è un’interfaccia riservata. La [chat](../../apps/backend/src/dante/modules/intelligence/application/intent.py) applica ancora il limite operativo di 1.3. Nessuna delle 212 operazioni è qualificata per la chat da questo inventario.
+
+| Area da verificare | Primo segmento del percorso Temporal | Operazioni |
+|---|---|---:|
+| Finestra, Home e collocazioni | `timeline`, `home`, `schedules`, `planning-tray` | 14 |
+| Attività, eventi e creazione | `activities`, `events`, `authoring` | 77 |
+| Routine, serie ed eccezioni | `routines`, `occurrences`, `recurring`, `open-recurrence-allowances` | 46 |
+| Sessioni e consuntivi | `sessions`, `session-panel`, `subject-session-lists`, `actuals` | 9 |
+| Risultati, obiettivi e verifiche | `outcomes`, `objectives`, `objective-inputs`, `confirmations`, `reconciliations`, `resolution-queue` | 17 |
+| Piani, vincoli e condizioni | `plans`, `constraints`, `conditions` | 24 |
+| Organizzazione, referenti e ciclo di vita | `life-areas`, `life-area-assignments`, `tags`, `person-referents`, `drafts`, `hard-deletion` | 25 |
+
+Conteggio per percorso, non per azione utente. Per esempio, avviare una sessione su un’attività rientra in `activities`. Per ogni famiglia ricondurre le operazioni al flusso nativo e indicare quali sono consultazioni, controlli interni, simulazioni o comandi. Distinguere le funzioni coperte dalla chat, quelle riservate al dominio e le lacune da risolvere. Un’anteprima può usare POST. La disponibilità di un endpoint non concede al modello il diritto di invocarlo.
+
+**Verifica congiunta prima della prova personale.** Ripetere in italiano e inglese una giornata completa con due account sintetici isolati nei test temporanei. In DEV/UAT usare l’identità sintetica dedicata. Verificare in entrambe le viste della chat e sulla Timeline nativa i seguenti passaggi.
+
+1. Leggere il giorno e proseguire con «e dopo le 17?». Cambiare un impegno manualmente e verificare che la risposta successiva usi lo stato aggiornato. Ripetere con memoria disattivata.
+2. Applicare una preferenza autorizzata, modificarla per una sola settimana e ritrovare la regola corretta in una nuova chat. Correggerla e revocarla. Controllare le fonti effettivamente trasmesse e l’assenza di riuso dopo revoca.
+3. Proporre un piano con una call fissa, più alternative e un caso impossibile. Approvare una modifica, invalidare una proposta con una modifica concorrente, ripetere una richiesta dopo perdita della ricevuta. Verificare effetti, assenza di duplicati e recupero dove disponibile.
+4. Percorrere creazione, modifica, spostamento, rimozione e cancellazione, distinguendo singola occorrenza e serie. Avviare, sospendere, riprendere e concludere una sessione. Correggere una registrazione e controllare storico, risultati e obiettivi interessati.
+5. Confrontare le prove di 2.6 con quelle di E, registrare errori e correzioni, costi e latenza per compito. Solo a questo punto passare alla prova personale e alle rifiniture prima della fase 3.
 
 #### Fasi 3 e 4 · Assistente, Mondi e integrazioni
 
@@ -226,7 +252,7 @@ Tutti i modelli di dialogo hanno superato il primo e il secondo turno. Sul terzo
 2. **Chiudere un turno completo.** Collegare il contratto interno alla persistenza e all’accesso autenticato. Prima dei dati reali verificare la [privacy della chat](#privacy-della-chat-generale). Collegare client generato, Home e backend alla risposta completa verificata. La prima versione usa il contesto della conversazione autorizzata. Richieste su impegni reali o azioni ancora assenti devono ricevere una spiegazione del limite.
 3. **Provare continuità e guasti.** Verificare riapertura dopo aggiornamento, due chat in parallelo, isolamento tra account sintetici, richiesta ripetuta, revoca, disconnessione, persistenza fallita, annullamento e risposta tardiva. Nessun doppio invio implicito o successo inventato.
 4. **Valutare presto lo streaming dopo la risposta completa.** Confrontare le [prestazioni percepite](#prestazioni-percepite) in UAT. Il trasporto resta da scegliere. Se manca la prova di sicurezza o di utilità, mantenere la risposta intera.
-5. **Valutare insieme il dialogo.** Ripetere i casi della 1.2 nel percorso reale. Confrontare qualità e costo dell'intero scambio, inclusi storia, sintesi, chiarimenti e fallimenti. L'assistente proattivo rimane separato.
+5. **Preparare il confronto per la 2.6.** Ripetere i casi della 1.2 nel percorso reale. Confrontare qualità e costo dell'intero scambio, inclusi storia, sintesi, chiarimenti e fallimenti. L'assistente proattivo rimane separato.
 
 Prova discriminante proposta. Nella chat A chiedere «Confronta due strategie per studiare», riaprirla e scrivere «Sviluppa la seconda». Nella chat B, senza antecedente, la stessa frase richiede un chiarimento. In entrambe, «Che cosa ho domani?» non autorizza a inventare un'agenda. Il comportamento di questa domanda cambia solo con la lettura verificata della fase 2.
 
@@ -434,7 +460,7 @@ La regia `home-bilingual-5` e i profili Home v4 mantengono la stessa destinazion
 
 ### Esito del 20 dicembre 2026
 
-**Pronto per la prova del proprietario.** Candidato iniziale `841407bc1`, revisione applicativa distribuita `a4fb919bc` sul branch `codex/phase-2-ai`. Build `uat-20261220T205416Z-34F1aMpv`. Lo schema dei due database risulta allineato a `20261220_204` prima e dopo l'attivazione. I dati sintetici sono in DEV/UAT. PROD-local resta il riferimento dello schema. Nessuna migrazione introdotta in E. Il [riscontro del client](../frontend/home/chat.md#collaudo-chromium-in-devuat) precisa il confine del browser e i casi ancora manuali.
+**Collaudo tecnico della chat.** La prova personale è prevista alla fine della 2.6. Candidato iniziale `841407bc1`, revisione applicativa distribuita `a4fb919bc` sul branch `codex/phase-2-ai`. Build `uat-20261220T205416Z-34F1aMpv`. Lo schema dei due database risulta allineato a `20261220_204` prima e dopo l'attivazione. I dati sintetici sono in DEV/UAT. PROD-local resta il riferimento dello schema. Nessuna migrazione introdotta in E. Il [riscontro del client](../frontend/home/chat.md#collaudo-chromium-in-devuat) precisa il confine del browser e i casi ancora manuali.
 
 **Ambito.** Prima identità sintetica dedicata, poi abilitazione anche del proprietario su sua conferma della disattivazione della condivisione volontaria. La configurazione effettiva dell'API ammette le due identità e rifiuta una terza. Solo dati sintetici per tutte le prove. Quando il proprietario usa la chat, il server può inviare agli alias approvati il testo corrente e gli scambi selezionati del ramo per rispondere. Servizio Responses standard, globale, `store=false`, senza tool, stato remoto della conversazione, processi in background o riuso tra chat. Valgono le [condizioni di conservazione del fornitore](https://developers.openai.com/api/docs/guides/your-data), inclusi possibili log antiabuso fino a 30 giorni di norma. In DANTE la cronologia permane fino all'eliminazione. La verifica su un ramo sintetico eliminato ha trovato quattro ricevute di turno con testo rimosso e costi conservati. Nessun marcatore sintetico cercato né stringa di autorizzazione rilevata nei log API e gateway esaminati. Il riscontro riguarda questo ambiente di prova e queste due identità autorizzate, senza apertura generale.
 
