@@ -1,6 +1,6 @@
 # DANTE · Chat generale nella Home
 
-**Specifica di prodotto e di integrazione · Fase 1.3 · Progetto da validare**
+**Specifica di prodotto e di integrazione · Fase 1.3 · Integrazione e collaudo aperti**
 
 Una persona scrive una domanda dalla Home, confronta due alternative, allarga la conversazione per leggere meglio, torna alla Timeline e riprende la sera. Deve ritrovare il ragionamento, la versione che stava leggendo e il lavoro già concluso. Cambiare disposizione non invia messaggi, non modifica il contesto e non consuma credito.
 
@@ -25,12 +25,14 @@ Questa è la specifica di dettaglio della [fase 1.3 di DANTE Intelligence](../..
 
 ### Punto di partenza verificabile
 
-| Area | Oggi nel candidato | Evoluzione prevista |
+Fotografia precedente all'integrazione. Per distinguere il codice locale, le parti versionate e la versione sul sito consultare il [punto di ripresa della 1.3](../../architecture/dante-ai-implementation-baseline-final.md#fase-13--integrazione-e-verifica).
+
+| Area | Stato iniziale | Evoluzione prevista |
 |---|---|---|
 | [HomeShell](../../../apps/web/src/features/home/ui/home-shell.tsx) | Distingue pannello aperto e compresso, con stato separato per l'espansione Timeline | Conservare il proprietario della geometria e distinguere l'ampiezza della chat dalla sua visibilità |
 | [AISurface](../../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx) | Esempi statici, compositore di sola lettura, controlli dimostrativi. La chiusura rimuove il contenuto dal rendering | Collegare una sola conversazione reale senza legare il lavoro all'esistenza del pannello |
 | [Layout](../../../apps/web/src/features/home/ui/home.css) e [stili](../../../apps/web/src/features/home/ui/home-m1.css) | Su desktop la fascia da 650 px lascia circa 514 px al pannello. Testo da 12 px e messaggi con overflow nascosto | Rendere indipendenti lettura e scrittura, adeguare la tipografia e misurare lo spazio effettivo |
-| [Dialogue](../../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) e [Strategy](../../../apps/backend/src/dante/modules/intelligence/application/strategy.py) | Sessione sintetica limitata, proiezione della storia e segnali bilingui di selezione | Portare il percorso verificato su identità, storico durevole, contesto e configurazioni ammesse |
+| [Dialogue](../../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) e strategia locale (`application/strategy.py`) | Sessione sintetica limitata, proiezione della storia e segnali bilingui di selezione | Portare il percorso verificato su identità, storico durevole, contesto e configurazioni ammesse |
 | [World Focus D2](world-focus-d2-adaptive-conversation-surface-review.md) | Precedente di composizione contestuale | Riutilizzare principi compatibili. Tenere separati dati, capacità e verifica della chat generale |
 
 ### Scenario guida
@@ -509,17 +511,17 @@ Questa matrice specifica **prove da eseguire**. Gli identificatori sono riferime
 
 ## 17. Sequenza e decisioni aperte
 
-### Come costruire il primo percorso dopo la revisione
+### Responsabilità delle prove della Home
 
-La [roadmap AI](../../architecture/dante-ai-implementation-baseline-final.md#roadmap-ai) conserva la sequenza tecnica. Disegnare insieme l'esperienza delle due viste permette di definire subito ciò che il primo turno deve restituire.
+La [roadmap AI · 1.3 A–E](../../architecture/dante-ai-implementation-baseline-final.md#fase-13--integrazione-e-verifica) conserva sequenza, stato e corrispondenza con la prima stesura. La tabella assegna le [prove di accettazione](#16-prove-di-accettazione) ai passaggi che devono produrre le evidenze. Una prova trasversale può richiedere più ambienti.
 
-| Passaggio | Consegna prevista | Criterio di uscita |
+| Passaggio | Prove | Verifica nella Home |
 |---|---|---|
-| Progetto di esperienza | Confermare comportamento delle superfici, contenuti, priorità e modifiche H0 | Sono risolte le scelte che condizionano layout, API e dati del primo percorso |
-| 1.3.1 | Completare regia e contesto sul caso guida, con verifiche positive e negative | La seconda domanda si riferisce alla storia corretta. Limiti ed errori restano distinguibili |
-| 1.3.2 | Collegare identità, storico durevole, lavoro, API, recupero e client generato | Riapertura, isolamento e invio ripetuto dimostrati su dati sintetici |
-| 1.3.3 | Portare il caso guida in entrambe le viste della Home, prima con risposta intera. Completare poi le funzioni approvate per la chat | Il percorso passa dalla stessa UI che userà la persona. Valutare pubblicazione progressiva solo dopo il percorso intero |
-| 1.3.4 | Provare in UAT dialoghi, stati limite, prestazioni e consumi | Evidenze riconciliate, problemi residui dichiarati, valutazione con il proprietario prima della fase 2 |
+| 1.3 A | C01–C20 | Ricondurre ogni requisito alla decisione, al codice e alla prova pertinente. Individuare le scelte ancora aperte su geometria H0, API e dati. |
+| 1.3 B | C08–C12, C17–C18 | Identità, invio ripetuto, concorrenza, recupero, limiti di capacità e spesa. |
+| 1.3 C | C06–C07, C12, C16, C20 | Seguiti nel ramo corretto, citazioni, revoca, contesto lungo e costo della ricostruzione. |
+| 1.3 D | C01–C07, C10–C15, C19–C20 | Completare le due viste, lo storico e il client. Valutare la pubblicazione progressiva solo dopo la risposta intera verificata. |
+| 1.3 E | C01–C20 | Riconciliare le prove sul candidato distribuito. Ripetere i dialoghi IT/EN in DEV/UAT, verificare gli esiti e distinguere i limiti ancora aperti dagli esperimenti rinviati. |
 
 Il primo percorso deve coprire nuova chat, invio, risposta, seguito, cambio vista, altra conversazione, rilettura e gestione dei guasti. È una prova di integrazione precoce. La completezza della fase richiede anche il resto delle funzioni approvate e le relative verifiche.
 
@@ -529,7 +531,7 @@ Il primo percorso deve coprire nuova chat, invio, risposta, seguito, cambio vist
 |---|---|---|
 | AI-01 · Home | Quota di spazio, comandi, ritorno dalla compressione, altezza e pannello laterale | Provare le geometrie del §2, conservare l'ultima vista nella sessione e l'identità delle altre regioni. Riesaminare se la Timeline diventa difficile da raggiungere |
 | AI-01 · Ingresso | Selezione dopo login, riapertura e prima schermata | Ingresso neutro dopo nuova autenticazione, continuità entro la sessione. Valutare il compromesso tra privacy e rapidità |
-| AI-01 / AI-04 · Storico | Ricerca, fissate, archivio, lettura, cartelle, eliminazione e durata | Fissate, recenti, ricerca e archivio come proposta principale. Cartelle soltanto organizzative. Stabilire prima dello schema durata, rimozione e recuperabilità |
+| AI-01 / AI-04 · Storico | Ricerca, fissate, archivio, lettura, cartelle, eliminazione e durata | Verificare fissate, recenti, ricerca e archivio. Cartelle soltanto organizzative se approvate. Verificare durata, rimozione e recuperabilità sullo schema esistente prima dell'uso con dati personali |
 | AI-04 / AI-12 · Versioni | Modifica, rigenerazione, citazioni e rami | Preservare i percorsi precedenti. Verificare costo di ricerca e ricostruzione su storie profonde |
 | AI-01 / AI-25 · Scrittura | Invio da tastiera, bozze, errori e conflitti | Bozze in memoria, un turno attivo per chat, secondo invio esplicito. Valutare persistenza ulteriore dopo prova di usabilità e privacy |
 | AI-06 / AI-11 / AI-24 · Regia | Automatismo, eventuali preferenze visibili, costi e feedback | Regia automatica nella prima prova. Decisione separata su esposizione dei consumi e raccolta di valutazioni |

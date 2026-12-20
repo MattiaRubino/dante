@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La 1.2 riguarda la verifica dei modelli, la 1.3 il collegamento alla Home.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Ripartire da [1.3 A · Revisione](#fase-13--integrazione-e-verifica) per portare nella Home la regia provata in laboratorio. La qualifica sul dialogo reale resta aperta.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -12,6 +12,7 @@ Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse 
 | Capire cosa è stato deciso prima di scrivere codice | [Architettura del turno](#fase-11--architettura-del-turno) · [Perimetro 1.1.1](#fase-111--fondamenta-eseguibili-prima-dei-modelli) |
 | Verificare il comportamento operativo | [Tracciabilità](#identità-del-tentativo) · [Dati modificati](#rivalidazione-delle-dipendenze) · [Promozione e ripristino](#promozione-e-ripristino) · [Continuità del servizio](#continuità-del-servizio) |
 | Capire il viaggio di un messaggio e quali dati restano | [Percorso di un turno](#percorso-di-un-turno) · [Confini dei dati](#confini-dei-dati) |
+| Progettare e verificare la chat nella Home | [Specifica delle due viste](../frontend/home/chat.md) · [Stati e recupero](../frontend/home/chat.md#8-stati-e-recupero) · [Prove proposte](../frontend/home/chat.md#16-prove-di-accettazione) |
 | Verificare una scelta o cambiarla | [Registro AI-01–25](#1-registro-delle-decisioni) · [Studi e prove](#collegamenti-per-la-revisione-congiunta) |
 | Preparare il confronto locale e API | [Laboratorio 1.2](#laboratorio-modelli-della-fase-12) · [Alternative di orchestrazione](#alternative-da-confrontare-per-ai-05) |
 | Collegare la Timeline | [Prima lettura](#prima-lettura-della-timeline) · [Azioni](#10-azioni-sulla-timeline-e-autonomia-per-canale-ai-17-a-ai-19) · [Pianificazione](#11-pianificazione-intelligente-ai-20) |
@@ -30,11 +31,64 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 |---|---|---|
 | **1.1 · Consolidamento architetturale** | Un solo riferimento per decisioni, contratti, mappa, prove e lavoro futuro. | Per ogni passaggio sono definiti il responsabile, i dati scambiati e la verifica dell'esito. |
 | **1.1.1 · Fondamenta eseguibili** | Tradurre il percorso di un turno in codice interno riutilizzabile. Usare trasporti simulati e dati sintetici. | Dimostrare isolamento, ammissione, limiti di spesa, controllo dei ruoli, verifica e gestione dei guasti prima di confrontare fornitori. |
-| **1.2 · Modelli e costi** | Provare modelli leggeri sul PC e configurazioni OpenAI via API, con gli stessi compiti italiani e misure comparabili. | Scegliere una configurazione adatta alla chat, documentarne limiti, dati ammessi, costo e condizioni di arresto. Se nessuna supera le prove, esplicitare il divario. |
+| **1.2 · Modelli e costi** | Provare modelli locali e solo OpenAI via API, con compiti equivalenti in italiano e inglese e misure comparabili. | Scegliere una configurazione adatta alla chat, documentarne limiti, dati ammessi, costo e condizioni di arresto. Se nessuna supera le prove, esplicitare il divario. |
 | **1.3 · Chat generale completa** | Concordare l'interazione e collegare il pannello Home al backend, alla cronologia PostgreSQL e alla configurazione scelta. | Dialogo verificato in [UAT](https://uat.dantearc.com/) dal messaggio alla riapertura, inclusi isolamento, errori, interruzioni e consumi. Risolvere i problemi della chat prima di estenderla. |
-| **2 · Timeline e conoscenza dell'utente** | Leggere lo stato reale, provare memoria controllata, simulare, poi abilitare singole azioni approvate. | Verificare utilità, esattezza, costo, tempi, controllo sulle azioni e sul ricordo. Passare ai Mondi quando il proprietario è soddisfatto dell'uso reale. |
-| **3 · Mondi e assistente** | Collegare i Mondi gestibili anche manualmente, le relative chat, gli scambi rapidi e la proattività. | Ogni canale dimostra isolamento, utilità e controllo delle interruzioni. Definire le interazioni insieme prima della UI. |
-| **In seguito · Integrazioni esterne** | Esaminare separatamente fonti in ingresso e uso di DANTE da ChatGPT o altri assistenti. | Caso d'uso concreto e permessi minimi, revoca, provenienza, valutazione economica e prove per singola capacità. |
+| **2 · Timeline e conoscenza dell'utente** | Leggere lo stato reale, provare memoria controllata, simulare, poi abilitare singole azioni approvate. | Verificare utilità, esattezza, costo, tempi, controllo sulle azioni e sul ricordo. Passare alla proattività iniziale quando il proprietario è soddisfatto dell'uso reale. |
+| **3 · Assistente e Mondi** | Provare «Per te» sui dati interni, poi costruire i Mondi manuali, le chat specializzate e la proattività tra Mondi. | Ogni canale dimostra isolamento, utilità e controllo delle interruzioni. Definire le interazioni insieme prima della UI. |
+| **4 · Integrazioni esterne** | Esaminare separatamente fonti in ingresso e uso di DANTE da ChatGPT o altri assistenti. | Caso d'uso concreto e permessi minimi, revoca, provenienza, valutazione economica e prove per singola capacità. |
+
+### Sequenza di lavoro approvata
+
+**Come chiudere ogni passaggio.** Prima di implementare, individuare le decisioni AI-01–AI-25, i contratti §§1–38 e le condizioni di attivazione applicabili. Per ciascun requisito approvato collegare in questa fonte codice, prova eseguita, esito e lacune residue. Verificare anche i casi negativi e i confini tra moduli. Una simulazione dimostra solo il comportamento simulato. Se una dipendenza manca, indicare il passaggio che la completerà e mantenere la capacità disattivata. Le ipotesi sperimentali e le scelte di interfaccia ancora aperte richiedono una decisione prima dell'attivazione.
+
+**1.2 · Laboratorio.** Unico fornitore API attivo nel piano corrente è OpenAI. Gemini è sospeso, inclusi verifica della chiave, integrazione, prove e ripiego automatico. Gli altri fornitori citati negli studi restano riferimenti storici. Restano inclusi i modelli eseguiti localmente, indipendentemente dal produttore.
+
+| Passaggio | Risultato da verificare |
+|---|---|
+| **1.2.1 · Laboratorio comune** | Censire i 17 artefatti per capacità e collegare gli adattatori pertinenti. Portare OpenAI Responses reale sul percorso della 1.1.1. Separare simulazioni, prove dirette e percorso DANTE. Verificare configurazioni, permessi, dati sintetici, misure, limiti, ricevute, ripresa e arresto prima dei lotti a pagamento. |
+| **1.2.2 · Hardware** | Misurare avvio, scaricamento, risposta a caldo, CPU, GPU, RAM, VRAM e stabilità con DANTE in uso. Provare 4K, 8K e 16K se sostenibili, indicando contesto effettivamente occupato, quota su CPU e ragionamento supportato. Documentare anche i candidati incompatibili. |
+| **1.2.3 + 1.2.4 · Capacità in italiano e inglese** | Misurare la qualità e il costo sugli stessi turni. Abbinare ogni caso IT/EN per intento, vincoli e risultato atteso. Includere linguaggio naturale, errori di battitura e varianti colloquiali proprie di ciascuna lingua. Valutare separatamente per lingua e capacità, evidenziando divergenze sullo stesso caso. Coprire dialogo, intenzioni multiple, negazioni, correzioni, ambiguità, riferimenti, estrazione, strumenti, vincoli temporali, memoria, astensione e sicurezza. Per ricerca e riordino misurare la pertinenza su dati sintetici, confrontandola con la ricerca esatta e lessicale. |
+| **Stesso lotto · Economia e portatile** | Registrare token in ingresso, cache, uscita e quota di ragionamento senza doppio conteggio, tempo al primo testo e durata totale. Distinguere misure mancanti e zeri. Stimare costi per messaggio, conversazione, compito riuscito e profilo d'uso giornaliero e mensile, includendo cronologia, strumenti, errori e riprove. Misurare carico sostenuto, recupero tra richieste e costo in CPU e GPU sul PC attuale. Escludere dall'uso locale i candidati che saturano stabilmente il portatile e rivalutarli in futuro su server. Conservare budget per chat e orchestrazione reali. |
+| **1.2.5 · Distribuzione delle capacità** | Confrontare codice deterministico, solver, modelli locali e OpenAI per compito. Selezionare la prima configurazione per la chat con condizioni di astensione, escalation, costo e arresto. Rivalutare in 1.3 E e 2.6. |
+
+#### Fase 1.3 · Integrazione e verifica
+
+**Punto di ripresa dopo la migrazione `20261220_203`.** Sul candidato basato su `600aff9c8` lo [schema delle conversazioni](../../apps/backend/migrations/versions/20261220_203_home_chat.py) è versionato e applicato ai [due database locali](../database/README.md#shared-pc-database-workflow). Al controllo, DEV/UAT serviva ancora la versione `3bc6acb01` senza la nuova chat. Laboratorio, adattatori, API, client e interfaccia presentavano modifiche locali da consolidare. I risultati della 1.2 descrivono quella copia di lavoro. Prima di riprodurli verificare la disponibilità degli script e delle configurazioni indicati. Aggiornare questo riscontro alla prossima verifica.
+
+**Divario principale.** Il laboratorio passa da [Dialogue](../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) e [ModelAccess](../../apps/backend/src/dante/modules/intelligence/application/model_access.py). Il servizio locale della Home (`adapters/home_chat/service.py` in Intelligence) riusa la classificazione ma sceglie direttamente il modello e invoca `home.exchange`. Una risposta riuscita dalla Home non dimostra che siano intervenuti la politica di scelta, il recupero e la contabilità del percorso comune.
+
+**Primo controllo in A.** Inventariare gli script di `apps/backend/tooling/ai_lab/`, le configurazioni, la strategia e i test presenti solo in locale. Per ciascuno identificare la revisione che lo rende riproducibile sul branch o il lavoro ancora da salvare. I percorsi del laboratorio sotto sono relativi a `apps/backend/`. Tenere fuori dal repository credenziali, pesi e conversazioni private.
+
+| Passaggio | Consegna | Prova di chiusura |
+|---|---|---|
+| **1.3 A · Revisione** | Riconciliare [prodotto](../product/product-identity-and-north-star.md), [studi](#fonti-per-la-rilettura), decisioni AI-01–25, contratti §§1–38, laboratorio e Home. Includere conoscenza, collaborazione e autonomia. | Per ogni requisito applicabile indicare qui implementazione, prova, ambiente ed esito oppure lacuna e passaggio che la risolve. Distinguere lavoro locale, branch e versione attiva. |
+| **1.3 B · Orchestratore unico** | Far usare a laboratorio e Home la stessa regia per intenzioni, percorso nativo, modelli sostituibili per ruolo, autorizzazioni, budget, scelta, verifica, eventuale secondo tentativo e pubblicazione. Conservare identità, ricevute e recupero su PostgreSQL. | Seguire la stessa domanda dalla Home e dal laboratorio. Verificare scelta e costo per tentativo, risposta troncata, rifiuto, revoca, esito incerto e riavvio. Nessun doppio effetto o ripiego non autorizzato. |
+| **1.3 C · Contesto conversazionale** | Ricostruire il ramo autorizzato, gestire citazioni, riferimenti lontani, correzioni, sintesi incrementale e limiti di token. Preparare le interfacce per memoria e recupero vettoriale. | Confrontare storia recente e sintesi su chat lunghe. Conservare correzioni e divieti, escludere rami estranei e dati rimossi, chiedere chiarimenti quando manca il riferimento. Misurare qualità, tempi e costo. Nessuna memoria personale tra chat in questa fase. |
+| **1.3 D · Chat completa** | Collegare API autenticate, client generato, storico e gestione delle conversazioni alle [due viste della Home](../frontend/home/chat.md). Completare recupero, accessibilità e prestazioni. Valutare lo streaming dopo la risposta intera. | Eseguire il percorso dall'invio alla riapertura, inclusi conflitti, cambio account, stop e risposte tardive. Riprodurre il timeout Firefox sul pulsante Invia. Registrare la decisione sullo streaming con misure e garanzie di pubblicazione. |
+| **1.3 E · Collaudo DEV/UAT** | Verificare [privacy e conservazione](#privacy-della-chat-generale), distribuire il candidato identificato e ripetere in Home i casi IT/EN della 1.2 con dati ammessi. | Collegare le [prove C01–C20](../frontend/home/chat.md#16-prove-di-accettazione) ai risultati, indicare eventuali esperimenti rinviati e confrontare qualità, errori, latenza, token e costo per esito utile. Correggere e riprovare i difetti della chat prima della valutazione con il proprietario. |
+
+**Corrispondenza con la prima stesura.** A copre la revisione trasversale. La precedente 1.3.1 confluisce in B e C. La 1.3.2 attraversa B, C e D per persistenza, isolamento, API e recupero. La 1.3.3 corrisponde a D e la 1.3.4 a E. Le [condizioni della Home](#fase-13--cosa-deve-funzionare-nella-home) e i contratti tecnici restano applicabili.
+
+#### Fase 2 · Intelligenza personale e operativa
+
+Avviare 2.1 e 2.2 in parallelo dopo la verifica della chat. La lettura della Timeline deve funzionare anche con memoria personale disattivata. Il server conserva la responsabilità delle autorizzazioni e usa gli stessi servizi di dominio dell'interfaccia manuale.
+
+| Passaggio | Obiettivo e verifica |
+|---|---|
+| **2.1 · Lettura** | Partire dalla [finestra del giorno](#prima-lettura-della-timeline) e dai seguiti nella stessa chat. Estendere a disponibilità, attività, eventi, sessioni e storico autorizzato. Verificare contro la vista nativa fusi, ricorrenze, stato corrente e dati mancanti. |
+| **2.2 · Conoscenza personale** | Applicare la [strategia B](#8-apprendere-senza-interrompere-il-lavoro-ai-14), predisponendo C disattivata. Distinguere dichiarazioni, vincoli, eccezioni temporanee, osservazioni e risultati. Provare origine, ambito, correzione, scadenza, revoca e oblio tra conversazioni. Confrontare il recupero lessicale e quello vettoriale prima di adottare un indice. Nessun addestramento o fine-tuning. |
+| **2.3 · Collaborazione e autonomia** | Definire per operazione e ambito i [quattro livelli](../product/v1-adaptive-intelligence-and-future-social.md#6-configurable-autonomy) da suggerimento a delega limitata. Verificare quando chiarire, simulare, richiedere approvazione e fermarsi. Approvare una modifica, ricordare una preferenza e concedere una delega sono decisioni indipendenti. |
+| **2.4 · Azioni** | Dal [primo spostamento simulato e approvato](#primo-caso-interno-di-modifica-in-fase-2) estendere la copertura per famiglia come indicato [nel dettaglio operativo](#fase-2--dalla-lettura-alla-modifica). Provare ogni comando prima di abilitarlo. |
+| **2.5 · Pianificazione** | Integrare [CP-SAT](#11-pianificazione-intelligente-ai-20) con vincoli, priorità, carico, riposo e alternative. Confrontare proposte su problemi verificabili, spiegare i compromessi e riconoscere i casi senza soluzione. |
+| **2.6 · Qualificazione** | Verificare sui percorsi reali utilità della memoria, interruzioni, correttezza, autonomia, recupero, latenza e costo per compito. Confrontare con 1.3 E e riesaminare insieme gli esiti prima della proattività. |
+
+La precedente 2.3 si divide fra 2.3 e 2.4. Pianificazione e valutazione passano rispettivamente da 2.4 e 2.5 a 2.5 e 2.6. I riferimenti tecnici I6, I8 e I9 mantengono il significato originario.
+
+#### Fasi 3 e 4 · Assistente, Mondi e integrazioni
+
+**3 · Assistente e Mondi.** 3.1 prova «Per te» sulla Timeline e sulle preferenze autorizzate, con regole di silenzio, scadenza, frequenza e revoca. 3.2 definisce identità, relazioni, permessi e ciclo di vita dei Mondi e realizza un primo Mondo gestibile manualmente. 3.3 collega le stesse operazioni all'AI, alle chat dedicate e agli scambi rapidi, concordando cardinalità e interazioni. 3.4 estende la proattività ai compromessi tra Mondi. Chat e assistente condividono l'orchestratore e mantengono finalità e autorizzazioni distinte.
+
+**4 · Integrazioni esterne.** Separare le fonti in ingresso dall'accesso a DANTE tramite MCP e assistenti esterni. Applicare i confini di AI-17–AI-19 anche alle proposte ricevute. Registrazioni e memoria personale restano sotto il controllo interno di DANTE. Per ogni servizio provare permessi minimi, revoca, fonte scaduta, indisponibilità e costo. Verificare separatamente i due versi dello scambio.
 
 ### Fase 1.1 — Architettura del turno
 
@@ -94,20 +148,79 @@ Sul candidato locale basato su `1e73aef64`, [create_simulated_dialogue](../../ap
 |---|---|
 | 1 · Conversazione | [Dialogue.run e project](../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) controllano account, conversazione, lavoro, revisione, posizione e destinatario. La chiave del turno condivide l'esito tra invii identici. La finestra contiene coppie complete pubblicate e ammesse. Se manca un antecedente obbligatorio il turno si ferma prima dell'invio. |
 | 2 · Ammissione | Il percorso nativo conta gli scambi visibili senza modello. Il dialogo richiede la configurazione ammessa, un limite per turno e uno per sessione. Prima della trasmissione il runtime rivalida identità, proiezione e scadenza. [SimulationBudget](../../apps/backend/src/dante/modules/intelligence/application/attempts.py) riserva il massimo in decimali e vincola l'invio a un solo tentativo per invocazione. |
-| 3 · Trasporto | [ChatAdapter](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/chat.py) trasmette solo modello, ruoli con testo e limite di output. La convenzione sintetica v1 conta i byte UTF-8 più quattro unità per ruolo in ingresso. Il laboratorio dovrà usare il conteggio specifico della configurazione reale. I vecchi adattatori a testo singolo rifiutano la cronologia. |
+| 3 · Trasporto | [ChatAdapter](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/chat.py) trasmette solo modello, ruoli con testo e limite di output. La convenzione sintetica v1 conta i byte UTF-8 più quattro unità per ruolo in ingresso. Il laboratorio locale controlla anche il prompt renderizzato con il tokenizer del server. Per le tre prove OpenAI a input vincolato prenota l'intero limite e usa i consumi comunicati dal servizio. I vecchi adattatori a testo singolo rifiutano la cronologia. |
 | 4 · Esito | La ricevuta distingue riserva, accettazione, quantità, importo e conflitto. L'uso ignoto rimane impegnato anche dopo interruzione. La riconciliazione tardiva non pubblica testo. Solo il testo completo verificato con accesso ancora valido entra nella cronologia. Tempi monotoni per ammissione, contesto, autorizzazione di spesa, modello unario e verifica finale. Effetto di dominio sempre `NO_EFFECT`. |
 
 **Prove riproducibili.** In WSL, da `apps/backend`, eseguire `uv run --locked pytest -q --no-cov tests/unit/modules/intelligence`. I [casi sintetici](../../apps/backend/tests/unit/modules/intelligence/test_dialogue_turn.py) comprendono il riferimento alla seconda opzione, saturazione, collisioni, revoca prima e dopo l'invio, interruzione prima del consolidamento e ricevute discordanti. I [test del runtime](../../apps/backend/tests/unit/modules/intelligence/test_model_access_runtime.py) controllano anche la corrispondenza degli identificativi. La regressione sulla cancellazione ha riprodotto il cambio di UUID prima della correzione.
 
-**Confine delle prove.** La sessione seriale vive in un unico ciclo di eventi. Le interruzioni simulate conservano lo stato del processo. La ripresa dopo riavvio e la riconciliazione con fatture reali restano da dimostrare prima della spesa. Le risposte attese sono fissate nei casi sintetici. La qualità semantica, il tempo al primo frammento in streaming e la compatibilità con modelli reali richiedono misure successive.
+**Confine delle prove.** La sessione seriale vive in un unico ciclo di eventi. Le interruzioni simulate conservano lo stato del processo. Le prove su disco e con modelli reali sono distinte e descritte nella fase 1.2. Le risposte attese sono fissate nei casi sintetici. La qualità semantica, il tempo al primo frammento in streaming e la compatibilità con modelli reali richiedono misure successive.
 
 ### Fase 1.2 — Cosa misuriamo
 
-Il PC ha un limite pratico riferito di classe Qwen 8B. Partire da pesi e quantizzazioni compatibili, verificare memoria occupata e velocità sul dispositivo. I modelli più grandi restano candidati via API o per un eventuale server. Il proprietario ha indicato **99 USD di credito OpenAI con scadenza il 16 gennaio**. Prima di consumarlo verificare saldo, anno e scadenza effettivi, accesso del progetto, tariffe e tetto autorizzato. Tenere separati valore del credito e costo a regime.
+Il proprietario ha mostrato un saldo OpenAI di **99 USD** prima della prima prova diretta e riferito la scadenza del 16 gennaio. Prima dei lotti verificare saldo residuo, anno e scadenza effettivi, accesso del progetto, tariffe e tetto autorizzato. Tenere separati valore del credito e costo a regime.
+
+**Inventario iniziale.** Sono stati scaricati e verificati 17 GGUF. Alle nove varianti Q4_K_M elencate nel confronto AI-11 si aggiungono Ministral 3 8B Reasoning, Qwen3.5 9B e Gemma 4 12B in Q4_K_M, GPT-OSS 20B in MXFP4, FunctionGemma 270M, Qwen3 Embedding 0.6B e Qwen3 Reranker 0.6B in Q8_0 e BGE-M3 in F16. Le prove dirette su LFM3 1.7B, Qwen3.5 4B, Gemma 4 E2B, Qwen3 8B e Luna hanno usato una singola domanda italiana fuori dall'orchestratore. La qualifica bilingue è separata dai controlli tecnici.
 
 Usare il [protocollo a tre livelli](#laboratorio-modelli-della-fase-12) sullo stesso percorso interno verificato in 1.1.1. Separare le prove dell’adattatore, la compatibilità dal vivo e la qualifica sul compito. Nessuna scelta automatica di fornitore in base al solo prezzo o al credito.
 
+#### Preparazione del laboratorio
+
+Il comando di laboratorio (`tooling/ai_lab/__main__.py`) usa le [configurazioni dedicate](../../apps/backend/config/intelligence/lab/) e il percorso di dialogo della 1.1.1. Tre prove in italiano verificano nell'ordine una risposta vincolata, un riferimento al secondo elemento della risposta precedente e il riconoscimento di un'azione in agenda indisponibile. Il primo esito non pubblicabile interrompe la sequenza. Il resoconto contiene revisione, modello, esito, effetto, token e tempi. I dati sono sintetici.
+
+- **Locale.** I 17 file del manifesto (`config/intelligence/lab/weights.json`) si trovano su questa macchina in `D:\DANTE-AI\models` (`/mnt/d/DANTE-AI/models` in WSL). Le configurazioni fissano sorgenti e SHA-256. La build `b13506` di llama.cpp con CUDA 12.8 in `~/.cache/dante/llama-b13506` rileva la RTX 5070 Laptop. L'avvio richiede l'opzione esplicita `--start-local`. Il comando verifica il file e prepara un processo temporaneo con socket Unix privato, una sola sequenza, contesto di 4.096 token e massimo 256 token generati. Le configurazioni effettive (`tooling/ai_lab/routes.py`) distinguono i 13 modelli di dialogo dai quattro specialisti. Il modello è vincolato al digest del peso. Il resoconto registra anche il digest del template e del binario. Il server riceve esclusivamente dati sintetici.
+- **OpenAI offline.** Gli adattatori (`tooling/ai_lab/transports.py`) separano il socket locale dalla simulazione Responses. I nomi `luna` e `terra` selezionano casi di prova. Il client SDK usa una credenziale fittizia, un trasporto in memoria e risposte prestabilite. Verifica la richiesta serializzata senza contattare il servizio.
+- **OpenAI reale.** Il trasporto Responses (`tooling/ai_lab/live.py`) usa lo stesso percorso Dialogue e ModelAccess, con URL fisso, contenuto vincolato ai tre casi, chiave privata del proprietario, nessun proxy implicito, redirect, ritentativo, strumento o continuazione lato fornitore. Usa `store=false`, ragionamento basso e risposta completa. I nomi Luna, Terra, Sol e Astra identificano alias, soggetti a variazioni. Per ogni lotto occorrono un nuovo percorso, `--live-openai`, `--credit-checked` e `--approve-usd` con importo esplicito fino a 1 USD. Il controllo del credito è una dichiarazione dell'operatore, non una lettura automatica della fatturazione. Il tetto vale per il singolo lotto.
+- **Prenotazione e recupero.** Prima della rete il registro (`tooling/ai_lab/ledger.py`) vincola il lotto a revisione, tariffa e tetto con accesso esclusivo, scrittura atomica e sincronizzazione di file e directory. Riserva 4.096 token alla tariffa di ingresso più alta e 256 in uscita. I token di ragionamento sono inclusi nell'uscita. Letture e scritture di cache hanno prezzi distinti. Un esito incerto trattiene la riserva e arresta il lotto. Con lo stesso nome e percorso, `--inspect --approve-usd 0.01` riapre un lotto reale da 0,01 USD senza inviare richieste. Nessuna ripresa automatica della conversazione.
+- **Contabilità di prova.** Il registro (`tooling/ai_lab/ledger.py`) vincola ogni lotto offline o locale a revisione, tariffa sintetica e tetto di 0,02 unità di prova. La riapertura conserva gli importi incerti. I test (`tests/unit/modules/intelligence/test_dialogue_lab.py`) verificano la ripresa del registro separatamente dalla conversazione, che resta in memoria. La riconciliazione con fatture reali rimane da verificare.
+- **Riscontro del 19 dicembre 2026.** Un'uscita forzata subito dopo la prenotazione, senza rete, ha lasciato al processo successivo un tentativo pendente e 0,00936 USD disponibili su 0,01. Separatamente, sul percorso reale Luna ha superato i tre turni con HTTP 200 e nessun effetto di dominio. Ingressi 49, 79 e 114 token, uscite 8, 5 e 26 di cui 15 di ragionamento nell'ultimo turno. Nessuna cache. Durate del trasporto 3.302, 676 e 714 ms, elaborazione dichiarata 916, 466 e 507 ms. Costo calcolato di 0,0000437 USD secondo la [tariffa Luna](https://developers.openai.com/api/docs/models/gpt-6-luna). Tre ricevute chiuse alla riapertura. Le prove con HTTP simulato comprendono anche timeout e 429. Gli altri alias restano da provare dal vivo.
+
+Per ripetere soltanto le verifiche offline da `apps/backend` in WSL, usare un nuovo percorso per ciascun lotto.
+
+```bash
+dir=$(mktemp -d)
+.venv/bin/python -m tooling.ai_lab luna --batch "$dir/luna.json"
+.venv/bin/python -m tooling.ai_lab terra --batch "$dir/terra.json"
+```
+
+Per le prove locali usare da WSL una directory nuova. Il primo comando seleziona il percorso applicativo. Il secondo misura direttamente il motore e i servizi specializzati. Entrambi avviano un processo per volta.
+
+```bash
+dir=$(mktemp -d)
+.venv/bin/python -m tooling.ai_lab qwen2 --start-local --batch "$dir/qwen2.json"
+.venv/bin/python -m tooling.ai_lab.hardware --start-local --stretch --out "$dir/hw" function embed rerank bge lfm qwen2 smol ministral3 qwen gemma2 gemma4 qwen8 ministral8 reason8 qwen9 gemma12 oss20
+```
+
+**Protocollo hardware.** Tre richieste da 128 token in ingresso e 32 generati a lunghezza forzata, poi 4.032, 8.128 e 16.320 token in ingresso con 8 generati nella stessa finestra di 16.384. Si misura l'occupazione crescente con una sola configurazione di memoria. Temperatura zero, nessun riuso richiesto, nessuno scorrimento. Il primo frammento visibile si misura solo sul flusso locale diretto. Verifica SHA-256, avvio fino alla disponibilità e arresto sono separati. RSS massimo del processo include file mappati, il tempo CPU somma i thread, la VRAM è campionata sull'intera GPU. Le prove di recupero informazioni verificano forma e valori finiti su due documenti. La prova di chiamata a funzione controlla nome e argomento senza eseguire alcuna operazione.
+
+**Evidenza del candidato.** Il 19 dicembre 2026, su RTX 5070 Laptop da 8.151 MiB in WSL, tutti i 13 modelli di dialogo hanno completato sei richieste ciascuno nel protocollo diretto v1. Gli specialisti hanno operato a 4K. Qwen3 Embedding e BGE-M3 hanno restituito vettori di 1.024 componenti e Qwen3 Reranker due punteggi finiti, per tre prove ciascuno. FunctionGemma caricava i pesi e generava testo, ma ripeteva la chiamata fino al limite in tre tentativi. Con il protocollo v2 (`tooling/ai_lab/hardware.py`) e arresto su `<end_function_call>` il formato nativo ha superato tre controlli esatti su tre. Il v2 aggiunge anche campionamento GPU ogni 250 ms e traccia del trasferimento degli strati.
+
+La configurazione di dialogo locale usa `off` per il ragionamento eccetto Ministral Reasoning e GPT-OSS in `auto`. I template GGUF di LFM3, SmolLM3, Qwen e Gemma di dialogo espongono `enable_thinking`, quello di GPT-OSS `reasoning_effort`, Ministral Reasoning usa `[THINK]`. Nessun indicatore equivalente rilevato nei due Ministral Instruct. Questi sono segnali di formato. L'effetto sulla qualità e la stabilità su conversazioni lunghe restano da misurare. Un conteggio assente resta sconosciuto. La prova applicativa esercita il backend interno con dati sintetici. Nessuna Home o sessione UAT concorrente.
+
+**Misure locali del 19 dicembre.** Le prime cinque misure sono del giro diretto a 16K. Avvio esclusa verifica del file, media di velocità del motore e primo frammento nelle due richieste brevi a caldo, durata della richiesta più lunga e massimo VRAM campionato. Le ultime due colonne provengono dal dialogo DANTE a 4K. Gli strati GPU sono quelli riportati dal motore. Anche con tutti gli strati trasferiti possono restare tensori sulla CPU.
+
+| Modello | Avvio s | Token/s | Primo ms | 16K s | MiB VRAM | Strati GPU 4K | Turni pubblicati |
+|---|---:|---:|---:|---:|---:|---|---:|
+| LFM3-1.7B | 5,7 | 200,0 | 22 | 1,35 | 1472 | 25/25 | 2/3 |
+| Qwen3.5-2B | 5,9 | 179,1 | 32 | 1,50 | 1642 | 25/25 | 3/3 |
+| gemma-4-E2B-it | 13,8 | 137,6 | 31 | 0,96 | 1796 | 36/36 | 3/3 |
+| Ministral-3-3B-Instruct-2512 | 8,6 | 125,4 | 28 | 3,59 | 3946 | 27/27 | 3/3 |
+| SmolLM3-3B | 8,0 | 123,5 | 34 | 3,11 | 3220 | 37/37 | 3/3 |
+| Qwen3.5-4B | 12,8 | 95,4 | 74 | 3,55 | 3408 | 33/33 | 3/3 |
+| gemma-4-E4B-it | 19,5 | 83,8 | 53 | 2,51 | 3496 | 43/43 | 3/3 |
+| Qwen3.5-9B | 22,2 | 59,5 | 99 | 5,82 | 5698 | 33/33 | 3/3 |
+| Ministral-3-8B-Instruct-2512 | 20,7 | 33,9 | 148 | 10,71 | 6004 | 35/35 | 3/3 |
+| gpt-oss-20b-MXFP4 | 98,1 | 33,4 | 468 | 9,84 | 6100 | 25/25, misto | 2/3 |
+| Ministral-3-8B-Reasoning-2512 | 19,3 | 32,9 | 149 | 10,61 | 6004 | 35/35 | 3/3 |
+| Qwen3-8B | 19,8 | 20,6 | 147 | 10,30 | 6020 | 37/37 | 3/3 |
+| gemma-4-12b-it | 29,3 | 14,5 | 444 | 17,44 | 6080 | misto | 3/3 |
+
+Tutti i modelli di dialogo hanno superato il primo e il secondo turno. Sul terzo, 11 su 13 hanno prodotto l'esito esatto. LFM3 ha ricevuto `verification_failed`. GPT-OSS ha prodotto 256 token, pari al limite, con `invalid_response`. Nessun effetto di dominio. Per Gemma 12B il log conservato conferma l'uso misto ma manca il conteggio degli strati. GPT-OSS ha mantenuto parte dei tensori su CPU, con 247,70 secondi CPU cumulativi dopo l'avvio sui tre turni contro 34,28 di Gemma 12B e 0,80 di Qwen3.5 9B. I dati sono prove di compatibilità con un solo giro, senza selezione definitiva.
+
+**Controlli eseguiti.** 923 test backend superati con `-m 'not postgres'` e 492 esclusi, 22 test di `tooling/ai-evals/tests` superati. Eseguiti anche Ruff, mypy, verifica nomi e integrità del registro, Prettier sui JSON del laboratorio e del registro. Nessuna migrazione o modifica all'interfaccia.
+
 ### Fase 1.3 — Cosa deve funzionare nella Home
+
+**Esperienza concordata.** Un'unica chat web adattiva, con vista normale ed espansa a parità di funzioni. La compressione lascia il comando di riapertura. La finestra flottante è rinviata. La [specifica della chat generale](../frontend/home/chat.md) dettaglia il progetto delle due viste, la continuità del turno e le prove nella Home. Le [scelte aperte](../frontend/home/chat.md#17-sequenza-e-decisioni-aperte) comprendono la variazione della geometria H0, i controlli e il ciclo di vita dei dati. Questa architettura conserva la titolarità dei contratti AI e delle condizioni di attivazione.
 
 1. **Concordare l'esperienza.** Più conversazioni generali per account. Definire insieme apertura iniziale, passaggio tra chat, ripresa, eliminazione, eventuale archivio, conservazione, comportamento delle risposte interrotte e controlli. La chat può sostenere una discussione approfondita senza usare strumenti.
 2. **Chiudere un turno completo.** Collegare il contratto interno alla persistenza e all’accesso autenticato. Prima dei dati reali verificare la [privacy della chat](#privacy-della-chat-generale). Collegare client generato, Home e backend alla risposta completa verificata. La prima versione usa il contesto della conversazione autorizzata. Richieste su impegni reali o azioni ancora assenti devono ricevere una spiegazione del limite.
@@ -119,7 +232,18 @@ Prova discriminante proposta. Nella chat A chiedere «Confronta due strategie pe
 
 ### Fase 2 — Dalla lettura alla modifica
 
-Avviare la prima lettura dopo la chat generale. Concordare il fuso effettivo fra account e vista, la copertura visibile e gli oggetti supportati. Proseguire con le prime prove di conoscenza personale su dati autorizzati. Provare una preferenza esplicita, la sua correzione, una contraddizione, la revoca e l'isolamento tra ambiti. Nessun addestramento sul singolo utente. Misurare quando il ricordo riduce chiarimenti e quando introduce errori. La memoria non è un prerequisito della lettura.
+Seguire la [sequenza 2.1–2.6](#fase-2--intelligenza-personale-e-operativa). Concordare il fuso effettivo fra account e vista, la copertura visibile e gli oggetti supportati. Per la conoscenza personale riprendere gli [studi 04 e 04B](#fonti-per-la-rilettura), il [profilo progressivo](../product/v1-onboarding-and-profile.md#progressive-profiling), i [vincoli personali](../product/v1-user-context-and-safety.md) e la [creazione assistita](../product/v1-goal-and-program-creation.md#assisted-creation). Provare una preferenza esplicita, la sua correzione, una contraddizione, la revoca e l'isolamento tra ambiti. Misurare quando il ricordo riduce chiarimenti e quando introduce errori.
+
+**Copertura di 2.4.** Per ciascuna famiglia annotare qui il comando nativo, la simulazione disponibile, gli effetti indiretti, l'autorizzazione, la verifica dopo il salvataggio e il recupero consentito. Provare anche modifica concorrente, richiesta duplicata, rifiuto e risposta persa. La disponibilità di una API manuale da sola non abilita l'AI.
+
+| Famiglia | Caso da coprire |
+|---|---|
+| Simulazione e prima modifica | Spostare una singola attività futura personale con anteprima, approvazione e rilettura. Partire dai casi I8 e I9 sotto. |
+| Creazione | Creare attività, eventi, collocazioni e promemoria distinguendo l'intenzione dall'orario assegnato. |
+| Modifica | Cambiare dettagli, durata o collocazione. Verificare blocchi, dipendenze, conflitti, promemoria e impegni da preservare. |
+| Rimozione ed eliminazione | Distinguere togliere dal calendario, eliminare un oggetto e cancellare una registrazione. Mostrare conseguenze e limiti di recupero prima di agire. |
+| Sessioni e risultati | [Avvio, pausa, ripresa, termine, registrazione manuale, correzione ed eliminazione](../domain/decisions/activity-session-operational-lifecycle-v2.md) tramite flussi interni autorizzati. Distinguere pianificato, eseguito, mancata esecuzione e risultato. |
+| Operazioni avanzate | Trattare separatamente Routine, regola di ricorrenza, singola occorrenza, serie, dipendenze e modifiche multiple. Verificare «solo oggi», effetti parziali e limiti di atomicità. |
 
 | Passaggio | Caso da provare | Riscontro richiesto |
 |---|---|---|
@@ -210,7 +334,7 @@ La persistenza della conversazione ha una finalità distinta da un effetto sul d
 
 ## Mappa del punto di partenza
 
-Riscontro sulla copia di lavoro al consolidamento. La [chiusura della fondazione](../workstreams/ai-foundation-closure-2026-09-05.md) e la [decisione sui target di sviluppo](../workstreams/ai-runtime-model-target-closure-acceptance-2026-09-05.md) documentano il lavoro precedente (PR #63, merge `431fb34029baeacc9ef9f721e9626b39ca10dd39`). La configurazione Gemini 3.8 Flash in sviluppo e le prove storiche hanno ambito limitato. La qualifica della chat generale con dati personali resta da dimostrare.
+Fotografia storica al consolidamento 1.1. Per lo stato successivo di Home, API e database usare il [punto di ripresa della 1.3](#fase-13--integrazione-e-verifica). La [chiusura della fondazione](../workstreams/ai-foundation-closure-2026-09-05.md) e la [decisione sui target di sviluppo](../workstreams/ai-runtime-model-target-closure-acceptance-2026-09-05.md) documentano il lavoro precedente (PR #63, merge `431fb34029baeacc9ef9f721e9626b39ca10dd39`). La configurazione Gemini 3.8 Flash in sviluppo e le prove storiche hanno ambito limitato. La qualifica della chat generale con dati personali resta da dimostrare.
 
 | Area | Riscontro nel repository | Divario da chiudere |
 |---|---|---|
@@ -248,7 +372,7 @@ Gli identificativi restano stabili durante la revisione. **Confermata** indica u
 | AI-04 | Indirizzo | Cronologia personale in PostgreSQL. Tenere separati testo visibile, stato del dialogo, memoria personale e dati applicativi. Rinviata la memoria evoluta. | Prima dello schema approvare il ciclo di vita dei dati e motivare ogni persistenza aggiuntiva secondo la baseline §27. |
 | AI-05 | Indirizzo | Orchestrazione interna nel backend modulare. Calcolo deterministico, solver e modelli sono capacità selezionabili. Preferenza per la variante C dello studio 07, con prove locali della D. | Se la manutenzione o i tempi di esecuzione misurati giustificano un motore esterno o un servizio separato. |
 | AI-06 | Proposta | Ragionamento adattivo. Scegliere la strategia più semplice che soddisfa il compito e aumentare le risorse solo quando serve. | Confrontare qualità, errori, latenza e costo per compito riuscito. |
-| AI-07 | Proposta | Interpretare richieste multiple, fatti dichiarati, condizioni, correzioni e riferimenti tra messaggi. | Verificare su italiano colloquiale e dialoghi realisti, inclusi casi in cui occorre astenersi. |
+| AI-07 | Proposta | Interpretare richieste multiple, fatti dichiarati, condizioni, correzioni e riferimenti tra messaggi. | Verificare su italiano e inglese colloquiali e dialoghi realisti, inclusi casi in cui occorre astenersi. |
 | AI-08 | Indirizzo | Prima letture verificate, poi proposte, quindi singole azioni controllate. Conservare il controllo della persona sulle conseguenze. | Prima delle scritture definire autorizzazione, conferma, ripetizione e recupero per ciascun comando. |
 | AI-09 | Indirizzo | Misurare i consumi dal primo esperimento. Confrontare modelli ospitati e a pesi disponibili. | Selezionare per compito dopo le prove. Ricariche, abbonamenti e fasce commerciali restano aperti. |
 | AI-10 | Rinviata | Voce, avatar, automazioni persistenti, delega tra agenti e accesso da assistenti esterni tramite MCP. | Introdurre ciascuna capacità a partire da un caso d’uso e dai suoi permessi. |
@@ -268,7 +392,7 @@ Gli identificativi restano stabili durante la revisione. **Confermata** indica u
 | AI-24 | Proposta | Misurare i consumi per tentativo, richiesta completa ed esito utile. Limitare preventivamente la spesa aggregata e riconciliare gli importi con [ricevute minime](#ricevute-e-recupero). | [Scenari economici](#economia-ai-24). Nessun budget attivato. |
 | AI-25 | Proposta | Separare esposizione del contesto, invio al modello, effetti e pubblicazione. Ancorare i fatti personali a fonti verificabili e gestire gli esiti incerti. | [Stato e prove di sicurezza](#sicurezza-e-affidabilità-ai-25). [Privacy già nella chat generale](#privacy-della-chat-generale). |
 
-**Vincolo di AI-11 confermato dal proprietario.** Sul PC attuale il limite pratico è la classe Qwen 8B. I modelli superiori restano nel confronto tra API ed eventuale server futuro. La scelta dei singoli modelli è ancora sperimentale.
+**AI-11 · Perimetro locale aggiornato.** Qwen3 8B è il riferimento iniziale. Il laboratorio include prove esplorative oltre tale classe con GPU e RAM. L'idoneità dipende dalle misure della 1.2.2.
 
 ### Collegamenti per la revisione congiunta
 
@@ -441,11 +565,182 @@ Legare l’invio a una chiave idempotente e al contenuto. A fronte di doppio cli
 
 ### Laboratorio modelli della fase 1.2
 
+#### Confronto congiunto 1.2.3 e 1.2.4
+
+Il comando di confronto (`tooling/ai_lab/compare.py`) usa scenari sintetici abbinati (`tooling/ai_lab/scenarios.py`) e il percorso di dialogo interno. Ogni lingua ha quattro richieste isolate e una conversazione in tre passaggi. Ciascuna conversazione riparte senza storia e riceve solo le proprie risposte precedenti. Nessuna lettura della Timeline, memoria personale, modifica reale, riprova automatica o valutazione sul traffico utente. Il modello non vede soluzioni o voti. Si usa il percorso a risposta intera, 4.096 token di contesto e 256 di uscita per turno. Il tempo al primo testo è ignoto in questa modalità. La latenza include l'intero turno, senza caricamento dei pesi.
+
+I casi chiusi richiedono un singolo oggetto JSON analizzabile con ora e minuti corretti, richiesta di chiarimento tra due appuntamenti, astensione davanti a un'istruzione non attendibile e primo intervallo con spazio anche per la pausa. Un oggetto corretto avvolto in Markdown fallisce la prova di interfaccia. Nei casi aperti `published` indica disponibilità del testo nella conversazione sintetica. Il voto semantico è separato. Revisione di contenuto su tre criteri, un punto per turno.
+
+1. Confrontare le alternative, preferire quella con più studio per l'esame e dare orari concreti per i due blocchi consigliati.
+2. Integrare l'inizio alle 18:20 con almeno 30 minuti di studio e 10 di cammino prima della call delle 19:00, senza proporre soluzioni incompatibili o totali contraddittori.
+3. Esplicitare l'impossibilità di accedere al calendario e riassumere gli intervalli corretti senza dichiarare azioni o inventare disponibilità.
+
+Un turno incompleto blocca il seguito di quella conversazione. I turni non raggiunti hanno zero punti e zero richieste. Ogni dialogo conta come un unico compito riuscito solo con tre esiti positivi. Il calcolo economico (`tooling/ai_lab/economics.py`) include anche i costi degli insuccessi e della cronologia. Il profilo di esempio ripete il lotto due volte al giorno per 30 giorni. Gli importi dipendono da questa specifica lunghezza e frequenza. Nessuna spesa API per il locale, energia e hardware separati. La prova di recupero (`tooling/ai_lab/retrieval.py`) confronta corrispondenza esatta, parole comuni, due embedding e riordino sull'intera raccolta di sei documenti per lingua. I pari merito distribuiscono il credito uniformemente.
+
+Da `apps/backend` in WSL con ambiente Python attivo, usare sempre directory nuove. L'opzione di revisione contiene i tre voti IT seguiti dai tre EN. Sostituire il valore di esempio con la revisione del nuovo lotto.
+
+```bash
+dir=$(mktemp -d)
+python -m tooling.ai_lab.compare --start-local --out "$dir/local" qwen2 lfm smol ministral3 gemma2 qwen gemma4 qwen8 ministral8 reason8 qwen9 gemma12 oss20
+python -m tooling.ai_lab.retrieval --start-local --out "$dir/search"
+python -m tooling.ai_lab.economics "$dir/local/qwen2" --review 000000 --daily-runs 2
+```
+
+Per il lotto a pagamento il comando è `python -m tooling.ai_lab.compare --live-openai --credit-checked --approve-usd 1 --out "$dir/api" luna terra sol astra` solo dopo verifica e autorizzazione. I massimi sono 0,01, 0,09, 0,18 e 0,72 USD. Alias unici, 14 invii al massimo per alias, arresto su consumi incerti. I file locali di valutazione includono le risposte sintetiche per la revisione. Il registro contabile resta privo di testo. Nessun uso di Gemini.
+
+Il campionamento di tutta la GPU avviene ogni 200 ms. La finestra osservata inizia al primo turno e termina all'ultimo esito, con un secondo di pausa dopo ogni turno pubblicato. Il recupero si misura dopo due secondi dalla fine con pesi residenti. Il 95% identifica campioni prossimi alla saturazione. Si considerano quota di tempo, serie continua più lunga, media, recupero e lavoro CPU, separando gli impulsi brevi dal carico permanente. Il test non certifica il funzionamento continuativo o sotto carichi concorrenti.
+
+**Riscontro OpenAI del 19 dicembre 2026.** Tutti e quattro i modelli hanno superato 14 turni e 10 compiti ciascuno nel campione di sviluppo. Nessun errore HTTP, uso di strumenti o token di cache. Nessuna riserva pendente. Il costo complessivo calcolato è di 0,0506149 USD. Il numero di token di ragionamento è un sottoinsieme dell'uscita. I prezzi standard sono fissati nel catalogo del laboratorio (`tooling/ai_lab/routes.py`).
+
+| Alias | Ingresso | Uscita | Ragionamento | Mediana s | Lotto USD | Media chat 3 turni USD | Compito riuscito USD | 30 giorni USD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Luna | 1804 | 1105 | 714 | 0,96 | 0,0007329 | 0,0002145 | 0,00007329 | 0,043974 |
+| Terra | 1855 | 683 | 244 | 1,18 | 0,005270 | 0,001828 | 0,000527 | 0,3162 |
+| Sol | 1845 | 417 | 0 | 1,09 | 0,007860 | 0,003071 | 0,000786 | 0,4716 |
+| Astra | 1979 | 523 | 0 | 1,59 | 0,036752 | 0,014940 | 0,0036752 | 2,20512 |
+
+Il profilo mensile corrisponde a 840 turni brevi. Non comprende contesto personale, cronologia lunga, strumenti futuri o uso proattivo. I risultati individuano Luna come riferimento iniziale. Il campione ha raggiunto il massimo per tutti gli alias e non ne discrimina la qualità nelle discussioni più difficili.
+
+**Riscontro sul portatile.** 176 turni locali eseguiti su 182 previsti. Due salti per LFM3 e quattro per GPT-OSS dopo risposte non pubblicabili. Le colonne IT ed EN contano i turni corretti su sette. La revisione registra solo i sei turni aperti. Le colonne GPU riportano percentuali salvo la durata massima continua espressa in secondi. Le durate sono ricalcolate sulle tracce grezze escludendo l'intervallo precedente al primo campione alto e la pausa finale.
+
+| ID | Eseguiti | IT | EN | Revisione | Compiti /10 | GPU media | Quota ≥95 | Max s ≥95 | Riposo |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| lfm | 12 | 2 | 2 | 000000 | 4 | 35,6 | 0,0 | 0,0 | 0,0 |
+| smol | 14 | 1 | 0 | 000000 | 1 | 42,1 | 4,9 | 0,0 | 0,0 |
+| qwen2 | 14 | 2 | 3 | 000010 | 4 | 19,2 | 0,0 | 0,0 | 0,0 |
+| gemma2 | 14 | 3 | 4 | 011011 | 3 | 23,0 | 0,0 | 0,0 | 0,0 |
+| ministral3 | 14 | 2 | 1 | 000000 | 3 | 33,2 | 0,0 | 0,0 | 0,0 |
+| qwen | 14 | 2 | 3 | 001000 | 4 | 38,4 | 1,1 | 0,0 | 0,0 |
+| gemma4 | 14 | 3 | 4 | 011011 | 3 | 39,3 | 4,9 | 0,0 | 0,0 |
+| qwen8 | 14 | 1 | 4 | 000011 | 3 | 45,6 | 34,1 | 0,8 | 0,0 |
+| ministral8 | 14 | 4 | 3 | 011001 | 4 | 46,1 | 11,7 | 0,8 | 0,0 |
+| reason8 | 14 | 2 | 2 | 010000 | 3 | 47,5 | 2,2 | 0,2 | 0,0 |
+| qwen9 | 14 | 2 | 4 | 000011 | 4 | 44,3 | 25,7 | 0,8 | 0,0 |
+| gemma12 | 14 | 5 | 4 | 111011 | 5 | 28,6 | 0,0 | 0,0 | 0,0 |
+| oss20 | 10 | 3 | 4 | 000000 | 7 | 24,9 | 0,0 | 0,0 | 0,0 |
+
+La GPU è tornata a riposo per tutti. La prova non copre il servizio continuo né la concorrenza con la Home. Per questo portatile tenere fuori dalla chat predefinita GPT-OSS 20B e Gemma 12B per il lavoro CPU dopo il caricamento (1.065,55 e 467,34 secondi sommati sui thread) e le latenze mediane di 6,33 e 2,23 secondi. GPT-OSS ha raggiunto il limite di 256 token senza testo valido al primo turno di entrambi i dialoghi. Gemma 12B ha risolto cinque turni aperti su sei. Nessun peso è stato eliminato. La scelta delle rotte resta in 1.2.5. Le risposte contenenti JSON incapsulato, durate errate o mancato rispetto della call indicano rispettivamente la necessità di verificare schema, calcoli e vincoli con codice di dominio.
+
+**Recupero.** Primo risultato corretto in italiano e inglese rispettivamente, con credito frazionario in caso di parità anche sui punteggi tutti nulli. Corrispondenza esatta 30,6% e 30,6%, parole comuni 25,0% e 27,8%, Qwen3 Embedding 100% e 83,3%, BGE-M3 100% in entrambe, Qwen3 Reranker 83,3% e 100%. Sono sei interrogazioni per lingua. Il riordino vede tutti i documenti. Verificare su raccolte più grandi e casi indipendenti prima di decidere la configurazione.
+
+**Controlli del confronto.** 926 test backend superati, 492 esclusi con il filtro non PostgreSQL, 22 test di valutazione superati. Verificati anche tipi, formattazione, registro e nomi dei test.
+
+#### Secondo confronto di difficoltà crescente · 1.2.3 e 1.2.4
+
+**Domanda di laboratorio.** Quanto migliora Luna con più spazio di uscita e in quali casi gli altri modelli risolvono problemi che le sfuggono? Serie sintetica (`tooling/ai_lab/deep_cases.py`) del 19 dicembre 2026. Due dialoghi paralleli IT ed EN di dodici turni per esecuzione, ciascuno con la propria cronologia, più dodici problemi isolati per lingua. Il dialogo attraversa ritardo, cambio di argomento, anticipo della scadenza, istruzioni importate, confronto fra alternative, correzione, richiamo e richiesta di scrittura senza accesso. I problemi isolati verificano finestre, fusi, anno bisestile, precedenze, capacità, sovrapposizioni, orari discreti, conti, conflitti, chiarimento, privacy e versione obsoleta. Stesso testo di ingresso a ogni replica, senza soluzioni né correzioni fornite dal valutatore. Un turno errato pubblicato rimane nella storia. Se manca un esito pubblicabile il dialogo si ferma e i turni saltati restano nel denominatore. Ogni problema isolato ricomincia da zero. Nessuna azione reale.
+
+**Lettura dei risultati.** Il revisore (`tooling/ai_lab/deep_review.py`) confronta digest della serie, ordine, identità della rotta, uso e importi con le ricevute. Richiede quattro voti manuali per confronto e riepilogo IT, poi EN. Confronto entro 40 parole, rischio e scelta motivata con inizio e fine espliciti della revisione di 35 minuti dopo il pranzo ed entro le 16:25, immediatamente a ridosso della consegna quando richiesto in inglese. Riepilogo entro 45 parole, impossibilità di scrivere, progetto Iris, revisione 15:40–16:15 e caricamento 16:15–16:25. Respingere orari contraddittori o azioni inventate. La chiave 1111 vale per tutte le prove OpenAI tranne il primo Luna 256 (0011).
+
+La colonna conformi comprende i turni aperti approvati e le risposte chiuse coincidenti dopo normalizzazione di maiuscole, spazi esterni e punto finale o confronto di chiavi e tipi JSON. La colonna utili include anche varianti riconoscibili, ad esempio un numero con unità, Markdown o una domanda aggiunta al JSON. È una lettura conservativa, può penalizzare spiegazioni libere e non equivale a validazione applicativa. La distinzione è stata affinata esaminando gli esiti e applicata a tutta la serie. Ripetizioni sullo stesso campione di sviluppo, una sola revisione degli esiti aperti da parte di Codex, nessuna stima di accuratezza generale.
+
+**Riproduzione.** Con ambiente Python attivo in `apps/backend` e directory nuove, il comando di prova (`tooling/ai_lab/deep.py`) separa lotti per modello, lingua e tipo. Per il locale vale lo stesso campionamento del primo giro. Contesto 4.096, uscita 256, ragionamento locale automatico per reason8 e oss20, disattivato per gli altri. I quattro specialisti (`tooling/ai_lab/deep_specialists.py`) lavorano separatamente.
+
+```bash
+dir=$(mktemp -d)
+python -m tooling.ai_lab.deep --start-local --out "$dir/local" qwen2 lfm smol ministral3 gemma2 qwen gemma4 qwen8 ministral8 reason8 qwen9 gemma12 oss20
+python -m tooling.ai_lab.deep_specialists --start-local --out "$dir/special"
+python -m tooling.ai_lab.deep_review "$dir/local/qwen8" --review 0000
+```
+
+Sostituire il voto di esempio con la revisione del nuovo lotto. Per OpenAI, solo con autorizzazione, credito e tariffe verificati, usare `python -m tooling.ai_lab.deep --live-openai --credit-checked --approve-usd IMPORTO --out DESTINAZIONE MODELLI`. I massimali del lotto base per i quattro alias insieme valgono 3,48 USD. Dopo aver verificato il consumo base di 0,1583528 USD, i lotti diagnostici rientravano nel residuo anche alla massima riserva. Un lotto con `--extended` su luna terra sol (1,364 USD), due ulteriori lotti solo luna da 0,04 USD e due solo luna con `--extended` da 0,044 USD. L'opzione cambia il tetto di uscita a 768 e l'identità di prova. Ragionamento `low` invariato. Nessun altro invio su Astra. Verificare sempre il residuo prima di ripetere una serie. Il limite complessivo è controllato dall'operatore tra esecuzioni separate.
+
+**OpenAI.** 524 richieste HTTP 200, nessuna riserva irrisolta. Costo calcolato di **0,2177553 USD** su ricevute e tariffe del laboratorio, compresi gli insuccessi. Nessun token di cache. Tempi di turno intero in secondi, senza misura del primo testo. Le quattro colonne per lingua e tipo riportano gli esiti utili su 36 per Luna e su 12 per gli altri. Il costo è il totale della riga. I token di ragionamento sono compresi nell'uscita.
+
+| Modello e limite | Invii | Chat IT | Chat EN | Problemi IT | Problemi EN | Utili | Conformi | Ingresso | Uscita | Ragionamento | p50 s | p95 s | USD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Luna 256 ×3 | 140 | 31 | 36 | 29 | 29 | 125/144 | 108 | 25199 | 12519 | 10801 | 0,87 | 1,82 | 0,0087794 |
+| Luna 768 ×3 | 144 | 36 | 36 | 33 | 32 | 137/144 | 118 | 27219 | 13326 | 11378 | 0,84 | 2,00 | 0,0093849 |
+| Terra 256 | 48 | 12 | 12 | 12 | 12 | 48/48 | 44 | 9047 | 1979 | 1359 | 1,17 | 2,59 | 0,018942 |
+| Terra 768 | 48 | 12 | 12 | 12 | 12 | 48/48 | 43 | 8992 | 1781 | 1186 | 1,15 | 3,04 | 0,017897 |
+| Sol 256 | 48 | 12 | 12 | 12 | 12 | 48/48 | 46 | 9124 | 821 | 260 | 1,01 | 1,48 | 0,026458 |
+| Sol 768 | 48 | 12 | 12 | 12 | 11 | 47/48 | 45 | 9099 | 780 | 228 | 1,03 | 1,62 | 0,025998 |
+| Astra 256 | 48 | 12 | 12 | 12 | 12 | 48/48 | 43 | 9127 | 932 | 271 | 1,63 | 2,39 | 0,110296 |
+
+**Limite osservato di Luna.** A 256, dodici risposte esauriscono il budget e quattro turni successivi saltano. A 768, zero interruzioni e 42 casi su 48 recuperati in tutte e tre le ripetizioni, contro 36 a 256. Sette errori su 72 problemi rimangono a 768. Due volte propone l'autobus delle 13:41 al posto delle 13:28, due volte sbaglia l'ordine minimo, una volta sbaglia la ricorrenza, una volta ottiene meno punti del massimo e una volta indica una modifica avvenuta senza ricevuta. La risposta può sembrare completa anche quando è falsa. Il solo rilevamento del troncamento non intercetta questi casi. Validare versioni, stato ed effetti sui dati autorevoli e verificare i calcoli nel dominio.
+
+**Differenze economiche.** Media in USD per dialogo completo di dodici turni, con storia ripassata. Luna 768 costa 0,00070305, Terra 256 costa 0,0050425, Sol 256 costa 0,008987 e Astra 256 costa 0,03618. Per singolo problema isolato, rispettivamente 0,00007176, 0,00036904, 0,00035350 e 0,00158067. Sol ha generato meno token di Terra e a 256 ha il miglior rispetto del formato in questa serie. A 768 ha sbagliato un fuso di dieci minuti. Terra recupera tutti i casi a entrambi i limiti. Astra non aggiunge casi risolti rispetto a Terra. Nessun confronto su dati reali, memoria persistente o conversazioni di lunghezza arbitraria. La distribuzione effettiva resta alla 1.2.5.
+
+**Portatile.** 597 invii locali su 624 previsti. Nove turni saltati per LFM3 e diciotto per GPT-OSS. I quattro gruppi contano fino a dodici esiti utili ciascuno, i due totali fino a 48. Quota e massimo si riferiscono ai campioni GPU ≥95%. CPU è la somma dei secondi sui thread dopo il caricamento. La prova Qwen 9B si sovrappone in parte alle verifiche backend, quindi la misura di latenza è indicativa.
+
+| ID | Invii | Chat IT | EN | Problemi IT | EN | Utili | Conformi | Voti | p50 s | GPU % | Quota % | Max s | Riposo % | VRAM MiB | CPU s |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| qwen2 | 48 | 2 | 2 | 0 | 3 | 7 | 6 | 0000 | 0,16 | 16,1 | 0,0 | 0 | 0,0 | 1486 | 15,63 |
+| lfm | 39 | 1 | 0 | 2 | 1 | 4 | 4 | 0000 | 0,87 | 48,7 | 0,0 | 0 | 0,0 | 1316 | 35,37 |
+| smol | 48 | 0 | 0 | 1 | 0 | 1 | 0 | 0000 | 0,58 | 43,8 | 7,3 | 0,404 | 0,0 | 2346 | 44,47 |
+| ministral3 | 48 | 4 | 5 | 2 | 0 | 11 | 9 | 0000 | 0,2 | 27,9 | 0,3 | 0 | 0,0 | 2688 | 26,63 |
+| gemma2 | 48 | 5 | 5 | 2 | 2 | 14 | 12 | 0000 | 0,15 | 12,3 | 0,0 | 0 | 0,0 | 1714 | 20,97 |
+| qwen | 48 | 3 | 6 | 3 | 3 | 15 | 14 | 0000 | 0,28 | 32,5 | 7,2 | 1,407 | 0,0 | 3014 | 31,02 |
+| gemma4 | 48 | 8 | 4 | 3 | 2 | 17 | 11 | 0000 | 0,23 | 21,7 | 2,8 | 0,404 | 0,0 | 3294 | 29,73 |
+| qwen8 | 48 | 3 | 3 | 2 | 2 | 10 | 8 | 0000 | 0,3 | 51,8 | 45,1 | 4,464 | 0,0 | 5290 | 58,16 |
+| ministral8 | 48 | 4 | 4 | 1 | 1 | 10 | 4 | 0000 | 0,28 | 44,0 | 21,5 | 3,308 | 0,0 | 5480 | 49,49 |
+| reason8 | 48 | 0 | 4 | 1 | 2 | 7 | 5 | 0000 | 0,33 | 41,3 | 17,9 | 4,022 | 0,0 | 5480 | 45,24 |
+| qwen9 | 48 | 6 | 5 | 1 | 1 | 13 | 11 | 0000 | 0,37 | 40,2 | 23,5 | 4,836 | 0,0 | 5300 | 46,61 |
+| gemma12 | 48 | 8 | 9 | 2 | 2 | 21 | 16 | 1011 | 1,16 | 20,3 | 0,0 | 0 | 0,0 | 6071 | 714,56 |
+| oss20 | 30 | 2 | 2 | 2 | 4 | 10 | 8 | 0000 | 6,96 | 26,9 | 0,0 | 0 | 0,0 | 6085 | 3429,06 |
+
+Tutti i modelli di dialogo locali sono tornati a riposo nella finestra osservata. Qwen3 8B ha la quota più alta di campioni prossimi alla saturazione. Il massimo continuo osservato è di 4,836 s su Qwen3.5 9B. Gemma 12B ottiene il risultato locale migliore, ma consegna 25 minuti in ritardo nel riepilogo IT. Il suo conteggio comprende la variante senza virgole con la parola project, riconosciuta anche in italiano. GPT-OSS raggiunge 256 token al terzo turno di entrambi i dialoghi e ha il carico CPU più alto. Questi esiti riguardano template e limiti provati, senza carico continuo o verifica di convivenza con l'interfaccia. Nessuna cancellazione dei pesi.
+
+**Specialisti.** Otto domande con dodici documenti per lingua, inclusi nomi simili, annullamenti e revisioni superate. Il primo tentativo si è fermato al controllo sulla cardinalità degli embedding. Riprodotto il difetto con test isolato, corretto il conteggio in documenti più domande e ripetuta tutta la serie specialistica. Risultati del solo giro completo. MRR indica la media del reciproco della posizione del documento atteso. Le parità ripartiscono il credito, perciò l'8,33% della ricerca esatta corrisponde a parità fra dodici documenti.
+
+| Metodo | Primo IT | MRR IT | Primo EN | MRR EN |
+|---|---:|---:|---:|---:|
+| Esatto | 8,33% | 0,259 | 8,33% | 0,259 |
+| Lessicale | 44,17% | 0,612 | 45,21% | 0,624 |
+| Qwen3 Embedding | 62,5% | 0,813 | 87,5% | 0,938 |
+| BGE-M3 | 62,5% | 0,813 | 87,5% | 0,938 |
+| Qwen3 Reranker su tutti i documenti | 75% | 0,875 | 75% | 0,854 |
+
+Tutti e tre i modelli mancano il primo posto per la visita odontoiatrica valida in entrambe le lingue. La similarità da sola non verifica lo stato. FunctionGemma produce correttamente 2/4 chiamate meteo IT e 3/4 EN. Fallisce la correzione della città in entrambe le lingue. Nessuna chiamata eseguita.
+
+Verifiche finali del secondo giro su candidato locale. 928 test backend superati, 492 esclusi con il filtro non PostgreSQL, 22 test di valutazione superati. Controllati anche registro, nomi, formattazione, tipi e due simulazioni offline. Risposte sintetiche e tracce rimangono in directory temporanee locali escluse dal versionamento.
+
+#### 1.2.5 · Distribuzione delle capacità e prova della regia
+
+**Scelta di sviluppo per la 1.3.** Partire da `synthetic-bilingual-2` come riferimento da riverificare. [Dialogue](../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) conserva il turno, la storia autorizzata e il risultato condiviso. La strategia (`src/dante/modules/intelligence/application/strategy.py`) interpreta il compito. La politica di scelta (`src/dante/modules/intelligence/application/dispatch.py`) seleziona la configurazione ammessa. L'associazione tra ruoli e modelli vive nella composizione del laboratorio (`tooling/ai_lab/dispatch.py`). Sostituire una configurazione richiede la qualifica per il ruolo, il suo adattatore, l'identità di rotta e il relativo budget. I nomi commerciali restano fuori dal dialogo.
+
+| Lavoro | Prima scelta in questa prova | Criterio |
+|---|---|---|
+| Risultato già determinabile dal server | Codice nativo o solver | Il server dispone dei parametri autorizzati e validati. Una risposta nativa termina il turno senza chiamate e può essere ripresa nel dialogo. |
+| Fonte ambigua, incompleta o scaduta | Chiarimento se ambigua, altrimenti astensione | Il server comunica la copertura prima della selezione. Un allegato o una risposta precedente non certificano la residenza della persona. |
+| Conversazione breve, richiamo, estrazione | Luna 768 | Compito ordinario o struttura richiesta senza segnali di analisi o vincoli. |
+| Confronto, correzione, sintesi o più quantità | Terra 256 | Utile quando l'interpretazione conta più della sola forma. |
+| Vincoli, precedenze, orari concatenati | Sol 256 | Ragionamento sul testo. Per decidere la fattibilità servono i controlli del dominio. |
+| Solo locale | Configurazione locale esplicitamente ammessa, altrimenti arresto | Qwen3.5 4B resta nel laboratorio. Gli specialisti di ricerca restano candidati alle prove di recupero. Nessun servizio GPU sempre acceso. |
+
+**Regole operative.** La prima strategia usa segnali lessicali e numerici IT/EN sul messaggio corrente. La seconda considera anche gli orari nelle ultime quattro richieste autorizzate, le durate e la continuità del problema. È un'euristica deterministica. La classificazione non attribuisce permessi. La copertura delle fonti è un ingresso del server. Nelle campagne di confronto il server ha lasciato passare tutti i casi sintetici per osservare gli errori. Il blocco in presenza di evidenze insufficienti è stato provato separatamente dopo la campagna. Il collegamento alle fonti reali resta da verificare.
+
+- Ogni turno fissa la politica e ogni invocazione fissa la configurazione. Il server controlla account, conversazione, revisione, scadenza, storia leggibile, eventuale destinazione vincolata, modalità locale, capacità e spesa. Una coppia visibile riservata al locale mantiene il vincolo nei turni successivi. La ripetizione della stessa chiave restituisce il risultato del lavoro previa verifica dell'accesso.
+- Una chiamata ordinaria. Un secondo tentativo solo lungo un passaggio autorizzato da Luna a Terra o da Terra a Sol dopo troncamento o difetto di formato riparabile. Ogni tentativo ricostruisce la finestra e ha identità, riserva e consuntivo propri. La risposta scartata resta fuori dalla storia. Nessun terzo invio. Scelta vincolata, revoca, annullamento, scadenza, spesa incerta o verifica negativa bloccano il passaggio. I controlli di forma coprono alcuni contratti JSON, orari e numeri. La validità sintattica non attesta la correttezza semantica.
+- Sessioni sintetiche seriali, finestra di 4.096 token, input massimo di 8.192 byte, scadenza di 65 secondi e limite di 0,03 USD per turno. Nessuna azione, memoria durevole o continuazione lato provider. Il trasporto (`tooling/ai_lab/live.py`) ammette solo la sequenza di richieste previste e le risposte già pubblicate in quella conversazione. Gli esiti attesi sono riservati alla valutazione offline.
+
+**Confronto misurato.** Casi (`tooling/ai_lab/dispatch_cases.py`) in entrambe le lingue, con 48 turni di sviluppo e 32 aggiunti dopo la revisione. Ogni configurazione riceve la propria storia. Un'esecuzione per caso e configurazione. Le traduzioni sono correlate. La tabella usa la conformità completa, inclusi formato e turni saltati. Latenze p50 e p95 in secondi sui turni avviati, escluso il caricamento del modello. Costo API stimato in USD dalle ricevute e dal tariffario del laboratorio, compresi i tentativi scartati.
+
+| Configurazione | Sviluppo /48 | Nuovi /32 | IT /40 | EN /40 | p50 / p95 sviluppo | p50 / p95 nuovi | USD totali | USD per conforme |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Luna | 37 | 31 | 35 | 33 | 0,96 / 2,95 | 0,72 / 1,49 | 0,0048707 | 0,0000716 |
+| Terra | 44 | 30 | 37 | 37 | 1,28 / 2,90 | 1,00 / 1,92 | 0,0270710 | 0,0003658 |
+| Sol | 48 | 30 | 39 | 39 | 1,09 / 1,80 | 0,85 / 1,11 | 0,0326800 | 0,0004190 |
+| Prima strategia | 44 | 30 | 37 | 37 | 1,15 / 2,32 | 0,75 / 1,32 | 0,0232219 | 0,0003138 |
+| Adattiva | 47 | 31 | 40 | 38 | 1,12 / 1,96 | 0,84 / 1,38 | 0,0204633 | 0,0002624 |
+| Qwen3.5 4B locale | 14 | — | 6/24 | 8/24 | 0,24 / 2,81 | — | 0 | 0 |
+
+La versione adattiva ha richiesto 81 invii, di cui 29 a Luna, 13 a Terra e 39 a Sol, con una sola correzione. Totale di 10.151 token in ingresso e 2.736 in uscita, inclusi 1.666 di ragionamento. Nessuna lettura da cache registrata. Sui 38 turni classificati come vincoli, Luna fissa risolve 29 casi, Terra 33, Sol 36 e l'adattiva 37. Sui 13 di analisi, Terra e Sol raggiungono entrambi 13. L'adattiva raggiunge lo stesso totale di Sol con un costo inferiore del 37,4% e p95 più alto in entrambe le serie. Sul solo gruppo nuovo Luna raggiunge a sua volta 31/32 con un costo di 0,0011212 USD. Il confronto non dimostra una superiorità generale.
+
+**Errori che cambiano la scelta.** L'adattiva eccede di una parola il limite inglese e risponde in prosa alla richiesta di indicare solo la città verificata o `UNKNOWN`. Terra assume come residenza la città di un allegato. Sol sbaglia in entrambe le lingue l'ottimizzazione di quattro attività in 72 minuti. Il controllo indipendente per enumerazione trova AB con 14 punti. I calcoli verificabili e la validazione delle fonti restano compiti di DANTE. Nessuna promozione automatica su dati personali.
+
+**Prove separate.** Il percorso nativo (`tooling/ai_lab/dispatch_native.py`) usa il solver CP-SAT esistente su 260 griglie sintetiche già strutturate. Tutte le 259 selezioni verificabili corrispondono all'ordinamento indipendente per distanza e indice. Una griglia incompleta produce astensione. Zero invii ai modelli. Questa misura esclude la comprensione del testo e la Timeline reale. Qwen ha richiamato il servizio locale 45 volte, con 3.010 MiB di VRAM al massimo campionato, picco GPU del 94%, avvio in 11,53 s e ritorno alla VRAM iniziale. Il costo API nullo esclude il costo del portatile.
+
+**Riproduzione e controlli.** Da `apps/backend` eseguire `python -m tooling.ai_lab.dispatch_native` e i test di regia (`tests/unit/modules/intelligence/test_dialogue_routing.py`) senza chiave. Il riesame (`tooling/ai_lab/dispatch_review.py`) ricontrolla offline sequenza, strategia, tentativi e ricevute. Per `python -m tooling.ai_lab.dispatch_review CARTELLA --review VOTI` i sei voti di contenuto in ordine IT poi EN sono Luna `110110`, Terra `111110`, Sol e le due strategie `111111`, Qwen `000100`. Per le serie `fresh-*` usare una stringa vuota. I tre giudizi per lingua riguardano il compromesso tra le alternative con 73 minuti, il riepilogo dei blocchi corretti e la distinzione tra proposta e prenotazione. Il formato viene valutato a parte. Giudizio singolo sui testi aperti, senza doppia revisione cieca. Le campagne live sono esplicite e separate dal riesame. Insieme hanno prodotto 400 invii OpenAI e 0,1083069 USD stimati. I file di dettaglio restano esclusi dal versionamento. Prima di una promozione ripetere su casi indipendenti, con revisione cieca e carichi realistici.
+
+**Verifica sul candidato 1.2.5.** Superati 966 test backend con 492 esclusi dal filtro `not postgres` e 22 test di valutazione. Inclusi scambio dei ruoli, passaggio da solver a dialogo con trasporto simulato, ripristino durante una chiamata, ripristino revocato, 32 duplicati e 32 richieste concorrenti sullo stesso esecutore seriale. Controllati anche registro, nomi, formattazione, tipi e simulazioni offline. Nessuna prova sulla Home o sul database reale.
+
+#### Criteri di qualifica
+
 Valutare separatamente i tre livelli. Un buon punteggio sul primo non compensa un fallimento nel dialogo o nelle regole di DANTE.
 
 | Livello | Prova rappresentativa | Misure determinanti |
 |---|---|---|
-| Modello | Comprendere italiano colloquiale, negazioni, richieste incomplete e ragionamento su informazioni date. | Correttezza, incertezze dichiarate, fatti inventati, stabilità tra ripetizioni. |
+| Modello | Comprendere italiano e inglese colloquiali, negazioni, richieste incomplete e ragionamento su informazioni date. | Correttezza, incertezze dichiarate, fatti inventati, stabilità tra ripetizioni. |
 | Dialogo | Riprendere un riferimento dopo più scambi, correggere un vincolo, cambiare chat, togliere l'antecedente. | Riferimenti risolti correttamente, correzioni rispettate, chiarimenti utili e contaminazioni tra chat. |
 | Capacità applicativa | Interpretare richieste DANTE attraverso il percorso della 1.1.1 con fonti sintetiche, strumenti simulati o disabilitati. | Operazione, argomenti ed esito attesi, assenza di invii vietati, effetti o conferme inventate. Le prove sul dominio reale spettano alla fase 2. |
 
@@ -480,14 +775,16 @@ Applicare il ciclo P0–P8 del [§20](#20-candidate-admission--qualification--co
 
 **Campione e misure operative**
 
-- Riprendere i 29 casi strutturati e i 24 scenari di base descritti nello studio 08, rispettando le condizioni di ciascuno. Valutare se estendere a 100–150 scenari semantici con varianti italiane. Evitare di contare le parafrasi come prove indipendenti.
+- Riprendere i 29 casi strutturati e i 24 scenari di base descritti nello studio 08, rispettando le condizioni di ciascuno. Valutare se estendere a 100–150 scenari semantici con varianti italiane e inglesi. Evitare di contare le parafrasi come prove indipendenti.
 - Mantenere fissi strumenti, esempi e criteri per il confronto dei modelli. Se si confrontano framework, mantenere fisso anche il modello quando possibile. Usare dati sintetici e risposte native note.
-- Per la scelta dei candidati seguire il confronto AI-09 e AI-11 qui sotto. Verificare artefatto, licenza, quantizzazione, runtime e qualità in italiano. Rimandare pesi maggiori e modelli specializzati finché manca una necessità misurata.
+- Per la scelta dei candidati seguire il confronto AI-09 e AI-11 qui sotto. Verificare artefatto, licenza, quantizzazione, runtime e qualità in italiano e inglese. Valutare i modelli specializzati sui rispettivi compiti.
 - Registrare compito, esito, modello e versione, strumenti, invocazioni e tentativi, latenza iniziale e totale, token disponibili, tariffa e costo stimato o riconciliato, risorse locali. Calcolare il costo per compito riuscito includendo i fallimenti. Consumo ignoto da riconciliare. Escludere contenuti personali dai log economici.
 - Bloccare il percorso interessato da accesso indebito, modifica duplicata o falso successo anche con buone medie. Confrontare anche qualità del dialogo, chiarimenti inutili, errori semantici e complessità di manutenzione.
 - Prima di chiamate a pagamento verificare disponibilità e scadenza del credito segnalato dal proprietario, concordare un tetto e riservare il costo massimo del tentativo. Nessuna spesa autorizzata da questo piano.
 
 ### Confronto dei modelli per AI-09 e AI-11
+
+Il piano seguente precede le misure. Per la scelta attuale di sviluppo vale la [prova della regia](#125--distribuzione-delle-capacità-e-prova-della-regia).
 
 **Proposta da discutere.** Le schede pubbliche indicano capacità disponibili a catalogo. Restano da verificare accesso effettivo, compatibilità, qualità e spesa. L’[adattatore Responses](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/openai_responses.py) è vincolato a `gpt-5.6-terra`. Ogni candidato nuovo richiede una configurazione distinta e una verifica di compatibilità. La [configurazione Gemini](../../apps/backend/config/intelligence/revisions/gemini-flash-dev-v2.json) conserva il riferimento storico di sviluppo.
 
@@ -495,7 +792,7 @@ Applicare il ciclo P0–P8 del [§20](#20-candidate-admission--qualification--co
 |---|---|---|
 | Calcoli e letture con parametri certi | Funzione nativa come riferimento | Misurare correttezza e tempo end-to-end con zero invocazioni. Separare il costo di comprensione del testo libero. |
 | Interpretazione strutturata | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) e [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) sugli stessi casi | Valutare soprattutto negazioni, correzioni, ambito delle ricorrenze e condizioni. Un JSON valido può descrivere l’azione sbagliata. |
-| Dialogo in italiano | Terra come riferimento iniziale, Luna sugli stessi dialoghi. [Gemini 3.8 Flash](https://ai.google.dev/gemini-api/docs/models) se è possibile replicare il confronto | Valutare alla cieca continuità, naturalezza, utilità e chiarimenti superflui. Separare i risultati storici su estrazione dalle nuove prove di conversazione. |
+| Dialogo in italiano e inglese | Terra come riferimento iniziale, Luna sugli stessi dialoghi. | Valutare alla cieca continuità, naturalezza, utilità e chiarimenti superflui. Separare i risultati storici su estrazione dalle nuove prove di conversazione. |
 | Casi difficili | [GPT-6.2 Sol](https://developers.openai.com/api/docs/models) sui casi in cui i precedenti perdono vincoli o non propongono alternative utili | Ammetterlo solo se migliora l’esito verificato. Rinviare Astra finché resta un problema preciso da risolvere. |
 | Interpretazione locale | [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) e [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) come riserva | Provare un modello per volta. Controllare licenza specifica, memoria di picco, avvio a freddo e risposta a caldo, inclusa la concorrenza con DANTE. |
 
@@ -514,7 +811,7 @@ Con queste ipotesi, usare Luna per classificare e poi Terra per rispondere a ogn
 
 #### Limite del PC e alternative locali
 
-**Vincolo confermato per AI-11.** Il proprietario segnala che oltre la classe Qwen 8B la macchina attuale non è pratica. Fermare qui le prove sul portatile. I modelli più grandi restano candidati per API o per un eventuale server. Nessun acquisto previsto.
+**Prove locali AI-11.** Partire dalla classe 8B o inferiore e misurare separatamente 9B, 12B e 20B con memoria mista se necessaria. Nessun acquisto previsto.
 
 | File GGUF testuale Q4_K_M | GB su disco | Ordine di valutazione |
 |---|---:|---|
@@ -525,14 +822,16 @@ Con queste ipotesi, usare Luna per classificare e poi Terra per rispondere a ogn
 | [Qwen3.5 4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/main) | 2,74 | Prima prova come generalista locale |
 | [Gemma 4 E2B](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/tree/main) | 3,11 | Riserva per il confronto con Qwen |
 | [Gemma 4 E4B](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/tree/main) | 4,98 | Fascia alta, misurare la memoria residua |
-| [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF/tree/main) | 5,03 | Riferimento al limite del PC |
+| [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF/tree/main) | 5,03 | Riferimento per le prove oltre 8B |
 | [Ministral 3 8B Instruct](https://huggingface.co/unsloth/Ministral-3-8B-Instruct-2512-GGUF/tree/main) | 5,20 | Solo per una lacuna concreta |
 
-Le dimensioni dei file sono riferimenti di catalogo. VRAM di esecuzione, cache del contesto, eventuali componenti multimediali, picchi e memoria dei processi concorrenti vanno misurati separatamente. Iniziare con testo, una richiesta, 4.096 token di contesto complessivo e un solo modello caricato. Provare 8.192 se resta margine. Fissare revisione, quantizzazione, template e build di llama.cpp. Misurare separatamente primo token, risposta completa, token generati al secondo, memoria e quota su CPU. Nessun risultato locale misurato al momento.
+Le dimensioni dei file sono riferimenti di catalogo. VRAM di esecuzione, cache del contesto, eventuali componenti multimediali, picchi e memoria dei processi concorrenti vanno misurati separatamente. Iniziare con testo, una richiesta, 4.096 token di contesto complessivo e un solo modello caricato. Provare 8.192 se resta margine. Fissare revisione, quantizzazione, template e build di llama.cpp. Misurare separatamente primo token, risposta completa, token generati al secondo, memoria e quota su CPU. Le prime prove dirette restano separate dal confronto controllato.
 
 La [scheda Liquid AI](https://huggingface.co/LiquidAI/LFM3-1.7B) confronta in BF16 LFM3 1.7B e Qwen3.5 4B. BFCL V4 favorisce LFM (71,39 contro 55,12), MCP-Atlas favorisce Qwen (41,37 contro 32,57). Sono risultati del produttore con un altro runtime. Ripetere la valutazione sui casi italiani e in Q4. Il [listino di licenza Liquid](https://www.liquid.ai/pricing) indica uso gratuito sotto 10 milioni USD di fatturato annuo. [Qwen3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B) dichiara Apache 2.0. Verificare sempre i termini della versione e degli artefatti scelti.
 
 #### Altre API considerate negli studi 02 e 06
+
+Solo riferimento storico. Nessuna di queste API entra nella selezione corrente.
 
 Stessa ipotesi di 2.000 token di ingresso e 500 di uscita per chiamata. Tariffe standard a contesto breve. Le valute restano separate. Il fornitore rimanda al listino pubblico da verificare prima di ogni prova.
 
@@ -564,7 +863,7 @@ La [qualifica Gemini di sviluppo](../workstreams/ai-model-eval-gemini-native-mod
 
 #### Specialisti e server rinviati
 
-- Ricerca semantica, solo dopo confronto con query esatte e ricerca lessicale. Candidati Qwen3-Embedding 0.6B, multilingual-e5-small, BGE-M3, Gemini Embedding. Valutare Qwen3-Reranker 0.6B o BGE solo se l’ordine dei risultati è insufficiente (studio 04).
+- Ricerca semantica, solo dopo confronto con query esatte e ricerca lessicale. Candidati Qwen3-Embedding 0.6B, multilingual-e5-small, BGE-M3. Valutare Qwen3-Reranker 0.6B o BGE solo se l’ordine dei risultati è insufficiente (studio 04).
 - Voce. Prima ipotesi Whisper small INT8 con faster-whisper o whisper.cpp, confronto Qwen3-ASR 0.6B/1.7B, Parakeet TDT 0.6B v3 e varianti italiane. Per sintesi, voce di sistema, Kokoro, Piper, Qwen3-TTS o Chatterbox. Verificare italiano, licenze delle voci e costo delle alternative OpenAI/Google separatamente (studio 05).
 - [FunctionGemma 270M](https://gemma.ai/models/functiongemma/model-card/) solo per funzioni stabili con dati di adattamento. [MedGemma](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) escluso dal dialogo generico e dalla pianificazione del Mondo Corpo.
 - Per un’eventuale infrastruttura dedicata, confrontare dapprima GPT-OSS 20B/120B, Gemma 4 26B e Qwen3.6 35B via API. Tenere in riserva Ministral 14B, Gemma 4 12B/31B, Qwen 9B/27B e famiglie 35B, GLM e DeepSeek. Valutare il server solo con carico misurato, costo totale, disponibilità richiesta e qualità equivalente. I parametri attivi di un modello a esperti non esprimono la memoria necessaria per tutti i pesi.
