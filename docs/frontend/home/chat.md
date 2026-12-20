@@ -1,6 +1,6 @@
 # DANTE · Chat generale nella Home
 
-**Specifica di prodotto e di integrazione · Fase 1.3 · Integrazione e collaudo aperti**
+**Specifica di prodotto e di integrazione · Fase 1.3 · [Riesame A–D](#riesame-del-client-prima-della-13-e) concluso, collaudo DEV/UAT aperto**
 
 Una persona scrive una domanda dalla Home, confronta due alternative, allarga la conversazione per leggere meglio, torna alla Timeline e riprende la sera. Deve ritrovare il ragionamento, la versione che stava leggendo e il lavoro già concluso. Cambiare disposizione non invia messaggi, non modifica il contesto e non consuma credito.
 
@@ -542,6 +542,22 @@ Questi campioni dipendono da macchina, dati sintetici e carico concorrente. Per 
 - Da `apps/web`, `pnpm exec vitest run` ha superato 1.742 test in 255 file. Nella prima esecuzione il test di interazione della Home superava i 5 secondi. Il [test della Home](../../../apps/web/src/features/home/ui/home-page.test.tsx) ora cerca i comandi nelle rispettive regioni e verifica il focus a parità di timeout.
 - Da `apps/backend`, `pytest -s -q --no-cov tests/integration/database/test_home_chat.py tests/unit/modules/intelligence/test_home_dialogue.py --tb=short` ha superato 52 test mirati.
 - Superati anche i controlli sui nomi e sull'integrità del registro, `pnpm architecture:check`, Prettier ed ESLint sui percorsi web interessati e `pnpm run typecheck` del web. I log della sessione sono locali in `temp/chatD/` (`vitFinal`, `verifyFinal`, `postgresFinal`, `browserFinal` e `chromeFinal/`).
+
+### Riesame del client prima della 1.3 E
+
+La [revisione A–D](../../architecture/dante-ai-implementation-baseline-final.md#riesame-della-chat-prima-della-13-e) contiene lo studio sulle chat lunghe, la verifica dei contratti e le prove di recupero delle fonti. La quantità di messaggi leggibile nella pagina, la storia conservata dal server e l'ingresso del modello sono tre grandezze distinte. Scorrere, cercare e passare da normale a espansa non deve generare un turno.
+
+| Area | Stato verificato sul candidato | Prova o decisione residua |
+|---|---|---|
+| C01–C04 | La [Home](../../../apps/web/src/features/home/ui/home-shell.tsx) distingue chiusura e larghezza effettiva. Compositore condiviso e bozze in memoria. | Verificare su dispositivo fisico tastiera, cursore, incolla mista e orientamento. Il contratto H0 usa ancora `expanded` per lo stato aperto e la classe `chat-wide` distingue la vista ampia. |
+| C05–C07 | Storico a finestre, ricerca, versioni, estratti e gestione chat. La prova Chromium attraversa il confine dei 20 turni. | In E ripetere su rami profondi, in due lingue e dopo revoca. Non assumere che la presenza nello storico garantisca l'inclusione nel contesto. |
+| C08–C12 | Prove combinate di servizio e browser su invio ripetuto, perdita della ricevuta, stop, risposte tardive e cancellazione. | Ripetere sul candidato distribuito con due identità, cambio account, ripristino pagina, altra scheda e addebiti effettivi. |
+| C13–C15 | [Rendering](../../../apps/web/src/features/home/ui/ai-surface/markdown.tsx) Markdown, [copia risposta, ora e selezione](../../../apps/web/src/features/home/ui/ai-surface/thread.tsx), controlli da tastiera e ancoraggio. | Restano proposti il separatore locale fra giornate, la copia dedicata per blocco e la colorazione del codice. Verificare annunci con lettore di schermo, zoom e contrasto. |
+| C16–C18 | Dialoghi sintetici nel laboratorio e controlli di confine sul backend. | Confrontare in E con la Home autenticata, incluso il rifiuto di effetti sulla Timeline e l'esaurimento del budget in condizioni controllate. |
+| C19 | Rilettura autenticata e risposta completa. [SSE tramite Responses](https://developers.openai.com/api/docs/guides/streaming-responses) distingue eventi parziali e terminali. | Misurare prima il tempo tra disponibilità sul server e testo leggibile. Se rilevante, confrontare un avviso di disponibilità seguito dalla stessa rilettura. Eventi duplicati o mancanti, riconnessione, annullamento e revoca non devono pubblicare dati obsoleti. Lo streaming del testo richiede una verifica separata. |
+| C20 | Pagina limitata, ancore e scorrimento verificati sulla storia breve. Carico profondo misurato sul server. | Acquisire memoria, prestazioni di scorrimento, stabilità del passaggio e tempi di riapertura del browser alle quattro profondità. [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction) può limitare i nodi montati, ma non riduce il lavoro SQL né i token. Prima misurare il costo delle pagine esistenti. |
+
+**Nuovo riscontro.** PASS mirato su `c1bbc2b89` per lo stesso comando Chromium della [verifica D](#verifica-della-13-d), 1 percorso su 1. Su `10ff39b3a` da `apps/web`, `pnpm exec vitest run src/features/home/ui/ai-surface/chat-transport.test.ts src/features/home/ui/home-page.test.tsx` ha superato 23 test. jsdom ha segnalato l'assenza del contesto canvas. Il controllo visivo del canvas non è dimostrato da questi test. La prova generativa è locale e separata. La qualifica sul sito rimane aperta.
 
 ## 17. Sequenza e decisioni aperte
 

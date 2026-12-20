@@ -1,6 +1,6 @@
 # DANTE Intelligence — Architettura e roadmap AI
 
-**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b), il [contesto conversazionale 1.3 C](#implementazione-13-c) e la [chat nella Home 1.3 D](#implementazione-13-d). Seguono il riesame A–D e il collaudo 1.3 E.
+**Fonte unica per la progettazione AI e il piano di lavoro del candidato.** La fase 1.1 definisce l'architettura. La **1.1.1** dispone di un [percorso eseguibile su dati sintetici](#riscontro-eseguibile). La **1.2** ha prodotto un [confronto in italiano e inglese](#laboratorio-modelli-della-fase-12). La **1.3 è aperta**. Il candidato integra la [regia condivisa 1.3 B](#implementazione-13-b), il [contesto conversazionale 1.3 C](#implementazione-13-c) e la [chat nella Home 1.3 D](#implementazione-13-d). Il [riesame A–D](#riesame-della-chat-prima-della-13-e) è concluso. Il prossimo passaggio è il collaudo 1.3 E.
 
 Questo documento raccoglie le scelte di prodotto e le ipotesi tecniche discusse con il proprietario. La [visione originale](../product/vision.md) e la [definizione di DANTE](../product/product-identity-and-north-star.md) fissano il criterio di successo. Aiutare la persona a confrontare possibilità, scegliere impegni sostenibili, osservare cosa accade e adattare le scelte successive. Una buona conversazione può anche concludersi senza alcuna azione.
 
@@ -53,7 +53,7 @@ La documentazione di prodotto, i concetti di dominio, i contratti di sicurezza e
 
 #### Fase 1.3 · Integrazione e verifica
 
-**Punto di ripresa.** [Implementazione 1.3 D](#implementazione-13-d) · [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
+**Punto di ripresa.** [Riesame A–D](#riesame-della-chat-prima-della-13-e) · [Implementazione 1.3 D](#implementazione-13-d) · [Implementazione 1.3 C](#implementazione-13-c) · [Implementazione 1.3 B](#implementazione-13-b) · [Revisione iniziale](#revisione-13-a) · [Inventario di partenza](#quale-versione-è-stata-verificata).
 
 **Stato della regia.** La Home e il laboratorio condividono la decisione e il percorso di inferenza. La Home affida a PostgreSQL ammissione, spesa e recupero.
 
@@ -426,7 +426,79 @@ La composizione riporta la mediana delle mediane di cinque esecuzioni per caso. 
 - `0b9dc3847` verifica identità, continuità del ramo e stato di pubblicazione prima di inserire lo storico nella cache. `6dd71d4cf` verifica anche dove torna il focus dopo la compressione.
 - **Pubblicazione.** Si mantiene la risposta intera verificata. Un evento di disponibilità potrebbe abbreviare l'attesa della rilettura. L'emissione di testo parziale richiederebbe garanzie di autorizzazione, ordine e revoca prima di ogni esposizione. La 1.3 D ha misurato la rilettura con attesa controllata. Il confronto con un trasporto a eventi resta aperto.
 
-**Passaggio successivo.** Riesaminare insieme codice, scelte tecniche ed evidenze A–D prima del collaudo 1.3 E. Le prove locali Chromium usano identità sintetiche e un esito deterministico. Restano da qualificare la distribuzione DEV/UAT, il percorso con modello reale, la prova manuale di accessibilità e le misure sul dispositivo. Il caso Firefox rimane rinviato per la scelta di eseguire soltanto Chromium.
+**Passaggio successivo.** Il [riesame A–D](#riesame-della-chat-prima-della-13-e) prepara il collaudo 1.3 E. Le prove locali Chromium usano identità sintetiche e un esito deterministico. Restano da qualificare la distribuzione DEV/UAT, il percorso con modello reale, la prova manuale di accessibilità e le misure sul dispositivo. Il caso Firefox rimane rinviato per la scelta di eseguire soltanto Chromium.
+
+## Riesame della chat prima della 1.3 E
+
+**Esito sul branch.** La revisione A–D è conclusa. La 1.3 resta aperta fino al [collaudo della Home](#fase-13--integrazione-e-verifica). La chat dispone di un percorso autenticato per il dialogo, con ricostruzione delle fonti a ogni richiesta. La qualità con modelli di servizio, la configurazione effettiva del sito e la conservazione dei dati richiedono ancora evidenza in E. Per la copertura web e i limiti C01–C20 vedere il [riscontro del client](../frontend/home/chat.md#riesame-del-client-prima-della-13-e).
+
+### Che cosa prendere dalle chat lunghe
+
+| Riscontro pubblico | Conseguenza per DANTE |
+|---|---|
+| In ChatGPT una [chat meno recente può riaprirsi dalla ricerca](https://help.openai.com/en/articles/10056348-finding-your-chats-projects-and-files-in-chatgpt). La [memoria personale](https://help.openai.com/en/articles/8590148-memory-in-chatgpt) è selettiva e dispone di controlli propri. | Tre operazioni separate. PostgreSQL conserva lo storico autorizzato, il client apre una pagina e il modello riceve una selezione del ramo. Il recupero personale tra chat richiede la fase 2.2. |
+| [Claude](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work) documenta la sintesi dei messaggi precedenti in prossimità del limite con esecuzione di codice abilitata. [Anthropic](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) tratta anche note strutturate e recupero su richiesta. | Tenere disponibili gli originali. Se un passaggio viene citato o una scelta richiede la lista delle proposte, usare la fonte verificata. Una sintesi precedente non diventa la prova della decisione. |
+| [Gemini Apps](https://support.google.com/gemini/answer/16275805?hl=en) descrive i limiti della finestra. La [guida tecnica Google](https://ai.google.dev/gemini-api/docs/long-context) distingue il recupero di un singolo fatto dal ragionamento su più indizi. | Provare correzioni, divieti, eccezioni e riferimenti combinati, variando la posizione. Gemini resta escluso dalle chiamate. |
+| OpenAI documenta [compattazione](https://developers.openai.com/api/docs/guides/compaction) e [cache del prefisso](https://developers.openai.com/api/docs/guides/prompt-caching) nelle API. Il [codice di Codex](https://github.com/openai/codex/blob/main/codex-rs/core/src/compact.rs) tratta separatamente riepilogo e messaggi reali. Queste fonti non descrivono l'algoritmo interno di ChatGPT. | Conservare per ora richieste indipendenti, istruzioni stabili e domanda corrente in coda. La cache si misura dai token effettivamente riutilizzati. Uno stato opaco trasferito fra turni richiederebbe prove di rimozione, isolamento tra versioni e sostituibilità del modello prima di entrare nel percorso della Home. |
+
+La prova di posizione riprende la domanda di [Lost in the Middle](https://arxiv.org/abs/2307.03172). [LongMemEval](https://arxiv.org/abs/2410.10813) motiva la separazione fra recupero, aggiornamento, tempo e astensione. [LLMs Get Lost In Multi-Turn Conversation](https://arxiv.org/abs/2505.06120) motiva il confronto fra obiettivo espresso in un turno e precisazioni successive. Il nostro corpus sintetico è più piccolo e specifico. I risultati sotto valgono soltanto per questi casi e configurazioni.
+
+### Correzione del contesto sotto pressione
+
+Su `25c0f9617` due prove IT/EN di 43 scambi producevano un chiarimento anche quando i vincoli potevano entrare. Quaranta risposte intermedie da 456 byte ciascuna erano tutte sotto la soglia ordinaria di sintesi. La loro somma esauriva lo spazio.
+
+Da `c1bbc2b89` la politica `home-bilingual-4` del [pianificatore](../../apps/backend/src/dante/modules/chat/planner.py) usa il [riduttore](../../apps/backend/src/dante/modules/intelligence/application/conversation.py) aggiornato. Calcola prima l'ingombro dell'insieme obbligatorio. Se supera il tetto, prova ad accorciare anche le vecchie risposte fino a 480 byte, partendo da quelle meno pertinenti e a parità dalle più lontane. Usa la stessa estrazione dagli originali, accetta solo riduzioni effettive e si ferma appena rientra. Restano integri testo utente richiesto, citazioni ammesse e antecedenti esatti. Le risposte obbligatorie a profondità 0 e 1 restano intere. La proiezione segnala gli estratti o le omissioni e conserva i riferimenti per la rivalidazione. Se manca ancora spazio chiede di circoscrivere. Invariati limite di ingresso, uscita, spesa e trattamento dell'eccesso di vincoli protetti.
+
+La [regressione](../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py) controlla anche la seconda proiezione prima del trasporto. Nei due casi la domanda di chiarimento evitabile è sparita e ogni vincolo arriva integro in ordine. Se il testo obbligatorio o la lista richiesta da soli eccedono il limite il chiarimento rimane. La prova non comporta una seconda inferenza e non misura la correttezza della risposta del modello.
+
+### Misurare recupero e comprensione separatamente
+
+[Laboratorio](../../apps/backend/tooling/ai_lab/conversation.py) su `10ff39b3a`, Qwen3.5 4B Q4_K_M locale, finestra 8.192, uscita 64, ragionamento disattivato. Ripetendo i 12 casi della [sezione C](#implementazione-13-c) si ottengono ancora 8 esiti esatti con storia intera, 5 con sintesi e 5 con sintesi più BGE-M3. Sono inclusi due chiarimenti attesi. Il riordino vede i candidati sintetici del laboratorio. In servizio un riordinatore da solo non può recuperare un documento già escluso a monte.
+
+La nuova opzione `--positions` sposta in blocco i fatti dei casi 2–7 (indici da zero) all'inizio, dopo 24 scambi e alla fine di una storia da 52. Tre coppie IT/EN riguardano correzione con eccezione, identificativo e parafrasi. La domanda non cambia. Per ciascuno dei sei casi una prova aggiuntiva fornisce i soli scambi pertinenti, senza suggerire la risposta attesa. Questa condizione usa le etichette del corpus esclusivamente per diagnosi. Totale 42 valutazioni locali, un'esecuzione per combinazione, zero superamenti della finestra.
+
+| Ingresso | Fonti presenti, inizio / centro / fine | Risposte esatte, inizio / centro / fine | Totale esatte | Token di ingresso complessivi |
+|---|---|---|---:|---:|
+| Selezione e sintesi | 4 / 4 / 6 su 6 | 2 / 2 / 2 su 6 | 6/18 | 9.597 |
+| Tutta la storia ammessa | 6 / 6 / 6 su 6 | 4 / 4 / 2 su 6 | 10/18 | 49.608 |
+| Sole fonti corrette | 6 su 6, una posizione | 3 su 6 | 3/6 | 3.306 |
+
+La selezione ha ridotto dell'80,7% i token di ingresso sul lotto, perdendo quattro risposte esatte. All'inizio e al centro sfuggono le due parafrasi. In fondo la selezione recupera tutte le fonti e il modello sbaglia comunque quattro risposte. Anche fornendo solo le fonti corrette falliscono entrambe le correzioni con eccezione e una parafrasi. Non si può attribuire ogni errore al recupero o alla posizione. La misura di esattezza richiede una risposta breve uguale al valore atteso dopo normalizzazione. Va affiancata alla valutazione del dialogo libero. Nessuna classifica sui modelli di servizio deriva da questo campione.
+
+### Copertura A–D e condizioni per la 1.3 E
+
+Questa tabella aggiorna l'[inventario precedente alla B](#revisione-13-a). Copre le 25 decisioni e i 38 gruppi contrattuali per responsabilità. La presenza di un contratto o un test di unità da sola non certifica l'intera capacità.
+
+| Decisioni | Contratti | Percorso esaminato e verifica residua |
+|---|---|---|
+| AI-01, AI-02, AI-04, AI-16 | §§1–4, 16–17, 26–28 | [Home](../../apps/web/src/features/home/ui/ai-surface/conversation.tsx), [API](../../apps/backend/src/dante/modules/chat/api.py), [storico](../../apps/backend/src/dante/modules/chat/history.py) e PostgreSQL gestiscono conversazioni e versioni. La chat non avvia lavori proattivi. Verificare su DEV/UAT la versione esposta, il cambio di identità e il ciclo di vita dei dati. |
+| AI-05, AI-06, AI-07, AI-11 | §§8–10, 18–22, 30–32 | [Regia](../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) e [strategia](../../apps/backend/src/dante/modules/intelligence/application/strategy.py) condivise. Segnali IT/EN e percorsi per ruolo con un solo passaggio ulteriore ammesso. In E provare in particolare richieste miste, correzioni lontane, falso riconoscimento di azioni e richieste che cambiano lingua. |
+| AI-09, AI-24 | §§19–23, 25, 27–28, 30 | [Registro](../../apps/backend/src/dante/modules/chat/ledger.py) e [configurazione](../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py) distinguono prenotazione, addebito confermato ed esito incerto. Confrontare le ricevute in E per tentativo e per compito riuscito. Includere anche gli scarti. |
+| AI-12, AI-25 | §§5–7, 11–15, 24–26, 29, 33–35, 38 | [Lettura del ramo](../../apps/backend/src/dante/modules/chat/context.py), controllo di fonti, limiti e pubblicazione. Ricerca e selezione lessicale interna usano il percorso della chat. La ricerca globale e la ricerca vettoriale non sono attivate da questa verifica. Conservare le prove di isolamento e misurare anche le omissioni causate dalla preselezione SQL. |
+| AI-13, AI-14, AI-15 | §§11–15, 27–29, 36 | Continuità entro il ramo. Nessun addestramento. La fase 2.2 dovrà provare deduzione, consenso, riuso, correzione, scadenza e cancellazione per ogni ambito di memoria personale. |
+| AI-08, AI-17, AI-18, AI-20, AI-21 | §§8–10, 16–17, 23–26, 33, 36–37 | In 1.3 il percorso è senza strumenti. Il solver è stato valutato separatamente. Letture Timeline, simulazioni, comandi, annullamento di effetti e capacità personale richiedono le prove della fase 2. Stop in chat riguarda la generazione. |
+| AI-03, AI-10, AI-19, AI-22, AI-23 | §§3, 15, 27–29, 32–38 | Canali specializzati, delega, automazioni, assistente, Mondi e scambio esterno ancora separati. Applicare le condizioni di attivazione nelle fasi 3–4. Nessuna delega implicita dal testo o da una citazione. |
+
+**Ordine del collaudo E.**
+
+1. Identificare commit, schema, configurazione, account ammessi, credito e trattamento dati secondo la [verifica di privacy](#privacy-della-chat-generale). Partire da dati sintetici. Verificare la proiezione effettiva del server e l'intero percorso prima di usare testo personale.
+2. Su storie sintetiche confrontare a modello fisso la selezione attuale, la storia integrale soltanto se autorizzata e contenuta nel limite, e le sole fonti note come controllo. Aggiungere i casi da fonte assente, citazione revocata, cambio di ramo e passaggio IT/EN. Separare le perdite fra candidati SQL, selezione, invio e risposta. Nessun invio più ampio come ripiego automatico.
+3. Provare gli stessi compiti con la strategia adattiva. Registrare scelta per ruolo, chiarimenti utili e superflui, vincoli violati, esattezza, latenza mediana e di coda, token in ingresso, cache, uscita, quota di ragionamento e costo per esito utile. Non sommare due volte le sottocategorie. Non usare il prezzo stimato di un altro modello per qualificare una configurazione.
+4. Se l'originale manca già nei candidati, valutare un recupero alternativo circoscritto al ramo. Se è disponibile ma sparisce nella selezione, provare una finestra mirata più ampia. Se il modello fallisce anche con le fonti corrette, riesaminare istruzioni, comprensione e scelta del ruolo. Provare ciascun cambiamento separatamente. Un errore di autorizzazione, pubblicazione o doppio invio blocca l'estensione indipendentemente dal punteggio medio.
+
+### Riproduzione del riesame
+
+In WSL con ambiente Python del progetto attivo, da `apps/backend`. Usare destinazioni nuove. Con `--start-local` servono i pesi locali già verificati. Senza il flag si misura solo la composizione e l'esattezza generativa resta senza valore.
+
+```bash
+python -m tooling.ai_lab.conversation --positions --start-local --out ../../temp/reviewAD/positions
+python -m tooling.ai_lab.conversation --start-local --out ../../temp/reviewAD/comparison
+pytest -s -q --no-cov tests/integration/database/test_home_chat.py tests/unit/modules/intelligence tests/unit/test_architecture_boundaries.py --tb=short
+```
+
+- **Backend e laboratorio.** PASS mirato sul contenuto registrato in `10ff39b3a` (prove prima del commit). 273 test, inclusa la proiezione sul trasporto e PostgreSQL temporaneo. Superati Ruff, formattazione e mypy sui quattro file Python interessati, controllo nomi e integrità del registro. A 50.000 messaggi il campione SQL ha richiesto 149 ms di lettura e 1 ms di composizione con 32 candidati e 4 scambi selezionati. Il numero di candidati caricati in Python è limitato, la visita degli antenati cresce con la lunghezza del ramo.
+- **Web.** Il [riscontro del client](../frontend/home/chat.md#riesame-del-client-prima-della-13-e) distingue il percorso Chromium su `c1bbc2b89` dai controlli web su `10ff39b3a`. I cambiamenti fra le due revisioni riguardano il laboratorio, i relativi test e il registro.
+- **Evidenze locali.** `temp/reviewAD/` contiene `red`, `green`, `verify`, `positions/results.json`, `comparison/results.json`, `adchrome/`, `adbrowser` e `webReview`. Nessuna chiamata a pagamento. Collaudo DEV/UAT e verifica globale del repository NOT_RUN. Le prove browser sono limitate a Chromium per scelta del proprietario.
 
 ## Revisione 1.3 A
 
