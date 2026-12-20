@@ -184,6 +184,18 @@ def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -
                 assert latest.head == second.turn
                 assert latest.item.revision > page.item.revision
             assert second.state == "completed"
+            with pytest.raises(ProblemError, match="quote"):
+                await submit(
+                    ChatSend(
+                        id=key,
+                        request=uuid4(),
+                        parent=second.turn,
+                        head=second.turn,
+                        quote=second.turn,
+                        excerpt="non posso",
+                        question="Explain this phrase",
+                    )
+                )
             with pytest.raises(ProblemError, match="conflict"):
                 await submit(q.model_copy(update={"request": uuid4()}))
             alternate, work = await submit(

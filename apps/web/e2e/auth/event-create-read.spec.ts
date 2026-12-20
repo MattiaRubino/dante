@@ -45,6 +45,9 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
 
+  // Finish the initial Home request before opening a specific date. Otherwise
+  // the next response listener can capture the document that is unloading.
+  const initialWindow = waitForTimelineRead(page);
   const responsePromise = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/auth/signin') &&
@@ -54,6 +57,7 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByRole('button', { name: 'Accedi', exact: true }).click();
   expect((await responsePromise).status()).toBe(200);
   await expect(page).toHaveURL(/\/home(?:\?|$)/);
+  expect((await initialWindow).status()).toBe(200);
   await expect(page.locator('.home-shell')).toBeVisible();
 }
 

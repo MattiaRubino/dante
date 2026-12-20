@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.intelligence.application.dispatch import Resolution
+from dante.modules.intelligence.application.intent import coverage
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .contracts import ChatSend, problem
@@ -27,7 +29,12 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> list[Turn]:
             quoted = await ancestor(db, chat, q.parent, q.quote)
         if (
             not quoted
-            or quoted.model == "boundary"
+            # A local response can be quoted by another local request. Never
+            # send its excerpt over a provider route, even on a distant branch.
+            or (
+                quoted.model == "boundary"
+                and not isinstance(coverage(q.question, q.language, quoted=True), Resolution)
+            )
             or quoted.status != "completed"
             or not quoted.answer
             or q.excerpt not in quoted.answer

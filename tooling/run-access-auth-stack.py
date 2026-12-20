@@ -41,7 +41,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 587-595: runtime foundation, three accounts per browser.
 # 596-616: original Session editor and review journeys, seven per browser.
 # 617-622: daily series smoke, separate from the frequency matrix in each browser.
-_E2E_ACCOUNT_COUNT = 622
+# 623-625: fresh Home chat accounts, one per browser. Never share with auth journeys.
+_E2E_ACCOUNT_COUNT = 625
 
 
 def _load_core() -> ModuleType:
@@ -268,6 +269,16 @@ def _seed_account_with_e2e_accounts(
                         now,
                     ),
                 )
+                # Temporal scenarios start after the first Home offer. Keep the
+                # profile empty, as if the user closed the prompt without saving.
+                if 61 <= index <= 622:
+                    connection.execute(
+                        """
+                        INSERT INTO dante.account_profile(account_ref, offered_at, revision)
+                        VALUES (%s, %s, 0)
+                        """,
+                        (account_ref, now),
+                    )
             connection.commit()
 
     return seed

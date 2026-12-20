@@ -8,19 +8,12 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   await page.setViewportSize({ width: 1680, height: 1050 });
   await page.addInitScript(() => localStorage.setItem('dante.locale', 'it'));
   await page.goto('/');
-  const offset =
-    info.project.name === 'chromium'
-      ? 0
-      : info.project.name === 'firefox'
-        ? 10
-        : 20;
+  // Reserved by tooling/run-access-auth-stack.py, outside the auth and Timeline slots.
+  const index = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+  if (index < 0) throw new Error('Unassigned browser account');
   await page
     .getByLabel('Email', { exact: true })
-    .fill(
-      'synthetic.user+e2e-' +
-        String(offset + 10).padStart(2, '0') +
-        '@example.com',
-    );
+    .fill(`synthetic.user+e2e-${623 + index}@example.com`);
   await page
     .getByLabel('Password', { exact: true })
     .fill('correct horse battery staple');
