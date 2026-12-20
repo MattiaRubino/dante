@@ -5,6 +5,8 @@ import { test, expect } from '@playwright/test';
 test('Home chat keeps a single private path across views, refresh and deletion', async ({
   page,
 }, info) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(10000);
   await page.setViewportSize({ width: 1680, height: 1050 });
   await page.addInitScript(() => localStorage.setItem('dante.locale', 'it'));
   await page.goto('/');
@@ -99,6 +101,25 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   await expect(chat.locator('.version')).toContainText('2 / 2');
   await button('Versione precedente').click();
   await expect(chat.locator('article')).toHaveCount(2);
+  await test.step('edit a middle question without its revoked quote, then return to the original branch', async () => {
+    await send('Sposta la riunione di lunedì');
+    await expect(chat.locator('article')).toHaveCount(3);
+    await button('Modifica domanda').nth(1).click();
+    await button('Rimuovi citazione').click();
+    await send('Sposta la riunione del martedì');
+    await expect(chat.locator('article')).toHaveCount(2);
+    await expect(
+      chat.locator('article').last().locator('blockquote'),
+    ).toHaveCount(0);
+    await button('Versione precedente').last().click();
+    await expect(chat.locator('article')).toHaveCount(3);
+    await expect(chat.locator('.me').last()).toHaveText(
+      'Sposta la riunione di lunedì',
+    );
+    await expect(
+      chat.locator('article').nth(1).locator('blockquote'),
+    ).toHaveCount(1);
+  });
   await chat.locator('.head .name').click();
   await button('Rinomina').click();
   await chat.getByLabel('Titolo').fill('Piano di venerdì');
@@ -173,4 +194,216 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   await expect(chat.locator('.me')).toContainText(marker);
   expect(submissions).toBe(1);
   await page.unroute('**/api/v1/chat/send');
+  await expect(chat.locator('article .response')).toBeVisible();
+  await test.step('keyboard, controls and responsive breakpoints', async () => {
+    await chat.locator('.head .name').focus();
+    await page.keyboard.press('Enter');
+    await expect(button('Cerca in questa chat')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(chat.locator('.head .name')).toBeFocused();
+    for (const [width, height] of [
+      [320, 640],
+      [844, 390],
+      [900, 790],
+      [901, 790],
+      [1120, 700],
+      [1121, 700],
+      [3440, 1120],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const name of ['Espandi chat', 'Riduci chat']) {
+        await expect(field).toBeVisible();
+        const clipped = await chat.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return [
+            ...node.querySelectorAll('.head button, .entry button, textarea'),
+          ]
+            .filter((el) => {
+              const b = el.getBoundingClientRect();
+              return (
+                b.width &&
+                (b.left < box.left - 1 ||
+                  b.right > box.right + 1 ||
+                  b.top < box.top - 1 ||
+                  b.bottom > box.bottom + 1)
+              );
+            })
+            .map((el) => el.getAttribute('aria-label'));
+        });
+        expect(clipped, String(width) + ' ' + name).toEqual([]);
+        await button(name).click();
+      }
+    }
+    await page.setViewportSize({ width: 1680, height: 1050 });
+  });
+  // Only this rendering probe substitutes a long, untrusted reply. The
+  // admission, cookie, storage, version and revocation tests use real data.
+  await test.step('reader retains a passage across reflow and never downloads Markdown images', async () => {
+    let external = 0;
+    await page.route('https://untrusted.invalid/**', async (route) => {
+      external++;
+      await route.abort();
+    });
+    const blocks = Array.from(
+      { length: 80 },
+      (_, i) => 'Passaggio ' + i + ' ' + 'testo di prova '.repeat(8),
+    );
+    const text = [
+      '![alt](https://untrusted.invalid/tracker)',
+      '<img src="https://untrusted.invalid/tracker">',
+      '[bad](javascript:alert(1))',
+      '[ok](https://example.org/help)',
+      ...blocks,
+    ].join('\n\n');
+    await page.route('**/api/v1/chat/window', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { turns: { answer: string }[] };
+      for (const row of body.turns) row.answer = text;
+      await route.fulfill({ response, json: body });
+    });
+    try {
+      await page.reload();
+      const line = chat
+        .locator('.response p')
+        .filter({ hasText: 'Passaggio 40 ' });
+      await expect(line).toHaveCount(1);
+      const thread = chat.locator('.thread');
+      await line.evaluate((p) => p.scrollIntoView({ block: 'start' }));
+      await expect(button('Vai agli ultimi messaggi')).toBeVisible();
+      const relative = () =>
+        line.evaluate(
+          (p) =>
+            p.getBoundingClientRect().top -
+            p.closest('.thread')!.getBoundingClientRect().top,
+        );
+      await expect.poll(relative).toBeLessThan(3);
+      await button('Espandi chat').click();
+      await expect.poll(async () => Math.abs(await relative())).toBeLessThan(6);
+      await button('Riduci chat').click();
+      await expect.poll(async () => Math.abs(await relative())).toBeLessThan(6);
+      await thread.evaluate((el) => {
+        el.style.fontSize = '20px';
+      });
+      await expect.poll(async () => Math.abs(await relative())).toBeLessThan(6);
+      await button('Vai agli ultimi messaggi').click();
+      await expect(button('Vai agli ultimi messaggi')).toBeHidden();
+      await expect(chat.locator('.response img')).toHaveCount(0);
+      await expect(chat.locator('.response a')).toHaveCount(1);
+      await expect(chat.locator('.response a')).toHaveAttribute(
+        'referrerpolicy',
+        'no-referrer',
+      );
+      expect(external).toBe(0);
+    } finally {
+      await page.unroute('**/api/v1/chat/window');
+      await page.unroute('https://untrusted.invalid/**');
+    }
+    await page.reload();
+    await expect(chat.locator('.answer')).toContainText('non posso');
+  });
+  await test.step('failed delivery retains both drafts and never sends on reconnection', async () => {
+    let fail!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    const attempts: string[] = [];
+    const sendUrl = '**/api/v1/chat/send';
+    await page.route(sendUrl, async (route) => {
+      const body = route.request().postDataJSON() as { request: string };
+      attempts.push(body.request);
+      await gate;
+      await route.abort();
+    });
+    try {
+      await field.fill('Sposta la riunione sintetica persa');
+      await button('Invia').click();
+      await field.fill('Promemoria successivo');
+      fail();
+      await expect(button('Recupera')).toBeVisible();
+      await button('Recupera').click();
+      await expect(field).toHaveValue('Sposta la riunione sintetica persa');
+      await page.context().setOffline(true);
+      await expect(button('Invia')).toBeDisabled();
+      await page.context().setOffline(false);
+      await expect(button('Invia')).toBeEnabled();
+      expect(attempts).toHaveLength(1);
+      await button('Invia').click();
+      await expect.poll(() => attempts.length).toBe(2);
+      expect(attempts[0]).toBeTruthy();
+      expect(attempts[0]).toBe(attempts[1]);
+      await expect(field).toHaveValue('Sposta la riunione sintetica persa');
+      await button('Recupera').click();
+      await expect(field).toHaveValue('Promemoria successivo');
+    } finally {
+      fail();
+      await page.context().setOffline(false);
+      await page.unroute(sendUrl);
+    }
+  });
+  await test.step('page beyond the recent window and reopen a search hit', async () => {
+    await page.reload();
+    await expect(chat.locator('article')).toHaveCount(1);
+    const start = Date.now();
+    for (let i = 1; i <= 21; i++) {
+      const message = 'Sposta la riunione sintetica di venerdì numero ' + i;
+      await send(message);
+      await expect(chat.locator('.me').last()).toHaveText(message);
+    }
+    await expect(chat.locator('article')).toHaveCount(20);
+    const older = Date.now();
+    await button('Messaggi precedenti').click();
+    await expect(chat.locator('article')).toHaveCount(2);
+    await expect(chat.locator('.me').first()).toHaveText(marker);
+    await button('Messaggi successivi').click();
+    await expect(chat.locator('article')).toHaveCount(20);
+    const search = Date.now();
+    await chat.locator('.head .name').click();
+    await button('Cerca in questa chat').click();
+    await chat.getByPlaceholder('Cerca in questa chat').fill('mercoledì');
+    await chat.locator('.items .it').first().click();
+    await expect(chat.locator('.hit .me')).toHaveText(marker);
+    await button('Vai agli ultimi messaggi').click();
+    await expect(chat.locator('.me').last()).toContainText('numero 21');
+    await info.attach('history-timing.json', {
+      body: JSON.stringify({
+        turns: 22,
+        sendMs: older - start,
+        pagingMs: search - older,
+        searchAndReturnMs: Date.now() - search,
+      }),
+      contentType: 'application/json',
+    });
+  });
+  await test.step('a draft in a deleted chat does not survive in another tab', async () => {
+    await field.fill('Questa bozza non deve ricomparire');
+    const peer = await page.context().newPage();
+    try {
+      await peer.addInitScript(() =>
+        localStorage.setItem('dante.locale', 'it'),
+      );
+      await peer.goto('/');
+      const second = peer.locator('#dante-chat');
+      await second
+        .getByRole('button', { name: 'Cronologia chat', exact: true })
+        .click();
+      await second.locator('.items .it').filter({ hasText: marker }).click();
+      await expect(second.locator('.me').last()).toContainText('numero 21');
+      await second.locator('.head .name').click();
+      await second
+        .getByRole('button', { name: 'Elimina', exact: true })
+        .click();
+      await second
+        .getByRole('button', { name: 'Elimina definitivamente' })
+        .click();
+      await expect(second.locator('article')).toHaveCount(0);
+      await expect(chat.locator('article')).toHaveCount(0);
+      await expect(
+        chat.locator('.items .it').filter({ hasText: marker }),
+      ).toHaveCount(0);
+      await button('Chiudi elenco').click();
+      await expect(field).toHaveValue('');
+    } finally {
+      await peer.close();
+    }
+  });
 });

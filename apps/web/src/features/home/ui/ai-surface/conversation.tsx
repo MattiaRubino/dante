@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   QueryClient,
@@ -33,6 +34,7 @@ import type {
 import type { SurfaceProps } from './surface-types';
 import { ChatFault, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
+import type { Positions } from './reading';
 import { Thread } from './thread';
 import {
   Composer,
@@ -73,6 +75,17 @@ function remember(key: string, value?: string) {
   } catch {
     // A disabled session store only affects hard reload.
   }
+}
+function watchNetwork(update: () => void) {
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  return () => {
+    window.removeEventListener('online', update);
+    window.removeEventListener('offline', update);
+  };
+}
+function isOnline() {
+  return navigator.onLine !== false;
 }
 function reason(e: unknown) {
   return e instanceof ChatFault ? e.message : 'network';
@@ -131,6 +144,8 @@ function Workspace({
   const { t: common } = useTranslation('common');
   const key = 'dante.chat.' + session?.auth_session_ref;
   const cache = useQueryClient();
+  const online = useSyncExternalStore(watchNetwork, isOnline, isOnline);
+  const [positions] = useState<Positions>(() => new Map());
   const [drafts] = useState(() => new Map<string, DraftSlot>());
   const [loc, go] = useState(() => restore(key));
   const [scratch, setScratch] = useState(() => (loc.stored ? blank() : loc));
@@ -159,10 +174,11 @@ function Workspace({
       remote(session, () => {
         expire(true);
         drafts.clear();
+        positions.clear();
         uncertain.clear();
         cache.clear();
       }),
-    [session, drafts, cache, uncertain],
+    [session, drafts, cache, uncertain, positions],
   );
   const result = useQuery({
     queryKey: ['thread', id, branch, before, after],
@@ -188,7 +204,9 @@ function Workspace({
   const last = page?.turns.at(-1);
   const status = expired
     ? 'session'
-    : error || (result.isError ? reason(result.error) : '');
+    : !online
+      ? 'network'
+      : error || (result.isError ? reason(result.error) : '');
   const problem = useProblem(status);
   const refresh = useCallback(() => {
     void cache.invalidateQueries();
@@ -214,6 +232,16 @@ function Workspace({
     resize.observe(root);
     return () => resize.disconnect();
   }, []);
+  const forget = useCallback(
+    (removed: string) => {
+      for (const entries of [drafts, uncertain, positions]) {
+        for (const k of entries.keys())
+          if (k === removed || k.startsWith(removed + ':')) entries.delete(k);
+      }
+      cache.removeQueries({ queryKey: ['thread', removed] });
+    },
+    [cache, drafts, uncertain, positions],
+  );
   useEffect(() => {
     if (!session || !window.BroadcastChannel) return;
     const c = new BroadcastChannel(key);
@@ -226,10 +254,7 @@ function Workspace({
         typeof data.deleted === 'string'
       ) {
         const removed: string = data.deleted;
-        for (const k of drafts.keys())
-          if (k === removed || k.startsWith(removed + ':')) drafts.delete(k);
-        uncertain.delete(removed);
-        cache.removeQueries({ queryKey: ['thread', removed] });
+        forget(removed);
         if (removed === id) {
           go(blank());
           warn('missing');
@@ -244,7 +269,7 @@ function Workspace({
       c.close();
       channel.current = null;
     };
-  }, [session, key, id, refresh, cache, drafts, uncertain]);
+  }, [session, key, id, refresh, forget]);
   useEffect(() => {
     remember(
       key,
@@ -253,17 +278,15 @@ function Workspace({
   }, [key, id, stored, expired, branch]);
   useEffect(() => {
     if (reason(result.error) === 'missing') {
-      for (const k of drafts.keys())
-        if (k === id || k.startsWith(id + ':')) drafts.delete(k);
-      uncertain.delete(id);
       const task = setTimeout(() => {
+        forget(id);
         go(blank());
         warn('missing');
         show(true);
       }, 0);
       return () => clearTimeout(task);
     }
-  }, [result.error, id, drafts, uncertain]);
+  }, [result.error, id, forget]);
   useEffect(() => {
     if (item && !item.pending)
       void cache.invalidateQueries({ queryKey: ['library'] });
@@ -280,10 +303,6 @@ function Workspace({
         readTurn.current = null;
       });
   }, [page, api, id, changed, active]);
-  function clearDrafts() {
-    for (const k of drafts.keys())
-      if (k === id || k.startsWith(id + ':')) drafts.delete(k);
-  }
   const focusOnOpen = useRef(false);
   useLayoutEffect(() => {
     if (!active || !focusOnOpen.current || (stored && !page)) return;
@@ -293,6 +312,8 @@ function Workspace({
   }, [active, id, branch, stored, page, item?.archived]);
   function select(next: Location) {
     if (busy) return;
+    if (!stored && scratch.id !== id && hasContent(drafts.get(id)?.current))
+      setScratch(loc);
     focusOnOpen.current = true;
     go(next);
     toggle(false);
@@ -310,6 +331,7 @@ function Workspace({
   }
   function fresh() {
     if (!stored) {
+      if (!active) focusOnOpen.current = true;
       field.current?.focus();
       show(false);
       return;
@@ -338,10 +360,8 @@ function Workspace({
       });
       if (action === 'delete') {
         channel.current?.postMessage({ deleted: id });
-        clearDrafts();
-        uncertain.delete(id);
+        forget(id);
         go(blank());
-        cache.removeQueries({ queryKey: ['thread', id] });
       }
       changed();
       title.current?.focus({ preventScroll: true });
@@ -357,6 +377,7 @@ function Workspace({
   async function send(d: Draft) {
     if (
       lock.current ||
+      !online ||
       item?.pending ||
       expired ||
       item?.archived ||
@@ -366,7 +387,7 @@ function Workspace({
     lock.current = true;
     wait(true);
     warn('');
-    const old = uncertain.get(id);
+    const old = uncertain.get(draftKey);
     const q: ChatSend = {
       id,
       request: crypto.randomUUID(),
@@ -382,7 +403,7 @@ function Workspace({
       old &&
       old.question === q.question &&
       old.source === q.source &&
-      old.parent === q.parent &&
+      (old.parent === q.parent || old.head !== page?.head) &&
       old.quote === q.quote &&
       old.excerpt === q.excerpt
     )
@@ -392,7 +413,7 @@ function Workspace({
     remember(key, id);
     setPending(q);
     const admitted = () => {
-      uncertain.delete(id);
+      uncertain.delete(draftKey);
       if (scratch.id === id) setScratch(blank());
       if (draftKey !== id) {
         const next = drafts.get(draftKey);
@@ -414,7 +435,7 @@ function Workspace({
     } catch (e) {
       const code = reason(e);
       if (code === 'network') {
-        uncertain.set(id, q);
+        uncertain.set(draftKey, q);
         try {
           const recovered = await api.page({ id }, AbortSignal.timeout(6000));
           if (recovered.turns.some((turn) => turn.request === q.request)) {
@@ -424,6 +445,7 @@ function Workspace({
           /* An uncertain admission must only be retried explicitly with the original key. */
         }
       }
+      if (code !== 'network' && code !== 'session') uncertain.delete(draftKey);
       if (code !== 'network')
         remember(
           key,
@@ -451,8 +473,14 @@ function Workspace({
         : {}),
     });
   }
+  const position = [id, branch, before, after].join(':');
   function bottom() {
-    if (page?.newer || branch) select({ id, stored: true });
+    positions.delete(position);
+    if (page?.newer) {
+      const target = page.tip === page.head ? undefined : page.tip;
+      positions.delete([id, target, undefined, undefined].join(':'));
+      select({ id, stored: true, branch: target });
+    }
     const el = scroll.current;
     if (el) el.scrollTop = el.scrollHeight;
   }
@@ -600,7 +628,9 @@ function Workspace({
           />
         )}
         <Thread
-          key={[id, branch, before, after].join(':')}
+          key={position}
+          position={position}
+          positions={positions}
           page={expired ? undefined : page}
           ops={ops}
           scroll={scroll}
@@ -662,7 +692,7 @@ function Workspace({
                 controller={field}
                 disabled={stored && !page}
                 send={send}
-                busy={busy}
+                busy={busy || !online}
                 pending={waiting}
                 stop={() => void change('stop')}
               />

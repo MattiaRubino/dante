@@ -339,6 +339,13 @@ html .home-shell.chat-wide {
   white-space: nowrap;
   flex: 1;
 }
+/* Reserve the return control's footprint when another page follows. */
+#dante-chat .inner:has(> .newer) {
+  padding-bottom: 48px;
+}
+#dante-chat .thread {
+  scroll-padding-bottom: 48px;
+}
 #dante-chat .backbottom {
   position: absolute;
   left: 50%;

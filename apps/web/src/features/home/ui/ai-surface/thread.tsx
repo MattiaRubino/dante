@@ -1,13 +1,4 @@
-import {
-  lazy,
-  memo,
-  Suspense,
-  useLayoutEffect,
-  useCallback,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { lazy, memo, Suspense, useRef, useState, type RefObject } from 'react';
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -21,6 +12,7 @@ import type { ChatExchange, ChatPage } from '@dante/api-client';
 import symbol from '../../../../../../../assets/brand/logo/master/dante-symbol-master-v0.svg?url';
 import { Icon, useLabels } from './controls';
 
+import { useReading, type Positions } from './reading';
 const Markdown = lazy(() => import('./markdown'));
 type Operations = {
   edit: (turn: ChatExchange) => void;
@@ -187,7 +179,11 @@ export function Thread({
   read,
   active,
   setAway,
+  position,
+  positions,
 }: {
+  position: string;
+  positions: Positions;
   page: ChatPage | undefined;
   ops: Operations;
   scroll: RefObject<HTMLDivElement | null>;
@@ -202,45 +198,19 @@ export function Thread({
   setAway: (v: boolean) => void;
 }) {
   const t = useLabels();
-  const follow = useRef(true);
   const inner = useRef<HTMLDivElement>(null);
-  const last = page?.turns.at(-1);
-  const measure = useCallback(() => {
-    const el = scroll.current;
-    if (!el || !el.clientHeight) return;
-    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 45;
-    setAway(!follow.current || !!page?.newer);
-    if (
-      active &&
-      follow.current &&
-      !page?.newer &&
-      page?.item.unread &&
-      last?.id === page.head &&
-      !document.hidden
-    )
-      read();
-  }, [active, last?.id, page, read, scroll, setAway]);
-  useLayoutEffect(() => {
-    const el = scroll.current;
-    if (!el || !inner.current || !active) return;
-    const anchor =
-      hit && el.querySelector<HTMLElement>('[data-turn="' + hit + '"]');
-    if (anchor) {
-      el.scrollTo(0, anchor.offsetTop);
-      follow.current = false;
-    } else if (follow.current) el.scrollTo(0, el.scrollHeight);
-    const resize = new ResizeObserver(() => {
-      if (follow.current) el.scrollTo(0, el.scrollHeight);
-      measure();
-    });
-    resize.observe(inner.current);
-    resize.observe(el);
-    document.addEventListener('visibilitychange', measure);
-    return () => {
-      resize.disconnect();
-      document.removeEventListener('visibilitychange', measure);
-    };
-  }, [active, hit, measure, scroll]);
+  useReading({
+    root: scroll,
+    inner,
+    page,
+    active,
+    position,
+    positions,
+    hit,
+    local,
+    setAway,
+    read,
+  });
   return (
     <div
       ref={scroll}
@@ -248,7 +218,7 @@ export function Thread({
       aria-label={t('Conversazione', 'Conversation')}
       className="thread"
       tabIndex={0}
-      onScroll={measure}
+      aria-busy={loading || !!local}
     >
       <div className="inner" ref={inner}>
         {page?.older && (
@@ -282,7 +252,7 @@ export function Thread({
         )}
         {local && <div className="me">{local}</div>}
         {page?.newer && (
-          <button className="link" onClick={newer}>
+          <button className="link newer" onClick={newer}>
             {t('Messaggi successivi', 'Next messages')}
           </button>
         )}
