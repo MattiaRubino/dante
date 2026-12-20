@@ -399,35 +399,68 @@ def select_context(
     summaries: list[UUID] = []
     by_ref = {n.source.ref: n for n in notes}
 
-    def add(ref: UUID, *, mandatory: bool = False, compact: bool = False) -> bool:
+    def compact_answer(note: Note) -> str:
+        original = note.source.answer
+        if not summarize or len(original.encode()) <= 480:
+            return original
+        digest = _digest(note, keys)
+        return digest if len(digest.encode()) < len(original.encode()) else original
+
+    # Reserve the mandatory set as a whole. A greedy prefix could take all
+    # available space before the last correction. Compact only older assistant
+    # replies, never user text, an exact antecedent or the last two responses.
+    smaller: list[Source] = []
+    for s in sources:
+        if s.ref not in required:
+            continue
+        user = quoted(s.question, s.excerpt)
+        answer = s.answer
+        if summarize and s.ref not in exact and s.depth >= 2:
+            if len(answer.encode()) <= 480:
+                smaller.append(s)
+            else:
+                answer = compact_answer(by_ref[s.ref])
+        chosen[s.ref] = user, answer
+        base += len(user.encode()) + len(answer.encode()) + 64
+    if base > ceiling:
+        # Keep the usual representation when it fits. Under pressure extract
+        # only as many additional replies as needed, least relevant first.
+        for s in sorted(smaller, key=lambda s: (scores.get(s.ref, 0), -s.depth)):
+            digest = _digest(by_ref[s.ref], keys)
+            saving = len(s.answer.encode()) - len(digest.encode())
+            if saving <= 0:
+                continue
+            chosen[s.ref] = chosen[s.ref][0], digest
+            base -= saving
+            if base <= ceiling:
+                break
+        if base > ceiling:
+            return missing
+    for ref, (user, answer) in chosen.items():
+        soft += estimate(user) + estimate(answer) + 64
+        if answer != by_ref[ref].source.answer:
+            summaries.append(ref)
+
+    def add(ref: UUID, *, compact: bool = False) -> None:
         nonlocal base, soft
         if ref in chosen:
-            return True
+            return
         note = by_ref[ref]
         s = note.source
         user = quoted(s.question, s.excerpt)
-        answer = s.answer
-        if compact and summarize and ref not in exact and len(answer.encode()) > 480:
-            answer = _digest(note, keys)
+        answer = compact_answer(note) if compact else s.answer
         size = len(user.encode()) + len(answer.encode()) + 64
         if base + size > ceiling:
-            return False
+            return
         cost = estimate(user) + estimate(answer) + 64
-        if not mandatory and soft + cost > target:
-            return False
+        if soft + cost > target:
+            return
         chosen[ref] = (user, answer)
         if answer != s.answer:
             summaries.append(ref)
         base += size
         soft += cost
-        return True
 
-    for s in sources:
-        if s.ref in exact and not add(s.ref, mandatory=True):
-            return missing
-    for s in sources:
-        if s.ref in required and not add(s.ref, mandatory=True, compact=s.depth >= 2):
-            return missing
     # A resolved, distant question should not drag an unrelated recent topic
     # into the prompt. Leave the local conversation intact for open questions.
     focused = not (recap or follow or has_quote) and (

@@ -439,3 +439,52 @@ def test_ordinal_with_a_self_contained_noun_is_not_a_reference(question: str) ->
 )
 def test_missing_list_item_needs_clarification(question: str, answer: str) -> None:
     assert isinstance(_projection(question, ("Confronta", answer)), Resolution)
+
+
+@pytest.mark.parametrize(
+    ("constraint", "query", "language"),
+    [
+        ("Mai venerdì", "Riepiloga i divieti.", "it"),
+        ("Never on Friday", "Summarize the restrictions.", "en"),
+    ],
+)
+def test_dense_history_preserves_user_constraints_and_exact_choices_under_pressure(
+    constraint: str, query: str, language: Literal["it", "en"]
+) -> None:
+    from dante.modules.chat.planner import LIMITS
+    from dante.modules.intelligence.application.dialogue import project
+
+    # These replies are each below the normal compression threshold. Together
+    # they exceed the wire budget even though all required user text fits.
+    options = "1. Nord\n2. Sud\n" + "Overview. " * 85
+    pairs = [
+        ("A / B", options),
+        ("Scelgo la seconda", "Sud."),
+        *((f"{constraint} ({k})", "Background. " * 38) for k in range(40)),
+        ("Actually, only this week: Monday.", "Noted."),
+    ]
+    plan = _projection(query, *pairs, language=language)
+    assert isinstance(plan, Plan)
+    assert [pair.user for pair in plan.history] == [q for q, _ in pairs]
+    assert plan.history[0].assistant == options
+    assert plan.history[-2].assistant == pairs[-2][1]
+    assert plan.turn.history_partial
+    assert plan.turn.summary_refs
+    assert set(plan.turn.summary_refs) == {
+        ref
+        for ref, pair, (_, answer) in zip(plan.turn.source_refs, plan.history, pairs, strict=True)
+        if pair.assistant != answer
+    }
+    window = project(plan.turn, plan.history, LIMITS, home.SYSTEM, framing=32)
+    assert window is not None
+    assert not window.trimmed
+    assert window.tokens == plan.selection.upper_bound <= home.INPUT
+
+
+def test_pressure_never_truncates_mandatory_user_text_or_an_exact_referent() -> None:
+    required = [(f"Mai {k}: " + "à" * 2500, "OK") for k in range(4)]
+    assert isinstance(_projection("Riassumi", *required), Resolution)
+    assert isinstance(
+        _projection("Keep the second", ("Options", "1. East\n2. West\n" + "Note. " * 3100)),
+        Resolution,
+    )
