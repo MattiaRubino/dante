@@ -372,6 +372,8 @@ Lo schema dovrà sostenere elenco recente stabile per proprietario, ricerca sul 
 
 ### Dal testo al contesto utile
 
+La [verifica della 1.3 C](../../architecture/dante-ai-implementation-baseline-final.md#implementazione-13-c) descrive il percorso della Home, i limiti, il confronto IT/EN e le prove PostgreSQL e Chromium sul candidato.
+
 Applicare il [contratto conversazionale](../../architecture/dante-ai-implementation-baseline-final.md#contratto-conversazionale) e la [strategia per destinatario](../../architecture/dante-ai-implementation-baseline-final.md#6-contesto-per-richiesta-e-destinatario-ai-12). La quantità di storia caricata sullo schermo non determina ciò che riceve il modello.
 
 1. Identificare domanda corrente, citazioni valide, percorso e dipendenze indispensabili. Gestire correzioni, negazioni, riferimenti, più intenzioni e cambio di argomento.
