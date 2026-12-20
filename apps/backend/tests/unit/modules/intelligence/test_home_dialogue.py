@@ -427,3 +427,15 @@ def test_synthetic_ablation_matches_source_contract_and_input_envelope() -> None
 )
 def test_ordinal_with_a_self_contained_noun_is_not_a_reference(question: str) -> None:
     assert isinstance(_projection(question), Plan)
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("Keep the third", "1. Blue\n2. Red"),
+        ("La seconda", "Opzione 1. Torniamo all'opzione 1."),
+        ("Confronta la prima e la quarta", "A) Uno\nB) Due\nC) Tre"),
+    ],
+)
+def test_missing_list_item_needs_clarification(question: str, answer: str) -> None:
+    assert isinstance(_projection(question, ("Confronta", answer)), Resolution)

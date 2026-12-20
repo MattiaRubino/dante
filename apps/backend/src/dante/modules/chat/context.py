@@ -86,9 +86,10 @@ WITH RECURSIVE chain AS (
     JOIN chain c ON t.turn_ref=c.parent_ref WHERE t.chat_ref=:chat
 ), scored AS MATERIALIZED (
     SELECT c.depth,c.turn_ref,c.parent_ref,
-      t.question ~* :signals AS important,
-      t.question ~* :decision AS decision,
-      t.question ~* :protected AS critical,
+      CASE WHEN t.question ~* :signals THEN
+          CASE WHEN t.question ~* :protected THEN 3
+               WHEN t.question ~* :decision THEN 2 ELSE 1 END
+          ELSE 0 END AS priority,
       CASE WHEN :ordinal THEN t.answer ~* :options ELSE false END AS choices,
       CASE WHEN :terms='' OR (t.question || ' ' || t.answer) !~* :needle THEN 0 ELSE ts_rank(
           to_tsvector('simple', t.question || ' ' || t.answer),
@@ -96,8 +97,8 @@ WITH RECURSIVE chain AS (
     FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
     WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
 ), protected AS (
-    SELECT depth,critical FROM scored WHERE important
-    ORDER BY critical DESC, decision DESC, relevance DESC, depth LIMIT :marks
+    SELECT depth,priority FROM scored WHERE priority>0
+    ORDER BY priority DESC, relevance DESC, depth LIMIT :marks
 ), hits AS (
     SELECT depth FROM scored WHERE relevance>0 OR choices
     ORDER BY choices DESC,relevance DESC, depth LIMIT 12
@@ -111,7 +112,7 @@ WITH RECURSIVE chain AS (
     UNION SELECT depth FROM (SELECT min(depth) AS depth FROM scored
         WHERE :review GROUP BY depth/16 ORDER BY depth LIMIT 12) samples
 )
-SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE critical) AS markers
+SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE priority=3) AS markers
 FROM chain c WHERE c.parent_ref IS NULL OR c.turn_ref=CAST(:quote AS uuid)
  OR c.depth IN (SELECT depth FROM selected)
 ORDER BY c.depth

@@ -26,10 +26,29 @@ FIRST = re.compile(
     re.I,
 )
 CHOICE = re.compile(
-    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (?:prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b(?! (?:volta|time|guerra|world war|parte della giornata)\b)",
+    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b(?! (?:volta|time|guerra|world war|parte della giornata)\b)",
     re.I,
 )
 OPTIONS = re.compile(r"(?:\b(?:[1-4]|[A-D])[.):]\s|\b(?:option|opzione|proposta) [1-4A-D]\b)", re.I)
+_ORDINALS = (
+    {"prima", "primo", "first", "1"},
+    {"seconda", "secondo", "second", "2"},
+    {"terza", "terzo", "third", "3"},
+    {"quarta", "quarto", "fourth", "4"},
+)
+
+
+def _covers_choices(question: str, answer: str) -> bool:
+    # Count distinct markers. A repeated "option 1" does not establish a second item.
+    labels = {m.group().strip().rstrip(".:)")[-1].upper() for m in OPTIONS.finditer(answer)}
+    return all(
+        str(index + 1) in labels or "ABCD"[index] in labels
+        for match in CHOICE.finditer(question)
+        for index, words_for_index in enumerate(_ORDINALS)
+        if match[1].casefold() in words_for_index
+    )
+
+
 RECALL = re.compile(
     r"\b(?:ricordi|riprend\w*|torna\w*|avev\w+|parlav\w+|decidemmo|esclus\w*|prima avevo|previously|earlier|remember|revisit|back to|did (?:we|i)|had we|we agreed)\b",
     re.I,
@@ -315,11 +334,14 @@ def select_context(
     if ordinal:
         matches = [n for n in choices if keys & n.terms]
         if len(matches) == 1:
-            exact.add(matches[0].source.ref)
+            proposed = matches[0].source
         elif choices and (len(choices) == 1 or choices[-1].source.depth == 0):
-            exact.add(choices[-1].source.ref)
+            proposed = choices[-1].source
         else:
             return missing
+        if not _covers_choices(question, proposed.answer):
+            return missing
+        exact.add(proposed.ref)
     if follow and not has_quote:
         if not notes or notes[-1].source.depth != 0:
             return missing
