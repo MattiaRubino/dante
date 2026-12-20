@@ -11,6 +11,7 @@ from dante.modules.intelligence.application.conversation import (
     CHOICE,
     REVIEW,
     RULES,
+    STANDALONE,
     query_terms,
 )
 from dante.modules.intelligence.application.dispatch import Resolution
@@ -24,6 +25,14 @@ RECENT = 24
 MAX_SIGNALS = 48
 # Route words are fixed application data. No user regular expression or SQL.
 _STATE = r"\m(?:" + "|".join(RULES.values()) + r")\M"
+# Do not let ordinary temporal expressions (e.g. "today") displace a
+# distant prohibition. More than the protected capacity requires refocusing.
+_PROTECTED = (
+    r"\m(?:mai|vietat[oa]|evita|escludi|esclus[oa]|niente|senza|never|avoid|exclude|without|must|cannot|"
+    r"non (?:fare|spostare|inviare|modificare|cancellare|cambiare)|do not|don.t|"
+    + RULES["discussion"]
+    + r")\M"
+)
 _OPTIONS = r"(\m[1-4A-D][.):]\s.*\m[2-4B-D][.):]\s|\m(option|opzione|proposta) [2-4B-D]\M)"
 
 
@@ -78,6 +87,8 @@ WITH RECURSIVE chain AS (
 ), scored AS MATERIALIZED (
     SELECT c.depth,c.turn_ref,c.parent_ref,
       t.question ~* :signals AS important,
+      t.question ~* :decision AS decision,
+      t.question ~* :protected AS critical,
       CASE WHEN :ordinal THEN t.answer ~* :options ELSE false END AS choices,
       CASE WHEN :terms='' OR (t.question || ' ' || t.answer) !~* :needle THEN 0 ELSE ts_rank(
           to_tsvector('simple', t.question || ' ' || t.answer),
@@ -85,20 +96,22 @@ WITH RECURSIVE chain AS (
     FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
     WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
 ), protected AS (
-    SELECT depth FROM scored WHERE important ORDER BY depth LIMIT :marks
+    SELECT depth,critical FROM scored WHERE important
+    ORDER BY critical DESC, decision DESC, relevance DESC, depth LIMIT :marks
 ), hits AS (
     SELECT depth FROM scored WHERE relevance>0 OR choices
     ORDER BY choices DESC,relevance DESC, depth LIMIT 12
 ), selected AS (
     SELECT depth FROM protected
     UNION SELECT depth+1 FROM protected
+    UNION SELECT depth-1 FROM protected
     UNION SELECT depth FROM hits
     UNION SELECT depth-1 FROM hits
     UNION SELECT depth+1 FROM hits
     UNION SELECT depth FROM (SELECT min(depth) AS depth FROM scored
         WHERE :review GROUP BY depth/16 ORDER BY depth LIMIT 12) samples
 )
-SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected) AS markers
+SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE critical) AS markers
 FROM chain c WHERE c.parent_ref IS NULL OR c.turn_ref=CAST(:quote AS uuid)
  OR c.depth IN (SELECT depth FROM selected)
 ORDER BY c.depth
@@ -109,7 +122,7 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
     local = isinstance(coverage(q.question, q.language, quoted=bool(q.quote)), Resolution)
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
         raise problem("quote")
-    if not q.parent or (local and not q.quote):
+    if not q.parent or ((local or STANDALONE.search(q.question)) and not q.quote):
         return Branch([], {}, False, False)
     rows = await path(db, chat, q.parent, limit=RECENT)
     depths = {r.turn_ref: j for j, r in enumerate(rows)}
@@ -125,6 +138,10 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
                 "quote": q.quote,
                 "recent": RECENT,
                 "signals": _STATE,
+                "decision": r"\m(?:"
+                + "|".join(v for k, v in RULES.items() if k != "exception")
+                + r")\M",
+                "protected": _PROTECTED,
                 "options": _OPTIONS,
                 "ordinal": bool(CHOICE.search(q.question)),
                 "review": bool(REVIEW.search(q.question)),

@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid7
 
@@ -30,8 +30,11 @@ from dante.modules.intelligence.application.model_access import ModelAccessRunti
 from dante.modules.intelligence.application.strategy import dialogue_policy
 from dante.modules.intelligence.contracts.context import (
     ContextPlan,
+    ContextReadiness,
     ContextReadinessState,
     ContextResourceConstraints,
+    InformationNeedStatus,
+    NeedReadiness,
     RealityScope,
     RealityScopeKind,
 )
@@ -45,7 +48,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow
 from .context import MAX_SIGNALS, RECENT, Branch, fingerprint
 from .contracts import ChatSend, problem
 
-REVISION = "home-bilingual-2"
+REVISION = "home-bilingual-3"
 # Bounded independently of the cumulative 10 USD allocation. Reserve the entire
 # conservative envelope of each admitted attempt, including any revision.
 LIMITS = Limits(home.INPUT + home.OUTPUT, home.OUTPUT, home.INPUT, Decimal("0.10"))
@@ -64,6 +67,7 @@ class Plan:
     language: str
     quoted: bool
     context: ContextPlan
+    readiness: ContextReadiness
     selection: Selection
     stamps: tuple[tuple[UUID, bytes], ...] = field(repr=False)
 
@@ -139,7 +143,7 @@ def prepare(
         str(owner),
         RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION),
         str(q.id),
-        ContextResourceConstraints(RECENT + 2 * MAX_SIGNALS + 64, home.INPUT, home.INPUT, 1),
+        ContextResourceConstraints(RECENT + 3 * MAX_SIGNALS + 64, home.INPUT, home.INPUT, 1),
         needs,
         protected_need_ids=needs,
     )
@@ -176,6 +180,24 @@ def prepare(
             if q.language == "it"
             else "Which passage do you mean? Quote it or paste it here so I can pick up the thread.",
         )
+    if len(selected.refs) > contract.resource_constraints.max_fragments:
+        raise problem("length", 422)
+    readiness = ContextReadiness(
+        uuid7(),
+        contract.plan_id,
+        contract.revision,
+        selected.readiness,
+        (
+            NeedReadiness(
+                needs[0],
+                InformationNeedStatus.PARTIAL
+                if selected.trimmed
+                else InformationNeedStatus.SATISFIED,
+            ),
+        ),
+        datetime.now(UTC),
+        ("bounded_branch",) if selected.trimmed else (),
+    )
     history = selected.pairs
     turn = Turn(
         scope,
@@ -233,6 +255,7 @@ def prepare(
         q.language,
         bool(q.quote),
         contract,
+        readiness,
         selected,
         stamps,
     )

@@ -518,7 +518,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, restart, erasure and deep links with the runtime role.",
+      "purpose": "Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation and distant recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
@@ -526,7 +526,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check bounded bilingual projections, native boundaries, effect claims, separate routes and unary requests offline.",
+      "purpose": "Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, ambiguous references, synthetic retrieval comparisons, native boundaries, effect claims, separate routes and unary requests offline.",
       "invariant": "The user cannot add capabilities. Never repeat an uncertain generation or record prompt text in logs.",
       "status": "QUALIFIED"
     },
@@ -534,7 +534,7 @@
       "path": "apps/web/e2e/auth/home-chat.spec.ts",
       "suite": "browser-real-stack",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise authenticated chat from Home through the generated client and disposable PostgreSQL.",
+      "purpose": "Exercise authenticated chat from Home through the generated client and disposable PostgreSQL, including clarification in a fresh conversation after deletion.",
       "invariant": "A view change never submits a turn. Only explicit sends create replies. Reload, archive, version and delete maintain ownership.",
       "status": "QUALIFIED"
     },

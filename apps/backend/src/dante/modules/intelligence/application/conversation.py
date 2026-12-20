@@ -16,7 +16,7 @@ RULES = {
     "restriction": r"mai|non|niente|senza|vietat[oa]|evita|escludi|esclus[oa]|solo|soltanto|massimo|minimo|limite|obbligatori[oa]|never|no|not|cannot|can.t|don.t|must|avoid|exclude|without|only|limit",
     "exception": r"(?:questa|questo|this) (?:settimana|mese|volta|week|month|time)|oggi|stasera|today|tonight|eccezione|except",
     "correction": r"anzi|rettifico|rettifica|corregg[oi]|correzione|invece|sostituisci|actually|instead|correction|replace|rather",
-    "choice": r"scelgo|deciso|decidiamo|confermo|teniamo|facciamo|preferisco|preferirei|concordato|choose|chosen|decided|keep|prefer|confirmed|let.s",
+    "choice": r"(?:la|il|the) (?:prima|primo|seconda|secondo|terza|terzo|first|second|third)|scelgo|deciso|decidiamo|confermo|teniamo|facciamo|preferisco|preferirei|concordato|choose|chosen|decided|keep|prefer|confirmed|let.s",
     "goal": r"obiettivo|voglio|vorrei|goal|want|need|budget|vincol[oi]|constraint[s]?|remember|ricorda\w*",
     "discussion": r"discutiamone|parliamone|solo analisi|discussion only|discuss first",
 }
@@ -26,7 +26,7 @@ FIRST = re.compile(
     re.I,
 )
 CHOICE = re.compile(
-    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (?:prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b",
+    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (?:prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b(?! (?:volta|time|guerra|world war|parte della giornata)\b)",
     re.I,
 )
 OPTIONS = re.compile(r"(?:\b(?:[1-4]|[A-D])[.):]\s|\b(?:option|opzione|proposta) [1-4A-D]\b)", re.I)
@@ -44,6 +44,15 @@ HISTORY = re.compile(
 )
 FOLLOW = re.compile(
     r"^(?:ok|s[iì]|va bene|continua|prosegui|approfondisci|yes|go on|continue|do it|tell me more)\s*[.!?]*$",
+    re.I,
+)
+# Self-contained transforms are a separate purpose. Requiring a delimiter avoids
+# treating "translate what we discussed" as independent.
+STANDALONE = re.compile(
+    r"^(?:traduci|translate|correggi la grammatica|proofread)[^:\n]{0,40}:\s*\S", re.I
+)
+BAN_QUERY = re.compile(
+    r"\b(?:esclus\w*|evitare|vietat\w*|giorni|diviet\w*|ruled? out|excluded?|forbidden|avoid|days)\b",
     re.I,
 )
 STOP = frozenset(
@@ -168,6 +177,7 @@ class Note:
     terms: frozenset[str] = field(repr=False)
     options: bool
     revises: UUID | None
+    antecedent: UUID | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,7 +210,13 @@ class State:
         if previous and adjacent and "correction" in labels and "exception" not in labels:
             # Preserve the original and the correction. A link is a candidate, not an overwrite.
             revises = previous.source.ref
-        note = Note(source, labels, terms, len(OPTIONS.findall(source.answer)) >= 2, revises)
+        antecedent = None
+        if previous and adjacent and previous.options and CHOICE.search(source.question):
+            antecedent = previous.source.ref
+            labels = labels | {"choice"}
+        note = Note(
+            source, labels, terms, len(OPTIONS.findall(source.answer)) >= 2, revises, antecedent
+        )
         self.pending.append(note)
         self.latest = note
 
@@ -251,6 +267,9 @@ def _digest(note: Note, keys: frozenset[str]) -> str:
     sentences = re.split(r"(?<=[.!?])\s+|\n+", note.source.answer)
     candidates = [s for s in sentences if s.strip() and len(s) <= 320]
     picked = max(candidates, key=lambda s: len(words(s) & keys), default="")
+    # Excerpts contain no new assertions, grants or synthesized user instructions.
+    if not picked:
+        return '{"assistant_content_omitted":true}'
     return json.dumps({"partial_assistant_excerpt": picked}, ensure_ascii=False)
 
 
@@ -266,6 +285,7 @@ def select_context(
     overflow: bool = False,
     ranker: PassageRanker | None = None,
     summarize: bool = True,
+    lexical: bool = True,
 ) -> Selection:
     """Resolve dependencies before optional recency. Never truncate a required instruction."""
     missing = Selection(ContextReadinessState.NEEDS_CLARIFICATION)
@@ -277,12 +297,15 @@ def select_context(
     recall = bool(RECALL.search(question))
     follow = bool(FOLLOW.fullmatch(question.strip()))
     keys = words(question)
+    if STANDALONE.search(question) and not has_quote:
+        sources = ()
+        first = ordinal = recap = recall = follow = overflow = False
     state = State()
     for source in sources:
         state.append(source)
     segments = state.segments()
     notes = [n for seg in segments for n in seg.notes]
-    if overflow or (first and not any(s.root for s in sources)):
+    if (overflow and not has_quote) or (first and not any(s.root for s in sources)):
         return missing
     required: set[UUID] = set()
     exact: set[UUID] = set()
@@ -307,16 +330,25 @@ def select_context(
             return missing
         exact.add(notes[-1].source.ref)
 
+    decision_depths = {n.source.depth for n in notes if n.signals - {"exception"}}
     scores: dict[UUID, int] = {}
     for note in notes:
         s = note.source
         score = 3 * len(keys & note.terms) + len(keys & words(s.answer))
-        if score:
+        if not score and keys and any(not term.isascii() for term in keys | note.terms):
+            score = int(bool({folded(k) for k in keys} & {folded(k) for k in note.terms}))
+        if lexical and score:
             scores[s.ref] = score
-        if note.signals:
+        # Temporal mentions alone are not constraints. Keep exceptions next
+        # to a decision even if the question does not repeat the same nouns.
+        if note.signals - {"exception"} or (
+            "exception" in note.signals and (score or s.depth < 3 or s.depth + 1 in decision_depths)
+        ):
             required.add(s.ref)
             if note.revises:
                 required.add(note.revises)
+            if note.antecedent:
+                exact.add(note.antecedent)
     if ranker and sources:
         allowed = {s.ref for s in sources}
         for ref in ranker.rank(question, sources)[:3]:
@@ -325,13 +357,15 @@ def select_context(
     ranked = sorted(
         (s for s in sources if s.ref in scores), key=lambda s: (-scores[s.ref], s.depth)
     )
-    if recall and not has_quote and not first:
+    if recall and not has_quote and not first and not ordinal:
         if ranked:
             exact.add(ranked[0].ref)
-        elif not required and not recap:
+        elif not recap and not (
+            required and (BAN_QUERY.search(question) or not keys or HISTORY.search(question))
+        ):
             return missing
     required.update(exact)
-    if recap and not sources and not has_quote:
+    if recap and not sources and not has_quote and len(question.split()) <= 3:
         return missing
 
     base = len(current.encode()) + len(system.encode()) + 64
@@ -372,18 +406,35 @@ def select_context(
     for s in sources:
         if s.ref in required and not add(s.ref, mandatory=True, compact=s.depth >= 2):
             return missing
-    for s in reversed(sources[-3:]):
-        if s.depth < 3:
-            add(s.ref)
+    # A resolved, distant question should not drag an unrelated recent topic
+    # into the prompt. Leave the local conversation intact for open questions.
+    focused = not (recap or follow or has_quote) and (
+        first
+        or ordinal
+        or recall
+        or (
+            bool(ranked)
+            and ranked[0].depth >= 8
+            and not any(s.depth < 3 for s in ranked)
+            and "?" in question
+        )
+    )
+    if not focused:
+        for s in reversed(sources[-3:]):
+            if s.depth < 3:
+                add(s.ref)
     for s in ranked[:5]:
         add(s.ref, compact=s.depth >= 3)
-    if recap:
+    if recap or recall:
         for seg in reversed(segments):
+            if not recap and not keys & seg.topics:
+                continue
             representative = max(seg.notes, key=lambda n: (len(n.terms & keys), bool(n.signals)))
             add(representative.source.ref, compact=True)
-    for s in reversed(sources):
-        if s.depth < 8:
-            add(s.ref, compact=s.depth >= 3)
+    if not focused:
+        for s in reversed(sources):
+            if s.depth < 8:
+                add(s.ref, compact=s.depth >= 3)
     picked = [s for s in sources if s.ref in chosen]
     pairs = tuple(ConversationExchange(k, *chosen[s.ref]) for k, s in enumerate(picked, 1))
     trimmed = incomplete or len(picked) != len(sources) or bool(summaries)

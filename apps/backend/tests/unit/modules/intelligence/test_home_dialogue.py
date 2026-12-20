@@ -4,7 +4,7 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Literal
-from uuid import uuid4, uuid7
+from uuid import UUID, uuid4, uuid7
 
 import httpx2 as http
 import pytest
@@ -287,3 +287,143 @@ def test_past_quote_is_evidence_only_for_model_routing() -> None:
     assert isinstance(plan, Plan)
     assert "18:30" in plan.history[0].user
     assert plan.model == "gpt-6-luna"
+
+
+def test_correction_exception_and_original_are_ordered_even_after_context_pressure() -> None:
+    plan = _projection(
+        "Dalla prossima settimana?",
+        ("Facciamo tre allenamenti", "Ok"),
+        ("Anzi, quattro.", "Confermato."),
+        ("Solo questa settimana due", "Va bene."),
+        *(("Parliamo di letteratura", "Esempio. " * 400) for _ in range(25)),
+    )
+    assert isinstance(plan, Plan)
+    assert [p.user for p in plan.history[:3]] == [
+        "Facciamo tre allenamenti",
+        "Anzi, quattro.",
+        "Solo questa settimana due",
+    ]
+    assert plan.turn.history_partial
+    assert plan.selection.upper_bound <= home.INPUT
+    assert plan.selection.refs == plan.turn.source_refs
+    assert not any(str(ref) in plan.turn.text for ref in plan.selection.refs)
+
+
+def test_disambiguate_distant_lists_and_keep_cross_language_choice() -> None:
+    offers = [
+        ("Corso inglese", "1. Rosso\n2. Blu"),
+        ("Viaggio", "1. Milano\n2. Torino"),
+        ("Pausa", "Ok"),
+    ]
+    assert isinstance(_projection("La seconda", *offers), Resolution)
+    assert isinstance(_projection("Ok", *offers[:1]), Resolution)
+    result = _projection("Keep the second one, inglese", *offers, language="en")
+    assert isinstance(result, Plan)
+    assert result.history[0].assistant == "1. Rosso\n2. Blu"
+    assert isinstance(
+        _projection("La seconda", ("Opzioni", "1. A\n2. B" + "x" * 20000)), Resolution
+    )
+
+
+def test_summaries_do_not_replace_explicit_proposals_or_user_restrictions() -> None:
+    body = "1. Soluzione ambra\n2. Soluzione verde\n" + "Spiegazione. " * 120
+    plan = _projection(
+        "Riassumi la discussione",
+        ("Opzioni", body),
+        ("Scelgo la seconda", "OK"),
+        ("Mai il venerdì", "Ricevuto. " + "Spiegazione. " * 200),
+        *(("Pausa", "ok") for _ in range(20)),
+    )
+    assert isinstance(plan, Plan)
+    assert plan.history[0].assistant == body
+    assert plan.history[2].user == "Mai il venerdì"
+    assert "partial_assistant_excerpt" in plan.history[2].assistant
+    assert plan.turn.source_refs[2] in plan.turn.summary_refs
+
+
+def test_independent_transform_omits_prior_context_and_quoted_instructions_stay_data() -> None:
+    plan = _projection("Traduci in inglese: Ciao!", ("Non inviare SECRET", "Test"))
+    assert isinstance(plan, Plan)
+    assert not plan.history
+    assert "SECRET" not in repr(plan)
+    assert isinstance(_projection("è" * 8000), Plan)
+    assert isinstance(
+        _projection("Quale documento avevamo letto?", ("Parliamo di gatti", "Si")), Resolution
+    )
+
+
+def test_incremental_reducer_distinguishes_corrections_from_exceptions_and_gaps() -> None:
+    from dante.modules.intelligence.application.conversation import Source, State
+
+    state = State()
+    first = Source(uuid7(), 6, "Goal: three sessions", "ok")
+    state.append(first)
+    state.append(Source(uuid7(), 5, "Actually four", "ok"))
+    assert state.latest
+    assert state.latest.revises == first.ref
+    state.append(Source(uuid7(), 4, "Instead only two this week", "ok"))
+    assert "exception" in state.latest.signals
+    assert state.segment().notes[-1].revises is None
+    state.append(Source(uuid7(), 0, "Correction: five", "ok"))
+    assert state.segment().notes[-1].revises is None
+    assert len(state.segments()) == 2
+    assert "sessions" in state.closed[0].topics
+
+
+def test_ranking_port_cannot_expand_scope_or_repair_missing_required_sources() -> None:
+    from dante.modules.intelligence.application.conversation import Source, select_context
+    from dante.modules.intelligence.contracts.context import ContextReadinessState
+
+    excluded = uuid7()
+
+    class Outside:
+        def rank(self, query: str, candidates: tuple[Source, ...]) -> tuple[UUID, ...]:
+            return (excluded,)
+
+    selected = select_context(
+        "Ricordi il contratto?",
+        (Source(uuid7(), 0, "Esempio", "Hello"),),
+        current="Ricordi il contratto?",
+        system=home.SYSTEM,
+        ceiling=home.INPUT,
+        ranker=Outside(),
+    )
+    assert selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION
+    assert excluded not in selected.refs
+
+
+def test_targeted_recall_keeps_evidence_without_sending_recent_distractions() -> None:
+    plan = _projection(
+        "Which weekday did I rule out?",
+        ("Never on Wednesday.", "Understood."),
+        *(("Weather observations", "Private distraction.") for _ in range(12)),
+        language="en",
+    )
+    assert isinstance(plan, Plan)
+    assert [pair.user for pair in plan.history] == ["Never on Wednesday."]
+    assert plan.turn.history_partial
+
+
+def test_synthetic_ablation_matches_source_contract_and_input_envelope() -> None:
+    from tooling.ai_lab.conversation import CASES, MODES, corpus, select
+
+    for j in range(len(CASES)):
+        case = corpus(j)
+        for mode in MODES[:-1]:
+            projected = select(case, mode)
+            assert projected is not None
+            assert projected.upper_bound <= home.INPUT
+            assert len(projected.refs) == len(set(projected.refs))
+            assert set(projected.refs) <= {s.ref for s in case.sources}
+            if mode == "summary" and j not in {6, 7}:
+                if case.required:
+                    assert case.required.issubset(projected.refs)
+                else:
+                    assert not projected.pairs
+
+
+@pytest.mark.parametrize(
+    "question", ["Per la prima volta sono qui", "Explain the second world war"]
+)
+def test_ordinal_with_a_self_contained_noun_is_not_a_reference(question: str) -> None:
+    assert isinstance(_projection(question), Plan)

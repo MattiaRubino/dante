@@ -310,7 +310,8 @@ def test_history_pressure(migrated_database: Any) -> None:
                 built = perf_counter()
                 assert isinstance(plan, Plan)
                 assert match.match in plan.selection.refs
-                assert len(branch.rows) <= 32
+                assert len(branch.rows) <= (90 if total == 1000 else 34)
+                assert not branch.overflow
                 assert plan.selection.upper_bound <= home.INPUT
                 assert any(p.user == "Mai il venerdì" for p in plan.history)
                 assert any(p.user == "Anzi, quattro sessioni." for p in plan.history)
@@ -380,9 +381,9 @@ def test_history_pressure(migrated_database: Any) -> None:
             conn.execute(
                 """WITH seed AS MATERIALIZED(SELECT i,uuidv7() AS id FROM generate_series(1,%s) AS i)
                 INSERT INTO dante.chat_turn (turn_ref,chat_ref,request_ref,parent_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
-                SELECT id,%s,uuidv7(),lag(id) OVER (ORDER BY i),CASE WHEN i=3 THEN 'needle42' WHEN i=4 THEN 'Mai il venerdì' WHEN i=7 THEN 'Anzi, quattro sessioni.' ELSE 'example' END,
+                SELECT id,%s,uuidv7(),lag(id) OVER (ORDER BY i),CASE WHEN i=3 THEN 'needle42' WHEN i=4 THEN 'Mai il venerdì' WHEN i=7 THEN 'Anzi, quattro sessioni.' WHEN %s AND i BETWEEN 100 AND 200 THEN 'Today is sunny.' ELSE 'example' END,
                        repeat('answer ',60),'completed','fixture',0,0,now(),now() FROM seed""",
-                (total // 2, chat),
+                (total // 2, chat, total == 1000),
             )
             conn.execute(
                 "UPDATE dante.chat_conversation SET head_ref=(SELECT turn_ref FROM dante.chat_turn WHERE chat_ref=%s ORDER BY turn_ref DESC LIMIT 1) WHERE chat_ref=%s",
@@ -783,5 +784,81 @@ def test_paired_home_and_laboratory(
                 ]
         finally:
             await runtime.dispose()
+
+    asyncio.run(run())
+
+
+def test_context_source_rechecked_before_exposure_and_publication(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    principal = _principal(migrated_database, monkeypatch)
+    calls: list[ChatRequest] = []
+    usage = ProviderUsageEvidence(
+        ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+    )
+
+    async def run() -> None:
+        runtime = create_database_runtime(migrated_database.runtime_settings())
+        factory = runtime.session_factory
+        pending: UUID | None = None
+
+        async def edit_fixture(ref: UUID) -> None:
+            # Simulate the removal of one source independently of the turn being processed.
+            async with factory.begin() as db:
+                row = await db.get(Turn, ref)
+                assert row
+                row.status = "deleted"
+                row.answer = None
+                row.question = ""
+
+        async def exchange(packet: ChatRequest) -> ChatResponse:
+            calls.append(packet)
+            if pending:
+                await edit_fixture(pending)
+            return ChatResponse("Alternativa sintetica", "stop", usage)
+
+        monkeypatch.setattr(home, "exchange", exchange)
+
+        async def submit(q: ChatSend) -> Job:
+            async with factory.begin() as db:
+                _, job = await admit(db, principal, q, 3600)
+                assert job
+                return job
+
+        try:
+            for stage in ("before", "during"):
+                calls.clear()
+                pending = None
+                key = uuid4()
+                root = await submit(ChatSend(id=key, request=uuid4(), question="Prima domanda"))
+                await complete(factory, root)
+                follow = await submit(
+                    ChatSend(
+                        id=key,
+                        request=uuid4(),
+                        question="Confronta le proposte",
+                        parent=root.turn,
+                        head=root.turn,
+                        quote=root.turn,
+                        excerpt="sintetica",
+                    )
+                )
+                assert root.turn in follow.plan.turn.source_refs
+                if stage == "before":
+                    await edit_fixture(root.turn)
+                else:
+                    pending = root.turn
+                await complete(factory, follow)
+                async with factory.begin() as db:
+                    row = await db.get(Turn, follow.turn)
+                    assert row
+                    assert row.status == "stopped"
+                    assert row.answer is None
+                    assert len(calls) == (1 if stage == "before" else 2)
+                    assert row.model == "gpt-6.1-terra"
+                    assert row.charge == (0 if stage == "before" else 45000)
+                    assert len(await attempts(db, row)) == (0 if stage == "before" else 1)
+        finally:
+            await runtime.engine.dispose()
 
     asyncio.run(run())

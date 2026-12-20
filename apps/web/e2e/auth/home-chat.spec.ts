@@ -83,4 +83,14 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   await expect(chat.locator('article')).toHaveCount(0);
   await button('Cronologia chat').click();
   await expect(chat.getByText('Nessuna conversazione')).toBeVisible();
+  await button('Nuova chat').click();
+  await send('La seconda, per favore.');
+  await expect(chat.locator('article')).toHaveCount(1);
+  await expect(chat.locator('.answer')).toContainText(
+    'A quale passaggio ti riferisci?',
+  );
+  await page.reload();
+  await expect(chat.locator('.answer')).toContainText(
+    'A quale passaggio ti riferisci?',
+  );
 });
