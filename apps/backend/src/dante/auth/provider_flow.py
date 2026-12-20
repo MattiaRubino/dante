@@ -2252,7 +2252,9 @@ class ProviderFlowService:
         if evidence.email is not None:
             identity.provider_email_address = evidence.email.address
             identity.provider_email_private = False
-        identity.last_authenticated_at = now
+        # A backwards wall-clock adjustment or an older concurrent callback must
+        # not move the identity audit timestamp behind a previous authentication.
+        identity.last_authenticated_at = max(identity.last_authenticated_at, now)
 
     @staticmethod
     def _new_session_row(

@@ -398,6 +398,18 @@ async def test_authoritative_google_mailbox_creates_passwordless_account_and_reu
         assert email.account_ref == account_ref
         assert email.verified_at is not None
 
+        # Reproduce clock rollback on the detached, freshly loaded identity.
+        recorded = identity.last_authenticated_at
+        ProviderFlowService._refresh_google_identity_metadata(
+            identity, evidence=evidence, now=identity.created_at - timedelta(milliseconds=15)
+        )
+        assert identity.last_authenticated_at == recorded
+        later = recorded + timedelta(seconds=1)
+        ProviderFlowService._refresh_google_identity_metadata(
+            identity, evidence=evidence, now=later
+        )
+        assert identity.last_authenticated_at == later
+
         _second_begin, second = await _begin_and_complete(service, source="new-account-second")
         assert isinstance(second, ProviderAuthenticated)
         assert second.session.principal.account_ref == account_ref
