@@ -156,6 +156,7 @@ export function Library({
               )}
               <button
                 type="button"
+                aria-current={item.id === current ? 'true' : undefined}
                 className={'it' + (item.id === current ? ' sel' : '')}
                 onClick={() => pick(item)}
               >
@@ -170,7 +171,9 @@ export function Library({
                   {item.title}
                   {item.excerpt && <small>{item.excerpt}</small>}
                 </span>
-                {item.unread && <i aria-label={t('Da leggere', 'Unread')} />}{' '}
+                {item.unread && (
+                  <i role="img" aria-label={t('Da leggere', 'Unread')} />
+                )}{' '}
                 {item.pending && '…'}
               </button>
             </div>

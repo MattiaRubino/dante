@@ -34,7 +34,13 @@ import type { SurfaceProps } from './surface-types';
 import { ChatFault, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
 import { Thread } from './thread';
-import { Composer, type Draft, type ComposerHandle } from './composer';
+import {
+  Composer,
+  type Draft,
+  type DraftSlot,
+  type ComposerHandle,
+  hasContent,
+} from './composer';
 
 type Location = {
   id: string;
@@ -59,6 +65,14 @@ function restore(key: string): Location {
     /* Storage is optional. */
   }
   return blank();
+}
+function remember(key: string, value?: string) {
+  try {
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
+  } catch {
+    // A disabled session store only affects hard reload.
+  }
 }
 function reason(e: unknown) {
   return e instanceof ChatFault ? e.message : 'network';
@@ -117,8 +131,9 @@ function Workspace({
   const { t: common } = useTranslation('common');
   const key = 'dante.chat.' + session?.auth_session_ref;
   const cache = useQueryClient();
-  const [drafts] = useState(() => new Map<string, Draft>());
+  const [drafts] = useState(() => new Map<string, DraftSlot>());
   const [loc, go] = useState(() => restore(key));
+  const [scratch, setScratch] = useState(() => (loc.stored ? blank() : loc));
   const { id, stored, branch, before, after } = loc;
   const draftKey = branch ? id + ':' + branch : id;
   const [sidebar, show] = useState<boolean | null>(null);
@@ -182,7 +197,13 @@ function Workspace({
     refresh();
     channel.current?.postMessage({ id });
   }, [refresh, id]);
-  const closeMenu = useCallback(() => toggle(false), []);
+  const closeMenu = useCallback(() => {
+    toggle(false);
+    if (
+      panel.current?.querySelector('.popup')?.contains(document.activeElement)
+    )
+      title.current?.focus({ preventScroll: true });
+  }, []);
   useLayoutEffect(() => {
     const root = panel.current?.parentElement;
     if (!root) return;
@@ -197,20 +218,38 @@ function Workspace({
     if (!session || !window.BroadcastChannel) return;
     const c = new BroadcastChannel(key);
     channel.current = c;
-    c.onmessage = () => refresh();
+    c.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (
+        typeof data === 'object' &&
+        data !== null &&
+        'deleted' in data &&
+        typeof data.deleted === 'string'
+      ) {
+        const removed: string = data.deleted;
+        for (const k of drafts.keys())
+          if (k === removed || k.startsWith(removed + ':')) drafts.delete(k);
+        uncertain.delete(removed);
+        cache.removeQueries({ queryKey: ['thread', removed] });
+        if (removed === id) {
+          go(blank());
+          warn('missing');
+          toggle(false);
+          inside(false);
+          show(true);
+        }
+      }
+      refresh();
+    };
     return () => {
       c.close();
       channel.current = null;
     };
-  }, [session, key, refresh]);
+  }, [session, key, id, refresh, cache, drafts, uncertain]);
   useEffect(() => {
-    try {
-      if (stored && !expired)
-        sessionStorage.setItem(key, branch ? id + ':' + branch : id);
-      else sessionStorage.removeItem(key);
-    } catch {
-      /* Access blocked. */
-    }
+    remember(
+      key,
+      !expired && stored ? (branch ? id + ':' + branch : id) : undefined,
+    );
   }, [key, id, stored, expired, branch]);
   useEffect(() => {
     if (reason(result.error) === 'missing') {
@@ -229,8 +268,10 @@ function Workspace({
     if (item && !item.pending)
       void cache.invalidateQueries({ queryKey: ['library'] });
   }, [cache, item]);
+  const active = !collapsed && (!open || split);
   const read = useCallback(() => {
-    if (!page || readTurn.current === page.head) return;
+    if (!page || readTurn.current === page.head || document.hidden || !active)
+      return;
     readTurn.current = page.head;
     void api
       .change({ id, action: 'read', turn: page.head })
@@ -238,31 +279,42 @@ function Workspace({
       .catch(() => {
         readTurn.current = null;
       });
-  }, [page, api, id, changed]);
+  }, [page, api, id, changed, active]);
   function clearDrafts() {
     for (const k of drafts.keys())
       if (k === id || k.startsWith(id + ':')) drafts.delete(k);
   }
+  const focusOnOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (!active || !focusOnOpen.current || (stored && !page)) return;
+    focusOnOpen.current = false;
+    if (item?.archived) title.current?.focus({ preventScroll: true });
+    else field.current?.focus();
+  }, [active, id, branch, stored, page, item?.archived]);
   function select(next: Location) {
     if (busy) return;
+    focusOnOpen.current = true;
     go(next);
     toggle(false);
     warn('');
     inside(false);
     setAway(false);
     if (!split) show(false);
-    requestAnimationFrame(() => field.current?.focus());
+    if (next.id === id && next.branch === branch && active) {
+      focusOnOpen.current = false;
+      field.current?.focus();
+    }
   }
   function pick(row: ChatItem) {
     select({ id: row.id, stored: true, branch: row.match ?? undefined });
   }
   function fresh() {
-    if (!stored && drafts.get(id)?.text) {
+    if (!stored) {
       field.current?.focus();
       show(false);
       return;
     }
-    select(blank());
+    select(scratch);
   }
   function view() {
     show(null);
@@ -285,15 +337,18 @@ function Workspace({
         title: name ?? null,
       });
       if (action === 'delete') {
+        channel.current?.postMessage({ deleted: id });
         clearDrafts();
         uncertain.delete(id);
         go(blank());
         cache.removeQueries({ queryKey: ['thread', id] });
       }
       changed();
+      title.current?.focus({ preventScroll: true });
     } catch (e) {
       warn(reason(e));
       refresh();
+      title.current?.focus({ preventScroll: true });
     } finally {
       lock.current = false;
       wait(false);
@@ -331,21 +386,31 @@ function Workspace({
       old.quote === q.quote &&
       old.excerpt === q.excerpt
     )
-      q.request = old.request;
+      Object.assign(q, old);
+    // A reload between admission and the receipt can only read this opaque
+    // location. It never restores the text or triggers a second submission.
+    remember(key, id);
     setPending(q);
-    try {
-      await api.send(q);
+    const admitted = () => {
       uncertain.delete(id);
+      if (scratch.id === id) setScratch(blank());
       if (draftKey !== id) {
         const next = drafts.get(draftKey);
-        if (next?.text && !drafts.get(id)?.text) {
-          drafts.set(id, next);
+        const main = drafts.get(id);
+        if (next && (hasContent(next.current) || next.recovery)) {
+          if (!main || !hasContent(main.current)) drafts.set(id, next);
+          else drafts.set(id, { ...main, recovery: next.current });
           drafts.delete(draftKey);
         }
       }
       go({ id, stored: true });
       changed();
       return true;
+    };
+    try {
+      const receipt = await api.send(q);
+      if (receipt.id !== id || !receipt.turn) throw new ChatFault('network');
+      return admitted();
     } catch (e) {
       const code = reason(e);
       if (code === 'network') {
@@ -353,15 +418,21 @@ function Workspace({
         try {
           const recovered = await api.page({ id }, AbortSignal.timeout(6000));
           if (recovered.turns.some((turn) => turn.request === q.request)) {
-            uncertain.delete(id);
-            go({ id, stored: true });
-            changed();
-            return true;
+            return admitted();
           }
         } catch {
           /* An uncertain admission must only be retried explicitly with the original key. */
         }
       }
+      if (code !== 'network')
+        remember(
+          key,
+          stored && code !== 'session'
+            ? branch
+              ? id + ':' + branch
+              : id
+            : undefined,
+        );
       warn(code);
       refresh();
       return false;
@@ -385,7 +456,7 @@ function Workspace({
     const el = scroll.current;
     if (el) el.scrollTop = el.scrollHeight;
   }
-  const active = !collapsed && (!open || split);
+
   const edit = (turn: ChatExchange) =>
     field.current?.update(() => ({
       text: turn.question,
@@ -410,6 +481,12 @@ function Workspace({
     inside(false);
     requestAnimationFrame(() => title.current?.focus({ preventScroll: true }));
   }
+  if (expired)
+    return collapsed ? null : (
+      <div role="alert" className="notice">
+        {problem}
+      </div>
+    );
   return (
     <>
       {showList && (
@@ -465,7 +542,12 @@ function Workspace({
             className="name"
             type="button"
             ref={title}
-            aria-expanded={menu}
+            aria-label={
+              item
+                ? undefined
+                : t('Nuova chat', 'New chat') + ' · ' + libraryLabel
+            }
+            aria-expanded={item ? menu : open}
             title={t('Opzioni della chat', 'Chat options')}
             onClick={() => (item ? toggle(!menu) : show(true))}
           >

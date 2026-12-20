@@ -53,6 +53,42 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   await expect(field).toBeHidden();
   await button('Espandi assistente').click();
   await expect(field).toHaveValue('Bozza personale');
+  await button('Riduci chat').click();
+  // A new conversation stays a tab-local draft until admission.
+  await button('Nuova chat').click();
+  await field.fill('Altra bozza riservata');
+  await button('Cronologia chat').click();
+  await chat.locator('.items .it').first().click();
+  await expect(field).toHaveValue('Bozza personale');
+  await expect(chat.locator('article')).toHaveCount(1);
+  await button('Nuova chat').click();
+  await expect(field).toHaveValue('Altra bozza riservata');
+  await field.fill('');
+  await button('Cronologia chat').click();
+  await chat.locator('.items .it').first().click();
+  await button('Modifica domanda').click();
+  await expect(field).toHaveValue(question);
+  await button('Cronologia chat').click();
+  await chat
+    .getByRole('complementary')
+    .getByRole('button', { name: 'Nuova chat' })
+    .click();
+  await button('Cronologia chat').click();
+  await chat.locator('.items .it').first().click();
+  await button('Annulla modifica').click();
+  await expect(field).toHaveValue('Bozza personale');
+  await expect(field).toBeFocused();
+  await field.press('End');
+  await field.press('Shift+Enter');
+  await expect(field).toHaveValue('Bozza personale\n');
+  await field.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await expect(field).toHaveValue('Bozza personale\n');
+  await field.fill('🙂'.repeat(8000));
+  await expect(button('Invia')).toBeEnabled();
+  await field.fill('🙂'.repeat(8001));
+  await expect(button('Invia')).toBeDisabled();
+  await field.fill('Bozza personale');
+  await expect(chat.locator('article')).toHaveCount(1);
   await button('Cita risposta').click();
   await expect(chat.locator('.quoted')).toBeVisible();
   await send('Apri il calendario');
@@ -93,4 +129,48 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   await expect(chat.locator('.answer')).toContainText(
     'A quale passaggio ti riferisci?',
   );
+  // Commit a genuine local response and withhold only its HTTP receipt.
+  await button('Nuova chat').click();
+  let confirm!: () => void;
+  const committed = new Promise<void>((resolve) => {
+    confirm = resolve;
+  });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let submissions = 0;
+  await page.route('**/api/v1/chat/send', async (route) => {
+    submissions++;
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    confirm();
+    await held;
+    await route.abort().catch(() => undefined);
+  });
+  const marker = 'Sposta la riunione sintetica di mercoledì';
+  await field.fill(marker);
+  await button('Invia').click();
+  await committed;
+  await expect(chat.locator('.me')).toContainText(marker);
+  await field.fill('Bozza non inviata');
+  await button('Espandi chat').click();
+  await button('Comprimi assistente').click();
+  await button('Espandi assistente').click();
+  await expect(field).toHaveValue('Bozza non inviata');
+  expect(
+    await page.evaluate(() => JSON.stringify(sessionStorage)),
+  ).not.toContain('Bozza non inviata');
+  expect(
+    await page.evaluate(() => JSON.stringify(sessionStorage)),
+  ).not.toContain(marker);
+  try {
+    await page.reload();
+  } finally {
+    release();
+  }
+  await expect(chat.locator('article')).toHaveCount(1);
+  await expect(chat.locator('.me')).toContainText(marker);
+  expect(submissions).toBe(1);
+  await page.unroute('**/api/v1/chat/send');
 });

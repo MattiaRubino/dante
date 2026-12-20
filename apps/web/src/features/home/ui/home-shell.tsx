@@ -308,7 +308,10 @@ export function HomeShell({
 
           <div className="home-hero-body">
             <AISurface
-              key={chatSession?.auth_session_ref}
+              key={
+                chatSession &&
+                chatSession.account_ref + ':' + chatSession.auth_session_ref
+              }
               session={chatSession}
               wide={wide}
               onResize={() => setWide((value) => !value)}

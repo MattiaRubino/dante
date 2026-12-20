@@ -15,6 +15,16 @@ export type Draft = {
   quote?: string;
   excerpt?: string;
 };
+// All three values belong to the same tab, account, conversation and branch.
+// Only the current draft is eligible for explicit submission.
+export type DraftSlot = {
+  current: Draft;
+  before?: Draft | undefined;
+  recovery?: Draft | undefined;
+};
+export function hasContent(d: Draft | undefined) {
+  return !!(d?.text || d?.source || d?.quote);
+}
 export type ComposerHandle = {
   update: (op: (draft: Draft) => Draft) => void;
   focus: () => void;
@@ -30,7 +40,7 @@ export function Composer({
   controller,
   disabled,
 }: {
-  drafts: Map<string, Draft>;
+  drafts: Map<string, DraftSlot>;
   id: string;
   send: (d: Draft) => Promise<boolean>;
   busy: boolean;
@@ -41,17 +51,23 @@ export function Composer({
 }) {
   const t = useLabels();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [draft, setDraft] = useState<Draft>(
-    () => drafts.get(id) ?? { text: '' },
+  const [slot, setSlot] = useState<DraftSlot>(
+    () => drafts.get(id) ?? { current: { text: '' } },
   );
-  const [recovery, recover] = useState<Draft>();
+  const { current: draft, before, recovery } = slot;
   const [paste, setPaste] = useState(false);
-  const [before, setBefore] = useState<Draft>();
+  const composing = useRef(false);
   const over = Array.from(draft.text).length > 8000;
   const lock = busy || pending || disabled || over || !draft.text.trim();
-  function update(d: Draft) {
-    drafts.set(id, d);
-    setDraft(d);
+  function save(next: DraftSlot) {
+    drafts.set(id, next);
+    setSlot(next);
+  }
+  function update(current: Draft) {
+    save({ ...slot, current });
+  }
+  function focus() {
+    field.current?.focus({ preventScroll: true });
   }
   useLayoutEffect(() => {
     const ref = field.current;
@@ -63,21 +79,27 @@ export function Composer({
   useImperativeHandle(controller, () => ({
     update: (op: (d: Draft) => Draft) => {
       const next = op(draft);
-      if (next.source && !draft.source) setBefore(draft);
-      update(next);
+      save({
+        ...slot,
+        current: next,
+        before: next.source && !draft.source ? draft : before,
+      });
       field.current?.focus();
     },
     focus: () => field.current?.focus({ preventScroll: true }),
   }));
   async function submit() {
-    if (lock) return;
+    if (lock || composing.current) return;
     const next = before ?? { text: '' };
-    update(next);
-    setBefore(undefined);
+    save({ current: next, recovery });
     if (!(await send(draft))) {
-      if (drafts.get(id) === next && !next.text) update(draft);
-      else recover(draft);
+      const current = drafts.get(id);
+      // The slot can have been revoked or cleared with the session.
+      if (!current) return;
+      if (current.current === next && !hasContent(next)) save(slot);
+      else save({ ...current, recovery: draft });
     }
+    focus();
   }
   const label = t('Scrivi a DANTE', 'Write to DANTE');
   return (
@@ -89,9 +111,12 @@ export function Composer({
             type="button"
             className="link"
             onClick={() => {
-              const saved = draft;
-              update(recovery);
-              recover(saved.text ? saved : undefined);
+              save({
+                current: recovery,
+                recovery: hasContent(draft) ? draft : undefined,
+                before: recovery.source && !draft.source ? draft : before,
+              });
+              focus();
             }}
           >
             {t('Recupera', 'Recover')}
@@ -115,8 +140,8 @@ export function Composer({
           <Icon
             label={t('Annulla modifica', 'Cancel edit')}
             run={() => {
-              update(before ?? { text: '' });
-              setBefore(undefined);
+              save({ current: before ?? { text: '' }, recovery });
+              focus();
             }}
           >
             <IconX />
@@ -128,13 +153,14 @@ export function Composer({
           <span>{draft.excerpt}</span>
           <Icon
             label={t('Rimuovi citazione', 'Remove quote')}
-            run={() =>
+            run={() => {
               update(
                 draft.source
                   ? { text: draft.text, source: draft.source }
                   : { text: draft.text },
-              )
-            }
+              );
+              focus();
+            }}
           >
             <IconX />
           </Icon>
@@ -156,6 +182,12 @@ export function Composer({
           placeholder={label + '…'}
           aria-label={label}
           value={draft.text}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
           onPaste={(e) => {
             if (e.clipboardData.files.length) setPaste(true);
           }}
@@ -164,6 +196,7 @@ export function Composer({
             if (
               e.key === 'Enter' &&
               !e.shiftKey &&
+              !composing.current &&
               !e.nativeEvent.isComposing &&
               e.nativeEvent.keyCode !== 229 &&
               window.matchMedia('(pointer: fine)').matches

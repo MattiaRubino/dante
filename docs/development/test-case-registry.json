@@ -534,7 +534,7 @@
       "path": "apps/web/e2e/auth/home-chat.spec.ts",
       "suite": "browser-real-stack",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise authenticated chat from Home through the generated client and disposable PostgreSQL, including clarification in a fresh conversation after deletion.",
+      "purpose": "Exercise authenticated chat from Home through the generated client and disposable PostgreSQL, including drafts, IME handling, clarification after deletion and reload after admission with a lost receipt.",
       "invariant": "A view change never submits a turn. Only explicit sends create replies. Reload, archive, version and delete maintain ownership.",
       "status": "QUALIFIED"
     },

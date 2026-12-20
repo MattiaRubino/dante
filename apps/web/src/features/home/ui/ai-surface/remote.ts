@@ -22,8 +22,12 @@ export function remote(
   const request = createWebFetch(globalThis.fetch);
   const transport: typeof fetch = async (input, init) => {
     if (!session) throw new ChatFault('session');
+    const deadline = AbortSignal.timeout(15000);
     const response = await request(input, {
       ...init,
+      signal: init?.signal
+        ? AbortSignal.any([init.signal, deadline])
+        : deadline,
       cache: 'no-store',
       redirect: 'error',
       headers: { ...init?.headers, 'X-Dante-CSRF': session.csrf_token },
