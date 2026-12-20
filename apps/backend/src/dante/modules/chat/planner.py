@@ -48,7 +48,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow
 from .context import MAX_SIGNALS, RECENT, Branch, fingerprint
 from .contracts import ChatSend, problem
 
-REVISION = "home-bilingual-4"
+REVISION = "home-bilingual-5"
 # Bounded independently of the cumulative 10 USD allocation. Reserve the entire
 # conservative envelope of each admitted attempt, including any revision.
 LIMITS = Limits(home.INPUT + home.OUTPUT, home.OUTPUT, home.INPUT, Decimal("0.10"))

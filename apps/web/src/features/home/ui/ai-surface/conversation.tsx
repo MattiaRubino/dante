@@ -32,7 +32,7 @@ import type {
   ChatItem,
 } from '@dante/api-client';
 import type { SurfaceProps } from './surface-types';
-import { ChatFault, remote } from './remote';
+import { ChatFault, nextRead, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
 import type { Positions } from './reading';
 import { Thread } from './thread';
@@ -193,8 +193,7 @@ function Workspace({
         } satisfies ChatWindow,
         signal,
       ),
-    refetchInterval: (q) =>
-      q.state.data?.item.pending && !q.state.error ? 1100 : false,
+    refetchInterval: (q) => nextRead(q.state.data, q.state.error, Date.now()),
   });
   const page =
     result.isError &&

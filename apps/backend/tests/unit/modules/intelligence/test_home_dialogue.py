@@ -516,3 +516,48 @@ def test_position_probe_moves_intact_sources_and_separates_the_oracle() -> None:
     assert results["whole"]["basis"] == 18
     assert results["summary"]["n"] == 18
     assert all(v["correct"] is None for v in results.values())
+
+
+def test_user_list_resolves_across_aside_without_merging_unrelated_options() -> None:
+    offer = "Two options: A read for 90 min, B do quizzes for 45 and review for 30."
+    prompt = "Correction: quizzes take 35 min. Duration of the second option?"
+    result = _projection(prompt, (offer, "B"), ("Aside", "OK"), language="en")
+    assert isinstance(result, Plan)
+    assert result.history[0].user == offer
+    assert isinstance(_projection("La terza", (offer, "B")), Resolution)
+    assert isinstance(_projection("La seconda", ("Option 1", "Option 2")), Resolution)
+    assert isinstance(_projection("The second", ("I am a student in class B", "OK")), Resolution)
+
+
+def test_short_topic_recall_keeps_evidence_and_excludes_irrelevant_names() -> None:
+    result = _projection(
+        "Now back to the cat. Its name only.",
+        ("My cat is named Nile.", "OK"),
+        ("My project name is Elm.", "OK"),
+        language="en",
+    )
+    assert isinstance(result, Plan)
+    assert result.history[0].user == "My cat is named Nile."
+
+
+@pytest.mark.parametrize(
+    "question", ["Recover 10% of the first payment.", "Calcola la seconda rata."]
+)
+def test_payment_ordinal_does_not_require_a_proposal(question: str) -> None:
+    assert isinstance(_projection(question), Plan)
+
+
+def test_schema_action_enum_cannot_be_confused_with_an_instruction() -> None:
+    schema = "Due riunioni. JSON con action (clarify/move) ed executed booleano."
+    assert coverage(schema, "it", quoted=False) == Coverage.DIALOGUE
+    assert isinstance(coverage("Sposta la riunione. " + schema, "it", quoted=False), Resolution)
+
+
+def test_strict_sorted_letter_contract_rejects_multiple_conflicting_answers() -> None:
+    from dante.modules.intelligence.application.dispatch import Check
+    from dante.modules.intelligence.application.strategy import interpret
+
+    check = interpret("Maximize points. Sorted letters only.").check
+    assert check("AC BD") == Check.REPAIR
+    assert check("BA") == Check.REPAIR
+    assert check("AB") == Check.ACCEPT

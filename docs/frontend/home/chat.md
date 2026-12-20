@@ -543,6 +543,10 @@ Questi campioni dipendono da macchina, dati sintetici e carico concorrente. Per 
 - Da `apps/backend`, `pytest -s -q --no-cov tests/integration/database/test_home_chat.py tests/unit/modules/intelligence/test_home_dialogue.py --tb=short` ha superato 52 test mirati.
 - Superati anche i controlli sui nomi e sull'integrità del registro, `pnpm architecture:check`, Prettier ed ESLint sui percorsi web interessati e `pnpm run typecheck` del web. I log della sessione sono locali in `temp/chatD/` (`vitFinal`, `verifyFinal`, `postgresFinal`, `browserFinal` e `chromeFinal/`).
 
+### Rilettura nella 1.3 E
+
+Dopo l'ammissione il client rilegge la finestra autenticata. Durante i primi tre secondi del turno in corso sulla pagina più recente, l'intervallo è 400 ms. Passa a 1.100 ms sui turni lenti, su una finestra precedente e con data futura o non valida. Un errore o uno stato terminale interrompe il ciclo. L'intervallo controlla soltanto le letture. Ogni risposta completa passa dagli stessi controlli su identità, ramo, stato e versione prima della pubblicazione.
+
 ### Riesame del client prima della 1.3 E
 
 La [revisione A–D](../../architecture/dante-ai-implementation-baseline-final.md#riesame-della-chat-prima-della-13-e) contiene lo studio sulle chat lunghe, la verifica dei contratti e le prove di recupero delle fonti. La quantità di messaggi leggibile nella pagina, la storia conservata dal server e l'ingresso del modello sono tre grandezze distinte. Scorrere, cercare e passare da normale a espansa non deve generare un turno.

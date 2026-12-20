@@ -26,7 +26,7 @@ FIRST = re.compile(
     re.I,
 )
 CHOICE = re.compile(
-    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b(?! (?:volta|time|guerra|world war|parte della giornata)\b)",
+    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b(?! (?:volta|time|guerra|world war|parte della giornata|payment|instalments?|installments?|rata|pagamento|spesa)\b)",
     re.I,
 )
 OPTIONS = re.compile(r"(?:\b(?:[1-4]|[A-D])[.):]\s|\b(?:option|opzione|proposta) [1-4A-D]\b)", re.I)
@@ -38,9 +38,21 @@ _ORDINALS = (
 )
 
 
-def _covers_choices(question: str, answer: str) -> bool:
+# Inline lists also occur in user turns, for example "Options: A walk, B run".
+# Require delimiter plus uppercase to avoid treating an ordinary article as a label.
+_INLINE = re.compile(r"(?:^|[:,;])\s*([A-D])\s+(?=\w)")
+
+
+def _labels(text: str) -> set[str]:
+    labels = {m.group().strip().rstrip(".:)")[-1].upper() for m in OPTIONS.finditer(text)}
+    return labels | set(_INLINE.findall(text))
+
+
+def _covers_choices(question: str, text: str) -> bool:
     # Count distinct markers. A repeated "option 1" does not establish a second item.
-    labels = {m.group().strip().rstrip(".:)")[-1].upper() for m in OPTIONS.finditer(answer)}
+    labels = _labels(text)
+    if len(labels) < 2:
+        return False
     return all(
         str(index + 1) in labels or "ABCD"[index] in labels
         for match in CHOICE.finditer(question)
@@ -146,15 +158,57 @@ STOP = frozenset(
         "conversation",
         "back",
         "keep",
+        "the",
+        "and",
+        "for",
+        "but",
+        "its",
+        "was",
+        "did",
+        "why",
+        "how",
+        "has",
+        "now",
+        "our",
+        "you",
+        "are",
+        "can",
+        "may",
+        "any",
+        "all",
+        "out",
+        "his",
+        "her",
+        "che",
+        "del",
+        "nel",
+        "non",
+        "gli",
+        "per",
+        "con",
+        "una",
+        "dei",
+        "dai",
+        "sul",
+        "mia",
+        "mie",
+        "mio",
+        "suo",
+        "sua",
+        "tuo",
+        "tua",
+        "ora",
+        "tra",
+        "chi",
+        "only",
+        "solo",
     ]
 )
 
 
 def words(text: str) -> frozenset[str]:
     parts = re.findall(r"[^\W_]{3,48}", text.casefold())
-    return frozenset(
-        w for w in parts if w not in STOP and (len(w) > 3 or any(c.isdigit() for c in w))
-    )
+    return frozenset(w for w in parts if w not in STOP)
 
 
 def query_terms(text: str) -> tuple[str, ...]:
@@ -234,7 +288,12 @@ class State:
             antecedent = previous.source.ref
             labels = labels | {"choice"}
         note = Note(
-            source, labels, terms, len(OPTIONS.findall(source.answer)) >= 2, revises, antecedent
+            source,
+            labels,
+            terms,
+            len(_labels(source.question)) >= 2 or len(_labels(source.answer)) >= 2,
+            revises,
+            antecedent,
         )
         self.pending.append(note)
         self.latest = note
@@ -339,7 +398,9 @@ def select_context(
             proposed = choices[-1].source
         else:
             return missing
-        if not _covers_choices(question, proposed.answer):
+        if not any(
+            _covers_choices(question, side) for side in (proposed.question, proposed.answer)
+        ):
             return missing
         exact.add(proposed.ref)
     if follow and not has_quote:

@@ -45,6 +45,20 @@ function projectWindow(q: ChatWindow, page: ChatPage) {
     ),
   };
 }
+// Only re-read an admitted turn. Use the existing cadence for a historical
+// page, clock skew or a slow provider. Never schedule a retry after an error.
+export function nextRead(
+  page: ChatPage | undefined,
+  error: unknown,
+  now: number,
+) {
+  if (error || !page?.item.pending) return false;
+  const last = page.turns.at(-1);
+  if (!last || last.id !== page.head || last.status !== 'running') return 1100;
+  const age = now - Date.parse(last.created);
+  return age >= 0 && age < 3000 ? 400 : 1100;
+}
+
 export function remote(
   session: ChatSession | undefined,
   onExpired: () => void,

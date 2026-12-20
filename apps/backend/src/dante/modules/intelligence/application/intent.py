@@ -60,6 +60,10 @@ def coverage(text: str, language: str, *, quoted: bool) -> Coverage | Resolution
     )
     for clause in clauses:
         part = " ".join(clause.split())
+        # An action enum in a requested JSON schema is data. Check all remaining
+        # words, including commands surrounding the enum, against the same boundary.
+        if re.search(r"\bjson\b", part, re.I):
+            part = re.sub(r"\baction\s*\(\w+(?:/\w+)+\)", "", part, flags=re.I)
         if _EXAMPLE.search(part):
             continue
         if (

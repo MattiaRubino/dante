@@ -90,7 +90,11 @@ WITH RECURSIVE chain AS (
           CASE WHEN t.question ~* :protected THEN 3
                WHEN t.question ~* :decision THEN 2 ELSE 1 END
           ELSE 0 END AS priority,
-      CASE WHEN :ordinal THEN t.answer ~* :options ELSE false END AS choices,
+      CASE WHEN :ordinal THEN
+          t.answer ~* :options OR t.question ~* :options
+          OR t.question ~ '(^|[:,;])\s*[A-D]\s+.*[:,;]\s*[A-D]\s+'
+          OR t.answer ~ '(^|[:,;])\s*[A-D]\s+.*[:,;]\s*[A-D]\s+'
+          ELSE false END AS choices,
       CASE WHEN :terms='' OR (t.question || ' ' || t.answer) !~* :needle THEN 0 ELSE ts_rank(
           to_tsvector('simple', t.question || ' ' || t.answer),
           to_tsquery('simple',:terms)) END AS relevance

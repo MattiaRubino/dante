@@ -428,6 +428,10 @@ La composizione riporta la mediana delle mediane di cinque esecuzioni per caso. 
 
 **Passaggio successivo.** Il [riesame A–D](#riesame-della-chat-prima-della-13-e) prepara il collaudo 1.3 E. Le prove locali Chromium usano identità sintetiche e un esito deterministico. Restano da qualificare la distribuzione DEV/UAT, il percorso con modello reale, la prova manuale di accessibilità e le misure sul dispositivo. Il caso Firefox rimane rinviato per la scelta di eseguire soltanto Chromium.
 
+## Collaudo DEV/UAT 1.3 E
+
+La regia `home-bilingual-5` e i profili Home v4 mantengono la stessa destinazione e i limiti di costo. Il primo ciclo di 80 turni ha evidenziato errori riproducibili di selezione e di formato. Il recupero considera anche liste dell'utente, con almeno due etichette distinte nello stesso testo. Conserva termini brevi significativi, distingue gli ordinali di pagamento dai rimandi a una proposta e separa le opzioni del campo JSON di azione dai comandi circostanti. Per risposte di sole lettere ordinate il controllo verifica il formato e l'ordine. La correttezza della soluzione va valutata separatamente. La [cadenza di rilettura](../frontend/home/chat.md#rilettura-nella-13-e) cambia solo per la finestra attiva.
+
 ## Riesame della chat prima della 1.3 E
 
 **Esito sul branch.** La revisione A–D è conclusa. La 1.3 resta aperta fino al [collaudo della Home](#fase-13--integrazione-e-verifica). La chat dispone di un percorso autenticato per il dialogo, con ricostruzione delle fonti a ogni richiesta. La qualità con modelli di servizio, la configurazione effettiva del sito e la conservazione dei dati richiedono ancora evidenza in E. Per la copertura web e i limiti C01–C20 vedere il [riscontro del client](../frontend/home/chat.md#riesame-del-client-prima-della-13-e).

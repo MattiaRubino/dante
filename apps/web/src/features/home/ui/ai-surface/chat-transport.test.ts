@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { remote } from './remote';
+import { nextRead, remote } from './remote';
 
 const id = crypto.randomUUID();
 const turn = crypto.randomUUID();
@@ -70,6 +70,20 @@ function transport(body: unknown, status = 200) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('authenticated chat windows', () => {
+  it('only accelerates successful reads of a recently admitted active tip', async () => {
+    const body = fixture();
+    const now = Date.parse(created);
+    expect(nextRead(undefined, null, now)).toBe(false);
+    expect(nextRead(await transport(body).read(), null, now)).toBe(false);
+    body.item.pending = true;
+    body.turns[1]!.status = 'running';
+    const page = await transport(body).read();
+    expect(nextRead(page, null, now)).toBe(400);
+    expect(nextRead(page, null, now + 3000)).toBe(1100);
+    expect(nextRead(page, null, now - 1)).toBe(1100);
+    expect(nextRead({ ...page, head: turn }, null, now)).toBe(1100);
+    expect(nextRead(page, Error('offline'), now)).toBe(false);
+  });
   it('uses the generated request with the session CSRF proof, no redirects and no cache', async () => {
     const page = fixture();
     const { read, fetcher, expire } = transport(page);

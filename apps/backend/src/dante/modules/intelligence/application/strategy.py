@@ -55,6 +55,10 @@ def _shape(prompt: str, answer: str) -> Check:
             return Check.REPAIR
         return Check.ACCEPT
     value = answer.strip()
+    if re.search(r"\b(?:sorted letters only|solo lettere in ordine alfabetico)\b", prompt):
+        letters = re.sub(r"[\s,]", "", value).upper()
+        if not re.fullmatch("[A-Z]+", letters) or list(letters) != sorted(letters):
+            return Check.REPAIR
     if re.search(r"\b(?:solo hh:mm|hh:mm only)\b", prompt):
         return Check.ACCEPT if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value) else Check.REPAIR
     if re.search(r"\b(?:solo numero|number only|number of minutes only)\b", prompt):
