@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261220_203"
+_CURRENT_HEAD = "20261220_204"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -180,14 +180,32 @@ def test_chat_upgrade_preserves_existing_account_and_is_replayable(
             "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
             (owner,),
         )
+    command.upgrade(alembic_config, "20261220_203")
+    chat, turn = uuid7(), uuid7()
+    with psycopg.connect(**credentials) as connection:
+        connection.execute(
+            "INSERT INTO dante.chat_conversation VALUES (%s,%s,%s,'synthetic',false,false,false,1,%s,NULL,now())",
+            (chat, owner, uuid7(), turn),
+        )
+        connection.execute(
+            """INSERT INTO dante.chat_turn
+            (turn_ref,chat_ref,request_ref,question,answer,status,model,reserved,charge,created_at)
+            VALUES (%s,%s,%s,'first','second','completed','fixture',500,230,now())""",
+            (turn, chat, uuid7()),
+        )
     command.upgrade(alembic_config, "head")
     command.upgrade(alembic_config, "head")
     with psycopg.connect(**credentials) as connection:
         assert connection.execute(
             "SELECT account_ref,status_code FROM dante.account"
         ).fetchall() == [(owner, "active")]
-        assert connection.execute("SELECT count(*) FROM dante.chat_conversation").fetchone() == (0,)
-        assert connection.execute("SELECT count(*) FROM dante.chat_turn").fetchone() == (0,)
+        assert connection.execute("SELECT head_ref FROM dante.chat_conversation").fetchall() == [
+            (turn,)
+        ]
+        assert connection.execute(
+            "SELECT turn_ref,question,answer,charge,request_language,expected_head FROM dante.chat_turn"
+        ).fetchall() == [(turn, "first", "second", 230, None, None)]
+        assert connection.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)
     assert _current_revisions(db) == {_CURRENT_HEAD}
 
 

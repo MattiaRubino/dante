@@ -279,6 +279,30 @@
         "meaning": "Final outcome timestamp.",
         "semantic_type": null,
         "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "request_language",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original response language. Unknown for legacy requests.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
+      },
+      {
+        "name": "expected_head",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact head at client submission, including branch changes.",
+        "semantic_type": null,
+        "value_contract": "Validated by the conversation service and table constraints."
       }
     ],
     "primary_key": {
@@ -385,6 +409,14 @@
       {
         "name": "ck_chat_turn_receipt",
         "expression_contract": "charge >= 0 AND reserved >= 0 AND char_length(question) <= 8000 AND (status = 'deleted') = (question = '')",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_chat_turn_language",
+        "expression_contract": "request_language IN ('it','en')",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,
@@ -527,7 +559,8 @@
           "output_tokens",
           "reasoning_tokens",
           "latency_ms",
-          "finished_at"
+          "finished_at",
+          "reserved"
         ],
         "grant_option": false
       }

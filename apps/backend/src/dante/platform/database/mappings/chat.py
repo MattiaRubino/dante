@@ -56,6 +56,7 @@ class ChatTurnRow(Base):
             "charge >= 0 AND reserved >= 0 AND char_length(question) <= 8000 AND (status = 'deleted') = (question = '')",
             name="receipt",
         ),
+        CheckConstraint("request_language IN ('it','en')", name="language"),
         UniqueConstraint("chat_ref", "turn_ref"),
         UniqueConstraint("chat_ref", "request_ref"),
         ForeignKeyConstraint(
@@ -88,4 +89,47 @@ class ChatTurnRow(Base):
     reasoning_tokens: Mapped[int | None]
     latency_ms: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    request_language: Mapped[str | None] = mapped_column(Text)
+    expected_head: Mapped[UUID | None]
+
+
+class ChatAttemptRow(Base):
+    __tablename__ = "chat_attempt"
+    __table_args__ = (
+        UniqueConstraint("invocation_ref"),
+        UniqueConstraint("turn_ref", "ordinal"),
+        CheckConstraint(
+            "uuid_extract_version(attempt_ref) IS NOT DISTINCT FROM 7 AND uuid_extract_version(invocation_ref) IS NOT DISTINCT FROM 7 AND ordinal IN (1,2) AND length(route) = 64",
+            name="identity",
+        ),
+        CheckConstraint(
+            "reserved >= 0 AND charge >= 0 AND input_tokens >= 0 AND output_tokens >= 0 AND cached_tokens >= 0 AND write_tokens >= 0 AND reasoning_tokens >= 0 AND reasoning_tokens <= output_tokens AND cached_tokens + write_tokens <= input_tokens",
+            name="accounting",
+        ),
+        CheckConstraint(
+            "outcome IN ('dispatching','unknown','rejected','completed','incomplete','invalid','refused','conflict') AND ((outcome = 'dispatching') = (finished_at IS NULL)) AND (outcome NOT IN ('dispatching','unknown','conflict') OR charge >= reserved) AND (outcome <> 'rejected' OR charge = 0)",
+            name="outcome",
+        ),
+    )
+
+    attempt_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    turn_ref: Mapped[UUID] = mapped_column(ForeignKey("dante.chat_turn.turn_ref"))
+    invocation_ref: Mapped[UUID]
+    ordinal: Mapped[int]
+    policy: Mapped[str] = mapped_column(Text)
+    strategy: Mapped[str] = mapped_column(Text)
+    route: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    tariff: Mapped[str] = mapped_column(Text)
+    reserved: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    outcome: Mapped[str] = mapped_column(Text)
+    charge: Mapped[int] = mapped_column(BigInteger)
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    cached_tokens: Mapped[int | None]
+    write_tokens: Mapped[int | None]
+    reasoning_tokens: Mapped[int | None]
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
