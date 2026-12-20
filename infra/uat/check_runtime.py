@@ -29,7 +29,19 @@ def verify(
     config = container["HostConfig"]
     networks = container["NetworkSettings"]["Networks"]
     expected_networks = NETWORKS[service].copy()
+    chat = os.environ.get("DANTE_CHECK_CHAT") == "1"
     if service == "api":
+        chat_settings = {v for v in container["Config"]["Env"] if v.startswith("DANTE_UAT_CHAT_")}
+        expected_chat = set()
+        if chat:
+            expected_networks.add("chat-egress")
+            expected_chat = {
+                "DANTE_UAT_CHAT_ENABLED=1",
+                "DANTE_UAT_CHAT_KEY_FILE=/run/secrets/openai-chat",
+                f"DANTE_UAT_CHAT_ACCOUNTS={os.environ['DANTE_UAT_CHAT_ACCOUNTS']}",
+            }
+        if chat_settings != expected_chat:
+            raise RuntimeError("Unexpected chat configuration")
         ids = [v for v in container["Config"]["Env"] if v.startswith("UAT_GOOGLE_CLIENT_ID=")]
         if ids != ([f"UAT_GOOGLE_CLIENT_ID={google_id}"] if google_id else []):
             raise RuntimeError("API Google client differs from Web release")
@@ -58,6 +70,8 @@ def verify(
     ):
         raise RuntimeError(f"Unexpected health, privilege or network configuration for {service}")
     expected = {f"/run/secrets/{key}": False for key in KEYS[service]}
+    if service == "api" and chat:
+        expected["/run/secrets/openai-chat"] = False
     if service == "api" and ses:
         keys: tuple[str, ...] = ("config", "payload", "sender")
         if ses == "session":
@@ -103,6 +117,8 @@ def main(ids: list[str]) -> None:
         remaining.remove(service)
         verify(service, container, google_id, ses=ses)
     names: set[str] = set().union(*NETWORKS.values())
+    if os.environ.get("DANTE_CHECK_CHAT") == "1":
+        names.add("chat-egress")
     if google_id:
         names.add("google-egress")
     if ses:

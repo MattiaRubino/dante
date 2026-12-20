@@ -18,6 +18,17 @@ elif [[ -f $ses/session-enabled ]]; then
     base_project+=(-f infra/compose/uat-ses-session.yaml)
     export DANTE_CHECK_SES=session
 fi
+chat_owners="$HOME/.config/dante/secrets/uat/chat-accounts"
+export DANTE_CHECK_CHAT=0
+if [[ -f $chat_owners ]]; then
+    [[ ! -L $chat_owners && $(stat -c %u:%a "$chat_owners") == "$DANTE_UAT_UID:600" ]] || exit 1
+    export DANTE_UAT_CHAT_ACCOUNTS
+    DANTE_UAT_CHAT_ACCOUNTS=$(<"$chat_owners")
+    chat_id='[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+    [[ $DANTE_UAT_CHAT_ACCOUNTS =~ ^$chat_id(,$chat_id)?$ ]] || exit 1
+    base_project+=(-f infra/compose/uat-chat.yaml)
+    export DANTE_CHECK_CHAT=1
+fi
 project=("${base_project[@]}")
 compose() { "${project[@]}" "$@"; }
 umask 077

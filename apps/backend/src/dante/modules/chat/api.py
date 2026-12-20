@@ -1,0 +1,70 @@
+"""Authenticated same-origin chat API. Keep text, titles and search terms out of URLs."""
+
+from typing import Annotated, cast
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from dante.auth.dependencies import get_auth_service
+from dante.context.contracts import DanteContext
+from dante.context.dependencies import require_mutating_dante_context
+from dante.modules.intelligence.adapters.outbound.model.home import allowed
+from dante.platform.config.settings import Environment
+
+from .contracts import (
+    ChatChange,
+    ChatLibrary,
+    ChatPage,
+    ChatQuery,
+    ChatReceipt,
+    ChatSend,
+    ChatWindow,
+    problem,
+)
+from .history import change, library, recover, window
+from .service import admit, complete
+
+router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
+Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
+
+
+def sessions(request: Request) -> async_sessionmaker[AsyncSession]:
+    return cast(
+        async_sessionmaker[AsyncSession], request.app.state.database_runtime.session_factory
+    )
+
+
+@router.post("/library", operation_id="chatLibrary")
+async def search_chat(q: ChatQuery, request: Request, ctx: Context) -> ChatLibrary:
+    async with sessions(request).begin() as db:
+        return await library(db, ctx.principal.account_ref, q)
+
+
+@router.post("/window", operation_id="chatWindow")
+async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
+    async with sessions(request).begin() as db:
+        await recover(db, ctx.principal.account_ref)
+        return await window(db, ctx.principal.account_ref, q)
+
+
+@router.post("/change", operation_id="chatChange")
+async def update_chat(q: ChatChange, request: Request, ctx: Context) -> ChatReceipt:
+    async with sessions(request).begin() as db:
+        return await change(db, ctx.principal.account_ref, q)
+
+
+@router.post("/send", operation_id="chatSend")
+async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTasks) -> ChatReceipt:
+    env = request.app.state.settings.env
+    if env not in {Environment.LOCAL, Environment.UAT} or (
+        env == Environment.UAT and not allowed(ctx.principal.account_ref)
+    ):
+        raise problem("disabled", 503)
+    factory = sessions(request)
+    async with factory.begin() as db:
+        receipt, job = await admit(
+            db, ctx.principal, q, get_auth_service(request).session_idle_seconds
+        )
+    if job:
+        tasks.add_task(complete, factory, job)
+    return receipt

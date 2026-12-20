@@ -10,6 +10,7 @@ from typing import Literal
 from uuid import UUID, uuid7
 
 from dante.modules.intelligence.application.attempts import SimulationBudget
+from dante.modules.intelligence.application.dispatch import Check, Policy, Request, Resolution, Step
 from dante.modules.intelligence.contracts.context import (
     BasisManifest,
     RealityScope,
@@ -108,6 +109,9 @@ class Answer:
     basis: BasisManifest | None = None
     verification: VerificationResult | None = None
     timings_ns: tuple[tuple[str, int], ...] = ()
+    policy_revision: str | None = None
+    strategy: str | None = None
+    steps: tuple[Step, ...] = ()
     effect: EffectDisposition = field(default=EffectDisposition.NO_EFFECT, init=False)
 
     @property
@@ -158,7 +162,7 @@ class _Record:
 
 
 class Dialogue:
-    """One bounded simulation session. No live bindings or persistent user data."""
+    """One bounded synthetic session. Local inference needs explicit lab composition."""
 
     def __init__(
         self,
@@ -167,7 +171,13 @@ class Dialogue:
         limits: Limits,
         access: Callable[[Turn], Access | None],
         verify: Callable[[Turn, str], bool],
+        *,
+        lab_route_digest: str | None = None,
+        policy: Policy | None = None,
     ) -> None:
+        self.lab_route_digest = lab_route_digest
+        self.policy = policy
+        self._local_positions: set[tuple[Scope, int]] = set()
         self.runtime = runtime
         self.budget = budget
         self.limits = limits
@@ -219,9 +229,28 @@ class Dialogue:
         self._records[key] = record
         try:
             visible = tuple(p for p in history if p.position in access.allowed_positions)
-            result = await self._execute(record, visible, cancellation, start)
+            local = turn.local_only or any(
+                (turn.scope, p.position) in self._local_positions for p in visible
+            )
+            if self.policy and turn.operation == "dialogue":
+                result = await self._route(self.policy, record, visible, cancellation, start, local)
+            else:
+                result = await self._execute(
+                    record,
+                    visible,
+                    cancellation,
+                    start,
+                    self.runtime,
+                    self.budget,
+                    self.limits,
+                    self.lab_route_digest,
+                    local,
+                    None,
+                )
             # No suspension between final checks, append and completion of the shared result.
             if result.text is not None:
+                if local:
+                    self._local_positions.add((turn.scope, turn.position))
                 self._history[turn.scope] = (
                     *history,
                     ConversationExchange(turn.position, turn.text, result.text),
@@ -233,12 +262,124 @@ class Dialogue:
                 record.result.set_result(Answer("interrupted"))
             self._busy = False
 
+    async def _route(
+        self,
+        policy: Policy,
+        record: _Record,
+        history: tuple[ConversationExchange, ...],
+        cancellation: CancellationSignal | None,
+        start: int,
+        local: bool,
+    ) -> Answer:
+        turn = record.turn
+
+        def stop() -> str | None:
+            if cancellation is not None and cancellation.cancelled:
+                return "cancelled"
+            if datetime.now(UTC) >= turn.work.execution_deadline:
+                return "expired"
+            current = self.access(turn)
+            if record.access != current or not self._allowed(turn, current):
+                return "access_changed"
+            if turn.required_position is not None and not any(
+                p.position == turn.required_position for p in history
+            ):
+                return "missing_context"
+            return None
+
+        reason = stop()
+        if reason:
+            return Answer(reason)
+        decision = policy.decide(turn, history)
+        reason = stop()
+        if reason:
+            return Answer(reason)
+        if isinstance(decision, Resolution):
+            return Answer(
+                decision.reason,
+                decision.text,
+                policy_revision=policy.revision,
+                timings_ns=(("native", monotonic_ns() - start),),
+            )
+        remaining = self.limits.turn_usd
+        steps: list[Step] = []
+        result = Answer(
+            "no_eligible_route", policy_revision=policy.revision, strategy=decision.task.value
+        )
+        for _ in range(2):
+            if any(
+                r.conflict or r.amount is None for o in policy.options for r in o.budget.receipts
+            ):
+                return replace(result, reason="unresolved_spend", text=None)
+            option = policy.select(
+                decision,
+                allowed=record.access.allowed_routes,
+                local=local,
+                remaining=remaining,
+                context=self.limits.context_tokens,
+                output=self.limits.output_tokens,
+                previous=steps[-1].route if steps else None,
+            )
+            if option is None:
+                break
+            before = monotonic_ns()
+            limits = replace(self.limits, turn_usd=remaining)
+            answer = await self._execute(
+                record,
+                history,
+                cancellation,
+                before,
+                option.runtime,
+                option.budget,
+                limits,
+                option.digest,
+                local,
+                decision,
+            )
+            receipt = next((x for x in option.budget.receipts if x.attempt == answer.attempt), None)
+            held = receipt.held if receipt else Decimal(0)
+            steps.append(
+                Step(
+                    option.digest,
+                    answer.invocation,
+                    answer.attempt,
+                    answer.reason,
+                    held,
+                    monotonic_ns() - before,
+                )
+            )
+            result = replace(
+                answer,
+                policy_revision=policy.revision,
+                strategy=decision.task.value,
+                steps=tuple(steps),
+            )
+            if receipt is None:
+                break
+            if (
+                receipt.conflict
+                or receipt.amount is None
+                or held > remaining
+                or held > receipt.reserved
+            ):
+                return replace(result, text=None, reason="unresolved_spend")
+            remaining -= held
+            if answer.reason not in {"repair_required", "incomplete"} or stop():
+                break
+        return result
+
     async def _execute(
         self,
         record: _Record,
         history: tuple[ConversationExchange, ...],
         cancellation: CancellationSignal | None,
         start: int,
+        runtime: AdmittedModelAccessPort,
+        budget: SimulationBudget,
+        bounds: Limits,
+        lab_digest: str | None,
+        local: bool,
+        decision: Request | None,
     ) -> Answer:
         turn = record.turn
         work = turn.work
@@ -268,7 +409,7 @@ class Dialogue:
         if turn.operation == "history_count":
             return Answer("native", str(len(history)), timings_ns=tuple(intervals))
 
-        snapshot = self.runtime.route_config
+        snapshot = runtime.route_config
         if snapshot.identity.content_sha256 not in record.access.allowed_routes:
             return Answer("route_denied", timings_ns=tuple(intervals))
         route = next(
@@ -287,11 +428,13 @@ class Dialogue:
             ),
             None,
         )
+        lab = lab_digest == snapshot.identity.content_sha256
         if (
             binding is None
-            or binding.provider != "synthetic"
+            or binding.provider
+            not in ({"llama.cpp", "openai-mock", "openai-lab"} if lab else {"synthetic"})
             or "synthetic-only" not in binding.security_profiles
-            or (turn.local_only and binding.data_zone != "local")
+            or (local and binding.data_zone != "local")
         ):
             return Answer("no_eligible_route", timings_ns=tuple(intervals))
         harness = next(
@@ -299,9 +442,7 @@ class Dialogue:
             for h in snapshot.document.harness_definitions
             if route and h.ref == route.harness_profile_ref
         )
-        limits = replace(
-            self.limits, output_tokens=min(self.limits.output_tokens, harness.max_output_tokens)
-        )
+        limits = replace(bounds, output_tokens=min(bounds.output_tokens, harness.max_output_tokens))
         window = project(turn, history, limits)
         mark("context")
         if window is None:
@@ -314,7 +455,7 @@ class Dialogue:
             (
                 "prompt:v1",
                 "selection:suffix-v1",
-                "tokenizer:synthetic-v1",
+                "projection:utf8-v1" if lab else "tokenizer:synthetic-v1",
                 f"epoch:{record.access.epoch}",
                 f"position:{turn.position}",
                 f"route:{snapshot.identity.content_sha256}",
@@ -362,20 +503,25 @@ class Dialogue:
             ):
                 error = "projection_mismatch"
             if error is None:
-                error = self.budget.admit(request, window.tokens, limits.turn_usd)
+                # The UTF-8 projection omits provider framing. Reserve the entire
+                # admitted input envelope for a live, fixed synthetic fixture.
+                inputs = (
+                    limits.context_tokens if binding.provider == "openai-lab" else window.tokens
+                )
+                error = budget.admit(request, inputs, limits.turn_usd)
             mark("dispatch_admission")
             if error is None:
                 attempt = request.provider_attempt_id
             return error
 
-        result = await self.runtime.invoke(invocation, cancellation, admit=admit)
+        result = await runtime.invoke(invocation, cancellation, admit=admit)
         mark("model" if attempt else "preflight")
         answer = replace(answer, attempt=attempt, timings_ns=tuple(intervals))
         if attempt is None:
             return replace(answer, reason=result.error_code or "not_dispatched")
         if len(result.attempts) != 1 or result.attempts[0].provider_attempt_id != attempt:
             return replace(answer, reason="unmatched_attempt")
-        receipt = self.budget.reconcile(attempt, result.attempts[0].acceptance, result.usage)
+        receipt = budget.reconcile(attempt, result.attempts[0].acceptance, result.usage)
         if receipt.conflict:
             return replace(answer, reason="usage_conflict")
         if result.outcome is not ModelInvocationOutcome.COMPLETED or not result.output_text:
@@ -385,10 +531,22 @@ class Dialogue:
             return replace(answer, reason=reason)
         text = result.output_text
         valid = (
-            len(text.encode()) <= invocation.max_output_tokens
+            (
+                (
+                    result.usage.output_tokens is not None
+                    and result.usage.output_tokens <= invocation.max_output_tokens
+                    and result.usage.input_tokens is not None
+                    and result.usage.input_tokens + invocation.max_output_tokens
+                    <= limits.context_tokens
+                )
+                if lab
+                else len(text.encode()) <= invocation.max_output_tokens
+            )
             and result.structured_output_json is None
             and self.verify(turn, text)
         )
+        check = decision.check(text) if valid and decision else Check.ACCEPT
+        valid = valid and check is Check.ACCEPT
         verification = VerificationResult(
             uuid7(),
             work.work_id,
@@ -397,9 +555,11 @@ class Dialogue:
             basis.basis_id,
             VerificationStatus.VERIFIED if valid else VerificationStatus.REJECTED,
             datetime.now(UTC),
-            evidence_refs=("synthetic-oracle:v1",),
+            evidence_refs=("laboratory-oracle:v1" if lab else "synthetic-oracle:v1",),
         )
-        reason = blocked() or (None if valid else "verification_failed")
+        reason = blocked() or (
+            None if valid else "repair_required" if check is Check.REPAIR else "verification_failed"
+        )
         mark("verification_publication")
         return replace(
             answer,

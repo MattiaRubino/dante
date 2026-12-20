@@ -1,0 +1,951 @@
+html .home-shell {
+  --stage-height: clamp(488px, 59.5dvh, 860px);
+  --home-hero-height: calc(var(--stage-height) + 136px);
+  --home-ai-width: clamp(324px, 24.5vw, 446px);
+}
+html .home-shell.chat-wide {
+  --stage-height: clamp(532px, 72dvh, 1100px);
+}
+.home-shell.chat-wide .home-upper-workspace {
+  display: none !important;
+}
+.home-shell.chat-wide .home-hero-body {
+  display: flex;
+  padding-right: var(--home-outer);
+  padding-left: var(--home-outer);
+}
+.home-shell.chat-wide #dante-chat {
+  flex: 1;
+  max-width: none;
+  border-radius: 20px;
+  border: 1px solid #29344c;
+}
+.home-shell.chat-closed .home-hero-body {
+  grid-template-columns: 58px 25px minmax(0, 1fr) var(--home-outer);
+}
+.home-shell.chat-closed .home-upper-workspace {
+  grid-column: 3/4;
+}
+.home-shell.chat-closed #dante-chat {
+  grid-column: 1;
+  display: block;
+  padding: 10px 0;
+}
+#dante-chat {
+  --ac: #ff9a61;
+  --rule: #ffffff12;
+  --muted: #99a9c1;
+  --ink: #eef3fb;
+  --hover: #ffffff0b;
+  --content: 760px;
+  align-self: stretch;
+  grid-column: 1/3;
+  grid-row: 1;
+  position: relative;
+  z-index: 9;
+  overflow: hidden;
+  display: flex;
+  isolation: isolate;
+  border: 1px solid #29334b;
+  border-left: none;
+  border-radius: 0 20px 20px 0;
+  background: #0d1524f7;
+  color: var(--ink);
+  font:
+    400 15px/1.53 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  text-align: left;
+  min-width: 0;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #394255 transparent;
+}
+#dante-chat * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #394255 transparent;
+}
+#dante-chat [hidden] {
+  display: none !important;
+}
+#dante-chat :is(button, input, textarea) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  outline: none;
+}
+#dante-chat button {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+  flex-shrink: 0;
+  border-radius: 9px;
+}
+#dante-chat button:focus-visible,
+#dante-chat input:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+#dante-chat button:hover {
+  background: var(--hover);
+  color: #fff;
+}
+#dante-chat svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  stroke-width: 1.6;
+}
+#dante-chat .ic {
+  width: 34px;
+  height: 34px;
+  color: #b1bfd0;
+  gap: 0;
+}
+#dante-chat .ic:hover {
+  color: white;
+  background: #202c40;
+}
+#dante-chat .accent {
+  color: var(--ac);
+}
+#dante-chat .head {
+  height: 59px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 14px 0 17px;
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+}
+#dante-chat .head .name {
+  display: flex;
+  justify-content: flex-start;
+  max-width: 65%;
+  min-width: 0;
+  padding: 6px;
+  gap: 5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.25px;
+  flex: 0 1 auto;
+}
+#dante-chat .name span,
+#dante-chat .it span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+#dante-chat .name svg {
+  width: 15px;
+  height: 15px;
+  color: #98a8bf;
+}
+#dante-chat .grow {
+  flex: 1;
+}
+#dante-chat .head .split {
+  width: 1px;
+  height: 17px;
+  background: #ffffff20;
+  margin: 0 3px;
+}
+#dante-chat .col {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  position: relative;
+}
+#dante-chat .thread {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-y: auto;
+  scrollbar-gutter: stable both-edges;
+  position: relative;
+  outline: none;
+}
+#dante-chat .inner {
+  margin: auto;
+  max-width: var(--content);
+  width: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 20px 0 12px;
+  gap: 23px;
+}
+#dante-chat .exchange {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+#dante-chat .exchange + .exchange {
+  margin-top: 0;
+}
+#dante-chat .me {
+  align-self: flex-end;
+  background: #1c2a42;
+  color: #f1f5fc;
+  border: 1px solid #2b3a56;
+  border-radius: 18px 18px 4px 18px;
+  max-width: 88%;
+  padding: 11px 16px;
+  line-height: 1.46;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  position: relative;
+}
+#dante-chat .by {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #e3eaf7;
+  font-size: 12px;
+  letter-spacing: 1.95px;
+  font-weight: 600;
+  margin: 0 0 9px;
+}
+#dante-chat .brandimg {
+  display: block;
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+}
+#dante-chat .by time {
+  letter-spacing: 0;
+  font:
+    400 11px/1.4 'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: #8798b4;
+  margin-left: 2px;
+}
+#dante-chat .answer {
+  overflow-wrap: anywhere;
+  color: #d9e2f1;
+  min-width: 0;
+}
+#dante-chat .answer b {
+  font-weight: 600;
+  color: #f6f9ff;
+}
+#dante-chat .answer p {
+  font: inherit;
+  color: inherit;
+  line-height: 1.52;
+  margin: 0;
+}
+#dante-chat .answer p + p {
+  margin-top: 10px;
+}
+#dante-chat .lastline {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  margin: 10px 0 0 -7px;
+}
+#dante-chat .lastline .ic {
+  color: #92a3bb;
+  width: 30px;
+  height: 29px;
+}
+#dante-chat .lastline .ic:hover {
+  color: white;
+}
+#dante-chat .lastline svg {
+  width: 16px;
+  height: 16px;
+}
+#dante-chat .foot {
+  position: relative;
+  padding: 10px 21px 20px;
+}
+#dante-chat .compose {
+  max-width: var(--content);
+  margin: auto;
+  border-radius: 18px;
+  background: #151f32;
+  border: 1px solid #32415b;
+  box-shadow: 0 4px 17px #0308162b;
+  padding: 9px 10px 9px 17px;
+}
+#dante-chat .compose:focus-within {
+  border-color: #b66e47;
+}
+#dante-chat .entry {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+#dante-chat textarea {
+  min-width: 0;
+  resize: none;
+  flex: 1;
+  height: 36px;
+  padding: 6px 0;
+  line-height: 24px;
+  min-height: 36px;
+  max-height: 120px;
+  scrollbar-width: thin;
+}
+#dante-chat :is(input, textarea)::placeholder {
+  color: #94a4bc;
+  opacity: 1;
+}
+#dante-chat .send {
+  background: #ff8745;
+  color: #111927;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+#dante-chat .send:hover {
+  background: #ff9d67;
+  color: #101827;
+}
+#dante-chat .send svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2;
+}
+#dante-chat .quoted {
+  margin-bottom: 7px;
+  border-left: 2px solid var(--ac);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 3px 0 9px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#dante-chat .quoted span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+#dante-chat .backbottom {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 3px);
+  border: 1px solid #344360;
+  background: #1b273d;
+  color: white;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px #0003;
+}
+#dante-chat .backbottom:hover {
+  background: #283954;
+}
+#dante-chat .panel {
+  background: #0b1220;
+  flex-shrink: 0;
+  width: clamp(247px, 18vw, 302px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 14px 12px;
+  border-right: 1px solid #ffffff16;
+}
+#dante-chat .ptop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+#dante-chat .ptop strong {
+  font:
+    600 14px/1 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: 3.3px;
+}
+#dante-chat .ptop img {
+  width: 26px;
+  height: 26px;
+}
+#dante-chat .newBtn {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  background: #19243a;
+  padding: 10px 12px;
+  border: 1px solid #2c3952;
+  font-weight: 500;
+  font-size: 14px;
+  border-radius: 11px;
+}
+#dante-chat .newBtn svg {
+  color: var(--ac);
+}
+#dante-chat .newBtn:hover {
+  background: #21304b;
+}
+#dante-chat .finder {
+  border: 1px solid #ffffff14;
+  background: #070e1c;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 39px;
+  border-radius: 10px;
+  color: #99a9c3;
+  margin: 10px 0 0;
+}
+#dante-chat .finder input {
+  width: 100%;
+  min-width: 0;
+  color: #e3eafb;
+}
+#dante-chat .finder svg {
+  width: 17px;
+}
+#dante-chat .items {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 10px;
+}
+#dante-chat .group {
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: #8799b4;
+  margin: 22px 10px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#dante-chat .it {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  min-width: 0;
+  padding: 9px 11px;
+  gap: 10px;
+  color: #c5d0e2;
+}
+#dante-chat .it svg {
+  width: 16px;
+  height: 16px;
+  color: #93a5c1;
+}
+#dante-chat .it.sel {
+  background: #ff81241c;
+  color: #ffad7b;
+}
+#dante-chat .it.sel svg {
+  color: var(--ac);
+}
+#dante-chat .arch {
+  border-top: 1px solid #ffffff16;
+  padding-top: 10px;
+}
+#dante-chat .panel.overlay {
+  border: 0;
+  flex: 1;
+  padding: 0 20px 12px;
+}
+#dante-chat .panel.overlay + .col {
+  display: none;
+}
+#dante-chat .popup {
+  position: absolute;
+  top: 51px;
+  left: 48px;
+  z-index: 20;
+  background: #162034;
+  border: 1px solid #36415a;
+  border-radius: 14px;
+  box-shadow: 0 15px 48px #0205109e;
+  padding: 6px;
+  width: 210px;
+}
+#dante-chat .popup button {
+  width: 100%;
+  padding: 9px 11px;
+  font-size: 14px;
+  justify-content: flex-start;
+  gap: 11px;
+}
+#dante-chat .popup svg {
+  width: 17px;
+  height: 17px;
+}
+#dante-chat .popup input {
+  font-size: 14px;
+  width: 100%;
+  padding: 7px;
+}
+#dante-chat .railtoggle {
+  flex-direction: column;
+  margin: auto;
+  width: 42px;
+  padding: 7px;
+  gap: 12px;
+}
+#dante-chat .railtoggle span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  letter-spacing: 3px;
+  font-size: 10px;
+  color: #95a6bd;
+}
+#dante-chat .welcome {
+  margin: auto;
+  text-align: center;
+  padding: 40px 0;
+}
+#dante-chat .welcome img {
+  height: 44px;
+  width: 44px;
+  margin: 0 auto 15px;
+}
+#dante-chat .welcome b {
+  font-size: 21px;
+  letter-spacing: -0.5px;
+}
+#dante-chat .welcome p,
+#dante-chat .noresults {
+  color: var(--muted);
+  font-size: 14px;
+}
+#dante-chat .noresults {
+  padding: 20px 10px;
+}
+#dante-chat .toast {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 90px;
+  max-width: 95%;
+  border-radius: 11px;
+  z-index: 30;
+  background: #2e3c56;
+  color: #fff;
+  box-shadow: 0 4px 15px #0004;
+  font-size: 13px;
+  padding: 7px 12px;
+  width: max-content;
+}
+#dante-chat .typing {
+  color: var(--muted);
+  font-size: 14px;
+}
+#dante-chat .version {
+  font-size: 12px;
+  color: #acbdd2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+}
+#dante-chat .version .ic {
+  width: 22px;
+}
+.chat-wide #dante-chat {
+  font-size: 16px;
+  background: #0e1626f7;
+}
+.chat-wide #dante-chat .head {
+  padding: 0 22px;
+  gap: 6px;
+}
+.chat-wide #dante-chat .name {
+  font-size: 16px;
+}
+.chat-wide #dante-chat .inner {
+  width: calc(100% - 64px);
+  padding: 30px 0 18px;
+  gap: 27px;
+}
+.chat-wide #dante-chat .exchange {
+  gap: 20px;
+}
+.chat-wide #dante-chat .me {
+  max-width: 80%;
+  padding: 12px 18px;
+}
+.chat-wide #dante-chat .by {
+  margin-bottom: 11px;
+}
+.chat-wide #dante-chat .foot {
+  padding: 14px 36px 24px;
+}
+.chat-wide #dante-chat .compose {
+  padding: 13px 14px 13px 20px;
+  border-radius: 20px;
+}
+.chat-wide #dante-chat .send {
+  width: 39px;
+  height: 39px;
+}
+.chat-wide #dante-chat textarea {
+  min-height: 39px;
+}
+#dante-chat .thread:focus-visible {
+  outline: 1px solid #ff9a6150;
+  outline-offset: -1px;
+}
+@media (min-width: 901px) and (max-width: 1270px) {
+  html .home-shell {
+    --home-ai-width: 330px;
+    --home-ai-gap: 18px;
+  }
+}
+@media (max-width: 900px) {
+  html .home-shell {
+    --stage-height: clamp(510px, 67dvh, 740px);
+  }
+  html .home-shell.chat-wide {
+    --stage-height: clamp(545px, 76dvh, 950px);
+  }
+  .home-shell #dante-chat,
+  .home-shell.chat-wide #dante-chat {
+    grid-column: 1;
+    grid-row: 1;
+    border: 1px solid #29334b;
+    border-radius: 17px;
+    height: var(--stage-height);
+  }
+  .home-shell .home-hero-body,
+  .home-shell.chat-wide .home-hero-body {
+    padding: 0 12px 24px;
+  }
+  .home-shell.chat-closed .home-hero-body {
+    grid-template-columns: 1fr;
+  }
+  .home-shell.chat-closed .home-upper-workspace {
+    grid-column: 1;
+  }
+  .home-shell.chat-closed #dante-chat {
+    height: 48px;
+    padding: 0;
+  }
+  #dante-chat .railtoggle {
+    width: 100%;
+    height: 100%;
+    flex-direction: row;
+  }
+  #dante-chat .railtoggle span {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+  .home-shell.chat-wide .home-hero {
+    min-height: 0;
+    height: calc(var(--stage-height) + 126px);
+  }
+  .chat-wide #dante-chat {
+    font-size: 15px;
+  }
+  .chat-wide #dante-chat .foot,
+  #dante-chat .foot {
+    padding: 8px 14px 15px;
+  }
+  .chat-wide #dante-chat .inner,
+  #dante-chat .inner {
+    width: calc(100% - 20px);
+    padding: 14px 0;
+  }
+  .chat-wide #dante-chat .head,
+  #dante-chat .head {
+    padding: 0 8px;
+    gap: 1px;
+    height: 53px;
+  }
+  .chat-wide #dante-chat .head .name,
+  #dante-chat .head .name {
+    font-size: 14px;
+    max-width: none;
+  }
+  #dante-chat .head .split {
+    display: none;
+  }
+}
+
+#dante-chat .thread {
+  overflow-anchor: none;
+}
+#dante-chat .me {
+  line-height: 1.5;
+}
+#dante-chat .by .brandimg,
+#dante-chat .ptop img,
+#dante-chat .welcome img,
+#dante-chat .railtoggle img {
+  filter: brightness(1.9) saturate(1.2);
+}
+#dante-chat .name {
+  letter-spacing: 0;
+}
+#dante-chat .head .name {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#dante-chat .lastline svg {
+  width: 17px;
+  height: 17px;
+}
+#dante-chat .thread .response {
+  line-height: 1.55;
+}
+
+#dante-chat .head .name {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#dante-chat .thread .response p,
+#dante-chat .thread .response li {
+  letter-spacing: 0.04px;
+}
+#dante-chat .lastline .ic {
+  opacity: 0.94;
+}
+#dante-chat .head [data-ac='size'] {
+  color: #e1e9fa;
+  border: 1px solid #ffffff1a;
+  background: #19253a;
+}
+#dante-chat .head [data-ac='size']:hover {
+  border-color: #ff854a66;
+  color: #ff995c;
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  html .home-shell.chat-closed .home-hero-body {
+    grid-template-columns: 58px 25px minmax(0, 1fr) var(--home-outer);
+  }
+}
+@media (max-width: 900px) {
+  .home-shell.chat-closed .railtoggle svg {
+    transform: rotate(90deg);
+  }
+}
+#dante-chat .col {
+  grid-template-columns: minmax(0, 1fr);
+}
+#dante-chat .head,
+#dante-chat .foot,
+#dante-chat .compose {
+  min-width: 0;
+}
+@media (max-width: 355px) {
+  #dante-chat .head .ic {
+    width: 28px;
+  }
+  #dante-chat .head .name {
+    font-size: 13px;
+  }
+}
+#dante-chat {
+  padding: 0;
+  gap: 0;
+  container: chat / inline-size;
+}
+#dante-chat .thread {
+  overscroll-behavior: contain;
+}
+#dante-chat .inner {
+  justify-content: safe flex-end;
+}
+#dante-chat .col {
+  min-height: 0;
+}
+#dante-chat .inner > * {
+  flex-shrink: 0;
+}
+#dante-chat .me {
+  margin-bottom: 0;
+}
+#dante-chat .answer :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.07em;
+  margin: 12px 0 6px;
+  font-weight: 600;
+}
+#dante-chat .answer :is(ul, ol) {
+  padding-left: 22px;
+  margin: 9px 0;
+}
+#dante-chat .answer li {
+  margin: 5px 0;
+}
+#dante-chat .answer :is(pre, table) {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+  background: #070e19;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 0.92em;
+}
+#dante-chat :is(td, th) {
+  border: 1px solid #ffffff30;
+  padding: 6px 10px;
+}
+#dante-chat .answer a {
+  color: var(--ac);
+  text-decoration: underline;
+}
+#dante-chat blockquote {
+  margin: 7px 0;
+  color: #b8c5d8;
+  border-left: 2px solid var(--ac);
+  padding-left: 10px;
+}
+#dante-chat .foot textarea {
+  max-height: min(120px, 24dvh);
+}
+#dante-chat .foot button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#dante-chat .notice {
+  font-size: 13px;
+  color: #ffb487;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 760px;
+  margin: 0 auto 6px;
+}
+#dante-chat .notice button,
+#dante-chat .link {
+  color: var(--ac);
+  padding: 4px 8px;
+  font-size: 13px;
+}
+#dante-chat .meta {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -13px;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+#dante-chat .meta .ic {
+  width: 24px;
+  height: 24px;
+}
+#dante-chat .meta svg {
+  width: 15px;
+  height: 15px;
+}
+#dante-chat .it small {
+  display: block;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#dante-chat .it i {
+  width: 7px;
+  height: 7px;
+  background: var(--ac);
+  border-radius: 50%;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+#dante-chat .popup {
+  max-height: calc(100% - 55px);
+  overflow: auto;
+  width: min(245px, 90%);
+  left: min(32px, 5%);
+  padding: 8px;
+}
+#dante-chat .popup p {
+  padding: 6px 9px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+#dante-chat .popup .danger {
+  color: #ffa49e;
+}
+#dante-chat .popup input {
+  background: #0a1322;
+}
+#dante-chat .exchange.hit {
+  border-left: 2px solid var(--ac);
+  padding-left: 10px;
+}
+#dante-chat .loading {
+  color: var(--muted);
+  font-size: 14px;
+  margin: auto;
+}
+#dante-chat .loading:empty {
+  display: none;
+}
+#dante-chat :is(.thread, .items, .panel) {
+  overscroll-behavior: contain;
+}
+#dante-chat .panel {
+  min-width: 0;
+}
+#dante-chat .panel.overlay {
+  width: 100%;
+}
+#dante-chat .welcome p {
+  max-width: 32ch;
+  margin: 8px auto;
+}
+#dante-chat .popup button:disabled {
+  opacity: 0.5;
+}
+#dante-chat .thread [tabindex]:focus-visible {
+  outline: 2px solid var(--ac);
+}
+@container chat (width < 380px) {
+  #dante-chat .head {
+    padding: 0 6px;
+    gap: 1px;
+  }
+  #dante-chat .head .ic {
+    width: 30px;
+  }
+  #dante-chat .split {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dante-chat * {
+    transition: none;
+  }
+}
+#dante-chat .library-wrap {
+  display: contents;
+}
+#dante-chat .sr-chat {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 900px) {
+  .home-shell:not(.chat-wide) .home-hero {
+    padding-bottom: 106px;
+  }
+}

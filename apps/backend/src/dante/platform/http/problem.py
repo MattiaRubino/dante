@@ -19,7 +19,7 @@ from dante.platform.observability.logging import log_event
 from dante.platform.observability.runtime import mark_current_span_error
 
 _LOGGER = logging.getLogger(__name__)
-_PRIVATE_NO_STORE_PREFIXES = ("/api/v1/auth/", "/api/v1/temporal/")
+_PRIVATE_NO_STORE_PREFIXES = ("/api/v1/auth/", "/api/v1/temporal/", "/api/v1/chat/")
 
 
 class ProblemFieldError(BaseModel):

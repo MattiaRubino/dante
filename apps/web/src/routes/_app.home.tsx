@@ -76,6 +76,7 @@ function HomeRoute() {
     <>
       <DisplayContext.Provider value={settings.data?.preferences}>
         <HomePage
+          chatSession={user?.authenticated ? user : undefined}
           viewedDateIso={search.date}
           preferredName={
             user?.authenticated

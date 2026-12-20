@@ -1,0 +1,243 @@
+"""PostgreSQL projections. Traverse only references before loading a bounded page of text."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
+from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+
+from .contracts import (
+    ChatChange,
+    ChatExchange,
+    ChatItem,
+    ChatLibrary,
+    ChatPage,
+    ChatQuery,
+    ChatReceipt,
+    ChatWindow,
+    problem,
+)
+
+
+async def owned(db: AsyncSession, owner: UUID, key: UUID) -> Conversation | None:
+    return (
+        await db.scalars(
+            select(Conversation)
+            .where(Conversation.account_ref == owner, Conversation.client_ref == key)
+            .with_for_update()
+        )
+    ).one_or_none()
+
+
+async def recover(db: AsyncSession, owner: UUID) -> None:
+    now = datetime.now(UTC)
+    await db.execute(
+        update(Turn)
+        .where(
+            Turn.chat_ref.in_(
+                select(Conversation.chat_ref).where(Conversation.account_ref == owner)
+            ),
+            Turn.status == "running",
+            Turn.created_at < now - timedelta(seconds=90),
+        )
+        .values(status="unknown", finished_at=now)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def item(c: Conversation, status: str) -> ChatItem:
+    return ChatItem(
+        id=c.client_ref,
+        title=c.title,
+        archived=c.archived,
+        pinned=c.pinned,
+        revision=c.revision,
+        updated=c.updated_at,
+        pending=status == "running",
+        unread=status == "completed" and c.read_ref != c.head_ref,
+    )
+
+
+async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
+    await db.flush()
+    # Lateral limit de-duplicates matching threads. Inside a thread expose every match.
+    rows = await db.execute(
+        text("""
+    SELECT c.client_ref AS id,c.title,c.revision,c.pinned,c.archived,c.updated_at AS updated,
+        (h.status='running') AS pending,
+        (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread,
+        m.turn_ref AS match, substring(m.body FROM greatest(1,m.pos-35) FOR 140) AS excerpt
+    FROM dante.chat_conversation c JOIN dante.chat_turn h ON h.chat_ref=c.chat_ref AND h.turn_ref=c.head_ref
+    LEFT JOIN LATERAL (
+        SELECT t.turn_ref, v.body, strpos(lower(v.body),lower(:needle)) AS pos
+        FROM dante.chat_turn t
+        CROSS JOIN LATERAL (SELECT t.question || ' ' || coalesce(t.answer,'') AS body) v
+        WHERE :needle<>'' AND t.chat_ref=c.chat_ref AND strpos(lower(v.body),lower(:needle))>0
+        ORDER BY t.turn_ref DESC LIMIT :matches
+    ) m ON true
+    WHERE c.account_ref=:owner AND NOT c.deleted
+      AND (CAST(:within AS uuid) IS NULL OR c.client_ref=:within)
+      AND ((:needle='' AND c.archived=:archived) OR
+           (:needle<>'' AND ((CAST(:within AS uuid) IS NULL AND strpos(lower(c.title),lower(:needle))>0) OR m.turn_ref IS NOT NULL)))
+    ORDER BY c.pinned DESC,c.updated_at DESC,c.chat_ref,m.turn_ref DESC LIMIT 31 OFFSET :skip
+    """),
+        {
+            "owner": owner,
+            "within": q.within,
+            "needle": q.query,
+            "archived": q.archived,
+            "skip": q.offset,
+            "matches": 31 + q.offset if q.within else 1,
+        },
+    )
+    hits = [ChatItem.model_validate(dict(r)) for r in rows.mappings()]
+    return ChatLibrary(items=hits[:30], more=len(hits) > 30)
+
+
+async def tip_for(db: AsyncSession, chat: UUID, branch: UUID) -> UUID:
+    tip = await db.scalar(
+        text("""
+    WITH RECURSIVE tree AS (
+        SELECT turn_ref FROM dante.chat_turn WHERE chat_ref=:chat AND turn_ref=:branch
+        UNION ALL
+        SELECT t.turn_ref FROM dante.chat_turn t JOIN tree ON t.parent_ref=tree.turn_ref WHERE t.chat_ref=:chat
+    ) SELECT turn_ref FROM tree ORDER BY turn_ref DESC LIMIT 1
+    """),
+        {"chat": chat, "branch": branch},
+    )
+    if not isinstance(tip, UUID):
+        raise problem("missing", 404)
+    return tip
+
+
+async def path(
+    db: AsyncSession,
+    chat: UUID,
+    tip: UUID,
+    cursor: UUID | None = None,
+    forward: bool = False,
+    limit: int = 21,
+) -> list[Turn]:
+    # Only IDs pass through recursive work tables. No off-branch prompt or answer leaves SQL.
+    ids = list(
+        await db.scalars(
+            text("""
+    WITH RECURSIVE chain AS (
+        SELECT turn_ref,parent_ref,0 AS depth FROM dante.chat_turn WHERE chat_ref=:chat AND turn_ref=:tip
+        UNION ALL
+        SELECT t.turn_ref,t.parent_ref,depth+1 FROM dante.chat_turn t JOIN chain ON t.turn_ref=chain.parent_ref
+        WHERE t.chat_ref=:chat AND (CAST(:cursor AS uuid) IS NOT NULL OR depth+1 < :count)
+    )
+    SELECT turn_ref FROM chain WHERE CAST(:cursor AS uuid) IS NULL OR
+        (CASE WHEN :forward THEN -depth ELSE depth END) >
+        (SELECT CASE WHEN :forward THEN -depth ELSE depth END FROM chain WHERE turn_ref=:cursor)
+    ORDER BY CASE WHEN :forward THEN -depth ELSE depth END LIMIT :count
+    """),
+            {"chat": chat, "tip": tip, "cursor": cursor, "forward": forward, "count": limit},
+        )
+    )
+    if not ids:
+        raise problem("missing", 404)
+    records = {
+        t.turn_ref: t
+        for t in await db.scalars(select(Turn).where(Turn.chat_ref == chat, Turn.turn_ref.in_(ids)))
+    }
+    return [records[i] for i in ids]
+
+
+async def window(db: AsyncSession, owner: UUID, q: ChatWindow) -> ChatPage:
+    c = await owned(db, owner, q.id)
+    if not c or c.deleted or not c.head_ref:
+        raise problem("missing", 404)
+    if q.before and q.after:
+        raise problem("cursor")
+    tip = await tip_for(db, c.chat_ref, q.branch) if q.branch else c.head_ref
+    rows = (await path(db, c.chat_ref, tip, q.before or q.after, bool(q.after)))[:20]
+    # A hit can be many pages from the leaf. Anchor the first read at the hit
+    # while retaining the leaf as the continuation point for the next turn.
+    if q.branch and not q.before and not q.after and not any(r.turn_ref == q.branch for r in rows):
+        rows = await path(db, c.chat_ref, q.branch, limit=20)
+    if not q.after:
+        rows.reverse()
+    parents = {r.parent_ref for r in rows}
+    variants: dict[UUID | None, list[UUID]] = {}
+    for parent, ref in await db.execute(
+        select(Turn.parent_ref, Turn.turn_ref)
+        .where(
+            Turn.chat_ref == c.chat_ref,
+            Turn.parent_ref.in_([p for p in parents if p])
+            | (Turn.parent_ref.is_(None) if None in parents else False),
+        )
+        .order_by(Turn.turn_ref)
+    ):
+        variants.setdefault(parent, []).append(ref)
+    head = await db.get(Turn, c.head_ref)
+    if not head or head.chat_ref != c.chat_ref:
+        raise problem("missing", 404)
+    return ChatPage(
+        item=item(c, head.status),
+        head=c.head_ref,
+        tip=tip,
+        older=bool(rows[0].parent_ref),
+        newer=rows[-1].turn_ref != tip,
+        turns=[
+            ChatExchange(
+                id=r.turn_ref,
+                request=r.request_ref,
+                parent=r.parent_ref,
+                question=r.question,
+                answer=r.answer,
+                status=r.status,
+                quote=r.quote_ref,
+                excerpt=r.quotation,
+                variants=variants[r.parent_ref],
+                created=r.created_at,
+                finished=r.finished_at,
+            )
+            for r in rows
+        ],
+    )
+
+
+async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
+    c = await owned(db, owner, m.id)
+    if not c or c.deleted:
+        raise problem("missing", 404)
+    result = ChatReceipt(id=m.id, turn=c.head_ref, state=m.action)
+    if m.action in ("stop", "read"):
+        if not c.head_ref or m.turn != c.head_ref:
+            raise problem("conflict")
+        head = await db.get(Turn, c.head_ref, with_for_update=True)
+        if not head or head.chat_ref != c.chat_ref:
+            raise problem("missing", 404)
+        if m.action == "stop" and head.status == "running":
+            head.status = "stopped"
+            head.finished_at = datetime.now(UTC)
+        if m.action == "read" and head.status == "completed":
+            c.read_ref = m.turn
+        result.state = head.status
+        return result
+    if c.revision != m.revision or (m.action == "delete" and c.head_ref != m.turn):
+        raise problem("conflict")
+    c.revision += 1
+    if m.action == "rename":
+        if not m.title:
+            raise problem("title", 422)
+        c.title = m.title
+    elif m.action in ("archive", "restore"):
+        c.archived = m.action == "archive"
+    elif m.action in ("pin", "unpin"):
+        c.pinned = m.action == "pin"
+    else:
+        c.deleted = True
+        c.title = ""
+        c.head_ref = c.read_ref = None
+        await db.execute(
+            update(Turn)
+            .where(Turn.chat_ref == c.chat_ref)
+            .values(status="deleted", question="", answer=None, quotation=None)
+        )
+    return result

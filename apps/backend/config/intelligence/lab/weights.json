@@ -1,0 +1,104 @@
+{
+  "lfm": {
+    "model": "LFM3-1.7B-Q4_K_M",
+    "source": "LiquidAI/LFM3-1.7B-GGUF@cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+    "task": "dialogue"
+  },
+  "qwen": {
+    "model": "Qwen3.5-4B-Q4_K_M",
+    "source": "unsloth/Qwen3.5-4B-GGUF@e87f176479d0855a907a41277aca2f8ee7a09523",
+    "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "task": "dialogue"
+  },
+  "gemma2": {
+    "model": "gemma-4-E2B-it-Q4_K_M",
+    "source": "unsloth/gemma-4-E2B-it-GGUF@0314792d7f1f7e229411f620751375812bb9faf2",
+    "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+    "task": "dialogue"
+  },
+  "qwen8": {
+    "model": "Qwen3-8B-Q4_K_M",
+    "source": "Qwen/Qwen3-8B-GGUF@7c41481f57cb95916b40956ab2f0b139b296d974",
+    "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+    "task": "dialogue"
+  },
+  "ministral3": {
+    "model": "Ministral-3-3B-Instruct-2512-Q4_K_M",
+    "source": "unsloth/Ministral-3-3B-Instruct-2512-GGUF@7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
+    "sha256": "fd46fc371ff0509bfa8657ac956b7de8534d7d9baaa4947975c0648c3aa397f4",
+    "task": "dialogue"
+  },
+  "gemma4": {
+    "model": "gemma-4-E4B-it-Q4_K_M",
+    "source": "unsloth/gemma-4-E4B-it-GGUF@bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+    "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+    "task": "dialogue"
+  },
+  "ministral8": {
+    "model": "Ministral-3-8B-Instruct-2512-Q4_K_M",
+    "source": "unsloth/Ministral-3-8B-Instruct-2512-GGUF@3731507ec3e867db16d620f73e14d689125758f4",
+    "sha256": "5dbc3647eb563b9f8d3c70ec3d906cce84b86bb35c5e0b8a36e7df3937ab7174",
+    "task": "dialogue"
+  },
+  "qwen9": {
+    "model": "Qwen3.5-9B-Q4_K_M",
+    "source": "unsloth/Qwen3.5-9B-GGUF@3885219b6810b007914f3a7950a8d1b469d598a5",
+    "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+    "task": "dialogue"
+  },
+  "reason8": {
+    "model": "Ministral-3-8B-Reasoning-2512-Q4_K_M",
+    "source": "unsloth/Ministral-3-8B-Reasoning-2512-GGUF@64184af4fcdc23e3e49e9722c9267e0ec4813a62",
+    "sha256": "c3d1c5ab7406a0fc9d50ad2f0d15d34d5693db00bf953e8a9cd9a243b81cb1b2",
+    "task": "dialogue"
+  },
+  "gemma12": {
+    "model": "gemma-4-12b-it-Q4_K_M",
+    "source": "unsloth/gemma-4-12b-it-GGUF@fc034cfff751157913579611efad8462ac1be606",
+    "sha256": "0a270ec9fe6b34f4a0d33992b6135117b484ebc4766ab76b51d4ae8c457e4c42",
+    "task": "dialogue"
+  },
+  "oss20": {
+    "model": "gpt-oss-20b-MXFP4",
+    "source": "ggml-org/gpt-oss-20b-GGUF@41e8a94d15d62070b36cf4553a0250717ecf46b8",
+    "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+    "task": "dialogue"
+  },
+  "embed": {
+    "model": "Qwen3-Embedding-0.6B-Q8_0",
+    "source": "Qwen/Qwen3-Embedding-0.6B-GGUF@370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+    "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+    "task": "embedding"
+  },
+  "rerank": {
+    "model": "Qwen3-Reranker-0.6B.Q8_0",
+    "source": "Voodisss/Qwen3-Reranker-0.6B-GGUF-llama_cpp@eb9ad47d4e53c2a6abd6158b505f1539d1c5650c",
+    "sha256": "6ddab39a36c6c87fdb76f0e5f05657012d5dbc97034c0983c157f17ef9f34d55",
+    "task": "rerank"
+  },
+  "bge": {
+    "model": "bge-m3-f16",
+    "source": "myllmbox/bge-m3-GGUF@a9ced0a5287a7be00eedbc943cb505ee41bf20f4",
+    "sha256": "a8d0847ea726e827a3318974f04b2895f5b59481bf6441357a21f38425d0ceff",
+    "task": "embedding"
+  },
+  "function": {
+    "model": "functiongemma-270m-it-Q8_0",
+    "source": "unsloth/functiongemma-270m-it-GGUF@1de0f7fc7cae0062012c2e91ef02e642c161aa57",
+    "sha256": "8a17a4eda2b28eaf685a487129fd5295eeff3f722b9c6451dd3d98c18c23a98d",
+    "task": "function"
+  },
+  "qwen2": {
+    "model": "Qwen3.5-2B-Q4_K_M",
+    "source": "unsloth/Qwen3.5-2B-GGUF@f6d5376be1edb4d416d56da11e5397a961aca8ae",
+    "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+    "task": "dialogue"
+  },
+  "smol": {
+    "model": "SmolLM3-3B-Q4_K_M",
+    "source": "unsloth/SmolLM3-3B-GGUF@a7bc17204c8a326d6bd6e466e076959eddae2025",
+    "sha256": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989",
+    "task": "dialogue"
+  }
+}

@@ -23,6 +23,7 @@ type TimelineExpansionMetrics = Readonly<{
 }>;
 
 type HomeShellProps = Readonly<{
+  chatSession?: import('./ai-surface/ai-surface').ChatSession | undefined;
   viewedDateIso?: string | undefined;
   preferredName?: string | undefined;
   onViewedDateChange?: ((isoDate: string | undefined) => void) | undefined;
@@ -53,6 +54,7 @@ function getWorldButton(target: EventTarget | null) {
 }
 
 export function HomeShell({
+  chatSession,
   viewedDateIso,
   preferredName,
   onViewedDateChange,
@@ -60,6 +62,7 @@ export function HomeShell({
 }: HomeShellProps) {
   const { t } = useTranslation('common');
   const [isAiCollapsed, setIsAiCollapsed] = useState(false);
+  const [wide, setWide] = useState(false);
   const [isTimelineExpanded, setIsTimelineExpanded] = useState(false);
   const [viewedDateMirror, setViewedDateMirror] = useState<ViewedDateMirror>(
     () => ({
@@ -285,7 +288,7 @@ export function HomeShell({
 
   return (
     <div
-      className="home-shell home-m1"
+      className={`home-shell home-m1 ${isAiCollapsed ? 'chat-closed' : wide ? 'chat-wide' : ''}`}
       data-home-region="shell"
       data-home-ai-state={isAiCollapsed ? 'collapsed' : 'expanded'}
       data-home-timeline-state={isTimelineExpanded ? 'expanded' : 'normal'}
@@ -305,6 +308,10 @@ export function HomeShell({
 
           <div className="home-hero-body">
             <AISurface
+              key={chatSession?.auth_session_ref}
+              session={chatSession}
+              wide={wide}
+              onResize={() => setWide((value) => !value)}
               collapsed={isAiCollapsed}
               onToggleCollapsed={() => setIsAiCollapsed((value) => !value)}
             />

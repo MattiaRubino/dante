@@ -133,7 +133,9 @@ class AuthRequestBodyLimitMiddleware:
 
         method = str(scope.get("method", "")).upper()
         path = str(scope.get("path", ""))
-        if not _is_auth_mutation(method, path):
+        if not _is_auth_mutation(method, path) and not (
+            method == "POST" and path.startswith("/api/v1/chat/")
+        ):
             await self._app(scope, receive, send)
             return
 

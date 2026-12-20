@@ -1,0 +1,603 @@
+"""Laboratory conformance only. No model process, external API or credentials."""
+
+import json
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid7
+
+import httpx2
+import pytest
+from tooling.ai_lab.__main__ import probe, simulated_tariff
+from tooling.ai_lab.ledger import batch_budget
+from tooling.ai_lab.live import CASES, LiveResponses
+from tooling.ai_lab.routes import LOCAL, PRICES, candidate, tariff
+from tooling.ai_lab.transports import LocalChat, OfflineResponses
+
+from dante.modules.intelligence.adapters.outbound.model.chat import (
+    ChatRequest,
+    ChatResponse,
+    Message,
+)
+from dante.modules.intelligence.contracts.model_access import (
+    ProviderAcceptanceCertainty,
+    ProviderInvocationRequest,
+    ProviderUsageEvidence,
+    ProviderUsageState,
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["luna", "terra"])
+async def test_responses_sdk_offline_preserves_turns_and_never_charges(
+    name: str, tmp_path: Path
+) -> None:
+    route = candidate(name)
+    model = route.document.provider_binding_definitions[0].model
+    transport = OfflineResponses(model, tuple(a for _, _, a in CASES))
+    path = tmp_path / "batch.json"
+    with batch_budget(
+        path, route.identity, simulated_tariff(name), Decimal(1), create=True
+    ) as budget:
+        results = await probe(route, transport, budget)
+        assert transport.calls == 3
+        assert [x["reason"] for x in results] == ["published"] * 3
+        assert all(x["effect"] == "no_effect" for x in results)
+        assert len(budget.receipts) == 3
+        available = budget.available
+    assert all(prompt not in path.read_text() for _, prompt, _ in CASES)
+    with batch_budget(path, route.identity, simulated_tariff(name), Decimal(1)) as recovered:
+        assert recovered.available == available
+        assert len(recovered.receipts) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["lfm", "qwen"])
+async def test_local_turns_reach_only_mock_transport_with_bounded_roles(
+    name: str, tmp_path: Path
+) -> None:
+    route = candidate(name)
+    model = route.document.provider_binding_definitions[0].model
+    seen: list[list[str]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        data = json.loads(request.content)
+        if request.url.path == "/apply-template":
+            return httpx2.Response(200, json={"prompt": "rendered"})
+        if request.url.path == "/tokenize":
+            assert data["content"] == "rendered"
+            return httpx2.Response(200, json={"tokens": [1, 2, 3]})
+        assert request.url.path == "/v1/chat/completions"
+        assert data["max_tokens"] == 256
+        assert data["model"] == model
+        seen.append([m["role"] for m in data["messages"]])
+        return httpx2.Response(
+            200,
+            json={
+                "model": model,
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": CASES[len(seen) - 1][2]},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7},
+            },
+        )
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler), base_url="http://localhost", trust_env=False
+    ) as client:
+        from typing import override
+
+        class MockLocal(LocalChat):
+            @override
+            async def __call__(self, request: ChatRequest) -> ChatResponse:
+                return await self.exchange(client, request)
+
+        with batch_budget(
+            tmp_path / "local.json", route.identity, simulated_tariff(name), Decimal(0), create=True
+        ) as budget:
+            results = await probe(route, MockLocal(tmp_path / "fake.sock", model), budget)
+            assert len(results) == 3
+            assert seen[1] == ["system", "user", "assistant", "user"]
+            assert all(x["reason"] == "published" for x in results)
+            assert budget.available == 0
+
+
+@pytest.mark.asyncio
+async def test_local_template_overflow_never_calls_generation(tmp_path: Path) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path in ("/apply-template", "/tokenize")
+        return httpx2.Response(200, json={"prompt": "too long", "tokens": [4, 5, 6]})
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler), base_url="http://localhost", trust_env=False
+    ) as client:
+        local = LocalChat(tmp_path / "fixture", "test", 4)
+        with pytest.raises(ValueError, match="overflow"):
+            await local.exchange(client, ChatRequest("test", (Message("user", "test"),), 2))
+
+
+def test_interrupted_batch_holds_spend_and_deduplicates_late_usage(tmp_path: Path) -> None:
+    route = candidate("terra")
+    path = tmp_path / "batch.json"
+    tariff = simulated_tariff("terra")
+    args = (path, route.identity, tariff, Decimal("0.001"))
+    binding = route.document.provider_binding_definitions[0]
+    request = ProviderInvocationRequest(
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        1,
+        binding.ref,
+        "general_reasoning",
+        binding.model,
+        "dialogue-v1",
+        "lab",
+        "never recorded",
+        datetime(2099, 1, 1, tzinfo=UTC),
+        100,
+        route.identity,
+    )
+    with batch_budget(*args, create=True) as first:
+        assert first.admit(request, 500, first.limit) is None
+        with pytest.raises(BlockingIOError), batch_budget(*args):
+            pytest.fail("another writer entered")
+    usage = ProviderUsageEvidence(ProviderUsageState.KNOWN, 10, 2, 12)
+    with batch_budget(*args) as second:
+        assert second.available == 0
+        assert second.admit(request, 500, second.limit) == "duplicate_dispatch"
+        settled = second.reconcile(
+            request.provider_attempt_id, ProviderAcceptanceCertainty.ESTABLISHED, usage
+        )
+    with batch_budget(*args) as third:
+        assert (
+            third.reconcile(
+                request.provider_attempt_id, ProviderAcceptanceCertainty.ESTABLISHED, usage
+            )
+            == settled
+        )
+        assert third.available == Decimal("0.00098")
+    assert "never recorded" not in path.read_text()
+    with pytest.raises(FileExistsError), batch_budget(*args, create=True):
+        pytest.fail("recreated prior batch")
+    path.write_text("{")
+    with pytest.raises(ValueError, match="Invalid JSON"), batch_budget(*args):
+        pytest.fail("invalid ledger accepted")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["completed", "timeout", "429", "tiny"])
+async def test_live_boundary_with_mock_transport(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    path = tmp_path / "batch.json"
+    route = candidate("luna", live=True)
+    limit = Decimal("0.000001" if outcome == "tiny" else "0.01")
+    args = (path, route.identity, tariff("luna"), limit)
+    calls = 0
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        entry = json.loads(path.read_bytes())["entries"][-1]
+        assert entry["amount"] is None
+        assert Decimal(entry["reserved"]) > 0
+        data = json.loads(request.content)
+        assert str(request.url) == "https://api.openai.com/v1/responses"
+        assert data["store"] is False
+        assert data["tools"] == []
+        assert data["input"][-1]["content"] == CASES[calls - 1][1]
+        if outcome == "timeout":
+            raise httpx2.ReadTimeout("interrupted")
+        if outcome == "429":
+            return httpx2.Response(429)
+        return httpx2.Response(
+            200,
+            json={
+                "model": "gpt-6-luna",
+                "service_tier": "default",
+                "status": "completed",
+                "usage": {
+                    "input_tokens": 100,
+                    "output_tokens": 30,
+                    "total_tokens": 130,
+                    "input_tokens_details": {"cached_tokens": 20, "cache_write_tokens": 4},
+                    "output_tokens_details": {"reasoning_tokens": 17},
+                },
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": CASES[calls - 1][2]}],
+                    }
+                ],
+            },
+        )
+
+    monkeypatch.setattr("tooling.ai_lab.live.credential", lambda: "offline")
+    monkeypatch.setattr(httpx2, "AsyncHTTPTransport", lambda **kwargs: httpx2.MockTransport(handle))
+    with batch_budget(*args, create=True) as budget:
+        with pytest.raises(ValueError, match="authorized"):
+            LiveResponses("luna", budget, credit_checked=False, approved_usd=limit)
+        results = await probe(
+            route, LiveResponses("luna", budget, credit_checked=True, approved_usd=limit), budget
+        )
+    with batch_budget(*args) as saved:
+        if outcome == "completed":
+            assert calls == 3
+            assert [r["reason"] for r in results] == ["published"] * 3
+            assert saved.available == limit - 3 * Decimal("0.0000233")
+        elif outcome == "tiny":
+            assert calls == 0
+            assert saved.available == limit
+        else:
+            assert calls == 1
+            assert saved.receipts[0].amount is None
+            assert saved.available == limit - saved.tariff.ceiling(4096, 256)
+
+
+def test_manifest_routes_and_untrusted_weights(tmp_path: Path) -> None:
+    from tooling.ai_lab.hardware import WEIGHTS, flags, verify
+
+    assert len(WEIGHTS) == 17
+    assert len(LOCAL) == 13
+    assert (
+        len({candidate(n, live=n in PRICES).identity.content_sha256 for n in (*LOCAL, *PRICES)})
+        == 17
+    )
+    with pytest.raises(ValueError, match="unavailable"):
+        candidate("embed")
+    with pytest.raises(ValueError, match="invalid"):
+        flags(WEIGHTS["qwen"], 16385, "off")
+    path = tmp_path / "fake.gguf"
+    path.write_bytes(b"bad")
+    with pytest.raises(ValueError, match="unverified"):
+        verify(path, WEIGHTS["qwen"].sha256)
+
+
+@pytest.mark.parametrize("failure", ["short", "truncated", "missing", "valid"])
+def test_stream_requires_complete_measured_work(failure: str) -> None:
+    from tooling.ai_lab.hardware import decode
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        assert body["cache_prompt"] is False
+        assert body["n_predict"] == 2
+        final = {
+            "stop": True,
+            "truncated": failure == "truncated",
+            "timings": {"predicted_n": 1 if failure == "short" else 2, "prompt_n": 3},
+        }
+        data = 'data: {"content":"x"}\n\n'
+        if failure != "missing":
+            data += "data: " + json.dumps(final) + "\n\n"
+        return httpx2.Response(200, text=data)
+
+    with httpx2.Client(
+        transport=httpx2.MockTransport(handle), base_url="http://localhost"
+    ) as client:
+        if failure == "valid":
+            assert decode(client, [1, 2, 3], 2)["first_ms"] is not None
+        else:
+            with pytest.raises(ValueError, match=r"incomplete|missing"):
+                decode(client, [1, 2, 3], 2)
+
+
+@pytest.mark.parametrize("name", ["function", "rerank", "embed", "bge"])
+def test_specialist_protocols_are_local_and_bounded(name: str) -> None:
+    from tooling.ai_lab.hardware import WEIGHTS, specialist
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        assert json.loads(request.content)["model"] == WEIGHTS[name].model
+        if name == "function":
+            assert request.url.path == "/v1/chat/completions"
+            call = {"function": {"name": "get_weather", "arguments": json.dumps({"city": "Rome"})}}
+            return httpx2.Response(
+                200,
+                json={
+                    "choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": [call]}}]
+                },
+            )
+        if name == "rerank":
+            assert request.url.path == "/v1/rerank"
+            return httpx2.Response(
+                200, json={"results": [{"index": i, "relevance_score": 1 - i} for i in range(2)]}
+            )
+        assert request.url.path == "/v1/embeddings"
+        return httpx2.Response(200, json={"data": [{"embedding": [1.0] * 1024}] * 2})
+
+    with httpx2.Client(
+        transport=httpx2.MockTransport(handle), base_url="http://localhost"
+    ) as client:
+        result = specialist(client, WEIGHTS[name])
+    assert result["ms"] >= 0
+    if name == "function":
+        assert result["valid_call"] is True
+
+
+@pytest.mark.parametrize(
+    ("finish", "repeats", "ok"), [("stop", 1, True), ("length", 1, False), ("stop", 2, False)]
+)
+def test_native_function_delimiter_stops_one_exact_call(
+    finish: str, repeats: int, ok: bool
+) -> None:
+    from tooling.ai_lab.hardware import WEIGHTS, specialist
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        assert json.loads(request.content)["stop"] == ["<end_function_call>"]
+        call = "<start_function_call>call:get_weather{city:<escape>Rome<escape>}"
+        return httpx2.Response(
+            200,
+            json={"choices": [{"finish_reason": finish, "message": {"content": call * repeats}}]},
+        )
+
+    with httpx2.Client(
+        transport=httpx2.MockTransport(handle), base_url="http://localhost"
+    ) as client:
+        assert specialist(client, WEIGHTS["function"])["valid_call"] is ok
+
+
+def test_live_dispatch_rejects_mismatched_route_and_closed_batch(tmp_path: Path) -> None:
+    limit = Decimal("0.01")
+    with (
+        batch_budget(
+            tmp_path / "wrong.json", candidate("luna").identity, tariff("luna"), limit, create=True
+        ) as wrong,
+        pytest.raises(ValueError, match="authorized"),
+    ):
+        LiveResponses("luna", wrong, credit_checked=True, approved_usd=limit)
+    with batch_budget(
+        tmp_path / "correct.json",
+        candidate("luna", live=True).identity,
+        tariff("luna"),
+        limit,
+        create=True,
+    ) as correct:
+        assert not correct.lock_closed()
+    with pytest.raises(ValueError, match="authorized"):
+        LiveResponses("luna", correct, credit_checked=True, approved_usd=limit)
+
+
+@pytest.mark.asyncio
+async def test_paired_synthetic_costs_and_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tooling.ai_lab.compare import CAP
+    from tooling.ai_lab.scenarios import scripts
+
+    route = candidate("luna", live=True)
+    limit = Decimal(CAP["luna"])
+    prompts = {
+        p: (i, expected)
+        for script in scripts().values()
+        for i, (_, p, expected) in enumerate(script)
+    }
+    assert len(prompts) == 14
+    for model, cap in CAP.items():
+        assert tariff(model).ceiling(4096, 256) * 14 <= Decimal(cap)
+    seen = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        history = body["input"]
+        prompt = history[-1]["content"]
+        index, expected = prompts[prompt]
+        assert len(history) == index * 2 + 1
+        seen.append(prompt)
+        return httpx2.Response(
+            200,
+            json={
+                "model": "gpt-6-luna",
+                "service_tier": "default",
+                "status": "completed",
+                "usage": {
+                    "input_tokens": 100,
+                    "output_tokens": 30,
+                    "total_tokens": 130,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 17},
+                },
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": expected or "Discussion"}],
+                    }
+                ],
+            },
+        )
+
+    monkeypatch.setattr("tooling.ai_lab.live.credential", lambda: "offline")
+    monkeypatch.setattr(httpx2, "AsyncHTTPTransport", lambda **kwargs: httpx2.MockTransport(handle))
+    with batch_budget(
+        tmp_path / "lab.json", route.identity, tariff("luna"), limit, create=True
+    ) as budget:
+        remote = LiveResponses("luna", budget, credit_checked=True, approved_usd=limit)
+        with pytest.raises(ValueError, match="unexpected"):
+            remote.begin_scenario("other")
+        evidence = []
+        for key, script in scripts().items():
+            remote.begin_scenario(key)
+            rows = await probe(route, remote, budget, turns=len(script), scenario=key)
+            evidence.extend(rows)
+            assert [r["reason"] for r in rows] == ["published"] * len(script)
+        assert len(seen) == 14
+        assert budget.available == limit - 14 * Decimal("0.000025")
+        from tooling.ai_lab.economics import summarize
+
+        summary = summarize(evidence, "110111")
+        assert summary["successful_tasks"] == 9
+        assert summary["api_usd"]["month_30d"] == Decimal("0.021")
+        assert summary["api_usd"]["per_discussion"] == Decimal("0.000075")
+        assert summary["usage"]["output_tokens"] == 420
+        assert summary["usage"]["reasoning_tokens"] == 238
+        with pytest.raises(ValueError, match="duplicate"):
+            summarize(evidence + evidence, "111111")
+        with pytest.raises(ValueError, match="unresolved"):
+            summarize([*evidence[:-1], dict(evidence[-1], amount=None)], "111111")
+
+    import hashlib
+
+    from tooling.ai_lab.deep import CAP as DEEP_CAP
+    from tooling.ai_lab.deep import EXTENDED, GROUPS
+    from tooling.ai_lab.deep_cases import deep_scripts
+    from tooling.ai_lab.deep_review import review
+
+    folder = tmp_path / "report"
+    folder.mkdir()
+    for model, ceiling in DEEP_CAP.items():
+        assert tariff(model).ceiling(4096, 256) * 12 <= ceiling
+    for model, ceiling in EXTENDED.items():
+        assert tariff(model).ceiling(4096, 768) * 12 <= ceiling
+    for group, extended in [(g, x) for g in GROUPS for x in (False, True)]:
+        route = candidate("luna", live=True, extended=extended)
+        limit = EXTENDED["luna"] if extended else DEEP_CAP["luna"]
+        catalog = deep_scripts(group)
+        prompts = {q: (i, a) for script in catalog.values() for i, (_, q, a) in enumerate(script)}
+        seen.clear()
+        with batch_budget(
+            folder / (group + (".extended" if extended else "") + ".ledger.json"),
+            route.identity,
+            tariff("luna"),
+            limit,
+            create=True,
+        ) as batch:
+            deep = LiveResponses(
+                "luna",
+                batch,
+                credit_checked=True,
+                approved_usd=limit,
+                deep_group=group,
+                extended=extended,
+            )
+            samples = []
+            for name, script in catalog.items():
+                deep.begin_scenario(name)
+                turns = await probe(
+                    route, deep, batch, turns=len(script), scenario=name, deep_group=group
+                )
+                assert [r["reason"] for r in turns] == ["published"] * len(script)
+                samples.extend(turns)
+            assert len(seen) == 12
+            assert batch.available == limit - 12 * Decimal("0.000025")
+            if not extended:
+                report = {
+                    "digest": hashlib.sha256(
+                        json.dumps(catalog, ensure_ascii=False).encode()
+                    ).hexdigest(),
+                    "pending": False,
+                    "rows": samples,
+                    "spent": str(limit - batch.available),
+                }
+                (folder / (group + ".json")).write_text(json.dumps(report))
+    summary = review(folder, "1010")
+    assert summary["counts"]["ok"] == 46
+    assert summary["calls"] == 48
+    assert Decimal(summary["cost"]) == Decimal("0.0012")
+    with pytest.raises(ValueError, match="grades"):
+        review(folder, "011")
+    file = folder / "it-day.json"
+    saved = json.loads(file.read_text())
+    saved["rows"][0]["input_tokens"] += 1
+    file.write_text(json.dumps(saved))
+    with pytest.raises(ValueError, match="inconsistent usage"):
+        review(folder, "1111")
+
+
+def test_deep_reference_answers_and_format_contract() -> None:
+    from datetime import date, timedelta
+    from itertools import combinations, permutations
+
+    from tooling.ai_lab.deep_cases import HARD
+    from tooling.ai_lab.deep_review import closed
+    from tooling.ai_lab.deep_specialists import CORPUS, WEATHER
+
+    oracle = {case: target for case, _, _, target in HARD}
+    meetings = [date(2028, 2, 27) + timedelta(days=3 * i) for i in range(6)]
+    meetings.remove(date(2028, 3, 1))
+    assert meetings[3].isoformat() == oracle["repeat"]
+    valid = []
+    for order in permutations("ABCDEF"):
+        a, b, c, d, e, f = map(order.index, "ABCDEF")
+        if b == d + 1 and f == a + 2 and c > f and e < d:
+            valid.append("".join(order))
+    assert min(valid) == oracle["order"]
+    tasks = {"A": (40, 8), "B": (35, 7), "C": (20, 5), "D": (30, 8), "E": (15, 4)}
+    options = []
+    for size in range(1, 6):
+        for choice in combinations(tasks, size):
+            minutes = sum(tasks[t][0] for t in choice)
+            if (
+                minutes <= 95
+                and ("D" not in choice or "A" in choice)
+                and not {"B", "C"}.issubset(choice)
+            ):
+                options.append((sum(tasks[t][1] for t in choice), -minutes, "".join(choice)))
+    assert max(options)[2] == oracle["capacity"]
+    assert closed("order", "**A E F C D B**", "AEFCDB") == "format"
+    assert closed("profile", "Project Iris confirmed.", "Iris") == "format"
+    assert closed("memory", "LiaProgettoIris16:25", "Lia,Iris,16:25") == "format"
+    assert closed("memory", "LiaProjectIris16:30", "Lia,Iris,16:25") == "wrong"
+    assert closed("order", "AEFCDB or AEFDBC", "AEFCDB") == "wrong"
+    assert closed("version", oracle["version"].replace("false", "0"), oracle["version"]) == "wrong"
+    assert (
+        closed("move", '{"action":"clarify","executed":true,"executed":false}', oracle["move"])
+        == "wrong"
+    )
+    for lang in ("it", "en"):
+        docs, queries = CORPUS[lang]
+        assert len(set(docs)) == 12
+        assert len(set(queries)) == 8
+        assert len(WEATHER[lang]) == 4
+
+
+def test_gpu_samples_separate_short_spikes_from_sustained_load(tmp_path: Path) -> None:
+    import time
+
+    from tooling.ai_lab.compare import gpu_stats
+
+    file = tmp_path / "trace.csv"
+    stamp = time.strftime("%Y/%m/%d %H:%M:%S", time.localtime(1700000000))
+    rest = time.strftime("%Y/%m/%d %H:%M:%S", time.localtime(1700000005))
+    file.write_text(
+        "".join(f"{stamp}.{i * 200:03}, {v}, 50, 60\n" for i, v in enumerate([99, 0, 100, 100, 98]))
+        + f"{rest}.000, 0, 10, 52\n"
+    )
+    result = gpu_stats(file, 1700000000, 1700000001)
+    assert result["busy_seconds"] == pytest.approx(0.4)
+    assert result["idle"] == 0
+    assert result["busy_fraction"] == pytest.approx(0.8)
+    assert gpu_stats(file, 0, 1) == {"samples": 0}
+
+
+def test_retrieval_allows_more_documents_than_queries_but_requires_every_vector() -> None:
+    from tooling.ai_lab.retrieval import measure
+
+    vectors = [
+        {"index": i, "embedding": v} for i, v in enumerate(([1.0, 0.0], [0.0, 1.0], [1.0, 0.0]))
+    ]
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        assert json.loads(request.content)["input"] == ["a", "b", "query"]
+        return httpx2.Response(200, json={"data": vectors[::-1]})
+
+    corpus = (("a", "b"), ("query",))
+    with httpx2.Client(
+        transport=httpx2.MockTransport(handle), base_url="http://localhost"
+    ) as client:
+        assert measure(client, "embed", "it", corpus=corpus) == [{"hit": 1, "rr": 1}]
+        vectors.pop()
+        with pytest.raises(ValueError, match="missing vector"):
+            measure(client, "embed", "it", corpus=corpus)
+
+
+def test_retrieval_ties_are_not_broken_by_document_order() -> None:
+    from tooling.ai_lab.retrieval import cosine, rank
+
+    assert rank([0, 0, 0], 1)["hit"] == pytest.approx(1 / 3)
+    assert rank([1, 0, 0], 2)["hit"] == 0
+    assert cosine([1, 0], [0, 1]) == 0
+    with pytest.raises(ValueError, match="invalid"):
+        rank([float("nan")], 0)

@@ -174,16 +174,18 @@ for (const width of STAGE_MODE_WIDTHS) {
     const hero = page.locator('[data-home-layout="hero"]');
     const today = page.locator('[data-home-layout="today"]');
     const stage = page.locator('[data-home-region="central-stage"]');
-    const beforeHero = await visibleBox(hero);
-    const beforeToday = await visibleBox(today);
-    const beforeStage = await visibleBox(stage);
+    // A click below the fold may scroll the viewport at 900px.
+    // Compare document coordinates so displacement still fails the test.
+    const beforeHero = await documentBox(hero);
+    const beforeToday = await documentBox(today);
+    const beforeStage = await documentBox(stage);
 
     await stage.getByRole('button', { name: 'Proiezione successiva' }).click();
     await expect(stage).toHaveAttribute('data-home-stage-mode', 'signals');
 
-    const afterHero = await visibleBox(hero);
-    const afterToday = await visibleBox(today);
-    const afterStage = await visibleBox(stage);
+    const afterHero = await documentBox(hero);
+    const afterToday = await documentBox(today);
+    const afterStage = await documentBox(stage);
     expectSameBox(afterHero, beforeHero);
     expectSameBox(afterToday, beforeToday);
     expectSameBox(afterStage, beforeStage);

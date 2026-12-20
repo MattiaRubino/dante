@@ -1,5 +1,6 @@
-"""Single-event-loop admission and settlement for synthetic turns, never real money."""
+"""Single-event-loop admission and settlement for bounded synthetic lab turns."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -22,35 +23,42 @@ class Tariff:
     input_usd: Decimal
     output_usd: Decimal
     cached_usd: Decimal
+    write_usd: Decimal = Decimal(0)
 
     def __post_init__(self) -> None:
         if not self.version or any(
-            not v.is_finite() or v < 0 for v in (self.input_usd, self.output_usd, self.cached_usd)
+            not v.is_finite() or v < 0
+            for v in (self.input_usd, self.output_usd, self.cached_usd, self.write_usd)
         ):
             raise ValueError("invalid tariff")
 
     def ceiling(self, inputs: int, outputs: int) -> Decimal:
         if inputs < 0 or outputs < 1:
             raise ValueError("invalid token bounds")
-        return inputs * max(self.input_usd, self.cached_usd) + outputs * self.output_usd
+        return (
+            inputs * max(self.input_usd, self.cached_usd, self.write_usd)
+            + outputs * self.output_usd
+        )
 
     def cost(self, usage: ProviderUsageEvidence) -> Decimal | None:
         if usage.state is not ProviderUsageState.KNOWN:
             return None
         inputs, outputs = usage.input_tokens, usage.output_tokens
         cached = usage.cached_input_tokens or 0
-        # The synthetic transport includes reasoning in output and cache in input.
+        written = usage.cache_write_tokens or 0
         if (
             inputs is None
             or outputs is None
-            or cached > inputs
+            or cached + written > inputs
+            or (written and not self.write_usd)
             or usage.tool_use_tokens
             or (usage.reasoning_tokens or 0) > outputs
             or usage.total_tokens != inputs + outputs
         ):
             return None
         return (
-            (inputs - cached) * self.input_usd
+            (inputs - cached - written) * self.input_usd
+            + written * self.write_usd
             + cached * self.cached_usd
             + outputs * self.output_usd
         )
@@ -83,13 +91,23 @@ class Receipt:
 class SimulationBudget:
     """Atomic within one event loop. Missing outcomes keep their full reservation."""
 
-    def __init__(self, limit: Decimal, tariff: Tariff) -> None:
+    def __init__(
+        self,
+        limit: Decimal,
+        tariff: Tariff,
+        *,
+        recovered: tuple[Receipt, ...] = (),
+        checkpoint: Callable[[tuple[Receipt, ...]], None] | None = None,
+    ) -> None:
         if not limit.is_finite() or limit < 0:
             raise ValueError("invalid simulation budget")
         self.limit = limit
         self.tariff = tariff
-        self._entries: dict[UUID, Receipt] = {}
-        self._invocations: set[UUID] = set()
+        self._entries = {r.attempt: r for r in recovered}
+        self._invocations = {r.invocation for r in recovered}
+        if len(self._entries) != len(recovered) or len(self._invocations) != len(recovered):
+            raise ValueError("duplicate attempt or invocation")
+        self._checkpoint = checkpoint
 
     @property
     def receipts(self) -> tuple[Receipt, ...]:
@@ -106,11 +124,13 @@ class SimulationBudget:
         if attempt in self._entries or request.model_invocation_id in self._invocations:
             return "duplicate_dispatch"
         maximum = self.tariff.ceiling(inputs, request.max_output_tokens)
+        if self.tariff.write_usd and any(r.amount is None for r in self.receipts):
+            return "unsettled_attempt"
         if any(r.conflict for r in self.receipts):
             return "receipt_conflict"
         if maximum > min(self.available, turn_limit):
             return "budget"
-        self._entries[attempt] = Receipt(
+        entry = Receipt(
             attempt,
             request.model_invocation_id,
             request.work_id,
@@ -121,6 +141,9 @@ class SimulationBudget:
             maximum,
             datetime.now(UTC),
         )
+        if self._checkpoint is not None:
+            self._checkpoint((*self.receipts, entry))
+        self._entries[attempt] = entry
         self._invocations.add(request.model_invocation_id)
         return None
 
@@ -168,5 +191,7 @@ class SimulationBudget:
                 conflict=cost is not None and cost > entry.reserved,
                 updated_at=datetime.now(UTC),
             )
+        if self._checkpoint is not None:
+            self._checkpoint(tuple(entry if r.attempt == attempt else r for r in self.receipts))
         self._entries[attempt] = entry
         return entry

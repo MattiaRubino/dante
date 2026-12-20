@@ -1,0 +1,102 @@
+{
+  "schema_version": 3,
+  "revision": "lab-qwen-v1",
+  "model_targets": [
+    "general_reasoning"
+  ],
+  "harness_profiles": [
+    "dialogue-v1"
+  ],
+  "provider_bindings": [
+    "lab-qwen"
+  ],
+  "route_policies": [
+    "champion:config-owned"
+  ],
+  "feature_modes": [
+    "provider_storage:off",
+    "streaming:off",
+    "provider_native_tools:off",
+    "provider_continuation:off",
+    "background:off"
+  ],
+  "qualification_requirements": [
+    "local-smoke-only"
+  ],
+  "control_profiles": [
+    "tool-choice:none",
+    "context:4096",
+    "prompt:v1",
+    "source:unsloth/Qwen3.5-4B-GGUF@e87f176479d0855a907a41277aca2f8ee7a09523",
+    "reasoning:off",
+    "temperature:0",
+    "parallel:1"
+  ],
+  "retry_profiles": [
+    "off"
+  ],
+  "fallback_profiles": [
+    "off"
+  ],
+  "resource_profiles": [
+    "single-attempt"
+  ],
+  "security_profiles": [
+    "synthetic-only",
+    "private-data:ineligible"
+  ],
+  "rollout_profiles": [
+    "production:off"
+  ],
+  "target_routes": [
+    {
+      "target_ref": "general_reasoning",
+      "state": "active",
+      "champion_binding_ref": "lab-qwen",
+      "harness_profile_ref": "dialogue-v1",
+      "challenger_binding_refs": [],
+      "fallback_binding_refs": []
+    }
+  ],
+  "harness_definitions": [
+    {
+      "ref": "dialogue-v1",
+      "reasoning_level": "low",
+      "max_output_tokens": 256,
+      "timeout_seconds": 60,
+      "feature_modes": [
+        "provider_storage:off",
+        "streaming:off",
+        "provider_native_tools:off",
+        "provider_continuation:off",
+        "background:off"
+      ]
+    }
+  ],
+  "provider_binding_definitions": [
+    {
+      "ref": "lab-qwen",
+      "provider": "llama.cpp",
+      "serving_platform": "unix-socket",
+      "protocol_family": "chat-completions",
+      "endpoint": "https://llama.invalid/v1/chat/completions",
+      "model": "Qwen3.5-4B-Q4_K_M",
+      "region": "local",
+      "state": "development",
+      "capabilities": [
+        "text",
+        "dialogue"
+      ],
+      "security_profiles": [
+        "synthetic-only",
+        "private-data:ineligible"
+      ],
+      "api_revision": "b13506",
+      "service_tier": "local",
+      "model_version": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "versioning_posture": "sha256",
+      "data_zone": "local",
+      "retention_mode": "none"
+    }
+  ]
+}

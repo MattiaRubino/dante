@@ -1,0 +1,165 @@
+"""Server-owned decisions for synthetic, read-only work. No provider names or answer keys."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from decimal import Decimal
+from enum import StrEnum
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from dante.modules.intelligence.application.attempts import SimulationBudget
+from dante.modules.intelligence.ports.model_access import AdmittedModelAccessPort
+
+if TYPE_CHECKING:
+    from dante.modules.intelligence.application.dialogue import Turn
+    from dante.modules.intelligence.contracts.model_access import ConversationExchange
+
+
+class Task(StrEnum):
+    DIALOGUE = "dialogue"
+    EXTRACTION = "extraction"
+    ANALYSIS = "analysis"
+    CONSTRAINTS = "constraints"
+
+
+class Check(StrEnum):
+    ACCEPT = "accept"
+    REPAIR = "repair"
+    STOP = "stop"
+
+
+class Coverage(StrEnum):
+    """Computed from authorized evidence by the caller before any model selection."""
+
+    DIALOGUE = "dialogue"
+    INCOMPLETE = "incomplete"
+    AMBIGUOUS = "ambiguous"
+    STALE = "stale"
+
+
+@dataclass(frozen=True, slots=True)
+class Request:
+    """Trusted application signals. No client-supplied route, tariff or system prompt."""
+
+    task: Task
+    check: Callable[[str], Check]
+    pinned_digest: str | None = None
+    allow_revision: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Resolution:
+    """A read-only native result or a stop. Never interpreted as an authorization."""
+
+    reason: str
+    text: str | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if (
+            self.reason not in {"native", "clarify", "abstain"}
+            or ((self.reason == "native") != bool(self.text and self.text.strip()))
+            or (self.reason != "native" and self.text is not None)
+        ):
+            raise ValueError("invalid native resolution")
+
+
+@dataclass(frozen=True, slots=True)
+class Option:
+    runtime: AdmittedModelAccessPort
+    budget: SimulationBudget
+    tasks: frozenset[Task]
+    digest: str = field(init=False)
+    local: bool = field(init=False)
+    output: int = field(init=False)
+
+    def __post_init__(self) -> None:
+        route = self.runtime.route_config
+        (binding,) = route.document.provider_binding_definitions
+        (harness,) = route.document.harness_definitions
+        if (
+            not self.tasks
+            or "synthetic-only" not in binding.security_profiles
+            or binding.provider not in {"openai-lab", "llama.cpp", "openai-mock"}
+        ):
+            raise ValueError("unqualified lab option")
+        object.__setattr__(self, "digest", route.identity.content_sha256)
+        object.__setattr__(self, "local", binding.data_zone == "local")
+        object.__setattr__(self, "output", harness.max_output_tokens)
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    route: str
+    invocation: UUID | None
+    attempt: UUID | None
+    reason: str
+    held: Decimal
+    elapsed_ns: int
+
+
+@dataclass(frozen=True, slots=True)
+class Policy:
+    revision: str
+    resolve: Callable[[Turn, tuple[ConversationExchange, ...]], Request | Resolution]
+    # Options are in preference order per capability. A second model must be
+    # explicitly admitted for revision, not just another cheaper provider.
+    options: tuple[Option, ...]
+    revisions: tuple[tuple[str, str], ...] = ()
+    coverage: Callable[[Turn, tuple[ConversationExchange, ...]], Coverage | Resolution] | None = (
+        None
+    )
+
+    def decide(self, turn: Turn, history: tuple[ConversationExchange, ...]) -> Request | Resolution:
+        if self.coverage is not None:
+            status = self.coverage(turn, history)
+            if isinstance(status, Resolution):
+                return status
+            if status is Coverage.AMBIGUOUS:
+                return Resolution("clarify")
+            if status is not Coverage.DIALOGUE:
+                return Resolution("abstain")
+        return self.resolve(turn, history)
+
+    def __post_init__(self) -> None:
+        ids = {o.digest for o in self.options}
+        if (
+            not self.revision.strip()
+            or len(ids) != len(self.options)
+            or len(dict(self.revisions)) != len(self.revisions)
+            or any(a == b or {a, b} - ids for a, b in self.revisions)
+        ):
+            raise ValueError("invalid routing policy")
+
+    def select(
+        self,
+        request: Request,
+        *,
+        allowed: frozenset[str],
+        local: bool,
+        remaining: Decimal,
+        context: int,
+        output: int,
+        previous: str | None = None,
+    ) -> Option | None:
+        required = request.pinned_digest
+        if previous is not None:
+            if required is not None or not request.allow_revision:
+                return None
+            required = dict(self.revisions).get(previous)
+            if required is None:
+                return None
+        for o in self.options:
+            if (
+                o.digest not in allowed
+                or (required is not None and required != o.digest)
+                or request.task not in o.tasks
+                or (local and not o.local)
+                or o.runtime.route_config.identity.content_sha256 != o.digest
+                or o.output > output
+            ):
+                continue
+            if o.budget.tariff.ceiling(context, o.output) <= min(remaining, o.budget.available):
+                return o
+        return None

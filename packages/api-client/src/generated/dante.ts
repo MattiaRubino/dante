@@ -47,6 +47,13 @@ import type {
   AuthorEventRequest,
   AuthoredActivityResponse,
   AuthoredEventResponse,
+  ChatChange,
+  ChatLibrary,
+  ChatPage,
+  ChatQuery,
+  ChatReceipt,
+  ChatSend,
+  ChatWindow,
   ChronologyCandidatePage,
   ConditionalEvaluationRequest,
   ConditionalEvaluationResponse,
@@ -4493,6 +4500,241 @@ export const authVerifySignup = async (
     status: res.status,
     headers: res.headers,
   } as authVerifySignupResponse;
+};
+
+export type chatChangeResponse200 = {
+  data: ChatReceipt;
+  status: 200;
+};
+
+export type chatChangeResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type chatChangeResponseSuccess = chatChangeResponse200 & {
+  headers: Headers;
+};
+export type chatChangeResponseError = chatChangeResponse422 & {
+  headers: Headers;
+};
+
+export type chatChangeResponse =
+  chatChangeResponseSuccess | chatChangeResponseError;
+
+export const getChatChangeUrl = () => {
+  return `/api/v1/chat/change`;
+};
+
+/**
+ * @summary Update Chat
+ */
+export const chatChange = async (
+  chatChangeBody: ChatChange,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<chatChangeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getChatChangeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(chatChangeBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: chatChangeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as chatChangeResponse;
+};
+
+export type chatLibraryResponse200 = {
+  data: ChatLibrary;
+  status: 200;
+};
+
+export type chatLibraryResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type chatLibraryResponseSuccess = chatLibraryResponse200 & {
+  headers: Headers;
+};
+export type chatLibraryResponseError = chatLibraryResponse422 & {
+  headers: Headers;
+};
+
+export type chatLibraryResponse =
+  chatLibraryResponseSuccess | chatLibraryResponseError;
+
+export const getChatLibraryUrl = () => {
+  return `/api/v1/chat/library`;
+};
+
+/**
+ * @summary Search Chat
+ */
+export const chatLibrary = async (
+  chatQuery: ChatQuery,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<chatLibraryResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getChatLibraryUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(chatQuery),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: chatLibraryResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as chatLibraryResponse;
+};
+
+export type chatSendResponse200 = {
+  data: ChatReceipt;
+  status: 200;
+};
+
+export type chatSendResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type chatSendResponseSuccess = chatSendResponse200 & {
+  headers: Headers;
+};
+export type chatSendResponseError = chatSendResponse422 & {
+  headers: Headers;
+};
+
+export type chatSendResponse = chatSendResponseSuccess | chatSendResponseError;
+
+export const getChatSendUrl = () => {
+  return `/api/v1/chat/send`;
+};
+
+/**
+ * @summary Send
+ */
+export const chatSend = async (
+  chatSendBody: ChatSend,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<chatSendResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getChatSendUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(chatSendBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: chatSendResponse['data'] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as chatSendResponse;
+};
+
+export type chatWindowResponse200 = {
+  data: ChatPage;
+  status: 200;
+};
+
+export type chatWindowResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type chatWindowResponseSuccess = chatWindowResponse200 & {
+  headers: Headers;
+};
+export type chatWindowResponseError = chatWindowResponse422 & {
+  headers: Headers;
+};
+
+export type chatWindowResponse =
+  chatWindowResponseSuccess | chatWindowResponseError;
+
+export const getChatWindowUrl = () => {
+  return `/api/v1/chat/window`;
+};
+
+/**
+ * @summary Read Chat
+ */
+export const chatWindow = async (
+  chatWindowBody: ChatWindow,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<chatWindowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getChatWindowUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(chatWindowBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: chatWindowResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as chatWindowResponse;
 };
 
 export type createActivityApiV1TemporalActivitiesPostResponse201 = {

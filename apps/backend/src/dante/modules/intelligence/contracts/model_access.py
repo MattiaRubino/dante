@@ -279,6 +279,7 @@ class ProviderUsageEvidence:
     reasoning_tokens: int | None = None
     cached_input_tokens: int | None = None
     tool_use_tokens: int | None = None
+    cache_write_tokens: int | None = None
 
     def __post_init__(self) -> None:
         values = (
@@ -288,6 +289,7 @@ class ProviderUsageEvidence:
             self.reasoning_tokens,
             self.cached_input_tokens,
             self.tool_use_tokens,
+            self.cache_write_tokens,
         )
         if any(value is not None and value < 0 for value in values):
             raise ValueError("provider usage token counts must not be negative")

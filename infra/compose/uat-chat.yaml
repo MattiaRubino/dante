@@ -1,0 +1,16 @@
+# Opt-in only. Credentials are bound to the API process, never to the Web build.
+services:
+  api:
+    environment:
+      DANTE_UAT_CHAT_ENABLED: "1"
+      DANTE_UAT_CHAT_ACCOUNTS: ${DANTE_UAT_CHAT_ACCOUNTS:?Missing approved account IDs}
+      DANTE_UAT_CHAT_KEY_FILE: /run/secrets/openai-chat
+    networks: [chat-egress]
+    secrets: [openai-chat]
+
+networks:
+  chat-egress: {}
+
+secrets:
+  openai-chat:
+    file: ${HOME}/.config/dante/secrets/openai-api-key

@@ -106,6 +106,7 @@ def _usage_metrics(usage: ProviderUsageEvidence) -> tuple[RuntimeEvidenceMetric,
         ("output_tokens", usage.output_tokens),
         ("reasoning_tokens", usage.reasoning_tokens),
         ("cached_input_tokens", usage.cached_input_tokens),
+        ("cache_write_tokens", usage.cache_write_tokens),
         ("tool_use_tokens", usage.tool_use_tokens),
         ("total_tokens", usage.total_tokens),
     )
@@ -131,7 +132,7 @@ def _synthetic_attempt(
         acceptance=acceptance,
         usage=_unknown_usage(),
         started_at=started_at,
-        completed_at=_utc_now(),
+        completed_at=max(started_at, _utc_now()),
         error_class=error_class,
         error_code=error_code,
     )
@@ -217,7 +218,9 @@ class ModelAccessRuntime:
             error_class=error_class,
             error_code=error_code,
             started_at=started_at,
-            completed_at=attempt.completed_at if attempt is not None else _utc_now(),
+            completed_at=max(
+                started_at, attempt.completed_at if attempt is not None else _utc_now()
+            ),
         )
 
     async def _execute_attempt(
@@ -637,5 +640,7 @@ class ModelAccessRuntime:
             error_code=attempt.error_code,
             finish_reason=attempt.finish_reason,
             started_at=invocation_started_at,
-            completed_at=attempt.completed_at,
+            # A wall-clock correction between invocation and transport must not
+            # invalidate the logical receipt. Preserve original adapter evidence.
+            completed_at=max(invocation_started_at, attempt.completed_at),
         )

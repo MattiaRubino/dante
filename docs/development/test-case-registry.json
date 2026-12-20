@@ -515,6 +515,30 @@
   ],
   "tests": [
     {
+      "path": "apps/backend/tests/integration/database/test_home_chat.py",
+      "suite": "postgresql",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Verify chat history, simultaneous admissions, late results, erasure and deep links with the actual runtime role.",
+      "invariant": "Only the current authorized path can be published. Duplicate attempts are free. Deleted content cannot be restored.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Check bounded bilingual context and the exact unary request without network access.",
+      "invariant": "The user cannot add capabilities. Never retry a failed generation automatically or record prompt text in logs.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/e2e/auth/home-chat.spec.ts",
+      "suite": "browser-real-stack",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise authenticated chat from Home through the generated client and disposable PostgreSQL.",
+      "invariant": "A view change never submits a turn. Only explicit sends create replies. Reload, archive, version and delete maintain ownership.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/auth/test_apple_account_grant_session.py",
       "suite": "auth-postgresql-integration",
       "contract_id": "P-AUTH",
@@ -2602,6 +2626,22 @@
       "invariant": "",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise route isolation, token limits, SDK serialization, mocked Responses, paired and twelve-turn dialogue history, independent batches and spending, durable recovery, GPU sampling, retrieval ties and vector counts with distractors, reference answers and ledger reconciliation.",
+      "invariant": "Tests use no network or credentials. Dispatch requires authorization and a persisted reservation. No silent retry, stored prompt, lost reservation or duplicate settlement.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Verify interchangeable route selection, replay, bounded corrections, authorization, refusal, spend and the bilingual synthetic comparison.",
+      "invariant": "No network or real data. Only verified responses can enter history. A second attempt needs independent admission within the same turn limit.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_turn.py",

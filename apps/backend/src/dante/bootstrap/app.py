@@ -11,6 +11,7 @@ from dante.auth.m5_api import router as auth_m5_router
 from dante.auth.m5_passkey_api import router as auth_m5_passkey_router
 from dante.auth.m5_provider_api import router as auth_m5_provider_router
 from dante.bootstrap.lifespan import lifespan
+from dante.modules.chat.api import router as chat_router
 from dante.modules.temporal.activity_edit_snapshot_api import (
     router as temporal_activity_edit_snapshot_router,
 )
@@ -116,6 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     install_problem_handlers(app)
     app.include_router(auth_router)
+    app.include_router(chat_router)
     app.include_router(auth_m5_router)
     app.include_router(auth_m5_provider_router)
     app.include_router(auth_m5_passkey_router)

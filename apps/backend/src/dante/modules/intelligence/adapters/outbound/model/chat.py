@@ -14,6 +14,7 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
 )
+from dante.modules.intelligence.contracts.route_config import RouteConfigSnapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,21 +37,47 @@ class ChatResponse:
     usage: ProviderUsageEvidence
 
 
+class ChatPreflightError(ValueError):
+    """Local validation completed before any generation request was submitted."""
+
+
 class ChatAdapter:
     supports_dialogue = True
 
-    def __init__(self, transport: Callable[[ChatRequest], Awaitable[ChatResponse]]) -> None:
+    def __init__(
+        self,
+        transport: Callable[[ChatRequest], Awaitable[ChatResponse]],
+        *,
+        laboratory: RouteConfigSnapshot | None = None,
+    ) -> None:
         self.transport = transport
+        self.laboratory = laboratory
+
+    def _matches(self, request: ProviderInvocationRequest) -> bool:
+        if self.laboratory is None:
+            return (
+                request.provider_endpoint == "https://synthetic.invalid/chat"
+                and request.provider_binding_ref == "offline-chat"
+                and request.provider_model == "synthetic-chat"
+                and request.route_config_identity.revision == "dialogue-synthetic-v1"
+            )
+        (binding,) = self.laboratory.document.provider_binding_definitions
+        return (
+            request.route_config_identity == self.laboratory.identity
+            and binding.provider in {"llama.cpp", "openai-mock", "openai-lab"}
+            and "synthetic-only" in binding.security_profiles
+            and request.provider_endpoint == binding.endpoint
+            and request.provider_binding_ref == binding.ref
+            and request.provider_model == binding.model
+            and request.provider_api_revision == binding.api_revision
+        )
 
     async def invoke(self, request: ProviderInvocationRequest) -> ProviderAttemptResult:
         start = datetime.now(UTC)
         if (
             request.structured_output is not None
             or not request.rendered_instructions
-            or request.provider_endpoint != "https://synthetic.invalid/chat"
-            or request.provider_binding_ref != "offline-chat"
-            or request.provider_model != "synthetic-chat"
-            or request.route_config_identity.revision != "dialogue-synthetic-v1"
+            or not self._matches(request)
             or request.model_target_ref != "general_reasoning"
             or set(request.feature_modes)
             != {
@@ -68,7 +95,7 @@ class ChatAdapter:
                 ProviderAcceptanceCertainty.NOT_ACCEPTED,
                 ProviderUsageEvidence(ProviderUsageState.UNKNOWN),
                 start,
-                datetime.now(UTC),
+                max(start, datetime.now(UTC)),
                 error_class=ProviderErrorClass.UNSUPPORTED_FEATURE,
                 error_code="unsupported_chat_route",
             )
@@ -79,6 +106,18 @@ class ChatAdapter:
         wire = ChatRequest(request.provider_model, tuple(messages), request.max_output_tokens)
         try:
             response = await self.transport(wire)
+        except ChatPreflightError:
+            return ProviderAttemptResult(
+                request.provider_attempt_id,
+                request.model_invocation_id,
+                ProviderAttemptOutcome.PRE_ACCEPTANCE_FAILURE,
+                ProviderAcceptanceCertainty.NOT_ACCEPTED,
+                ProviderUsageEvidence(ProviderUsageState.UNKNOWN),
+                start,
+                max(start, datetime.now(UTC)),
+                error_class=ProviderErrorClass.INVALID_REQUEST,
+                error_code="local_preflight_rejected",
+            )
         except (TimeoutError, ConnectionError) as exc:
             return ProviderAttemptResult(
                 request.provider_attempt_id,
@@ -87,13 +126,16 @@ class ChatAdapter:
                 ProviderAcceptanceCertainty.POSSIBLE,
                 ProviderUsageEvidence(ProviderUsageState.UNKNOWN),
                 start,
-                datetime.now(UTC),
+                max(start, datetime.now(UTC)),
                 error_class=ProviderErrorClass.TIMEOUT
                 if isinstance(exc, TimeoutError)
                 else ProviderErrorClass.CONNECTION,
                 error_code="chat_transport_uncertain",
             )
-        if not response.text.strip() or response.finish not in ("stop", "length"):
+        if (not response.text.strip() and response.finish != "length") or response.finish not in (
+            "stop",
+            "length",
+        ):
             return ProviderAttemptResult(
                 request.provider_attempt_id,
                 request.model_invocation_id,
@@ -101,7 +143,7 @@ class ChatAdapter:
                 ProviderAcceptanceCertainty.ESTABLISHED,
                 response.usage,
                 start,
-                datetime.now(UTC),
+                max(start, datetime.now(UTC)),
                 error_class=ProviderErrorClass.INVALID_RESPONSE,
                 error_code="invalid_chat_response",
             )
@@ -114,7 +156,7 @@ class ChatAdapter:
             ProviderAcceptanceCertainty.ESTABLISHED,
             response.usage,
             start,
-            datetime.now(UTC),
-            output_text=response.text,
+            max(start, datetime.now(UTC)),
+            output_text=response.text or None,
             finish_reason=response.finish,
         )
