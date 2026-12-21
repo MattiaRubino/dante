@@ -76,7 +76,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [38-small-model-systems.md](38-small-model-systems.md) | Small models, context selection, bounded tasks and delegation | Documentary review |
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
-| [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | Integrated architecture study. Joint reviews 1–6 connect orchestration, actions, context, memory, adaptation, planning and proactive assistance, including delivery and cross-cutting constraints. | First integrated screening complete |
+| [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | Integrated architecture study across groups 1–10. Product evidence, alternatives, constraints, cross-checks and open choices. | Research only |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -92,7 +92,7 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026 · Current research checkpoint.** Start with [41 — Integrated architecture study](41-architettura-ai-dante.md). The six reading groups update one set of decisions. Chapters 09–40 remain the evidence base. The first integrated screening of all six groups is complete. Chapter 41 includes the decision map, compatibility matrix, alternatives still in contention and open product questions. Architecture and technology selections remain open. No implementation or experiments.
+**21 December 2026 · Current research checkpoint.** Start with [41 — Integrated architecture study](41-architettura-ai-dante.md). Reading groups 1–10 update the same decision map (A01–A19). Chapters 01–40 and the preserved historical candidate remain available. No stack approval, experiments or application changes.
 
 **21 December 2026 · Earlier checkpoint.** [32 · Personal adaptation](32-personal-adaptation.md) and [33 · Evidence](33-preference-evidence.md) cover learning from behavior. [34 · Proactive assistants](34-proactive-assistants.md) and [35 · Attention and control](35-attention-and-control.md) cover initiative and the decision to stay silent. Documentary research only. No application changes, training or experiments.
 
