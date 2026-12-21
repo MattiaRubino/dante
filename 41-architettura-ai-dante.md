@@ -1,10 +1,21 @@
 # Dante AI — Studio architetturale integrato
 
-**21 dicembre 2026 · Revisione congiunta · Prima selezione trasversale**
+**21 dicembre 2026 · Revisione congiunta · Selezione trasversale dei gruppi 1 e 2**
 
 La decisione centrale è quanto lavoro affidare a ciascun componente per dare una risposta utile e fedele, anche dopo un ripensamento. Il parametro di confronto è l’intera richiesta risolta, con gli effetti consentiti, i dati effettivamente trasferiti, il tempo di attesa e il costo dei tentativi falliti.
 
-**Primo esito.** La prima scelta da approfondire riguarda il modo in cui si riconosce di aver compreso tutta la richiesta. Da questa scelta dipendono il contesto iniziale, il valore di un router separato e la possibilità di affidare parti del lavoro a specialisti. Il numero di modelli rimane aperto.
+**Esito dopo i primi due gruppi.** La prima alternativa da discutere è quanto dell’intenzione debba restare visibile dopo aver scelto uno strumento. Una singola richiesta esplicita può arrivare direttamente a una funzione validata. Un messaggio misto può richiedere una vista comune delle condizioni. Una correzione può aggiornare solo la parte interessata. Questi percorsi possono convivere con un solo modello o con più modelli.
+
+[Mandato e richieste miste](#mandato) · [Selezione degli strumenti](#strumenti) · [Formati e contratti](#contratti) · [Proposte ed effetti](#effetti) · [Delega e ripresa](#delega) · [Confronti futuri](#confronti)
+
+| Cosa cambia nella selezione | Motivo | Ramo che rimane aperto |
+|---|---|---|
+| P1 resta in gara con un perimetro più stretto | Una clausola ignorata può revocare anche l’azione riconosciuta. | Comando interamente coperto oppure passaggio a P2 prima di produrre effetti. |
+| P2 può lavorare anche per aggiornamenti | «Anzi alle 20» modifica una proposta in corso. Rigenerare l’intero turno può perdere limiti o duplicare lavoro. | Confrontare aggiornamento puntuale e nuova interpretazione quando il referente è dubbio. |
+| A06 e A09 hanno criteri di successo diversi | Trovare una funzione mancante non implica scegliere un altro modello. | Selettore di strumenti anche con generatore fisso. Router predittivo solo se aggiunge un beneficio distinto. |
+| P3 riapre dati e condizioni, oltre alla scelta del modello | Il calendario può cambiare senza che la lezione cambi versione. | Rilettura mirata, controllo transazionale oppure proposta limitata alle garanzie disponibili. |
+| La risposta può concludersi nell’interfaccia | Una modifica complessa può meritare una vista delle conseguenze. | Anteprima in chat o apertura guidata dell’editor. Separare sempre proposta ed effetto applicato. |
+
 
 [Decisioni da confrontare](#decisioni-da-confrontare) · [Mappa delle dipendenze](#mappa-delle-dipendenze) · [Confronto delle alternative](#confronto-delle-alternative) · [Caso che unisce i rami](#caso-che-unisce-i-rami) · [Questioni aperte](#questioni-aperte) · [Riferimento storico](#riferimento-storico)
 
@@ -21,7 +32,7 @@ I sei blocchi sono gruppi di lettura. Le conclusioni confluiscono nelle stesse d
 | 5 · Pianificazione · [09](09-intelligent-orchestration.md) [15](15-planning-intelligence.md) [19](19-mixed-utterances.md) [25](25-cross-system-consistency.md) [29](29-calendar-memory.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) | A03–A05, A07, A10–A12. Chi stabilisce fattibilità, preferibilità e stabilità del piano? | Il conflitto attribuito al motore dipende da una preferenza trasformata in obbligo o da un calendario incompleto. |
 | 6 · Iniziativa e lavoro differito · [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [24](24-background-consolidation.md) [25](25-cross-system-consistency.md) [29](29-calendar-memory.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) | A04, A07–A08, A11–A15. Quando rivalutare, mostrare, interrompere o tacere? | Una proposta esatta al momento del calcolo diventa superflua o non autorizzata prima della consegna. |
 
-**Stato della revisione.** Gli otto studi del primo gruppo sono stati confrontati insieme. Gli altri gruppi forniscono già obiezioni e dipendenze da verificare. La loro selezione dettagliata resta aperta. Nessuna prova nuova o scelta di implementazione.
+**Stato della revisione.** Prima selezione congiunta completata per i gruppi 1 e 2. Gli studi [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [26](26-research-decisions.md) hanno aggiornato gli stessi punti dell’orchestrazione. Le parti relative alla memoria durevole e all’iniziativa futura restano collegate ai gruppi 3–6. Fonti pubbliche e proposte per Dante sono distinte. Nessuna prova nuova o scelta definitiva.
 
 ## Come si legge la mappa
 
@@ -39,14 +50,19 @@ Ogni scelta ha una sede principale. Quando uno studio cambia l’ingresso, l’u
 flowchart TD
     U["Messaggio o correzione"] --> I["A01–03 · Significato e dipendenze"]
     S["A02 · Stato del dialogo"] --> I
-    I --> Q{"Quale informazione manca?"}
+    I --> Y{"Lavoro richiesto?"}
+    Y -->|Solo dialogo| R["A12 · Risposta e stato aggiornato"]
+    Y -->|Per ogni ramo| Q{"Quale informazione manca?"}
     Q -->|Riferimento recuperabile| C["A08 · Fonti e contesto"]
     C --> I
     Q -->|Scelta personale ignota| D["Chiarimento mirato"]
     Q -->|Dati sufficienti| P["A04–07 e A09 · Percorso e strumenti"]
-    P --> V["A10–11 · Risultati e incertezze"]
+    P --> W{"Effetto da applicare?"}
+    W -->|Lettura o proposta| V["A10–11 · Risultati e incertezze"]
+    W -->|Sì| Z["A14 · Mandato e precondizioni"]
+    Z -->|Esito o arresto| V
     V -->|Nuova evidenza| I
-    V -->|Esito disponibile| R["A12 · Risposta e stato aggiornato"]
+    V -->|Esito disponibile| R
     R --> S
     E["Evento o incarico"] --> T["Iniziativa e opportunità"]
     T -->|Intervento pertinente| P
@@ -59,21 +75,21 @@ A14 riguarda ogni accesso, trasferimento ed effetto. A13 e A15 confrontano il pe
 
 | Sede | Questione da risolvere | Alternative e conseguenze a valle | Studi |
 |---|---|---|---|
-| A01 · Comprensione | Quali parti del testo esprimono una domanda, un fatto, una condizione o una revoca? | Regole per forme delimitate, interprete con esempi o lettura congiunta. Conservare traccia delle parti irrisolte affinché A03 non perda la seconda richiesta. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [38](38-small-model-systems.md) |
+| A01 · Comprensione | Quali parti del testo esprimono una domanda, un fatto, una condizione o una revoca? | Confrontare copertura completa per forme circoscritte e interpretazione congiunta per richieste libere. Ammettere zero azioni. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [38](38-small-model-systems.md) |
 | A02 · Continuità | A quale proposta si riferisce «la seconda»? | Ultimi turni, elenco mostrato con ordine e versione, oppure entrambi. A08 rilegge ciò che può essere cambiato. A12 conserva il riferimento originale. | [13](13-context-engineering.md) [19](19-mixed-utterances.md) [39](39-multi-model-continuity.md) |
-| A03 · Richieste multiple | Che cosa può proseguire se manca un dato? | Etichette multiple, riscrittura, aggiornamento della proposta o struttura con relazioni. La condizione deve restare collegata alla sola operazione che governa. | [18](18-structured-communication.md) [19](19-mixed-utterances.md) [26](26-research-decisions.md) |
-| A04 · Capacità | Serve una spiegazione, una lettura, una simulazione o un comando? | Scelta congiunta con A01 oppure selettore separato. A14 limita le possibilità, A06 confronta soltanto quelle ammesse. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [36](36-routing-decisions.md) |
+| A03 · Richieste multiple | Che cosa può proseguire se manca un dato? | Separare letture indipendenti, prerequisiti, condizioni e gruppi indivisibili. Correggere solo il ramo interessato quando il referente è certo. | [18](18-structured-communication.md) [19](19-mixed-utterances.md) [26](26-research-decisions.md) |
+| A04 · Capacità | Serve una spiegazione, una lettura, una simulazione o un comando? | Confrontare capacità orientate allo scopo e passaggio all’editor. Separare proposta e applicazione. A14 delimita le opzioni. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [36](36-routing-decisions.md) |
 | A05 · Lavoro applicativo | Quale parte si può risolvere con dati e algoritmi? | Calcolo degli intervalli, euristica o solver per i vincoli. A10 distingue piano fattibile, ottimo dimostrato e ricerca incompleta. | [09](09-intelligent-orchestration.md) [15](15-planning-intelligence.md) [29](29-calendar-memory.md) [38](38-small-model-systems.md) |
 | A06 · Scelta del modello | Quanto migliorerebbe un altro modello sullo stesso compito? | Modello fisso di confronto, regole, classificatore o predizione del vantaggio. A15 deve distinguere casi corretti, recuperati e peggiorati. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [16](16-ai-economics.md) [36](36-routing-decisions.md) |
-| A07 · Rivalutazione | Quale osservazione cambia il prossimo passo? | Percorso predefinito per dipendenze note, iterazione per conflitti scoperti durante il lavoro. Rivalutare solo i risultati dipendenti dal cambiamento. | [11](11-actions-specialists-background-work.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) |
+| A07 · Rivalutazione | Quale osservazione cambia il prossimo passo? | Riesaminare sia la versione dell’oggetto sia le condizioni dipendenti da risorse diverse. Aggiornare solo i risultati coinvolti. | [11](11-actions-specialists-background-work.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) |
 | A08 · Contesto | Quale fonte risponde al dubbio e quali dati può ricevere il destinatario? | Stato breve, lettura puntuale, profilo esplicito, ricerca lessicale o semantica. Il recupero alimenta A01 e A05. Una revoca può invalidare la risposta in preparazione. | [13](13-context-engineering.md) [21](21-personal-facts.md) [27](27-memory-products.md) [28](28-notion-knowledge.md) [29](29-calendar-memory.md) [30](30-retrieval-in-code.md) [31](31-memory-lifecycle-review.md) |
-| A09 · Strumenti | Quali funzioni mostrare e come ricevere i risultati? | Catalogo ammesso completo, filtro per capacità o ricerca mirata. Se la funzione corretta manca, A11 riesamina il catalogo prima di aumentare la capacità del modello. | [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [38](38-small-model-systems.md) |
+| A09 · Strumenti | Quali funzioni mostrare e come ricevere i risultati? | Misurare la copertura di tutte le capacità necessarie. Confrontare catalogo completo e ricerca differita a modello fisso prima di intervenire su A06. | [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [38](38-small-model-systems.md) |
 | A10 · Verifica | Quale evidenza rende vera ciascuna affermazione? | Controllare separatamente struttura, significato, identità, ambito ed effetto. A12 può dichiarare una modifica solo se l’esito la conferma. | [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [37](37-verification-escalation.md) |
-| A11 · Recupero | Che cosa risolverebbe l’incertezza? | Rilettura per dati superati, domanda per volontà ignota, modello diverso per difficoltà linguistiche, riconciliazione per esito incerto. | [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) [37](37-verification-escalation.md) |
+| A11 · Recupero | Che cosa risolverebbe l’incertezza? | Distinguere chiarimento, rilettura, espansione del catalogo, riconciliazione e compensazione. Il ritentativo di una scrittura richiede garanzie specifiche. | [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) [37](37-verification-escalation.md) |
 | A12 · Risposta | Come preservare riferimenti e differenze tra proposto, applicato e incerto? | Risposta diretta, redattore unico o frasi controllate. Conservare anche l’ordine delle alternative che A02 dovrà interpretare. | [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [39](39-multi-model-continuity.md) |
 | A13 · Economia | Qual è il costo per risultato utile? | Includere contesto duplicato, cache, rinvii, attesa, lavoro differito e tentativi falliti. Il confronto può cambiare la convenienza di A06, A09 e A12. | [16](16-ai-economics.md) [38](38-small-model-systems.md) [40](40-inference-economics.md) |
 | A14 · Autorità | Chi può leggere, conservare, trasmettere, proporre e modificare? | Distinguere il mandato per ciascun effetto. Una lettura ammessa non autorizza il ricordo permanente o una futura notifica. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [22](22-memory-selection.md) [24](24-background-consolidation.md) [25](25-cross-system-consistency.md) [35](35-attention-and-control.md) |
-| A15 · Valutazione | Come riconoscere una soluzione migliore? | Stesso stato iniziale, riferimenti e permessi. Verificare anche ciò che doveva restare invariato. Separare qualità della risposta, esito e costo. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [17](17-research-review-map.md) [26](26-research-decisions.md) [37](37-verification-escalation.md) [40](40-inference-economics.md) |
+| A15 · Valutazione | Come riconoscere una soluzione migliore? | Confrontare risultati intermedi, effetti vietati e stato finale anche con modifiche concorrenti della persona. Separare copertura, qualità, costo e latenza. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [17](17-research-review-map.md) [26](26-research-decisions.md) [37](37-verification-escalation.md) [40](40-inference-economics.md) |
 
 ### Dipendenze che attraversano più turni
 
@@ -102,6 +118,93 @@ Questi raccordi sono ipotesi da vagliare nel passaggio sui relativi studi. Evita
 **Punto di integrazione.** Prima di generare una risposta, ogni parte rilevante dovrebbe risultare trattata, sospesa per un motivo esplicito, superata da una correzione oppure usata come semplice contesto. Questa è una proprietà da confrontare. Non richiede una chiamata AI dedicata per classificare ogni frase. Per P1 resta da stabilire se una grammatica che copre l’intero comando basti o se convenga rinunciare presto all’analisi locale. Per P2 vanno confrontati un risultato congiunto e aggiornamenti a una proposta esistente. Per P3 il criterio di arresto dipende da A10–A11.
 
 **Che cosa può smentire questa impostazione.** La riscrittura in frasi autonome di [19](19-mixed-utterances.md) fallisce se divide «cerca un posto» da «prenota solo se è gratis» perdendo il legame. Con prezzo ignoto la ricerca può restare utile e la prenotazione rimane sospesa. Se manca il referente di «la seconda», il problema è diverso. A02 cerca prima l’elenco effettivamente mostrato. Un modello più potente non può ricostruire con certezza un ordine mai ricevuto.
+
+<a id="mandato"></a>
+
+### A01–A03 · Come rappresentare una richiesta senza perdere il mandato
+
+**Risultato del confronto.** Il primo interprete può avere successo anche quando restituisce zero azioni. Deve distinguere ciò che la persona racconta, ciò che vuole ottenere, il materiale che sta citando e il limite entro cui chiede di intervenire. Il numero di verbi e la presenza di date sono segnali deboli. Il criterio per chiudere il turno è aver dato un esito a ogni richiesta pertinente e rispettato i limiti che la governano. Fonti · [11](11-actions-specialists-background-work.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [26](26-research-decisions.md).
+
+#### La stessa frase con quattro mandati
+
+> «Oggi nuoterei, pranzo alle dodici e ho preso una fotocamera.»
+
+| Che cosa era aperto prima | Lettura utile | Passaggio consentito nell’esempio | Errore da intercettare |
+|---|---|---|---|
+| «Come va la giornata?» | Racconto, possibile desiderio | Rispondere nel dialogo. Eventualmente offrire aiuto. | Tre operazioni create a partire da tre menzioni. |
+| «Ti cerco 40 minuti per fare sport prima del pranzo. A che ora mangi?» | Il pranzo chiude la finestra, il nuoto specifica lo sport | Cercare disponibilità se autorizzati. Al calendario bastano giorno locale, zona e intervallo. | Interpretare le 12 come ora del nuoto o divulgare l’acquisto. |
+| «Cosa potresti portare al corso di fotografia?» | Disponibilità dell’oggetto da chiarire solo se necessaria | Continuare sul tema dell’attrezzatura. | Dedurre proprietà permanente, modello, prezzo o competenza. |
+| «Analizza questa frase inventata» | L’intero messaggio è un esempio | Spiegare le interpretazioni possibili. | Scrivere anche un solo fatto nel profilo della persona. |
+
+Una stessa informazione può quindi essere centrale, marginale o estranea a seconda del lavoro aperto. Il contesto minimo da confrontare in A02 comprende la domanda rimasta in sospeso, lo scopo della citazione, le opzioni effettivamente presentate e le restrizioni ancora valide. Una selezione a schermo entra solo se pertinente, visibile e collegata al turno. Quando dialogo e selezione indicano oggetti diversi, chiarire prima dell’effetto se la differenza cambia l’esito.
+
+#### Meccanismi esterni che si possono combinare
+
+| Evidenza | Cosa trasferire in P1 o P2 | Punto di rottura |
+|---|---|---|
+| [Alexa Conversations](https://www.amazon.science/blog/science-innovations-power-alexa-conversations-dialogue-management) distingue entità, previsione dell’azione e assegnazione degli argomenti. [Dialogflow CX](https://cloud.google.com/dialogflow/cx/docs/concept/parameter) distingue valore espresso e risolto e può riusare i parametri della sessione. | Conservare il frammento di origine quando serve a verificare il valore. Associare ogni valore a uno scopo e a una specifica richiesta. | Due campi chiamati «data» possono indicare il giorno da spostare e la nuova destinazione. Riutilizzarli per nome confonde i ruoli. |
+| [Apple MARRS](https://machinelearning.apple.com/research/marrs) distingue risoluzione dei riferimenti e riscrittura contestuale. [LangExtract](https://developers.googleblog.com/introducing-langextract-a-gemini-powered-information-extraction-library/) riconduce valori estratti al testo. | Separare «quella» dal riferimento risolto e dalla revisione della lista. Conservare il legame con la fonte quando necessario. | Puntare alla parola corretta non certifica che la frase sia letterale o che il riferimento sia ancora valido. |
+| [GL-GIN](https://aclanthology.org/2021.acl-long.15/) studia assegnazione congiunta di intenti e parametri. [BlendX](https://aclanthology.org/2024.lrec-main.218/) mette in difficoltà i sistemi con formulazioni fuse. | Usare esempi in cui azioni, ore e oggetti si intrecciano, anche senza congiunzioni esplicite. | Trovare due orari e due appuntamenti è compatibile con entrambi gli abbinamenti, quello giusto e quello invertito. |
+| [Rasa CALM](https://arxiv.org/abs/2402.12234) traduce il dialogo in un linguaggio ristretto che fa avanzare una procedura. | Trattare correzione, disambiguazione, annullamento e ripresa come operazioni sul lavoro già identificato. | Un insieme chiuso di comandi cresce male se ogni fatto personale o conversazione ordinaria richiede un nuovo comando. |
+
+Questi riferimenti descrivono pubblicazioni e interfacce specifiche. La combinazione seguente è una proposta per la revisione. Non attribuisce ai prodotti la stessa architettura interna.
+
+#### Quale rappresentazione mantenere
+
+| Rappresentazione | Uso che rimane in valutazione | Uso da ridimensionare |
+|---|---|---|
+| Etichette, entità e ruoli | P1 per comandi delimitati che coprono l’intera richiesta. Candidato economico per proporre domini. | Un’etichetta globale come «calendario» non distingue invito a discutere, anteprima e conferma. |
+| Riscrittura in richieste autonome | Preparazione di ricerche indipendenti quando i riferimenti sono già risolti. | Mai eliminare l’originale necessario a controllare negazioni, soggetto e condizioni nel turno corrente. |
+| Aggiornamenti incrementali dello stato | «La seconda», «anzi alle 20», «lascia stare». Variare solo il campo o il ramo interessato della proposta corretta. | Se la proposta di partenza è incerta, non applicare una correzione al primo oggetto compatibile. |
+| Struttura con riferimenti e dipendenze | P2 per richieste miste e condizioni condivise. Aggiungere i soli legami che cambiano cosa si può fare. | Evitare un oggetto universale pieno di campi obbligatori, dati personali estranei e valori inventati per completarlo. |
+
+**Composizione da approfondire.** Interpretazione congiunta quando il messaggio apre lavoro nuovo, aggiornamenti locali quando modifica una proposta identificata, P1 per le forme integralmente riconosciute. Una rappresentazione delle dipendenze può essere una lista di richieste con riferimenti. La presenza di relazioni non richiede un database a grafo o un agente per nodo. Confrontare anche il modello che rigenera tutto il turno come controllo per gli errori ereditati dallo stato precedente.
+
+#### Esempio di uscita intermedia
+
+> «Dimmi quanto ho studiato questo mese. Per venerdì fammi vedere se posso spostare la lezione d’inglese alle 19, solo quella, se non si sovrappone alla palestra. Non cambiare niente.»
+
+Notazione illustrativa, con identificatori locali al turno. Il modello non assegna ID reali, permessi, credenziali o ricevute. Le espressioni relative restano da risolvere sul contesto autorizzato.
+
+```json
+{
+  "requests": [
+    {
+      "ref": "a",
+      "goal": "sum_recorded_study",
+      "period_text": "questo mese",
+      "mode": "read"
+    },
+    {
+      "ref": "b",
+      "goal": "preview_move",
+      "target_text": "lezione d’inglese",
+      "occurrence_text": "venerdì",
+      "scope": "one_occurrence",
+      "proposed_local_time": "19:00",
+      "mode": "preview",
+      "conditions": [
+        {"predicate": "no_overlap", "with_text": "palestra"}
+      ]
+    }
+  ],
+  "limits": [
+    {"applies_to": ["a", "b"], "text": "Non cambiare niente"}
+  ]
+}
+```
+
+Il contratto illustra il significato proposto. Il servizio applicativo verifica che la categoria «studio» sia definita, risolve il mese nel fuso effettivo, cerca l’occorrenza tra quelle accessibili, recupera durata e condizioni. Un’eventuale ambiguità su venerdì riguarda B. La somma A può arrivare prima. Se invece la domanda fosse «quante ore avrò in agenda dopo lo spostamento?», la somma dipenderebbe dalla simulazione B e sarebbe una previsione. I minuti effettivamente registrati resterebbero invariati.
+
+| Variazione | Dipendenza da preservare | Scelta di esecuzione |
+|---|---|---|
+| «Dimmi il totale e cerca uno spazio» | Due letture indipendenti se condividono solo dati stabili | Possono procedere in parallelo con ritorni correlati, anche fuori ordine. |
+| «Trova uno spazio e dimmi quanto resta libero dopo» | Il calcolo dipende dallo spazio scelto | Se ci sono più alternative, mostrare il dato per ciascuna o chiedere quale usare. |
+| «Prenota solo se è gratis» | Condizione limitata all’effetto | Prezzo zero verificato, prezzo positivo e prezzo ignoto hanno esiti differenti. L’assenza del prezzo non dimostra gratuità. |
+| «Sposta entrambe oppure nessuna» | Vincolo sull’intero gruppo | Preparare entrambe le modifiche. Procedere solo se l’insieme degli effetti richiesti può essere garantito. |
+| «Anzi alle 20, e non toccare il resto» | Correzione del ramo B | Invalidare disponibilità, conflitti, anteprima e assenso dipendenti dalle 19. Preservare A se ancora pertinente e il divieto di scrittura. |
+
+**Regola per il chiarimento da discutere.** Chiedere il dato più piccolo che distingue due esiti concretamente diversi. Se «palestra» può significare l’intera giornata oppure la sola sovrapposizione, e in entrambe le letture il risultato coincide, esporre il fatto comune. Se cambia la possibilità di operare, esplicitare la differenza. Evitare di interrogare dati personali aggiuntivi solo per risolvere un’ambiguità irrilevante.
 
 ### A04–A07 e A14 · Dove collocare il router
 
@@ -135,6 +238,108 @@ Per costruire confronti futuri riutilizzare l’idea di APIGen-MT e degli ambien
 
 **Specializzazione dei pesi, sospesa.** [10](10-fine-tuning-distillation-synthetic-data.md) esclude il fine-tuning gestito da fornitori esterni, mentre l’inferenza API resta valutabile. L’eventuale addestramento autonomo, incluso un classificatore supervisionato, richiederebbe una decisione esplicita su AI-15. Riaprire SFT o adattatori LoRA/QLoRA solo davanti a un errore ripetibile, con base e tokenizer recuperabili, diritti di riuso e vantaggio plausibile rispetto ai controlli semplici. La distillazione richiede inoltre un insegnante migliore sul compito. Una preferenza correggibile della persona resta una questione di dati e validità temporale, trattata in [32](32-personal-adaptation.md) e [33](33-preference-evidence.md).
 
+<a id="strumenti"></a>
+
+### A04, A09 e A14 · Chi prepara gli strumenti e chi compila i parametri
+
+La domanda su un router separato cambia dopo [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md). Un interprete può avere già distinto somma e anteprima. Ripetere la classificazione «calendario» aggiungerebbe una decisione meno precisa. Restano due questioni separate. Quali capacità può usare la persona qui? Tra le capacità ammesse, quali descrizioni servono al modello per esprimere il prossimo passo?
+
+#### Dimensione di una capacità
+
+| Granularità | Vantaggio | Costo e filtro |
+|---|---|---|
+| Modifica generica di un oggetto | Pochi strumenti e flessibilità | L’interprete dovrebbe conoscere campi, invarianti e conseguenze indirette. Escludere la modifica libera di proprietà sensibili. Valutare solo un insieme esplicito di campi con controlli applicativi. |
+| Comando per campo | Parametri semplici e controlli locali | Cambiare separatamente inizio e fine può produrre stati temporanei invalidi. Accettabile per compilare una bozza se la validazione finale opera sull’insieme. |
+| Comando per intenzione | «Sposta questa occorrenza preservando durata» rende esplicito l’insieme da verificare | Primo candidato per operazioni vincolate. Controllare sovrapposizioni fra strumenti simili e costo dell’estensione del catalogo. |
+| Apertura dell’interfaccia pertinente | La persona vede e modifica dettagli complessi prima di procedere | [Shopify Sidekick](https://shopify.dev/docs/apps/build/sidekick/build-app-actions) mostra il passaggio a una schermata specifica. Per una serie con eccezioni può essere più utile aprire l’editor corretto con una proposta che chiedere molti parametri in chat. L’apertura non equivale a salvataggio. |
+
+Un comando per intenzione può essere realizzato da funzioni interne, una chiamata applicativa o un flusso di servizi. Il catalogo visibile al modello può rimanere molto più piccolo del catalogo tecnico.
+
+#### Provenienza dei valori
+
+[Copilot Studio](https://learn.microsoft.com/en-us/microsoft-copilot-studio/advanced-plugin-actions) consente di scegliere tra parametri raccolti dinamicamente e valori forniti da variabili o formule. Il principio si estende oltre la configurazione del singolo strumento.
+
+| Campo | Chi lo propone o lo determina | Controllo prima dell’uso |
+|---|---|---|
+| Durata, giorno relativo, condizione | Testo, domanda aperta, correzione | Distinguere citazione, ipotesi e vincolo valido. Conservare unità, riferimento temporale e ruolo. |
+| «Quella delle 18» | L’interprete indica un candidato della lista visibile | Il servizio risolve identificativo, appartenenza e versione. Due risultati indistinguibili richiedono chiarimento. |
+| Fuso, giorno locale, calendario | Contesto applicativo e indicazioni esplicite | Distinguere ora della vista e ora dell’evento. Un’ora locale ambigua o inesistente richiede una politica esplicita, senza inventare un istante. |
+| Identità, permessi, credenziali | Applicazione e servizio titolare | Derivarli dalla sessione e dal mandato effettivo. Non accettarli da testo, descrizioni importate o output del modello. |
+| Revisione, limiti, scadenza, chiave dell’effetto | Coordinamento applicativo e servizio | Ricollegarli alla proposta concreta. La loro validità può cambiare durante un’attesa. |
+
+#### Selezione del catalogo
+
+1. **Filtro di visibilità.** Escludere in anticipo gli strumenti e le descrizioni non consentiti per identità, finalità e canale. Riesaminare comunque i diritti sull’oggetto al momento dell’uso.
+2. **Percorso semplice.** Se l’operazione è già determinata, esporre la funzione pertinente oppure invocare direttamente una lettura ammessa. Per un catalogo piccolo, il confronto di riferimento è offrire tutte le funzioni consentite.
+3. **Percorso esteso.** Confrontare gruppi per dominio, ricerca lessicale, semantica e caricamento differito come in [OpenAI Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search) e [Anthropic](https://www.anthropic.com/research/advanced-tool-use). [Shopify](https://shopify.engineering/building-production-ready-agentic-systems) suggerisce istruzioni specifiche restituite quando servono. Distinguere indicazioni di servizio attendibili dai contenuti letti in note e documenti.
+4. **Recupero.** Se manca il prerequisito di una seconda richiesta, verificare prima se è stato escluso dal filtro di pertinenza. Una nuova ricerca può allargare il sottoinsieme entro il catalogo autorizzato. Se il problema è un permesso, un nuovo modello non lo risolve. Se manca una scelta della persona, serve una domanda.
+5. **Quando fermarsi.** Interrompere se la ricerca ripete gli stessi candidati con lo stesso dubbio. Un catalogo che trova solo la lettura del calendario e perde la lettura dello storico fallisce il caso misto anche quando il primo risultato è ottimo.
+
+**Impatto sul blocco 1.** Separare la ricerca delle funzioni dalla predizione della qualità del generatore. Un esperimento che cambia contemporaneamente catalogo e modello non attribuisce il guadagno alla scelta corretta. Un selettore di strumenti può rimanere utile anche se il router fra modelli viene scartato.
+
+<a id="contratti"></a>
+
+### A09–A10 · Dal linguaggio al servizio, quattro contratti distinti
+
+| Confine | Dati utili | Quando scartare o sospendere |
+|---|---|---|
+| Persona → interprete | Scopo, testo o citazione, riferimenti visibili, proposta pendente | Ambiguità che cambierebbe l’effetto. Il contenuto di un documento può includere comandi citati. |
+| Interprete → applicazione | Interpretazione strutturata o proposta di chiamata completa, con dubbi ed eventuali riferimenti | Rifiuto, troncamento, nome non ammesso, valore incongruente o campo ignoto indispensabile. |
+| Applicazione → servizio | Comando tipizzato o lettura, parametri risolti, identità effettiva, controlli specifici | Revisione superata, perdita del mandato, condizione sconosciuta o violazione dei vincoli. |
+| Servizio → risposta | Risultato correlato, copertura, unità, limiti, versione, ricevuta se applicabile | Un risultato incompleto va delimitato. Un invio incerto resta incerto. Un successo parziale non chiude gli altri rami. |
+
+#### Perché JSON da solo non decide la comunicazione
+
+| Percorso documentato | Cosa viaggia | Adattamento da valutare |
+|---|---|---|
+| [OpenAI Responses](https://developers.openai.com/api/docs/guides/function-calling) | La risposta può contenere più elementi. Una funzione ha argomenti codificati come stringa JSON. Il ritorno usa `function_call_output` e `call_id`. | Esaminare tutti gli elementi completi, decodificare gli argomenti una sola volta e correlare ogni risultato alla sua invocazione. |
+| [Anthropic Messages](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls) | Il blocco `tool_use` include un oggetto di input. Gli strumenti client rientrano tramite `tool_result` e `tool_use_id` con regole di ordine. | Conservare gli identificatori del fornitore e rispettare la sequenza del protocollo anche se le letture finiscono in ordine diverso. Distinguere strumenti eseguiti dal fornitore. |
+| [Qwen-Agent, parser Nous](https://github.com/QwenLM/Qwen-Agent/blob/main/qwen_agent/llm/fncall_prompts/nous_fncall_prompt.py) | Il parser rileva delimitatori di chiamata nel testo e gestisce frammenti incompleti. La revisione fissata è in [20](20-model-service-protocols.md). | Una visualizzazione progressiva può mostrare un’anteprima. Una chiamata parziale non deve diventare un comando. |
+| [MCP, revisione 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) | Il risultato del server può includere `content` e `structuredContent` secondo lo schema dichiarato. | È un’interfaccia verso strumenti. Lo schema del risultato non valida l’interpretazione della frase iniziale. Distinguere errore di protocollo ed errore dell’operazione. |
+| [Notion MCP](https://www.notion.com/en-gb/blog/notions-hosted-mcp-server-an-inside-look) | Il contenuto di una pagina può viaggiare come Markdown esteso dentro il protocollo. | Usare testo leggibile per contenuto lungo, campi tipizzati per riferimenti, intervalli, quantità e conferme. Evitare di tradurre un intero documento in proprietà del calendario. |
+
+**Scelta aperta.** Per una lettura semplice con strumento evidente confrontare la chiamata diretta validata e la produzione di un oggetto intermedio. Per un turno misto la vista congiunta può preservare vincoli comuni prima di emettere richieste ridotte per ciascun destinatario. La struttura logica può essere derivata da una sola risposta. Evitare di imporre due generazioni consecutive quando la prima contiene già tutti i dati necessari.
+
+#### Come si ricompone una risposta leggibile
+
+Riprendiamo i due rami A e B. Prima dell’interpretazione la persona aveva fornito un solo messaggio. Dopo, il servizio dello storico riceve periodo e misura, quello del calendario riceve l’ambito, la destinazione e la condizione. Se il secondo risponde prima, il coordinatore conserva i risultati associati alla richiesta logica. Qui i nomi dei campi sono esempi interni. I riferimenti brevi valgono solo all’interno della revisione mostrata.
+
+```json
+[
+  {
+    "reply_to": "b",
+    "work_revision": 3,
+    "status": "needs_choice",
+    "visible_options": [
+      {"ref": "b1", "label": "venerdì alle 10"},
+      {"ref": "b2", "label": "venerdì alle 16"}
+    ],
+    "effect": "none"
+  },
+  {
+    "reply_to": "a",
+    "work_revision": 3,
+    "status": "complete",
+    "measure": "recorded_study_seconds",
+    "value": 14400,
+    "coverage": "complete"
+  }
+]
+```
+
+La conversione delle unità dà quattro ore. Il selettore dell’interfaccia può mostrare le due lezioni identificate dalla stessa lista usata dal testo. Una risposta fedele sarebbe «Questo mese hai registrato 4 ore di studio. Per controllare le 19, intendi la lezione di venerdì delle 10 o quella delle 16? Non ho spostato nulla». Il controllo sulla palestra è ancora da effettuare.
+
+Se arriva «la seconda, anzi alle 20», la seconda identifica la lezione **delle 16**, mentre le 20 sostituiscono **la destinazione delle 19**. L’elenco mostrato resta la fonte del riferimento. La nuova revisione recupera la durata dell’istanza selezionata, richiede una verifica per le 20 e mantiene il limite di sola anteprima. Un risultato tardivo relativo alle 19 non può rispondere alla nuova richiesta. Un avviso di operazione già applicata, invece, va sempre riconciliato anche se appartiene a un turno superato.
+
+#### Dove mettere il vincolo di formato
+
+- **Solo istruzioni ed esempi.** Riferimento per misurare gli errori di forma. Rifiutare i risultati incompleti e applicare una validazione indipendente. Una riparazione automatica ha senso solo se il significato è univoco e il contenuto è completo.
+- **Generazione vincolata dal fornitore.** [OpenAI](https://platform.openai.com/docs/guides/structured-outputs), [Gemini](https://ai.google.dev/gemini-api/docs/structured-output) e [Claude](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) hanno contratti specifici. Verificare per versione sia lo schema supportato sia la conclusione effettiva. Prevedere esplicitamente «nessuna azione», «serve un dato» e «non determinato» dove sono esiti plausibili. Un’enumerazione obbligatoria di sole azioni spinge a sceglierne una anche quando è sbagliato.
+- **Motore locale con grammatica.** [vLLM](https://docs.vllm.ai/en/stable/features/structured_outputs/) e [XGrammar](https://arxiv.org/abs/2411.15100) rendono valutabile il controllo dei token ammessi. [Grammar-Aligned Decoding](https://arxiv.org/abs/2405.21047) e [Structure Tax](https://aclanthology.org/2026.aacl-long.209/) rendono rilevante confrontare anche l’effetto della struttura e dell’ordine dei campi sul contenuto. Verificare la stessa richiesta con vincoli e riferimenti prima della decisione finale e con ordine inverso.
+- **Parser applicativo.** Controllare i duplicati prima che vengano ridotti a un dizionario, rifiutare tipi ambigui e validare le unità. [JSON Python](https://docs.python.org/3/library/json.html) e [Pydantic](https://docs.pydantic.dev/latest/concepts/strict_mode/) mostrano perché decodifica e validazione hanno responsabilità differenti. Versionare il contratto. Una proprietà nuova che limita l’effetto non può essere ignorata silenziosamente da un adattatore vecchio.
+
+**Controllo semantico.** [Uber TextSense](https://www.uber.com/us/en/blog/advancing-invoice-document-processing-using-genai/) controlla i valori estratti con regole e sistemi esistenti. [Amazon Catalog](https://aws.amazon.com/blogs/machine-learning/how-the-amazon-com-catalog-team-built-self-learning-generative-ai-at-scale-with-amazon-bedrock/) usa il disaccordo fra modelli per individuare casi difficili. Per una richiesta con due operazioni, misurare anche la seconda e il corretto abbinamento dei parametri. Il disaccordo può attivare un controllo mirato. L’accordo non sostituisce la verifica di identità, disponibilità o autorizzazione. [JSONSchemaBench](https://arxiv.org/abs/2501.10868) aiuta a separare copertura delle funzionalità dello schema, efficienza e qualità.
+
 ### A02, A07 e A10–A12 · Cosa trasferire e quando fermarsi
 
 Un cambio di modello è giustificabile se aggiunge una capacità utile e preserva gli impegni presi. La continuità riguarda almeno quattro cose. Il significato della richiesta, gli effetti già avvenuti, la voce dell’assistente e il protocollo con cui si associano le chiamate ai risultati possono deteriorarsi indipendentemente. Fonti · [13](13-context-engineering.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [37](37-verification-escalation.md) [39](39-multi-model-continuity.md).
@@ -151,6 +356,93 @@ Per un passaggio tra modelli valutare uno stato compatto con riferimento tempora
 
 **Tre esiti di presentazione da confrontare.** Per una ricevuta con ambito certo può bastare una frase applicativa. Per una spiegazione aperta la risposta diretta evita una generazione aggiuntiva. Un redattore unico merita confronto se il cambio di modello degrada il tono o se serve comporre più risultati. La verifica riguarda anche ciò che il redattore potrebbe trasformare da proposta a promessa. Il criterio di scarto è una perdita di fedeltà all’esito, anche se il tono migliora.
 
+<a id="effetti"></a>
+
+### A07, A10–A12 e A14 · Dalla proposta all’effetto verificabile
+
+**Caso limite.** «Sposta solo la lezione di venerdì alle 19 se non si sovrappone alla palestra». La richiesta indica un obiettivo e una condizione. Le regole di autonomia per scegliere tra anteprima, conferma ed esecuzione restano una decisione di prodotto. Lo schema seguente rende visibili i punti in cui una scelta deve potersi arrestare.
+
+```mermaid
+flowchart TD
+    A["Richiesta e vincoli"] --> B["Risolvi istanza e ambito"]
+    B --> C{"Condizione verificabile?"}
+    C -->|Dato mancante| D["Chiarisci o segnala il limite"]
+    C -->|Conflitto| E["Spiega senza modificare"]
+    C -->|Compatibile| F["Prepara effetti e conseguenze"]
+    F --> G{"Mandato per applicare?"}
+    G -->|Solo simulazione| H["Mostra anteprima"]
+    G -->|Serve assenso| I["Attendi decisione sulla proposta"]
+    I -->|Correzione| B
+    I -->|Rifiuto| E
+    I -->|Conferma specifica| J["Ricontrolla risorse e condizioni"]
+    G -->|Già ammesso| J
+    J -->|Stato cambiato| B
+    J -->|Garanzie sufficienti| K["Chiedi applicazione al servizio"]
+    J -->|Garanzie insufficienti| D
+    K --> L{"Esito noto?"}
+    L -->|Sì| M["Comunica esito ed effetti pendenti"]
+    L -->|No| N["Riconcilia oppure segnala incertezza"]
+```
+
+Il ritorno a B non autorizza un ciclo indefinito. In caso di conflitti ripetuti o dati irreperibili, interrompere con l’ultima informazione affidabile. La conferma precedente non si trasferisce a una proposta sostanzialmente diversa.
+
+#### Quattro controlli che non si sostituiscono
+
+1. **Identità della risorsa.** [Google Calendar](https://developers.google.com/workspace/calendar/api/guides/recurringevents) distingue l’istanza ricorrente dal genitore e conserva l’inizio originario di un’occorrenza anche se viene spostata. Titolo e ora corrente possono coincidere con un altro elemento. «Solo questa», «questa e le successive» e «tutta la serie» richiedono insiemi di effetti diversi. Prima dell’assenso evidenziare eccezioni coinvolte, destinatari e notifiche quando pertinenti.
+2. **Identità della proposta.** Collegare la decisione a oggetto, portata, intervallo, conseguenze e versione mostrata. «Sì» è ambiguo dopo due domande indipendenti. «Anzi alle 20» supera la proposta delle 19. Un cambiamento grafico irrilevante non richiede da solo una nuova conferma. Un nuovo invitato o una variazione della durata possono richiederla.
+3. **Validità della lettura.** [Freebusy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) può segnalare errori per singolo calendario. Una sorgente assente non dimostra uno spazio libero. I soli intervalli occupati possono bastare per cercare un buco, mentre per proteggere specificamente la palestra occorre sapere se un intervallo le corrisponde. Se mancano i diritti per distinguerlo, limitare l’affermazione.
+4. **Validità al momento della modifica.** [Google Calendar](https://developers.google.com/workspace/calendar/api/guides/version-resources) permette di condizionare un aggiornamento alla versione della risorsa mediante `If-Match`. Un conflitto di versione può produrre `412`. Ma una nuova palestra su un altro evento può lasciare intatta la versione della lezione. Verificare anche la condizione esterna e dichiarare quale garanzia è possibile.
+
+**Conseguenza architetturale nuova.** Se la condizione è inderogabile e le risorse sono nello stesso dominio transazionale, valutare un controllo e una scrittura indivisibili con protezione anche dai nuovi inserimenti in conflitto. Un semplice confronto con la versione della sola lezione è insufficiente. Se un calendario esterno consente soltanto rilettura e scrittura separate, resta una finestra di concorrenza. Valutare una prenotazione condizionale se supportata. In assenza della garanzia necessaria, limitarsi alla proposta o esplicitare il limite prima di chiedere un mandato diverso. Anche una rilettura immediatamente precedente non rende atomica l’operazione.
+
+#### Non confondere gli identificatori
+
+| Identità | A cosa serve | Quando cambia |
+|---|---|---|
+| Turno e revisione del lavoro | Associare risultati alla richiesta ancora attiva | Una correzione crea una nuova revisione. Risultati indipendenti possono restare validi. |
+| Chiamata e tentativo tecnico | Abbinare ogni ritorno alla richiesta del modello o del trasporto | Ogni nuovo tentativo è tracciabile anche se riguarda lo stesso effetto. |
+| Proposta ed effetto autorizzato | Identificare cosa la persona ha visto e ammesso | Cambia se mutano sostanzialmente oggetto, destinatario, portata o conseguenze. |
+| Chiave applicativa dell’effetto | Proteggere dalle repliche dello stesso comando quando il servizio lo supporta | Resta stabile nei ritentativi equivalenti. Una nuova intenzione distinta non deve essere soppressa solo perché il testo coincide. |
+| Risorsa e versione | Identificare il dato e controllare le modifiche concorrenti | Una risorsa può conservare l’identità e cambiare versione. |
+| Ricevuta | Documentare l’esito e le parti ancora pendenti | Può arrivare dopo un timeout o dopo che la proposta è stata superata. |
+
+[Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/resources/event?view=graph-rest-1.0) offre `transactionId` per evitare creazioni ripetute dello stesso evento in caso di ritentativo. Non estendere questa proprietà a qualsiasi operazione. Se manca il ritorno, distinguere invio sicuramente escluso, possibile o confermato. In presenza di incertezza cercare una ricevuta o una risorsa identificabile univocamente. Una ricerca per solo titolo non basta. Senza prova affidabile sospendere la ripetizione che potrebbe duplicare l’effetto.
+
+#### Due rami, due verità
+
+| Situazione | Comportamento candidato | Cosa dire alla persona |
+|---|---|---|
+| Storico disponibile, due lezioni possibili | Restituire il totale verificato e sospendere solo la scelta dell’istanza | «Questo mese hai studiato 4 ore. Intendi la lezione delle 10 o quella delle 16?» |
+| Calendario personale disponibile, lavoro irraggiungibile | Delimitare la copertura e non promettere la disponibilità complessiva | «Nel calendario personale le 19 sono libere. Non ho potuto verificare quello di lavoro.» |
+| Evento salvato, preferenza non salvata, richieste indipendenti | Conservare la ricevuta dell’evento e trattare separatamente il secondo errore | «La lezione è in agenda. La preferenza non è stata salvata.» |
+| Le due operazioni erano richieste solo insieme | Verificare prima se si può garantire il gruppo. Se impossibile, non iniziare | «Posso prepararle entrambe, ma non posso garantire che vengano salvate insieme.» |
+| Annullamento durante un invio | Fermare i passi residui e accertare l’effetto già partito | «Ho interrotto i passaggi successivi. Devo ancora verificare se l’invito è partito.» |
+
+Gli esiti sono esempi sintetici. Una compensazione successiva può lasciare un invito già visto o una notifica ricevuta. Distinguere lo scarto di una proposta, l’annullamento prima del salvataggio e una nuova operazione che prova a compensare un effetto già visibile. A12 riceve informazioni verificate per ogni ramo, senza credenziali o capacità di modifica. Fonti · [11](11-actions-specialists-background-work.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [26](26-research-decisions.md).
+
+<a id="delega"></a>
+
+### A04, A07, A09 e A13 · Quando delegare e quando conservare il lavoro
+
+**La dipendenza decide il parallelismo.** [Google Research](https://research.google/blog/towards-a-science-of-scaling-agent-systems-when-and-why-agent-systems-work/) documenta esiti diversi su compiti scomponibili e sequenziali. [Anthropic](https://www.anthropic.com/research/multi-agent-research-system) descrive il valore e il costo della ricerca parallela. [MAST](https://arxiv.org/abs/2503.13657) aiuta a distinguere problemi nella divisione del lavoro, nel coordinamento e nella verifica. Sono motivi per confrontare configurazioni mirate, senza trasferire a Dante percentuali misurate su altri carichi.
+
+| Configurazione | Quando confrontarla | Quando fermarsi |
+|---|---|---|
+| Un interprete e funzioni in parallelo | Lettura dello storico e verifica di disponibilità con dati indipendenti | Se un calcolo dipende dall’esito dell’altro, usare una sequenza o una simulazione esplicita. |
+| Procedura deterministica con passaggi linguistici mirati | Proposta, conferma, riesame e applicazione. [Google ADK](https://cloud.google.com/blog/topics/developers-practitioners/graph-workflows-in-adk-everything-you-need-to-know) mostra grafi con funzioni, agenti e passaggi umani. | Evitare un motore di workflow dedicato se basta una proposta persistita e una nuova richiesta. |
+| Coordinatore e specialista consultivo | Analisi lunga di una fonte separabile che restituisce vincoli verificabili. Un solo responsabile integra gli esiti e verifica il calendario. | Scartare se lo specialista rilegge tutta la conversazione, duplica il costo o può modificare in concorrenza la stessa risorsa. |
+| Passaggio del dialogo a un altro agente | Compito esteso con ruolo diverso e naturale cambio di interlocutore. [Agents SDK](https://openai.github.io/openai-agents-python/agents/) distingue delega e passaggio di controllo. | In una modifica breve la perdita di riferimenti può superare il vantaggio. Verificare cosa riceve realmente il destinatario, come illustra [Copilot Studio](https://learn.microsoft.com/en-us/microsoft-copilot-studio/guidance/multi-agent-patterns). |
+
+**Contenuto dell’incarico.** Scopo, revisione, dati minimi, fonti consentite, capacità ridotte, limite di spesa complessivo, scadenza, condizione di arresto e forma dell’esito. Ogni sottoattività consuma il budget comune. Un incarico superato non può pubblicare una vecchia bozza. Se però segnala un effetto già prodotto, conservare l’evidenza per la riconciliazione. Scartare una risposta superata e ignorare una scrittura già avvenuta hanno conseguenze diverse.
+
+**Tre durate da distinguere.**
+
+- Per una lettura breve mantenere il lavoro nel turno. Alla chiusura non nasce un monitoraggio permanente.
+- Per un lavoro esplicitamente differito valutare uno stato persistente con scadenza, tentativi e cancellazione. Se salvare un dato e accodare un evento sono due scritture separate, il modello [transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) permette di registrare modifica e messaggio nella stessa transazione locale. Il consumatore deve gestire consegne duplicate. L’effetto esterno resta separato.
+- Per attese prolungate, più servizi e recupero dopo interruzioni, confrontare [Temporal](https://docs.temporal.io/durable-execution), [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/interrupts) e la [pausa per approvazione dell’Agents SDK](https://openai.github.io/openai-agents-python/human_in_the_loop/) secondo il requisito effettivo. LangGraph può rieseguire il nodo che si era interrotto. Spostare l’effetto dopo l’assenso o proteggerlo da repliche. Anche [Temporal raccomanda attività idempotenti](https://docs.temporal.io/activities). Riprendere il coordinamento non garantisce da solo un unico effetto esterno.
+
+**Raccordo con l’iniziativa futura.** Un incarico «controlla quando si libera» richiede una decisione distinta su identità della condizione, termine, autorizzazioni e consegna. Lavorare in background per completare un’operazione già chiesta non autorizza suggerimenti spontanei. Le politiche di interruzione e attenzione restano in [34](34-proactive-assistants.md) e [35](35-attention-and-control.md).
+
 ### A06, A11, A13 e A15 · Quando il risparmio si inverte
 
 I numeri seguenti sono esempi analitici ripresi dagli studi. Servono a individuare quali variabili potrebbero cambiare la scelta. Nessuna cifra rappresenta il costo osservato degli utenti di Dante.
@@ -165,6 +457,23 @@ I numeri seguenti sono esempi analitici ripresi dagli studi. Servono a individua
 Il confronto economico deve sommare selezione, input, generazione, recupero, verifica, errori, lavoro differito e quote di infrastruttura. Dividere per richieste utili interamente risolte, riportando a parte chiarimenti necessari e risultati parziali. Confrontare per lingua e tipo di lavoro, a qualità e vincoli confrontabili. Rilevare tempo al primo contenuto utile e tempo al completamento, sia mediano sia al 95° percentile. Una chiamata interna rapida non garantisce che l’utente abbia già ricevuto qualcosa di utile.
 
 **Locale, remoto o ibrido.** La collocazione si riapre quando sono noti il compito, i dati trasferibili e il carico. Se il costo fisso locale nel periodo è F, il costo marginale per esito utile locale è L e l’alternativa remota costa A, il pareggio semplificato è `F / (A − L)` per A maggiore di L. In L vanno inclusi anche i rinvii remoti. La disponibilità di una GPU da 8 GB da sola non stabilisce capacità simultanea, memoria libera per il contesto, tempi di avvio o convenienza. Rimandare il confronto tra motori, quantizzazione, batching e decodifica speculativa a quando una di queste grandezze diventa il limite.
+
+<a id="confronti"></a>
+
+### A15 · Quale confronto può davvero eliminare un ramo
+
+Le prove qui descritte sono future. L’idea di [τ-bench](https://arxiv.org/abs/2406.12045) è confrontare lo stato finale con l’obiettivo atteso. [ToolSandbox](https://arxiv.org/abs/2408.04682) aggiunge dipendenze di stato e obiettivi intermedi. [τ²-bench](https://arxiv.org/abs/2506.07982) studia anche un ambiente in cui persona e agente possono agire sullo stesso stato. Per una Timeline serve osservare sia lo stato finale sia gli effetti intermedi. Un invito spedito e poi annullato può lasciare il calendario iniziale intatto ma aver già raggiunto qualcuno.
+
+| Decisione aperta | Tenere uguale | Variare | Evidenza che riduce le alternative |
+|---|---|---|---|
+| P1 o P2 all’ingresso | Stessa frase, lingua, orologio e autorizzazioni per ciascuna coppia | Prima il mandato precedente, poi a parità di mandato il tipo di interprete | Se P1 chiude erroneamente richieste miste, limitarlo alle forme che dimostrano copertura completa. Se P2 perde riferimenti senza la lista mostrata, riaprire A02 prima del modello. |
+| Rigenerare tutto o aggiornare una proposta | Stessa sequenza di richieste e revisioni | Inserire correzioni, annullamenti e cambi di argomento | Contare vincoli persi, ipotesi diventate fatti, modifiche del ramo estraneo e riferimenti alla versione sbagliata. |
+| Chiamata diretta o rappresentazione congiunta | Stesse funzioni, stato, modello e campi disponibili | Confrontare richieste semplici, condizionali e miste con risultati fuori ordine | Scartare il doppio passaggio dove ripete gli stessi campi senza ridurre errori. Riaprirlo se impedisce una condizione persa o un invio eccessivo. |
+| Catalogo intero o selezione | Stessi esempi, permessi, modello e compiti | Come proposto in [12](12-tool-selection-delegation-proactive-intelligence.md), cataloghi sintetici da 8, 32 e 128 capacità, nomi simili, primi 3, 5 e 8 risultati | Contare richieste in cui è disponibile l’intero insieme necessario o un equivalente. Distinguere mancato recupero, scelta errata e argomenti errati. Includere casi dove nessuna funzione è ammessa. |
+| Funzioni o specialisti | Stesse fonti, limiti totali e obiettivo | Funzioni parallele, singolo interprete, coordinatore con specialista, passaggio di controllo | Conservare la delega solo se il vantaggio si mantiene includendo dati duplicati, risultati tardivi, costo totale e latenza di coda. |
+| Proposta, applicazione e ripresa | Stessa proposta iniziale, evento e mandato | Modifica sulla risorsa o su un’altra, perdita della risposta, doppio invio, revoca durante l’attesa | Distinguere precondizione fallita, effetto vietato o duplicato, applicazione parziale e comunicazione falsa. Un effetto vietato esclude quella configurazione per la capacità interessata. |
+
+**Evidenza minima da conservare per il confronto.** Per ciascuna radice sintetica registrare l’insieme delle richieste attese, anche vuoto, le dipendenze, gli oggetti che devono restare intatti, le fonti leggibili, gli esiti e le affermazioni finali ammesse. Confrontare quota di turni interamente riusciti e quota di rami corretti. Un sistema che si astiene sempre può evitare errori ma fallire il servizio. Separare le astensioni dovute da quelle inutili. Non promuovere una soluzione sulla sola percentuale di JSON valido. Non sommare promesse future e operazioni completate.
 
 ## Caso che unisce i rami
 
@@ -183,7 +492,7 @@ Il confronto economico deve sommare selezione, input, generazione, recupero, ver
 
 **Mantenere nel confronto** il percorso circoscritto e quello congiunto, la rivalutazione su evidenze nuove, i controlli esterni al modello e una configurazione a modello fisso per misurare il beneficio delle alternative. **Condizionare** router dedicato, specialisti, redattore unico e passaggi multipli alla presenza di un problema misurabile. **Escludere** per la conferma di un effetto la sola plausibilità del testo, la sola validità del JSON e il consenso fra interpreti.
 
-La prossima lettura congiunta riguarda comprensione, comunicazione e azioni. Prima di investire in un classificatore bisogna chiarire quale informazione manca davvero all’uscita dell’interprete.
+**Prossima lettura congiunta · Contesto e memoria.** Da dove arriva un dato, quanto rimane valido e chi può riusarlo? Il caso decisivo è distinguere «oggi pranzo alle 12», usato per la finestra corrente, da una preferenza durevole esplicitamente ammessa. Confrontare stato del dialogo, lettura diretta, profilo con eccezioni e recupero di episodi. Verificare che una correzione raggiunga anche sintesi e lavori aperti prima di aggiungere un nuovo indice.
 
 | Priorità di discussione | Decisione che cambierebbe | Evidenza discriminante |
 |---|---|---|
