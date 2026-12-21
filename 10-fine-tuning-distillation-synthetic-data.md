@@ -2,6 +2,8 @@
 
 21 dicembre 2026 · Studio comparativo nel ramo isolato · Nessun addestramento effettuato
 
+**Indirizzo di ricerca aggiornato il 21 dicembre 2026.** Il proprietario esclude il fine-tuning gestito da fornitori esterni, inclusi OpenAI, Gemini e servizi analoghi. La disponibilità del servizio o del modello base può cessare. Tariffe ed esempi gestiti restano sotto come confronto storico, esclusi dal piano di prova. Restano aperti dati sintetici verificabili, valutazione di modelli congelati e, previa decisione su AI-15, specializzazione con pesi e adattatori conservabili ed eseguibili in autonomia. Per questi ultimi richiedere disponibilità della base esatta, tokenizer, licenza, configurazione, ambiente riproducibile e test di ripristino senza dipendenza dal servizio del fornitore. L'esclusione riguarda l'addestramento gestito. L'inferenza API rimane valutabile entro le regole del progetto.
+
 ## 1. Decisione da preparare
 
 Quanto valore aggiunge uno specialista piccolo, rispetto a regole di dominio, esempi nel prompt e modelli esistenti, quando l'utente scrive in modo impreciso e cambia idea? Il primo candidato è la comprensione di una richiesta di modifica. Un altro candidato, da valutare separatamente, è la previsione del vantaggio di usare un modello più costoso. Il primo richiede esempi annotati dell'intenzione. Il secondo richiede esiti comparabili di modelli diversi.
@@ -142,4 +144,4 @@ Per una valutazione remota illustrativa usare le [tariffe interne congelate](htt
 
 **Arresto e rilascio.** Bloccare la promozione dopo qualunque effetto vietato o esposizione indebita. Con zero incidenti su 120 casi indipendenti la regola approssimata del tre lascia un limite superiore al 95% di circa il 2,5%. Se le radici indipendenti sono meno, l'incertezza aumenta. I controlli di autorizzazione restano esterni al modello. Se il vantaggio rispetto alla soluzione semplice sparisce includendo i costi reali, archiviare il candidato con motivazione. Se rimane, provare inizialmente in ambiente isolato senza effetti, confrontare con il percorso corrente e prevedere il ritorno immediato alla versione precedente.
 
-**Conclusione aperta.** Il primo investimento riutilizzabile è la raccolta sintetica verificabile. Serve al collaudo del sistema attuale, al confronto fra provider, alla selezione di esempi e, con una decisione futura, alla specializzazione. Rimangono candidati distinti il classificatore, lo specialista di chiamate, il router appreso, il tuning gestito e il mantenimento dei modelli congelati.
+**Conclusione aperta.** Il primo investimento riutilizzabile è la raccolta sintetica verificabile. Serve al collaudo del sistema attuale, al confronto fra provider, alla selezione di esempi e, con una decisione futura, alla specializzazione. Rimangono candidati distinti il classificatore, lo specialista di chiamate, il router appreso e il mantenimento dei modelli congelati.
