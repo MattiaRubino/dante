@@ -130,16 +130,21 @@ test('Home chat keeps a single private path across views, refresh and deletion',
   await expect(chat.locator('article')).toHaveCount(1);
   await expect(chat.locator('.answer')).toContainText('non posso');
   await field.fill('Bozza personale');
+  const composer = chat.locator('.compose');
+  const normalWidth = (await composer.boundingBox())!.width;
   const timeline = page.locator('[data-home-layout="today"]');
   const y = (await timeline.boundingBox())!.y;
   await button('Espandi chat').click();
   await expect(page.locator('.home-upper-workspace')).toBeHidden();
   expect((await timeline.boundingBox())!.y).toBeGreaterThan(y);
+  await expect(composer).toHaveCSS('width', '840px');
+  await expect(chat.locator('.inner')).toHaveCSS('width', '760px');
   await button('Comprimi assistente').click();
   await expect(field).toBeHidden();
   await button('Espandi assistente').click();
   await expect(field).toHaveValue('Bozza personale');
   await button('Riduci chat').click();
+  expect((await composer.boundingBox())!.width).toBe(normalWidth);
   // A new conversation stays a tab-local draft until admission.
   await button('Nuova chat').click();
   await field.fill('Altra bozza riservata');

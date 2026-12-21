@@ -80,6 +80,7 @@ Le soglie H0 riguardano la pagina. La composizione interna dipende dalla larghez
 |---|---:|---|
 | Pannello normale desktop | 360–480 esterni | Conservare contenuto adiacente utile. Sullo stretto prevale lo spazio reale |
 | Cronologia affiancata | 240–300 | Riservare anche margini e almeno 520 px di lettura prima di affiancarla |
+| Campo di scrittura espanso | massimo 840 | Centrato nello spazio disponibile. La larghezza dei messaggi e il campo in modalità normale restano invariati. |
 | Testo espanso | massimo 720–820 | Centrare nella zona disponibile dopo la cronologia. Ridurre ulteriormente se le righe sono troppo lunghe |
 | Intestazione | 48–56 | Titolo riducibile, azioni secondarie nel menu, nessuna sovrapposizione |
 | Testo e campo | 15–16, interlinea 1,5–1,65 | Unità relative, rispetto dello zoom e della dimensione scelta nel browser |
