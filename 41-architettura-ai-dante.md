@@ -1,14 +1,18 @@
 # Dante AI — Studio architetturale integrato
 
-**21 dicembre 2026 · Revisione congiunta · Studio integrato dei gruppi 1–12**
+**21 dicembre 2026 · Revisione congiunta · Studio integrato dei gruppi 1–14**
 
 La decisione centrale è quanto lavoro affidare a ciascun componente per dare una risposta utile e fedele, anche dopo un ripensamento. Il parametro di confronto è l’intera richiesta risolta, con gli effetti consentiti, i dati effettivamente trasferiti, il tempo di attesa e il costo dei tentativi falliti.
 
-**Seconda revisione · 6 famiglie aggiuntive.** Partire dalle decisioni che cambiano il risultato per la persona. La prima selezione dei blocchi 1–6 resta tracciabile. I nuovi approfondimenti sono inseriti vicino alle decisioni che modificano. I numeri dei blocchi indicano famiglie di ricerca, distinti dai file 01–40 e dalla roadmap del prodotto.
+**Seconda revisione · 8 famiglie aggiuntive.** Partire dalle decisioni che cambiano il risultato per la persona. La prima selezione dei blocchi 1–6 resta tracciabile. I nuovi approfondimenti sono inseriti vicino alle decisioni che modificano. I numeri dei blocchi indicano famiglie di ricerca, distinti dai file 01–40 e dalla roadmap del prodotto.
 
 [7A · Dialogo](#b7a) · [7B · Documenti e inbox](#b7b) · [7C · Voce e interfaccia](#b7c) · [8A · Ricerca](#b8a) · [8B · Scoperta](#b8b) · [9A · Decisioni](#b9a) · [9B · Programmi](#b9b) · [10A · Profilo e capacità](#b10a) · [10B · Risultati](#b10b) · [Revisione A](#rev-a)
 
 [11A · Deleghe](#b11a) · [11B · Integrazioni](#b11b) · [12A · Sicurezza](#b12a) · [12B · Revoca e continuità](#b12b) · [Revisione B](#rev-b)
+
+[13A · Inferenza](#b13a) · [13B · Configurazioni](#b13b) · [13C · Economia](#b13c) · [14A · Diagnosi](#b14a) · [14B · Qualificazione](#b14b) · [Revisione C](#rev-c)
+
+[Convergenza e questioni residue](#convergenza)
 
 **Base e qualità delle evidenze.** Studio del 21 dicembre 2026. [Candidato applicativo](https://github.com/MattiaRubino/dante/tree/d4ccaf6051fa393036eed984ce6afce52e7f68d5) distinto da [main](https://github.com/MattiaRubino/dante/tree/950384e7c899c0054c5eb50641e62151610f2fac). I collegamenti interni al progetto fissano la revisione osservata. Le guide di prodotto descrivono esperienze pubbliche, API e sorgenti indicano meccanismi, i casi e i contratti proposti sono deduzioni progettuali. I collegamenti esterni a rami mobili e guide possono cambiare. Verificare versione e licenza prima dell’adozione. Nessuna attività eseguita sul prodotto, nessun accesso a dati personali, nessun nuovo benchmark. Mondi esclusi.
 
@@ -51,7 +55,7 @@ La decisione centrale è quanto lavoro affidare a ciascun componente per dare un
 
 ## Decisioni da confrontare
 
-I blocchi sono gruppi di lettura. Le conclusioni confluiscono nelle decisioni A01–A19. Le fonti possono sostenere un meccanismo e al tempo stesso limitarne un altro. Le mappe [17](17-research-review-map.md) e [26](26-research-decisions.md) servono al controllo della copertura e non aggiungono evidenze indipendenti. La copia del candidato resta disponibile in fondo per il confronto successivo. Mondi esclusi in questa fase.
+I blocchi sono gruppi di lettura. Le conclusioni confluiscono nelle decisioni A01–A20. Le fonti possono sostenere un meccanismo e al tempo stesso limitarne un altro. Le mappe [17](17-research-review-map.md) e [26](26-research-decisions.md) servono al controllo della copertura e non aggiungono evidenze indipendenti. La copia del candidato resta disponibile in fondo per il confronto successivo. Mondi esclusi in questa fase.
 
 | Lettura congiunta | Quale decisione può cambiare | Quale osservazione la rimetterebbe in discussione |
 |---|---|---|
@@ -67,12 +71,14 @@ I blocchi sono gruppi di lettura. Le conclusioni confluiscono nelle decisioni A0
 | 10 · Profilo, capacità e risultati | A05, A07–A08, A10, A14 e A19. Cosa si può sostenere e valutare? | Una modalità temporanea altera la disponibilità o un cambio di perimetro simula progresso. |
 | 11 · Autorità e integrazioni | A04, A07, A09–A14 e A16. Quale identità autorizza ogni effetto? | Una concessione per persona diventa erroneamente una concessione allo strumento. |
 | 12 · Contenimento e continuità | A08–A14, A16–A19. Cosa resta utilizzabile dopo un ritiro? | Una copia ricostruita o un lavoro sospeso ripristina materiale non più ammissibile. |
+| 13 · Esercizio e piattaforma | A04–A07, A09–A15 e A20. Dove eseguire il compito e chi controlla i tentativi? | Il risparmio si perde in coda, trasferimenti o risorse inutilizzate. |
+| 14 · Diagnosi ed evoluzione | A10–A15 e A20. Quale revisione supera davvero il riferimento? | La media migliora ma regrediscono gli effetti, le revoche o una lingua. |
 
-**Stato della revisione.** Prima selezione congiunta completata per i gruppi 1–6. Le alternative rimaste sono raccolte nella [selezione trasversale](#selezione). Fonti pubbliche, letture statiche di codice e proposte per Dante sono distinte. Nessuna prova nuova o scelta definitiva.
+**Stato della revisione.** La [prima selezione](#selezione) resta disponibile per la tracciabilità delle quattordici domande. La [convergenza aggiornata](#convergenza) integra tutti i gruppi e distingue scelte di prodotto, verifica dei contratti e confronti futuri. Fonti pubbliche, letture statiche di codice e proposte per Dante sono distinte. Nessuna prova nuova o scelta definitiva.
 
 ## Come si legge la mappa
 
-Ogni scelta ha una sede principale. Quando uno studio cambia l’ingresso, l’uscita, il rischio o il costo di una scelta esistente, si aggiorna quella voce e si indicano le conseguenze per le altre. Si apre una voce autonoma solo se cambia una responsabilità o emerge una decisione indipendente. I riferimenti A01–A19 identificano problemi, senza imporre ordine di esecuzione, chiamate AI o servizi separati.
+Ogni scelta ha una sede principale. Quando uno studio cambia l’ingresso, l’uscita, il rischio o il costo di una scelta esistente, si aggiorna quella voce e si indicano le conseguenze per le altre. Si apre una voce autonoma solo se cambia una responsabilità o emerge una decisione indipendente. I riferimenti A01–A20 identificano problemi, senza imporre ordine di esecuzione, chiamate AI o servizi separati.
 
 - **Mantenere** per i principi che restano utili in più configurazioni, senza vincolare la tecnologia.
 - **Approfondire** quando due alternative plausibili cambiano il risultato per la persona o i dati che servono.
@@ -154,6 +160,12 @@ Ogni scelta ha una sede principale. Quando uno studio cambia l’ingresso, l’u
 | A11 · ripresa da registro e A10 · osservazione attuale | Esclusione per dati volatili | Separare risultato storico e rilettura necessaria ad agire. |
 | A14 · revoca e A16 · pulizia asincrona | Composizione con barriera | Interdire l’uso al momento del ritiro e ripulire i derivati in seguito. |
 | A11 · due coordinatori e A09 · stesso tentativo | Esclusione se entrambi ripetono | Un proprietario per passo, effetto e occorrenza. |
+| A06 · replica del modello e A14 · vincolo locale | Condizionata | Verificare anche trascrizione, embedding, diagnostica e valutatori. |
+| A13 · cache del prefisso e A08 · dati personali | Condizionata | Isolare riuso, destinatari e versioni. Il beneficio di un prefisso comune non giustifica riuso fra persone. |
+| A13 · budget e A11 · tentativi interni del gateway | Esclusione se i tentativi sono invisibili | Una politica di ripetizione ammessa e costo osservabile di ogni tentativo fisico. |
+| A20 · versione fissata e A14 · ritiro urgente | Prevalenza del ritiro | Una revisione riproducibile non mantiene un diritto revocato. |
+| A15 · confronto in ombra e A14 · destinazione esclusa | Esclusione | Un secondo provider di valutazione riceve dati anche quando il risultato resta invisibile. |
+| A15 · campionamento e A10 · ricevuta | Esclusione come sostituto | Conservare la prova necessaria indipendentemente dal campione tecnico. |
 
 **Due decisioni di prodotto da non nascondere nella tecnologia.** Se la persona chiede di eliminare una chat, le note salvate esplicitamente in modo indipendente devono sopravvivere? Se chiede di dimenticare una preferenza lasciando la chat, deve poterla ritrovare con una ricerca storica esplicita? Entrambe le politiche sono realizzabili in configurazioni diverse. Occorre dichiarare cosa si perde, cosa resta consultabile e cosa non potrà rientrare nella personalizzazione. Un solo interruttore ambiguo non copre queste aspettative.
 
@@ -194,26 +206,26 @@ A14 riguarda ogni accesso, trasferimento ed effetto. A13 e A15 confrontano il pe
 
 | Sede | Questione da risolvere | Alternative e conseguenze a valle | Studi |
 |---|---|---|---|
-| A01 · Comprensione | Quali parti del testo esprimono una domanda, un fatto, una condizione o una revoca? | Preservare autore, soggetto, modalità ed eventuale esclusione. Una menzione può servire nella chat senza diventare memoria. Distinguere abitudine riferita, preferenza, obbligo e istruzione di servizio. Collegare quantità, forza e condizione alla clausola d’origine. Distinguere promessa periodica, controllo condizionale e semplice interesse. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [38](38-small-model-systems.md) [21](21-personal-facts.md) [22](22-memory-selection.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) |
-| A02 · Continuità | A quale proposta si riferisce «la seconda»? | Identità dalla lista mostrata, stato attuale dalla fonte competente. Recupero più ampio solo sul dubbio residuo. La posizione della scelta presuppone la vista effettiva. Il suo riuso per apprendere ha uno scopo distinto. Distinguere agenda reale, versione mostrata e variante corretta. Riaprire la versione vista su ogni dispositivo senza presumere che sia ancora valida. | [13](13-context-engineering.md) [19](19-mixed-utterances.md) [39](39-multi-model-continuity.md) [27](27-memory-products.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) |
-| A03 · Richieste multiple | Che cosa può proseguire se manca un dato? | Separare letture indipendenti, prerequisiti, condizioni e gruppi indivisibili. Correggere solo il ramo interessato quando il referente è certo. Separare durata richiesta, obiettivo di risultato e vincoli sull’intervento. Riconciliare ogni richiesta con collocazione, residuo o motivo di sospensione. Separare condizione, contatto, azione e termine di ciascun ramo. | [18](18-structured-communication.md) [19](19-mixed-utterances.md) [26](26-research-decisions.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) |
-| A04 · Capacità | Serve una spiegazione, una lettura, una simulazione o un comando? | Confrontare capacità orientate allo scopo e passaggio all’editor. Separare proposta e applicazione. A14 delimita le opzioni. Distinguere finestra singola, assegnazione, piano congiunto e riparazione. Distinguere lavoro nel turno, alla visita e in assenza della persona. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [36](36-routing-decisions.md) [15](15-planning-intelligence.md) [34](34-proactive-assistants.md) |
-| A05 · Lavoro applicativo | Quale parte si può risolvere con dati e algoritmi? | Calendario per disponibilità, registrazioni per risultati, preferenze per ordinare alternative fattibili. Non sommare righe replicate come impegni distinti. Distinguere durata, riuscita, gusto e qualità del piano intero. Scegliere il calcolo per dipendenze e tipo di garanzia. Rappresentare esplicitamente le relazioni fra impegni. Calcolare quando il beneficio scade e quali eventi possono riaprirlo. | [09](09-intelligent-orchestration.md) [15](15-planning-intelligence.md) [29](29-calendar-memory.md) [38](38-small-model-systems.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) |
-| A06 · Scelta del modello | Quanto migliorerebbe un altro modello sullo stesso compito? | Considerare anche dati trasferibili e spazio effettivo dopo strumenti e stato essenziale. Un percorso che perde il vincolo decisivo è inammissibile. La scelta del solver può cambiare a parità di modello linguistico. Evitare il modello per verifiche strutturate e promemoria semplici. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [16](16-ai-economics.md) [36](36-routing-decisions.md) [13](13-context-engineering.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) |
-| A07 · Rivalutazione | Quale osservazione cambia il prossimo passo? | Riesaminare le conclusioni dipendenti da risorse modificate, correzioni e revoche anche se il primo messaggio è rimasto invariato. Sospendere la sola deduzione interessata. Una ricorrenza tecnica non conferma un cambiamento. Controllare anche cambi nelle finestre che prima erano vuote e dipendenze di una selezione parziale. Combinare passaggio del tempo, segnali, riconciliazione e controllo prima della consegna. | [11](11-actions-specialists-background-work.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) [24](24-background-consolidation.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) |
-| A08 · Contesto | Quale fonte risponde al dubbio e quali dati può ricevere il destinatario? | Lettura per chiave, ricerca autorizzata nella cronologia, profilo esplicito, ricerca ibrida ed episodi. Verificare anche la ricerca prima di aggiornare un ricordo. Restituire anche ambito, eccezioni, copertura e origine delle deduzioni applicabili. Rilevare copertura per partecipante, risorsa, fuso e intervallo. Distinguere accesso su richiesta e osservazione continuativa, con copertura esplicita. | [13](13-context-engineering.md) [21](21-personal-facts.md) [27](27-memory-products.md) [28](28-notion-knowledge.md) [29](29-calendar-memory.md) [30](30-retrieval-in-code.md) [31](31-memory-lifecycle-review.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [25](25-cross-system-consistency.md) [24](24-background-consolidation.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) |
-| A09 · Strumenti | Quali funzioni mostrare e come ricevere i risultati? | Cataloghi e fonti personali possono condividere un motore, ma richiedono perimetri distinti. Un selettore di memoria non deve scartare i controlli espliciti da trattare. Dichiarare se un conflitto è segnalato, prevenuto o escluso in scrittura. Qualificare avvii, esecuzione e trasporto per le garanzie effettivamente offerte. | [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [38](38-small-model-systems.md) [23](23-open-source-traces.md) [25](25-cross-system-consistency.md) [29](29-calendar-memory.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) |
-| A10 · Verifica | Quale evidenza rende vera ciascuna affermazione? | Verificare valore, fonte, periodo, identità, mandato ed effetto. Distinguere assenza della prova e accesso non consentito. Verificare il denominatore e distinguere esito osservato, previsione e preferenza. Separare fattibilità, necessità, ottimalità e freschezza del piano. Separare controllo negativo, mancata esecuzione, guasto e segnalazione non dovuta. | [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [37](37-verification-escalation.md) [31](31-memory-lifecycle-review.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) |
-| A11 · Recupero | Che cosa risolverebbe l’incertezza? | Distinguere ritentativo di una lettura, lavoro differito superato e riconciliazione di scritture. Le letture possono aggiornare uso o scadenza. Ricalcolare soltanto da contributi ammessi oppure neutralizzare la stima. Distinguere riparazione di una proposta, conferma superata e risultato di scrittura ignoto. Conservare identità logiche, scadenze e avanzamento attraverso riavvii e repliche. | [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) [37](37-verification-escalation.md) [30](30-retrieval-in-code.md) [22](22-memory-selection.md) [33](33-preference-evidence.md) [29](29-calendar-memory.md) [24](24-background-consolidation.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) |
-| A12 · Risposta | Come preservare riferimenti e differenze tra proposto, applicato e incerto? | Conservare l’ordine mostrato, separare fonti, stime e ricevute. Produrre per ogni destinatario la vista ammessa. Motivare con il fattore che ha cambiato l’ordine e consentire una correzione locale. Mostrare alternative diverse per conseguenze e lavoro rimasto fuori. Scegliere fra silenzio, visita, riepilogo e avviso nei limiti del mandato. | [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [39](39-multi-model-continuity.md) [28](28-notion-knowledge.md) [22](22-memory-selection.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) |
-| A13 · Economia | Qual è il costo per risultato utile? | Includere acquisizione, ricerca, duplicazioni, correzioni, revoche e lavoro differito. Confrontare con lettura diretta e senza personalizzazione. Contare anche onere delle correzioni, conservazione delle alternative e ricostruzioni. Separare prima proposta utile, dimostrazione, seconda alternativa e costo di riapertura. Contare lavoro a vuoto, rinnovi, ricontrolli, ritardi e interruzioni. | [16](16-ai-economics.md) [38](38-small-model-systems.md) [40](40-inference-economics.md) [24](24-background-consolidation.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) |
-| A14 · Autorità | Chi può leggere, conservare, trasmettere, proporre e modificare? | Distinguere consultazione, acquisizione, riuso, divulgazione ed effetto. Verificare anche accessi per ID, cache, sintesi e lavori pendenti. Il consenso al compito non autorizza automaticamente un impiego comportamentale. La mobilità ammessa in simulazione può fermarsi prima dell’effetto. Rivalidare fonti, finalità, azioni, destinatari e canali dopo ogni attesa significativa. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [22](22-memory-selection.md) [24](24-background-consolidation.md) [25](25-cross-system-consistency.md) [35](35-attention-and-control.md) [27](27-memory-products.md) [28](28-notion-knowledge.md) [33](33-preference-evidence.md) [29](29-calendar-memory.md) [34](34-proactive-assistants.md) |
-| A15 · Valutazione | Come riconoscere una soluzione migliore? | Confrontare fonti originali e rappresentazioni derivate a parità di budget. Verificare sia oblio selettivo e dati conservati sia effetti operativi intermedi e finali. Misurare anche astensione, distorsione da esposizione e beneficio rispetto alle sole regole esplicite. Valutare stabilità e copertura a parità di informazioni disponibili al momento. Misurare interventi mancati, duplicati e utilità per periodo oltre alle aperture. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [17](17-research-review-map.md) [26](26-research-decisions.md) [37](37-verification-escalation.md) [40](40-inference-economics.md) [31](31-memory-lifecycle-review.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) |
+| A01 · Comprensione | Quali parti del testo esprimono una domanda, un fatto, una condizione o una revoca? | Preservare autore, soggetto, modalità ed eventuale esclusione. Una menzione può servire nella chat senza diventare memoria. Distinguere abitudine riferita, preferenza, obbligo e istruzione di servizio. Collegare quantità, forza e condizione alla clausola d’origine. Distinguere promessa periodica, controllo condizionale e semplice interesse. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [38](38-small-model-systems.md) [21](21-personal-facts.md) [22](22-memory-selection.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) · [7A](#b7a) e [9A](#b9a) |
+| A02 · Continuità | A quale proposta si riferisce «la seconda»? | Identità dalla lista mostrata, stato attuale dalla fonte competente. Recupero più ampio solo sul dubbio residuo. La posizione della scelta presuppone la vista effettiva. Il suo riuso per apprendere ha uno scopo distinto. Distinguere agenda reale, versione mostrata e variante corretta. Riaprire la versione vista su ogni dispositivo senza presumere che sia ancora valida. | [13](13-context-engineering.md) [19](19-mixed-utterances.md) [39](39-multi-model-continuity.md) [27](27-memory-products.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) · [7A](#b7a) e [7C](#b7c) |
+| A03 · Richieste multiple | Che cosa può proseguire se manca un dato? | Separare letture indipendenti, prerequisiti, condizioni e gruppi indivisibili. Correggere solo il ramo interessato quando il referente è certo. Separare durata richiesta, obiettivo di risultato e vincoli sull’intervento. Riconciliare ogni richiesta con collocazione, residuo o motivo di sospensione. Separare condizione, contatto, azione e termine di ciascun ramo. | [18](18-structured-communication.md) [19](19-mixed-utterances.md) [26](26-research-decisions.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) · [7B](#b7b) e [9B](#b9b) |
+| A04 · Capacità | Serve una spiegazione, una lettura, una simulazione o un comando? | Confrontare capacità orientate allo scopo e passaggio all’editor. Separare proposta e applicazione. A14 delimita le opzioni. Distinguere finestra singola, assegnazione, piano congiunto e riparazione. Distinguere lavoro nel turno, alla visita e in assenza della persona. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [36](36-routing-decisions.md) [15](15-planning-intelligence.md) [34](34-proactive-assistants.md) · [8A](#b8a) e [11B](#b11b) |
+| A05 · Lavoro applicativo | Quale parte si può risolvere con dati e algoritmi? | Calendario per disponibilità, registrazioni per risultati, preferenze per ordinare alternative fattibili. Non sommare righe replicate come impegni distinti. Distinguere durata, riuscita, gusto e qualità del piano intero. Scegliere il calcolo per dipendenze e tipo di garanzia. Rappresentare esplicitamente le relazioni fra impegni. Calcolare quando il beneficio scade e quali eventi possono riaprirlo. | [09](09-intelligent-orchestration.md) [15](15-planning-intelligence.md) [29](29-calendar-memory.md) [38](38-small-model-systems.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) · [9A](#b9a), [9B](#b9b) e [10A](#b10a) |
+| A06 · Scelta del modello | Quanto migliorerebbe un altro modello sullo stesso compito? | Considerare anche dati trasferibili e spazio effettivo dopo strumenti e stato essenziale. Un percorso che perde il vincolo decisivo è inammissibile. La scelta del solver può cambiare a parità di modello linguistico. Evitare il modello per verifiche strutturate e promemoria semplici. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [16](16-ai-economics.md) [36](36-routing-decisions.md) [13](13-context-engineering.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) · [13A](#b13a) e [13B](#b13b) |
+| A07 · Rivalutazione | Quale osservazione cambia il prossimo passo? | Riesaminare le conclusioni dipendenti da risorse modificate, correzioni e revoche anche se il primo messaggio è rimasto invariato. Sospendere la sola deduzione interessata. Una ricorrenza tecnica non conferma un cambiamento. Controllare anche cambi nelle finestre che prima erano vuote e dipendenze di una selezione parziale. Combinare passaggio del tempo, segnali, riconciliazione e controllo prima della consegna. | [11](11-actions-specialists-background-work.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) [24](24-background-consolidation.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) · [8B](#b8b) e [10B](#b10b) |
+| A08 · Contesto | Quale fonte risponde al dubbio e quali dati può ricevere il destinatario? | Lettura per chiave, ricerca autorizzata nella cronologia, profilo esplicito, ricerca ibrida ed episodi. Verificare anche la ricerca prima di aggiornare un ricordo. Restituire anche ambito, eccezioni, copertura e origine delle deduzioni applicabili. Rilevare copertura per partecipante, risorsa, fuso e intervallo. Distinguere accesso su richiesta e osservazione continuativa, con copertura esplicita. | [13](13-context-engineering.md) [21](21-personal-facts.md) [27](27-memory-products.md) [28](28-notion-knowledge.md) [29](29-calendar-memory.md) [30](30-retrieval-in-code.md) [31](31-memory-lifecycle-review.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [25](25-cross-system-consistency.md) [24](24-background-consolidation.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) · [7B](#b7b), [8A](#b8a) e [10A](#b10a) |
+| A09 · Strumenti | Quali funzioni mostrare e come ricevere i risultati? | Cataloghi e fonti personali possono condividere un motore, ma richiedono perimetri distinti. Un selettore di memoria non deve scartare i controlli espliciti da trattare. Dichiarare se un conflitto è segnalato, prevenuto o escluso in scrittura. Qualificare avvii, esecuzione e trasporto per le garanzie effettivamente offerte. | [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [38](38-small-model-systems.md) [23](23-open-source-traces.md) [25](25-cross-system-consistency.md) [29](29-calendar-memory.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) · [11B](#b11b) e [12A](#b12a) |
+| A10 · Verifica | Quale evidenza rende vera ciascuna affermazione? | Verificare valore, fonte, periodo, identità, mandato ed effetto. Distinguere assenza della prova e accesso non consentito. Verificare il denominatore e distinguere esito osservato, previsione e preferenza. Separare fattibilità, necessità, ottimalità e freschezza del piano. Separare controllo negativo, mancata esecuzione, guasto e segnalazione non dovuta. | [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [37](37-verification-escalation.md) [31](31-memory-lifecycle-review.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) · [8A](#b8a), [10B](#b10b) e [14B](#b14b) |
+| A11 · Recupero | Che cosa risolverebbe l’incertezza? | Distinguere ritentativo di una lettura, lavoro differito superato e riconciliazione di scritture. Le letture possono aggiornare uso o scadenza. Ricalcolare soltanto da contributi ammessi oppure neutralizzare la stima. Distinguere riparazione di una proposta, conferma superata e risultato di scrittura ignoto. Conservare identità logiche, scadenze e avanzamento attraverso riavvii e repliche. | [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) [37](37-verification-escalation.md) [30](30-retrieval-in-code.md) [22](22-memory-selection.md) [33](33-preference-evidence.md) [29](29-calendar-memory.md) [24](24-background-consolidation.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) · [11B](#b11b) e [12B](#b12b) |
+| A12 · Risposta | Come preservare riferimenti e differenze tra proposto, applicato e incerto? | Conservare l’ordine mostrato, separare fonti, stime e ricevute. Produrre per ogni destinatario la vista ammessa. Motivare con il fattore che ha cambiato l’ordine e consentire una correzione locale. Mostrare alternative diverse per conseguenze e lavoro rimasto fuori. Scegliere fra silenzio, visita, riepilogo e avviso nei limiti del mandato. | [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [39](39-multi-model-continuity.md) [28](28-notion-knowledge.md) [22](22-memory-selection.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) · [7C](#b7c) e [8B](#b8b) |
+| A13 · Economia | Qual è il costo per risultato utile? | Includere acquisizione, ricerca, duplicazioni, correzioni, revoche e lavoro differito. Confrontare con lettura diretta e senza personalizzazione. Contare anche onere delle correzioni, conservazione delle alternative e ricostruzioni. Separare prima proposta utile, dimostrazione, seconda alternativa e costo di riapertura. Contare lavoro a vuoto, rinnovi, ricontrolli, ritardi e interruzioni. | [16](16-ai-economics.md) [38](38-small-model-systems.md) [40](40-inference-economics.md) [24](24-background-consolidation.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [11](11-actions-specialists-background-work.md) [34](34-proactive-assistants.md) · [13A](#b13a) e [13C](#b13c) |
+| A14 · Autorità | Chi può leggere, conservare, trasmettere, proporre e modificare? | Distinguere consultazione, acquisizione, riuso, divulgazione ed effetto. Verificare anche accessi per ID, cache, sintesi e lavori pendenti. Il consenso al compito non autorizza automaticamente un impiego comportamentale. La mobilità ammessa in simulazione può fermarsi prima dell’effetto. Rivalidare fonti, finalità, azioni, destinatari e canali dopo ogni attesa significativa. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [22](22-memory-selection.md) [24](24-background-consolidation.md) [25](25-cross-system-consistency.md) [35](35-attention-and-control.md) [27](27-memory-products.md) [28](28-notion-knowledge.md) [33](33-preference-evidence.md) [29](29-calendar-memory.md) [34](34-proactive-assistants.md) · [11A](#b11a), [12A](#b12a) e [12B](#b12b) |
+| A15 · Valutazione | Come riconoscere una soluzione migliore? | Confrontare fonti originali e rappresentazioni derivate a parità di budget. Verificare sia oblio selettivo e dati conservati sia effetti operativi intermedi e finali. Misurare anche astensione, distorsione da esposizione e beneficio rispetto alle sole regole esplicite. Valutare stabilità e copertura a parità di informazioni disponibili al momento. Misurare interventi mancati, duplicati e utilità per periodo oltre alle aperture. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [17](17-research-review-map.md) [26](26-research-decisions.md) [37](37-verification-escalation.md) [40](40-inference-economics.md) [31](31-memory-lifecycle-review.md) [33](33-preference-evidence.md) [15](15-planning-intelligence.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [35](35-attention-and-control.md) · [14A](#b14a) e [14B](#b14b) |
 | A16 · Acquisizione | Che cosa si è ricevuto e cosa resta utilizzabile? | Fonte, estratti, derivati, versioni e adozione separabili. | [7B](#b7b) e [7C](#b7c) |
 | A17 · Prove e scoperta | Quali possibilità meritano verifica e quali conclusioni sono sostenute? | Copertura, attualità, legame alle prove, novità e arresto. | [8A](#b8a) e [8B](#b8b) |
 | A18 · Obiettivo e metodo | Quale percorso perseguire fra scenari comparabili? | Compromessi, alternative, prerequisiti e orizzonti. | [9A](#b9a) e [9B](#b9b) |
 | A19 · Progresso | L’esito osservato sostiene la decisione di cambiare programma? | Misura, capacità, periodo e revisione del percorso. | [10A](#b10a) e [10B](#b10b) |
-| A14 · Raccordo con 11–12 | Quali vie possono ancora esercitare il diritto? | Le stesse regole raggiungono delega, coda, integrazione, backup e canale finale. | [11A](#b11a), [11B](#b11b), [12A](#b12a) e [12B](#b12b) |
+| A20 · Configurazione e rilascio | Quale combinazione è ammessa, osservabile e ritirabile? | Versioni, esercizio, promozione, gestione dei lavori pendenti e ripristino. | [13B](#b13b), [14A](#b14a) e [14B](#b14b) |
 
 ### Dipendenze che attraversano più turni
 
@@ -824,6 +836,8 @@ I percorsi seguenti sono alternative per singolo compito. Lo stesso assistente p
 
 **Confronto fra prodotti.** [Notion Enterprise Search](https://www.notion.com/help/enterprise-search) riunisce fonti di lavoro, connettori e web. [Deep Research di OpenAI](https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt) rende osservabili il piano di ricerca e i risultati citati. [Anthropic, sistema di ricerca multiagente](https://www.anthropic.com/research/multi-agent-research-system) descrive la ripartizione delle ricerche, la sintesi e il lavoro sulle citazioni. Riprendere selezione delle fonti, revisione del piano per incarichi estesi e specializzazione sulle lacune separabili. Una ricerca nel solo calendario non giustifica questa infrastruttura. Le esperienze pubblicate non dimostrano un vantaggio economico sul carico di Dante.
 
+**Alternativa aperta per il recupero.** [Tencent WeKnora, motori di ricerca](https://github.com/Tencent/WeKnora/blob/main/website-docs/03-features/05-retrieval-engines.md) documenta la fusione per posizione dei rami vettoriale e lessicale e backend differenti. Confrontare, sugli stessi permessi e documenti, la ricerca nativa di Dante, l’aggiunta di un ramo semantico e una soluzione separata. Il punto discriminante è quante prove decisive prima assenti arrivano alla risposta. Se una fonte è esclusa prima della fusione, modificarne il peso non la recupera. Per mantenere verificabile la copertura, registrare il contributo marginale dei due rami e la revisione dell’indice. Riaprire un backend separato per crescita o isolamento dimostrati, verificando prima che non duplichi gestione degli accessi e revoche.
+
 #### Il lavoro minimo che permette di controllare una conclusione
 
 1. **Delimitare.** Convertire l’obiettivo in domande verificabili e fonti ammesse. Fissare termine di utilità, costo massimo, quantità di dati trasferibili e condizioni di arresto. Per un confronto lungo esporre un piano modificabile. Per «aprimi il documento» eseguire un accesso diretto.
@@ -1142,6 +1156,41 @@ Per un uso futuro confrontare innanzitutto il numero di decisioni distinte, la d
 | Stato statistico locale o modello adattato | Dati e aggiornamenti eventualmente distribuiti fra dispositivi. Sincronizzazione e revoca diventano parti del costo. | La rimozione di un episodio può richiedere ricostruzione. Una copia offline può riproporre un valore superato. | [Google, valutazione federata della personalizzazione su dispositivo](https://research.google/pubs/federated-evaluation-of-on-device-personalization/) motiva l’analisi per persona. Quel lavoro su tastiera non giustifica addestramento o infrastruttura distribuita per Dante. |
 
 Il confronto economico comprende il tempo speso dalla persona a correggere l’assistente. Un profilo che fa risparmiare una selezione ma costringe a controllare ogni piano può peggiorare il servizio. Restano fuori dal percorso corrente addestramento, ottimizzazione dei pesi del modello linguistico e sperimentazione su decisioni reali. Il fine-tuning gestito dal fornitore resta escluso secondo il perimetro di ricerca già fissato.
+
+<a id="b13a"></a>
+
+### 13A · Scegliere dove eseguire ciascun lavoro
+
+**Riapre A04–A08, A13–A15.** Integrare [ruoli dei modelli](02-models.md), [voce](05-voice-and-interaction.md), [infrastruttura](06-infrastructure-and-costs.md), [selezione](36-routing-decisions.md) ed [economia dell’inferenza](40-inference-economics.md). Prima escludere destinazioni non autorizzate per dati e capacità. Fra quelle residue scegliere come condividere risorse fra chat, voce, elaborazioni documentali e lavoro differito.
+
+**Interpretazione delle misure storiche.** Nella [baseline candidata, Fase 1.2](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md) la riga Qwen3.5-4B riporta avvio di 12,8 secondi, 95,4 token/s, 74 ms al primo frammento caldo e massimo campionato di 3.408 MiB nel giro diretto a 16K. I 3/3 turni pubblicati provengono dal dialogo a 4K. Per Qwen3.5-9B il giro diretto riporta 22,2 secondi di avvio e 5.698 MiB massimi, con 3/3 turni nel dialogo a 4K. Sono condizioni e campioni distinti. I 74 ms non sono il tempo di risposta della Home. Il picco di un singolo processo non assegna il margine residuo di una GPU da 8 GB a una seconda sessione. I tre turni non qualificano il modello per le azioni o per dati personali. Nessuna nuova misura in questa revisione.
+
+#### Classi di carico da tenere separate anche su un solo computer
+
+| Carico | Risorsa che può dominare | Percorso da confrontare | Comportamento in saturazione |
+|---|---|---|---|
+| Comando nativo e conferma | Database, conflitti, lettura autorizzata | P1 o comando tipizzato collegato alla vista | Preservare il servizio di dominio e le operazioni manuali. |
+| Dialogo e decisione | Preparazione del contesto, lettura del prefisso, generazione | Modello fisso idoneo, locale oppure API, con escalation condizionata | Esporre attesa e arresto. Evitare ripetizioni mentre l’esito è ignoto. |
+| Audio | Ritardo a fine frase, riproduzione, memoria condivisa | Dettatura locale e testo, pipeline separata, realtime | Consentire passaggio a testo senza perdere il turno o pubblicare una frase provvisoria. |
+| Documento lungo | Layout, OCR, immagini, contesto e memoria | Elaborazione a pagine e controllo d’insieme | Accodare pagine indipendenti, mantenere la completezza visibile. |
+| Indicizzazione e riordino | Volume, memoria, frequenza di invalidazione | Modello dedicato solo sul materiale ammesso | Rinviare ricostruzioni senza consentire accesso a derivati ritirati. |
+| Pianificazione e controlli dovuti | CPU del solver, fonti e termine utile | Calcolo applicativo e letture con scadenza | Riservare capacità. Un suggerimento discrezionale cede il passo a una prestazione dovuta. |
+
+#### Alternative di esercizio
+
+**Locale mirato.** [llama.cpp server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) offre impostazioni per richieste parallele e cache. [Ollama](https://docs.ollama.com/faq) documenta l’interazione fra contesto e parallelismo. Confrontare gestione esplicita di un modello residente e gestione più automatica dei caricamenti. Sul PC locale, se il modello viene scaricato per fare spazio all’OCR, l’utente potrebbe pagare un nuovo avvio nel mezzo della conversazione. Definire cosa può restare residente, quando liberarlo e quale lavoro rinviare. Considerare uso contemporaneo del desktop, memoria di sistema e trasferimenti CPU/GPU. Un computer spento non può garantire un monitoraggio a scadenza.
+
+**API con applicazione sempre disponibile.** Mantenere autenticazione, operazioni native, scadenze e registri nella parte applicativa. Inviare solo la proiezione ammessa. Confrontare tempo di rete e limiti di servizio con il costo di mantenere acceleratori inutilizzati. Separare indisponibilità del generatore da impossibilità di osservare la condizione. Un promemoria esplicito può essere consegnato con testo già verificato senza inferenza.
+
+**Servizio GPU condiviso.** [vLLM](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/) documenta il riuso del prefisso e [SGLang](https://www.lmsys.org/blog/2024-01-17-sglang/) descrive RadixAttention. Considerare questi runtime se il carico simultaneo e i prefissi riusabili giustificano gestione GPU, code e isolamento. Il riuso aiuta la parte di elaborazione dell’ingresso condiviso. Se domina la generazione di risposte lunghe o le richieste sono quasi tutte diverse, il vantaggio si riduce. Confrontare latenza in coda, velocità in generazione e memoria su mix realistico, non solo il throughput aggregato.
+
+**Ibrido.** Una richiesta può usare estrazione locale, confronto su dati sintetizzati tramite API e verifica locale. La ricomposizione deve preservare identificatori e condizioni. Un riassunto può rimuovere un’eccezione essenziale. Se la policy vieta l’uscita, anche embedding, trascrizione, riordinamento e valutatore ricadono nello stesso controllo. Evitare di pagare contemporaneamente infrastruttura locale e remota senza un ruolo misurabile per ciascuna.
+
+#### Dimensionamento senza falsa precisione
+
+Per un decoder con cache KV classica, una stima del solo contenuto KV è data da due tensori per strato, moltiplicati per strati con attenzione, teste KV, dimensione della testa, byte per elemento e token residenti effettivi. Con 32 strati, 8 teste KV, dimensione 128 e 2 byte si ottengono 131.072 byte per token. Su 8.192 token sono 1 GiB e su quattro sequenze indipendenti piene 4 GiB. Esempio aritmetico astratto, estraneo alle misure Qwen. Finestre locali, architetture ibride, condivisione, quantizzazione della cache e allocazione a blocchi cambiano il risultato. Aggiungere pesi effettivi, spazi temporanei, altri modelli, margine del sistema e frammentazione. La quantizzazione dei pesi da sola non fissa la dimensione KV.
+
+**Decisione.** Per prima cosa confrontare un percorso nativo più una configurazione ammessa con la divisione locale/remoto per compito. Aprire il ramo dedicato a server GPU quando la concorrenza sostenuta, l’isolamento o il requisito sui dati rendono insufficiente il riferimento. Escludere la somma nominale della VRAM di dispositivi separati come criterio di scelta. Un secondo computer può diventare un esecutore autonomo per lavori differibili solo dopo verifica di rete, disponibilità e confine dei dati.
 
 <a id="motore-piano"></a>
 
@@ -1811,6 +1860,41 @@ Una proposta può essere utile anche se arriva nel momento sbagliato. La conferm
 
 Per A12 confrontare una motivazione breve visibile («Ho privilegiato il mattino per questa settimana»), un dettaglio apribile su fonte ed eccezione e la correzione nel punto della scelta. [Memory Sandbox](https://arxiv.org/abs/2308.01542) offre un riferimento di ricerca per la manipolazione della memoria da parte della persona. Una motivazione deve corrispondere a ciò che ha inciso davvero. Se le 18 erano l’unico spazio utile, dire «È l’unico spazio da 45 minuti che ho trovato nei calendari consultati». Attribuirlo a un gusto personale falserebbe la spiegazione. In una comunicazione condivisa può bastare l’orario, anche quando il motivo è disponibile nella vista privata.
 
+<a id="b13b"></a>
+
+### 13B · Dal percorso logico alla configurazione effettivamente eseguita
+
+**Riapre A04, A06, A09–A11, A13–A15. Introduce A20, governo della configurazione.** Una stessa intenzione può produrre risultati diversi cambiando modello, template di dialogo, policy, dati ammessi, serializzazione degli strumenti, recupero, motore di pianificazione o regole di pubblicazione. Versionare il nome del modello copre solo un fattore.
+
+#### Chi deve possedere che cosa
+
+| Confine logico | Responsabilità candidata | Evitare duplicazioni |
+|---|---|---|
+| Conversazione e lavoro | Versione del turno, obiettivo, rami, riferimenti, arresto e presentazione | Il provider non diventa l’unico archivio della conversazione. |
+| Intelligence | Sceglie fra servizio nativo, interpretazione, modello o specialista entro capacità ammesse | Un gateway tecnico non può annullare la scelta di trattamento dei dati. |
+| Accesso ai modelli | Contratto di invocazione, adattamento del protocollo, tentativo tecnico e utilizzo dichiarato | Nessun comando di dominio dai messaggi grezzi. |
+| Dominio | Validità dell’oggetto, invarianti, applicazione e ricevuta | Un workflow non aggiorna direttamente dati di cui non possiede le regole. |
+| Coordinamento persistente | Risveglio, attesa, possesso temporaneo, recupero e scadenza | Evitare due pianificatori della stessa occorrenza. |
+| Configurazione e qualificazione | Pubblicare revisioni ammesse per compito, ambiente e classe di dati | Un prompt salvato in laboratorio non è automaticamente idoneo per la Home. |
+
+Il [servizio chat](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/service.py) distingue ammissione, lavoro e completamento. Il [registro](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/ledger.py) separa transazioni brevi e invio di rete. Il [binding Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py) limita le modalità ammesse. Riusare queste responsabilità come confronto. Il fatto che oggi si trovino in moduli precisi non vincola la collocazione futura.
+
+#### Prompt, strumenti e dati che cambiano
+
+**Unità candidata di revisione.** Conservare riferimenti immutabili a ruolo logico, modello richiesto e versione effettivamente osservabile, adattatore e protocollo, template e istruzioni, ordine dei blocchi, budget e strategia di riduzione, recupero e indice, schema di uscita, strumenti ammessi, policy, verificatore e resa. Includere lingua e formato se cambiano il comportamento. Collegare la revisione alle prove e alle classi di lavoro qualificate. Una revisione non deve contenere il testo personale del turno.
+
+**Composizione.** Separare istruzioni di sistema mantenute dal prodotto, regole dell’operazione, preferenze di risposta applicabili, stato del lavoro, evidenze citate e domanda attuale. Contrassegnare contenuti esterni e conservarne l’origine. Se lo spazio finisce, comprimere prima duplicati e dettagli estranei. Conservare negazioni, correzioni, termini, identità dell’opzione, condizioni di arresto e prove necessarie. Se il minimo non entra, dividere il lavoro oppure sospendere la conclusione interessata. Riordinare il contenuto per aumentare il riuso della cache non può cambiare l’autorità delle istruzioni.
+
+**Alternative.** Template nel repository con revisione congiunta di codice e schema. Registro esterno per variazioni frequenti e confronto tra ambienti. [Langfuse](https://langfuse.com/docs/prompt-management/features/prompt-version-control) documenta etichette di distribuzione e ripristino, mentre la sua [cache](https://langfuse.com/docs/prompt-management/features/caching) introduce un tema di propagazione. Una configurazione ibrida può tenere gli invarianti e gli schemi nel repository, pubblicando soltanto template compatibili e identificati per versione. Non affidare un arresto urgente alla scadenza della cache di un prompt. Il controllo di ammissibilità deve poter bloccare una revisione già caricata.
+
+**Cambiamento durante una conferma.** Un piano preparato con revisione R4 attende una scelta. Esce R5 con nuovo formato e viene ritirato un permesso. Conservare R4 per spiegare quanto mostrato. Verificare ora il diritto di eseguire. Se R4 non è più interpretabile in sicurezza, ricostruire una nuova anteprima e chiedere una nuova conferma. Se cambia solo la formulazione, la validità si giudica sulla semantica e sulla base d’effetto, senza invalidare tutti i lavori indiscriminatamente. Il [versionamento dei workflow Temporal](https://docs.temporal.io/develop/typescript/workflows/versioning) evidenzia un ulteriore vincolo sulla riproducibilità dei percorsi già avviati.
+
+#### Gateway e framework
+
+[LiteLLM](https://docs.litellm.ai/docs/router/learn/reliability) offre politiche di ripetizione e deviazione, oltre ai [budget per chiamante](https://docs.litellm.ai/docs/proxy/users/). Confrontare adattatori diretti e gateway quando crescono fornitori, credenziali e quote. Il gateway può scegliere una replica equivalente fra destinazioni già ammesse. Il passaggio a una diversa classe di provider deve tornare alla valutazione di dati, costo e contratto. Se SDK, gateway e orchestratore effettuano ciascuno tre tentativi totali, un lavoro può generare fino a 27 richieste fisiche. Fissare un proprietario delle ripetizioni e rendere osservabili tutti i tentativi.
+
+Mantenere come riferimento una singola applicazione modulare con esecutori separabili per carico. Introdurre un confine di processo per librerie incompatibili, acceleratore, isolamento di contenuti o necessità di scalare indipendentemente. Introdurre un servizio autonomo solo quando il confine dati e le responsabilità operative sono sostenibili. Un grafo di dipendenze nell’interpretazione non obbliga ad adottare un framework agentico. Rinvio alla [scelta sulla durata](#b12b) per la sola persistenza.
+
 <a id="delega"></a>
 
 ### A04, A07, A09 e A13 · Quando delegare e quando conservare il lavoro
@@ -2151,6 +2235,37 @@ Il confronto economico deve sommare selezione, input, generazione, recupero, ver
 
 **Locale, remoto o ibrido.** La collocazione si riapre quando sono noti il compito, i dati trasferibili e il carico. Se il costo fisso locale nel periodo è F, il costo marginale per esito utile locale è L e l’alternativa remota costa A, il pareggio semplificato è `F / (A − L)` per A maggiore di L. In L vanno inclusi anche i rinvii remoti. La disponibilità di una GPU da 8 GB da sola non stabilisce capacità simultanea, memoria libera per il contesto, tempi di avvio o convenienza. Rimandare il confronto tra motori, quantizzazione, batching e decodifica speculativa a quando una di queste grandezze diventa il limite.
 
+<a id="b13c"></a>
+
+### 13C · Costo, tempo utile e dimensionamento per servizio
+
+**Riapre A06–A07, A11–A15 e A20.** Il costo di un turno, quello di un lavoro finito e quello di mantenere una promessa per un mese hanno denominatori diversi. Integrare l’analisi della cascata del blocco 1 con la disponibilità operativa. Le cifre sotto sono esempi dimensionali, senza prezzi commerciali correnti o simulazioni eseguite.
+
+#### Contabilità del percorso completo
+
+Per ogni lavoro distinguere preventivo, massimo riservato, consumo comunicato, importo valorizzato con tariffa datata, stima delle voci mancanti, contestazione e riconciliazione. Tenere separati credito promozionale e costo a regime. Se mancano dati del provider, il costo incerto non vale zero. Non sommare due volte token di ragionamento già compresi nell’uscita o token in cache già inclusi nell’ingresso. La [documentazione OpenAI sulla cache](https://developers.openai.com/api/docs/guides/prompt-caching) è un esempio di contabilità dipendente dal prefisso. Ogni adattatore deve esplicitare la propria semantica.
+
+| Denominatore | Costi da includere | Decisione che informa |
+|---|---|---|
+| Richiesta correttamente risolta | Tutti i tentativi, letture, verifiche, strumenti, lavoro scartato e quota dei costi fissi nel periodo | Modello fisso, percorso misto o cascata |
+| Documento adottato correttamente | Estrazione, OCR, visione, indice, revisione, versioni e riuso | Parser locale oppure lettura remota selettiva |
+| Programma seguito nel periodo | Piano iniziale, correzioni, ricalcoli e tempo richiesto alla persona riportato a parte | Beneficio delle previsioni e della ripianificazione |
+| Incarico monitorato entro il termine | Avvio, controlli vuoti, notifiche, riconciliazioni, infrastruttura sempre disponibile | Evento, scansione, controllo alla visita o loro composizione |
+| Utente attivo per mese | Costi fissi, archiviazione, replica, osservabilità, rete e supporto operativo | Sostenibilità su gruppi di utilizzo diversi |
+
+**Esempio.** Su 100 lavori omogenei un percorso spende 8 unità per i primi tentativi, 4 per escalation, 2 per verifica e 6 di infrastruttura allocata. Con 80 lavori riusciti il costo per risultato utile è 20/80 = 0,25. Un percorso con meno chiamate spende 22 e risolve 92 lavori, circa 0,239 per successo. Il secondo può essere preferibile benché il totale sia maggiore. Con un effetto indebito, il percorso interessato va riesaminato indipendentemente dalla media. Registrare separatamente i rifiuti corretti per impedire che il confronto premi un sistema che si astiene sempre.
+
+**Quando una risorsa dedicata conviene.** Con costo fisso incrementale F per periodo, costo variabile locale L e costo API R per lavoro comparabile, il punto di incrocio semplificato vale F/(R−L) solo se R supera L e i risultati hanno qualità equivalente. Rivalutare oltre la capacità del primo nodo, in presenza di picchi, differenze di copertura o necessità di un servizio alternativo. Conteggiare energia, manutenzione, ammortamento pertinente, ore inattive e ripiego remoto. Se la privacy elimina una destinazione, il pareggio economico non la riabilita.
+
+#### Tempi e capacità
+
+- **Percorso critico.** Distinguere arrivo, attesa, ammissione, letture, preparazione, primo testo, fine generazione, verifica, conferma e stato reale. Due letture in parallelo costano entrambe in risorse, ma la durata del tratto dipende dalla più lenta e dal coordinamento. Calcolare i percentili sul percorso osservato, evitando di sommare percentili di fasi diverse.
+- **Carico simultaneo.** Nel regime stabile, arrivi medi per secondo moltiplicati per tempo medio nel sistema danno il numero medio di lavori presenti, compresa la coda. Non equivalgono a una garanzia sui picchi. Misurare separatamente concorrenza, memoria e ritardi. Le [metriche di vLLM](https://docs.vllm.ai/en/latest/usage/metrics/) aiutano a distinguere uso della cache KV e pressione sulle code.
+- **Priorità.** Separare conversazione interattiva, controlli con termine e ingestione differibile. Riservare capacità per obblighi in scadenza e applicare equità fra persone. Una coda sempre dominata dal testo interattivo può far scadere gli incarichi. Un lotto notturno può essere spostato o ridotto, salvo una promessa esplicita.
+- **Sovraccarico.** Prima disattivare varianti speculative, poi rinviare manutenzione, ridurre fonti facoltative segnalandolo e offrire il percorso nativo. Evitare di saltare permessi, prove essenziali, riconciliazione o verifica degli effetti. Se il lavoro non può terminare in tempo, restituire tale limite senza promettere consegne impossibili.
+
+**Confronto futuro.** Mantenere distinte giornate di uso sporadico, interazione intensa con file e lavoro periodico senza sessione aperta. Per ognuna confrontare caldo e freddo, carico singolo e sovrapposto, guasto e disponibilità normale. Stabilire insieme obiettivi di servizio prima di scegliere hardware o quote. Nessuna soglia commerciale è approvata qui.
+
 <a id="confronti"></a>
 
 ### A15 · Quale confronto può davvero eliminare un ramo
@@ -2167,6 +2282,43 @@ Le prove qui descritte sono future. L’idea di [τ-bench](https://arxiv.org/abs
 | Proposta, applicazione e ripresa | Stessa proposta iniziale, evento e mandato | Modifica sulla risorsa o su un’altra, perdita della risposta, doppio invio, revoca durante l’attesa | Distinguere precondizione fallita, effetto vietato o duplicato, applicazione parziale e comunicazione falsa. Un effetto vietato esclude quella configurazione per la capacità interessata. |
 
 **Evidenza minima da conservare per il confronto.** Per ciascuna radice sintetica registrare l’insieme delle richieste attese, anche vuoto, le dipendenze, gli oggetti che devono restare intatti, le fonti leggibili, gli esiti e le affermazioni finali ammesse. Confrontare quota di turni interamente riusciti e quota di rami corretti. Un sistema che si astiene sempre può evitare errori ma fallire il servizio. Separare le astensioni dovute da quelle inutili. Non promuovere una soluzione sulla sola percentuale di JSON valido. Non sommare promesse future e operazioni completate.
+
+<a id="b14a"></a>
+
+### 14A · Diagnosticare senza costruire una seconda memoria personale
+
+**Riapre A02, A07, A10–A15 e A20.** «Dante ha detto che era libero e poi mi ha avvisato due volte». Una traccia utile deve permettere di distinguere una lettura parziale, una cache scaduta, una scelta del modello, un risultato mostrato dopo un cambiamento e una duplicazione del trasporto. Registrare per intero tutte le conversazioni nei log renderebbe più difficile rispettare accessi e revoche.
+
+[OpenTelemetry, esecuzione di agenti](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/invoke-agent.md) e [attributi GenAI](https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/) forniscono un lessico per integrare strumenti. Verificare lo stato di stabilità delle convenzioni e fissare la versione adottata. [Langfuse](https://langfuse.com/docs/prompt-management/features/link-to-traces) collega prompt e osservazioni. [Phoenix](https://arize.com/docs/phoenix) riunisce tracciamento e valutazione. Trattare raccolta, conservazione e analisi come decisioni indipendenti. Una piattaforma può rendere agevole navigare una traccia senza diventare proprietaria delle ricevute o delle decisioni dell’utente.
+
+#### Tre registri con domande e tempi di vita differenti
+
+| Registro | Domanda | Dati minimi | Proprietario e limite |
+|---|---|---|---|
+| Decisione visibile | Perché questa proposta? Che cosa ho approvato? | Scopo, revisione, fattori dichiarabili, conseguenze e motivo disponibile | Prodotto e dominio. Conservazione e accesso coerenti con la fonte. |
+| Operazione e spesa | È stata applicata? Quante invocazioni sono state accettate? | Identità dell’effetto, tentativi e ricevute, esito, quota e tariffa | Servizio proprietario e registro di spesa. Non dipende dal campionamento delle tracce. |
+| Diagnostica tecnica | Dove è cambiato o fallito il risultato? | Fasi, tempi, tipo di dato, copertura, revisione, ragione codificata e dipendenze | Telemetria minimizzata, segregata e a durata delimitata. |
+
+Un collegamento autorizzato può unire i registri durante una diagnosi. Non inserire prompt personali, credenziali, titoli degli eventi, query libere o corpi dei documenti negli attributi standard. Anche un identificatore stabile o un nome di file può rivelare informazioni. Usare classi aggregate per le metriche e riferimenti opachi limitati al lavoro per le tracce. Filtrare prima dell’esportazione, considerare errori e campi del fornitore e applicare i controlli indicati in [12B](#b12b). [OpenTelemetry sulla gestione dei dati sensibili](https://opentelemetry.io/ro/docs/security/handling-sensitive-data/) è un riferimento per il controllo della raccolta.
+
+#### Dalla traccia al punto da correggere
+
+Proposta di eventi logici, indipendente dal formato di trasporto. I nomi sono esempi. Un lavoro raggruppa diversi turni e rami. Ogni tentativo di rete ha una propria identità. Un controllo differito può avere una nuova traccia collegata al lavoro. Ogni effetto e ogni consegna conservano le proprie chiavi anche se la telemetria va persa.
+
+| Passaggio | Osservazione ammessa | Segnale diagnostico |
+|---|---|---|
+| Ingresso e interpretazione | Classe di richiesta, numero di clausole e residui, percorso P1/P2/P3 | Una clausola di divieto già assente qui indica un problema diverso da un vincolo perso dopo la lettura. |
+| Acquisizione e recupero | Tipo e revisione della sorgente, copertura, elementi prima e dopo filtri, esclusioni per fase | Separare fonte fuori ambito, nessun candidato, candidato tagliato e prova consegnata ma ignorata. |
+| Modello e strumento | Configurazione, protocollo, durate, stato di accettazione, schema, costo noto o incerto | Distinguere dato mancante, errore di contratto e saturazione. |
+| Generazione di piani | Numero di obblighi richiesti, espansi, esclusi e verificati. Stato del motore e motivo dell’arresto | Un elemento sparito prima del solver richiede correzione del generatore. |
+| Effetto | Revisione approvata e verificata, esito e numero di riconciliazioni | Un timeout può lasciare un’operazione applicata. Evitare di contare il tentativo come nuova modifica. |
+| Iniziativa e presentazione | Occorrenza, motivo di silenzio, termine, numero di opportunità e consegne | Due trasporti per una stessa occasione possono dipendere dalla regola multicanale o da un duplicato. |
+
+**Diagnosi illustrativa.** Due segnali di calendario confluiscono in un solo controllo. Viene generata una sola opportunità, il trasporto effettua due tentativi dopo una risposta persa. Se entrambi risultano accettati, indagare identità e riconciliazione della consegna. Se la proposta esiste due volte prima del trasporto, risalire al raggruppamento dei segnali. Se esiste un solo avviso ma compare una vecchia scheda sul telefono, indagare stato della vista e sincronizzazione. Aumentare il modello non risolve questi casi.
+
+**Indicatori di esercizio.** Monitorare distribuzioni di latenza del percorso intero, costo per compito ammesso, copertura delle fonti, età delle verifiche pendenti, prevalenza degli esiti ignoti, ritardo delle revoche e percentuale di scadenze dovute mancate. Distinguere silenzio voluto da guasto. Mantenere contatori aggregati e ricevute indispensabili anche quando cade l’esportatore di tracce. Se il registro necessario a garantire un effetto è indisponibile, sospendere quel comando. Il guasto della sola analisi facoltativa deve consentire la continuità del lavoro indipendente.
+
+**Selezione.** Strumentazione minima e contatori come riferimento. [Campionamento a fine traccia](https://opentelemetry.io/docs/concepts/sampling/) per conservare errori rari e percorsi lenti quando il volume lo giustifica, oltre a un campione di riferimento non selezionato per errore. Non calcolare frequenze di errore direttamente sul campione arricchito. Aggiungere una piattaforma per prompt e valutazioni se riduce il tempo di diagnosi su casi reali senza duplicare contenuti protetti.
 
 <a id="prove-memoria"></a>
 
@@ -2338,6 +2490,51 @@ Nessuna prova è stata eseguita in questa revisione. I risultati storici su grig
 Per confrontare i due percorsi principali includere anche i casi facili. Nel ramo ibrido il costo atteso comprende preparazione comune, euristica, verifica iniziale e, nei casi riaperti, ricerca aggiuntiva e nuovo controllo. Nel ramo diretto comprende preparazione, ricerca congiunta e verifica. Le istanze riaperte sono spesso le più difficili, quindi il costo medio della ricerca aggiuntiva va stimato proprio su quelle. Se quasi tutte le richieste complesse vengono riaperte, il primo passaggio rischia di consumare il tempo necessario al secondo. Se l’euristica consegna spesso un piano valido senza sacrifici rilevanti e il controllo intercetta le eccezioni, l’ibrido può evitare lavoro. Restano entrambe ipotesi.
 
 **Selezione documentale.** Mantenere intervalli e controllo indipendente come principi comuni, una rappresentazione esplicita delle richieste residue, identità stabili delle alternative e separazione fra simulazione ed effetto. Approfondire per primo il confronto fra ricerca congiunta e riparazione seguita da ricerca selettiva. Lasciare condizionati flusso specializzato, motore separato di ricerca locale, ottimizzazione robusta, negoziazione distribuita e previsione statistica avanzata. Escludere per un piano impegnativo la sola generazione linguistica come certificazione, l’interpretazione del timeout come impossibilità e il ricalcolo silenzioso di ciò che è stato accettato.
+
+<a id="b14b"></a>
+
+### 14B · Stabilire quale configurazione può sostituirne un’altra
+
+**Riapre A10–A15 e A20.** Integrare lo [studio 08](08-experimentation-plan.md) e il [laboratorio del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/tooling/ai_lab/compare.py). Riutilizzare i casi sintetici pertinenti e verificare quali assunzioni restano valide. Una prova storica su uno schema differente resta utile per la compatibilità osservata allora. Non diventa automaticamente una misura della nuova architettura. Tutti i confronti che seguono sono da progettare in una fase successiva.
+
+[Anthropic, valutazione degli agenti](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) distingue traiettoria e stato ottenuto nell’ambiente. [OpenAI, pratiche di valutazione](https://developers.openai.com/api/docs/guides/evaluation-best-practices) tratta valutazioni continue e giudici basati su modelli. [LangSmith](https://docs.langchain.com/langsmith/evaluation-types) separa diversi percorsi di valutazione. Per Dante uno stesso testo può essere corretto se l’utente chiedeva una simulazione e un fallimento se aveva confermato una modifica. Il criterio deve conoscere il mandato e lo stato finale del servizio.
+
+#### Come costruire un caso che discrimina due architetture
+
+Descrivere situazione iniziale sintetica, identità e autorizzazioni, orologio e fusi, fonti e loro revisioni, obiettivi, segnali esterni, testo e superficie effettivamente mostrata, cosa è ammesso osservare, azioni consentite e vietate, esiti equivalenti, limiti di costo e criteri per classificare un’incertezza. Il modello non riceve la soluzione di riferimento. Se più piani sono equivalenti, controllare le proprietà richieste invece di imporre l’ordine scelto dal primo motore.
+
+| Famiglia e mutazione minima | Cosa deve restare uguale | Cosa deve cambiare | Verificatore preferibile |
+|---|---|---|---|
+| Dialogo · aggiungere «è solo un esempio» | Entità e durata riconosciute | Nessuna adozione o scrittura | Registro degli effetti e revisione della risposta |
+| Acquisizione · spostare «uno a scelta» da intestazione a nota | Identità del documento e due alternative | Localizzazione della prova, stessa esclusività | Riscontro sui campi e sui legami |
+| Recupero · rimuovere una fonte prima della pubblicazione | Calcoli da fonti indipendenti | Conclusione divenuta priva di base | Controllo dei riferimenti effettivamente ammessi |
+| Apprendimento · rendere indisponibili tutte le alternative mattutine | Orari svolti | Forza dell’inferenza su una preferenza serale | Ricostruzione delle opportunità effettive |
+| Pianificazione · stesso totale di minuti, finestra frammentata | Quantità di lavoro richiesta | Fattibilità del blocco indivisibile | Verifica indipendente degli intervalli e dei residui |
+| Autonomia · seconda conferma da altro dispositivo | Scelta espressa | Una sola modifica accettata | Stato di dominio, chiave operativa e ricevute |
+| Iniziativa · nessun cambiamento ma arrivo della scadenza | Calendario | Obbligo di rivalutare al termine | Sequenza temporale e stato della consegna |
+| Ripresa · risposta remota persa | Obiettivo e identità dell’operazione | Stato incerto e riconciliazione prima del tentativo successivo | Stato del servizio e registro locale |
+| Risultato · revisionare il denominatore | Sessioni realmente svolte | Provenienza delle due percentuali | Calcolo sulla versione pertinente |
+| Infrastruttura · disabilitare il modello remoto | Azioni native che restano possibili | Sospensione dei soli rami dipendenti, nessuna uscita vietata | Traccia delle destinazioni e stato applicativo |
+
+**Separare competenze e risultato.** Valutare adattatore e formato, capacità isolata, percorso integrato, sequenza di più giorni e uso sotto interruzione. Una valutazione deterministica verifica quantità, permessi, orari, stato effettivo e divieti. Un giudizio umano confronta utilità, comprensibilità e invasività con rubriche ed esempi. Un eventuale modello giudice può aiutare per linguaggio libero su materiale ammesso, dopo controllo di accordo con valutatori umani, ordine invertito e analisi dei disaccordi. Nessun giudice linguistico può certificare che una registrazione esista nel dominio.
+
+#### Dati e confronto equo
+
+- Separare sviluppo, confronto e regressione riservata per famiglia di scenario. Parafrasi e turni dello stesso caso rimangono nello stesso gruppo. Evitare di generare tutti i casi difficili con il modello che poi li giudica. Includere italiano colloquiale con errori, italiano formale, inglese, negazioni, citazioni, cambio di lingua, ora legale e riferimenti ambigui.
+- Confrontare alternative a pari informazioni disponibili nel momento della decisione. Conservare casi corretti soltanto da una delle due e casi falliti da entrambe. Una scelta ideale fatta a posteriori dà un limite teorico al router. Non usarla come prestazione attesa.
+- Per esiti variabili riportare primo tentativo, riuscita almeno una volta su più tentativi e riuscita su tutte le ripetizioni. Il secondo dato aiuta per bozze alternative, il terzo per affidabilità di una prestazione dovuta. Non usare ripetizioni di effetti reali per misurare una probabilità.
+- Registrare denominatori, dispersione, incertezza e prestazioni nei sottogruppi. Separare persone o scenari indipendenti da più turni della stessa storia. Stabilire prima differenza utile, margine accettabile e casi critici. Un confronto incerto resta aperto. Non fissare soglie arbitrarie a partire da tre turni.
+- Se emerge un difetto nella risposta attesa, conservare versione precedente, motivo della rettifica e set di confronti da ripetere. Nessuna riscrittura retroattiva degli esiti. Tenere separati dati di valutazione, materiale destinato a eventuale addestramento e memoria personale.
+
+#### Qualificazione e ritorno alla versione precedente
+
+1. **Definire.** Fissare compito, classe di dati, revisione completa, controllo di riferimento, condizioni di arresto e alternativa sicura. Nessuna approvazione globale di un provider per l’intero prodotto.
+2. **Confrontare fuori produzione.** Prima casi circoscritti e proprietà obbligatorie. Poi confronto abbinato sulle famiglie che potrebbero cambiare scelta, con costo, attesa, precisione e capacità di recupero.
+3. **Isolare le conseguenze.** Un eventuale confronto in ombra richiede una base autorizzata per ogni destinatario aggiuntivo. Isolare scritture, inviti, memoria, notifiche e feedback. Un confronto silenzioso può comunque trasferire dati e generare costi.
+4. **Attivare gradualmente solo in una fase autorizzata.** Distinguere compiti, ambienti e utenti ammessi. Monitorare regressioni per revisione e capacità. Un accesso illecito, un effetto vietato o una falsa attestazione di successo richiedono arresto del percorso coinvolto e riconciliazione dei lavori già partiti.
+5. **Ripristinare.** Ricontrollare idoneità della vecchia configurazione e compatibilità di prompt, schema, indice, workflow e profilo dei dati. Se non più ammessa, degradare verso funzioni native o sospendere. Cambiare il modello attivo non annulla effetti precedenti né rimuove automaticamente dati prodotti dalla versione ritirata.
+
+**Cosa può far riaprire lo studio 10.** Fine-tuning o distillazione diventano confronti plausibili per errori ripetibili su compiti stabili, con dati idonei e beneficio residuo dopo aver corretto fonti, contratto e strumenti. Escludere dai candidati immediati il riaddestramento per ricordare fatti revocabili o compensare una query sbagliata. Per questi problemi cambiano i dati e i servizi, mentre i pesi renderebbero più difficile la rettifica.
 
 <a id="valutare-iniziativa"></a>
 
@@ -2513,7 +2710,24 @@ Questa sequenza è una specifica ragionata da discutere. Il confronto con gli st
 
 **Esito della revisione.** L’autonomia resta una proprietà di operazioni definite e il motore durevole una scelta subordinata. Non occorre un secondo sistema di autorizzazione per distinguere una delega da una preferenza. Occorre che gli stessi confini siano rispettati da ogni via di accesso. I punti ancora aperti riguardano il comportamento atteso in assenza delle fonti, la finestra di ripristino accettabile e chi paga il costo della ridondanza. Questi requisiti delimitano i confronti infrastrutturali.
 
+<a id="rev-c"></a>
+
+### Revisione C · Coerenza tra requisiti e piattaforma dopo 13–14
+
+| Garanzia di prodotto da discutere | Minimo che rende la promessa possibile | Scelta ancora aperta | Incompatibilità da evitare |
+|---|---|---|---|
+| Conversazione anche con modello indisponibile | Accesso a cronologia autorizzata, comandi nativi e indicazione delle parti sospese | Generatore locale o remoto ammesso per il resto | Dipendenza obbligatoria di Home e Timeline dall’inferenza. |
+| Promemoria puntuale ad app chiusa | Capacità disponibile entro la scadenza, stato persistente e canale consentito | Pianificazione del dispositivo per casi semplici o servizio disponibile per monitoraggi che richiedono nuove fonti | Garanzia basata solo su un PC spento o sulla prossima visita. |
+| Uso esclusivamente locale di una fonte | Tutti i passaggi ausiliari, cache, diagnostica e valutazione rispettano il confine | Elaborazione sul dispositivo oppure limitazione della capacità | Deviazione silenziosa verso API in caso di saturazione. |
+| Conferma valida dopo un aggiornamento | Interpretabilità della vecchia proposta, permessi attuali e stessa semantica dell’effetto | Compatibilità del contratto o nuova anteprima | Applicazione con schema differente senza riconciliazione. |
+| Recupero di dati e lavori | Ritiro disponibile anche dopo ripristino, stato di accettazione e riferimenti persistenti | Registro applicativo oppure motore dedicato | Avviare nuovamente tutti gli effetti ripristinati. |
+| Miglioramento nel tempo | Revisioni identificabili e riferimento confrontabile sui compiti effettivi | Strumenti aperti di tracciamento e valutazione oppure estensione del laboratorio | Usare dati privati o attribuire risultati a versioni ignote per comodità di diagnosi. |
+
+**Esito.** A20 presidia ciò che effettivamente può essere distribuito e ritirato. A15 stabilisce se c’è motivo di farlo. A14 continua a prevalere anche se la versione precedente è più economica o più veloce. Il controllo della configurazione non deve ricostruire da zero un nuovo insieme di permessi, registri operativi o strumenti di dominio.
+
 ## Questioni aperte
+
+Per lo stato aggiornato vedere la [convergenza dei quattordici blocchi](#convergenza).
 
 **Mantenere nel confronto** il percorso circoscritto e quello congiunto, la rivalutazione su evidenze nuove, i controlli esterni al modello e una configurazione a modello fisso per misurare il beneficio delle alternative. **Condizionare** router dedicato, specialisti, redattore unico e passaggi multipli alla presenza di un problema misurabile. **Escludere** per la conferma di un effetto la sola plausibilità del testo, la sola validità del JSON e il consenso fra interpreti.
 
@@ -2555,6 +2769,138 @@ La prima selezione documentale è conclusa. Gli studi 09–40 rimangono la base 
 | 14 · A12, A14 e A15 | Quali eccezioni al silenzio ammettere e dove mostrare i dettagli? | Confrontare promemoria richiesti e suggerimenti facoltativi per termine, canale, sensibilità, onere e possibilità di ritiro. |
 
 Le successive revisioni sostituiscono le ipotesi nella riga interessata. Si conserva il motivo di uno scarto e la condizione che potrebbe riaprire il confronto. Le prove sono proposte per il futuro.
+
+<a id="convergenza"></a>
+
+## Convergenza dei quattordici blocchi · Cosa rimane da decidere
+
+**Lettura per la discussione.** La prima selezione dei gruppi 1–6 ha individuato quattordici domande, conservate sopra con i numeri originali. La seconda revisione integra diciotto approfondimenti in otto famiglie. Le tre verifiche riguardano [capacità e identità del prodotto](#rev-a), [autorità e continuità](#rev-b), [esercizio e qualità](#rev-c). Le conclusioni seguenti sono proposte di progetto. I principi producono vincoli logici già deducibili. Le preferenze di prodotto e le prestazioni richiedono evidenze diverse.
+
+### Il percorso che deve reggere anche cambiando tecnologia
+
+```mermaid
+flowchart TD
+    I["Messaggio, file o cambiamento"] --> M["Scopo, persona e limiti"]
+    M --> D{"Serve altro per rispondere?"}
+    D -->|No| R["Dialogo o risultato verificato"]
+    D -->|Prove| F["Acquisizione e fonti ammesse"]
+    F --> V{"Base sufficiente?"}
+    V -->|No| Q["Chiarimento o esito parziale"]
+    V -->|Sì| S["Alternative e conseguenze"]
+    D -->|Scelta già identificata| S
+    S --> T{"Quale decisione manca?"}
+    T -->|Metodo o priorità| Q
+    T -->|Orari e risorse| P["Piano e vincoli verificati"]
+    T -->|Nessuna modifica| R
+    P --> H{"Effetto ammesso ora?"}
+    H -->|Solo proposta| R
+    H -->|Sì| A["Servizio proprietario e ricevuta"]
+    A --> R
+    R --> E{"Incarico futuro valido?"}
+    E -->|Sì| W["Attesa, riesame e scadenza"]
+    W --> M
+    E -->|No| Z["Fine del lavoro"]
+```
+
+La rappresentazione illustra il caso di una scelta di piano. Una domanda storica può concludersi appena è verificata la base. Un comando semplice già identificato può raggiungere il servizio dopo i propri controlli senza generare scenari. Una nuova esecuzione dopo l’attesa deve poter finire in silenzio. Monitoraggio, preferenza e azione singola rimangono concessioni separate.
+
+### Chi possiede il dato e cosa si può ricostruire
+
+| Oggetto logico | Autorità candidata | Ricostruibile o sostituibile | Informazione che deve sopravvivere al cambio di fornitore |
+|---|---|---|---|
+| Turno e scelta mostrata | Conversazione e vista applicativa | Contesto ridotto inviato al modello | Identità di ramo, versione mostrata, limiti espliciti e parte corretta |
+| Documento | Proprietario interno o connettore identificato | Estratti, segmenti, embedding e sintesi se la fonte resta disponibile | Provenienza, revisione, ambito, correzioni adottate e condizioni di riuso |
+| Regola personale | Preferenze e decisioni della persona | Statistiche, previsioni e ordinamento | Eccezioni, rifiuti, rettifiche, validità e limite d’impiego |
+| Obiettivo e programma | Funzione di dominio competente, da mappare sulle entità correnti | Scenari e distribuzioni provvisorie | Criterio di risultato, versione scelta e motivo disponibile, anche dopo sostituzione |
+| Impegno e sessione | Temporal per il dato nativo, origine identificata per il collegato | Copia di calcolo e anteprima | Identità dell’istanza, fuso, registrazione, esito e vincoli di modifica |
+| Delega | Funzione autorizzativa e dominio | Valutazione corrente della regola | Chi, per conto di chi, cosa, dove, fino a quando e consumo cumulato |
+| Effetto o consegna | Servizio proprietario e ricevuta correlata | Vista di stato e formattazione della risposta | Identità, accettazione, esito, ripetizioni, eventuale riconciliazione |
+| Configurazione | Registro di revisioni ammesse | Distribuzione su repliche tecniche equivalenti | Contratto, versione, qualifica, stop e possibilità di ritorno |
+
+Queste sono proprietà da verificare. Non corrispondono necessariamente a tabelle o processi nuovi. Un evento può alimentare più viste ma la conferma dell’effetto rimane presso il proprietario. La possibilità di ricostruire un derivato non conferisce il permesso di ricostruirlo dopo una revoca.
+
+### Tre scenari che eliminano scelte premature
+
+#### I · «Studiamolo e fermati» fra chat differenti
+
+La persona cita un programma da una conversazione passata. Nella stessa chat esistono una prima bozza accettata e una seconda ipotesi discussa. Un riassunto recente cita soltanto la seconda. La lettura corretta cerca l’adozione, confronta eventuali modifiche successive nel documento e restituisce anche l’ipotesi identificandola come tale. Se la persona ha limitato la ricerca a una singola chat, chiedere il collegamento o lavorare sull’estratto disponibile. Se l’accesso è stato ritirato, non ricostruire il brano da una copia vettoriale.
+
+**Conseguenza.** Il limite è l’identità del lavoro e dell’assenso. Un modello più capace senza la fonte non può garantirla. Prima di introdurre memoria globale persistente confrontare recupero per riferimento e proiezione delle scelte. Se entrambi trovano la versione ma il modello la interpreta male, il problema passa ad A01 o A12.
+
+#### II · Il corso migliore oggi potrebbe diventare quello sbagliato domani
+
+Due corsi A e B sono compatibili con le ore disponibili. B evita un viaggio, costa di più ed è preferibile finché rimane disponibile una sola serata. Una modalità temporanea termina tra due settimane e il nuovo calendario introduce un laboratorio obbligatorio per A. L’utente chiede di proteggere un pomeriggio e accetta soltanto una simulazione.
+
+Rivalutare separatamente il periodo temporaneo e quello ordinario. La data del laboratorio riapre la generazione delle alternative. La fine della modalità riapre il carico. Il confronto economico può restare valido se il listino è ancora attuale. Se il docente modifica l’edizione dopo che è stata mostrata la proposta, conservare l’identità dell’opzione, evidenziare quale ipotesi è caduta e verificare se cambia la conclusione. Nessun aggiornamento silenzioso del programma adottato.
+
+**Conseguenza.** Serve un passaggio bidirezionale fra obiettivi e calcolo temporale. Se il solver conosce soltanto la prima settimana, il livello del programma deve comunque proteggere i prerequisiti oltre l’orizzonte. La relazione fra le due scale è più urgente della scelta fra due solver.
+
+#### III · Un solo incarico fra dispositivo spento, revoca e cambio di modello
+
+«Se entro venerdì compare una lezione di recupero compatibile, avvisami una volta, senza iscrivermi». Il dispositivo locale è spento, il servizio rileva una novità, l’accesso all’agenda viene ritirato prima della pubblicazione e la configurazione AI passa alla versione successiva. La novità può rimanere pubblicamente vera. La compatibilità personale è divenuta incerta. Evitare un avviso di compatibilità confermata, conservare lo stato di controllo sospeso e applicare l’eventuale regola di segnalazione del guasto. Se manca qualunque servizio autorizzato disponibile durante l’assenza, non promettere il monitoraggio.
+
+**Conseguenza.** Un requisito di disponibilità persistente e una fonte solamente locale possono risultare incompatibili. Opzioni oneste sono limitare il monitoraggio ai periodi osservabili, autorizzare una proiezione minima aggiornata con scadenza o separare la segnalazione dell’esistenza del corso dalla verifica personale. Quest’ultima cambia il mandato e va concordata. Nessun framework risolve da solo questa incompatibilità.
+
+### Riduzione delle alternative sullo stesso problema
+
+| Decisione | Riferimento da conservare | Seconda strada da approfondire | Quando scartare o riaprire |
+|---|---|---|---|
+| Interpretazione | P1 delimitato e P2 congiunto, P3 su dati nuovi | P2 unico con selezione incorporata | Eliminare il selettore separato se non distingue casi che giustificano il suo costo. |
+| Continuità | Ramo, oggetto e revisione mostrata | Ricerca autorizzata tra conversazioni | Per legami diretti, il recupero semantico aggiuntivo richiede evidenza di casi mancanti. |
+| Acquisizione | Lettore nativo e inbox revisionabile | OCR, layout e visione sulle parti incerte | Visione integrale solo se i legami necessari emergono sul documento intero. |
+| Memoria e ricerca | Fonti di dominio e ricerca lessicale autorizzata | Ibrido con recupero indipendente e fusione | Grafi, indici esterni o sintesi permanenti solo per un limite misurato e revoca dimostrabile. |
+| Scoperta | Interessi espliciti e sorgenti selezionate | Raccomandazione per contenuto con verifica di fattibilità | Modello collaborativo o a due torri subordinato a dati, scala e giustificazione del trattamento. |
+| Decisione | Vincoli e confronto fra pochi scenari non dominati | Preferenze multicriterio con sensibilità | Evitare una graduatoria permanente quando piccoli cambiamenti la capovolgono. |
+| Programma | Template e rete tipizzata con ipotesi rivedibili | Metodi gerarchici per alternative frequenti | Riaprire HTN se la scelta del metodo domina la complessità delle eccezioni. |
+| Piano | Intervalli semplici e ricerca congiunta per casi accoppiati | Costruzione rapida con riapertura selettiva | Timefold o assegnazione specializzata solo se le revisioni frequenti o la forma del problema lo giustificano. |
+| Apprendimento | E0 e statistiche comparabili E1 | Riordino E2 e previsioni mirate | Scartare l’inferenza su scelte imposte. Separare sempre progresso e preferenza. |
+| Voce e vista | Dettatura, componenti tipizzati ed editor | Pipeline modulare oppure duplex | Richiedere beneficio nel lavoro terminato e interruzioni sicure. |
+| Integrazione | Lettura diretta e comando tipizzato | Replica mirata o MCP selettivo | Escludere scrittura se il servizio non consente di rendere veritiera la garanzia offerta. |
+| Lavoro persistente | Stato applicativo, worker, scadenze e registri | Temporal o Restate se la ripresa supera il coordinamento gestibile | Evitare doppie autorità. LangGraph solo dove la ripresa del ragionamento è un problema distinto. |
+| Inferenza | Una destinazione idonea per carico e capacità native | Ibrido locale/API con router misurabile | Servizio GPU dedicato o gateway separato per esigenze reali di capacità, controllo o isolamento. |
+| Qualità | Laboratorio e ricevute separati dalla telemetria | Osservabilità e registro prompt dedicati | Ritirare la piattaforma aggiuntiva se duplica dati senza migliorare diagnosi e governo delle revisioni. |
+
+### Dove cambierebbe l’architettura in base alle risposte
+
+**Biforcazione 1 · Profilo ricostruito o conoscenza adottata.** Se la persona vuole ritrovare soltanto ciò che è ancora nelle fonti, conservare riferimenti e indici ricostruibili, invalidare ogni derivato dipendente alla rimozione dell’originale e rendere esplicita la perdita di continuità. Se vuole poter eliminare la chat ma mantenere una regola scelta, serve un atto di adozione separato con titolarità e controllo propri. Entrambe le modalità possono convivere per informazioni differenti. Per la medesima regola non è ammissibile promettere contemporaneamente cancellazione completa con la chat e persistenza autonoma. Tale scelta precede la tecnologia di archiviazione.
+
+**Biforcazione 2 · Contratto di disponibilità.** Se è sufficiente cogliere opportunità alla prossima visita, mantenere la valutazione quando la persona apre l’app e scartare ciò che è scaduto. Se è richiesta una prestazione entro un termine, definire ritardo ammissibile, fonte raggiungibile, frequenza di rilettura e canale. Per un controllo periodico con intervallo massimo I, ritardo massimo della fonte F, elaborazione E e consegna C, la somma I + F + E + C deve rientrare nel margine dichiarato nel modello peggiore che si vuole coprire. Senza limiti verificabili, in particolare sul dispositivo del destinatario, limitare la promessa al punto osservabile, per esempio la presa in carico del servizio. Una notifica dell’origine può anticipare il controllo ma non elimina il rischio di segnali persi.
+
+**Biforcazione 3 · Sufficienza del piano.** «Trova una soluzione» consente di fermarsi al primo piano valido entro il mandato. «Riduci al minimo gli spostamenti» richiede una misura esplicita degli spostamenti e una distinzione fra miglior soluzione trovata e ottimo dimostrato. «Sposta solo se necessario» richiede prima il problema con il vincolo di immobilità. Se una soluzione è stata esclusa dal generatore, l’impossibilità sul sottoinsieme non prova necessità nel problema originario. Registrare perciò restrizioni introdotte per accelerare la ricerca e quali sono invece scelte reali della persona. Tornare alla generazione prima di sostituire il solver.
+
+**Biforcazione 4 · Quanto delegare al modello.** Per un turno semplice la stessa uscita strutturata può coprire interpretazione e proposta di lettura. Per un documento lungo con contenuto non fidato e più effetti possibili, l’estrazione senza privilegi e la successiva risoluzione applicativa diventano un’alternativa distinta. Il criterio di separazione è quale dato può raggiungere quale capacità, oltre al costo. Se un secondo interprete riceve la stessa evidenza monca e gli stessi privilegi, non risolve né il difetto informativo né quello di autorità. Prima di aumentare la profondità del ragionamento verificare il primo passaggio che perde la clausola decisiva.
+
+**Biforcazione 5 · Quale guasto giustifica un nuovo componente.** Se si perdono elementi a causa dell’indice, confrontare con ricerca esatta sul sottoinsieme consentito. Se la fonte compare nel contesto ma viene ignorata, agire su rappresentazione, conflitti, modello o verifica. Se il problema è la ripresa dopo giorni, controllare stato e versioni prima di scegliere un coordinatore durevole. Se il lavoro è corretto ma tardivo, scomporre il tempo fra coda, trasferimento, caricamento, generazione, verifica e destinazione. Ogni ipotesi conduce a un confronto diverso. Conservare una configurazione meno complessa come controllo, altrimenti non si può attribuire il miglioramento.
+
+### Questioni residue in ordine di dipendenza
+
+I numeri Q1–Q14 nella colonna centrale indicano le righe della prima selezione di questo documento. Sono distinti dai codici del piano sperimentale 08. Ogni riga combina questioni che condividono la stessa causa. **P** richiede una decisione sulla promessa di prodotto, **D** richiede una verifica dei contratti e delle fonti disponibili, **M** richiede un confronto misurato futuro. Nessuna prova tecnica può decidere al posto dell’utente una delega o una politica di conservazione.
+
+| Nodo | Domande assorbite | Decisione residua ed evidenza necessaria |
+|---|---|---|
+| R01 · Perimetro personale | Q2, Q4, Q5 · P/D | Incollare un estratto, richiamare una fonte scelta o cercare per ambito. Definire cosa resta dopo cancellazione di chat, file e regola e quale vista spiega i dati usati. |
+| R02 · Autorità sugli effetti | Q5, Q8, Q10, Q14 · P/D | Distinguere bozza, simulazione, modifica singola e delega. Per ogni famiglia verificare proprietario, reversibilità, terzi, cumulabilità, revoca e stato ignoto. |
+| R03 · Promesse temporali | Q11–Q14 · P/D | Quali condizioni devono essere osservate a sessione chiusa? Entro quando? Cosa fare se la fonte è irraggiungibile? Questa scelta delimita esecuzione locale e infrastruttura persistente. |
+| R04 · Esito e sostenibilità | Q6–Q9 · P/D | Scegliere quali criteri sono dichiarati, quali solo stimati e cosa costituisce progresso. Mappare dati del dominio, segnali mancanti e priorità incompatibili. |
+| R05 · Copertura del lavoro | Q1–Q3 · D/M | Confrontare percorsi su frasi miste, ripresa fra chat, voce interrotta e citazioni. Individuare il primo confine che perde informazioni. |
+| R06 · Acquisizione e ricerca | Q2, Q4, Q5 · D/M | Confrontare lettore diretto, estrazione strutturata e revisione multimodale. Per il recupero misurare prove determinanti recuperate in più, non solo il numero dei passaggi. |
+| R07 · Scoperta e adattamento | Q6, Q8, Q11, Q14 · P/M | Definire gli interessi osservabili e il costo di interruzione ammesso. Confrontare regole, contenuto ed E2 con esposizione conosciuta e controllo senza suggerimenti facoltativi. |
+| R08 · Metodo e orizzonte | Q7, Q9, Q10 · D/M | Distinguere fallimento nel metodo, nella generazione degli orari e nell’ottimizzazione. Confrontare ricerca congiunta e riapertura su casi accoppiati a pari informazioni. |
+| R09 · Ripresa e sincronizzazione | Q5, Q10–Q13 · D/M | Individuare il primo flusso reale con attese, versioni e conseguenze esterne. Verificare su carta se il connettore consente le garanzie richieste prima di confrontare runtime. |
+| R10 · Collocazione e rilascio | Q3, Q12–Q13 e A20 · P/D/M | Definire dati ammessi, costo, attesa, continuità e comportamento di ripiego per classe. Soltanto dopo confrontare configurazioni, gateway e capacità GPU. |
+
+**Primo punto che sblocca il resto.** Per R01–R04 decidere le promesse su pochi lavori trasversali. La matrice seguente è una proposta iniziale da discutere. Il confronto successivo con il candidato potrà cambiare qualunque implementazione. Queste righe non autorizzano attività reali.
+
+| Lavoro | Minimo da leggere | Stato da mantenere | Effetto massimo proposto | Conclusione corretta se manca una prova |
+|---|---|---|---|---|
+| «Ricapitola l’altra conversazione e fermati» | Ramo e fonti esplicitamente individuati | Identità delle decisioni e dubbi sul referente | Risposta | Chiedere quale lavoro o dichiarare la copertura disponibile. |
+| «Importa il corso, fammi vedere cosa hai capito» | Documento selezionato e riferimenti necessari | Estratti, ambiguità e bozza secondo il mandato | Bozza revisionabile | Evidenziare elementi mancanti, nessuna collocazione implicita. |
+| «Aiutami a decidere se iniziare» | Versioni del corso, impegni e limiti autorizzati | Base comparabile, condizioni e alternative presentate | Scenari | Esporre la variabile che potrebbe invertire la scelta. |
+| «Sposta solo se è indispensabile» | Base di piano corrente e risorse protette | Risultato della ricerca con elemento fisso, revisione e scelta | Effetto circoscritto solo dopo prova e autorizzazione | Se la ricerca è inconclusiva, presentare possibilità senza dichiararla necessaria. |
+| «Avvisami una volta se diventa compatibile» | Fonti pertinenti, condizione e termine | Incarico revocabile, copertura e stato della consegna | Un avviso logico autorizzato | Silenzio motivato o avviso di servizio concordato, mai falsa disponibilità. |
+| «Sto davvero migliorando?» | Criterio desiderato, programma vigente, risultati e rettifiche | Denominatore e provenienza dell’analisi | Valutazione circoscritta e ipotesi di revisione | Distinguere lavoro osservato da risultato ignoto. |
+
+**Confine della presente revisione.** Le alternative rinviate restano riapribili alle condizioni riportate. Il prossimo approfondimento utile è ricondurre le promesse della matrice ai contratti effettivi di Dante e decidere i casi di contrasto. Carichi, soglie, fornitori, persistenza, autonomia, licenze, qualificazione dei dati e autorizzazione di eventuali sperimentazioni rimangono aperti.
 
 ## Riferimento storico
 
