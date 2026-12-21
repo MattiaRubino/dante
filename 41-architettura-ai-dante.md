@@ -1,6 +1,6 @@
 # Dante AI — Studio architetturale integrato
 
-**21 dicembre 2026 · Studio integrato dei gruppi 1–14 · Approfondimenti R01–R07 e revisione congiunta E**
+**21 dicembre 2026 · Studio integrato dei gruppi 1–14 · Approfondimenti R01–R10 e revisione congiunta F**
 
 La decisione centrale è quanto lavoro affidare a ciascun componente per dare una risposta utile e fedele, anche dopo un ripensamento. Il parametro di confronto è l’intera richiesta risolta, con gli effetti consentiti, i dati effettivamente trasferiti, il tempo di attesa e il costo dei tentativi falliti.
 
@@ -16,7 +16,9 @@ La decisione centrale è quanto lavoro affidare a ciascun componente per dare un
 
 [Revisione D · R01–R04](#rev-d) · [R05 · Comprensione e correzioni](#r05) · [R06 · Acquisizione e ricerca](#r06) · [R07 · Scoperta e adattamento](#r07)
 
-**Lettura di insieme** · [Revisione E](#rev-e) · [Incroci](#rev-e-incroci) · [Percorso e contratti](#rev-e-percorso) · [Casi](#rev-e-casi) · [14 blocchi e A01–A20](#rev-e-mappa) · [Scelte e questioni R08–R10](#rev-e-esito)
+[Revisione E · R01–R07](#rev-e) · [R08 · Metodo e orizzonte](#r08) · [R09 · Ripresa e sincronizzazione](#r09) · [R10 · Collocazione e rilascio](#r10)
+
+**Lettura di insieme** · [Revisione F](#rev-f) · [Struttura proposta](#rev-f-proposta) · [Incroci](#rev-f-incroci) · [14 blocchi e A01–A20](#rev-f-mappa) · [Casi](#rev-f-casi) · [Alternative e incompatibilità](#rev-f-scelte) · [Decisioni aperte](#rev-f-esito)
 
 **Base e qualità delle evidenze.** Studio del 21 dicembre 2026. [Candidato applicativo](https://github.com/MattiaRubino/dante/tree/d4ccaf6051fa393036eed984ce6afce52e7f68d5) distinto da [main](https://github.com/MattiaRubino/dante/tree/950384e7c899c0054c5eb50641e62151610f2fac). I collegamenti interni al progetto fissano la revisione osservata. Le guide di prodotto descrivono esperienze pubbliche, API e sorgenti indicano meccanismi, i casi e i contratti proposti sono deduzioni progettuali. I collegamenti esterni a rami mobili e guide possono cambiare. Verificare versione e licenza prima dell’adozione. Nessuna attività eseguita sul prodotto, nessun accesso a dati personali, nessun nuovo benchmark. Mondi esclusi.
 
@@ -892,6 +894,8 @@ La replica è un’opzione per letture rapide. Per «sposta solo se resta libero
 
 ### 9B · Dall’intenzione a un programma rivedibile
 
+[R08 · Orizzonte mobile](#r08-tempo) · La parte impegnativa del piano può essere più breve della parte che bisogna analizzare. Conservare oltre il bordo le ultime finestre utili dei prerequisiti indivisibili.
+
 [R04 · Carico e ripartizione delle durate](#r04-piano)
 
 **Riapre A01–A05, A07, A10–A12 e A14.** [Goal](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/domain/concepts/goal.md) identifica il risultato desiderato. La [creazione](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/product/v1-goal-and-program-creation.md) consente modalità rapida, assistita e da fonte. Il [ciclo di vita](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/product/v1-goal-and-program-lifecycle.md) permette di sostituire o sospendere il percorso senza riscrivere il passato. I termini di prodotto vanno ricondotti al dominio corrente prima di progettare oggetti persistenti. Un obiettivo di una singola attività e un risultato personale di lungo periodo hanno ambiti diversi.
@@ -1187,6 +1191,8 @@ Il confronto economico comprende il tempo speso dalla persona a correggere l’a
 
 ### 13A · Scegliere dove eseguire ciascun lavoro
 
+[R10 · Hardware e concorrenza](#r10-locale) · Per configurazioni ibride separare la componente di cache degli strati ad attenzione completa dagli altri stati del modello. I dati della baseline restano riferimenti storici.
+
 **Riapre A04–A08, A13–A15.** Integrare [ruoli dei modelli](02-models.md), [voce](05-voice-and-interaction.md), [infrastruttura](06-infrastructure-and-costs.md), [selezione](36-routing-decisions.md) ed [economia dell’inferenza](40-inference-economics.md). Prima escludere destinazioni non autorizzate per dati e capacità. Fra quelle residue scegliere come condividere risorse fra chat, voce, elaborazioni documentali e lavoro differito.
 
 **Interpretazione delle misure storiche.** Nella [baseline candidata, Fase 1.2](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md) la riga Qwen3.5-4B riporta avvio di 12,8 secondi, 95,4 token/s, 74 ms al primo frammento caldo e massimo campionato di 3.408 MiB nel giro diretto a 16K. I 3/3 turni pubblicati provengono dal dialogo a 4K. Per Qwen3.5-9B il giro diretto riporta 22,2 secondi di avvio e 5.698 MiB massimi, con 3/3 turni nel dialogo a 4K. Sono condizioni e campioni distinti. I 74 ms non sono il tempo di risposta della Home. Il picco di un singolo processo non assegna il margine residuo di una GPU da 8 GB a una seconda sessione. I tre turni non qualificano il modello per le azioni o per dati personali. Nessuna nuova misura in questa revisione.
@@ -1221,6 +1227,8 @@ Per un decoder con cache KV classica, una stima del solo contenuto KV è data da
 <a id="motore-piano"></a>
 
 ### A04–A06, A09 e A13 · Quale motore serve per questa richiesta
+
+[R08 · Scelta del metodo di calcolo](#r08-motori) · Quando l’impossibilità è una precondizione dell’azione, la copertura della ricerca entra nel controllo di autorità. Riaprire anche le ripartizioni ammesse.
 
 La distinzione operativa è quanto una scelta restringa le altre e quale garanzia sia richiesta. Due soli impegni possono richiedere ricerca congiunta. Cento finestre indipendenti possono richiedere soltanto un’intersezione. Il selettore di A06 riguarda la comprensione linguistica. La scelta del metodo di calcolo compete ad A04 e A05 e può cambiare senza richiamare il modello.
 
@@ -1352,6 +1360,8 @@ Il quantile del singolo compito non garantisce la riuscita della giornata. Se tr
 
 ### A05, A07 e A10–A12 · Che cosa si può affermare dopo il calcolo
 
+[R08 · Necessità, sufficienza e unicità](#r08-garanzie) · Una modifica può bastare senza essere necessaria. Distinguere la prova che qualcosa debba cambiare dalla prova che debba cambiare proprio l’oggetto scelto.
+
 La verifica ha quattro oggetti. La richiesta è stata tradotta fedelmente? Le fonti coprono le condizioni rilevanti? Il piano rispetta quelle condizioni? Quanto è stata esplorata la ricerca? La conferma dell’effetto costituisce una quinta domanda successiva. Una risposta positiva su un oggetto non sostituisce le altre.
 
 | Esito effettivo | Formula comprensibile | Conseguenza per l’orchestrazione |
@@ -1397,6 +1407,8 @@ Per costruire confronti futuri riutilizzare l’idea di APIGen-MT e degli ambien
 <a id="b11b"></a>
 
 ### 11B · Integrazioni, dati sincronizzati ed effetti remoti
+
+[R09 · Capacità per operazione](#r09-fonti) · Collegare lettura, cursore, precondizione, chiave di ripetizione ed effetti verso terzi alla versione reale del servizio. Una protezione sul singolo oggetto può lasciare scoperta la fascia libera.
 
 [R02 · Effetti remoti e riconciliazione](#r02-ripresa)
 
@@ -1695,6 +1707,8 @@ Gli esiti sono esempi sintetici. Una compensazione successiva può lasciare un i
 
 ### A02, A05, A07 e A13 · Riparare il piano senza destabilizzare la settimana
 
+[R08 · Riparazione](#r08-motori) · Estendere il calcolo ai concorrenti per risorse e alle dipendenze di confine. Separare i blocchi protetti dalla persona da quelli fissati solo per ridurre il costo della ricerca.
+
 Il confronto fra [Timefold, ripianificazione](https://docs.timefold.ai/timefold-solver/latest/responding-to-change/non-disruptive-replanning), [orizzonte continuo](https://docs.timefold.ai/timefold-solver/latest/responding-to-change/continuous-planning), [Horolog](https://github.com/ujjwalredd/horolog/blob/91a5cbfff4c4b8bd2ce9d4b24e43f9cfce40d09a/services/api/horolog/solver/greedy.py), [Reclaim](https://help.reclaim.ai/en/articles/15280604-reclaim-2-0-faq) e [Motion](https://www.usemotion.com/help/time-management/auto-scheduling/reference-auto-scheduling/how-auto-scheduling-works-behind-the-scenes) suggerisce una distinzione pratica. Cambiano la disponibilità, la soluzione desiderabile e l’autorizzazione a modificarla con tempi diversi. Una lettura aggiornata può rendere utile ricalcolare un’anteprima, lasciando intatto il calendario reale.
 
 #### Stabilità, identità e raggio del cambiamento
@@ -1900,6 +1914,8 @@ Per A12 confrontare una motivazione breve visibile («Ho privilegiato il mattino
 
 ### 13B · Dal percorso logico alla configurazione effettivamente eseguita
 
+[R10 · Scelta per capacità](#r10-routing) · Prima di introdurre un selettore addestrato confrontare due configurazioni ben scelte e una regola semplice, registrando anche le regressioni del secondo passaggio.
+
 **Riapre A04, A06, A09–A11, A13–A15. Introduce A20, governo della configurazione.** Una stessa intenzione può produrre risultati diversi cambiando modello, template di dialogo, policy, dati ammessi, serializzazione degli strumenti, recupero, motore di pianificazione o regole di pubblicazione. Versionare il nome del modello copre solo un fattore.
 
 #### Chi deve possedere che cosa
@@ -1958,6 +1974,8 @@ Mantenere come riferimento una singola applicazione modulare con esecutori separ
 
 ### 12B · Conservazione, revoca e continuità del servizio
 
+[R09 · Correzioni offline e ripristino](#r09-casi) · Un annullamento locale può non essere ancora noto al servizio remoto. Distinguere invio dell’annullamento, riconoscimento e operazioni già uscite.
+
 [R01 · Revoca durante il lavoro](#r01-ripresa)
 
 **Riapre A07–A08, A10–A14 e A16–A19.** La [revoca nella memoria](#revoca) si estende alle copie che possono ancora condizionare il lavoro. [ChatGPT, memoria](https://help.openai.com/en/articles/8590148-memory-in-chatgpt) e [gestione di file e conversazioni](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt) offrono esempi di cicli di vita distinguibili. Per Dante definire prima l’esito percepibile di ogni comando. Evitare un interruttore unico che lasci la persona incerta su cosa sarà usato domani.
@@ -1999,6 +2017,8 @@ Un motore può governare la ripresa interna e un altro la durata del processo so
 <a id="lavoro-durevole"></a>
 
 ### A04, A07, A09, A11 e A14 · Come eseguire un incarico che sopravvive al turno
+
+[R09 · Coordinatori a confronto](#r09-runtime) · La registrazione di un passaggio permette di riprendere il lavoro. Per capire se una scrittura sia già avvenuta conta anche il contratto del destinatario.
 
 [R03 · Opzioni di esecuzione e ripresa](#r03-scelte)
 
@@ -2287,6 +2307,8 @@ Il confronto economico deve sommare selezione, input, generazione, recupero, ver
 
 ### 13C · Costo, tempo utile e dimensionamento per servizio
 
+[R10 · Contabilità del lavoro](#r10-costo) · Verificare anche la durata tariffaria delle scritture in cache e la possibilità di costi ignoti dopo un’interruzione.
+
 **Riapre A06–A07, A11–A15 e A20.** Il costo di un turno, quello di un lavoro finito e quello di mantenere una promessa per un mese hanno denominatori diversi. Integrare l’analisi della cascata del blocco 1 con la disponibilità operativa. Le cifre sotto sono esempi dimensionali, senza prezzi commerciali correnti o simulazioni eseguite.
 
 #### Contabilità del percorso completo
@@ -2549,6 +2571,8 @@ Per confrontare i due percorsi principali includere anche i casi facili. Nel ram
 
 ### 14B · Stabilire quale configurazione può sostituirne un’altra
 
+[R10 · Rilascio](#r10-rilascio) · Se cambia un modello o il suo formato, cercare anche le regressioni sui singoli lavori. Conservare una via di ritiro compatibile con le decisioni pendenti.
+
 [Revisione E · Qualificazione](#rev-e-mappa) · Verificare anche i casi in cui un dato corretto deve rimanere fuori dalla risposta e quelli in cui una nuova versione non deve emettere un secondo avviso.
 
 [Revisione D · Controllo delle dipendenze](#rev-d-mappa)
@@ -2785,13 +2809,15 @@ Questa sequenza è una specifica ragionata da discutere. Il confronto con gli st
 
 ## Questioni aperte
 
-Alla [convergenza dei quattordici blocchi](#convergenza) seguono [R01–R04 e revisione D](#rev-d) e [R05–R07 con il riesame di insieme](#rev-e).
+Alla [convergenza dei quattordici blocchi](#convergenza) seguono [R01–R04 e revisione D](#rev-d), [R05–R07 e revisione E](#rev-e) e [R08–R10 con il riesame complessivo F](#rev-f).
 
 **Mantenere nel confronto** il percorso circoscritto e quello congiunto, la rivalutazione su evidenze nuove, i controlli esterni al modello e una configurazione a modello fisso per misurare il beneficio delle alternative. **Condizionare** router dedicato, specialisti, redattore unico e passaggi multipli alla presenza di un problema misurabile. **Escludere** per la conferma di un effetto la sola plausibilità del testo, la sola validità del JSON e il consenso fra interpreti.
 
 <a id="selezione"></a>
 
 ### Selezione trasversale dopo i sei gruppi
+
+[Esito dopo R01–R10](#rev-f-esito) · La prima selezione e le quattordici domande rimangono il punto di partenza storico. La revisione F distingue le scelte di prodotto dalle alternative che richiedono misure.
 
 La prima selezione documentale è conclusa. Gli studi 09–40 rimangono la base delle evidenze. Questa tabella indica quali decisioni meritano ancora confronto, quali possono convivere e quale risultato renderebbe superfluo un ramo. Non costituisce approvazione di un’architettura esecutiva.
 
@@ -2943,9 +2969,9 @@ I numeri Q1–Q14 nella colonna centrale indicano le righe della prima selezione
 | R05 · Copertura del lavoro | Q1–Q3 · D/M | [Approfondimento](#r05) · Separare interpretazione, preparazione ed effetto. Resta da misurare quando la revisione indipendente evita omissioni rispetto a P1/P2 con rivalutazione mirata. |
 | R06 · Acquisizione e ricerca | Q2, Q4, Q5 · D/M | [Approfondimento](#r06) · Scegliere la prova per affermazione. Restano da confrontare lettura nativa, visione mirata, lessico e recupero ibrido sul primo punto di perdita. |
 | R07 · Scoperta e adattamento | Q6, Q8, Q11, Q14 · P/M | [Approfondimento](#r07) · Separare interesse, influenza, contatto e risultato. Restano da decidere interessi inferibili, costo di interruzione e beneficio di E2 rispetto all’ordine neutro. |
-| R08 · Metodo e orizzonte | Q7, Q9, Q10 · D/M | Distinguere fallimento nel metodo, nella generazione degli orari e nell’ottimizzazione. Confrontare ricerca congiunta e riapertura su casi accoppiati a pari informazioni. |
-| R09 · Ripresa e sincronizzazione | Q5, Q10–Q13 · D/M | Individuare il primo flusso reale con attese, versioni e conseguenze esterne. Verificare su carta se il connettore consente le garanzie richieste prima di confrontare runtime. |
-| R10 · Collocazione e rilascio | Q3, Q12–Q13 e A20 · P/D/M | Definire dati ammessi, costo, attesa, continuità e comportamento di ripiego per classe. Soltanto dopo confrontare configurazioni, gateway e capacità GPU. |
+| R08 · Metodo e orizzonte | Q7, Q9, Q10 · D/M | [Approfondimento](#r08) · Metodo, ripartizione, collocazione e confine della ricerca. Resta da decidere quali alternative siano equivalenti e quale prova di necessità richiedere per ciascun effetto. |
+| R09 · Ripresa e sincronizzazione | Q5, Q10–Q13 · D/M | [Approfondimento](#r09) · Copertura delle fonti, ripresa su più dispositivi, versioni e ricevute. Resta da qualificare ogni promessa per connettore e scegliere quando serve un coordinatore dedicato. |
+| R10 · Collocazione e rilascio | Q3, Q12–Q13 e A20 · P/D/M | [Approfondimento](#r10) · Collocazione per operazione, capacità, trattamento dei dati e costo per lavoro utile. Restano aperti i vincoli di servizio, le configurazioni e le soglie di rilascio. |
 
 **Primo punto che sblocca il resto.** Per R01–R04 decidere le promesse su pochi lavori trasversali. La matrice seguente è una proposta iniziale da discutere. Il confronto successivo con il candidato potrà cambiare qualunque implementazione. Queste righe non autorizzano attività reali.
 
@@ -2958,7 +2984,7 @@ I numeri Q1–Q14 nella colonna centrale indicano le righe della prima selezione
 | «Avvisami una volta se diventa compatibile» | Fonti pertinenti, condizione e termine | Incarico revocabile, copertura e stato della consegna | Un avviso logico autorizzato | Silenzio motivato o avviso di servizio concordato, mai falsa disponibilità. |
 | «Sto davvero migliorando?» | Criterio desiderato, programma vigente, risultati e rettifiche | Denominatore e provenienza dell’analisi | Valutazione circoscritta e ipotesi di revisione | Distinguere lavoro osservato da risultato ignoto. |
 
-**Confine della presente revisione.** Le alternative rinviate restano riapribili alle condizioni riportate. R01–R04 confrontano queste promesse con i contratti di Dante. La [revisione D](#rev-d-casi) ripercorre le sei richieste con le dipendenze emerse. La [revisione E](#rev-e-casi) le riesamina dopo R05–R07, includendo letture incomplete, correzioni e influenza personale. Carichi, soglie, fornitori, persistenza, autonomia, licenze, qualificazione dei dati e autorizzazione di eventuali sperimentazioni rimangono aperti.
+**Confine della presente revisione.** Le alternative rinviate restano riapribili alle condizioni riportate. R01–R04 confrontano queste promesse con i contratti di Dante. La [revisione D](#rev-d-casi) ripercorre le sei richieste con le dipendenze emerse. La [revisione E](#rev-e-casi) le riesamina dopo R05–R07, includendo letture incomplete, correzioni e influenza personale. La [revisione F](#rev-f-casi) verifica la compatibilità delle proposte con generazione dei piani, stati intermedi, sede di esecuzione e garanzie di ripresa. Carichi, soglie, fornitori, persistenza, autonomia, licenze, qualificazione dei dati e autorizzazione di eventuali sperimentazioni rimangono aperti.
 
 <a id="r01"></a>
 
@@ -3227,16 +3253,18 @@ Lettura statica di [contesto utente](https://github.com/MattiaRubino/dante/blob/
 
 ### 8 · Cosa chiuderei e cosa può ancora farmi cambiare idea
 
+[Precisazione R10](#r10-cache) · Il riuso del prefisso del modello, la copia della fonte e lo storico per il recupero hanno scadenze e proprietari diversi.
+
 [Precisazione R07](#r07-evidenze) · Una preferenza ammessa e correttamente ricordata può essere fuori contesto. Controllare anche l’uso improprio sulle richieste in cui dovrebbe restare neutra.
 
 | Nodo collegato | Raccomandazione di partenza | Quando approfondire o riaprire |
 |---|---|---|
 | [R02 · Autorità](#r02) | Separare lettura puntuale, adozione autonoma e modifica di un oggetto operativo. | Definire cosa conta come consenso per ciascuna azione, se sia revocabile e cosa accade a un’azione già partita. Vedi i limiti della [conferma puntuale](#r02-ripresa). |
-| [R03 · Tempi](#r03) e [R09 · Ripresa](#b11b) | Rileggere le fonti necessarie e conservare solo lo stato indispensabile per gli incarichi autorizzati. | Un avviso promesso a sessione chiusa richiede un contratto di copertura, ritardo e consegna. L’incarico può sopravvivere alla chat solo se dichiarato. |
-| [R04 · Risultati](#r04) e [R08 · Metodo](#b9a) | Tenere distinte preferenza, prestazione registrata, piano e progresso. | Se cambia una rettifica o manca una settimana di dati, verificare quale conclusione rimane sostenibile prima di cambiare programma. |
+| [R03 · Tempi](#r03) e [R09 · Ripresa](#r09) | Rileggere le fonti necessarie e conservare solo lo stato indispensabile per gli incarichi autorizzati. | Un avviso promesso a sessione chiusa richiede un contratto di copertura, ritardo e consegna. L’incarico può sopravvivere alla chat solo se dichiarato. |
+| [R04 · Risultati](#r04) e [R08 · Metodo](#r08) | Tenere distinte preferenza, prestazione registrata, piano e progresso. | Se cambia una rettifica o manca una settimana di dati, verificare quale conclusione rimane sostenibile prima di cambiare programma. |
 | [R05 · Comprensione](#r05) e [R06 · Recupero](#r06) | Conservare autore, ambito, riferimenti e correzioni. Prima lettura diretta, poi ricerca su fonti ammesse. | Misurare separatamente confusione fra soggetti, errori di ramo, prove perdute e insufficienza della lettura. |
 | [R07 · Adattamento](#r07) | Regole esplicite autonome e inferenze revocabili soltanto ove ammesse. | Valutare se una proposta di regola riduce davvero correzioni e interruzioni rispetto a una stima calcolata per il singolo lavoro. |
-| [R10 · Collocazione](#b13a) | Stessi limiti alla sorgente, alle chiavi di ricerca e ai derivati. | Scartare per quella classe di dati i percorsi che non possono rispettare il ritiro richiesto. Confrontare poi qualità, costo e latenza. |
+| [R10 · Collocazione](#r10) | Stessi limiti alla sorgente, alle chiavi di ricerca e ai derivati. | Scartare per quella classe di dati i percorsi che non possono rispettare il ritiro richiesto. Confrontare poi qualità, costo e latenza. |
 
 **Decisioni di prodotto ancora aperte.** Proporrei di rendere la ricerca oltre la chat disponibile su richiesta entro un ambito riconoscibile. Per le regole esplicitamente salvate proporrei persistenza autonoma visibile già alla conferma. Per le inferenze personali partirei dall’uso circoscritto al lavoro, con eventuale adozione separata. Il punto delicato è se consentire una cronologia ancora leggibile ma esclusa dall’uso automatico dopo un «dimentica». Mostrerei questa distinzione insieme alla possibilità di intervenire anche sulla fonte. Una misura di accuratezza non può approvare questi comportamenti per conto della persona.
 
@@ -3357,6 +3385,8 @@ Se la persona accetta esclusivamente il risultato congiunto e rifiuta ogni stato
 <a id="r02-scelte"></a>
 
 ### 5 · Quando serve un motore di regole
+
+[Precisazione R08–R09](#r09-effetti) · Anche quando lo spostamento è necessario, il destinatario potrebbe non poter garantire la condizione sino all’effetto. Considerare la sola proposta.
 
 [Precisazione R05](#r05-stato) · L’interpretazione della clausola può richiedere un modello. La verifica della conseguenza autorizzata resta indipendente da quel modello.
 
@@ -3500,6 +3530,8 @@ Riprendere [la sequenza già descritta](#martedi). L’obiettivo è trovare 150 
 <a id="r03-scelte"></a>
 
 ### 5 · Quando basta un processo applicativo e quando serve un coordinatore
+
+[Precisazione R09](#r09-sync) · Aggiornare una sottoscrizione non ripara automaticamente le lacune. Distinguere il momento finale dell’incarico dall’ultima consegna utile alla persona.
 
 [Precisazione R06](#r06-versioni) · Un coordinatore può riprendere l’incarico anche quando il connettore non permette di ricostruire gli stati intermedi. Limitare la promessa al dato osservabile.
 
@@ -3669,6 +3701,8 @@ Un errore frequente sarebbe usare solo le sessioni concluse per stimare il lavor
 <a id="r04-scelte"></a>
 
 ### 5 · Quali componenti servono davvero
+
+[Precisazione R08](#r08-casi) · Nel caso dei 120 minuti, cinque minuti aggiuntivi su una finestra possono sbloccare trenta minuti di lavoro. Ricalcolare la deroga minima prima di proporre una riduzione del metodo.
 
 [Precisazione R07](#r07-confronti) · Misurare il progresso separatamente dall’effetto di proporre il percorso. Una registrazione in più può rendere visibile un lavoro che si sarebbe svolto comunque.
 
@@ -3945,6 +3979,8 @@ Esempio. L’assistente ha generato «A alle 17, B alle 18 con un invito a Marta
 
 ### 6 · Confronto statico col candidato e confronti ancora utili
 
+[Precisazione R10](#r10-routing) · Il secondo interprete va valutato sulle omissioni recuperate e sugli errori introdotti. Il testo consegnato al secondo passaggio deve ancora contenere la clausola decisiva.
+
 Sul ramo candidato d4ccaf605, [intent.coverage](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/intent.py) delimita il dialogo anche tramite clausole e segnali di richieste operative. [planner.prepare](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/planner.py#L125-L154) può restituire una risoluzione nativa prima del contesto ordinario e distingue un percorso di estrazione con condizioni più strette. [conversation.State](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/conversation.py#L272-L300) collega possibili correzioni e ordinali in condizioni di adiacenza. [structured_output](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/structured_output.py#L235-L246) valida la risposta JSON finalizzata. Il [percorso di dialogo](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/dialogue.py#L338-L365) ricontrolla arresto, termine, accesso e posizione necessaria. Questi sono punti di innesto statici. Non ho eseguito il candidato.
 
 - **Conservare** il limite al dialogo generico, i riferimenti alle fonti, la verifica indipendente della risposta e i controlli di cancellazione. Una richiesta che il percorso non sa eseguire deve conservare un esito onesto.
@@ -4099,6 +4135,8 @@ Conclusione tecnica. Per un archivio personale sceglierei prima accesso nativo e
 <a id="r06-versioni"></a>
 
 ### 5 · Quale edizione era vera, chi può leggerla ora e quando riaprire il lavoro
+
+[Precisazione R09](#r09-sync) · Oltre agli oggetti esistenti, un piano dipende dall’assenza di occupazioni in una fascia. Un inserimento tardivo può invalidare la proposta senza variare gli oggetti già letti.
 
 | Cambiamento durante il lavoro | Regola proposta | Effetto sul risultato |
 |---|---|---|
@@ -4312,6 +4350,8 @@ Le differenze sulla raggiungibilità non risultano significative. Cambiano anche
 
 ### 6 · Che cosa si potrà misurare e che cosa rimarrebbe indimostrato
 
+[Precisazione R08](#r08-dante) · Confrontare lo spareggio personale sullo stesso insieme di alternative. Una diversa generazione degli orari può spiegare da sola un miglioramento apparente.
+
 **Il limite dei dati disponibili.** [Li e colleghi, valutazione su notizie Yahoo!](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/published-3.pdf#page=1) mostrano il confronto per riproduzione di decisioni su registri raccolti con randomizzazione e ipotesi specifiche sulla sequenza di eventi. Nel caso semplice si mantiene un evento quando la politica da valutare avrebbe fatto la stessa scelta osservata. Aumentando le alternative cala il materiale utilizzabile. Un assistente che modifica l’agenda cambia le occasioni successive. La distribuzione di domani può dipendere da ciò che ha fatto oggi. Un confronto su righe indipendenti non basta per stimarne l’esito settimanale.
 
 Nel codice aperto di Vowpal Wabbit, [costruzione delle probabilità](https://github.com/VowpalWabbit/vowpal_wabbit/blob/00196b35f63bcb8a6d66966e2b4cf67d6a2bd335/vowpalwabbit/core/src/reductions/cb/cb_explore_adf_greedy.cc#L51-L75) e [campionamento della scelta](https://github.com/VowpalWabbit/vowpal_wabbit/blob/00196b35f63bcb8a6d66966e2b4cf67d6a2bd335/vowpalwabbit/core/src/reductions/cb/cb_sample.cc#L65-L95) sono passaggi distinti. La strategia mostrata distribuisce una quota uniforme sulle alternative e assegna il residuo alle migliori, gestendo i pareggi. Esempio con quattro azioni, una migliore e quota 0,2. La migliore riceve 0,85 e le altre 0,05 ciascuna. Se un filtro successivo elimina un’opzione o una regola invia comunque un avviso, i valori iniziali possono non descrivere la decisione effettiva. Un punteggio di pertinenza, la confidenza dichiarata dal modello e la probabilità di esposizione hanno tre significati distinti.
@@ -4505,13 +4545,944 @@ Le [responsabilità già esaminate in D](#rev-d-mappa) restano il punto di confr
 
 **Da discutere come prodotto.** Quali casi possono creare una regola indipendente dalla fonte. Quali effetti e trasferimenti sono autorizzabili con un comando diretto. Quale copertura promettere per i controlli fuori sessione. Che cosa significa equivalente fra due percorsi. Se ammettere ipotesi di interesse oltre ai temi scelti e su quali superfici. Quali costi di interruzione e quali margini di errore siano accettabili. Gli studi esterni non decidono per la persona.
 
-**Prossimi tre approfondimenti, ancora aperti.**
+**Approfondimenti individuati in E e sviluppati in [R08](#r08), [R09](#r09) e [R10](#r10).**
 
 1. **R08 · Metodo e orizzonte.** Riprendere il caso dei 120 minuti di [R04](#r04-piano) e il volantino a scelta esclusiva. Confrontare generazione, riparazione e ricerca congiunta sullo stesso insieme di prove. Chiedere al motore quale alternativa è stata esclusa, quando è indispensabile modificare qualcosa e se il piano neutro è ancora disponibile. Separare qualità del metodo e beneficio incrementale di E2.
 2. **R09 · Ripresa e sincronizzazione.** Seguire la stessa opportunità tra due dispositivi, rettifica della fonte, consenso cambiato, ritardo e ricevuta mancante. Prima verificare che la fonte consenta la promessa. Poi confrontare stato applicativo persistente e coordinatore durevole. Stabilire esattamente quando limitare la risposta o sospendere un effetto.
 3. **R10 · Collocazione e rilascio.** Usare gli stessi lavori per confrontare locale, remoto ammesso e combinazione per passaggio. Considerare dati trasferiti e derivati, latenza di coda, disponibilità fuori sessione, costo delle letture inutili, ritiro e ripiego. Una soluzione più economica che perde la clausola, il termine o il controllo sulla fonte non è equivalente.
 
-**Stato.** Approfondimento documentale completato fino a R07. Le matrici definiscono le alternative da portare alla decisione e i confronti che potrebbero discriminarle. Nessun risultato quantitativo su Dante, modifica del prodotto, adozione di dipendenze o autorizzazione di esperimenti. Il candidato e la copia storica restano riferimenti separati.
+**Stato alla revisione E.** Approfondimento documentale completato fino a R07. Per il quadro successivo vedere la [revisione F](#rev-f). Le matrici definiscono le alternative da portare alla decisione e i confronti che potrebbero discriminarle. Nessun risultato quantitativo su Dante, modifica del prodotto, adozione di dipendenze o autorizzazione di esperimenti. Il candidato e la copia storica restano riferimenti separati.
+
+<a id="r08"></a>
+
+## R08 · Quale percorso scegliere, quanto pianificare e quando riaprire la ricerca
+
+**21 dicembre 2026 · Q7, Q9, Q10 · D/M.** Integra [spazio disponibile](#spazio-piano), [motori](#motore-piano), [garanzie](#prova-piano), [scelta del percorso](#b9a), [programma](#b9b), [R04](#r04-piano), [R06](#r06-prova) e [R07](#r07-adattamento). L’oggetto dello studio è il modo in cui l’assistente tratta un obiettivo e i suoi vincoli. La definizione completa di programmi e Mondi rimane esterna a questo lavoro.
+
+**Scelta che proporrei.** Tenere separati il metodo ammesso dalla persona, le ripartizioni ammesse da quel metodo e la collocazione nel tempo. Risolverli insieme quando una scelta locale rischia di escludere l’unica combinazione valida. Per una modifica circoscritta partire dal piano esistente e dalle dipendenze toccate. Se il problema richiede una prova di necessità, usare da subito una ricerca che possa produrla o dichiarare quali possibilità restano fuori. Conservare una proposta neutra prima dell’eventuale spareggio personale.
+
+[Evidenze](#r08-studi) · [Modello comune](#r08-modello) · [Casi discriminanti](#r08-casi) · [Motori e riapertura](#r08-motori) · [Orizzonte](#r08-tempo) · [Garanzie](#r08-garanzie) · [Dante e selezione](#r08-dante)
+
+<a id="r08-studi"></a>
+
+### 1 · Dove convergono prodotti, studi e codice
+
+#### Il linguaggio può descrivere un vincolo e poi violarlo nella soluzione
+
+| Evidenza esterna | Che cosa è stato misurato | Conseguenza per il progetto |
+|---|---|---|
+| [Natural Plan, tabella 2](https://arxiv.org/pdf/2406.04520) di Google DeepMind | Nella prova di calendario, 1.000 casi e cinque esempi nel contesto, le accuratezze dei cinque modelli pubblicate vanno dal 19,9% al 48,9%. È un riferimento storico su disponibilità ed esigenze espresse in linguaggio naturale. | Conservare la richiesta in forma verificabile. Usare il dominio anche per controllare una soluzione apparentemente intuitiva. La graduatoria dei modelli di quell’epoca non decide la scelta odierna. |
+| [SCHEDBench, tabelle 2–4](https://aclanthology.org/2026.findings-emnlp.852.pdf) | Su 1.132 istanze della configurazione a variazione completa, il migliore dei 13 modelli produce il 55,9% di soluzioni ammissibili. La media fra modelli è 15,2%. Sul sottoinsieme di 470 casi cambiare la forma della richiesta porta la media dal 26,1% al 21,5% nel confronto riportato. | Variare ordine e formulazione delle stesse clausole. Verificare separatamente comprensione, esistenza di un piano valido e qualità fra i piani validi. I problemi combinatori industriali hanno una difficoltà diversa da una giornata personale. |
+| [PEARL e CalConflictBench](https://arxiv.org/pdf/2601.11957), preprint | Conflitti sequenziali per utenti sintetici, con preferenze organizzative e feedback. Gli autori riportano una riduzione relativa del 55% dell’errore medio rispetto alla migliore base di confronto nel loro esperimento. | Mantenere aperta l’ipotesi di apprendere come ordinare conflitti ripetuti. Il generatore sintetico conosce le preferenze che definiscono il risultato corretto. In Dante una scelta può essere imposta e la preferenza può mutare. R07 resta necessario prima di trasferire il metodo. |
+| [CalBench, configurazioni a costo uniforme e variabile](https://arxiv.org/pdf/2605.09823), preprint | Agenti che coordinano agende private. La valutazione distingue riuscita, costo di coordinamento, costo delle informazioni condivise ed efficienza della comunicazione. | Chiedere prima quali finestre siano utilizzabili, evitando di acquisire il motivo di ogni indisponibilità. Il benchmark non conferisce accesso né giustifica un agente permanente per ogni partecipante. |
+
+Le percentuali provengono da protocolli diversi. Non si può sottrarre il 48,9% dal 55,9% per stimare un miglioramento dei modelli. Il risultato trasferibile è una separazione delle responsabilità. Un modello estrae «deve esserci almeno una sessione continua da un’ora». Un generatore deve mantenere disponibile quella possibilità. Un verificatore ricontrolla il piano contro la richiesta originale, comprese le parti che il generatore potrebbe aver dimenticato.
+
+#### Cosa rendono configurabile le applicazioni
+
+| Riferimento | Meccanismo documentato | Trasferimento che sceglierei | Punto da progettare autonomamente |
+|---|---|---|---|
+| [Motion](https://www.usemotion.com/help/time-management/auto-scheduling/reference-auto-scheduling/what-auto-scheduling-considers) | Durata, frammentazione, priorità, scadenze e finestre di lavoro concorrono alla programmazione. | Distinguere il totale di lavoro dal minimo di una singola parte e dal periodo in cui può cadere. | Evitare che la pressione di una scadenza estenda da sola gli orari autorizzati. |
+| [Reclaim Tasks](https://help.reclaim.ai/en/articles/5108936-tasks-overview-protect-time-for-task-work-before-deadlines) | Distingue durata richiesta e durata minima e massima degli eventi. Il massimo interviene anche nella distribuzione dei blocchi. | Distinguere durata del singolo segmento, separazione necessaria, limiti giornalieri e frequenza. | Due blocchi contigui possono violare l’intenzione di distribuire il lavoro pur rispettando il limite per blocco. |
+| [Timefold, pianificazione continua](https://docs.timefold.ai/timefold-solver/latest/responding-to-change/continuous-planning) | Nell’esempio della turnazione si calcolano dodici giorni e se ne pubblicano quattro. | Separare finestra di verifica, dettaglio e porzione impegnativa. | Il rapporto tre a uno è specifico dell’esempio. Il confine utile dipende da scadenze, risorse rare e tempo di reazione. |
+| [Timefold, ridurre le modifiche](https://docs.timefold.ai/timefold-solver/latest/responding-to-change/non-disruptive-replanning) | Si possono bloccare entità già assegnate o quantificare il costo di modificarle. | Un divieto deve restare un vincolo. Un disagio autorizzato può diventare un criterio. | Una penalità molto alta non offre la stessa garanzia di un divieto, soprattutto se l’obiettivo cresce con il numero di attività. |
+
+Le guide di Motion e Reclaim descrivono l’esperienza e le impostazioni. Non documentano a sufficienza il motore interno per attribuire loro CP-SAT, ricerca locale o un’architettura ad agenti. Il contributo del codice aperto è poter esaminare come rappresentare concretamente quelle scelte.
+
+#### Un terzo percorso fra modifica puntuale e ricalcolo totale
+
+Lo studio [Impact of optimization scope on solution quality and stability](https://www.sciencedirect.com/science/article/pii/S0360835226001440) confronta quattro ampiezze di intervento nel caso di una produzione con risorse alternative. Nella sintesi degli autori, con tempi di decisione stretti, il metodo guidato dalle operazioni interessate ottiene uno scostamento percentuale relativo medio dello 0,76% contro il 4,15% del ricalcolo globale di riferimento. Gli autori attribuiscono un ruolo specifico alla scelta delle operazioni riaperte tramite confronto per sottrazione. Il dato viene dalla sintesi pubblica e riguarda il loro problema, la loro funzione obiettivo e il budget di ricerca adottato.
+
+Non c’è contraddizione matematica. A vincoli e obiettivo identici, una ricerca globale completata fino all’ottimo include anche le soluzioni locali ammesse. Con tempo limitato può però spendere il budget su decisioni irrilevanti. Viceversa una modifica sul solo elemento in conflitto può spostare il danno sul giorno dopo. La prima alternativa che terrei per Dante è calcolare quali attività competono davvero per le risorse che cambiano, verificare al confine gli effetti indiretti e allargare se rimane un dubbio importante.
+
+[Hooker, Planning and Scheduling by Logic-Based Benders Decomposition](https://pubsonline.informs.org/doi/10.1287/opre.1060.0371) offre un’altra strada. Un livello assegna lavoro alle risorse, un altro verifica la realizzabilità temporale. Le incompatibilità dimostrate dal secondo restringono le scelte del primo. È utile se molte allocazioni condividono lo stesso ostacolo. Trasferirei subito la disciplina di restituire un motivo verificabile al livello superiore. L’adozione di una decomposizione matematica completa richiederebbe vantaggi misurati sul caso personale.
+
+<a id="r08-modello"></a>
+
+### 2 · Contratto fra obiettivo, metodo e calendario
+
+Per «voglio arrivare pronto all’esame di giugno» il termine può essere fissato, mentre il carico richiesto resta incerto. Per «devo fare le tre esercitazioni assegnate entro venerdì» le tre unità sono obbligatorie anche se lo stesso tempo potrebbe essere utilizzato diversamente. Un’unica durata da calendarizzare perderebbe questa differenza.
+
+| Livello | Informazioni che deve poter ricevere e restituire | Proprietario della decisione | Condizione che lo riapre |
+|---|---|---|---|
+| Obiettivo | Esito desiderato, periodo, misura, condizioni minime, impegno verso terzi | Persona e fonte competente per l’eventuale attestazione | Cambio dell’esito, termine o criterio R04 |
+| Metodo | Alternative ammesse, requisiti, equivalenze, quantità e prerequisiti | Persona, programma o regola di dominio documentata | Nuova edizione, metodo sostituito, prerequisito mancante |
+| Lavoro residuo | Unità non assolte, contributi validi, recuperi, interruzioni, scadenze parziali | Registro operativo e criterio della misura | Correzione, annullamento, completamento reale |
+| Ripartizione | Minimo e massimo per blocco, numero di giorni, continuità, pause, preparazione e sovrapposizioni ammesse | Regole del metodo e vincoli personali espliciti | Cambio di durata, finestra perduta o risorsa divenuta rara |
+| Collocazione | Intervalli, fusi, sedi, risorse, indisponibilità, calendario e revisioni | Dominio temporale con fonti R06 | Modifica di un oggetto, eccezione a una serie, cambiamento della disponibilità |
+| Impegno | Piano proposto, scelta mostrata, libertà di modifica, effetti indiretti e conferma | R02 con verifica dell’operazione | Modifica sostanziale, scadenza, revoca o esito esterno incerto |
+
+**Il lavoro entra una volta sola.** Un corso può contribuire all’obiettivo linguistico e a quello di formazione professionale. Se entrambi ammettono la stessa lezione, attribuire il contributo ai due criteri e occupare l’agenda una volta. Se il programma richiede esercitazioni distinte, impedire il doppio conteggio. Le ore pianificate non scalano automaticamente quelle ancora da svolgere. Mantenere separati lavoro richiesto, assegnato a un piano, confermato, effettivamente svolto e riconosciuto come valido.
+
+#### Formalizzazione minima per confrontare due implementazioni
+
+Sia C l’insieme dei metodi consentiti, dopo la verifica delle fonti. Per un metodo c, B(c) contiene le ripartizioni compatibili. Per ogni ripartizione b, T(c,b) contiene le collocazioni che rispettano vincoli e risorse. Una soluzione è la terna (c,b,t). Un motore che esplora soltanto un sottoinsieme di B può dimostrare l’impossibilità entro quel sottoinsieme. Per estendere il risultato occorre una ragione che copra tutto il resto.
+
+- Per una scelta esclusiva obbligatoria la somma delle presenze dei metodi ammessi vale uno. Se la decisione è se iniziare, includere esplicitamente la possibilità di rinviare, con la sua conseguenza. Evitare di introdurre un’opzione vuota che fa apparire risolto un incarico obbligatorio.
+- Per un lavoro divisibile, ogni segmento presente ha durata attiva compresa fra il minimo e il massimo. Un segmento assente contribuisce zero al lavoro, alla preparazione e al numero di giorni. Il totale segue il requisito effettivo, per esempio esattamente 120, almeno 120 o fino a 120. Queste tre richieste non sono intercambiabili.
+- Il costo di attivazione può dipendere dal segmento, dalla giornata o dal passaggio fra due attività. Se sono necessari dieci minuti per preparare l’attrezzatura una sola volta nella stessa sede, attribuirli a ogni sottoattività sovrastima l’occupazione. Se bisogna tornare a casa, aggregare i costi può sottostimarla.
+- Una risorsa esclusiva ammette al più un intervallo attivo nello stesso momento. Una risorsa condivisa richiede un limite di capacità. Il tempo di viaggio può dipendere dall’ordine, dal luogo e dall’ora di partenza. Un margine costante può essere un’approssimazione dichiarata soltanto se sufficiente alla domanda.
+- Un prerequisito può richiedere la fine di una sessione, la validazione di un risultato oppure l’arrivo di un documento. Il primo entra nell’orario, il secondo o il terzo possono richiedere un’attesa R09. Una data prevista futura non prova l’avvenuta validazione.
+- L’orizzonte deve includere le dipendenze a cavallo dei bordi. Se è vietato ripetere una certa seduta in giorni consecutivi, il lunedì richiede anche lo stato della domenica precedente. Se serve un giorno di recupero successivo, la domenica impegna il lunedì anche fuori dalla vista.
+
+**Vincoli continui e granularità.** Usare unità intere compatibili con il dominio, intervalli con inizio incluso e fine esclusa, tempi assoluti per durate fisiche e regole civili nel relativo fuso per ricorrenze locali. Se un appuntamento finisce alle 09.07 e servono 23 minuti entro le 09.30, l’unica partenza è 09.07. Una griglia a quarti d’ora la perde. Si può usare il passo grosso per candidati rapidi e riaprire sui confini esatti. Arrotondare occupazioni verso l’esterno evita alcune sovrapposizioni ma può creare falsi impossibili. Se la giornata attraversa un cambio d’ora, non assumere che 1.440 minuti di orologio locale equivalgano alla durata fisica di quella data.
+
+**Da decidere come prodotto.** Una preferenza E0 può essere un limite rigido o un criterio di confronto. Una stima E1 può far presentare un piano come rischioso, senza cancellare la durata espressamente scelta. Un segnale E2 può cambiare l’ordine fra alternative comparabili. Nessuno dei tre autorizza da solo a trasformare «almeno due giorni distinti» in «due intervalli nello stesso giorno».
+
+<a id="r08-casi"></a>
+
+### 3 · Casi in cui le architetture danno risposte diverse
+
+Tutti i calcoli sono esempi su carta. Servono a definire quale proprietà una tecnologia dovrà rispettare. Nessuna esecuzione del pianificatore è stata condotta.
+
+#### A · I 120 minuti di lavoro attivo della revisione R04
+
+Riprendiamo i 120 minuti di esercizio, da 30 a 60 minuti per seduta, preparazione non sovrapponibile di 10 minuti per seduta, finestre in giorni distinti di 70, 70, 50, 40 minuti. Per il confronto seguente assumiamo al massimo una seduta in ciascuna finestra e nessun altro limite, salvo quelli indicati. Con una finestra di ampiezza W, la capacità attiva è zero se W è minore di 40, altrimenti il minore fra 60 e (W − 10). Questa formula vale soltanto sotto tali assunzioni.
+
+| Variazione | Calcolo e conclusione lecita | Quale scelta tecnica discrimina |
+|---|---|---|
+| Tutte le finestre disponibili | Capacità 60, 60, 40, 30. Due sessioni da 60 lasciano liberi due giorni. Tre da 40 riducono la durata massima. Quattro da 30 aumentano il costo di preparazione. | Generare distribuzioni diverse prima di personalizzare l’ordine. Le tre soluzioni non sono automaticamente equivalenti per il metodo. |
+| Persa la prima finestra da 70 | Restano 60, 40, 30 attivi. Con due sole sedute si arriva al massimo a 100. Con tre, 50 + 40 + 30 raggiunge 120. | Un generatore di sole durate uniformi può produrre un falso impossibile. Riaprire durata e cardinalità nella misura consentita. |
+| Serve una seduta intera da 60 | 60 + 30 + 30 è ammissibile dopo la perdita. Se ne servono due da 60, manca una seconda finestra di almeno 70. | Un vincolo sulla forma può decidere l’esito pur lasciando invariato il totale. |
+| La preparazione sale a 15 dopo la perdita | Capacità 55, 35, 0. La finestra da 40 lascia 25, sotto il minimo. Totale massimo 90. Mancano almeno 30 minuti attivi. | Qui la sola riorganizzazione entro le finestre date non basta. Il limite superiore dimostra l’incompatibilità. |
+| Si possono aggiungere 5 minuti solo all’ultima finestra del caso precedente | La capacità passa da 0 a 30. Ora 55 + 35 + 30 è fattibile. | Un deficit di 30 minuti attivi può essere risolto da 5 minuti di apertura in più. Chiedere «trova altri 30 minuti» sarebbe una spiegazione fuorviante. |
+| Preparazione di 15 con le quattro finestre iniziali | Capacità 55, 55, 35, 0. La soluzione 45 + 45 + 30 usa 60, 60, 45 minuti. | Le varianti con perdita e senza perdita hanno gli stessi parametri di durata, ma prove di fattibilità diverse. |
+
+**Nuova deduzione.** Nel caso con capacità 60, 40, 30 e requisito esatto 120, se sono ammesse tre sessioni, l’ultima deve essere da 30. Le prime due devono totalizzare 90. Indicando con d la durata della prima, sono valide tutte le coppie d e 90 − d con d fra 50 e 60 inclusi. A passo di un minuto esistono undici ripartizioni per quell’ordine di finestre. Non occorre elencare tutte le partenze possibili per scoprire che una ripartizione esiste. Se la persona vuole una distribuzione uniforme, minimizzare prima lo scarto fra durata massima e minima porta a 50, 40, 30. Se vuole preservare una seduta da 60, cambia il risultato. Una preferenza sul giorno può essere valutata solo dopo questi vincoli.
+
+#### B · Il volantino e il criterio «sposta solo se indispensabile»
+
+La fonte R06 consente un solo turno tra sabato 9–12 e domenica 14–17. Il sabato è occupato da un’attività spostabile solo su conferma. La domenica sembra libera, ma occorrono 40 minuti di viaggio e un altro impegno inizia alle 17.30 nella sede di arrivo. Il punto critico è il rientro.
+
+1. Se il titolo della seconda riga era stato perso, recuperare il turno prima di ottimizzare. Se la nota è «uno a scelta», il piano con entrambi i turni soddisfa un obiettivo inesistente.
+2. Verificare la soluzione senza spostare nulla. Con i dati assunti, la domenica termina alle 17 e il primo arrivo possibile è 17.40. Il sabato ha già un conflitto. Le due alternative documentate non bastano a calendario fermo.
+3. Se i 40 minuti sono una stima e un collegamento verificabile impiega 25, cambia la conclusione. Con tale collegamento esiste una variante domenicale con 5 minuti di margine. Riportare il rischio se non c’è un margine minimo dichiarato. Con un minimo richiesto di 10 la variante fallisce ancora.
+4. Anche quando nessuna alternativa a calendario fermo è compatibile, non è ancora provato che serva spostare **proprio il sabato**. Potrebbe bastare spostare l’impegno della domenica. Risolvere con il sabato bloccato e tutte le altre modifiche ammesse, poi scambiare i ruoli se utile.
+5. Se l’iscrizione è facoltativa, distinguere «indispensabile per partecipare a questa edizione» da «indispensabile per raggiungere il mio obiettivo». Riaprire il metodo solo se l’obiettivo e il mandato lo consentono. Prezzo, rimborso, avvisi agli invitati e iscrizione restano effetti distinti.
+
+Con una prova completa su due turni e tempi certi può bastare un confronto esplicito. Un risolutore più potente non risolve il dubbio sul mezzo, sulla versione della fonte o sul potere di modificare un impegno.
+
+#### C · La trappola del piano migliore per una sola attività
+
+Lunedì c’è una finestra di 60 minuti e martedì una di 45. A richiede 45 minuti e può essere svolta entrambi i giorni, con preferenza per lunedì. B richiede 60 minuti e può essere svolta solo lunedì. Il piano locale migliore di A rende impossibile B. Un riordinatore a valle non recupera il martedì se il generatore l’ha eliminato. Un semplice abbinamento globale delle due attività alle due finestre risolve tutto. Se ora A è prerequisito di B, la stessa assegnazione è impossibile. Riaprire giorni, metodo o termine. Non basta aumentare il peso della priorità.
+
+L’esempio suggerisce un criterio di eliminazione. Scartare un candidato perché globalmente peggiore richiede che, per ogni completamento lecito che lo usa, esista un sostituto ammissibile almeno altrettanto buono sui criteri pertinenti. La sola preferenza locale non lo dimostra. Quando questa proprietà è troppo costosa da verificare, tenere più rappresentanti per tipo di risorsa rara e dichiarare il limite del taglio.
+
+<a id="r08-motori"></a>
+
+### 4 · Quando basta una ricerca locale e quando conviene risolvere insieme
+
+Il primo filtro riguarda il tipo di accoppiamento. Per ogni attività annotare quale decisione consuma una risorsa scarsa, modifica un limite condiviso, attiva un prerequisito o cambia un obiettivo comune. Una settimana di attività indipendenti può essere scomposta. Una sola coppia con una scelta esclusiva e un limite di viaggio può richiedere ricerca congiunta.
+
+| Famiglia | Dove la utilizzerei | Cosa può dimostrare | Condizione che la esclude o la ridimensiona |
+|---|---|---|---|
+| Aritmetica di intervalli e verifica del dominio | Ricerca diretta, finestre per un blocco indivisibile, convalida di una scelta esplicita | Compatibilità o assenza se l’insieme delle finestre è completo e le trasformazioni esatte | Relazioni fra più attività che scelgono la stessa capacità |
+| Assegnazione o flusso a costo minimo | Attività assegnabili a unità compatibili, costi additivi, capacità e quote rappresentabili dalla rete | Ottimo o infattibilità della formulazione di rete risolta | Blocchi contigui di lunghezza variabile, viaggi dipendenti dall’ordine, scelta fra metodi con effetti globali difficili da esprimere nella rete |
+| Riparazione deterministica ed espansione mirata | Poche modifiche, piano già buono e spiegazione locale utile | Una proposta valida dopo controllo, eventualmente l’ottimo nel sottoproblema risolto | Se il confine blocca una soluzione possibile o serve una prova globale, allargare o limitare la conclusione |
+| CP-SAT con intervalli e presenze | Durate intere, alternative, precedenze, risorse, vincoli logici e obiettivi gerarchici | Stato della ricerca, soluzione e limiti sul problema rappresentato | Se il modello esplode per enumerazione di ogni minuto o manca un vincolo fondamentale, correggere la formulazione prima di cambiare solver |
+| Timefold e ricerca locale con vincoli e punteggio | Grandi piani vivi con molte revisioni e qualità utile prima della prova di ottimo | Migliore soluzione trovata nel budget, con qualità e vincoli verificati separatamente | Una ricerca finita senza soluzione non dimostra l’impossibilità globale. Considerare anche costo di un secondo ambiente di esecuzione |
+| Decomposizione fra allocazione e collocazione | Lungo periodo con poche risorse critiche e sottoproblemi ricorrenti | Può produrre garanzie forti se i tagli sono validi e il procedimento viene completato | Se ogni rifiuto richiede rigenerare l’intero quadro o le dipendenze attraversano ogni confine, confrontare subito il modello congiunto |
+
+#### Due letture del codice che cambiano la modellazione
+
+L’[esempio Flexible Job Shop di OR-Tools](https://github.com/google/or-tools/blob/253e3fb025737dff3fce60df7107b561b47f3970/examples/python/flexible_job_shop_sat.py#L118-L170) collega una lavorazione a intervalli opzionali alternativi, impone la selezione di un’alternativa e impedisce sovrapposizioni sulla stessa macchina. [PyJobShop, costruzione dei modi](https://github.com/PyJobShop/PyJobShop/blob/20d51abc40c11d32880898f038c4addc1e6e77c5/pyjobshop/solvers/ortools/Constraints.py#L38-L76) associa invece la somma delle modalità alla presenza del compito, propagando durata e richiesta di risorse della modalità scelta. Il dettaglio conta. Per un corso facoltativo assente devono risultare assenti anche il turno, la preparazione e il viaggio. Imporre sempre esattamente un turno genera un impegno fantasma. Lasciarli tutti facoltativi senza legarli al corso può far sparire un obbligo reale.
+
+Nel codice [Horolog già ricostruito](#motore-piano) l’espansione dei blocchi, l’unione delle finestre e la conservazione dei residui sono decisioni osservabili prima del motore. Un confronto utile cambia una sola di queste scelte alla volta. Se il lavoro perduto non compare nel modello, aumentare il tempo di CP-SAT non può farlo ricomparire.
+
+**Due formulazioni per il medesimo lavoro.**
+
+1. Elencare poche ripartizioni ammesse dal metodo quando esse sono realmente discrete, per esempio due moduli obbligatori o una delle tre frequenze prescritte. Ogni ripartizione accende i segmenti necessari. Il metodo dà già una spiegazione alla persona. Il costo cresce se bisogna combinare molte scelte indipendenti.
+2. Lasciare variabili numero, durata e presenza dei segmenti compatibili, con limiti ricavati da quantità e minimo, senza predefinire tutti gli orari. Per 120 minuti esatti e minimo 30 bastano al massimo quattro segmenti di lavoro positivo. Eliminare simmetrie fra segmenti veramente equivalenti ordinandoli per tempo. Non scambiare con questa tecnica due compiti con scadenze, progressi o destinatari diversi.
+
+Nel secondo caso è possibile comporre le due formulazioni. Il programma sceglie una modalità fra quelle permesse e, all’interno, lascia variabile la ripartizione. Se l’obiettivo è «almeno 120» senza un limite superiore, il massimo di quattro non segue più dal solo minimo. Ricavare un limite dalla capacità o da un criterio esplicito, oppure dichiarare l’orizzonte esplorato.
+
+#### Procedura di riapertura che adotterei
+
+1. Fissare identità della richiesta, programma, criterio, fonti, orizzonte e versione del piano in esame. Tenere separata la copia effettivamente approvata dalle proposte precedenti mai adottate.
+2. Marcare le decisioni direttamente colpite. Aggiungere i successori e i concorrenti per finestre ammesse, non solo gli elementi oggi sovrapposti. Una risorsa che verrà liberata può rendere migliore un piano anche senza creare un conflitto visibile.
+3. Includere capacità giornaliera, quote di settimana, recupero, sequenza, ritardi cumulati e risorse condivise. Un limite su tutta la settimana collega anche due attività in giorni lontani. Se il collegamento è globale riconoscerlo subito.
+4. Bloccare gli elementi protetti dal mandato. Fissare separatamente gli elementi esclusi per ridurre il costo della ricerca. I secondi possono essere riaperti in un passaggio successivo, i primi richiedono un’autorizzazione diversa.
+5. Provare la riparazione sul perimetro interessato. Se riesce, convalidare anche effetti al confine e proprietà dell’intero piano. Se fallisce, distinguere prova di incompatibilità, limite di tempo, dati mancanti e taglio dei candidati.
+6. Allargare prima il limite tecnico che impedisce la soluzione. Se il dubbio riguarda la ripartizione riaprire le durate. Se tocca una risorsa trasversale riaprire i suoi concorrenti. Se riguarda il metodo, tornare alle sole equivalenze ammesse. Se si supera il budget, riferire l’incertezza.
+7. Riutilizzare una conclusione negativa soltanto con le premesse che la giustificavano. «Due sedute da 60 non entrano» può escludere quella modalità finché restano le stesse finestre o un sottoinsieme più restrittivo, a requisiti invariati. Non esclude tre durate miste e decade se arriva una nuova finestra.
+
+**Criterio per saltare la riparazione iniziale.** Se la persona chiede il minimo numero di spostamenti sull’intero piano, se l’effetto è condizionato all’impossibilità delle alternative, se molti segmenti competono per le stesse poche finestre o se i vincoli globali dominano il risultato, considerare subito una ricerca congiunta. Un tentativo rapido è utile solo se produce una soluzione iniziale riusabile o una risposta intermedia consentita prima del termine.
+
+<a id="r08-tempo"></a>
+
+### 5 · Orizzonte mobile, impegni già presi e incertezza
+
+Per un obiettivo di sei mesi eviterei sia di fissare subito ogni minuto sia di trattare il risultato oltre la settimana come capacità residua indistinta. Le finestre seguenti hanno confini indipendenti.
+
+| Finestra | Che cosa deve contenere | Quando avanza |
+|---|---|---|
+| Passato e attività in corso | Esiti, rettifiche, tempo svolto, pausa, punti di ripresa e vincoli che proseguono oggi | Con una registrazione o correzione del dominio. Nessun risolutore sposta il passato per migliorare il punteggio. |
+| Impegno protetto | Orari comunicati, conferme, scadenze di cancellazione, attività non modificabili | Alla scadenza, alla revoca o con decisione esplicita. Può contenere singoli elementi lontani nel futuro. |
+| Dettaglio pubblicabile | Scelte che conviene rendere operative e conseguenze verificabili adesso | Quando le fonti hanno copertura sufficiente e il mandato lo ammette. |
+| Dettaglio di ricerca | Alternative provvisorie necessarie per non bloccare i prossimi passi | Quando si modifica il collo di bottiglia o il termine per scegliere. |
+| Orizzonte aggregato | Lavoro residuo per periodo, prerequisiti, date inderogabili, risorse e dimensioni minime dei blocchi | Con la revisione del percorso o l’ingresso di un nuovo periodo nel dettaglio. |
+
+**Esempio di confine.** Un laboratorio di 90 minuti deve precedere una verifica del martedì. L’unico intervallo continuo è la domenica, fuori dall’orizzonte lavorativo lunedì–venerdì. Il lunedì successivo restano 100 minuti divisi in due blocchi da 50. Aggregando il futuro si vede capacità sufficiente, ma se la domenica viene occupata il percorso fallisce. Conservare il requisito indivisibile, l’ultima finestra compatibile e il termine entro cui decidere. Una riserva interna di capacità può impedire al pianificatore di consumare quell’opportunità. Bloccare pubblicamente il calendario costituisce un effetto R02 distinto.
+
+**Propagazione in entrambe le direzioni.** Dal presente ricavare le prime date possibili considerando disponibilità e prerequisiti accertati. Dalla scadenza ricavare le ultime date utili, includendo preparazione e tempi di risposta. Se la prima data possibile supera l’ultima, controllare quale vincolo lo determina. Se rimane un intervallo positivo, i conflitti con altre attività possono ancora renderlo irrealizzabile. Usare il margine per ordinare le verifiche, senza scambiarlo per una prova di fattibilità.
+
+Per ciascuna scadenza confrontare lavoro minimo che deve cadere entro quella data e capacità massima utilizzabile. Ripetere per risorsa e per intervalli con inizio vincolato, così da cogliere due attività eseguibili soltanto nello stesso fine settimana. Evitare di contare due volte lavoro condiviso. Se il minimo supera il massimo, la soluzione richiede una modifica del perimetro. Se il controllo passa, rimangono indivisibilità, ordine, viaggio e alternative esclusive da verificare.
+
+#### Come usare le stime senza dare false garanzie
+
+Confrontare prima una durata dichiarata, una situazione ordinaria e perturbazioni comprensibili. Quale impegno salta se il viaggio dura dieci minuti in più? Quale problema si recupera senza cambiare giorno? Quale richiede una nuova decisione? Se i dati lo consentiranno, stimare tempi per classe omogenea e frequenza dei cambiamenti comuni. Usare stime disponibili al momento della proposta per evitare di valutare il piano con informazioni future.
+
+Esempio illustrativo. Due adempimenti terminano ciascuno in tempo nel 90% dei casi. Se indipendenti, entrambi riescono nell’81%. Se gli insuccessi coincidono perfettamente, entrambi riescono nel 90%. Se gli insuccessi non si sovrappongono mai, entrambi riescono nell’80%. Pertanto fissare il novantesimo percentile di ogni durata non garantisce il 90% sul piano. Con dati personali scarsi preferire scenari e margini dichiarati a una percentuale sulla settimana.
+
+**Scelta tra tre strategie.** Margini fissi quando imposti o ben noti. Scenari mirati quando un singolo ritardo può rovesciare la scelta. Ottimizzazione robusta o stocastica solo se probabilità o insiemi d’incertezza sono difendibili e il vantaggio si misura sul percorso completo. Un piano che occupa tutte le finestre per proteggere un solo obiettivo può sottrarre troppo tempo alle altre attività. Includere anche il costo di non lasciare possibilità di recupero.
+
+<a id="r08-garanzie"></a>
+
+### 6 · Come rispondere a «è davvero indispensabile?»
+
+| Enunciato | Dimostrazione richiesta | Se la ricerca viene interrotta |
+|---|---|---|
+| «Ho trovato una soluzione» | Esistenza di una collocazione ricontrollata contro tutti i vincoli applicabili e le fonti dichiarate | Si può presentare la soluzione verificata se la richiesta lo permette, con il limite residuo. |
+| «Nessuna soluzione senza spostamenti» | Infattibilità del problema con tutti gli elementi esistenti bloccati, inclusi i metodi e le alternative ammesse | Dire quali possibilità sono state provate. Non autorizza lo spostamento condizionato alla necessità. |
+| «Va spostato proprio X» | Impossibilità con X immutato e tutti gli altri gradi di libertà ammessi, più almeno una soluzione valida che cambia X | Riferire il conflitto osservato. Rimane aperta la necessità specifica. |
+| «Basta una modifica» | Un piano valido con una modifica. Se si dice anche che è il minimo, escludere ogni piano valido con zero. | Separare sufficienza e minimalità. |
+| «È il miglior piano» | Criteri e ordine espliciti, insieme rappresentato completo per lo scopo, limiti di ottimalità pertinenti e verifica di eventuali tolleranze | Qualificare i livelli già risolti e quelli ancora aperti. |
+| «È l’unico piano» | Cercare un’altra soluzione escludendo la prima sulla definizione di differenza rilevante e provarne l’assenza | «Ho trovato questa opzione» senza unicità. Distinguere unicità di orario, di metodo e di conseguenze. |
+
+La [specifica CP-SAT](https://github.com/google/or-tools/blob/253e3fb025737dff3fce60df7107b561b47f3970/ortools/sat/cp_model.proto#L729-L755) distingue soluzione ammissibile, infattibilità provata ed esito sconosciuto. La dicitura `OPTIMAL` può anche indicare successo per un problema di sola fattibilità o entro una tolleranza impostata. Registrare obiettivo, eventuale scarto ammesso, migliore limite noto e stadio raggiunto prima di tradurre lo stato in linguaggio naturale. Un problema malformato richiede una correzione tecnica.
+
+**Spiegare un conflitto e trovare una modifica sono due lavori.** Un [insieme sufficiente di ipotesi incompatibili](https://github.com/google/or-tools/blob/253e3fb025737dff3fce60df7107b561b47f3970/ortools/sat/cp_model.proto#L817-L834) può includere condizioni ridondanti. Anche un conflitto irriducibile può non essere quello con meno elementi o quello che costa meno alla persona. Per proporre deroghe distinguere vincoli immutabili da desideri negoziabili, identificare una modifica candidata, risolvere di nuovo e verificare che elimini tutti i conflitti rilevanti. Rilassare un vincolo solo nella simulazione non lo cambia nel mandato. La domanda per la persona deve contenere il beneficio concreto della deroga.
+
+**Obiettivi gerarchici.** Prima ammissibilità, poi copertura obbligatoria secondo lo scopo, priorità facoltative esplicite, stabilità o margine secondo l’incarico, infine preferenze comparabili. Per una priorità rigida fissare il valore ottimo dimostrato prima di ottimizzare il livello successivo. Se lo stadio si interrompe con una buona soluzione, si può lavorare condizionatamente su quella copertura ma non dichiararla massima. Per un confronto con criteri non ordinati presentare alternative realmente diverse. Un piano che anticipa tutto di un minuto potrebbe non costituire una nuova opzione utile. Un piano che libera un giorno o evita di scrivere a un’altra persona spesso sì.
+
+<a id="r08-dante"></a>
+
+### 7 · Dove intervenire nel candidato se la scelta venisse approvata
+
+Il riferimento è il candidato fissato nella testata. Nel ramo principale esaminato non compaiono i due file settimanali sotto indicati. Sul candidato la [gestione del programma](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/product/v1-goal-and-program-lifecycle.md#L92-L163) distingue ripresa, modifica, completamento e sostituzione. Questa distinzione permette di recuperare il lavoro residuo senza retrodatare il nuovo metodo.
+
+| Riscontro statico | Cosa manterrei | Cosa resta da decidere |
+|---|---|---|
+| [Week e Job](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/week_solver.py#L21-L68) e [validazione](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/week_solver.py#L82-L111) accettano da uno a sette giorni e da uno a dieci lavori, con minuti fissati per lavoro. | Un problema circoscritto è utile per confronto e riparazione locale. | Rappresentare metodo e lavoro divisibile prima di espandere i blocchi o direttamente nella ricerca. Non moltiplicare il limite di giorni come unica soluzione. |
+| [Ricerca e alternative](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/week_solver.py#L178-L202) confrontano ordinamenti dei criteri flessibili mantenendo le coperture per priorità. | Esplicitare il sacrificio fatto e conservare l’ordine neutro. | Rilevare alternative significative a parità di punteggi se cambiano giorni, destinatari o metodo. |
+| [Obiettivi e arresto](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/week_solver.py#L277-L337) fissano progressivamente i valori, trattano esiti parziali o ignoti come tempo esaurito e verificano l’opzione conclusa. | Mantenere il controllo indipendente e il percorso rigoroso per le affermazioni forti. | Decidere se permettere un’anteprima verificata con garanzie parziali. Non usarla per concludere necessità o massima priorità senza prova. |
+| [Preparazione della settimana](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/week.py#L55-L154) e [anteprima](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/week.py#L222-L256) vincolano lettura e tempo di calcolo. | Misurare il termine completo a partire dalla presa in carico, includendo attese e letture. | Dati fuori dal perimetro semplice, fusi diversi e conflitti su giorni limitrofi devono produrre un limite esplicito o un percorso più adatto. |
+| [Conferma](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/week.py#L328-L363) ricontrolla proprietario, attore, sessione, fuso, revisione, fotografia e collocazioni precise. | Preservare la semantica della scelta mostrata. | R09 distingue conferma interattiva e incarico durevole autorizzato. L’eventuale convalida selettiva deve coprire dipendenze nascoste e assenze. |
+
+#### Confronti futuri che giustificano una tecnologia
+
+Usare due letture del confronto. Prima stessa formulazione e stesso tempo di calcolo per isolare il motore. Poi stesso termine dall’ingresso alla risposta, includendo costruzione del problema, eventuali seconde ricerche, rete, attese e verifica. Fornire lo stesso piano iniziale quando si confronta il metodo di riparazione. Se un percorso può riusare lavoro precedente, esporne anche il costo di mantenimento.
+
+| Confronto | Casi discriminanti | Criterio di decisione |
+|---|---|---|
+| Blocchi prestabiliti, ripartizioni variabili, scelta congiunta | Le quattro finestre di R04, preparazione a soglia, obbligo di continuità | Falsi impossibili, requisiti persi, soluzioni verificabili, spazio e tempo per la prima risposta valida |
+| Riparazione puntuale, dipendenze toccate, ottimizzazione completa | Giorno perduto, risorsa rara, quota di settimana e vincolo di confine | Spostamenti evitabili, deterioramento dei criteri superiori, tempo di recupero, mancata riapertura necessaria |
+| Intervalli, assegnazione e CP-SAT | Due attività concorrenti, poi aggiunta di precedenza e viaggio | Fermarsi al primo metodo che esprime tutti i vincoli e produce la garanzia necessaria nel budget |
+| Verifica stretta o anteprima ammissibile qualificata | Interruzione dopo copertura provata e prima del confronto flessibile | Piani utili recuperati, false dichiarazioni di ottimo, tasso di azioni per cui mancava la prova |
+| Dettaglio fisso, mobile o guidato da scadenze e risorse rare | Laboratorio prima dell’esame, capacità apparente oltre il confine, serie con eccezioni | Obblighi che diventano impossibili dopo la pubblicazione, margine perso e costo dei ricalcoli |
+| Ordine neutro e riordino E2 | Alternative veramente equivalenti, cambi forzati, opzioni mai esposte | Beneficio aggiuntivo sulle correzioni, nessuna perdita di copertura o stabilità protetta, risultato R04 separato |
+
+**Filtro risultante.** Porterei avanti intervalli e controllo di dominio come base, CP-SAT come primo candidato per i casi accoppiati, con riapertura del perimetro interessato quando il lavoro cambia. L’assegnazione semplice resta una specializzazione utile solo se il problema ha quella struttura. Timefold rimane l’alternativa più interessante per piani continuamente aggiornati e ampi. La decomposizione matematica, il modello appreso di gestione dei conflitti e nuovi servizi autonomi rimangono condizionati all’evidenza di un limite reale. A R09 passa la versione precisa della decisione e il motivo per cui era ammissibile. A R10 passa il tempo residuo necessario a ricontrollarla.
+
+<a id="r09"></a>
+
+## R09 · Riprendere un lavoro senza perdere cambiamenti, duplicare effetti o estendere il mandato
+
+**21 dicembre 2026 · Q5, Q10–Q13 · D/M.** Integra [integrazioni](#b11b), [continuità](#b12b), [lavoro durevole](#lavoro-durevole), [consegna](#consegna), [R02](#r02-ripresa), [R03](#r03-guasti), [R05](#r05-correzioni), [R06](#r06-versioni), [R07](#r07-attenzione) e [R08](#r08-garanzie).
+
+**Scelta che farei.** Definire per ogni operazione che cosa la fonte permette di osservare, quali condizioni il destinatario può far rispettare e come capire cosa è successo dopo un’interruzione. Solo dopo decidere il coordinatore. Per il primo confronto userei stato applicativo in PostgreSQL, registrazione transazionale degli effetti da produrre e un esecutore separato. Terrei due famiglie alternative, persistenza del flusso integrata nell’applicazione e coordinamento durevole dedicato. Ogni famiglia eredita gli stessi obblighi verso l’esterno.
+
+[Capacità delle fonti](#r09-fonti) · [Sincronizzazione](#r09-sync) · [Stati e identità](#r09-stato) · [Scritture e revoche](#r09-effetti) · [Due dispositivi](#r09-casi) · [Coordinatori](#r09-runtime) · [Candidato e selezione](#r09-dante)
+
+<a id="r09-fonti"></a>
+
+### 1 · Il primo flusso che metterei a confronto
+
+«Controlla se il turno di domenica torna compatibile con il mio calendario. Avvisami una volta entro venerdì alle 18. Non spostare niente». La fonte del corso pubblica le disponibilità, un calendario esterno espone gli impegni, Dante conserva regola e stato del lavoro, due dispositivi possono ricevere o annullare la proposta. L’iscrizione resta esclusa. Una variante successiva e separata considera la richiesta di aggiornare un evento dopo conferma.
+
+Questo flusso attraversa quasi tutti i confini. Può fallire con un singolo processo o con un coordinatore distribuito. Una notifica può annunciare un cambiamento senza descriverlo. Il controllo può riuscire quando è ormai troppo tardi. Il messaggio può partire senza lasciare una ricevuta. La cancellazione da un secondo dispositivo può arrivare quando il primo sta già inviando. La progettazione deve rendere distinguibili questi casi.
+
+#### Scheda di capacità per operazione e versione del connettore
+
+| Proprietà da accertare | Domanda da porre al contratto | Conseguenza se rimane ignota |
+|---|---|---|
+| Perimetro e identità | Quali account, calendari, intervalli e oggetti sono inclusi? L’identità sopravvive a spostamenti, copie e occorrenze modificate? | Conclusione limitata alla vista certa. Niente unione distruttiva di identità somiglianti. |
+| Segnale di modifica | È un avviso di rilettura, una nuova fotografia o una sequenza completa di transizioni? Sono ammessi perdite, ritardi, ordine diverso e aggregazione? | Rivalutare lo stato corrente. Evitare promesse sul primo cambiamento reale o sulla durata ininterrotta. |
+| Recupero | Ci sono pagine, cursori, storico, intervalli di validità, cancellazioni esplicite e procedura di ricostruzione? | Contrassegnare le lacune e limitare il monitoraggio alle verifiche possibili. |
+| Concorrenza | Una modifica si può condizionare alla revisione esatta? La condizione protegge l’oggetto o anche la disponibilità circostante? | Sospendere la scrittura quando la garanzia richiesta supera quella disponibile. |
+| Ripetizione | La chiave è accettata? Con quale ambito, per quanto, su quali operazioni, con quale risposta in caso di errore? | Nessuna ripetizione automatica di un effetto ambiguo senza una strada equivalente di riconciliazione. |
+| Osservabilità dell’effetto | Si può cercare per riferimento dell’operazione, rileggere il risultato e distinguere una modifica indipendente? | Mantenere «esito da verificare» senza inventare fallimento o successo. |
+| Conseguenze secondarie | Inviti, notifiche, propagazione su serie, visibilità a terzi, automazioni attivate dalla scrittura | Mostrare le conseguenze prima della conferma. Escludere il percorso se contraddice il mandato. |
+| Revoca e conservazione | Come decadono diritti, token, cronologia e dati locali? È ammessa una verifica residua dopo la revoca? | Bloccare nuovi usi. Tenere solo la traccia minima ammessa. Non ripristinare diritti per completare una riconciliazione. |
+
+**Tre promesse apparentemente simili.** «Dimmi com’è ora» richiede una lettura sufficientemente attuale. «Avvisami alla prima verifica positiva» richiede anche occasioni di controllo, deduplicazione e termine. «Dimmi l’istante esatto della prima apertura, anche se dura dieci secondi» richiede una cronologia completa o un meccanismo equivalente del proprietario, compresa la copertura del periodo. Un intervallo di interrogazione più corto può ridurre il rischio, senza eliminarlo.
+
+#### Google, Microsoft e Notion hanno confini diversi
+
+| Fonte | Semantica documentata | Implicazione concreta |
+|---|---|---|
+| [Google Calendar, push](https://developers.google.com/workspace/calendar/api/guides/push) | Il messaggio iniziale può precedere la risposta di apertura del canale. I numeri crescono senza essere consecutivi. I canali vanno rinnovati e possono sovrapporsi. Sono possibili perdite. | Preparare l’identità del canale prima di dipendere dalla sua risposta, accettare rinnovi sovrapposti, accorpare le richieste di rilettura. Un salto di numero da solo non prova un buco. Serve recupero anche in assenza di eventi. |
+| [Google Calendar, sincronizzazione](https://developers.google.com/workspace/calendar/api/guides/sync) | La sincronizzazione può avere più pagine. Il nuovo cursore utile arriva alla fine. Un token invalidato, anche per modifiche agli accessi, può produrre 410 e richiede pulizia e nuovo allineamento completo. | Conservare insieme ambito e cursore. Non avanzare la copertura all’inizio della sequenza. Non servire una copia invalidata mentre se ne prepara una nuova. |
+| [Google FreeBusy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) | Gli errori possono riguardare gruppi o singoli calendari. | Una risposta HTTP valida può contenere coperture differenti. Un intervallo occupato certo può bastare a escludere un’opzione. Un intervallo vuoto su parte delle fonti non basta a confermarla. |
+| [Microsoft Graph, delta di calendarView](https://learn.microsoft.com/graph/api/event-delta) | Il periodo delimita il ciclo. Gli elementi sotto `@removed` con motivo di eliminazione possono includere anche elementi fuori intervallo interessati da modifiche. | La rimozione dalla proiezione non autorizza da sola a cancellare la risorsa in ogni vista. Conservare il riferimento originario e verificare l’intervallo. |
+| [Graph, ciclo delle sottoscrizioni](https://learn.microsoft.com/graph/change-notifications-lifecycle-events) | Prevede segnalazioni di eventi mancati, rimozione della sottoscrizione e nuova autorizzazione richiesta per le risorse supportate. | Gestire salute del canale e allineamento dei dati separatamente. Una nuova sottoscrizione da sola non colma il periodo scoperto. |
+| [Graph, identificativi immutabili](https://learn.microsoft.com/graph/outlook-immutable-id) | L’opzione richiede un’intestazione esplicita. L’identità resta stabile nello stesso contenitore di posta, con eccezioni tra cui archiviazione in altra casella o esportazione e reimportazione. | Scegliere una convenzione coerente per letture, notifiche e aggiornamenti. Non fondere due copie sulla sola somiglianza. |
+| [Notion, eventi e consegna](https://developers.notion.com/reference/webhooks-events-delivery) | Alcune modifiche al contenuto vengono aggregate in una finestra di circa un minuto. L’ordine di consegna può variare. La documentazione raccomanda di recuperare i dati aggiornati e descrive ritentativi se manca il riscontro. | Usare il segnale per riaprire la fonte. Da una singola notifica non si possono ricostruire tutte le versioni intermedie di un regolamento. Un duplicato di trasporto non crea una nuova occasione. |
+
+**Limite delle analogie.** Una pagina Notion che afferma «posti disponibili» è una prova documentale con una propria data. L’ultimo posto potrebbe essere venduto da un altro sistema. Un calendario libero non attesta la disponibilità del posto e l’organizzatore non certifica che la persona possa raggiungerlo. Per un avviso condizionato occorre che le prove necessarie siano valide nello stesso intervallo decisionale. Se le fonti non offrono una fotografia congiunta, descrivere il risultato come ultima verifica effettuata e conservare la possibilità che cambi.
+
+<a id="r09-sync"></a>
+
+### 2 · Protocollo di allineamento proposto
+
+Un cursore è opaco salvo diversa specifica. Non confrontarlo lessicograficamente e non ricostruirlo interpretando porzioni del testo. Separare account, concessione, risorsa, insieme di filtri, intervallo, tipo di identificativo e generazione della copia. Per Graph riutilizzare i collegamenti di continuazione forniti. Per Calendar seguire le combinazioni di parametri consentite nella sincronizzazione, inclusa la distinzione tra caricamento iniziale e richieste successive.
+
+#### Caricamento, aggiornamento e recupero
+
+1. **Definire la copertura richiesta prima di caricare.** Se il corso termina a mezzanotte includere rientro e impegni limitrofi. Se una ricorrenza è spostata da fuori intervallo, mantenere il collegamento all’istanza originaria. Una vista di trenta giorni non diventa un archivio storico.
+2. **Preparare la ricezione.** Registrare localmente l’identità attesa della sottoscrizione e la generazione. Verificare che ogni segnale provenga dal collegamento previsto e appartenga all’ambito attuale. Annotare la necessità di una rilettura prima di riconoscere la ricezione nel rispetto del contratto. Nessuna elaborazione lunga nel percorso di conferma della notifica.
+3. **Acquisire una generazione coerente.** Leggere le pagine e registrare il progresso recuperabile. Tenere invisibili le conclusioni globali finché mancano pagine indispensabili. Ove la fonte lo permette, chiudere il tratto fra caricamento e attivazione con una lettura incrementale. Altrimenti dichiarare il periodo non verificato.
+4. **Rendere durevole il punto di ripresa.** Rendere effettivi gli aggiornamenti della copia e il cursore corrispondente in modo coordinato. Se il volume richiede più transazioni, rendere ciascuna pagina riapplicabile e promuovere la generazione completa soltanto a fine ciclo. Una posizione di lavoro temporanea non è il cursore pubblicato.
+5. **Assorbire modifiche sopraggiunte.** Se durante la lettura arriva un nuovo segnale, mantenere una revisione locale di richiesta di aggiornamento. Al termine dichiarare soddisfatti solo i segnali inclusi nel ciclo e programmare quello ulteriore se necessario. Evitare che la fine della lettura precedente azzeri una richiesta più recente.
+6. **Recuperare senza segnale.** Prevedere controlli di riallineamento commisurati al termine e alle quote. Verificare anche la salute della sottoscrizione. Un canale valido e una copia fresca sono proprietà indipendenti.
+7. **Gestire invalidazioni e revoche.** Fermare l’uso della vecchia generazione, impedire che un processo tardivo la promuova, applicare la pulizia richiesta dal fornitore e ripartire solo con concessione valida. Un token scaduto, una risorsa rimossa e un consenso ritirato hanno conseguenze diverse.
+8. **Riaprire le conclusioni interessate.** Una modifica alla sede incide su viaggio, margine e possibilità di intervento. Una correzione di descrizione può richiedere soltanto una citazione nuova. Una modifica di permessi si propaga anche a sintesi, indici, cache, proposte e messaggi preparati.
+
+**Esempio di arresto fra due pagine.** La prima elimina la ricorrenza precedente, la seconda aggiunge l’eccezione sostitutiva. Se Dante emette l’avviso di spazio libero fra le due letture, il risultato è falso pur avendo letto correttamente ciascuna pagina. Trattenere la conclusione sulla disponibilità fino a una vista coerente. Se la fonte non garantisce tale vista, verificare direttamente la porzione decisiva e qualificare il limite. Un arresto dopo la pagina uno deve permettere la ripresa o la ricostruzione senza pubblicare due volte.
+
+**Finestra che avanza.** Per una vista dal giorno 1 al giorno 7 che domani diventa 2–8, un cursore relativo alla prima vista non prova la copertura del giorno 8. Dove l’API lega il cursore alle date, costruire la nuova vista o usare porzioni stabili con copertura tracciabile. Gestire la sovrapposizione per identità di occorrenza, evitando di deduplicare per solo titolo e orario. Un elemento che attraversa due porzioni conta una volta. Una copia in un calendario distinto può rappresentare la stessa riunione ma avere permessi e responsabilità di modifica differenti.
+
+#### Un’assenza è una dipendenza del piano
+
+Per dimostrare disponibilità, il piano usa anche «nessun altro evento in questo intervallo». Controllare soltanto la versione degli eventi esistenti non intercetta un nuovo evento apparso dopo il calcolo. Rappresentare la dipendenza come intervallo, risorse, predicato e copertura verificata. Quando arriva una modifica controllare sia posizione precedente sia nuova. Se la posizione precedente è ignota, ampliare l’invalidazione. Una fotografia dell’intera settimana è più semplice, ma genera nuove anteprime anche dopo cambi irrilevanti. Passare alla verifica selettiva solo se questa copre anche inserimenti, eccezioni, limiti condivisi e cambi di diritto.
+
+Per un vincolo interamente locale scegliere una garanzia transazionale coerente con tutti gli scrittori. Un vincolo di esclusione sugli intervalli si applica dove la sovrapposizione è davvero vietata dal dominio. Se Dante ammette sovrapposizioni ordinarie, imporlo su tutti gli eventi cambierebbe il prodotto. Si può coordinare la risorsa o usare isolamento adeguato con verifica completa. In caso di conflitto di serializzazione, [PostgreSQL](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html) richiede di ripetere la transazione con la logica che decide quali operazioni fare. Tenere fuori da quella ripetizione gli invii esterni.
+
+<a id="r09-stato"></a>
+
+### 3 · Identità e stati necessari per ripartire
+
+| Identità logica | Cosa identifica | Cosa può cambiare senza sostituirla | Errore da evitare |
+|---|---|---|---|
+| Incarico e sua revisione | La promessa ricevuta, con ambito, termine, beneficiario e condizioni | Il tentativo di lettura. Una correzione sostanziale genera una revisione successiva. | Usare l’identità della chat come identità di ogni attività fuori sessione |
+| Fonte e generazione | Una determinata vista con regime di accesso e copertura | Le pagine e i tentativi entro il ciclo | Promuovere la risposta di un processo che leggeva la generazione revocata |
+| Occorrenza della verifica | L’esecuzione prevista a un dato termine o per un cambiamento | Gli incaricati tecnici e i ritentativi | Contare come due controlli riusciti due tentativi dello stesso istante |
+| Occasione | La condizione di interesse divenuta rilevante secondo R03 | Le due fonti concordi, la revisione del titolo, il rinnovo del canale | Ricreare il diritto «una volta» perché si è aggiornata una pagina |
+| Proposta e versione | Le alternative e conseguenze mostrate | Il dispositivo che ne presenta la stessa versione | Risolvere «la seconda» su una lista successiva |
+| Effetto logico | L’operazione autorizzata, il destinatario e i dati semanticamente essenziali | Il numero di tentativi sulla stessa intenzione | Riutilizzare la stessa chiave per un orario, contenuto o destinatario diverso |
+| Tentativo e ricevuta | Una singola interazione tecnica con il destinatario | Lo stato appreso in seguito su quello stesso tentativo | Interpretare l’assenza iniziale di ricevuta come mancata esecuzione |
+
+Il mandato «una volta in tutto» deve avere un limite stabile attraverso le revisioni che non lo rinnovano. «Una volta per ogni ritorno alla disponibilità» richiede un criterio di chiusura dell’occasione precedente e una nuova transizione osservabile. Un intervallo sconosciuto non è un’osservazione negativa. Se non si è visto che il posto è tornato occupato, una lettura positiva successiva non dimostra una seconda apertura. Un nuovo incarico identico può invece essere una scelta deliberata. L’identità non può essere derivata unicamente dal testo.
+
+**Stati indipendenti.** Un solo campo «completato» non consente di raccontare la situazione «incarico annullato, trasporto forse già avvenuto, copia ora riallineata». Separerei almeno queste dimensioni logiche.
+
+| Dimensione | Stati indicativi | Chi può farla avanzare |
+|---|---|---|
+| Incarico | proposto, attivo, sospeso, revocato, scaduto, concluso | Servizio del mandato secondo le decisioni della persona e le scadenze |
+| Osservazione | in attesa, valida nel perimetro, parziale, superata, indisponibile | Connettore e controllo di copertura |
+| Condizione | non verificabile, falsa, vera, superata | Regole di dominio con prove correnti |
+| Proposta | candidata, pubblicata, aggiornata, scelta, ritirata | Coordinamento della presentazione e interazione della persona |
+| Effetto | preparato, prenotato, in corso, riuscito, rifiutato, esito ignoto, riconciliato | Proprietario dell’effetto e relativo riscontro |
+| Consegna | prevista, affidata al trasporto, ricevuta se osservabile, aperta se osservabile, decaduta | Trasporto e applicazione destinataria |
+| Beneficio | non misurato, in attesa, osservato, non attribuibile | Misura del dominio e valutazione R04/R07 |
+
+Non serve costruire il prodotto cartesiano degli stati. Applicare invece vincoli fra dimensioni. Un lavoro revocato non può produrre un nuovo tentativo operativo. Può ricevere un esito tardivo di un tentativo già fatto, se la registrazione è ancora lecita. Una condizione non verificabile non diventa falsa per far avanzare il flusso. Una proposta ritirata resta tale anche se arriva la ricevuta della sua vecchia notifica.
+
+#### Confini transazionali minimi
+
+1. Nella stessa transazione in cui diventa operativo un incarico locale registrare la prossima verifica pertinente. Se l’effetto locale cambia il dominio e deve generare un messaggio, registrare l’intenzione di uscita con l’aggiornamento. È il problema di doppia scrittura descritto da [AWS, transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html).
+2. Un esecutore acquisisce un lavoro disponibile con identità, versione dell’assegnazione e scadenza. [PostgreSQL, SKIP LOCKED](https://www.postgresql.org/docs/18/sql-select.html) permette di distribuire una coda, fornendo una vista potenzialmente incompleta. Non usarlo per leggere la disponibilità. Un [NOTIFY transazionale](https://www.postgresql.org/docs/18/sql-notify.html) può ridurre l’attesa. La scansione del registro durevole copre il caso di un ascoltatore assente.
+3. Rilasciare la transazione prima della chiamata lenta. All’ultimo punto utile controllare versione, termine, permessi, prove, quota e prenotazione dell’effetto. Il processo deve poter scrivere l’esito ordinario solo se è ancora autorizzato per quella versione di lavoro.
+4. Un vecchio esecutore può terminare dopo la scadenza della sua assegnazione. Un numero progressivo controllato dal database può impedirgli di sovrascrivere il nuovo stato locale. Non impedisce da solo al destinatario remoto di accettare una richiesta già in viaggio. Conservare una via separata per registrare eventuali ricevute tardive senza riattivare il mandato.
+5. La ricezione di segnali duplicati richiede un’identità di ingresso e applicazione coordinata con la modifica locale. Se la stessa modifica genera un altro segnale dal fornitore, riconoscere l’operazione effettuata e rileggere gli eventuali cambiamenti indipendenti. Scartare indiscriminatamente ogni evento proveniente dall’agente rischia di perdere modifiche concorrenti.
+
+<a id="r09-effetti"></a>
+
+### 4 · Una richiesta può essere ripetibile e avere comunque un esito ambiguo
+
+**Problema decisivo.** Dante invia una richiesta. Il fornitore potrebbe averla applicata e perso la risposta oppure non averla ricevuta. Dal solo timeout i due mondi sono indistinguibili. Un nuovo invio può duplicare il primo. Rinunciare può lasciare incompiuto il secondo. Nessun registro locale risolve da solo questa ambiguità. Occorre una garanzia del destinatario, una rilettura che distingua il risultato o un contratto di servizio che ammetta l’incertezza.
+
+#### Operazioni dei servizi reali
+
+| Operazione | Protezione disponibile | Limite da non oltrepassare |
+|---|---|---|
+| Modificare o cancellare un oggetto Google Calendar | [If-Match ed etag](https://developers.google.com/workspace/calendar/api/guides/version-resources) permettono una precondizione sulla versione. Il codice 412 segnala che l’oggetto non è più quello letto. | Rileggere e riesaminare la decisione. Usare il nuovo etag ripetendo ciecamente il vecchio comando eliminerebbe il beneficio della protezione. Non copre un nuovo impegno in un altro oggetto. |
+| Creare un evento Google | La guida alle versioni distingue gli inserimenti dalle modifiche condizionali. La [specifica di inserimento](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert) permette un ID scelto dal client con vincoli propri e avverte che nel sistema distribuito le collisioni non sono garantite come rilevate alla creazione. | Usare un riferimento stabile compatibile con l’API e verificare bersaglio e contenuto. Non elevare il solo ID a garanzia universale. La stessa specifica avverte che sopprimere gli aggiornamenti agli invitati può avere conseguenze sulla sincronizzazione. |
+| Creare un evento Microsoft Graph | [transactionId](https://learn.microsoft.com/graph/api/resources/event) aiuta il servizio a evitare richieste POST ridondanti per la stessa creazione. La proprietà changeKey rappresenta la versione dell’evento. | Identità di creazione, identità dell’evento e versione hanno funzioni diverse. Verificare per ogni operazione quale precondizione sia effettivamente supportata, senza importare automaticamente il contratto di Google. |
+| Aggiornare una riunione Graph | Le [regole dell’aggiornamento](https://learn.microsoft.com/en-us/graph/api/event-update) distinguono le modifiche ai soli invitati e casi come rimozione di un membro di lista. Una serie con eccezioni e più invitati può generare più comunicazioni. | Un’unica scrittura può produrre conseguenze verso destinatari diversi. Con il vincolo «non avvisare nessuno» escludere l’azione quando il canale non lo garantisce. |
+| Ripetere una richiesta con chiave gestita dal destinatario | [Stripe, confronto fra API v1 e v2](https://docs.stripe.com/api/idempotent_requests) mostra che perfino nello stesso prodotto la semantica varia. In v1, dopo l’inizio dell’esecuzione, è possibile riottenere il risultato iniziale, compresi errori 500. Le chiavi possono essere rimosse dopo almeno 24 ore. In v2 il servizio descrive anche il completamento di operazioni parziali ove possibile. | Non assimilare «stessa chiave» a «nuovo tentativo indipendente» né assumere una finestra uguale per tutti. Stripe è un confronto tecnico, senza ipotesi di adozione nel calendario. |
+
+**Tre tipi di identità da conservare.** La risorsa è per esempio l’istanza del corso. La decisione è «spostare quell’istanza all’orario approvato». Il tentativo è la singola comunicazione. Per la ripetizione della stessa decisione serve una chiave stabile attraverso i tentativi e un confronto dei parametri essenziali. Un nuovo orario approvato genera una decisione nuova. Un nuovo turno di chat che ripete «è andato?» deve interrogare lo stato, senza generare una seconda azione. Non inserire testo, nomi o altre informazioni personali nelle chiavi esterne.
+
+#### Esito e comportamento successivo
+
+| Riscontro | Azione ammessa | Cosa può dire Dante |
+|---|---|---|
+| Validazione locale fallita prima dell’uscita | Correggere il dato o chiedere la scelta mancante. Nessun tentativo esterno attribuito. | «La modifica non è partita. Manca il calendario di destinazione.» |
+| Risposta definitiva di conflitto sulla versione | Rileggere il bersaglio e le dipendenze. Se la proposta cambia, applicare le regole del mandato. | «L’evento è cambiato mentre decidevi. Questi sono gli orari aggiornati.» |
+| Risposta che accetta il lavoro senza completarlo | Conservare il riferimento, attendere un esito o interrogare il servizio dove previsto. | «Il servizio ha preso in carico la richiesta.» |
+| Interruzione dopo possibile invio | Prima riconciliare per riferimento. Eventuale ripetizione solo sotto il contratto documentato, con mandato, termine e protezione ancora validi. | «Non riesco ancora a verificare se la modifica è stata applicata.» |
+| Stato desiderato presente, autore ignoto | Distinguere il raggiungimento dello scopo dall’attribuzione e dalle conseguenze laterali. | «L’evento risulta alle 17. Non posso stabilire se sia stato il mio invio a modificarlo.» |
+| Stato desiderato assente su una copia potenzialmente in ritardo | Cercare un riscontro autorevole o attendere entro i limiti concordati. | «La vista disponibile non conferma ancora il cambiamento.» |
+| Esito positivo arrivato dopo revoca | Registrare il fatto se lecito e comunicare il limite. Un eventuale rimedio richiede potere separato. | «La richiesta era già partita. Il servizio conferma la modifica.» |
+
+**Ultimo controllo e limite fisico.** Tra la verifica e l’effetto può cambiare l’agenda. Con un’operazione atomica del proprietario, subordinata alle condizioni necessarie, il controllo può essere vincolante. Con una lettura seguita da una scrittura su servizi indipendenti rimane una finestra di rischio. Se il mandato richiede «solo se l’intera fascia è ancora libera» e non esiste una precondizione adeguata, proporre l’anteprima oppure chiedere un mandato diverso che renda esplicito il limite. Una seconda lettura dopo l’effetto può rilevare il danno, senza averlo impedito.
+
+#### Più operazioni e riparazione
+
+Caso separato. La persona approva lo spostamento di una propria attività e l’iscrizione a una sessione esterna. Prima verificare se le due operazioni debbano riuscire insieme. Se sono indivisibili e il fornitore non offre prenotazione temporanea, scadenza e conferma compatibili, non promettere «tutto o niente». Una prenotazione provvisoria può già consumare una risorsa, avere un costo o avvisare terzi. Serve autorità anche per questa fase.
+
+| Punto raggiunto | Stato da mantenere | Rimedio possibile, se autorizzato |
+|---|---|---|
+| Solo piano preparato | Nessun cambiamento esterno | Scartare o rigenerare la proposta |
+| Risorsa esterna trattenuta con scadenza | Prenotazione temporanea e termine verificabile | Rilasciare o lasciar scadere secondo contratto. Non assumere che una scadenza locale liberi la risorsa. |
+| Spostamento riuscito, iscrizione rifiutata | Risultato parziale, calendario prima e dopo, eventuali comunicazioni | Valutare il ritorno solo se l’orario originario è disponibile e la versione è ancora compatibile. |
+| Iscrizione riuscita, calendario incerto | Non ripetere l’iscrizione per riparare l’agenda | Riconciliare la parte incerta e presentare eventuale conflitto. Non cancellare l’iscrizione senza mandato. |
+| Modifica compensativa riuscita | Due operazioni avvenute con riscontri distinti | Mostrare il risultato corrente e le conseguenze irreversibili rilevanti. Una comunicazione già ricevuta può restare visibile. |
+
+La [saga orchestrata descritta da AWS](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html) è una famiglia di soluzioni per sequenze di operazioni locali con azioni di recupero. Una compensazione ha vincoli, identità, costi e possibili fallimenti propri. Se il requisito è evitare qualsiasi effetto visibile intermedio, la compensazione non basta.
+
+<a id="r09-casi"></a>
+
+### 5 · Lo stesso lavoro attraverso due dispositivi, una lacuna e una revoca
+
+Riprendiamo il [martedì di R03](#r03-guasti). La persona cerca 150 minuti continui nel pomeriggio. È ammesso simulare lo spostamento della sola riunione delle 15. Non è ammesso inviare inviti. Termine alle 09.30. I tempi indicati descrivono una sequenza ipotetica, non una traccia reale.
+
+| Momento | Evento | Decisione e stato da conservare |
+|---|---|---|
+| 08.52 | Un primo calcolo individua una possibilità. La persona sta studiando. | Verificare la politica di attenzione e il termine. Tenere un candidato interno oppure aggiornare la card, se prevista. Annotare se la pubblicazione è già avvenuta. |
+| 09.00 | Mancano i dati di un invitato. | Contrassegnare la prova come insufficiente. La fascia non è diventata automaticamente occupata o libera. Nessuna seconda occasione generata. |
+| 09.02 | Il tablet invia una correzione mentre il computer è momentaneamente scollegato. | Il server accetta una nuova revisione solo rispetto alla versione pertinente. Separare i rami descritti sotto. Il dispositivo scollegato mostra che la propria copia può essere superata. |
+| 09.04 | Termina la sessione di studio. Un vecchio esecutore si risveglia. | La fine dello studio rimuove un ostacolo all’attenzione. Mancano ancora fonte e controllo della revisione. Impedire che il vecchio lavoro pubblichi. |
+| 09.07 | Tornano le letture e arrivano due segnali per la stessa modifica. | Rileggere soltanto sotto concessione valida, ricostruire la copertura e riesaminare la condizione corrente. Uno stesso fatto su due canali non crea due incarichi. |
+| 09.08 | Il computer torna online e prova a confermare una proposta precedente. | La selezione identifica la vecchia versione. Rifiutare l’applicazione incompatibile e mostrare le differenze. L’incarico di simulazione non conteneva il diritto di effettuare lo spostamento. |
+| 09.10 | Sul ramo ancora valido parte una notifica. Il processo si arresta prima della ricevuta. | Marcare l’effetto come potenzialmente uscito. Alla ripresa, verificare la protezione del trasporto e l’eventuale ricevuta prima di considerare un ulteriore invio. |
+| 09.12 | La persona risolve altrove o revoca l’avviso. | Terminare lo scopo pertinente, ritirare la proposta ancora controllabile, evitare nuove emissioni. Una ricevuta tardiva può chiarire il passato. |
+| 09.18 | Il telefono apre una vecchia notifica. | Recuperare lo stato corrente con diritti attuali. Nessuna azione automatica legata al contenuto divenuto vecchio. |
+| 09.30 | Termine dell’incarico. | Chiudere le verifiche di utilità, distinguere copertura parziale, pubblicazione ed esito del trasporto. Un’eventuale riconciliazione residua richiede finalità ancora ammessa. |
+
+**I tre rami delle 09.02.** Se la persona ritira l’accesso alla fonte, il ritorno tecnico delle 09.07 non lo ripristina. Se cambia il minimo da 150 a 120 minuti, ricalcolare la condizione e riesaminare la stessa promessa «una volta». Se cambia l’account o il destinatario, verificare identità e mandato prima di leggere o preparare nuovo contenuto. Questi rami sono alternativi. La riga delle 09.10 riguarda solo un incarico ancora attivo.
+
+**Rimozione offline.** Se il tablet registra l’annullamento alle 09.02 ma lo comunica al server alle 09.11, il server alle 09.10 può non averne conoscenza. L’interfaccia deve distinguere richiesta locale in attesa e revoca riconosciuta. Se è necessario che un annullamento locale non ancora comunicato impedisca qualsiasi uscita remota, occorre un regime diverso, per esempio approvazione online fresca dal dispositivo designato. Tale scelta sacrifica disponibilità a dispositivo spento. Nessuna sincronizzazione successiva rende retroattivo quel controllo.
+
+#### Altre interruzioni che cambiano la scelta
+
+- **Due approvazioni concorrenti.** Per una proposta a scelta singola, una sola transizione può consumare il diritto. Seconda conferma identica, restituire il risultato noto o in corso. Conferma di un’alternativa diversa, mostrare il conflitto. La seconda non deve riscrivere il bersaglio della prima.
+- **Scadenza durante la preparazione.** Prima di avviare un invio stimare il tempo rimanente per trasporto, apertura e decisione. Una proposta di prenotazione pronta alle 17.59 può essere già inutile con chiusura alle 18. Separare «tentare entro», «consegnare entro» e «lasciare il tempo di agire».
+- **Rinvio e cambio di fuso.** Un avviso alle 9 locali, un istante assoluto e una scadenza nella sede dell’organizzatore hanno regole diverse. Registrare la semantica scelta. Durante un’ora locale ripetuta non generare due occorrenze se il contratto ne prevede una. Per un’ora inesistente serve una regola visibile.
+- **Ripristino del database.** La copia ripristinata può precedere una revoca o una scrittura già eseguita altrove. Congelare le uscite, riconciliare stato delle fonti, autorità e operazioni esposte, recuperare le revoche da una fonte attendibile. Se non è possibile farlo, occorre limitare o riattivare consapevolmente il servizio. Il ripristino dei dati non ripristina il mondo esterno.
+- **Arretrato dopo indisponibilità.** Per lo stato attuale può bastare la verifica più recente. Per un resoconto di tutte le occorrenze bisogna ricostruirle se possibile. Per gli avvisi scaduti applicare la regola di recupero concordata. Evitare sia una raffica di notifiche vecchie sia la cancellazione invisibile di obblighi distinti.
+
+<a id="r09-runtime"></a>
+
+### 6 · Cosa compra davvero un coordinatore durevole
+
+| Famiglia | Meccanismo verificabile | Vantaggio per Dante | Responsabilità e costi che rimangono |
+|---|---|---|---|
+| PostgreSQL e processi applicativi | Stato corrente, transazioni, lavoro prenotabile, prossima attivazione, registro delle uscite e ricevute | Adatto a incarichi finiti con pochi stati leggibili e vincoli locali. La stessa transazione può registrare decisione e lavoro futuro. | Politiche di ripresa, equità, arretrato, strumenti di diagnosi, transizioni compatibili dopo aggiornamenti e attività bloccate devono essere progettate. |
+| Coda o pianificatore specializzato | Trasporto, distribuzione ed eventuale attivazione differita | Utile se la domanda è isolare capacità, dare priorità o ridurre la contesa fra esecutori. | Non sostituisce il proprietario dell’incarico, la decisione di contatto, il cursore della fonte o la ricevuta dell’effetto. |
+| [DBOS, architettura](https://docs.dbos.dev/architecture) e [workflows Python](https://docs.dbos.dev/python/tutorials/workflow-tutorial) | Salvataggio dei risultati dei passaggi e ripresa tramite database. Identità del flusso e sequenza deterministica. | Alternativa intermedia se l’applicazione vuole esprimere attese e riprese nel codice riducendo la logica manuale di avanzamento. | Un passaggio interrotto prima del salvataggio può essere ripetuto. Valutare collocazione del database di sistema, transazioni effettivamente condivise, volume dei dati e rimozione. |
+| [Temporal](https://docs.temporal.io/encyclopedia/workflow-message-passing) | Storia del flusso e gestione di messaggi. Query per leggere, Signal per scrivere in modo asincrono, Update per una richiesta tracciata con riscontro del gestore. | Utile per attese lunghe, eventi concorrenti, più esecutori e migrazioni di flussi in corso. Distinguere «è stato ricevuto» da «la revisione è stata accettata». | Il coordinatore ha infrastruttura e storia proprie. Determinismo, compatibilità, effetti delle attività e minimizzazione dei dati restano responsabilità di progetto. |
+| [Restate](https://docs.restate.dev/foundations/key-concepts) e [passaggi durevoli](https://docs.restate.dev/develop/python/durable-steps) | Registrazione dei passaggi, ripresa dell’invocazione e gestione dei ritentativi. | Alternativa se il lavoro si organizza bene per identità di entità e operazioni coordinate su quella chiave. | Verificare granularità delle chiavi, effetti fra più entità, conservazione della deduplicazione, fallimenti terminali e migrazione dei lavori in corso. |
+
+**Due riscontri nel sorgente.** In [DBOS Python](https://github.com/dbos-inc/dbos-transact-py/blob/92efdb3172cfb81fc9c83e313e062642dda1b11a/dbos/_core.py#L2037-L2065) il controllo del precedente accodamento recupera identità del figlio o errore già registrato. Nella [gestione del duplicato](https://github.com/dbos-inc/dbos-transact-py/blob/92efdb3172cfb81fc9c83e313e062642dda1b11a/dbos/_core.py#L2115-L2138) una politica può legare il chiamante al lavoro già esistente. Questi meccanismi sono utili per un ricalcolo richiesto da due fonti. Occorre comunque verificare che la revisione più recente non venga assorbita da un lavoro vecchio che non la copre. In [Temporal Python](https://github.com/temporalio/sdk-python/blob/187d84024210036ec5e7b0ad3f0ecaca2c1a6c59/README.md#L872-L906) il determinismo si estende all’ordine di operazioni concorrenti, e [heartbeat e cancellazione](https://github.com/temporalio/sdk-python/blob/187d84024210036ec5e7b0ad3f0ecaca2c1a6c59/README.md#L1515-L1531) collegano la rilevazione di un annullamento alla cooperazione dell’attività. Una richiesta di cancellazione non equivale alla prova che un fornitore esterno si sia fermato.
+
+#### Tre vincoli che possono ribaltare la scelta del coordinatore
+
+**Riproduzione e AI.** Una chiamata a un modello, una ricerca o la lettura del calendario possono dare un risultato differente ogni volta. Nei sistemi con riproduzione deterministica collocarle fuori dalla logica riprodotta, in passaggi espliciti. La [guida Temporal alle attività](https://docs.temporal.io/activity-definition) considera il caso in cui il completamento di un’attività riuscita non venga registrato. Distinguere riprendere la stessa decisione da chiedere una nuova interpretazione su prove aggiornate. Se manca il risultato ammesso per riprendere una scelta materiale, sospendere o produrre una nuova proposta, senza ricreare una conferma.
+
+**Ritiro e cronologia.** Più un sistema conserva input e output per riprendere con precisione, più bisogna governare copie di testo, contenuti estratti e risposte. Conservare solo riferimenti e decisioni minime dove bastano. Se il riferimento è revocato, l’esecutore non può rileggere il testo per completare il passato. Una traccia riproducibile con dati ritirati può essere incompatibile con la promessa di rimozione. Escludere il percorso per quella classe di dati se non è possibile garantire la politica richiesta.
+
+**Aggiornamento mentre ci sono lavori vivi.** La [documentazione Temporal sul versionamento](https://docs.temporal.io/develop/python/workflows/versioning) tratta compatibilità della riproduzione e percorsi di codice versionati. Distinguere migrazione della rappresentazione, correzione che preserva il significato e modifica della politica operativa. Per la prima verificare equivalenza, per la seconda riesaminare eventuali proposte difettose, per la terza chiedere nuova decisione se cambiano conseguenze o mandato. Un aggiornamento urgente che ritira una capacità prevale anche sui lavori vecchi. Tornare alla versione precedente non deve ripristinare diritti revocati.
+
+**Confine di proprietà.** Può coesistere un coordinatore con un database di dominio. Non lasciare a entrambi il diritto di stabilire indipendentemente quale sia la prossima esecuzione della stessa occorrenza. Se il coordinatore gestisce i timer, il dominio resta proprietario di mandato, validità, decisioni già consumate ed effetti. Una riconciliazione periodica può ritrovare divergenze, senza creare un secondo esecutore concorrente privo della stessa identità di lavoro.
+
+<a id="r09-dante"></a>
+
+### 7 · Le parti già presenti e la scelta che rimane
+
+**Riscontro sul ramo principale.** La [coda della piattaforma email](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/email/outbox.py#L44-L85) controlla il riuso dell’identità per un lavoro diverso. Nella [presa in carico](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/email/outbox.py#L148-L204) usa blocchi sulle righe e scadenza dell’assegnazione. Le [assegnazioni scadute mentre il lavoro è in corso](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/email/outbox.py#L342-L367) passano a stato ambiguo con rimozione dei dati sensibili previsti. Il [movimento di una schedulazione](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/schedule_move.py#L225-L263) distingue identità dell’operazione e contenuto dell’intenzione. I due file coincidono nelle revisioni principale e candidata esaminate. Sono precedenti di progettazione, non una coda generica già qualificata per ogni lavoro AI.
+
+**Riscontro sul candidato.** [chat/changes.py](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/changes.py#L113-L151) deriva la chiave di ciascun passo dal turno e dalla posizione, elabora le operazioni e costruisce l’eventuale inversa in un caso limitato a un solo passo. [chat/week.py](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/week.py#L328-L363) ricontrolla la scelta prima di applicarla. Queste letture non dimostrano né escludono l’atomicità del percorso completo. Per un lavoro durevole che ricompare in un altro turno, l’identità dell’effetto deve poter restare stabile anche se cambiano il turno o l’ordine delle attività interne. L’inversa locale non è una strategia generale per servizi esterni.
+
+| Confronto futuro | Cosa deve restare identico | Dove una strada perde |
+|---|---|---|
+| Rilettura periodica, notifiche con riallineamento, storico del proprietario | Termine, ampiezza della vista, diritti, frequenza di cambiamento e durata delle aperture | Se promette di ricostruire una transizione che il fornitore non rende osservabile |
+| Nuova anteprima completa o convalida selettiva | Stessa proposta e stessi cambi, inclusi inserimenti prima assenti | Se una verifica selettiva accetta una scelta che ha perso una precondizione o se il costo di mantenimento supera le conferme evitate |
+| Registro e processo applicativo, DBOS, coordinatore dedicato | Cronologia delle interruzioni, politica di ritentativo, mandato, stesso connettore e stessa finestra utile | Se compaiono effetti duplicati, revoche ignorate, attese irrecuperabili, copie non eliminabili o esiti presentati con certezza infondata |
+| Riprova protetta, verifica per riferimento o sospensione | Stesso errore ambiguo, medesima finestra di deduplicazione e stato di autorizzazione | Se un tentativo può produrre una seconda conseguenza o la sospensione viene venduta come riuscita |
+| Cambi di versione con lavoro pendente | Interruzione prima e dopo l’invio, migrazione, ritorno alla versione precedente e ritiro urgente | Se la nuova versione modifica una decisione confermata, rinnova scadenze o riabilita una capacità esclusa |
+
+Misurare separatamente ritardo rispetto al termine, durata delle lacune, tempo a esito certo, operazioni ancora ambigue, uscite tardive, doppi contatti, ritentativi, recuperi manuali, costo di conservazione e tempo richiesto a chi deve capire un guasto. Il tasso di lavori terminati può aumentare semplicemente classificando le ambiguità come errori definitivi. Conservare i denominatori per incarichi, occasioni, effetti e tentativi.
+
+**La mia selezione.** Per il primo incarico descritto sceglierei una transazione applicativa, una coda durevole delle intenzioni e un processo che controlla anche scadenze e riallineamenti. Il primo concorrente da approfondire è DBOS se l’onere consiste nel mantenere manualmente molti passaggi recuperabili nello stesso ambiente. Considererei Temporal quando sono soprattutto messaggi, attese, aggiornamenti dei flussi vivi e coordinamento fra servizi a dominare il costo operativo. Restate è un’alternativa al coordinatore dedicato se l’unità principale è un’entità gestibile con una chiave. Eviterei l’adozione congiunta di più proprietari dello stesso flusso. Se la fonte manca di una capacità necessaria, l’azione corretta è limitare la promessa, indipendentemente dal prodotto scelto.
+
+<a id="r10"></a>
+
+## R10 · Dove eseguire ogni passaggio, quanto costa e quando si può rilasciare
+
+**21 dicembre 2026 · Q3, Q12, Q13 e A20 · P/D/M.** Integra [13A](#b13a), [13B](#b13b), [13C](#b13c), [14A](#b14a), [14B](#b14b), [R06](#r06-dante), [R08](#r08-dante) e [R09](#r09-runtime). Le fonti esterne descrivono condizioni pubblicate alla data della ricognizione. Le misure del progetto sono storiche. Le stime aggiunte qui sono aritmetiche e le soglie di servizio restano da stabilire.
+
+**Scelta che farei.** Un solo punto applicativo decide quali percorsi sono ammissibili. Dentro quel perimetro partire da regole per capacità e un riferimento semplice per classe di lavoro. Conservare il percorso nativo quando basta. Confrontare una configurazione locale e una remota autorizzata sugli stessi casi. Usare un secondo passaggio se risolve un errore identificabile oppure una capacità mancante, considerando tempo residuo e dati che riceverebbe. Il servizio che deve continuare a computer spento va collocato dove può davvero mantenere la promessa di R03 e R09.
+
+[Collocazione](#r10-confini) · [Scelta dei modelli](#r10-routing) · [GPU e concorrenza](#r10-locale) · [Cache e dati](#r10-cache) · [Costo e scadenze](#r10-costo) · [Rilascio](#r10-rilascio) · [Riscontro Dante](#r10-dante)
+
+<a id="r10-confini"></a>
+
+### 1 · Le quattro decisioni da prendere prima del modello
+
+1. **Quale lavoro è realmente necessario?** Se la persona seleziona un’opzione inequivocabile o il dominio conosce il totale, il modello può risultare superfluo. Se manca la fonte, un modello più grande non crea la prova. Se la risposta deve spiegare due compromessi, le differenze verificabili possono arrivare già calcolate.
+2. **Quali informazioni può ricevere ciascun destinatario?** Distinguere materiale pubblico, testo deliberatamente inviato, oggetti personali consultabili solo nel perimetro scelto, dati di terzi e derivati. Una composizione può diventare più rivelatrice dei singoli elementi. Valutare il pacchetto completo, incluse query, esempi, tracce, immagini, anteprime e risultati degli strumenti.
+3. **Quale servizio deve rimanere attivo?** Una risposta in primo piano richiede una macchina disponibile adesso. Un avviso domani richiede che il servizio possa osservare la fonte, decidere e consegnare domani. Un modello remoto raggiungibile non garantisce che l’applicazione gli invii la richiesta all’ora giusta.
+4. **Che cosa costituisce riuscita?** Per una lettura contano correttezza e prova. Per una proposta contano fattibilità e limiti. Per un effetto contano mandato e ricevuta. Per una scoperta conta il beneficio aggiuntivo. Misurare i token soltanto dopo aver scelto l’unità utile.
+
+#### Le collocazioni che terrei vive
+
+| Collocazione | Punto di forza | Vincolo determinante | Caso adatto |
+|---|---|---|---|
+| Dispositivo della persona | Accesso a materiale che deve restare sul dispositivo, interazione anche fuori rete ove le fonti lo permettono | Batteria, memoria, chiusura del processo, dati non sincronizzati, concorrenza con l’uso ordinario | Lettura privata, riscrittura locale, lavoro differibile o promemoria locale noto |
+| Servizio applicativo gestito da Dante | Regole comuni, dati operativi e coordinamento fra dispositivi | È comunque un trasferimento rispetto al dispositivo. Verificare chi lo gestisce, accesso, copie, residenza e disponibilità. | Dominio, calcolo, connettori, incarichi durevoli e controllo degli effetti |
+| Inferenza su infrastruttura controllata | Controllo di pesi, versione, modalità di servizio e gestione delle code | Capacità inutilizzata, aggiornamenti, isolamento, dipendenze hardware e responsabilità di esercizio | Carico sostenuto o requisiti di controllo che motivano un ambiente dedicato |
+| API esterna autorizzata | Accesso a capacità diverse e capacità elastica senza installare ogni modello | Dati inviabili, conservazione per endpoint, limiti, tempi di coda, indisponibilità e variazioni di modello | Interpretazione complessa e lettura specialistica quando la via è ammessa e migliore sul compito |
+
+«Locale» può significare dispositivo, server personale o servizio sotto controllo dell’operatore. Sono tre promesse diverse. Una macchina sulla stessa rete domestica è un altro destinatario e può avere registri e copie propri. Un profilo che vieta di uscire dal dispositivo esclude anche quel percorso. Analogamente, eseguire un modello in proprio non basta se il lettore, la ricerca, la trascrizione o il valutatore trasferiscono altrove il materiale.
+
+#### Distribuzione per parte del lavoro
+
+| Lavoro | Percorso di riferimento | Alternativa ragionevole | Ripiego che conserva il mandato |
+|---|---|---|---|
+| «Quanto ho registrato a novembre?» | Identità e periodo risolti, interrogazione del dominio, totale con copertura | Modello per ambiguità semantica o presentazione, sul minimo necessario | Totale delimitato e dettaglio consultabile. Nessun recupero semantico su tutto lo storico per contare. |
+| «La seconda, ma senza cambiare il resto» | Risolvere la versione mostrata e applicare i limiti di R05 prima di qualsiasi chiamata | Interprete per la portata di «resto» se cambia le conseguenze | Chiarimento localizzato, senza azione sulla lista nuova |
+| Volantino con tabella e nota poco leggibile | Lettore nativo e struttura, regione da verificare | Modello visivo locale o remoto ammesso sulla porzione con contesto sufficiente | Bozza con dato incerto. Se l’assenza della nota cambia la scelta, sospendere quel ramo. |
+| Corso e 120 minuti settimanali | R08 nel dominio, ordinamento neutro, spiegazione delle alternative | AI per estrarre il metodo o spiegare un confronto, senza scegliere segretamente una deroga | Presentare le soluzioni verificate e ciò che resta da decidere |
+| Ricerca di opportunità e avviso | Catalogo comune dove possibile, abbinamento riservato, controllo programmato secondo R09 | Ricerca o modello sul solo dubbio rilevante e ammesso | Rinviare solo se l’utilità sopravvive. Una promessa precisa va segnalata come limitata se il servizio non può mantenerla. |
+| Esito esterno incerto | Lettura del registro e riconciliazione con il proprietario | Spiegazione comprensibile dello stato noto | «Sto verificando» solo se esiste davvero una verifica pendente. Nessuna seconda azione decisa dal modello. |
+
+#### Registro di ammissibilità
+
+Una voce candidata deve poter indicare capacità, formato e versione dello schema, modalità ammesse, strumenti disponibili, trattamento dei dati, destinazione, regime di cache, area di esecuzione se rilevante, limite di contesto effettivo, tempi, costo massimo, stato di qualificazione, versione dell’adattatore e comportamento dopo interruzione. Un identificativo di modello da solo non determina queste proprietà.
+
+Ordine di selezione proposto. Escludere prima i percorsi incompatibili con mandato e dati, poi quelli che non supportano la capacità o che non possono mantenere il termine. Applicare riserve di costo e capacità. Confrontare qualità, tempo e costo tra i percorsi rimasti. Se nessuno è ammesso, cercare un risultato nativo più limitato o spiegare il requisito mancante. Non usare il prezzo come peso per compensare un trasferimento vietato.
+
+<a id="r10-routing"></a>
+
+### 2 · Regole, piccolo modello, cascata o selettore appreso
+
+[LLMRouterBench](https://arxiv.org/pdf/2601.07206) riunisce oltre 400.000 istanze da 21 raccolte, 33 modelli e dieci metodi di riferimento. Ritrova complementarità fra modelli ma osserva rendimenti decrescenti aumentando il gruppo e difficoltà nel selezionare il modello che saprebbe rispondere. Il potenziale calcolato scegliendo a posteriori il risultato corretto è un limite superiore irraggiungibile per un selettore ordinario.
+
+[Dynamic LLM Routers are Often Misguided](https://arxiv.org/pdf/2610.02762), preprint, esamina sei selettori commerciali in quattordici configurazioni. Nel confronto pubblicato nessuno supera una scelta casuale fra due modelli ben scelti a costo equivalente. Aumentare la spesa sulle richieste più difficili può rendere meno che sulle intermedie quando entrambi falliscono sulle prime. Il risultato dipende da compiti, prezzi, gruppo di partenza e metrica. Il riferimento casuale serve a smascherare vantaggi apparenti in valutazione, non è una politica proposta per dati reali.
+
+**Che cosa cambia rispetto al primo studio.** Inserire fra il modello unico e un selettore addestrato la miglior coppia fissa per compito, un percorso a regole e una cascata attivata da un difetto verificabile. Il punto di confronto per un router deve includere già la corretta selezione dei modelli candidati. Altrimenti si attribuisce al router il beneficio di aver cambiato il gruppo di modelli.
+
+| Strada | Quando parte il secondo costo | Dove può vincere | Dove perde |
+|---|---|---|---|
+| Nessun modello o singola configurazione | Nessun secondo passaggio | Compito stabile o dato risolvibile dal servizio | Un profilo unico può essere troppo costoso per il lavoro semplice e insufficiente per una modalità specialistica |
+| Regole per capacità | Scelta prima della chiamata sulla base di modalità, lingua, vincoli e indicatori misurabili | Documento visivo, richiesta strutturata o interrogazione nativa riconoscibile | Regole troppo sottili finiscono per duplicare la comprensione linguistica |
+| Primo modello e verifica applicativa | Solo dopo un errore rilevabile e recuperabile | Mancanza di un campo, incoerenza temporale, supporto documentale insufficiente ma recuperabile | Un risultato scorrettamente plausibile può passare. Il tempo del primo tentativo si somma al secondo. |
+| Selettore appreso prima della risposta | Su ogni richiesta classificata, anche quando il modello scelto sarebbe stato quello normale | Se il beneficio della seconda capacità è prevedibile prima di spendere | Deriva di domini, prezzi o modelli. Un selettore remoto può già ricevere il dato non autorizzato. |
+| Verificatore indipendente o doppia lettura mirata | Quando un errore importante sopravvive ai controlli e i due metodi hanno fallimenti diversi | Clausola semanticamente decisiva, legame fra nota e tabella, correzione di beneficiario | Due risposte concordi possono dipendere dalla stessa estrazione sbagliata. Nessun voto sostituisce il mandato. |
+| Esecuzioni concorrenti | Subito, inclusi i risultati che verranno scartati | Scadenza stretta, due contributi indipendenti e realmente necessari | Doppio trasferimento o doppio costo, cancellazione incerta, nessun invio concorrente di effetti |
+
+#### Calcolare il guadagno possibile prima di proporre il selettore
+
+Esempio costruito su 100 richieste equivalenti per diritto e capacità. Entrambi i modelli riescono in 70, solo il primo in 8, solo il secondo in 12, nessuno in 10. Primo da solo 78, secondo 82, scelta perfetta a posteriori 90. L’incremento massimo rispetto al migliore singolo è 8. La differenza fra i due singoli è 4. Sono grandezze diverse.
+
+Un controllo manda al secondo 9 dei 12 casi che potrebbe recuperare, ma anche 3 degli 8 casi corretti soltanto al primo. Supponendo che si sostituisca sempre il risultato e non ci siano altri invii, si ottengono 78 + 9 − 3 = 84 successi, a costo di 100 chiamate al primo e 12 al secondo oltre alla verifica. Due punti rispetto al secondo da solo. Se il controllo manda al secondo anche i dieci casi irrisolvibili, i successi restano 84 e le seconde chiamate diventano 22. Se gli errori introdotti riguardano il mandato, due punti medi in più non giustificano il percorso.
+
+Per ogni classe registrare quattro effetti separati. Correzioni utili, regressioni introdotte, chiamate che non cambiano l’esito e casi che avrebbero richiesto una fonte o una domanda. Stimare il beneficio residuo al netto di tempo, costo, rischio e trasferimenti ulteriori. Confrontare in particolare i casi in cui il percorso più economico aveva già risolto il lavoro. Un verificatore che intercetta quasi tutti gli errori ma contesta una grande quota di risposte buone può aumentare sia il costo sia le correzioni dell’utente.
+
+#### Come scegliere il secondo passo
+
+| Primo difetto osservabile | Passo che ha una ragione concreta | Passo da evitare |
+|---|---|---|
+| Nessuna versione consultabile dell’allegato | Recuperare l’originale ammesso o chiedere la fonte | Stesso testo incompleto a un modello più grande |
+| Negazione presente nell’originale ma assente nella lettura | R06 sul passaggio originale, eventualmente modalità diversa | Riesaminare esclusivamente il riassunto che l’ha già persa |
+| Nota disponibile e ben leggibile ma interpretata al contrario | Verifica mirata con vincolo esplicito, poi modello alternativo se qualificato | Ripetere tutta la conversazione e rieseguire strumenti già riusciti |
+| Output interrotto per limite | Riaprire soltanto ciò che è incompleto, verificare spazio di risposta e scadenza | Concatenare due parti di comandi potenzialmente incompatibili |
+| Fonte o trasferimento escluso | Risposta ammessa con i dati disponibili | Altro fornitore o gateway con lo stesso materiale escluso |
+| Mancanza di capacità o indisponibilità tecnica | Percorso equivalente già qualificato e con budget residuo | Nuovo modello con contratto degli strumenti differente e permessi mai verificati |
+| Operazione forse già applicata | R09 sul registro e sul riscontro esterno | Nuovo modello per decidere se ripetere una scrittura |
+
+**Cosa possono condividere due modelli.** Il passaggio trasferisce obiettivi e limitazioni risolti, fonti ammesse con revisioni, ipotesi distinte dai fatti, risultati degli strumenti verificati, decisioni già prese, dubbi residui e budget. Escludere la trascrizione completa quando basta questa selezione e mantenere il collegamento al brano originale quando una sintesi può capovolgerne il senso. L’adattatore deve riconoscere e normalizzare rifiuto, troncamento, contenuto, proposta di strumento, errore e stato del trasporto. Un passaggio tra fornitori non modifica lo stato operativo né il diritto di azione.
+
+<a id="r10-locale"></a>
+
+### 3 · Cosa si può concludere davvero sull’hardware di riferimento
+
+Le cifre seguenti provengono dalla [baseline candidata del 19 dicembre, fase 1.2](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md#L220-L243) sulla RTX 5070 Laptop da 8.151 MiB in WSL. Sono misure già registrate. Avvio, velocità, primo frammento, durata lunga e massimo di memoria appartengono al giro diretto a 16K. L’esito conversazionale è un altro percorso a 4K. Le condizioni non rappresentano l’intero servizio con utenti concorrenti.
+
+| Modello storico | Avvio | Token/s a caldo | Primo frammento caldo | Richiesta lunga | Massimo campionato | Turni pubblicati a 4K |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-2B | 5,9 s | 179,1 | 32 ms | 1,50 s | 1.642 MiB | 3/3 |
+| Gemma 4 E2B IT | 13,8 s | 137,6 | 31 ms | 0,96 s | 1.796 MiB | 3/3 |
+| Qwen3.5-4B | 12,8 s | 95,4 | 74 ms | 3,55 s | 3.408 MiB | 3/3 |
+| Gemma 4 E4B IT | 19,5 s | 83,8 | 53 ms | 2,51 s | 3.496 MiB | 3/3 |
+| Qwen3.5-9B | 22,2 s | 59,5 | 99 ms | 5,82 s | 5.698 MiB | 3/3 |
+| GPT-OSS-20B MXFP4 | 98,1 s | 33,4 | 468 ms | 9,84 s | 6.100 MiB | 2/3 |
+
+**Tre decisioni diverse.** Se il processo deve partire a ogni richiesta, l’avvio può dominare. Se resta caldo, cambia il costo a riposo e la disponibilità per altri lavori. Se la risposta è lunga, i 53 ms del primo frammento di Gemma E4B non implicano che finisca prima in ogni profilo. Il giro storico mostra anche che un modello che pubblica due turni su tre può avere un’interruzione al limite di uscita. Separare qualità, configurazione dei limiti e formato prima di eliminare una famiglia.
+
+**Prima selezione che manterrei.** Qwen3.5-4B come riferimento locale intermedio e Qwen3.5-9B per stabilire se la qualità in più merita il costo sul lavoro difficile. Qwen3.5-2B come controllo economico su interpretazioni circoscritte o se l’avvio è decisivo. Gemma E4B come alternativa di famiglia a occupazione storica simile al 4B, utile se gli errori sono correlati all’interno di Qwen. Non manterrei automaticamente tutti i modelli contemporaneamente residenti. Il riferimento remoto è un profilo autorizzato scelto per compito, indipendente dal fornitore del modello locale.
+
+Le schede [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) e [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) indicano Apache-2.0. Verificare separatamente provenienza, revisione e condizioni dell’artefatto effettivo, della conversione, dei componenti visivi e del runtime. Il nome di una variante quantizzata non identifica da solo il materiale distribuito o l’idoneità alla classe di dati.
+
+#### Perché 4B e 4B non hanno lo stesso costo di contesto
+
+Per attenzione completa con cache classica, assumendo due byte per componente, la sola coppia di tensori chiavi e valori per token richiede 2 × numero di strati interessati × teste KV × dimensione della testa × 2 byte. L’esempio seguente rende verificabile la differenza tra configurazioni pubblicate. Non sommare questi valori alle misure di memoria precedenti come se i massimi storici escludessero già la cache.
+
+| Configurazione pubblicata | Calcolo per token | A 8.192 token | A 16.384 token |
+|---|---:|---:|---:|
+| [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B/blob/main/config.json), 36 strati, 8 teste KV, dimensione 128, ipotesi di cache completa per tutti gli strati | 147.456 byte | 1.152 MiB | 2.304 MiB |
+| [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/config.json), 8 strati di attenzione completa sui 32 indicati, 4 teste KV, dimensione 256, solo la loro componente classica | 32.768 byte | 256 MiB | 512 MiB |
+
+La seconda riga esclude deliberatamente gli altri 24 strati con attenzione lineare e i relativi stati. Per stimare il totale servono anche pesi realmente residenti, stati aggiuntivi, memoria temporanea per elaborare l’ingresso, gestione delle sequenze, eventuali componenti visivi, grafi, librerie, frammentazione e margine dell’ambiente. Il rapporto fra le righe non è il rapporto fra memorie complessive. Quattro sequenze distinte da 16.384 token senza riuso richiederebbero per la sola componente classica della seconda riga 2.048 MiB. Il runtime può riservare memoria prima dell’uso e può condividere parte dei prefissi. I token residenti comprendono anche l’uscita generata.
+
+[llama.cpp, opzioni di contesto e cache](https://github.com/ggml-org/llama.cpp/blob/71cc0a444e7dd81c600c660a3a863158bc7e2ddf/tools/server/README.md#L50-L88) e [slot e parallelismo](https://github.com/ggml-org/llama.cpp/blob/71cc0a444e7dd81c600c660a3a863158bc7e2ddf/tools/server/README.md#L159-L188) rendono separabili più controlli. Fissare contesto utile per singola richiesta, massimo per slot, numero di richieste simultanee, precisione dei pesi e delle cache, modalità di trasferimento sulla GPU e configurazione visiva. Una finestra nominale molto grande nella scheda modello non stabilisce quella utilizzabile con più persone, immagini o generazioni contemporanee.
+
+**Quantizzazione.** [Accuracy is Not All You Need](https://arxiv.org/pdf/2407.09141) mostra che accuratezze simili possono nascondere cambiamenti nella risposta alle singole domande. Il preprint [Quantization Effects on Tool-Failure Recovery](https://arxiv.org/abs/2610.07781), secondo la sintesi degli autori, osserva inversioni del confronto a 4 e 8 bit al variare delle istruzioni e del disegno di valutazione su due famiglie e venti compiti deterministici. Per Dante conservare i passaggi da corretto a errato e viceversa. Se una variante recupera dieci risposte di cortesia e perde una revoca, la media non basta per autorizzarla. Separare variazione della precisione dei pesi, della cache e del formato di chat.
+
+#### La seconda GPU e il vincolo di disponibilità
+
+Distinguere tre ipotesi per un eventuale secondo portatile con RTX 3070. Non è stato osservato il suo funzionamento né misurata la capacità disponibile.
+
+1. Un esecutore autonomo per lavori differibili e ammessi, con restituzione di risultati versionati. Riduce la contesa sul computer principale senza trasferire lo stato interno di ogni token. Rimane necessario controllare rete, disponibilità, gestione dei dati e annullamento dei risultati superati.
+2. Una replica per richieste indipendenti, utile soltanto se esiste concorrenza. La scelta può dipendere da modello già caricato, classe di dati e scadenza. Non assumere che una replica più lenta aiuti la singola conversazione.
+3. Suddivisione dello stesso modello fra dispositivi. La [documentazione multi-GPU di llama.cpp](https://github.com/ggml-org/llama.cpp/blob/71cc0a444e7dd81c600c660a3a863158bc7e2ddf/docs/multi-gpu.md#L19-L48) descrive modalità differenti e [limitazioni per architettura](https://github.com/ggml-org/llama.cpp/blob/71cc0a444e7dd81c600c660a3a863158bc7e2ddf/docs/multi-gpu.md#L85-L100). La [nota del componente RPC](https://github.com/ggml-org/llama.cpp/blob/71cc0a444e7dd81c600c660a3a863158bc7e2ddf/tools/rpc/README.md#L1-L12) ne segnala limiti incompatibili con un ambiente sensibile. Su due computer si aggiungono sincronizzazione e traffico di rete. Escluderei questa strada dal primo progetto per dati personali. Due memorie video separate non equivalgono a una singola scheda più grande.
+
+L’uso più plausibile del secondo dispositivo è attività indipendente rinviabile. Una promessa che deve sopravvivere allo spegnimento di entrambi richiede un’altra sede autorizzata oppure una promessa più limitata. Un servizio di controllo nativo può restare attivo anche senza inferenza se la regola da osservare è già stata risolta.
+
+<a id="r10-cache"></a>
+
+### 4 · Cache, conservazione e trattamento dei derivati
+
+**Quattro meccanismi da non confondere.**
+
+| Riuso | Cosa evita | Da che cosa dipende | Quando bloccarlo |
+|---|---|---|---|
+| Prefisso del modello | Parte del calcolo sull’ingresso ripetuto | Prefisso effettivo, modello, formato, strumenti, impostazioni, finestra e isolamento della cache | Il regime di conservazione o condivisione non è compatibile con il materiale |
+| Risultato di lettura | Nuova interrogazione della fonte | Identità, revisione, copertura, scopo, destinatario, freschezza e diritto d’uso | Cambiano permessi, revisione o una condizione che richiede stato corrente |
+| Derivato di ricerca | Estrazione, indicizzazione o calcolo della rappresentazione | Fonte, trasformazione, versione del modello, dimensione e politica di ritiro | Manca un legame affidabile per invalidare i contenuti derivati o la nuova rappresentazione è incompatibile |
+| Decisione o ricevuta | Ricalcolo oppure ripetizione di un effetto già risolto | Mandato, versione, prova e identità dell’operazione | Una vecchia decisione non autorizza un nuovo effetto. Una ricevuta autentica può restare prova del passato anche quando la decisione non è più attuale. |
+
+Il riuso del prefisso lascia da generare la risposta. Il riuso della risposta ha requisiti molto più forti. Per «sono ancora libero?» una domanda identica un minuto dopo può avere risposta diversa. Escluderei dalla prima scelta una cache semantica delle risposte personali, delle disponibilità e dei comandi. Per testo pubblico immutabile e consultabile alla stessa revisione il confronto può essere utile. Un risultato memorizzato prima della revoca non deve rientrare da un percorso di riserva.
+
+#### Cosa cambia passando da un fornitore all’altro
+
+| Fonte | Condizione documentata alla consultazione | Decisione di progettazione |
+|---|---|---|
+| [OpenAI, prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) | Le possibilità dipendono da modello e impostazioni. Per GPT-5.6 e successivi la guida indica una soglia di 1.024 token di ingresso visibili. Per i modelli da GPT-6.2 il campo di primo livello `instructions` è collocato oltre i confini idonei al riuso. La durata richiesta è un minimo e non una scadenza garantita di cancellazione. | Calcolare l’eleggibilità sul pacchetto realmente inviato. Separare istruzioni permanenti e specifiche del turno solo se si preservano priorità, comportamento e contenuti ammessi. |
+| [OpenAI, trattamento per endpoint](https://developers.openai.com/api/docs/guides/your-data) | La guida distingue registri di monitoraggio, stato applicativo, configurazioni organizzative, cache, audio e modalità in background. Alcune finestre asincrone consentite anche per progetti con conservazione ridotta richiedono comunque stato temporaneo. I servizi MCP esterni hanno politiche proprie. | `store=false` è un controllo del percorso, insufficiente a descrivere ogni copia. Verificare anche la funzione precisa, l’account e i destinatari secondari. |
+| [Claude, cache](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) | Sono documentate scritture da cinque minuti e un’ora, rispettivamente a 1,25 e 2 volte il costo base dell’ingresso. La lettura standard vale 0,1 volte con eccezioni per modello. | Non portare automaticamente coefficienti o regole di scadenza tra fornitori. Separare prefisso statico e parte dinamica senza rimuovere eccezioni o indicazioni correnti. |
+| [Claude, conservazione per funzionalità](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) | La matrice distingue messaggi, file, PDF inviati direttamente, cache e lotti. I file possono permanere fino a eliminazione o scadenza configurata. Per i lotti sono descritte condizioni di conservazione e incompatibilità specifiche. | La scelta tra includere materiale direttamente, archiviarlo come file e processarlo in differita è una decisione sui dati. Richiedere una verifica nuova cambiando percorso. |
+| [vLLM, riuso per blocchi](https://docs.vllm.ai/en/v0.25.0/design/prefix_caching/) e [isolamento](https://docs.vllm.ai/en/stable/usage/security/) | Anche su infrastruttura propria una cache condivisa può esporre differenze osservabili di tempo fra richieste di utenti differenti. | Separare gli ambiti di riuso per confine di fiducia e verificare la versione del runtime. Se l’isolamento richiesto non è dimostrabile, disabilitare il riuso comune o separare gli ambienti. |
+
+**Implicazione per R01 e R09.** Per ogni copia dichiarare il proprietario e come viene rimossa, resa inaccessibile o lasciata scadere. Distinguere il momento da cui Dante impedisce l’uso dal momento di eliminazione fisica delle copie controllabili. Se il prodotto promette ritiro istantaneo anche da ambienti che non lo offrono, quella destinazione non è idonea. Una sintesi di testo privato può restare sensibile anche dopo la rimozione dei nomi. Un frammento di calendario con orario, luogo e abitudine ricorrente può identificare indirettamente una persona.
+
+#### Scrivere la cache può costare più di ricalcolare
+
+Poniamo che il costo ordinario del prefisso sia una unità, che scriverlo costi w e leggerlo r. Con n utilizzi totali, una sola scrittura e n−1 riusi completi, il costo relativo è w + (n−1)r contro n senza riuso. Si risparmia quando n supera (w−r)/(1−r), se r è inferiore a uno. La formula confronta solo il prefisso, senza latenza, coda o costo delle risposte.
+
+- Con la tariffa breve di scrittura 1,25 e lettura 0,05, due utilizzi costano 1,30 anziché 2. Un solo utilizzo costa 1,25.
+- Con scrittura 2,5 e lettura 0,05, due utilizzi costano 2,55. Tre costano 2,60. Per preferire la durata più lunga bisogna confrontarla anche con più scritture brevi, non solo con il calcolo ordinario.
+- Caso con tre richieste separate da un’ora. Nell’ipotesi che ogni volta la cache breve sia assente e la lunga riusabile, tre scritture brevi costano 3,75 e una lunga con due letture 2,60. Se invece tutte cadono nella stessa finestra utile della breve e ne riusano il contenuto, il costo breve scende a 1,35. La frequenza e la stabilità del prefisso decidono il confronto.
+
+Le durate minime non consentono di assumere quando il fornitore scarterà fisicamente una voce. La formula non presume che esista sempre un comando per disabilitare la cache o scegliere liberamente i confini. Usare contatori di lettura e scrittura effettivi. Per prefissi riscritti dopo ogni aggiornamento di un allegato, un grande volume di testo ripetuto non assicura un grande volume riutilizzato.
+
+<a id="r10-costo"></a>
+
+### 5 · Costo, tempo utile, ammissione e sovraccarico
+
+#### Riconciliare il preventivo con i tentativi reali
+
+Alla consultazione, il [listino OpenAI](https://developers.openai.com/api/docs/pricing) per Standard e contesto breve coincide per i seguenti importi con le quattro righe storiche del [listino del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/pricing.py) su ingresso, uscita, lettura e scrittura breve. Valori in dollari per milione di token. La colonna di scrittura lunga serve al confronto e non è una seconda tariffa già rappresentata da quel file. Prima di ogni futura decisione verificare nuovamente modello, livello, lunghezza, valuta, data e contratto.
+
+| Riferimento tariffario | Ingresso ordinario | Uscita | Lettura cache | Scrittura 30 min | Scrittura 12 ore |
+|---|---:|---:|---:|---:|---:|
+| GPT-6 Luna | 0,10 | 0,50 | 0,01 | 0,125 | 0,25 |
+| GPT-6.1 Terra | 1,00 | 5,00 | 0,05 | 1,25 | 2,50 |
+| GPT-6.2 Sol | 2,00 | 10,00 | 0,10 | 2,50 | 5,00 |
+| GPT-6.3 Astra | 8,00 | 40,00 | 0,40 | 10,00 | 20,00 |
+
+**Disponibilità e prezzo sono distinti.** Il [profilo Home del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L27-L40) elenca Luna, Terra e Sol. La presenza di Astra nel file dei prezzi non dimostra che sia una scelta attiva in quel percorso. I [parametri della configurazione](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L88-L119) descrivono un profilo di sviluppo per dialogo testuale, con livello standard e alias. I prezzi non costituiscono una classifica di qualità. Il listino distingue anche fasce lunghe e altre modalità di servizio. Una richiesta che oltrepassa una soglia può cambiare il prezzo dell’intera richiesta. Le operazioni accessorie e gli strumenti possono avere unità differenti. Un abbonamento alla chat non costituisce di per sé un preventivo per l’API.
+
+**Esempio su una ricevuta ipotetica.** 6.000 token di ingresso totali, dei quali 4.096 letti da cache, 1.024 scritti per 30 minuti e 880 ordinari. Uscita complessiva 800. Con il profilo Terra il costo è (880 × 1 + 4.096 × 0,05 + 1.024 × 1,25 + 800 × 5) / 1.000.000 = 0,0063648 dollari. I token letti e scritti sono già dentro i 6.000 in questa convenzione. Aggiungerli dopo aver fatturato tutti i 6.000 a tariffa ordinaria produrrebbe un doppio addebito teorico. Se la ricevuta di un altro fornitore espone totali disgiunti, normalizzarli in base al suo contratto.
+
+| Scenario aritmetico per lo stesso numero di token | Calcolo | Costo in dollari |
+|---|---|---:|
+| Terra, ingresso tutto ordinario e 800 di uscita | (6.000 + 4.000) / 1.000.000 | 0,0100 |
+| Terra, ricevuta mista precedente | (880 + 204,8 + 1.280 + 4.000) / 1.000.000 | 0,0063648 |
+| Sol, stessa composizione mista | (1.760 + 409,6 + 2.560 + 8.000) / 1.000.000 | 0,0127296 |
+| Luna, ingresso ordinario e 800 di uscita | (600 + 400) / 1.000.000 | 0,0010 |
+| Astra, ingresso ordinario e 800 di uscita | (48.000 + 32.000) / 1.000.000 | 0,0800 |
+
+**Quando la cascata è peggiore di una chiamata diretta.** A solo scopo numerico, Luna e poi Sol per una quota p di richieste, con gli stessi 6.000 token ordinari e 800 in uscita a ogni passaggio. Costo medio 0,001 + p × 0,020. Rispetto a Terra diretto a 0,010 la cascata costa meno sotto il 45% di seconde chiamate, a parità di qualità e senza altre spese. Se il secondo riceve 10.000 token e ne genera 1.000, il suo costo sale a 0,030 e la soglia scende al 30%. Con una verifica che costa 0,001 a richiesta scende a circa il 26,7%. Per p pari al 30%, nel secondo scenario con verifica si spendono 0,011 dollari. La scelta più economica sul primo turno può perdere sul lavoro intero.
+
+Per decidere sul costo, la quantità più utile è la spesa complessiva divisa per i lavori che raggiungono il risultato ammesso, includendo i costi dei fallimenti e delle rinunce. Riportare anche costo per richiesta ricevuta, percentuale risolta, costo degli incarichi silenziosi, spesa a riposo e quantità di tempo richiesta alla persona. Se i successi sono zero, il costo per successo non è definito. Se esistono spese ignote, riportare intervallo o quota non attribuita. Una richiesta correttamente rifiutata per divieto può essere un esito corretto di sicurezza senza essere un obiettivo operativo completato.
+
+#### Quattro momenti della spesa
+
+1. **Ammissione.** Prima dell’invio prenotare la spesa massima compatibile col profilo, includendo i limiti di ingresso e uscita, strumenti, tariffa di scrittura applicabile e ulteriori passaggi permessi. Un percorso con costo superiore non delimitabile richiede un tetto o una modalità differente.
+2. **Tentativo.** Associare identità del lavoro, singola invocazione e tentativo fisico. Un eventuale nuovo tentativo consuma il proprio margine. Definire un solo responsabile delle ripetizioni fra SDK, gateway e orchestratore.
+3. **Regolazione.** Alla ricevuta verificare corrispondenza di versione, tariffa, token e tentativo. Liberare la quota residua solo quando l’esito lo consente. Separare consumo osservato, costo calcolato e addebito effettivamente riconciliato.
+4. **Incertezza.** Un timeout dopo l’invio può avere consumato capacità e credito. Conservare riserva o stato incerto con procedura di verifica e limite di permanenza. Non autorizzare una nuova spesa contando come nullo il costo precedente. Un’eventuale rinuncia all’output non annulla il consumo già avvenuto.
+
+#### Locale e remoto a parità di lavoro utile
+
+Per un periodo confrontare costo fisso incrementale locale F, costo variabile locale v, costo remoto effettivo c e numero N di lavori equivalenti. Se c è maggiore di v, il punto aritmetico di pareggio è F / (c−v). Con F ipotetico di 12 euro al mese, v di 0,002 euro e c di 0,010 euro, il pareggio è 1.500 lavori al mese. Sono valori inventati per chiarire il metodo, indipendenti dal listino in dollari. Se la macchina esiste già, distinguere energia e gestione incrementali dal costo pieno di acquistare capacità dedicata. Se la qualità è diversa, calcolare prima il lavoro necessario per ottenere lo stesso risultato. Se occorre tenere acceso un dispositivo per una sola verifica, il costo di disponibilità può dominare il costo di generazione.
+
+In un percorso ibrido includere attese di caricamento, trasferimento, controllo locale, duplicazione dei dati ammessi, manutenzione dei due percorsi e chiamate che passano comunque al remoto. Valutare profili sporadici, conversazioni con allegati e monitoraggio ricorrente separatamente. Una media su tutti i lavori può nascondere la classe che assorbe la maggior parte della capacità.
+
+#### Tempi e capacità condivisa
+
+[Sarathi-Serve](https://arxiv.org/pdf/2403.02310) divide l’elaborazione iniziale in porzioni per ridurre le interruzioni durante la generazione. Gli autori riportano, nelle configurazioni studiate, capacità fino a 2,6 volte per Mistral-7B e 3,7 per Yi-34B. [DistServe, OSDI](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin) separa le risorse che elaborano l’ingresso da quelle che generano l’uscita e valuta quante richieste rispettino simultaneamente i vincoli sul primo token e sui successivi. La [guida vLLM](https://docs.vllm.ai/en/latest/configuration/optimization/) illustra come il budget di token per lotto cambi il compromesso tra avvio e fluidità. Questi risultati su infrastrutture di servizio motivano domande da misurare. Non prevedono la velocità di una RTX Laptop.
+
+| Carico | Misura che decide | Cosa proteggere | Prima cosa sacrificabile |
+|---|---|---|---|
+| Dialogo e voce | Tempo alla prima informazione utile, regolarità, possibilità di interrompere e tempo alla conclusione | Stato della richiesta, correzioni, diritto di sapere se l’azione è avvenuta | Seconda formulazione, approfondimento facoltativo, generazione non ancora richiesta |
+| Conferma ed effetto | Tempo all’esito verificabile e durata delle ambiguità | Controllo della versione, autorità e riconciliazione | Testo elaborato dell’esito, sostituibile con una ricevuta semplice |
+| Monitoraggio | Ritardo rispetto al termine operativo, intervalli coperti e occasioni utili | Regole già promesse, letture indispensabili e verifica prima dell’invio | Arricchimenti e classificazioni che non cambiano la condizione |
+| Documenti, indici ed elaborazioni differibili | Costo per oggetto valido e tempo all’aggiornamento della fonte | Ritiro immediato dall’uso, consistenza delle versioni e isolamento | Arricchimento, precomputazione e rigenerazioni non urgenti |
+
+**Ammissione temporale.** Esempio con termine fra 12 secondi. Attesa stimata 4, lettura 3, interpretazione 3, verifica e consegna 3. Il percorso seriale richiede 13 secondi. Un’ulteriore generazione non risolve il problema. Se lettura e un’elaborazione indipendente possono sovrapporsi in sicurezza, la stima scende a 4 + max(3,3) + 3 = 10. Se il secondo passaggio deve leggere la risposta del primo, non esiste quel parallelismo. Le stime sono illustrative. Per un impegno reale considerare margine, ritardi correlati e distribuzione dei tempi sull’intero lavoro. Nessuna somma di percentili separati dimostra un percentile complessivo.
+
+**Sovraccarico.** Riservare capacità minima alle promesse attive e alla riconciliazione, limitare l’occupazione per persona e per lavoro lungo, dividere documenti e lotti in unità interrompibili. Evitare che la priorità continua delle chat lasci per sempre incompleta una ricostruzione necessaria. Valutare scadenza utile, età del lavoro e possibilità di interromperlo. Ridurre prima i rami speculativi. Se servono ancora riduzioni, offrire un esito più circoscritto e corretto o sospendere il servizio interessato.
+
+La [Batch API di OpenAI](https://developers.openai.com/api/docs/guides/batch) documenta un risparmio del 50% e una finestra di completamento di 24 ore per il percorso descritto. È una possibilità per materiale differibile idoneo. Una finestra massima non garantisce il completamento utile di ogni elemento. Riconciliare gli esiti per singola richiesta, rivalutare revoche e versione della fonte prima di utilizzare i risultati. Un lotto economico in ritardo rispetto al turno di domenica non soddisfa l’incarico.
+
+<a id="r10-rilascio"></a>
+
+### 6 · Che cosa deve essere qualificato e come si torna indietro
+
+La configurazione osservabile è l’insieme di versione dell’applicazione, modello o alias risolto quando disponibile, pesi e conversione per il locale, istruzioni effettive, template, schema, strumenti, limiti, lettore, recuperatore, indice, verifica, regole di instradamento, profilo dati e tariffa. Se cambia una componente, collegare la variazione alle capacità che può alterare. Un alias con comportamento non fissato richiede un controllo di deriva e una via di ritiro. Non dichiarare riproducibilità esatta quando il fornitore non espone l’identità effettiva.
+
+| Cambiamento | Rischio indiretto | Controllo discriminante da preparare |
+|---|---|---|
+| Modello, precisione dei pesi, template o token di arresto | Cambiano interpretazione, strumenti proposti, errori su negazioni o troncamento | Stessi casi italiani, singoli e misti, stesse prove, differenze per parte e per lavoro completo |
+| Spostamento di istruzioni nel prefisso riusabile | Cambiano priorità, persistenza tra turni, costo e possibilità di includere dati del turno precedente | Confrontare assenso, revoca, contesto scaduto, continuità fra richieste e costo realmente addebitabile |
+| Lettore, embedding o riordinatore | Si perdono eccezioni, cambia la compatibilità dello spazio vettoriale o ricompare materiale escluso | Ripetere confronto su fonti con stessa versione, vecchio e nuovo indice isolati, cancellazioni e ripristino |
+| Provider o regione di esecuzione | Cambiano conservazione, strumenti, report d’uso, disponibilità e limiti | Nuova valutazione del percorso di dati e delle funzionalità effettivamente usate, comprese uscita e diagnostica |
+| Solver o gerarchia di obiettivi | Una stessa frase produce una scelta differente, pur valida | Preservare decisioni approvate e verificare necessità, stabilità e condizioni di R08 |
+| Coordinatore, connettore o politica di ripresa | Vengono reinterpretati lavori vecchi o ripetuti invii | R09 prima e dopo l’uscita, versioni miste, revoca, riavvio e ricevuta tardiva |
+| Tariffa, quote o ritentativi | Il sistema ammette una spesa mai prevista o rifiuta lavori prima risolvibili | Confrontare massimali, riserva effettiva, coda e spesa sconosciuta. Non alterare retroattivamente le vecchie ricevute. |
+
+#### Sequenza proposta per una futura qualificazione autorizzata
+
+1. Definire per capacità quali errori impediscono il rilascio, quale miglioramento ha valore e quali regressioni sono accettabili. Gli errori di autorità, il riuso vietato e l’attestazione falsa di un effetto richiedono gestione specifica. Non compensarli con una media di fluidità.
+2. Confrontare su casi separati da quelli usati per correggere istruzioni e regole. Raggruppare le varianti dello stesso lavoro e le conversazioni collegate nello stesso insieme. Usare separazione temporale per stime personali. Conservare difficoltà realistica, casi senza risposta e combinazioni in cui la scelta giusta è astenersi.
+3. Confrontare prima a informazioni identiche e poi nel percorso completo. Per ogni errore identificare il primo scostamento. Contare sia cambiamenti da corretto a errato sia recuperi e distinguere rifiuto legittimo da mancata comprensione. Usare valutatori umani sui disaccordi significativi e sui criteri soggettivi dove necessario. Un giudice automatico è a sua volta un destinatario e una possibile fonte di errore.
+4. Per flussi con più turni mantenere lo stesso incarico nella stessa configurazione salvo migrazione controllata. Per esiti ritardati seguire la finestra utile. Controllare lettura e scrittura separate, eventuali esiti mancanti, caricamento a freddo, carichi combinati e condizioni di indisponibilità.
+5. Solo in una fase successiva autorizzata considerare esecuzione affiancata senza effetti o rilascio graduale. Il [Google SRE Workbook](https://sre.google/workbook/canarying-releases/) definisce il rilascio canary come esposizione parziale e limitata nel tempo confrontata con un controllo. Per Dante una seconda elaborazione può già trasferire contenuti e sostenere costi. Bloccare scritture, inviti, memoria, notifiche e feedback del percorso osservato. Verificare il consenso prima di duplicare dati.
+6. Preparare ritiro per singola capacità e destinazione. Fermare nuovi lavori, interrogare lo stato di quelli pendenti, mantenere la via di riconciliazione, impedire il riuso di dati ritirati e riattivare la versione precedente solo se ancora idonea. Se l’incompatibilità è nel profilo dei dati, cambiare soltanto il modello non risolve il problema.
+
+**Quanta evidenza è sufficiente?** Tre esiti corretti su tre dimostrano che quel percorso ha funzionato tre volte. Sotto ipotesi ideali di osservazioni indipendenti, stessa probabilità di errore e nessun errore osservato, un limite superiore unilaterale al 95% è `1 − (0,05)^(1/n)`. Con tre casi è circa 63,2%, con 300 circa 0,99%, con 3.000 circa 0,10%. È un esempio matematico di quanto sia debole l’assenza di errori su campioni piccoli. I tre turni collegati della baseline non sono tre campioni indipendenti di tutti gli usi possibili. Nessuna di queste numerosità è un requisito proposto. I divieti fondamentali devono essere fatti rispettare dal sistema anche fuori dalla distribuzione osservata.
+
+**Come leggere il confronto fra due versioni.** Conservare per compito il numero di lavori riusciti solo con la prima, solo con la seconda, con entrambe o con nessuna. Usare incertezza abbinata e trattare persone o conversazioni ripetute come unità correlate. Per code e costi pubblicare anche estremi pratici, casi scaduti e frazione di esiti incerti. Analizzare separatamente italiano colloquiale, soggetti diversi, dati mancanti, documenti visivi, revoche e cambi di dispositivo. Una singola graduatoria media non decide dove il percorso è utilizzabile.
+
+<a id="r10-dante"></a>
+
+### 7 · Riscontro nel candidato e scelta dei componenti
+
+| Elemento effettivamente letto | Valore che conserverei | Condizione da riaprire |
+|---|---|---|
+| [ModelAccess](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/model_access.py#L353-L394) rifiuta un limite di tentativi diverso da uno su quel percorso. Il [profilo Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L42-L105) esclude nuovi tentativi e instradamenti di riserva. | Una sola responsabilità di ammissione e configurazione esplicita, senza moltiplicazioni nascoste. | Qualificare ogni passaggio alternativo separatamente, inclusi dati, tempo massimo e addebiti incerti. |
+| [Richiesta Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L184-L213) distingue istruzioni e cronologia, passa la lista di strumenti vuota, disattiva salvataggio e background. | Contratto ristretto e comprensibile per questa specifica via. | Non trasferire i risultati a un percorso con strumenti o file. Per le versioni interessate dalla regola di cache su `instructions`, non stimare risparmio sul testo fisso senza evidenza. |
+| [Risposta Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L138-L178) controlla modello, stato, livello e contatori, distinguendo letture e scritture. | Normalizzazione e distinzione dei fallimenti. | Verificare il significato dei campi mancanti per ogni modello. Una scrittura riportata con durata diversa può richiedere un’unità tariffaria distinta. |
+| [Tariff](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/attempts.py#L20-L65) calcola un limite e un costo per ingresso normale, lettura, scrittura e uscita. | Evitare doppi conteggi e trattare usi non rappresentati come non riconciliabili in quella struttura. | L’attuale forma a singolo prezzo di scrittura non copre automaticamente un insieme misto di durate, fasce lunghe, strumenti o nuove modalità. |
+| [Registro del turno](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/ledger.py#L127-L239) controlla il tentativo e riconcilia ricevuta, percorso, tariffa e importo. Distingue anche il costo ignoto. | Tenere distinta l’ammissione dalla risposta e dalla pubblicazione. | Un incarico con più turni, ricerca, recupero e lavoro fuori sessione richiede anche aggregazione sul lavoro intero, senza perdere le singole ricevute. |
+
+**Filtro tecnologico.** Come riferimento prenderei il dominio applicativo, un adattatore diretto per percorso autorizzato, un runtime locale leggero come llama.cpp e una configurazione remota ammessa per il confronto. Valuterei vLLM o SGLang quando la contesa sostenuta fra richieste o il riuso di contesto sono realmente determinanti. Un gateway come LiteLLM torna in discussione se molte integrazioni richiedono controlli comuni che non si riescono più a gestire negli adattatori. Un gateway non eredita automaticamente il diritto di ricevere i dati e non deve diventare un secondo proprietario dei ritentativi. Separare elaborazione iniziale e generazione su GPU distinte rimane una scelta di scala. Fine-tuning e distillazione restano successivi alla diagnosi di errori stabili con fonti, istruzioni e verifiche già corrette.
+
+**Stato della decisione.** La selezione restringe le alternative, ma non autorizza un modello per dati reali e non stabilisce un budget. Il confronto rilevante rimane la stessa richiesta completata alle stesse condizioni di uso, termine e autorità, includendo la possibilità di non usare affatto un modello.
+
+<a id="rev-f"></a>
+
+## Revisione F · Convergenza di R01–R10 nell’architettura completa
+
+**21 dicembre 2026 · Riesame documentale.** [D](#rev-d-incroci) copre i primi sei incroci. [E](#rev-e-incroci) aggiunge quindici coppie. Qui si esaminano le altre ventiquattro, si rilegge l’effetto congiunto sui quattordici blocchi e si torna ai lavori completi. La copertura delle 45 coppie fra dieci decisioni serve a rendere controllabile il riesame. Non dimostra la correttezza di tutte le possibili sequenze di eventi.
+
+[Conclusione](#rev-f-proposta) · [24 incroci](#rev-f-incroci) · [14 blocchi e A01–A20](#rev-f-mappa) · [Casi completi](#rev-f-casi) · [Scelte compatibili e incompatibili](#rev-f-scelte) · [Questioni da risolvere](#rev-f-esito)
+
+<a id="rev-f-proposta"></a>
+
+### 1 · La struttura che proporrei dopo il secondo filtro
+
+**Un lavoro ha una versione e può produrre più risultati con garanzie diverse.** L’assistente interpreta, consulta, confronta e spiega. I servizi competenti stabiliscono stato, fattibilità, autorizzazioni ed effetti. Il coordinamento rende recuperabili le decisioni che devono sopravvivere al turno. Dove eseguire un modello è una scelta per passaggio. Dove risiede il mandato e chi può consumarlo sono invece scelte che devono rimanere univoche.
+
+Esempio. Dante può sapere esattamente quanto lavoro è stato registrato, trovare una finestra possibile con dati incompleti su un partecipante, avere il permesso di mostrare l’anteprima e nessun potere per scrivere al corso. La risposta deve mantenere queste quattro proprietà anche se il primo modello viene sostituito, il dispositivo si chiude o un’altra conversazione corregge il soggetto.
+
+#### Percorso di una decisione che può cambiare
+
+```mermaid
+flowchart TD
+    I["Messaggio, scelta o risveglio"] --> W["R05 · Versione del lavoro"]
+    W --> U["R01 · Scopo e fonti ammesse"]
+    U --> P["R06 · Prove e limiti"]
+    P --> V{"Che cosa manca?"}
+    V -->|Elemento decisivo| Q["Risultato limitato o domanda"]
+    V -->|Risposta sostenuta| A["Risposta verificata"]
+    V -->|Confronto| G["R04 · Criterio e residuo"]
+    G --> C["R08 · Piani e garanzie"]
+    C -->|Alternative comparabili| E["R07 · Eventuale spareggio"]
+    E --> A
+    C -->|Esito qualificato| A
+    V -->|Effetto richiesto| M["R02 · Mandato attuale"]
+    C -->|Piano scelto| M
+    M -->|Immediato| X["R09 · Effetto e riscontro"]
+    M -->|Differito| D["R03 · Promessa e termine"]
+    D --> R["R09 · Ripresa e sincronizzazione"]
+    R -->|Cambiamento utile| W
+    X -->|Esito noto o incerto| A
+    M -->|Non ammesso| Q
+```
+
+R10 opera su ogni passaggio che consuma risorse o trasferisce dati. R01 e R02 valgono già all’ingresso, prima di letture, trasferimenti o salvataggi. Nel disegno sono evidenziati i punti in cui diventano la decisione principale. Una lettura locale può chiudersi senza piano né modello. Una scoperta R07 può generare una nuova occasione candidata, ma deve percorrere lo stesso controllo prima del contatto. Il caso di mancato intervento si conclude senza creare un messaggio artificiale.
+
+**La logica della ripresa.** Se cambia il modello, verificare idoneità della nuova configurazione. Se cambia la fonte, riaprire le prove dipendenti. Se cambia la persona a cui si riferisce il compito, riaprire anche pertinenza e autorizzazioni. Se arriva un esito esterno tardivo, riconciliare quel tentativo. Se il calendario cambia, rivedere le conclusioni relative alla vecchia e alla nuova posizione, incluse le fasce libere su cui si contava. Ricalcolare l’intero incarico è l’ultima risorsa quando non sono conosciute le dipendenze o il vincolo è davvero globale.
+
+<a id="rev-f-incroci"></a>
+
+### 2 · I ventiquattro incroci aggiunti
+
+| Coppia | Cosa cambia nella decisione | Condizione che ferma o riduce il percorso |
+|---|---|---|
+| R01 × R08 | Una stima personale può aver fatto scegliere tre blocchi invece di due. Se si ritira la fonte, ricalcolare il confronto con le sole informazioni residue. | Non cancellare un evento confermato indipendentemente. Se occorre ripianificare, distinguere piano adottato e ipotesi ritirata. |
+| R02 × R08 | Il minimo numero di spostamenti non identifica necessariamente quali oggetti possano essere modificati. | Anche un piano ottimo è inammissibile se usa una risorsa protetta. Se serve la necessità di X, provarla con X bloccato. |
+| R03 × R08 | Il confine di decisione può precedere di giorni la data dell’evento a causa di un prerequisito o di una prenotazione. | Una proposta che arriva dopo l’ultima decisione utile va chiusa o riformulata. La data di inizio da sola è insufficiente. |
+| R04 × R08 | Stesso totale di minuti, risultati diversi se il metodo richiede distribuzione, continuità o completamento di unità specifiche. | Cambiare il metodo richiede di verificare l’equivalenza e l’autorità. In mancanza, offrire il confronto condizionato. |
+| R05 × R08 | «Sposta solo se serve» può riguardare un oggetto, una categoria o l’intero piano. | Collegare condizione, oggetto e risultato desiderato prima del calcolo. Se il dubbio incide soltanto sull’esecuzione, è ancora possibile simulare. |
+| R06 × R08 | Un risultato escluso dalla finestra di ricerca può essere l’unica alternativa che evita uno spostamento. | Una ricerca incompleta consente di descrivere una proposta trovata, senza dimostrare necessità o unicità. |
+| R07 × R08 | Riordinare dentro un insieme confrontabile è diverso dal fare sparire alternative prima della ricerca. | Conservare la soluzione neutra e il motivo delle esclusioni. Se resta una sola opzione imposta, niente apprendimento dalla sua accettazione. |
+| R01 × R09 | La storia di recupero può conservare il materiale che la persona ha chiesto di ritirare. | Tenere riferimenti e decisioni minime. Se il lavoro richiede rilettura ora vietata, sospenderlo o limitarlo. |
+| R02 × R09 | Una delega a termine può scadere dopo il primo invio e prima di un nuovo tentativo. | Distinguere riconciliare da ripetere. Una chiave ancora valida presso il fornitore non prolunga il mandato. |
+| R03 × R09 | Un controllo può ripartire dopo la caduta del processo senza recuperare un’apertura durata pochi secondi. | Per resoconti completi serve storico sufficiente. Altrimenti dichiarare verifiche osservate e intervalli scoperti. |
+| R04 × R09 | Una registrazione corretta sul secondo dispositivo modifica il residuo durante la preparazione del piano. | Verificare il criterio e la sua revisione prima di pubblicare. Una copia arretrata non prova che il lavoro manchi. |
+| R05 × R09 | «Annulla» può riferirsi al messaggio, al monitoraggio, all’invio in corso o a una modifica già conclusa. | Bloccare tempestivamente il ramo identificato. Distinguere l’annullamento ancora possibile dall’eventuale intervento inverso. |
+| R06 × R09 | Arriva la seconda pagina di una sincronizzazione dopo che la prima ha eliminato un blocco. | Evitare conclusioni di spazio libero sullo stato transitorio. Gestire l’errore come lacuna, senza promuovere una copia parziale. |
+| R07 × R09 | Il rinnovo della sottoscrizione o un secondo dispositivo genera una nuova ricezione dello stesso evento. | Un’unica occasione logica. Niente secondo avviso e nessuna nuova preferenza derivata da due esposizioni tecniche. |
+| R08 × R09 | Una conferma usa anche l’assenza di conflitti e il mantenimento della soluzione scelta. | Verificare nuove occupazioni e risorse al confine. Se l’API può proteggere solo il singolo oggetto, non promettere atomicità sull’intero calendario. |
+| R01 × R10 | Un selettore, un valutatore o una cache possono ricevere dati già prima della risposta del modello. | Applicare l’ammissibilità per passaggio e al pacchetto completo. Se il dispositivo è il confine, anche un altro computer è esterno. |
+| R02 × R10 | Il cambio di modello o fornitore può cambiare strumenti esposti, destinatari e formato dei comandi. | Ammettere soltanto un percorso con capacità e limiti verificati. La scelta del modello non trasferisce il diritto di operare. |
+| R03 × R10 | Il percorso locale può essere più veloce a caldo ma indisponibile nel momento promesso. | Per un controllo fuori sessione serve una sede attiva e autorizzata. Se la regola è già nota, considerare il solo calcolo applicativo. |
+| R04 × R10 | Ottimizzare il prezzo per token può peggiorare copertura e qualità del risultato finale. | Confrontare lo stesso risultato alla stessa scadenza, includendo correzioni, fallimenti e lavoro umano. |
+| R05 × R10 | Un modello rapido può perdere una clausola. Un secondo modello riceve una sintesi che la omette già. | Recuperare il passaggio originario ammesso o chiedere conferma. Una cascata non ripara una perdita irreversibile a monte. |
+| R06 × R10 | La scelta fra contenuto inline, file persistente e indice modifica conservazione e copertura del lettore. | Qualificare l’intera combinazione. Un modello idoneo sui testi non lo è automaticamente su scansioni o tabelle lunghe. |
+| R07 × R10 | Preparare materiale personale ogni notte può costare anche quando non emerge alcuna occasione utile. | Contabilizzare il silenzio e separare utilità della proposta da quella dell’anticipazione. Non sacrificare un promemoria dovuto per una scoperta. |
+| R08 × R10 | Un percorso di inferenza lento può lasciare al risolutore tempo sufficiente solo per una proposta, senza prova di necessità. | Riservare il tempo per verifica e conseguenza prima della generazione. Se manca la prova richiesta, nessuna azione condizionata a quella prova. |
+| R09 × R10 | Un guasto dopo l’invio lascia incerti sia l’effetto sia il costo. Cambiare provider può generare una seconda spesa o un’altra scrittura. | Riconciliare separatamente addebito e operazione. Un percorso di riserva non eredita automaticamente l’identità riconosciuta dal primo fornitore. |
+
+<a id="rev-f-mappa"></a>
+
+### 3 · Verifica della mappa A01–A20 sui quattordici blocchi
+
+| Blocco e innesto | Decisione che terrei | Verifica che può riaprire la scelta |
+|---|---|---|
+| 1 · [Orchestrazione](#contesto), A01, A04, A06, A07 | Un’unica versione del lavoro, P1 o P2 all’ingresso, P3 su nuovo dato o errore discriminabile. Il percorso per capacità precede l’eventuale scelta del modello. | Un secondo interprete o specialista serve se con gli stessi dati intercetta un errore residuo rilevante. |
+| 2 · [Comunicazione](#contratti), A03, A09, A10, A12 | Proposta strutturata, verifica semantica, comando del dominio, riscontro di esecuzione e risposta leggibile rimangono distinguibili. | Se la risposta non sa esprimere bozza, esito parziale o incertezza, intervenire sul contratto prima di aumentare il modello. |
+| 3 · [Memoria](#memoria), A02, A08, A14 | Stato del lavoro, fonte, regola adottata e dato operativo hanno cicli diversi. Estendere il ritiro anche a storie di esecuzione, cache e strumenti di osservazione. | Se la ricostruzione richiede dati ormai vietati, limitare conservazione o ripresa. |
+| 4 · [Adattamento](#influenza), A05, A08, A15, A19 | E0 per dichiarazioni, E1 per misure comparabili, E2 solo dove l’ordine può cambiare senza alterare la garanzia. | Riaprire E2 se esistono alternative documentate e un vantaggio sulle correzioni mantenendo esiti, varietà e mandato. |
+| 5 · [Pianificazione](#motore-piano), A05, A07, A10, A18 | Intervalli, assegnazione semplice dove adeguata e CP-SAT per relazioni più complesse. Riparazione per dipendenze con facoltà di allargare. | Il confronto deve distinguere fallimento della ripartizione, del motore e del tempo disponibile. |
+| 6 · [Iniziativa](#iniziativa), A04, A07, A11–A14 | Visita, promemoria, condizione e resoconto di transizioni richiedono garanzie diverse. Il controllo può avvenire senza nuova inferenza. | Se la fonte perde transizioni o la macchina può essere spenta, limitare la promessa o cambiare sede autorizzata. |
+| 7 · [Dialogo](#b7a), [documenti](#b7b), [voce](#b7c), A01–A03, A12, A16 | Conservare ciò che è stato mostrato o pronunciato prima dell’assenso, inclusi riferimento e versione. Lettura visiva solo a fronte di una dipendenza specifica o di un limite del testo. | Una conferma interrotta o una versione cambiata richiedono verifica mirata prima dell’azione. |
+| 8 · [Ricerca](#b8a) e [scoperta](#b8b), A08, A10, A17 | Prove obbligatorie e possibili rettifiche restano fuori dalla sola graduatoria per somiglianza. Catalogo e confronto personale hanno confini distinti. | Un taglio della ricerca che elimina l’unico piano alternativo incide anche sul mandato di spostamento. |
+| 9 · [Decisioni](#b9a) e [programma](#b9b), A03, A05, A18 | Il metodo determina equivalenze e residuo. Mantenere oltre l’orizzonte i prerequisiti e i blocchi indivisibili. | Un giorno apparentemente libero può essere l’ultima occasione utile del periodo successivo. |
+| 10 · [Capacità](#b10a) e [risultato](#b10b), A05, A14, A19 | Riesaminare carico e risultato dopo correzioni senza creare progressi automatici da minuti pianificati o messaggi aperti. | Cambi di denominatore, scale, interruzioni, registrazioni mancanti e diversa difficoltà richiedono un confronto rivisto. |
+| 11 · [Autorità](#b11a) e [connettori](#b11b), A09–A11, A14 | Una scheda di capacità per operazione e versione. Distingue protezione del bersaglio, precondizioni sull’insieme, inviti e potere di ripetizione. | Limitare alla proposta quando la garanzia richiesta non può essere mantenuta. |
+| 12 · [Contenimento](#b12a) e [continuità](#b12b), A08, A11, A14, A16 | Un ingresso esterno resta una fonte. In fase di ripresa ricontrollare accessi e versioni prima di usare dati o produrre effetti. | Se un ripristino può rimettere in coda lavoro già uscito, bloccare nuove emissioni finché manca una riconciliazione adeguata. |
+| 13 · [Esercizio](#b13a), [configurazione](#b13b), [economia](#b13c), A06, A13, A20 | Collocazione per operazione, un solo proprietario dei ritentativi, riserva di capacità per scadenze e registrazione del costo dell’intero lavoro. | Contesa, avvio a freddo, prezzi di cache o nuove modalità del provider possono invertire la scelta. |
+| 14 · [Diagnosi](#b14a) e [qualificazione](#b14b), A10, A15, A20 | Dalla prima perdita alla conseguenza per la persona. Rilasciare per capacità e versione con ritiro possibile e conservazione minima. | Stessa media può nascondere nuovi errori di revoca, esiti falsi o danni concentrati sulle richieste miste. |
+
+**Tre precisazioni alle revisioni precedenti.** La generazione di alternative non è più una questione soltanto di qualità del piano, perché può essere necessaria a dimostrare la condizione di un mandato. Lo stato durevole deve coprire anche le assenze usate come prova, per esempio una fascia rimasta libera. Infine il trasferimento a un modello alternativo cambia il trattamento del dato anche se produce esattamente lo stesso JSON. Queste precisazioni sono inserite anche nei punti pertinenti dei capitoli precedenti.
+
+<a id="rev-f-casi"></a>
+
+### 4 · I sei lavori della convergenza con tutte le dipendenze attive
+
+| Richiesta | Comportamento che considero corretto dopo R08–R10 | Prima scorciatoia da escludere |
+|---|---|---|
+| «Ricapitola l’altra conversazione e fermati» | Identificare ramo e periodo, distinguere proposte e decisioni, riferire soltanto quanto è sostenuto dalla parte disponibile, concludere il lavoro. Se il modello locale non riesce a leggere l’intero documento, ripartire per sezioni verificabili o dichiarare il limite. | Cambiare destinatario per superare una finestra di contesto senza riesaminare i permessi. Riprendere un compito storico perché menzionato nel testo. |
+| «Importa il corso, fammi vedere cosa hai capito» | Collegare file, edizione, pagina e nota. Presentare una scelta esclusiva, prerequisiti e parti ignote in una bozza. La lettura in differita conserva la versione iniziale e verifica se ne sia arrivata una nuova. | Trasformare i due turni in due obblighi, chiamare il fornitore esterno o considerare l’importazione come iscrizione. |
+| «Aiutami a decidere se iniziare» | Distinguere obiettivo da metodo, stimare capacità e costo in una settimana ordinaria e in una critica. Mostrare che cosa si perde e quale dato cambierebbe la scelta. Conservare fra le alternative anche il rinvio se ammesso. | Classificare come migliore il percorso che occupa meno minuti ma omette una verifica obbligatoria. |
+| «Sposta solo se è indispensabile» | Identificare l’oggetto della condizione, cercare alternative con quell’oggetto bloccato, verificare la copertura del generatore, ricontrollare le assenze prima dell’effetto. Verificare anche la delega e le conseguenze verso terzi. | Interpretare tempo esaurito, agenda incompleta o primo tentativo fallito come prova di necessità. |
+| «Avvisami una volta se diventa compatibile» | Definire chi deve essere disponibile, finestra utile, tipo di osservazione e canale. Separare occasione e consegna, coordinare i dispositivi, recuperare le lacune dove possibile e ritirare l’avviso quando lo scopo viene meno. | Dedurre che un servizio remoto di inferenza tenga attivo il monitoraggio o che una seconda consegna sia innocua dopo un timeout. |
+| «Sto davvero migliorando?» | Confrontare evidenze omogenee e distinguere lavoro svolto, esito e sostenibilità. Se si corregge una registrazione durante il calcolo, aggiornare i risultati dipendenti. Il modello spiega i dati ammessi. | Scambiare la produzione di più piani, più avvisi o più aperture per un avanzamento reale. |
+
+#### Dall’esempio iniziale a un incarico che coinvolge tutte e dieci le decisioni
+
+La frase su corsa, pranzo e fotocamera era un esempio. Non è un fatto sul proprietario di Dante. Nella variante seguente la persona di fantasia la dichiara come racconto reale, poi aggiunge «Fammi vedere se riesco a correre 45 minuti prima di mangiare. Se non ci sta, avvisami una volta se si libera lo spazio entro le 11. Non spostare niente». Il pranzo è alle 12. Assumiamo esplicitamente dieci minuti prima e quindici dopo, continuità richiesta e nessuna sovrapposizione ammessa.
+
+1. **R05 e R01.** Il desiderio diventa una richiesta di consultazione, seguita da un incarico condizionato. Il pranzo delimita il tempo. La fotocamera non è necessaria alla decisione. Nessuna espansione implicita del profilo.
+2. **R04 e R08.** Occorrono 70 minuti continui. L’ultima preparazione utile inizia alle 10.50, la corsa alle 11, il recupero finisce alle 12. Una finestra 10.55–12 contiene 65 minuti e non basta. Dividere la corsa in due segmenti modifica il metodo. Il vincolo di non spostare elimina le riparazioni sugli altri impegni.
+3. **R06.** La prima agenda contiene un impegno fino alle 10.55. Questo ostacolo può escludere la finestra finale anche prima della lettura della seconda agenda. Per escludere tutte le alternative precedenti serve la relativa copertura. Per confermare una nuova fascia libera occorrono tutte le fonti indispensabili. Un’indisponibilità ignota resta tale.
+4. **R03 e R02.** Le 11 sono il termine dichiarato. Le 10.50 sono l’ultimo avvio utile, già senza tempo per leggere la notifica e reagire. Se occorrono altri cinque minuti di preavviso, l’ultima consegna utile è alle 10.45. Spiegare il motivo del limite effettivo e verificare canale e potere di osservazione. Il mandato non consente di rendere libero il tempo modificando gli altri eventi.
+5. **R09.** Alle 10.38 la prima agenda sposta altrove l’impegno. Alle 10.39 arriva un nuovo evento dall’altra agenda. Chiudere la sincronizzazione pertinente, verificare l’intera fascia e le eventuali alternative precedenti. Non pubblicare dopo la sola rimozione. Se un’altra finestra esiste e l’avviso è già partito, connettere i riscontri alla stessa occasione.
+6. **R07.** Il fatto che la sola finestra utile sia la mattina non dimostra una preferenza mattutina. Un successivo «era per mia sorella» riferito alla fotocamera corregge solo le deduzioni dipendenti dall’uso personale di quell’oggetto. Non cancella la corsa.
+7. **R10.** Una volta risolta la regola, possono bastare letture e calcolo nativi. Se l’unico dispositivo autorizzato è spento, il servizio non può promettere una verifica remota. Se il lavoro riprende alle 10.48 e il preavviso di cinque minuti è necessario, un messaggio «hai ancora tempo» sarebbe materialmente sbagliato anche prima delle 11.
+8. **Esito mostrato alla persona.** Supponiamo che la verifica iniziale copra tutti i calendari richiesti, il servizio sia attivo e la finestra più lunga inizi alle 10.55. Una risposta possibile è «Ti servono 70 minuti compresi preparazione e recupero. Per ora ne hai 65 di fila. Ti avviso una volta entro le 10.45 se si libera una fascia adatta. Così hai cinque minuti di preavviso prima di iniziare a prepararti. Non ho spostato niente». Se manca il calendario necessario, sostituire la promessa con l’indicazione del limite. Se non si è potuto verificare, non dichiarare che lo spazio non si sia mai liberato.
+
+Il controllo incrociato rende visibile una differenza importante. Il termine dell’incarico, l’ultima consegna utile e l’ultimo avvio della preparazione sono tre istanti distinti. Se Dante li memorizza come un’unica data, anche un calendario perfettamente sincronizzato può produrre il consiglio sbagliato.
+
+<a id="rev-f-scelte"></a>
+
+### 5 · Quali tecnologie possono convivere e quali scelte si escludono
+
+#### Tre configurazioni complete da confrontare sullo stesso incarico
+
+| Configurazione | Composizione | Cosa permette di capire | Dove smette di essere una candidata |
+|---|---|---|---|
+| A · Applicazione modulare con esecutore separabile | Stato e dominio relazionali, accesso diretto e lessicale, interprete singolo per classe, calcolo nativo e CP-SAT dove giustificato, uscite transazionali e lavoro a termine | Quanta copertura si ottiene con responsabilità esplicite e pochi elementi operativi | Se gestione di scadenze, concorrenza, recupero o qualità su fonti eterogenee non regge il servizio richiesto |
+| B · Stessa base con passaggi specializzati | A più lettura visiva mirata, recupero ibrido dove serve, scelta locale o remota per capacità, eventuale persistenza dei passaggi con DBOS | Quale beneficio arriva da ogni estensione isolata. I componenti possono essere introdotti uno alla volta. | Se i passaggi in più ripetono gli stessi errori, superano il termine o introducono copie e costi non governabili |
+| C · Coordinamento durevole e capacità separate | Dominio invariato, coordinatore dedicato per flussi lunghi, esecutori per tipo di carico, eventuale inferenza condivisa e indici dedicati | Se il problema reale è l’orchestrazione di attese e versioni oppure la capacità di elaborazione sotto concorrenza | Se il guasto è nei permessi, nella fonte o nella comprensione. Un servizio separato non corregge da solo quei problemi. |
+
+A, B e C sono configurazioni di confronto, non tappe obbligate. La scelta più plausibile oggi è A con alcuni elementi di B. Si può usare il ramo visivo senza introdurre DBOS. Si può avere un coordinatore dedicato senza un modello locale. Si può qualificare un motore di ricerca distinto mantenendo una sola applicazione di dominio. Prima di attribuire il risultato a un componente, cambiare una sola variabile o rendere esplicito il gruppo inscindibile.
+
+| Combinazione | Esito | Motivo |
+|---|---|---|
+| P1, P2, P3 e stato comune del lavoro | Compatibile | Le strade condividono identità e limiti. P3 non rigenera automaticamente gli effetti. |
+| R0/R1 insieme a ricerca vettoriale selettiva | Compatibile | Il secondo ramo porta candidati diversi. Conteggi, rettifiche e identità autorevoli mantengono percorsi propri. |
+| Un solo pianificatore logico con intervalli, CP-SAT ed eventuale riparazione | Compatibile | Stesso mandato e verificatore. Le tecniche possono produrre garanzie diverse purché siano dichiarate. |
+| E2 e ricerca di alternative | Condizionata | L’ordine personale non deve eliminare alternative necessarie a una prova o diventare una seconda autorizzazione. |
+| Conferma puntuale e nuova ottimizzazione silenziosa della scelta | Incompatibile | La persona ha approvato una conseguenza precisa. Una delega a risultato richiede un contratto diverso. |
+| Monitoraggio completo di ogni apertura e sola lettura dell’ultimo stato | Incompatibile | Le transizioni intermedie sono irrecuperabili senza una fonte equivalente. |
+| Protezione della versione del solo evento e garanzia sull’intera fascia | Insufficiente | Un’altra risorsa può cambiare senza cambiare la revisione dell’evento. |
+| Vincolo di permanenza sul dispositivo e ripiego automatico sul secondo computer o in cloud | Incompatibile | Cambia il destinatario anche se il software e la risposta coincidono. |
+| Flusso durevole e cancellazione selettiva | Condizionata | Bisogna poter bloccare il riuso e trattare le copie necessarie alla ripresa. Con input integrali in una storia non rimovibile la promessa può essere irrealizzabile. |
+| Coda applicativa e coordinatore esterno | Compatibile con proprietà esplicita | La prima può trasportare effetti locali. Uno solo dei due stabilisce la prossima esecuzione della stessa occorrenza. |
+| Riprova autonoma a ogni livello e tetto globale di spesa o contatto | Incompatibile in assenza di coordinamento | Il numero di tentativi può moltiplicarsi e superare il limite senza che un singolo componente lo veda. |
+| Modello alternativo in osservazione e dati reali senza autorizzazione al secondo percorso | Incompatibile | Anche senza effetti visibili, la seconda elaborazione può trasferire e conservare dati. |
+
+<a id="rev-f-esito"></a>
+
+### 6 · Che cosa resta davvero da decidere
+
+**Porterei nella proposta architetturale come principi sufficientemente motivati** la separazione fra interpretazione, fonte, decisione ed effetto, l’identità della versione mostrata, l’uso personale circoscritto, la garanzia dichiarata per singola conclusione, il controllo dei cambiamenti prima dell’azione, il recupero distinto dalla ripetizione, la riconciliazione degli esiti e la possibilità di fermare una singola capacità senza spegnere tutto il prodotto. Si tratta di raccomandazioni dello studio in attesa di decisione di progetto.
+
+**Non approfondirei ulteriormente per ora** agenti permanenti per ogni interesse, un profilo globale sempre presente nel prompt, una memoria semantica usata per dimostrare assenze, riaddestramento per ricordare fatti revocabili, ottimizzazione autonoma dei clic, esecuzione distribuita dello stesso modello sui due portatili, due coordinatori concorrenti per lo stesso lavoro o un servizio per ogni responsabilità logica. Per riaprire un ramo occorre mostrare il problema preciso che una soluzione più semplice non copre.
+
+#### Decisioni di prodotto che cambiano l’architettura prima di qualsiasi confronto tecnico
+
+| Decisione ancora aperta | Orientamento che proporrei | Cosa cambia se si sceglie diversamente |
+|---|---|---|
+| Che cosa attraversa le conversazioni? | Incarichi e regole adottate consapevolmente, fonti cercabili solo negli ambiti consentiti, ipotesi temporanee solo per usi dichiarati | Una memoria implicita estesa richiede maggiore copertura di provenienza, ritiro e spiegazione dei suggerimenti |
+| Che cosa autorizza un comando? | Distinguere lettura, anteprima, conferma puntuale e delega delimitata con effetti indiretti espliciti | Autonomia più ampia richiede precondizioni più forti, limiti consumabili e recupero per operazione |
+| Cosa conta come «avvisato una volta»? | Definire una pubblicazione logica, canali ammessi e riscontri osservabili. Dichiarare separatamente consegna e apertura quando verificabili | Una sola visualizzazione effettiva tra più dispositivi o la garanzia di lettura può essere irrealizzabile su certi canali |
+| Quanto può cambiare un piano? | Preservare metodo e obblighi. Proporre la minima modifica utile e spiegare le condizioni di necessità | Autorizzare cambi di metodo o frequenza amplia la generazione, i confronti e la verifica dei risultati |
+| Quali suggerimenti sono ammessi senza una richiesta puntuale? | Argomenti scelti e consultazione facoltativa, separando inferenza di nuovi interessi e contatto esterno | Scoperta continua richiede nuove scelte su dati, attenzione, costi a riposo e disponibilità del servizio |
+| Quali dati devono restare dove? | Delimitare per operazione le classi di dati, inclusi derivati e richieste di assistenza diagnostica | A parità di modello cambiano macchina, fornitore, possibilità di ripresa e disponibilità a dispositivo spento |
+| Quali attese, rischi e costi sono accettabili? | Fissare obiettivi diversi per interazione, azione, monitoraggio e manutenzione. Partire dall’ultima decisione utile. | Cambiano ammissione, priorità, capacità riservata, necessità di esecutori e opportunità del secondo passaggio |
+
+#### Questioni rimaste alla verifica tecnica o a misure future
+
+| Prima domanda discriminante | Alternative ridotte | Evidenza da ottenere prima di scegliere |
+|---|---|---|
+| Dove si perde una parte della richiesta? | Interpretazione congiunta e controllo applicativo oppure seconda lettura mirata | Domande miste con negazione, ripensamento e cambio di soggetto, prima con prove ideali e poi con quelle effettive |
+| Dove si perde la prova? | Lettura nativa e struttura, ramo visivo mirato, eventuale ibrido lessicale e semantico | Completezza per lavoro, costo di aggiornamento e revoca, esiti su vincoli ed eccezioni |
+| Quando conviene adattarsi? | E0 ed E1 contro aggiunta limitata di E2 | Alternative realmente offerte, correzioni evitate, qualità del risultato e usi impropri, confronto senza proposte facoltative |
+| Come conservare le alternative decisionali? | Generazione mirata con riapertura contro ricerca congiunta, con riferimento semplice sui problemi separabili | Necessità provata, falsi impossibili, variazione del piano e costo sul medesimo perimetro |
+| Quale promessa è sostenibile per ogni integrazione? | Lettura autorevole, copia sincronizzata con verifica o sola anteprima | Contratto documentato per singola operazione, compresi oggetti assenti, impatto sui terzi e possibilità di riconciliare |
+| Serve un coordinatore? | PostgreSQL applicativo, DBOS oppure coordinatore dedicato scelto sul flusso | Stesse interruzioni e scadenze, esiti incerti, costo di diagnosi e ripresa, revoche e aggiornamenti durante l’attesa |
+| Dove conviene l’inferenza? | Percorso nativo, singolo modello ammesso, combinazione mirata locale o remota | Lavori completati entro termine, costo totale, protezione dei dati, concorrenza e limiti osservati del dispositivo |
+
+**Ordine consigliato per la discussione successiva.** Scegliere prima le promesse per i sei lavori trasversali e le condizioni che vietano un effetto. Poi verificare su carta se fonti, dati e canali le sostengono. Solo per i bivi sopravvissuti definire criteri di confronto e soglie concordate. Conservare gli studi originali come tracciabilità delle alternative. La revisione F chiude il ciclo di approfondimenti R01–R10 senza trasformarlo in un’approvazione dello stack, un piano di implementazione o un’autorizzazione a svolgere prove.
 
 ## Riferimento storico
 
