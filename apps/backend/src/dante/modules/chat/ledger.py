@@ -13,8 +13,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.auth.contracts import Principal
+from dante.context.contracts import DanteContext
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.application.attempts import Receipt
+from dante.modules.intelligence.application.timeline_intent import Frame
 from dante.modules.intelligence.contracts.model_access import (
     ProviderAcceptanceCertainty,
     ProviderAttemptOutcome,
@@ -36,6 +38,7 @@ class Job:
     owner: Principal
     plan: Plan
     idle: int
+    extraction: tuple[DanteContext, Frame] | None = None
 
     @property
     def turn(self) -> UUID:
@@ -47,7 +50,7 @@ class Job:
 
 
 async def authorized(db: AsyncSession, job: Job) -> bool:
-    return home.allowed(job.owner.account_ref) and await session_active(db, job.owner, job.idle)
+    return home.enabled() and await session_active(db, job.owner, job.idle)
 
 
 async def session_active(db: AsyncSession, principal: Principal, idle: int) -> bool:

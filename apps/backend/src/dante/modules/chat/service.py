@@ -16,6 +16,8 @@ from dante.modules.intelligence.application.cancellation import ModelCancellatio
 from dante.modules.intelligence.application.dialogue import Answer, Dialogue
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import safe_answer
+from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
+from dante.modules.intelligence.application.timeline_intent import parse as parse_operation
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -24,6 +26,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
+from . import actions
 from .ask import ask_day, parse_ask
 from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
@@ -71,11 +74,15 @@ async def admit(
     reading = (
         parse_ask(q.question, day, None, prior_kind="follow") if view and not q.quote else None
     )
+    writing = bool(view and actions.may_apply(q.question))
+    if writing:
+        await db.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+    operation = bool(view and not q.quote and parse_operation(q.question, day))
     # Prepare a read-only candidate before the global monetary lock. The account,
     # revision, expected head and ancestry checks below remain authoritative.
     candidate = None
     snapshot = None
-    if q.parent and q.head and not reading:
+    if q.parent and q.head and not (reading or operation or (writing and not q.quote)):
         snapshot = (
             await db.execute(
                 select(Conversation.chat_ref, Conversation.revision).where(
@@ -98,7 +105,7 @@ async def admit(
     await db.execute(
         text("SELECT pg_advisory_xact_lock(126582,hashtext(:owner))"), {"owner": str(account)}
     )
-    if not reading:
+    if not (reading or operation or writing):
         await lock_budget(db)
     await recover(db, account)
     c = await owned(db, account, q.id)
@@ -144,7 +151,12 @@ async def admit(
             q.view_zone_id,
         ):
             raise problem("conflict")
-        return ChatReceipt(id=q.id, turn=prior.turn_ref, state=prior.status), None
+        return ChatReceipt(
+            id=q.id,
+            turn=prior.turn_ref,
+            state=prior.status,
+            timeline_changed=actions.changed(prior.timeline_action),
+        ), None
     if c.archived or c.head_ref != q.head:
         raise problem("conflict")
     if c.head_ref:
@@ -162,6 +174,7 @@ async def admit(
     turn = new_native_ref()
     reply: Reply | None = None
     resolved_day = None
+    ticket = None
     if view and identity:
         parent = (
             await db.scalar(
@@ -208,11 +221,52 @@ async def admit(
             )
             reply = Reply(answer)
         else:
-            reply = await preference(db, view, q, parent, now, owner)
+            if writing and not await session_active(db, principal, idle):
+                raise problem("session", 403)
+            action = await actions.handle(
+                db, view, q, parent, now, c.revision + int(c.head_ref is not None), turn
+            )
+            if action:
+                reply = action.reply
+                ticket = action.ticket
+            else:
+                reply = await preference(db, view, q, parent, now, owner)
+            if writing and not reply:
+                reply = Reply(
+                    "Nessuna proposta attiva. Nessuna modifica."
+                    if q.language == "it"
+                    else "No active proposal. No changes."
+                )
         if reply and not await session_active(db, principal, idle):
             raise problem("session", 403)
+    frame = (
+        extraction(q.question, day)
+        if view
+        and home.enabled()
+        and not reply
+        and not q.quote
+        and not q.source
+        and q.parent == q.head
+        else None
+    )
+    if view and not reply and not frame and incomplete(q.question):
+        reply = Reply(
+            "Con questi dati non posso preparare la modifica. Indica una sola attività da spostare o un'attività o evento da creare, titolo, giorno e ora. Per creare serve anche la durata."
+            if q.language == "it"
+            else "Please specify one activity to move or one activity or event to create, its title, date and time. Include a duration for new entries."
+        )
     if reply:
         plan: Plan | Resolution = Resolution("native", reply.text)
+    elif frame:
+        # Only the masked utterance goes through the metered extraction path.
+        plan = prepare(
+            q.model_copy(update={"question": frame.prompt()}),
+            [],
+            account,
+            turn,
+            now + timedelta(seconds=55),
+            extracting=True,
+        )
     elif candidate is not None and snapshot is not None:
         if (c.chat_ref, c.revision) != (snapshot.chat_ref, snapshot.revision):
             raise problem("conflict")
@@ -222,7 +276,7 @@ async def admit(
         plan = prepare(q, history, account, turn, now + timedelta(seconds=55))
     cost = 0
     if isinstance(plan, Plan):
-        if not home.allowed(account):
+        if not home.enabled():
             raise problem("disabled", 503)
         try:
             home.credential()
@@ -246,6 +300,7 @@ async def admit(
         view_zone_id=q.view_zone_id,
         read_zone=view.effective_zone_id if view and reply else None,
         timeline_day=resolved_day,
+        timeline_action=ticket.model_dump_json() if ticket else None,
         proposal_activity_ref=reply.proposed if reply else None,
         proposal_revision=reply.revision if reply else None,
         chat_ref=c.chat_ref,
@@ -268,14 +323,16 @@ async def admit(
     db.add(row)
     job = None
     if isinstance(plan, Plan):
-        job = Job(principal, plan, idle)
+        job = Job(principal, plan, idle, (view, frame) if view and frame else None)
     else:
         if not plan.text:
             raise problem("disabled", 503)
         row.answer = plan.text
         row.status = "completed"
         row.finished_at = now
-    return ChatReceipt(id=q.id, turn=turn, state=row.status), job
+    return ChatReceipt(
+        id=q.id, turn=turn, state=row.status, timeline_changed=actions.changed(row.timeline_action)
+    ), job
 
 
 async def active(factory: Factory, job: Job) -> bool:
@@ -288,7 +345,12 @@ async def active(factory: Factory, job: Job) -> bool:
 async def execute(ledger: Ledger) -> Answer:
     plan = ledger.job.plan
     policy = policy_for(
-        plan.question, plan.language, plan.quoted, ledger.claim, prior=plan.selection.routing
+        plan.question,
+        plan.language,
+        plan.quoted,
+        ledger.claim,
+        prior=plan.selection.routing,
+        extracting=ledger.job.extraction is not None,
     )
     option = policy.options[0]
     dialogue = Dialogue(
@@ -358,6 +420,41 @@ async def complete(factory: Factory, job: Job) -> None:
         ):
             row.status = "completed"
             row.answer = answer.text
+            if job.extraction:
+                ctx, frame = job.extraction
+                interpreted = frame.resolve(answer.text)
+                # The provider has no operation ID, approval or direct execution path.
+                # Preserve actual provider identity and costs in the attempt ledger.
+                row.read_zone = ctx.effective_zone_id
+                row.answer = (
+                    "Indica tipo, titolo, giorno, orario e durata in una sola richiesta. Nessuna modifica."
+                    if row.request_language == "it"
+                    else "Specify type, title, day, time and duration in one request. No changes."
+                )
+                if interpreted and ctx.principal == job.owner:
+                    request = ChatSend(
+                        id=c.client_ref,
+                        request=row.request_ref,
+                        question=row.question,
+                        language="it" if row.request_language == "it" else "en",
+                        parent=row.parent_ref,
+                        head=row.expected_head,
+                    )
+                    result = await actions.handle(
+                        db,
+                        ctx,
+                        request,
+                        None,
+                        row.finished_at,
+                        c.revision,
+                        row.turn_ref,
+                        interpreted,
+                    )
+                    if result:
+                        row.answer = result.reply.text
+                        row.timeline_action = (
+                            result.ticket.model_dump_json() if result.ticket else None
+                        )
         elif answer.reason in {"refused", "verification_failed", "repair_required"}:
             row.status = "refused"
         else:

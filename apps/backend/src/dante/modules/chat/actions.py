@@ -1,0 +1,418 @@
+"""Internal Home proposals. No provider output or client-supplied plan is executable."""
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.timeline_intent import Operation, Request, parse
+from dante.modules.temporal import application as temporal
+from dante.modules.temporal import authoring, personal_plan
+from dante.modules.temporal.contracts import TimelineWindowQuery
+from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+from dante.platform.database.mappings.chat import ChatTurnRow
+from dante.platform.http.problem import ProblemError
+from dante.platform.time import local_day_utc_bounds
+
+from .contracts import ChatSend
+from .preferences import Reply, literal
+from .temporal_gateway import placement
+
+_CONFIRM = {"confermo", "confirm", "i confirm"}
+_CANCEL = {"no", "annulla", "non confermo", "cancel", "no grazie", "no thanks"}
+_UNDO = {"annulla spostamento", "annulla lo spostamento", "undo move", "undo the move"}
+
+
+def decision(text: str) -> str:
+    return text.casefold().strip().rstrip(".!")
+
+
+def may_apply(text: str) -> bool:
+    return decision(text) in _CONFIRM | _UNDO
+
+
+class Ticket(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    state: Literal["pending", "applied", "restored"]
+    owner: UUID
+    actor: UUID
+    session: UUID
+    revision: int
+    zone: str
+    operation: Operation
+    title: str
+    start: datetime
+    end: datetime
+    source: personal_plan.Source | None
+    result: UUID | None = None
+    after: personal_plan.Source | None = None
+
+
+@dataclass(frozen=True)
+class Result:
+    reply: Reply
+    ticket: Ticket | None = None
+
+
+def changed(data: str | None) -> bool:
+    return bool(data and Ticket.model_validate_json(data).state in {"applied", "restored"})
+
+
+class RefusalError(Exception):
+    def __init__(self, it: str, en: str):
+        self.it = it
+        self.en = en
+
+
+async def window(db: AsyncSession, ctx: DanteContext, day: date) -> list[temporal.TimelineItem]:
+    factory = async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint")
+    view = await temporal.TemporalTimelineApplication(factory).read_window(
+        query=TimelineWindowQuery(day, day + timedelta(days=1)), context=ctx
+    )
+    if (view.self_person_ref, view.effective_zone_id, view.start_date, view.end_date_exclusive) != (
+        ctx.self_person_ref,
+        ctx.effective_zone_id,
+        day,
+        day + timedelta(days=1),
+    ):
+        raise personal_plan.ProtectedPlanError
+    return list(view.items)
+
+
+def busy(
+    rows: list[temporal.TimelineItem], day: date, zone: str, skip: UUID | None
+) -> list[tuple[int, int]]:
+    intervals = []
+    for row in rows:
+        if skip and getattr(row, "schedule_ref", None) == skip:
+            continue
+        _, record = placement(row, day, ZoneInfo(zone))
+        fields = {f.name: f.value for f in record.fields}
+        start = fields.get("start")
+        end = fields.get("end")
+        if fields["form"] != "clock" or not isinstance(start, int) or not isinstance(end, int):
+            raise RefusalError(
+                "Ci sono impegni senza orario preciso. Verifica la disponibilità nella Timeline.",
+                "Some entries have no precise time. Check availability in the Timeline.",
+            )
+        intervals.append((start, end))
+    return sorted(intervals)
+
+
+def validate_clock(
+    start: datetime, end: datetime, zone: str, now: datetime
+) -> NamedZoneLocalIntervalPlacement:
+    left, right = local_day_utc_bounds(start.date(), zone)
+    if start.date() != end.date() or right - left != timedelta(days=1):
+        raise RefusalError(
+            "Per intervalli tra due giorni o con cambio d\u2019ora usa la Timeline.",
+            "Use the Timeline for overnight or clock-change intervals.",
+        )
+    slot = NamedZoneLocalIntervalPlacement(start, end, zone)
+    if not slot.resolved_start_at or slot.resolved_start_at <= now:
+        raise RefusalError(
+            "Posso intervenire solo su impegni futuri.", "Only future entries are supported."
+        )
+    return slot
+
+
+async def propose(
+    db: AsyncSession, ctx: DanteContext, req: Request, now: datetime, revision: int, turn: UUID
+) -> Ticket:
+    zone = ctx.effective_zone_id
+    rows = await window(db, ctx, req.day)
+    source = None
+    title = req.title
+    duration = req.duration
+    if req.operation == "move":
+        matches = [
+            row
+            for row in rows
+            if hasattr(row, "activity_ref") and row.title.casefold() == title.casefold()
+        ]
+        if not matches:
+            raise RefusalError(
+                "Non trovo questa attività nel giorno indicato. Verifica titolo e data.",
+                "Check the activity title and date. No matching activity was found.",
+            )
+        if len(matches) > 1:
+            raise RefusalError(
+                "Più attività hanno questo titolo. Seleziona quella giusta nella Timeline.",
+                "Multiple activities match. Select the right one in the Timeline.",
+            )
+        row = matches[0]
+        if not isinstance(
+            row,
+            (
+                temporal.TimelineNamedZoneLocalActivityItem,
+                temporal.TimelineFloatingLocalActivityItem,
+            ),
+        ):
+            raise personal_plan.ProtectedPlanError
+        title = row.title
+        source = await personal_plan.inspect_source(db, ctx, row.activity_ref, title)
+        if (
+            source.start.date() != req.day
+            or source.state != row.placement_material_state_ref
+            or source.schedule != row.schedule_ref
+        ):
+            raise personal_plan.ProtectedPlanError
+        validate_clock(source.start, source.end, zone, now)
+        duration = int((source.end - source.start).total_seconds() // 60)
+    if not duration:
+        raise personal_plan.ProtectedPlanError
+    minute = req.minute
+    for a, b in busy(rows, req.day, zone, source.schedule if source else None):
+        if a < minute + duration and b > minute:
+            if req.earliest:
+                minute = b
+            else:
+                raise RefusalError(
+                    "Questo orario è occupato. Indica un altro orario.",
+                    "That time is occupied. Choose another time.",
+                )
+    if minute + duration >= 1440:
+        raise RefusalError(
+            "Non trovo un intervallo adatto entro la giornata.",
+            "No suitable interval within that day.",
+        )
+    start = datetime.combine(req.day, time.min) + timedelta(minutes=minute)
+    end = start + timedelta(minutes=duration)
+    validate_clock(start, end, zone, now)
+    if source:
+        if source.start == start:
+            raise RefusalError(
+                "L\u2019attività è già in questo orario.", "The activity is already at this time."
+            )
+        await personal_plan.preflight(db, ctx, source, start, end, turn)
+    return Ticket(
+        state="pending",
+        owner=ctx.principal.account_ref,
+        actor=ctx.self_person_ref,
+        session=ctx.principal.auth_session_ref,
+        revision=revision,
+        zone=zone,
+        operation=req.operation,
+        title=title,
+        start=start,
+        end=end,
+        source=source,
+    )
+
+
+def describe(plan: Ticket, it: bool) -> str:
+    name = {
+        "activity": ("Attività", "Activity"),
+        "event": ("Evento", "Event"),
+        "move": ("Spostamento", "Move"),
+    }[plan.operation][0 if it else 1]
+    origin = f"{plan.source.start:%H:%M}-{plan.source.end:%H:%M} → " if plan.source else ""
+    day = plan.start.strftime("%d/%m/%Y" if it else "%Y-%m-%d")
+    minutes = int((plan.end - plan.start).total_seconds() // 60)
+    return f"{name} · {literal(plan.title)}\n\n{day} · {origin}{plan.start:%H:%M}-{plan.end:%H:%M} · {minutes} min · {plan.zone}"
+
+
+async def apply(
+    db: AsyncSession, ctx: DanteContext, plan: Ticket, now: datetime, turn: UUID, undo: bool
+) -> Ticket:
+    if undo:
+        if not plan.source or not plan.after:
+            raise personal_plan.ProtectedPlanError
+        start, end = plan.source.start, plan.source.end
+    else:
+        start, end = plan.start, plan.end
+    intent = Request(
+        plan.operation,
+        plan.title,
+        start.date(),
+        start.hour * 60 + start.minute,
+        None if plan.source else int((end - start).total_seconds() // 60),
+        False,
+        False,
+    )
+    current = await propose(db, ctx, intent, now, plan.revision, turn)
+    if (current.start, current.end, current.source, current.title) != (
+        start,
+        end,
+        plan.after if undo else plan.source,
+        plan.title,
+    ):
+        raise personal_plan.ProtectedPlanError
+    after = None
+    if current.source:
+        after = await personal_plan.move(db, ctx, current.source, current.title, start, end, turn)
+        ref = after.activity
+    else:
+        ref = await personal_plan.create(
+            db,
+            ctx,
+            current.title,
+            validate_clock(start, end, plan.zone, now),
+            turn,
+            event=plan.operation == "event",
+        )
+    rows = await window(db, ctx, start.date())
+    found = [
+        r
+        for r in rows
+        if getattr(r, "event_ref" if plan.operation == "event" else "activity_ref", None) == ref
+    ]
+    if len(found) != 1 or not isinstance(
+        found[0],
+        (
+            temporal.TimelineNamedZoneLocalActivityItem,
+            temporal.TimelineFloatingLocalActivityItem,
+            temporal.TimelineNamedZoneLocalEventItem,
+        ),
+    ):
+        raise personal_plan.ProtectedPlanError
+    row = found[0]
+    if (row.title, row.starts_local_at, row.ends_local_at) != (current.title, start, end) or (
+        after and after.state != row.placement_material_state_ref
+    ):
+        raise personal_plan.ProtectedPlanError
+    return current.model_copy(
+        update={
+            "state": "restored" if undo else "applied",
+            "result": ref,
+            "after": after,
+            "revision": plan.revision + 1,
+        }
+    )
+
+
+async def handle(
+    db: AsyncSession,
+    ctx: DanteContext,
+    q: ChatSend,
+    parent: ChatTurnRow | None,
+    now: datetime,
+    revision: int,
+    turn: UUID,
+    interpreted: Request | None = None,
+) -> Result | None:
+    it = q.language == "it"
+
+    def say(italian: str, english: str) -> Result:
+        return Result(Reply(italian if it else english))
+
+    answer = decision(q.question)
+    today = now.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
+    req = interpreted or parse(q.question, today)
+    saved = parent.timeline_action if parent else None
+    if not req and not saved and answer not in _UNDO:
+        return None
+    if not req and answer not in _UNDO | _CONFIRM | _CANCEL:
+        if (
+            saved
+            and Ticket.model_validate_json(saved).state == "pending"
+            and re.fullmatch(r"(?:s[iì]|yes|ok|confermo|confirm)\??", answer)
+        ):
+            return say(
+                "Non ho applicato la proposta. Ripeti la richiesta per una nuova anteprima.",
+                "Nothing applied. Repeat the request for a new preview.",
+            )
+        return None
+    if q.source or q.quote or q.excerpt or q.parent != q.head:
+        return say(
+            "Per modificare la Timeline invia un nuovo messaggio sul ramo attivo senza citazioni.",
+            "Send a new unquoted message on the active branch.",
+        )
+    try:
+        async with db.begin_nested():
+            if req:
+                plan = await propose(db, ctx, req, now, revision, turn)
+                info = describe(plan, it)
+                if req.simulate:
+                    return say(
+                        "Simulazione · nessuna modifica\n\n" + info,
+                        "Simulation · no changes\n\n" + info,
+                    )
+                if plan.source:
+                    note = (
+                        "Sposto solo questa attività. Potrai scrivere «Annulla spostamento» se l\u2019orario resterà disponibile."
+                        if it
+                        else "Only this activity moves. You can reply “Undo move” if the old time stays available."
+                    )
+                else:
+                    note = (
+                        "Creo un solo impegno senza ripetizioni o promemoria. Per rimuoverlo usa la Timeline."
+                        if it
+                        else "One entry, no repeats or reminders. Remove it in the Timeline."
+                    )
+                prompt = (
+                    "Scrivi «Confermo» per applicare o «No» per scartare."
+                    if it
+                    else "Reply “Confirm” to apply or “No” to discard."
+                )
+                return Result(
+                    Reply(
+                        ("Anteprima" if it else "Preview")
+                        + " · "
+                        + info
+                        + "\n\n"
+                        + note
+                        + "\n\n"
+                        + prompt
+                    ),
+                    plan,
+                )
+            undo = answer in _UNDO
+            if not saved:
+                raise personal_plan.ProtectedPlanError
+            plan = Ticket.model_validate_json(saved)
+            if (
+                plan.owner != ctx.principal.account_ref
+                or plan.actor != ctx.self_person_ref
+                or plan.zone != ctx.effective_zone_id
+                or plan.session != ctx.principal.auth_session_ref
+                or plan.revision != revision - 1
+                or plan.state != ("applied" if undo else "pending")
+                or (undo and not plan.after)
+            ):
+                raise personal_plan.ProtectedPlanError
+            if answer in _CANCEL:
+                return say(
+                    "Proposta scartata. Nessuna modifica.", "Proposal discarded. No changes."
+                )
+            receipt = await apply(db, ctx, plan, now, turn, undo)
+            heading = (
+                ("Orario ripristinato" if it else "Time restored")
+                if undo
+                else ("Timeline aggiornata" if it else "Timeline updated")
+            )
+            note = ""
+            if receipt.after and not undo:
+                note = (
+                    "\n\nPer tornare all\u2019orario precedente scrivi «Annulla spostamento»."
+                    if it
+                    else "\n\nReply “Undo move” to restore the previous time."
+                )
+            return Result(Reply(heading + " · " + describe(receipt, it) + note), receipt)
+    except RefusalError as exc:
+        return say(exc.it + " Nessuna modifica.", exc.en + " No changes.")
+    except (
+        ValueError,
+        ProblemError,
+        authoring.TemporalAuthoringStructureConflictError,
+        authoring.TemporalAuthoringOperationIdReuseError,
+    ):
+        return say(
+            "Non posso applicare questa operazione in sicurezza. Controlla lo stato nella Timeline e chiedi una nuova anteprima. Nessuna modifica.",
+            "I can't safely apply this operation. Check the Timeline and request a new preview. No changes.",
+        )
+    except (
+        SQLAlchemyError,
+        temporal.TimelinePersistenceError,
+        authoring.TemporalAuthoringPersistenceError,
+    ):
+        return say(
+            "Timeline non disponibile. Nessuna modifica.", "Timeline unavailable. No changes."
+        )

@@ -5206,6 +5206,11 @@
             "title": "State",
             "type": "string"
           },
+          "timeline_changed": {
+            "default": false,
+            "title": "Timeline Changed",
+            "type": "boolean"
+          },
           "turn": {
             "anyOf": [
               {

@@ -74,9 +74,9 @@ def coverage(text: str, language: str, *, quoted: bool) -> Coverage | Resolution
         ):
             return Resolution(
                 "native",
-                "Da questa chat non posso modificare la Timeline o accedere ai Mondi. Per consultare gli impegni chiedimi un giorno alla volta."
+                "Con questi dati non posso eseguire la richiesta. Per creare un\u2019attività o un evento indica tipo, titolo, giorno, ora e durata. Per spostare un\u2019attività indica titolo, giorno e nuovo orario."
                 if language == "it"
-                else "I can't change the Timeline or access Worlds here. Ask about one day at a time to see your schedule.",
+                else "I can't execute that request as written. To create an activity or event, specify type, title, day, time and duration. To move an activity, specify its title, day and new time.",
             )
     return Coverage.DIALOGUE
 

@@ -6,9 +6,14 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatReceiptTimelineChangedDefault = false;
 export const ChatReceipt = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   state: /*#__PURE__*/ zod.string(),
+  timeline_changed: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod.boolean(),
+    chatReceiptTimelineChangedDefault,
+  ),
   turn: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.uuid(),
     /*#__PURE__*/ zod.null(),

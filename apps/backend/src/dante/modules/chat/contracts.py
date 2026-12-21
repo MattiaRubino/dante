@@ -102,6 +102,7 @@ class ChatChange(Input):
 
 
 class ChatReceipt(BaseModel):
+    timeline_changed: bool = False
     id: UUID
     turn: UUID | None
     state: str

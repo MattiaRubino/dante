@@ -83,7 +83,6 @@ def _principal(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> Princ
             ),
         )
     monkeypatch.setattr(home, "credential", lambda: "unused")
-    monkeypatch.setenv("DANTE_UAT_CHAT_ACCOUNTS", str(owner))
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
     return principal
 
@@ -1054,5 +1053,297 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
             operation_id="study:live",
         )
         assert "Inglese" in await send(key, "Sessioni oggi")
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.context.service import DanteContextService
+    from dante.modules.temporal import personal_plan
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import FloatingLocalIntervalPlacement
+    from dante.modules.temporal.session_runtime import SessionApplication
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    service = DanteContextService(factory)
+    author = TemporalAuthoringApplication(factory)
+    first, second = [
+        await service.resolve(
+            principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
+        )
+        for _ in range(2)
+    ]
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    threads: dict[UUID, UUID] = {}
+    key = uuid4()
+
+    async def send(
+        text: str,
+        *,
+        other: bool = False,
+        branch: UUID = key,
+        changed: bool = False,
+        zone: str | None = None,
+    ) -> str:
+        user = second if other else first
+        parent = threads.get(branch)
+        cmd = ChatSend(
+            id=branch, request=uuid4(), parent=parent, head=parent, question=text, view_zone_id=zone
+        )
+        async with factory.begin() as db:
+            receipt, job = await admit(db, user.principal, cmd, 3600, identity=user)
+            assert job is None
+            assert receipt.turn
+            threads[branch] = receipt.turn
+        async with factory.begin() as db:
+            assert await admit(db, user.principal, cmd, 3600, identity=user) == (receipt, None)
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.answer
+            assert row.charge == 0
+            assert receipt.timeline_changed == changed, row.answer
+            return row.answer
+
+    try:
+        # Fixed future dates without DST. No OpenAI or account allowlist.
+        create = "Crea attività Inglese il 2090-03-07 alle 10 per 30 minuti"
+        move = "Sposta Inglese il 2090-03-07 alle 14"
+        agenda = "Cosa ho il 2090-03-07?"
+        assert "durata" in await send("Crea attività Inglese domani alle 10")
+        assert "giorno" in await send("Sposta Inglese domani")
+        assert "Anteprima" in await send(create)
+        assert "Inglese" not in await send(agenda, branch=uuid4())
+        assert "Nessuna proposta" in await send("Confermo", branch=uuid4())
+        assert "scartata" in await send("No")
+        assert "Nessuna proposta" in await send("Confermo")
+        assert "Anteprima" in await send(create)
+        assert "aggiornata" in await send("Confermo", changed=True)
+        assert (await send(agenda)).count("Inglese") == 1
+        assert "Inglese" not in await send(agenda, other=True, branch=uuid4())
+        assert "Anteprima" in await send(
+            "Crea evento Incontro il 2090-03-07 dalle 11 alle 12", other=True, branch=uuid4()
+        )
+        other_chat = uuid4()
+        assert "Anteprima" in await send(
+            "Create event Meeting on 2090-03-07 from 11 to 12", other=True, branch=other_chat
+        )
+        assert "aggiornata" in await send("Confirm", other=True, branch=other_chat, changed=True)
+        assert "Meeting" in await send(agenda, other=True, branch=other_chat)
+        assert "Meeting" not in await send(agenda)
+        assert "Simulazione" in await send("Simula di spostare Inglese il 2090-03-07 alle 13")
+        assert "Nessuna proposta" in await send("Confermo")
+        assert "Anteprima" in await send(move)
+        assert "Nessuna modifica" in await send("Confermo", zone="America/New_York")
+        assert "10:00" in await send(agenda)
+        assert "14:30" in await send(move)
+        assert "aggiornata" in await send("Confermo", changed=True)
+        assert "14:00-14:30" in await send(agenda, branch=uuid4())
+        assert "ripristinato" in await send("Annulla spostamento", changed=True)
+        assert "10:00-10:30" in await send(agenda)
+        assert "Anteprima" in await send(move)
+        with monkeypatch.context() as patch:
+            original = personal_plan.move
+
+            async def fail_after_write(*args: Any, **kwargs: Any) -> None:
+                await original(*args, **kwargs)
+                raise personal_plan.ProtectedPlanError
+
+            patch.setattr(personal_plan, "move", fail_after_write)
+            assert "Nessuna modifica" in await send("Confermo")
+        assert "10:00-10:30" in await send(agenda)
+        assert "Anteprima" in await send(move)
+        at = datetime(2090, 3, 7, 14, tzinfo=None)  # noqa: DTZ001 - civil time
+        await author.create_event(
+            self_person_ref=first.self_person_ref,
+            operation_id="busy",
+            title="Call",
+            placement=FloatingLocalIntervalPlacement(at, at + timedelta(hours=1)),
+        )
+        assert "occupato" in await send("Confermo")
+        assert "10:00-10:30" in await send(agenda)
+        assert "15:00" in await send(
+            "Sposta Inglese il 2090-03-07 dopo le 14 senza spostare la call"
+        )
+        assert "aggiornata" in await send("Confermo", changed=True)
+        old = at - timedelta(hours=4)
+        await author.create_event(
+            self_person_ref=first.self_person_ref,
+            operation_id="block-undo",
+            title="New",
+            placement=FloatingLocalIntervalPlacement(old, old + timedelta(hours=1)),
+        )
+        assert "occupato" in await send("Annulla spostamento")
+        assert "15:00-15:30" in await send(agenda)
+        item = await author.create_activity(
+            self_person_ref=first.self_person_ref,
+            operation_id="held",
+            title="Studio",
+            placement=FloatingLocalIntervalPlacement(
+                at + timedelta(hours=3), at + timedelta(hours=4)
+            ),
+            session_capture_mode="live",
+        )
+        assert "Anteprima" in await send("Sposta Studio il 2090-03-07 alle 19")
+        await SessionApplication(factory).start(
+            self_person_ref=first.self_person_ref,
+            subject_kind="activity",
+            subject_native_ref=item.item.subject_native_ref,
+            operation_id="tracked",
+        )
+        assert "Nessuna modifica" in await send("Confermo")
+        assert "17:00-18:00" in await send(agenda)
+        async with factory.begin() as db:
+            page = await window(db, first.principal.account_ref, ChatWindow(id=key))
+            await change(
+                db,
+                first.principal.account_ref,
+                ChatChange(id=key, action="delete", revision=page.item.revision, turn=threads[key]),
+            )
+            last = await db.get(Turn, threads[key])
+            assert last
+            erased = list(await db.scalars(select(Turn).where(Turn.chat_ref == last.chat_ref)))
+            assert erased
+            assert all(row.timeline_action is None for row in erased)
+        assert "Inglese" in await send(agenda, branch=uuid4())
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_across_owners(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import DBAPIError
+
+    from dante.context.service import DanteContextService
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    service = DanteContextService(factory)
+    users = [
+        await service.resolve(
+            principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
+        )
+        for _ in range(3)
+    ]
+    outputs = [
+        '{"operation":"activity","title":"Inventato"}',
+        '{"operation":"activity","title":"Inglese","approved":true}',
+        '{"operation":"activity","title":"Inglese"}',
+    ]
+
+    async def transport(packet: ChatRequest) -> ChatResponse:
+        assert len(packet.messages) == 2
+        prompt = packet.messages[-1].content
+        assert "Inglese" in prompt
+        assert "2090" not in prompt
+        assert "14:30" not in prompt
+        assert "45 minuti" not in prompt
+        assert "Europe/Rome" not in prompt
+        return ChatResponse(
+            outputs.pop(0),
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", transport)
+    try:
+        for index, user in enumerate(users):
+            key = uuid4()
+            q = ChatSend(
+                id=key,
+                request=uuid4(),
+                question="Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Inglese?",
+            )
+            async with factory.begin() as db:
+                receipt, job = await admit(db, user.principal, q, 3600, identity=user)
+                assert job
+                assert job.extraction
+                assert receipt.turn
+            await complete(factory, job)
+            async with factory.begin() as db:
+                row = await db.get(Turn, receipt.turn)
+                assert row
+                assert row.answer
+                assert row.charge > 0
+                assert len(await attempts(db, row)) == 1
+                assert ("Anteprima" in row.answer) == (index == 2), row.answer
+                assert bool(row.timeline_action) == (index == 2)
+                follow = ChatSend(
+                    id=key,
+                    request=uuid4(),
+                    question="Parliamo di cinema",
+                    head=receipt.turn,
+                    parent=receipt.turn,
+                )
+                plan = prepare(
+                    follow,
+                    [row],
+                    user.principal.account_ref,
+                    uuid7(),
+                    datetime.now(UTC) + timedelta(seconds=30),
+                )
+                assert isinstance(plan, Plan)
+                assert not plan.history
+            async with factory.begin() as db:
+                check, _ = await admit(
+                    db,
+                    user.principal,
+                    ChatSend(id=uuid4(), request=uuid4(), question="Cosa ho il 2090-03-07?"),
+                    3600,
+                    identity=user,
+                )
+                empty = await db.get(Turn, check.turn)
+                assert empty
+                assert empty.answer
+                assert "Inglese" not in empty.answer
+            if index < 2:
+                continue
+
+            async def confirm(command: ChatSend) -> bool:
+                try:
+                    async with factory.begin() as db:
+                        result, _ = await admit(
+                            db, users[-1].principal, command, 3600, identity=users[-1]
+                        )
+                        return result.timeline_changed
+                except ProblemError as exc:
+                    if exc.status != 409:
+                        raise
+                    return False
+                except DBAPIError as exc:
+                    if getattr(exc.orig, "sqlstate", None) not in {"40001", "40P01"}:
+                        raise
+                    return False
+
+            cmd = follow.model_copy(update={"question": "Confermo"})
+            assert (
+                sum(
+                    await asyncio.gather(
+                        confirm(cmd), confirm(cmd.model_copy(update={"request": uuid4()}))
+                    )
+                )
+                == 1
+            )
+            async with factory.begin() as db:
+                check, _ = await admit(
+                    db,
+                    user.principal,
+                    ChatSend(id=uuid4(), request=uuid4(), question="Cosa ho il 2090-03-07?"),
+                    3600,
+                    identity=user,
+                )
+                day = await db.get(Turn, check.turn)
+                assert day
+                assert day.answer
+                assert day.answer.count("Inglese") == 1
+                assert "14:30-15:15" in day.answer
+        assert not outputs
     finally:
         await runtime.dispose()

@@ -363,6 +363,18 @@
         "meaning": "Single use approval generation bound to this owner.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "timeline_action",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Typed internal proposal or applied Timeline receipt. Never returned as model history. Erased with the conversation.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
       }
     ],
     "primary_key": {
@@ -648,7 +660,8 @@
           "timeline_day",
           "read_zone",
           "proposal_activity_ref",
-          "proposal_revision"
+          "proposal_revision",
+          "timeline_action"
         ],
         "grant_option": false
       }

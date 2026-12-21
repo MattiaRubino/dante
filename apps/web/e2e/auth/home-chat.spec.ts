@@ -54,7 +54,28 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     await expect(chat.locator('.answer').last()).toContainText(
       'Non ho preferenze',
     );
-    await button('Riduci chat').click();
+    await send('Crea attività Inglese il 2090-03-07 alle 10 per 30 minuti');
+    await expect(chat.locator('.answer').last()).toContainText('Anteprima');
+    await page.reload();
+    await expect(field).toBeVisible();
+    await send('Confermo');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Timeline aggiornata',
+    );
+    await send('Sposta Inglese il 2090-03-07 alle 14');
+    await expect(chat.locator('.answer').last()).toContainText('14:00-14:30');
+    await send('Confermo');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Timeline aggiornata',
+    );
+    await send('Annulla spostamento');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Orario ripristinato',
+    );
+    await send('Cosa ho il 2090-03-07?');
+    await expect(chat.locator('.answer').last()).toContainText('10:00-10:30');
+    if (await button('Riduci chat').isVisible())
+      await button('Riduci chat').click();
     await chat.locator('.head .name').click();
     await button('Elimina').click();
     await button('Elimina definitivamente').click();

@@ -54,11 +54,12 @@ def test_private_route(question: str, model: str) -> None:
 
 
 def test_projection_and_explicit_authorization(monkeypatch: pytest.MonkeyPatch) -> None:
-    owner = uuid7()
+    monkeypatch.delenv("DANTE_UAT_CHAT_ENABLED", raising=False)
+    assert not home.enabled()
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
-    monkeypatch.setenv("DANTE_UAT_CHAT_ACCOUNTS", str(owner))
-    assert home.allowed(owner)
-    assert not home.allowed(uuid7())
+    assert home.enabled()
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    assert not home.enabled()
     with pytest.raises(ValidationError):
         ChatSend.model_validate(
             {"id": uuid4(), "request": uuid4(), "question": "test", "tools": ["calendar"]}
@@ -654,3 +655,44 @@ def test_free_time_requires_precise_intervals_and_suppresses_titles() -> None:
     assert "prevent confirming" in render(
         unknown, Ask(date(2027, 3, 7), "free"), "UTC", False, "UTC"
     )
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Crea attività Inglese domani alle 10",
+        "Crea attività Inglese domani alle 24:10 per 10 minuti",
+        "Crea evento Cena ogni domani alle 10 per 20 minuti",
+        "Sposta Inglese domani e invia una mail alle 10",
+        "Non spostare Inglese domani alle 10",
+        "Move English today tomorrow at 10",
+        "Create event Dinner 2090-02-30 from 10 to 11",
+    ],
+)
+def test_ambiguous_or_incomplete_timeline_commands_do_not_produce_plans(message: str) -> None:
+    from dante.modules.intelligence.application.timeline_intent import extraction, parse
+
+    today = datetime.now(UTC).date()
+    assert parse(message, today) is None
+    assert extraction(message, today) is None
+
+
+def test_timeline_commands_preserve_explicit_scope_and_reject_clock_changes() -> None:
+    from dante.modules.chat.actions import RefusalError, validate_clock
+    from dante.modules.intelligence.application.timeline_intent import Request, parse
+
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    tomorrow = now.date() + timedelta(days=1)
+    assert parse("Sposta Inglese domani dopo le 17 senza spostare la call", now.date()) == Request(
+        "move", "Inglese", tomorrow, 1020, None, True, False
+    )
+    assert parse("Preview add event Lunch 2026-01-02 from 12 to 12:45", now.date()) == Request(
+        "event", "Lunch", tomorrow, 720, 45, False, True
+    )
+    with pytest.raises(RefusalError):
+        validate_clock(
+            now.replace(month=3, day=29, hour=2, tzinfo=None),
+            now.replace(month=3, day=29, hour=3, tzinfo=None),
+            "Europe/Rome",
+            now,
+        )

@@ -38,7 +38,6 @@ def verify(
             expected_chat = {
                 "DANTE_UAT_CHAT_ENABLED=1",
                 "DANTE_UAT_CHAT_KEY_FILE=/run/secrets/openai-chat",
-                f"DANTE_UAT_CHAT_ACCOUNTS={os.environ['DANTE_UAT_CHAT_ACCOUNTS']}",
             }
         if chat_settings != expected_chat:
             raise RuntimeError("Unexpected chat configuration")

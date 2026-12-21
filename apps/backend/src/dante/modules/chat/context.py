@@ -58,6 +58,8 @@ def fingerprint(row: Turn) -> bytes:
                 row.quote_ref,
                 row.status,
                 row.model,
+                row.read_zone,
+                row.timeline_action,
             )
         ).encode()
     ).digest()
@@ -99,7 +101,7 @@ WITH RECURSIVE chain AS (
           to_tsvector('simple', t.question || ' ' || t.answer),
           to_tsquery('simple',:terms)) END AS relevance
     FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
-    WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
+    WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary' AND t.read_zone IS NULL AND t.timeline_action IS NULL
 ), protected AS (
     SELECT depth,priority FROM scored WHERE priority>0
     ORDER BY priority DESC, relevance DESC, depth LIMIT :marks
@@ -171,7 +173,10 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
         quoted = next((r for r in rows if r.turn_ref == q.quote), None)
         if (
             not quoted
-            or (quoted.model == "boundary" and not local)
+            or (
+                (quoted.model == "boundary" or quoted.read_zone or quoted.timeline_action)
+                and not local
+            )
             or quoted.status != "completed"
             or not quoted.answer
             or q.excerpt not in quoted.answer
@@ -180,7 +185,13 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
     # A previous quotation may target a source outside the new retrieval set.
     # Do not let a retained excerpt survive a removed or incompatible source.
     historical = [
-        r for r in rows if r.quotation and r.model != "boundary" and r.status == "completed"
+        r
+        for r in rows
+        if r.quotation
+        and r.model != "boundary"
+        and not r.read_zone
+        and not r.timeline_action
+        and r.status == "completed"
     ]
     missing = {r.quote_ref for r in historical if r.quote_ref not in depths}
     extra_sources: tuple[Turn, ...] = ()
@@ -212,6 +223,8 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
             not origin
             or origin.status != "completed"
             or origin.model == "boundary"
+            or origin.read_zone
+            or origin.timeline_action
             or not origin.answer
             or not item.quotation
             or item.quotation not in origin.answer

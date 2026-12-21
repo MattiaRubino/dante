@@ -526,7 +526,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
+      "purpose": "Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
@@ -534,7 +534,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check daily native IT/EN reads, daylight saving gaps, temporary preference expiry and non-authorizing input. Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references, short topics, user-supplied lists, ordinal and JSON schema disambiguation, sorted answers, synthetic retrieval comparisons including position and evidence-only controls, native boundaries, effect claims, separate routes and unary requests offline.",
+      "purpose": "Check literal IT/EN scheduling requests, rejected ambiguous inputs and clock changes. Check daily native IT/EN reads, daylight saving gaps, temporary preference expiry and non-authorizing input. Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references, short topics, user-supplied lists, ordinal and JSON schema disambiguation, sorted answers, synthetic retrieval comparisons including position and evidence-only controls, native boundaries, effect claims, separate routes and unary requests offline.",
       "invariant": "The user cannot add capabilities. Never repeat an uncertain generation or record prompt text in logs.",
       "status": "QUALIFIED"
     },
@@ -542,7 +542,7 @@
       "path": "apps/web/e2e/auth/home-chat.spec.ts",
       "suite": "browser-real-stack",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise live day, follow-up, empty personal memory and authenticated chat from Home through the generated client and disposable PostgreSQL. Test branch edits, drafts, IME, responsive reflow, retry keys, paging, deletion across tabs and reload after a lost receipt. Separate browser fixtures inject pending snapshots and long Markdown, while stop reads the real committed state.",
+      "purpose": "Exercise confirmed creation, move, undo and reread across reloads. Exercise live day, follow-up, empty personal memory and authenticated chat from Home through the generated client and disposable PostgreSQL. Test branch edits, drafts, IME, responsive reflow, retry keys, paging, deletion across tabs and reload after a lost receipt. Separate browser fixtures inject pending snapshots and long Markdown, while stop reads the real committed state.",
       "invariant": "A view change never submits a turn. Only explicit sends create replies. Reload, archive, version and delete maintain ownership.",
       "status": "QUALIFIED"
     },

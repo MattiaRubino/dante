@@ -230,6 +230,7 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
                 view_zone_id=None,
                 read_zone=None,
                 timeline_day=None,
+                timeline_action=None,
                 proposal_activity_ref=None,
                 proposal_revision=None,
             )

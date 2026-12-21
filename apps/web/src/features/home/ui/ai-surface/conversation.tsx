@@ -33,6 +33,10 @@ import type {
 } from '@dante/api-client';
 import type { SurfaceProps } from './surface-types';
 import { useOptionalTemporalTimelineRuntime } from '../../../temporal/timeline-runtime-boundary';
+import {
+  invalidateTemporalPlanningRead,
+  invalidateTemporalTimelineRead,
+} from '../../../temporal/timeline-invalidation';
 import { ChatFault, nextRead, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
 import type { Positions } from './reading';
@@ -415,7 +419,11 @@ function Workspace({
     // location. It never restores the text or triggers a second submission.
     remember(key, id);
     setPending(q);
-    const admitted = () => {
+    const admitted = (refresh: boolean) => {
+      if (refresh) {
+        invalidateTemporalTimelineRead();
+        invalidateTemporalPlanningRead();
+      }
       uncertain.delete(draftKey);
       if (scratch.id === id) setScratch(blank());
       if (draftKey !== id) {
@@ -434,7 +442,7 @@ function Workspace({
     try {
       const receipt = await api.send(q);
       if (receipt.id !== id || !receipt.turn) throw new ChatFault('network');
-      return admitted();
+      return admitted(receipt.timeline_changed);
     } catch (e) {
       const code = reason(e);
       if (code === 'network') {
@@ -442,7 +450,7 @@ function Workspace({
         try {
           const recovered = await api.page({ id }, AbortSignal.timeout(6000));
           if (recovered.turns.some((turn) => turn.request === q.request)) {
-            return admitted();
+            return admitted(true);
           }
         } catch {
           /* An uncertain admission must only be retried explicitly with the original key. */

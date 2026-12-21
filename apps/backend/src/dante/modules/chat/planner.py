@@ -20,6 +20,7 @@ from dante.modules.intelligence.application.conversation import (
 )
 from dante.modules.intelligence.application.dialogue import Access, Limits, Scope, Turn
 from dante.modules.intelligence.application.dispatch import (
+    Coverage,
     Option,
     Policy,
     Resolution,
@@ -83,6 +84,7 @@ def policy_for(
     guard: Guard = _preview,
     *,
     prior: tuple[str, ...] = (),
+    extracting: bool = False,
 ) -> Policy:
     def option(role: str) -> Option:
         route = home.snapshot(role)
@@ -105,20 +107,35 @@ def policy_for(
         standard=standard,
         analysis=analysis,
         constraints=constraints,
-        coverage=lambda *_: coverage(question, language, quoted=quoted),
+        coverage=lambda *_: (
+            Coverage.DIALOGUE if extracting else coverage(question, language, quoted=quoted)
+        ),
     )
 
 
 def prepare(
-    q: ChatSend, rows: list[ChatTurnRow] | Branch, owner: UUID, work_id: UUID, deadline: datetime
+    q: ChatSend,
+    rows: list[ChatTurnRow] | Branch,
+    owner: UUID,
+    work_id: UUID,
+    deadline: datetime,
+    *,
+    extracting: bool = False,
 ) -> Plan | Resolution:
     branch = rows if isinstance(rows, Branch) else None
     records = rows.rows if isinstance(rows, Branch) else rows
     native = coverage(q.question, q.language, quoted=bool(q.quote))
-    if isinstance(native, Resolution):
+    if extracting and (records or q.quote or q.source or q.excerpt):
+        raise problem("conflict")
+    if not extracting and isinstance(native, Resolution):
         return native
     first = bool(records and FIRST.search(q.question) and records[-1].parent_ref is None)
-    if first and (records[-1].model == "boundary" or not records[-1].answer):
+    if first and (
+        records[-1].model == "boundary"
+        or records[-1].read_zone
+        or records[-1].timeline_action
+        or not records[-1].answer
+    ):
         raise problem("quote")
     scope = Scope(owner, q.id)
     work = WorkContract(
@@ -157,7 +174,11 @@ def prepare(
             row.parent_ref is None and j == len(records) - 1,
         )
         for j, row in reversed(list(enumerate(records)))
-        if row.model != "boundary" and row.answer and row.status == "completed"
+        if row.model != "boundary"
+        and not row.read_zone
+        and not row.timeline_action
+        and row.answer
+        and row.status == "completed"
     )
     current = quoted(q.question, q.excerpt)
     try:
@@ -210,7 +231,9 @@ def prepare(
         summary_refs=selected.summaries,
         history_partial=selected.trimmed,
     )
-    policy = policy_for(q.question, q.language, bool(q.quote), prior=selected.routing)
+    policy = policy_for(
+        q.question, q.language, bool(q.quote), prior=selected.routing, extracting=extracting
+    )
     dependencies = set(selected.refs)
     if q.quote:
         dependencies.add(q.quote)

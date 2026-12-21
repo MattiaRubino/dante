@@ -3,12 +3,12 @@
 from typing import Annotated, cast
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.auth.dependencies import get_auth_service
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
-from dante.modules.intelligence.adapters.outbound.model.home import allowed
 from dante.platform.config.settings import Environment
 
 from .contracts import (
@@ -57,15 +57,18 @@ async def update_chat(q: ChatChange, request: Request, ctx: Context) -> ChatRece
 @router.post("/send", operation_id="chatSend")
 async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTasks) -> ChatReceipt:
     env = request.app.state.settings.env
-    if env not in {Environment.LOCAL, Environment.UAT} or (
-        env == Environment.UAT and not allowed(ctx.principal.account_ref)
-    ):
+    if env not in {Environment.LOCAL, Environment.UAT, Environment.DEV}:
         raise problem("disabled", 503)
     factory = sessions(request)
-    async with factory.begin() as db:
-        receipt, job = await admit(
-            db, ctx.principal, q, get_auth_service(request).session_idle_seconds, identity=ctx
-        )
+    try:
+        async with factory.begin() as db:
+            receipt, job = await admit(
+                db, ctx.principal, q, get_auth_service(request).session_idle_seconds, identity=ctx
+            )
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) in {"40001", "40P01"}:
+            raise problem("conflict") from exc
+        raise
     if job:
         tasks.add_task(complete, factory, job)
     return receipt

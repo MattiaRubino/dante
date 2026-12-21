@@ -7,7 +7,6 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
-from uuid import UUID
 
 from dante.modules.intelligence.adapters.outbound.model.chat import (
     ChatPreflightError,
@@ -45,7 +44,7 @@ def snapshot(role: str) -> RouteConfigSnapshot:
     if role not in ROLES:
         raise ValueError("unapproved role")
     ref = "home-" + role
-    revision = ref + "-v4"
+    revision = ref + "-v5"
     modes = [
         "provider_storage:off",
         "streaming:off",
@@ -53,7 +52,7 @@ def snapshot(role: str) -> RouteConfigSnapshot:
         "provider_continuation:off",
         "background:off",
     ]
-    security = ["home-uat-only", "owner-allowlist"]
+    security = ["home-uat-only", "authenticated-session"]
     doc = {
         "schema_version": 3,
         "revision": revision,
@@ -120,13 +119,8 @@ def snapshot(role: str) -> RouteConfigSnapshot:
     return parse_route_config(json.dumps(doc, sort_keys=True).encode(), revision)
 
 
-def allowed(account: UUID) -> bool:
-    owners = os.getenv("DANTE_UAT_CHAT_ACCOUNTS", "").split(",")
-    return (
-        1 <= len(owners) <= 2
-        and str(account) in owners
-        and os.getenv("DANTE_UAT_CHAT_ENABLED") == "1"
-    )
+def enabled() -> bool:
+    return os.getenv("DANTE_UAT_CHAT_ENABLED") == "1"
 
 
 def credential() -> str:
