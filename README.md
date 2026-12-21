@@ -67,6 +67,10 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [29-calendar-memory.md](29-calendar-memory.md) | Reclaim, Motion, Notion Calendar, Google Calendar, Microsoft Graph and Nextcloud | Documentary review |
 | [30-retrieval-in-code.md](30-retrieval-in-code.md) | Pinned source review of retrieval, relevance, diversity, TTL and persistence | Documentary review |
 | [31-memory-lifecycle-review.md](31-memory-lifecycle-review.md) | Memory lifecycle, evidence limits and remaining cross-product AI questions | Documentary review |
+| [32-personal-adaptation.md](32-personal-adaptation.md) | Personal adaptation across calendars, ranking and learning applications | Documentary review |
+| [33-preference-evidence.md](33-preference-evidence.md) | Evidence, changing preferences, corrections and feedback loops | Documentary review |
+| [34-proactive-assistants.md](34-proactive-assistants.md) | Scheduled assistants, event monitoring, reviews and open-source automation | Documentary review |
+| [35-attention-and-control.md](35-attention-and-control.md) | Attention, timing, silence, delivery and open design questions | Documentary review |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -82,7 +86,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026 · Current research checkpoint.** Start with [31 · Memory lifecycle and open questions](31-memory-lifecycle-review.md). Chapters 27–30 compare external products, calendar semantics, retrieval implementations and user controls. Documentary research only. Model routing and optimization remain deferred.
+**21 December 2026 · Current research checkpoint.** [32 · Personal adaptation](32-personal-adaptation.md) and [33 · Evidence](33-preference-evidence.md) cover learning from behavior. [34 · Proactive assistants](34-proactive-assistants.md) and [35 · Attention and control](35-attention-and-control.md) cover initiative and the decision to stay silent. Documentary research only. No application changes, training or experiments.
+
+**Earlier memory review.** Start with [31 · Memory lifecycle and open questions](31-memory-lifecycle-review.md). Chapters 27–30 compare external products, calendar semantics, retrieval implementations and user controls. Documentary research only. Model routing and optimization remain deferred.
 
 **Earlier review, 21 December 2026.** Start with [26 · Research decisions](26-research-decisions.md) for the synthesis of 19–25 and [23 · Source traces](23-open-source-traces.md) for the pinned code. External documentary study only. No experiments or product changes. The earlier checkpoints retain their original scope.
 
