@@ -53,6 +53,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [15-planning-intelligence.md](15-planning-intelligence.md) | Current joint planning path, scheduling evidence and independent small-grid comparison. |
 | [16-ai-economics.md](16-ai-economics.md) | Workload arithmetic, usage tails, pricing alternatives and spend controls. |
 | [17-research-review-map.md](17-research-review-map.md) | Review map across all studies, updated candidate evidence and the London scenario. |
+| [18-structured-communication.md](18-structured-communication.md) | External study of assistant commands, constrained generation, tool exchanges, production validation and personal facts. |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -68,7 +69,7 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026.** Start with the [research review map](17-research-review-map.md). Chapters 09–17 extend the original study. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapters 13–17 reference phase-2 candidate 50c1f97b8 separately from main and the earlier snapshots in 11–12. Scenario calculations are illustrative. No live performance claims follow from these calculations. The earlier checkpoint below records the original scope and estimates only.
+**21 December 2026.** Start with the [research review map](17-research-review-map.md). Chapters 09–17 extend the original study. Chapter 18 compares published external systems before the memory review. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapters 13–17 reference phase-2 candidate 50c1f97b8 separately from main and the earlier snapshots in 11–12. Scenario calculations are illustrative. No live performance claims follow from these calculations. The earlier checkpoint below records the original scope and estimates only.
 
 ### Original checkpoint
 
