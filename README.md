@@ -62,6 +62,11 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [24-background-consolidation.md](24-background-consolidation.md) | Immediate use, background consolidation and delayed corrections | Documentary review |
 | [25-cross-system-consistency.md](25-cross-system-consistency.md) | Cross-service effects, partial results and reconciliation | Documentary review |
 | [26-research-decisions.md](26-research-decisions.md) | Reading map, alternative architectures, limits and product questions | Documentary review |
+| [27-memory-products.md](27-memory-products.md) | Memory controls and context boundaries in ChatGPT, Claude, Gemini, Copilot and Notion | Documentary review |
+| [28-notion-knowledge.md](28-notion-knowledge.md) | Notion Memories, shared agents, incremental indexing and connector limits | Documentary review |
+| [29-calendar-memory.md](29-calendar-memory.md) | Reclaim, Motion, Notion Calendar, Google Calendar, Microsoft Graph and Nextcloud | Documentary review |
+| [30-retrieval-in-code.md](30-retrieval-in-code.md) | Pinned source review of retrieval, relevance, diversity, TTL and persistence | Documentary review |
+| [31-memory-lifecycle-review.md](31-memory-lifecycle-review.md) | Memory lifecycle, evidence limits and remaining cross-product AI questions | Documentary review |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -77,7 +82,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026 · Current research checkpoint.** Start with [26 · Research decisions](26-research-decisions.md) for the synthesis of 19–25 and [23 · Source traces](23-open-source-traces.md) for the pinned code. External documentary study only. No experiments or product changes. The earlier checkpoints retain their original scope.
+**21 December 2026 · Current research checkpoint.** Start with [31 · Memory lifecycle and open questions](31-memory-lifecycle-review.md). Chapters 27–30 compare external products, calendar semantics, retrieval implementations and user controls. Documentary research only. Model routing and optimization remain deferred.
+
+**Earlier review, 21 December 2026.** Start with [26 · Research decisions](26-research-decisions.md) for the synthesis of 19–25 and [23 · Source traces](23-open-source-traces.md) for the pinned code. External documentary study only. No experiments or product changes. The earlier checkpoints retain their original scope.
 
 **21 December 2026.** For chapters 01–17 use the [research review map](17-research-review-map.md). Chapters 09–17 extend the original study. Chapter 18 compares published external systems before the memory review. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapters 13–17 reference phase-2 candidate 50c1f97b8 separately from main and the earlier snapshots in 11–12. Scenario calculations are illustrative. No live performance claims follow from these calculations. The earlier checkpoint below records the original scope and estimates only.
 
