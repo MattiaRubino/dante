@@ -84,6 +84,7 @@ async def place(run: Run, c: Change) -> Step:
     slot = await check_free(run, start, end)
     ref = None
     basis: object = None
+    correct_title = c.title
     postponed = None
     if c.kind == "schedule":
         if c.event:
@@ -96,6 +97,7 @@ async def place(run: Run, c: Change) -> Step:
             )
             ref = postponed.event_ref
             basis = postponed
+            correct_title = postponed.title
         else:
             unplaced = unique(
                 [
@@ -106,6 +108,7 @@ async def place(run: Run, c: Change) -> Step:
             )
             ref = unplaced.activity_ref
             basis = unplaced
+            correct_title = unplaced.title
     step = run.check(
         c,
         ref,
@@ -139,17 +142,18 @@ async def place(run: Run, c: Change) -> Step:
             return step
         if ref is None:
             raise personal_plan.ProtectedPlanError
-        await verify(run, ref, c.title, start, end)
+        await verify(run, ref, correct_title, start, end)
     return step
 
 
 async def entry(run: Run, c: Change) -> Step:
     if c.kind in ("intention", "schedule", "create"):
         return await place(run, c)
-    if not c.day:
+    day = c.day
+    if not day:
         raise personal_plan.ProtectedPlanError
     db, ctx, actor, op = run.db, run.ctx, run.actor, run.operation
-    rows = await window(db, ctx, c.day)
+    rows = await window(db, ctx, day)
     item = unique(
         [
             x
@@ -168,9 +172,11 @@ async def entry(run: Run, c: Change) -> Step:
         ),
     ):
         raise personal_plan.ProtectedPlanError
+    # Bind the receipt and undo to the stored spelling, even with case-insensitive lookup.
+    c = c.model_copy(update={"title": item.title})
     start, end = item.starts_local_at, item.ends_local_at
     require(
-        start.date() == c.day
+        start.date() == day
         and getattr(item, "zone_id", run.zone) == run.zone
         and not getattr(item, "end_zone_id", None)
     )
@@ -296,14 +302,12 @@ async def entry(run: Run, c: Change) -> Step:
                     expected_material_state_ref=item.placement_material_state_ref,
                 )
             require(
-                not any(
-                    getattr(x, "schedule_ref", None) == sid for x in await window(db, ctx, c.day)
-                )
+                not any(getattr(x, "schedule_ref", None) == sid for x in await window(db, ctx, day))
             )
         return step
     require(c.kind in ("move", "resize"))
     target = (
-        datetime.combine(c.target or c.day, time.min) + timedelta(minutes=c.minute)
+        datetime.combine(c.target or day, time.min) + timedelta(minutes=c.minute)
         if c.minute is not None
         else start
     )

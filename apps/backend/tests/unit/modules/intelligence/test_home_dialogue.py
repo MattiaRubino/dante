@@ -696,3 +696,38 @@ def test_timeline_commands_preserve_explicit_scope_and_reject_clock_changes() ->
             "Europe/Rome",
             now,
         )
+
+
+def test_precise_timeline_changes_preserve_scope_and_reject_partial_commands() -> None:
+    from datetime import date
+
+    from dante.modules.intelligence.application.change_intent import changes, incomplete_change
+
+    today = date(2090, 3, 7)
+    reminder = changes("Puoi impostare un promemoria per Inglese domani 15 minuti prima?", today)
+    assert reminder
+    assert not reminder[0]
+    (item,) = reminder[1]
+    assert (item.kind, item.title, item.minutes, item.day) == (
+        "remind",
+        "Inglese",
+        15,
+        date(2090, 3, 8),
+    )
+    move = changes("Move event Call from 2090-03-07 to 2090-03-08 at 09:30", today)
+    assert move
+    assert move[1][0].event
+    assert move[1][0].minute == 570
+    assert (move[1][0].day, move[1][0].target) == (today, date(2090, 3, 8))
+    for line in (
+        "Elimina attività Inglese il 2090-02-30",
+        "Elimina registrazione Studio",
+        "Sposta evento Call domani alle 18; confermo",
+        "Can you delete event Call tomorrow if it rains?",
+        "Delete event Call tomorrow; delete all",
+        "; ".join(["Delete event Call tomorrow"] * 11),
+    ):
+        assert changes(line, today) is None
+        assert incomplete_change(line)
+    assert not incomplete_change("Come funziona una registrazione?")
+    assert not incomplete_change("Elimina la mia preferenza per Inglese")

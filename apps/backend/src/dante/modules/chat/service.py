@@ -13,7 +13,7 @@ from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.application.cancellation import ModelCancellationSignal
-from dante.modules.intelligence.application.change_intent import changes
+from dante.modules.intelligence.application.change_intent import changes, incomplete_change
 from dante.modules.intelligence.application.dialogue import Answer, Dialogue
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import safe_answer
@@ -242,6 +242,12 @@ async def admit(
                 )
         if reply and not await session_active(db, principal, idle):
             raise problem("session", 403)
+    if view and not reply and incomplete_change(q.question):
+        reply = Reply(
+            "Nessuna modifica. Indica tipo, titolo, giorno e operazione. Per una ricorrenza specifica se intendi la singola occorrenza o la serie. Per le altre opzioni usa l'editor della Timeline."
+            if q.language == "it"
+            else "No changes. Specify the type, title, day and action. For recurring items choose a single occurrence or the series. Use the Timeline editor for other options."
+        )
     frame = (
         extraction(q.question, day)
         if view

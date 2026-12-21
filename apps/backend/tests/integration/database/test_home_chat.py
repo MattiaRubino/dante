@@ -1554,11 +1554,14 @@ async def test_calendar_edits_verify_every_receipt(
             await apply("Sposta Lingua dal 2090-03-07 al 2090-03-08 alle 15")
             assert "15:00-15:45" in await send("Cosa ho il 2090-03-08?")
         if case == "schedule":
-            await apply("Togli dal calendario attività Inglese il 2090-03-07")
+            await apply("Togli dal calendario attività inglese il 2090-03-07")
             assert "ripristinato" in await send("Annulla rimozione", changed=True)
             assert "Inglese" in await send(read_day)
         if case == "delete":
             delete = "Elimina attività Inglese il 2090-03-07"
+            assert "Simulazione" in await send("Simula " + delete)
+            assert "Nessuna proposta" in await send("Confermo eliminazione")
+            assert "Nessuna modifica" in await send("Elimina attività Inglese")
             assert "Anteprima" in await send(delete)
             assert "Nessuna modifica" in await send("Confermo")
             assert "Inglese" in await send(read_day)

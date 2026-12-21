@@ -56,7 +56,7 @@ class Change(BaseModel):
 
 _NAME = r"(?P<title>[^;<>\x00-\x1f?!\x60]{1,160}?)"
 _TYPE = r"(?:(?:l['\u2019]|la |il |the )?(?P<noun>evento|event|attività|attivita|activity) )?"
-_WHEN = rf" (?:(?:il|di|dal|on|from) )?(?P<day>{_DAY})"
+_WHEN = rf" (?:(?:il|di|da|dal|on|from) )?(?P<day>{_DAY})"
 _AT = rf" (?:alle|at|to) (?P<clock>{_CLOCK})"
 _FOR = r" (?:a |per |di |to |for )?(?P<minutes>\d{1,5}) (?:minuti|min|minutes)"
 _ITEM = _TYPE + _NAME + _WHEN
@@ -93,7 +93,7 @@ _RULES: tuple[tuple[Kind, str], ...] = (
     ("rename", r"(?:rinomina|rename) " + _ITEM + r" (?:in|come|to) (?P<value>[^;<>?!\x60]{1,160})"),
     (
         "remind",
-        r"(?:imposta (?:un )?promemoria|promemoria|set reminder|remind me) (?:per |for )?"
+        r"(?:(?:imposta|aggiungi) (?:un )?promemoria|promemoria|set reminder|remind me) (?:per |for )?"
         + _ITEM
         + _FOR
         + r" (?:prima|before)",
@@ -103,8 +103,11 @@ _RULES: tuple[tuple[Kind, str], ...] = (
         r"(?:togli|rimuovi|disattiva|remove|disable) (?:il |the )?(?:promemoria|reminder) (?:di |per |for )?"
         + _ITEM,
     ),
-    ("remove", r"(?:(?:togli|rimuovi) dal calendario|unschedule) " + _ITEM),
-    ("remove", r"(?:togli|rimuovi|remove) " + _ITEM + r" (?:dal calendario|from calendar)"),
+    ("remove", r"(?:(?:togli|rimuovi) (?:dal calendario|dalla timeline)|unschedule) " + _ITEM),
+    (
+        "remove",
+        r"(?:togli|rimuovi|remove) " + _ITEM + r" (?:dal calendario|dalla timeline|from calendar)",
+    ),
     ("delete", r"(?:elimina|cancella|delete) (?:definitivamente |permanently )?" + _ITEM),
     ("start", r"(?:avvia|inizia|start) " + _SESSION + _NAME + _WHEN),
     ("pause", r"(?:sospendi|metti in pausa|pausa|pause) " + _SESSION + _NAME + _WHEN),
@@ -148,11 +151,46 @@ _RULES: tuple[tuple[Kind, str], ...] = (
     ("resume_series", r"(?:riprendi|resume) " + _SERIES + _NAME),
     ("end_series", r"(?:termina|end) " + _SERIES + _NAME),
 )
-# Prefer recording deletion to subject deletion, never infer object destruction.
+_COMPILED = tuple(
+    (kind, re.compile(pattern.replace(_DAY, "(?:" + _DAY + "|ieri|yesterday)"), re.I))
+    for kind, pattern in _RULES
+)
+_PREFIX = re.compile(r"^(?:per favore|puoi|potresti|please|can you|could you) ", re.I)
+_INF = {
+    "rinominare": "rinomina",
+    "eliminare": "elimina",
+    "registrare": "registra",
+    "correggere": "correggi",
+    "impostare": "imposta",
+    "aggiungere": "aggiungi",
+    "creare": "crea",
+    "avviare": "avvia",
+    "sospendere": "sospendi",
+    "riprendere": "riprendi",
+    "terminare": "termina",
+    "spostare": "sposta",
+    "rimuovere": "rimuovi",
+    "cambiare": "cambia",
+    "togliere": "togli",
+    "saltare": "salta",
+    "collocare": "colloca",
+}
 _DIRECT = re.compile(
-    r"^(?:(?:simula|simulate|anteprima|preview) (?:di )?)?(?:rinomina|sposta|move|crea|create|colloca|pianifica|rimuovi|togli|remove|elimina|cancella|delete|unschedule|registra|avvia|termina|sospendi|metti in pausa|riprendi|correggi|promemoria|imposta|salta|durata|cambia|segna|riapri|pause|resume|skip|record|start|end|correct|resize|rename|set reminder|place)\b",
+    r"^(?:(?:simula|simulate|anteprima|preview) (?:di )?)?(?:rinomin\w*|elimin\w*|cancell\w*|colloca\w*|pianifica\w*|rimuov\w*|togli\w*|registra\w*|corregg\w*|promemoria|salta\w*|durata|riapri|delete|unschedule|record|correct|resize|rename|set reminder|place|skip|remove|disable|aggiungi dipendenza|add dependency|imposta\w*|avvia\w*|termina\w*|sospend\w*|riprend\w*|metti in pausa|pausa|inizia|concludi|chiudi|start|end|stop|finish|pause|resume|segna|cambia\w*|mark|reopen)\b",
     re.I,
 )
+_SUBJECT = re.compile(
+    r"\b(?:session\w*|registrazion\w*|recording|routine|serie|series|occorrenz\w*|occurrence|promemoria|reminder|dipendenza|dependency|calendario|calendar|timeline|risultato|outcome|attività|attivita|evento|event|activity|durata|duration)\b",
+    re.I,
+)
+
+
+def incomplete_change(text: str) -> bool:
+    """Keep ambiguous sensitive requests local while ordinary discussion stays conversational."""
+    line = _PREFIX.sub("", text.strip())
+    return bool(_DIRECT.match(line) and (_SUBJECT.search(line) or re.search(_DAY, line, re.I))) or (
+        ";" in line and bool(re.match(r"^(?:sposta|crea|move|create|add|reschedule) ", line, re.I))
+    )
 
 
 def as_day(value: str, today: date) -> date:
@@ -174,8 +212,10 @@ def as_day(value: str, today: date) -> date:
 def parse_one(line: str, today: date) -> Change | None:
     if len(line) > 500:
         return None
-    for kind, pattern in _RULES:
-        match = re.fullmatch(pattern.replace(_DAY, "(?:" + _DAY + "|ieri|yesterday)"), line, re.I)
+    verb, sep, rest = line.partition(" ")
+    line = _INF.get(verb.lower(), verb) + sep + rest
+    for kind, pattern in _COMPILED:
+        match = pattern.fullmatch(line)
         if not match:
             continue
         parts = match.groupdict()
@@ -185,6 +225,21 @@ def parse_one(line: str, today: date) -> Change | None:
             continue
         if kind == "create" and not noun:
             continue
+        if len(title) > 160 or any(
+            x in (parts.get("value") or "").casefold()
+            for x in (
+                " e poi ",
+                " and then ",
+                " e sposta ",
+                " e cancella ",
+                " and delete ",
+                " e crea ",
+                " and move ",
+                " e invia ",
+                " e elimina ",
+            )
+        ):
+            return None
         if not title or re.search(
             r"\b(?:se|if|poi|then|non|not|salvo|tranne|except|senza|every|ogni|alle|dalle|prima|dopo|at|from|before|after|domani|oggi|today|tomorrow|ieri|yesterday|e sposta|and move|e crea|and create|e cancella|e invia)\b|\d{4}-\d\d-\d\d",
             title,
@@ -224,6 +279,8 @@ def changes(text: str, today: date) -> tuple[bool, tuple[Change, ...]] | None:
     if any(c in text for c in "\r\n"):
         return None
     line = " ".join(text.split()).rstrip(".")
+    if _PREFIX.match(line):
+        line = _PREFIX.sub("", line).removesuffix("?")
     body = re.sub(r"^(?:simula|simulate|anteprima|preview) (?:di )?", "", line, flags=re.I)
     parts = body.split(";")
     if len(parts) > 10:
