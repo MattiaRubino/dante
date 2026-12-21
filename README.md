@@ -76,7 +76,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [38-small-model-systems.md](38-small-model-systems.md) | Small models, context selection, bounded tasks and delegation | Documentary review |
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
-| [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | Groups 1–14 and R01–R04. Personal scope, authority, timing, outcomes and joint review D. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
+| [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | Groups 1–14 and R01–R07. [Joint review E](41-architettura-ai-dante.md#rev-e) covers request revisions, evidence, discovery and adaptation across A01–A20. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -92,7 +92,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026 · Current research checkpoint.** [41 · Joint review D](41-architettura-ai-dante.md#rev-d) connects [R01](41-architettura-ai-dante.md#r01), [R02 · Authority](41-architettura-ai-dante.md#r02), [R03 · Timing](41-architettura-ai-dante.md#r03) and [R04 · Outcomes](41-architettura-ai-dante.md#r04) to groups 1–14 and A01–A20. [Residual choices](41-architettura-ai-dante.md#rev-d-esito) identify what could change the proposed architecture. The verbatim historical reference now lives in [41-riferimento-storico.md](41-riferimento-storico.md). Research only. No experiments, product changes or architecture approvals.
+**21 December 2026 · Current research checkpoint.** [41 · Joint review E](41-architettura-ai-dante.md#rev-e) integrates [R05 · Intent, scope and corrections](41-architettura-ai-dante.md#r05), [R06 · Reading, retrieval and evidence](41-architettura-ai-dante.md#r06) and [R07 · Discovery, adaptation and attention](41-architettura-ai-dante.md#r07) with R01–R04 and all fourteen groups. See the [combined design](41-architettura-ai-dante.md#rev-e-percorso), [cases](41-architettura-ai-dante.md#rev-e-casi) and [remaining choices for R08–R10](41-architettura-ai-dante.md#rev-e-esito). Research only. No product changes, experiments or architecture approvals.
+
+**21 December 2026 · Earlier R01–R04 checkpoint.** [41 · Joint review D](41-architettura-ai-dante.md#rev-d) connects [R01](41-architettura-ai-dante.md#r01), [R02 · Authority](41-architettura-ai-dante.md#r02), [R03 · Timing](41-architettura-ai-dante.md#r03) and [R04 · Outcomes](41-architettura-ai-dante.md#r04) to groups 1–14 and A01–A20. [Residual choices](41-architettura-ai-dante.md#rev-d-esito) identify what could change the proposed architecture. The verbatim historical reference now lives in [41-riferimento-storico.md](41-riferimento-storico.md). Research only. No experiments, product changes or architecture approvals.
 
 **21 December 2026 · Earlier R01 checkpoint.** [41 · R01](41-architettura-ai-dante.md#r01) examines Q2/Q4/Q5 against published comparisons, product contracts and pinned code. See [remaining decisions](41-architettura-ai-dante.md#r01-scelte) before R02. Proposals only. No experiments, application changes or approvals.
 
