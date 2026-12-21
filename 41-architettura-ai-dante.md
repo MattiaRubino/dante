@@ -1,16 +1,125 @@
 # Dante AI — Architettura in revisione
 
-**21 dicembre 2026 · Versione iniziale · Nessuna nuova decisione**
+**21 dicembre 2026 · Mappa di lavoro · Nessuna tecnologia approvata**
 
-Questa copia di lavoro parte dall’[architettura del candidato AI](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md) sul ramo `codex/phase-2-ai`, commit `d4ccaf6051fa393036eed984ce6afce52e7f68d5`. Il testo originale è riportato integralmente sotto la linea. I collegamenti ai file del progetto puntano alla stessa revisione. La fonte ufficiale resta sul ramo del candidato.
+La domanda che guida la selezione è come ottenere un risultato utile, corretto e comprensibile anche dopo una correzione, con il minimo accesso necessario ai dati e un costo sostenibile. La [copia del candidato](#riferimento-storico) rimane disponibile per un confronto successivo. Nessuna soluzione riceve priorità per il fatto di essere già implementata.
 
-La roadmap comprende funzionalità integrate nel candidato, risultati di laboratorio, ipotesi e lavoro futuro. Per stabilire cosa sia già operativo, ogni revisione dovrà indicare il percorso nel codice e distinguere il candidato da ciò che è confluito in `main`.
+**Avanzamento.** Prima selezione sull’orchestrazione ([09](09-intelligent-orchestration.md), [36](36-routing-decisions.md), [37](37-verification-escalation.md), [38](38-small-model-systems.md), [39](39-multi-model-continuity.md), [40](40-inference-economics.md)) e primo raccordo con [10](10-fine-tuning-distillation-synthetic-data.md). Per [11](11-actions-specialists-background-work.md)–[35](35-attention-and-control.md) i collegamenti indicano dove esaminare le evidenze. Restano da discutere insieme. [17](17-research-review-map.md) e [26](26-research-decisions.md) aiutano a controllare le omissioni, senza contare due volte le stesse evidenze. Mondi esclusi in questa fase.
 
-## Registro della revisione congiunta
+## Come si legge la mappa
 
-**Primo punto da discutere** · [Studio 09, §1 — Quale chat stiamo ottimizzando](09-intelligent-orchestration.md#1-quale-chat-stiamo-ottimizzando). I riferimenti di partenza sono [Percorso di un turno](#percorso-di-un-turno) e [Chi decide e chi esegue](#2-chi-decide-e-chi-esegue).
+Ogni scelta ha una sede principale. Quando uno studio cambia l’ingresso, l’uscita, il rischio o il costo di una scelta esistente, si aggiorna quella voce e si indicano le conseguenze per le altre. Si apre una voce autonoma solo se cambia una responsabilità o emerge una decisione indipendente. I riferimenti A01–A15 identificano problemi, senza imporre ordine di esecuzione, chiamate AI o servizi separati.
 
-Per ogni punto confronteremo il comportamento attuale con le soluzioni degli [studi 09–40](README.md). Registreremo le convergenze, le alternative e le loro conseguenze sui componenti collegati, i motivi degli eventuali scarti e le evidenze ancora necessarie. Le scelte aperte resteranno distinguibili dalle decisioni già prese.
+- **Approfondire** quando due alternative plausibili cambiano il risultato per la persona o i dati che servono.
+- **Condizionale** quando manca ancora la ragione per sostenere un costo o una dipendenza. La voce indica cosa la riaprirebbe.
+- **Escluso per un uso specifico** quando il meccanismo non fornisce la garanzia necessaria. Gli altri impieghi restano valutabili.
+- **Da misurare** quando le fonti pubbliche non decidono tra opzioni. Si annotano confronto e criterio, senza eseguire prove.
+
+## Mappa delle dipendenze
+
+```mermaid
+flowchart TD
+    U["Messaggio o correzione"] --> I["A01–03 · Significato e dipendenze"]
+    S["A02 · Stato del dialogo"] --> I
+    I --> Q{"Quale informazione manca?"}
+    Q -->|Riferimento recuperabile| C["A08 · Fonti e contesto"]
+    C --> I
+    Q -->|Scelta personale ignota| D["Chiarimento mirato"]
+    Q -->|Dati sufficienti| P["A04–07 e A09 · Percorso e strumenti"]
+    P --> V["A10–11 · Risultati e incertezze"]
+    V -->|Nuova evidenza| I
+    V -->|Esito disponibile| R["A12 · Risposta e stato aggiornato"]
+    R --> S
+    E["Evento o incarico"] --> T["Iniziativa e opportunità"]
+    T -->|Intervento pertinente| P
+    T -->|Superato o inutile| X["Nessun intervento"]
+```
+
+A14 riguarda ogni accesso, trasferimento ed effetto. A13 e A15 confrontano il percorso completo. Il ritorno all’interpretazione richiede un dato cambiato o un dubbio risolvibile. Senza novità si conserva il risultato parziale, si chiede ciò che manca oppure ci si ferma.
+
+### Dove si prende ciascuna decisione
+
+| Sede | Questione da risolvere | Alternative e conseguenze a valle | Studi |
+|---|---|---|---|
+| A01 · Comprensione | Quali parti del testo esprimono una domanda, un fatto, una condizione o una revoca? | Regole per forme delimitate, interprete con esempi o lettura congiunta. Conservare traccia delle parti irrisolte affinché A03 non perda la seconda richiesta. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [38](38-small-model-systems.md) |
+| A02 · Continuità | A quale proposta si riferisce «la seconda»? | Ultimi turni, elenco mostrato con ordine e versione, oppure entrambi. A08 rilegge ciò che può essere cambiato. A12 conserva il riferimento originale. | [13](13-context-engineering.md) [19](19-mixed-utterances.md) [39](39-multi-model-continuity.md) |
+| A03 · Richieste multiple | Che cosa può proseguire se manca un dato? | Etichette multiple, riscrittura, aggiornamento della proposta o struttura con relazioni. La condizione deve restare collegata alla sola operazione che governa. | [18](18-structured-communication.md) [19](19-mixed-utterances.md) [26](26-research-decisions.md) |
+| A04 · Capacità | Serve una spiegazione, una lettura, una simulazione o un comando? | Scelta congiunta con A01 oppure selettore separato. A14 limita le possibilità, A06 confronta soltanto quelle ammesse. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [36](36-routing-decisions.md) |
+| A05 · Lavoro applicativo | Quale parte si può risolvere con dati e algoritmi? | Calcolo degli intervalli, euristica o solver per i vincoli. A10 distingue piano fattibile, ottimo dimostrato e ricerca incompleta. | [09](09-intelligent-orchestration.md) [15](15-planning-intelligence.md) [29](29-calendar-memory.md) [38](38-small-model-systems.md) |
+| A06 · Scelta del modello | Quanto migliorerebbe un altro modello sullo stesso compito? | Modello fisso di confronto, regole, classificatore o predizione del vantaggio. A15 deve distinguere casi corretti, recuperati e peggiorati. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [16](16-ai-economics.md) [36](36-routing-decisions.md) |
+| A07 · Rivalutazione | Quale osservazione cambia il prossimo passo? | Percorso predefinito per dipendenze note, iterazione per conflitti scoperti durante il lavoro. Rivalutare solo i risultati dipendenti dal cambiamento. | [11](11-actions-specialists-background-work.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) |
+| A08 · Contesto | Quale fonte risponde al dubbio e quali dati può ricevere il destinatario? | Stato breve, lettura puntuale, profilo esplicito, ricerca lessicale o semantica. Il recupero alimenta A01 e A05. Una revoca può invalidare la risposta in preparazione. | [13](13-context-engineering.md) [21](21-personal-facts.md) [27](27-memory-products.md) [28](28-notion-knowledge.md) [29](29-calendar-memory.md) [30](30-retrieval-in-code.md) [31](31-memory-lifecycle-review.md) |
+| A09 · Strumenti | Quali funzioni mostrare e come ricevere i risultati? | Catalogo ammesso completo, filtro per capacità o ricerca mirata. Se la funzione corretta manca, A11 riesamina il catalogo prima di aumentare la capacità del modello. | [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [38](38-small-model-systems.md) |
+| A10 · Verifica | Quale evidenza rende vera ciascuna affermazione? | Controllare separatamente struttura, significato, identità, ambito ed effetto. A12 può dichiarare una modifica solo se l’esito la conferma. | [10](10-fine-tuning-distillation-synthetic-data.md) [18](18-structured-communication.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [37](37-verification-escalation.md) |
+| A11 · Recupero | Che cosa risolverebbe l’incertezza? | Rilettura per dati superati, domanda per volontà ignota, modello diverso per difficoltà linguistiche, riconciliazione per esito incerto. | [25](25-cross-system-consistency.md) [36](36-routing-decisions.md) [37](37-verification-escalation.md) |
+| A12 · Risposta | Come preservare riferimenti e differenze tra proposto, applicato e incerto? | Risposta diretta, redattore unico o frasi controllate. Conservare anche l’ordine delle alternative che A02 dovrà interpretare. | [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [39](39-multi-model-continuity.md) |
+| A13 · Economia | Qual è il costo per risultato utile? | Includere contesto duplicato, cache, rinvii, attesa, lavoro differito e tentativi falliti. Il confronto può cambiare la convenienza di A06, A09 e A12. | [16](16-ai-economics.md) [38](38-small-model-systems.md) [40](40-inference-economics.md) |
+| A14 · Autorità | Chi può leggere, conservare, trasmettere, proporre e modificare? | Distinguere il mandato per ciascun effetto. Una lettura ammessa non autorizza il ricordo permanente o una futura notifica. | [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [22](22-memory-selection.md) [24](24-background-consolidation.md) [25](25-cross-system-consistency.md) [35](35-attention-and-control.md) |
+| A15 · Valutazione | Come riconoscere una soluzione migliore? | Stesso stato iniziale, riferimenti e permessi. Verificare anche ciò che doveva restare invariato. Separare qualità della risposta, esito e costo. | [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [17](17-research-review-map.md) [26](26-research-decisions.md) [37](37-verification-escalation.md) [40](40-inference-economics.md) |
+
+### Dipendenze che attraversano più turni
+
+Questi raccordi sono ipotesi da vagliare nel passaggio sui relativi studi. Evitano di ridurre tutta la memoria al solo recupero A08.
+
+| Punto di innesto | Informazione che passa | Conseguenza della scelta |
+|---|---|---|
+| A01 → memoria personale → A08 · [14](14-personal-intelligence.md) [21](21-personal-facts.md) [22](22-memory-selection.md) [23](23-open-source-traces.md) [27](27-memory-products.md) | Fatto, soggetto, fonte, periodo e grado di certezza | Una dichiarazione può servire subito nella chat. Per renderla disponibile altrove occorre valutare finalità, durata, correzione e revoca. Confrontare memoria esplicita, proposta e selezione automatica. |
+| A10 → consolidamento → A08 e A12 · [23](23-open-source-traces.md) [24](24-background-consolidation.md) [25](25-cross-system-consistency.md) [30](30-retrieval-in-code.md) [31](31-memory-lifecycle-review.md) | Correzione o cancellazione con riferimenti alle informazioni derivate | Se sintesi e indici si aggiornano dopo, il dato vecchio potrebbe riaffiorare. Confrontare aggiornamento immediato e aggiornamento differito con controllo al riuso. |
+| Esiti osservati → adattamento → A05 · [14](14-personal-intelligence.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) | Scelte effettuate, alternative realmente disponibili, eccezioni e rifiuti | Studiare solo la sera può dipendere dagli impegni. Distinguere preferenza dichiarata, vincolo esterno e stima prima di ordinare un piano. |
+| A03 → pianificazione → A10 e A12 · [15](15-planning-intelligence.md) [29](29-calendar-memory.md) [33](33-preference-evidence.md) | Obiettivi, vincoli rigidi, preferenze, flessibilità e loro origine | Separare fattibilità e ordinamento. Una preferenza debole può cambiare il punteggio senza eliminare l’unico piano possibile. |
+| Evento → iniziativa → A04, A14 e A12 · [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) | Evento aggiornato, incarico, urgenza, interventi già mostrati | Distinguere valutare, proporre, interrompere e agire. Se il conflitto si risolve prima della consegna, riesaminare l’utilità dell’avviso. |
+
+## Primo filtro delle tecnologie
+
+Le alternative entrano nel confronto soltanto per la responsabilità indicata. I nomi rimandano alle fonti raccolte negli studi. I prodotti chiusi documentano alcuni comportamenti e metodi di valutazione. L’eventuale composizione per Dante è una proposta.
+
+| Dove | Cosa merita confronto | Cosa lasciare fuori o riaprire a condizione |
+|---|---|---|
+| A01–A03 | Confrontare il percorso nativo di Home Assistant con un interprete congiunto. Un classificatore come Arch-Router può restringere i percorsi, GLiNER può individuare entità. | Una corrispondenza tematica non dimostra che l’intero turno sia risolto. Escludere la chiusura automatica in presenza di condizioni irrisolte. |
+| A04–A07 | Combinare segnali di difficoltà e strumenti come nel sistema GPT-5 descritto da OpenAI, rivalutazione come in Notion Auto e scelta per vantaggio stimato come in Bedrock e RouteLLM. | Un router dedicato vale un approfondimento solo se percorsi diversi risolvono casi diversi e il vantaggio si può prevedere in anticipo. Evitare di scegliere dal solo ultimo testo nei turni dipendenti. |
+| A05 e A09 | Flussi espliciti per operazioni note, scomposizione dinamica come nei modelli proposti da Anthropic, specializzazione mirata come in Shopify. | Più agenti solo se il lavoro è separabile e il beneficio supera contesto duplicato e coordinamento. Confrontare prima letture native indipendenti. |
+| A08–A09 | Confrontare filtri strutturati e ricerca lessicale con embedding E5 o BGE e riordinamento dei risultati. | Se la risorsa è già identificata, privilegiare il confronto con una lettura diretta. La somiglianza non verifica identità, freschezza o autorizzazione. |
+| A10–A12 | Confrontare verifiche applicative, cascata con controllo e secondo interprete sulla sola ambiguità residua. | Nessun voto tra modelli può confermare una scrittura incerta. Riaprire l’ipotesi di un redattore dedicato se la risposta diretta perde continuità o qualificatori. |
+| A13–A15 | Confronti riproducibili sullo stesso stato come nel metodo di Notion. Misurare separatamente comprensione e risultato operativo. | Rimandare motore di inferenza, quantizzazione e gestione GPU finché non si conoscono modello, lunghezza dei contesti e carico. |
+
+### Come lo studio [10](10-fine-tuning-distillation-synthetic-data.md) cambia le scelte precedenti
+
+L’errore osservato determina quale ramo riaprire. Si possono usare gli stessi scenari di partenza, ma servono evidenze diverse per ogni decisione.
+
+| Se il problema è… | Dove intervenire | Confronto utile e motivo per fermarsi |
+|---|---|---|
+| «Anzi, solo venerdì» perde la correzione | A01–A03 e A08 | Prima controllare che l’interprete riceva la proposta corretta. Poi confrontare istruzioni, esempi selezionati e piccolo modello a pesi invariati. Se manca lo stato, correggere il contesto. |
+| Lo strumento è giusto ma l’ambito è sbagliato | A09–A10 | Confrontare estrazione vincolata e specialisti di chiamate come FunctionGemma o xLAM. Verificare anche le istanze intatte. Se il contratto non distingue istanza e serie, rivedere il contratto prima del modello. |
+| Il modello più caro sembra migliore | A06, A13 e A15 | Confrontare gli esiti accoppiati. Le annotazioni dell’intenzione non insegnano quale modello riuscirà. Se i modelli falliscono insieme, indagare dati e strumenti prima del router. |
+| Mancano esempi comparabili | A15, con riuso in A01 e A10 | Dal metodo APIGen-MT ricavare prima stato, esito ammesso ed effetti vietati, poi le varianti linguistiche. Tenere le parafrasi della stessa radice nello stesso gruppo e separare esempi mostrati e valutazione. |
+| Rimane un errore ripetibile su un compito stabile | A01 oppure A09, secondo l’errore | SFT, LoRA, QLoRA o distillazione sono condizionali. Prima occorrono un vantaggio plausibile sui controlli semplici, diritti di riuso e una decisione esplicita sull’addestramento. |
+
+**Confine della ricerca.** Lo studio [10](10-fine-tuning-distillation-synthetic-data.md) esclude il fine-tuning gestito da fornitori esterni. L’inferenza via API è una scelta distinta. Anche un classificatore locale supervisionato comporta addestramento. La specializzazione autonoma resta sospesa e richiederebbe di riesaminare AI-15. L’adattamento delle preferenze personali in [32](32-personal-adaptation.md)–[33](33-preference-evidence.md) è una decisione distinta dalla modifica dei pesi.
+
+## Caso che unisce i rami
+
+> «Questa settimana preferisco studiare al mattino. Trovami due alternative da 45 minuti, senza spostare niente.»  
+> «La seconda, ma non questa settimana.»
+
+1. A01–A03 separano durata, eccezione temporanea, richiesta di alternative e divieto di spostare impegni. A14 distingue il permesso di consultare da quello di modificare.
+2. A05 e A08 usano disponibilità aggiornate. A12 conserva quali opzioni sono state mostrate e in quale ordine.
+3. Al secondo turno A02 risolve «la seconda» sulla lista mostrata. La durata resta valida. La disponibilità originaria non vale per il nuovo periodo e l’eccezione mattutina non si estende automaticamente.
+4. A07 riapre la scelta della settimana. Se manca una data condivisa, A11 chiede quale settimana controllare. Il divieto di spostare resta valido. Nessun promemoria è stato richiesto.
+5. A15 può distinguere un errore di riferimento, una preferenza estesa oltre la scadenza, una disponibilità inventata e una modifica indebita. Ciascuno riapre una decisione diversa.
+
+## Questioni che meritano il prossimo approfondimento
+
+| Priorità di discussione | Decisione che cambierebbe | Evidenza discriminante |
+|---|---|---|
+| 1 · A01–A03 | Quando un percorso semplice può concludere il turno? | Confrontare copertura delle clausole e interpretazione congiunta su negazioni, citazioni, revoche e richieste miste. Contare parti omesse e azioni aggiunte. |
+| 2 · A02 e A08 | Quale stato serve prima della prima interpretazione? | Stabilire quando elenco mostrato e vincoli attivi bastano, e quando occorre risalire al testo originale. Valutare riferimenti corretti, dati trasferiti e domande superflue. |
+| 3 · A04, A06 e A15 | Vale la pena introdurre una selezione separata? | Confrontare una chiamata congiunta e un selettore dedicato a parità di informazioni e capacità ammesse. Misurare guadagno netto, attesa e costo per risultato utile. |
+
+Le successive revisioni sostituiscono le ipotesi nella riga interessata. Si conserva il motivo di uno scarto e la condizione che potrebbe riaprire il confronto. Le prove sono proposte per il futuro.
+
+## Riferimento storico
+
+Copia dell’[architettura candidata](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md) a `d4ccaf605`. Le diciture di autorità, le decisioni e la roadmap che seguono si riferiscono a quella revisione. Il confronto con l’implementazione avverrà dopo la selezione delle alternative esterne.
 
 ---
 
