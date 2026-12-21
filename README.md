@@ -44,6 +44,9 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [06-infrastructure-and-costs.md](06-infrastructure-and-costs.md) | Deployment options, existing infrastructure reconciliation, local/VPS/API/GPU cost and performance, credit envelope, 40 synthetic validation groups | Comparative study completed |
 | [07-ai-architecture-proposals.md](07-ai-architecture-proposals.md) | Integrated architecture comparison, preferred native-first hybrid hypothesis, real owner/World/context/memory/learning/voice/model/infra dependencies, 18 research decision dispositions | Comparative synthesis completed |
 | [08-experimentation-plan.md](08-experimentation-plan.md) | Reproducible, time/cost-bounded qualification plan: existing 28 direct model cases and E01, 24 new synthetic roots, U/V/INF reuse, paired roles, pre-dispatch reservation, comparative grading and promotion gates | Research plan complete; execution not authorized |
+| [09-intelligent-orchestration.md](09-intelligent-orchestration.md) | Model routing, controlled comparisons, provider data flows and usage economics. |
+| [10-fine-tuning-distillation-synthetic-data.md](10-fine-tuning-distillation-synthetic-data.md) | Synthetic evaluation data and portable specialization options. Vendor-managed fine-tuning excluded. AI-15 remains unchanged. |
+| [11-actions-specialists-background-work.md](11-actions-specialists-background-work.md) | Calendar and World operations, approvals, delegated work, background processing and comparative tests. |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -58,6 +61,10 @@ The README is the research index/checkpoint, not another copy of the technical a
 - Record negative results and uncertainties as well as positive results. No paid calls, tests or deployment changes are reported or authorized by this branch initialization.
 
 ## 5. Working order and checkpoint
+
+**21 December 2026.** Chapters 09–11 extend the original study. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapter 11 references the phase-2 candidate separately from main. The earlier checkpoint below records the original scope and estimates only.
+
+### Original checkpoint
 
 1. Reconcile existing DANTE knowledge and code, using the baseline inventory; identify real product seams and already-qualified capabilities.
 2. Research models and assistant frameworks, memory/retrieval, interaction and deployment comparatively with dated sources.
