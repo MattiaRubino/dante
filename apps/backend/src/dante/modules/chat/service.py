@@ -13,6 +13,7 @@ from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.application.cancellation import ModelCancellationSignal
+from dante.modules.intelligence.application.change_intent import changes
 from dante.modules.intelligence.application.dialogue import Answer, Dialogue
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import safe_answer
@@ -77,7 +78,9 @@ async def admit(
     writing = bool(view and actions.may_apply(q.question))
     if writing:
         await db.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
-    operation = bool(view and not q.quote and parse_operation(q.question, day))
+    operation = bool(
+        view and not q.quote and (parse_operation(q.question, day) or changes(q.question, day))
+    )
     # Prepare a read-only candidate before the global monetary lock. The account,
     # revision, expected head and ancestry checks below remain authoritative.
     candidate = None

@@ -56,6 +56,9 @@ AND dante.get_self_materialized_activity_occurrence(:actor,:activity) IS NULL
 AND NOT EXISTS (SELECT 1 FROM dante.list_self_subject_sessions(:actor,:activity))
 AND NOT EXISTS (SELECT 1 FROM dante.get_self_activity_responsibility(:actor,:activity)
     WHERE responsible_person_ref IS DISTINCT FROM :actor)
+AND NOT EXISTS (SELECT 1 FROM dante.list_self_plan_work(:actor) w
+    CROSS JOIN LATERAL dante.list_self_plan_dependencies(:actor,w.plan_ref) dep
+    WHERE dep.active AND :activity IN (dep.prerequisite_activity_ref,dep.dependent_activity_ref))
 AND NOT EXISTS (SELECT 1 FROM dante.get_self_activity_decomposition(:actor,:activity))
 AND NOT EXISTS (SELECT 1 FROM dante.resolve_self_schedule_movement_policy(:actor,:schedule))
 AND NOT EXISTS (SELECT 1 FROM dante.temporal_constraint c JOIN dante.scoped_current_material_state s
@@ -64,14 +67,16 @@ AND NOT EXISTS (SELECT 1 FROM dante.temporal_constraint c JOIN dante.scoped_curr
 """)
 
 
-async def inspect_source(db: AsyncSession, ctx: DanteContext, activity: UUID, title: str) -> Source:
+async def inspect_source(
+    db: AsyncSession, ctx: DanteContext, activity: UUID, title: str, *, allow_reminder: bool = False
+) -> Source:
     actor = ctx.self_person_ref
     snap = await _read(db, actor, activity)
     if (
         len(snap.schedules) != 1
         or snap.not_performed
         or snap.objectives
-        or (snap.reminder and snap.reminder.enabled)
+        or (not allow_reminder and snap.reminder and snap.reminder.enabled)
         or (snap.placement_lock and snap.placement_lock.locked)
     ):
         raise ProtectedPlanError

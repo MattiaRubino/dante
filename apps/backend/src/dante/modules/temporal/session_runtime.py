@@ -369,6 +369,7 @@ class SessionApplication:
         reopen_not_performed: Sequence[ScopedRecordRef | None] = (),
         outcome_operation_id: str | None = None,
         deletions: SessionRecordingDeletions | None = None,
+        joined_serializable: bool = False,
     ) -> tuple[SessionView, ...]:
         """Apply all intended factual edits in one PostgreSQL transaction.
 
@@ -492,7 +493,18 @@ class SessionApplication:
         views: list[SessionView] = []
         try:
             async with self._session_factory() as database_session, database_session.begin():
-                await database_session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+                if joined_serializable:
+                    if (
+                        await database_session.scalar(text("SHOW transaction_isolation"))
+                        != "serializable"
+                    ):
+                        raise SessionPersistenceError(
+                            "A serializable parent transaction is required."
+                        )
+                else:
+                    await database_session.execute(
+                        text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+                    )
                 replayed = False
                 if deletions is not None:
                     receipt = await apply_recording_deletions(

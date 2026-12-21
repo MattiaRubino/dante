@@ -1347,3 +1347,240 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         assert not outputs
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "case",
+    [
+        "dependency",
+        "result",
+        "event_series",
+        "event",
+        "schedule",
+        "details",
+        "delete",
+        "batch",
+        "intention",
+        "live",
+        "facts",
+        "missed",
+        "series",
+    ],
+)
+async def test_calendar_edits_verify_every_receipt(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    from dante.context.service import DanteContextService
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+    from dante.modules.temporal.session_runtime import SessionApplication
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    user = await DanteContextService(factory).resolve(
+        principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
+    )
+    author = TemporalAuthoringApplication(factory)
+    key = uuid4()
+    parent: UUID | None = None
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+
+    async def send(message: str, *, changed: bool = False) -> str:
+        nonlocal parent
+        cmd = ChatSend(id=key, request=uuid4(), parent=parent, head=parent, question=message)
+        async with factory.begin() as db:
+            receipt, job = await admit(db, user.principal, cmd, 3600, identity=user)
+            assert job is None
+            assert receipt.turn
+            parent = receipt.turn
+        async with factory.begin() as db:
+            assert await admit(db, user.principal, cmd, 3600, identity=user) == (receipt, None)
+            row = await db.get(Turn, parent)
+            assert row
+            assert row.answer
+            assert row.charge == 0
+            assert receipt.timeline_changed == changed, (message, row.answer)
+            return row.answer
+
+    async def apply(message: str, approval: str = "Confermo") -> str:
+        info = await send(message)
+        assert "Anteprima" in info, (message, info)
+        assert approval in info
+        return await send(approval, changed=True)
+
+    try:
+        if case == "dependency":
+            from dante.modules.temporal.plan_work import PlanStepInput, PlanWorkApplication
+
+            plans = PlanWorkApplication(factory)
+            plan = await plans.create(
+                self_person_ref=user.self_person_ref, operation_id="album", title="Album"
+            )
+            steps = []
+            for n, title in enumerate(["Record", "Mix"]):
+                when = datetime(2090, 3, 7, 9 + n, tzinfo=UTC).replace(tzinfo=None)
+                created = await author.create_activity(
+                    self_person_ref=user.self_person_ref,
+                    operation_id=title,
+                    title=title,
+                    placement=NamedZoneLocalIntervalPlacement(
+                        when, when + timedelta(minutes=30), "Europe/Rome"
+                    ),
+                )
+                steps.append(
+                    PlanStepInput(
+                        step_ref=uuid7(), title=title, activity_ref=created.item.subject_native_ref
+                    )
+                )
+            await plans.replace(
+                self_person_ref=user.self_person_ref,
+                plan_ref=plan.plan_ref,
+                expected_state_ref=plan.state_ref,
+                operation_id="albumsteps",
+                title="Album",
+                steps=tuple(steps),
+            )
+            tail = ' dipendenza nel piano Album "Record" prima di "Mix"'
+            await apply("Aggiungi" + tail, "Confermo dipendenza")
+            assert "Anteprima" not in await send("Sposta Record il 2090-03-07 alle 11")
+            assert "Anteprima" not in await send(
+                'Aggiungi dipendenza nel piano Album "Mix" prima di "Record"'
+            )
+            await apply("Rimuovi" + tail, "Confermo dipendenza")
+            assert "Anteprima" in await send("Sposta Record il 2090-03-07 alle 11")
+            return
+        if case in {"live", "facts", "missed", "result"}:
+            start = datetime(2023, 2, 10, 9, tzinfo=UTC).replace(tzinfo=None)
+            made = await author.create_activity(
+                self_person_ref=user.self_person_ref,
+                operation_id="study",
+                title="Studio",
+                placement=NamedZoneLocalIntervalPlacement(
+                    start, start + timedelta(hours=1), "Europe/Rome"
+                ),
+                session_capture_mode="record_and_live",
+            )
+
+            async def recordings() -> int:
+                return len(
+                    await SessionApplication(factory).list_for_subject(
+                        self_person_ref=user.self_person_ref,
+                        subject_native_ref=made.item.subject_native_ref,
+                    )
+                )
+
+            if case == "live":
+                for verb in ("Avvia", "Sospendi", "Riprendi", "Termina"):
+                    await apply(verb + " sessione Studio il 2023-02-10")
+                assert await recordings() == 1
+            if case == "result":
+                await apply(
+                    "Registra Studio il 2023-02-10 dalle 10 alle 11", "Confermo registrazione"
+                )
+                await apply(
+                    "Registra risultato Studio il 2023-02-10 completato", "Confermo risultato"
+                )
+                await apply(
+                    "Registra risultato Studio il 2023-02-10 parziale", "Confermo risultato"
+                )
+                assert "Anteprima" not in await send("Elimina registrazione Studio il 2023-02-10")
+                assert await recordings() == 1
+            if case == "facts":
+                await apply(
+                    "Registra Studio il 2023-02-10 dalle 10 alle 11", "Confermo registrazione"
+                )
+                await apply(
+                    "Correggi registrazione Studio il 2023-02-10 dalle 09 alle 10",
+                    "Confermo registrazione",
+                )
+                assert await recordings() == 1
+                await apply("Elimina registrazione Studio il 2023-02-10", "Confermo eliminazione")
+                assert await recordings() == 0
+                assert "Studio" in await send("Cosa ho il 2023-02-10?")
+            if case == "missed":
+                await apply("Segna come non svolta Studio il 2023-02-10", "Confermo registrazione")
+                await apply("Riapri attività Studio il 2023-02-10", "Confermo registrazione")
+                assert await recordings() == 0
+            return
+        if case == "event_series":
+            await apply(
+                "Crea evento ricorrente Visita ogni settimana da 2090-03-07 alle 12 per 3 volte",
+                "Confermo serie",
+            )
+            assert "Visita" in await send("Cosa ho il 2090-03-07?")
+            await apply("Elimina occorrenza evento Visita il 2090-03-07", "Confermo eliminazione")
+            assert "Visita" not in await send("Cosa ho il 2090-03-07?")
+            assert "Visita" in await send("Cosa ho il 2090-03-14?")
+            await apply("Elimina serie evento Visita il 2090-03-14", "Confermo eliminazione")
+            assert "Visita" not in await send("Cosa ho il 2090-03-21?")
+            return
+        if case == "series":
+            await apply(
+                "Crea routine Piano ogni giorno da 2090-03-07 alle 11 per 3 volte", "Confermo serie"
+            )
+            assert "Piano" in await send("Cosa ho il 2090-03-07?")
+            await apply("Salta solo Piano il 2090-03-07")
+            assert "Piano" not in await send("Cosa ho il 2090-03-07?")
+            assert "Piano" in await send("Cosa ho il 2090-03-08?")
+            for verb in ("Sospendi", "Riprendi", "Termina"):
+                await apply(verb + " routine Piano", "Confermo serie")
+            return
+        if case == "intention":
+            await apply("Crea attività Lettura senza orario")
+            await apply("Colloca attività Lettura il 2090-03-07 alle 10 per 30 minuti")
+            assert "Lettura" in await send("Cosa ho il 2090-03-07?")
+            return
+        if case == "event":
+            await apply("Crea evento Call il 2090-03-07 alle 10 per 30 minuti")
+            await apply("Sposta evento Call dal 2090-03-07 al 2090-03-08 alle 16")
+            assert "ripristinato" in await send("Annulla spostamento", changed=True)
+            assert "Call" in await send("Cosa ho il 2090-03-07?")
+            await apply("Sposta evento Call dal 2090-03-07 al 2090-03-08 alle 16")
+            await apply("Rinomina evento Call il 2090-03-08 in Riunione")
+            await apply("Cambia durata evento Riunione il 2090-03-08 a 45 minuti")
+            assert "16:00-16:45" in await send("Cosa ho il 2090-03-08?")
+            await apply("Elimina evento Riunione il 2090-03-08", "Confermo eliminazione")
+            assert "Riunione" not in await send("Cosa ho il 2090-03-08?")
+            return
+        await apply("Crea attività Inglese il 2090-03-07 alle 10 per 30 minuti")
+        read_day = "Cosa ho il 2090-03-07?"
+        if case == "details":
+            await apply("Rinomina attività Inglese il 2090-03-07 in Lingua")
+            await apply("Cambia durata Lingua il 2090-03-07 a 45 minuti")
+            await apply("Imposta promemoria per Lingua il 2090-03-07 15 minuti prima")
+            assert "Anteprima" not in await send("Sposta Lingua il 2090-03-07 alle 15")
+            await apply("Togli promemoria Lingua il 2090-03-07")
+            await apply("Sposta Lingua dal 2090-03-07 al 2090-03-08 alle 15")
+            assert "15:00-15:45" in await send("Cosa ho il 2090-03-08?")
+        if case == "schedule":
+            await apply("Togli dal calendario attività Inglese il 2090-03-07")
+            assert "ripristinato" in await send("Annulla rimozione", changed=True)
+            assert "Inglese" in await send(read_day)
+        if case == "delete":
+            delete = "Elimina attività Inglese il 2090-03-07"
+            assert "Anteprima" in await send(delete)
+            assert "Nessuna modifica" in await send("Confermo")
+            assert "Inglese" in await send(read_day)
+            await apply(delete, "Confermo eliminazione")
+            assert "Inglese" not in await send(read_day)
+        if case == "batch":
+            pair = "Sposta Inglese il 2090-03-07 alle 12; Crea evento Call il 2090-03-07 alle 14 per 30 minuti"
+            assert "Tutte o nessuna" in await send(pair)
+            start = datetime(2090, 3, 7, 14, tzinfo=UTC).replace(tzinfo=None)
+            await author.create_event(
+                self_person_ref=user.self_person_ref,
+                operation_id="occupy",
+                title="Busy",
+                placement=NamedZoneLocalIntervalPlacement(
+                    start, start + timedelta(hours=1), "Europe/Rome"
+                ),
+            )
+            assert "Nessuna modifica" in await send("Confermo tutte le modifiche")
+            assert "10:00-10:30" in await send(read_day)
+            await apply(pair.replace("alle 14", "alle 16"), "Confermo tutte le modifiche")
+            report = await send(read_day)
+            assert "12:00-12:30" in report
+            assert "Call" in report
+    finally:
+        await runtime.dispose()

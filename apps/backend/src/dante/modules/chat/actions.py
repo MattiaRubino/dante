@@ -2,28 +2,30 @@
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.change_intent import changes
 from dante.modules.intelligence.application.timeline_intent import Operation, Request, parse
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import authoring, personal_plan
-from dante.modules.temporal.contracts import TimelineWindowQuery
-from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
-from dante.platform.time import local_day_utc_bounds
 
+from . import changes as group
+from .change_basis import Bundle, Run, require
 from .contracts import ChatSend
 from .preferences import Reply, literal
-from .temporal_gateway import placement
+from .timeline_checks import RefusalError as RefusalError
+from .timeline_checks import busy, window
+from .timeline_checks import validate_clock as validate_clock
 
 _CONFIRM = {"confermo", "confirm", "i confirm"}
 _CANCEL = {"no", "annulla", "non confermo", "cancel", "no grazie", "no thanks"}
@@ -34,8 +36,25 @@ def decision(text: str) -> str:
     return text.casefold().strip().rstrip(".!")
 
 
+_RESTORE = {"annulla rimozione", "undo removal"}
+_SPECIFIC = {
+    "confermo risultato",
+    "confirm outcome",
+    "confermo dipendenza",
+    "confirm dependency",
+    "confermo eliminazione",
+    "confirm deletion",
+    "confermo tutte le modifiche",
+    "confirm all changes",
+    "confermo serie",
+    "confirm series",
+    "confermo registrazione",
+    "confirm recording",
+}
+
+
 def may_apply(text: str) -> bool:
-    return decision(text) in _CONFIRM | _UNDO
+    return decision(text) in _CONFIRM | _UNDO | _RESTORE | _SPECIFIC
 
 
 class Ticket(BaseModel):
@@ -58,69 +77,14 @@ class Ticket(BaseModel):
 @dataclass(frozen=True)
 class Result:
     reply: Reply
-    ticket: Ticket | None = None
+    ticket: Ticket | Bundle | None = None
+
+
+_saved: TypeAdapter[Ticket | Bundle] = TypeAdapter(Ticket | Bundle)
 
 
 def changed(data: str | None) -> bool:
-    return bool(data and Ticket.model_validate_json(data).state in {"applied", "restored"})
-
-
-class RefusalError(Exception):
-    def __init__(self, it: str, en: str):
-        self.it = it
-        self.en = en
-
-
-async def window(db: AsyncSession, ctx: DanteContext, day: date) -> list[temporal.TimelineItem]:
-    factory = async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint")
-    view = await temporal.TemporalTimelineApplication(factory).read_window(
-        query=TimelineWindowQuery(day, day + timedelta(days=1)), context=ctx
-    )
-    if (view.self_person_ref, view.effective_zone_id, view.start_date, view.end_date_exclusive) != (
-        ctx.self_person_ref,
-        ctx.effective_zone_id,
-        day,
-        day + timedelta(days=1),
-    ):
-        raise personal_plan.ProtectedPlanError
-    return list(view.items)
-
-
-def busy(
-    rows: list[temporal.TimelineItem], day: date, zone: str, skip: UUID | None
-) -> list[tuple[int, int]]:
-    intervals = []
-    for row in rows:
-        if skip and getattr(row, "schedule_ref", None) == skip:
-            continue
-        _, record = placement(row, day, ZoneInfo(zone))
-        fields = {f.name: f.value for f in record.fields}
-        start = fields.get("start")
-        end = fields.get("end")
-        if fields["form"] != "clock" or not isinstance(start, int) or not isinstance(end, int):
-            raise RefusalError(
-                "Ci sono impegni senza orario preciso. Verifica la disponibilità nella Timeline.",
-                "Some entries have no precise time. Check availability in the Timeline.",
-            )
-        intervals.append((start, end))
-    return sorted(intervals)
-
-
-def validate_clock(
-    start: datetime, end: datetime, zone: str, now: datetime
-) -> NamedZoneLocalIntervalPlacement:
-    left, right = local_day_utc_bounds(start.date(), zone)
-    if start.date() != end.date() or right - left != timedelta(days=1):
-        raise RefusalError(
-            "Per intervalli tra due giorni o con cambio d\u2019ora usa la Timeline.",
-            "Use the Timeline for overnight or clock-change intervals.",
-        )
-    slot = NamedZoneLocalIntervalPlacement(start, end, zone)
-    if not slot.resolved_start_at or slot.resolved_start_at <= now:
-        raise RefusalError(
-            "Posso intervenire solo su impegni futuri.", "Only future entries are supported."
-        )
-    return slot
+    return bool(data and _saved.validate_json(data).state in {"applied", "restored"})
 
 
 async def propose(
@@ -307,12 +271,115 @@ async def handle(
     today = now.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
+    pending = _saved.validate_json(saved) if saved else None
+    proposal = changes(q.question, today) if not req else None
+    reply_group = (
+        not req
+        and isinstance(pending, Bundle)
+        and answer in _CONFIRM | _SPECIFIC | _RESTORE | _CANCEL | _UNDO
+    )
+    if proposal or reply_group:
+        if q.source or q.quote or q.excerpt or q.parent != q.head:
+            return say(
+                "Invia un messaggio senza citazioni sul ramo attivo.",
+                "Send an unquoted message on the active branch.",
+            )
+        run = Run(
+            db,
+            async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint"),
+            ctx,
+            now,
+            it,
+        )
+        try:
+            async with db.begin_nested():
+                if proposal:
+                    simulate, commands = proposal
+                    bundle = await group.preview(run, commands, revision)
+                    info = group.details(bundle)
+                    if simulate:
+                        return Result(
+                            Reply(
+                                run.say("Simulazione · nessuna modifica", "Simulation · no changes")
+                                + "\n\n"
+                                + info
+                            )
+                        )
+                    word = group.confirmation(bundle, it)
+                    note = run.say(
+                        "Scrivi «" + word + "» per applicare o «No» per scartare.",
+                        "Reply “" + word + "” to apply or “No” to discard.",
+                    )
+                    if len(commands) > 1:
+                        note = run.say("Tutte o nessuna. ", "All or none. ") + note
+                    if len(commands) == 1 and commands[0].kind == "remove":
+                        note += " " + run.say(
+                            "Ripristino con «Annulla rimozione» se ancora possibile.",
+                            "Reply “Undo removal” to restore if still possible.",
+                        )
+                    return Result(
+                        Reply(run.say("Anteprima", "Preview") + "\n\n" + info + "\n\n" + note),
+                        bundle,
+                    )
+                if not isinstance(pending, Bundle):
+                    raise personal_plan.ProtectedPlanError
+                require(
+                    pending.owner == ctx.principal.account_ref
+                    and pending.actor == ctx.self_person_ref
+                    and pending.session == ctx.principal.auth_session_ref
+                    and pending.revision == revision - 1
+                    and pending.zone == ctx.effective_zone_id
+                )
+                if answer in _RESTORE | _UNDO:
+                    message, restored = await group.restore(
+                        run, pending, turn, move=answer in _UNDO
+                    )
+                    return Result(Reply(message), restored)
+                require(pending.state == "pending")
+                if answer in _CANCEL:
+                    return say(
+                        "Proposta scartata. Nessuna modifica.", "Proposal discarded. No changes."
+                    )
+                require(
+                    answer
+                    in {
+                        group.confirmation(pending, language).casefold()
+                        for language in (True, False)
+                    }
+                )
+                result = await group.commit(run, pending, turn)
+                return Result(
+                    Reply(
+                        run.say("Timeline aggiornata", "Timeline updated")
+                        + "\n\n"
+                        + group.details(result)
+                        + (
+                            run.say(
+                                "\n\nPer ripristinare l'orario scrivi «Annulla spostamento».",
+                                "\n\nReply “Undo move” to restore the previous time.",
+                            )
+                            if result.inverse
+                            else ""
+                        )
+                    ),
+                    result,
+                )
+        except RefusalError as exc:
+            return say(exc.it + " Nessuna modifica.", exc.en + " No changes.")
+        except ValueError, RuntimeError, LookupError, SQLAlchemyError, ProblemError:
+            return say(
+                "Nessuna modifica. Controlla lo stato e le opzioni nell'editor della Timeline e chiedi una nuova anteprima.",
+                "No changes. Check the Timeline editor and request a new preview.",
+            )
+    if not req and answer in _RESTORE | _SPECIFIC:
+        return say("Nessuna proposta valida. Nessuna modifica.", "No valid proposal. No changes.")
     if not req and not saved and answer not in _UNDO:
         return None
     if not req and answer not in _UNDO | _CONFIRM | _CANCEL:
         if (
             saved
-            and Ticket.model_validate_json(saved).state == "pending"
+            and pending
+            and pending.state == "pending"
             and re.fullmatch(r"(?:s[iì]|yes|ok|confermo|confirm)\??", answer)
         ):
             return say(

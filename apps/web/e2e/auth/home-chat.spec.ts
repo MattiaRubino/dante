@@ -74,6 +74,36 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     );
     await send('Cosa ho il 2090-03-07?');
     await expect(chat.locator('.answer').last()).toContainText('10:00-10:30');
+    await send('Cambia durata Inglese il 2090-03-07 a 45 minuti');
+    await expect(chat.locator('.answer').last()).toContainText('10:00-10:45');
+    await send('Confermo');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Timeline aggiornata',
+    );
+    await send('Togli dal calendario attività Inglese il 2090-03-07');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Annulla rimozione',
+    );
+    await send('Confermo');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Timeline aggiornata',
+    );
+    await page.reload();
+    await expect(field).toBeVisible();
+    await send('Annulla rimozione');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Orario ripristinato',
+    );
+    await send('Cosa ho il 2090-03-07?');
+    await expect(chat.locator('.answer').last()).toContainText('10:00-10:45');
+    await send('Elimina attività Inglese il 2090-03-07');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Confermo eliminazione',
+    );
+    await send('No');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Proposta scartata',
+    );
     if (await button('Riduci chat').isVisible())
       await button('Riduci chat').click();
     await chat.locator('.head .name').click();
