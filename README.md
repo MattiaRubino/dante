@@ -76,6 +76,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [38-small-model-systems.md](38-small-model-systems.md) | Small models, context selection, bounded tasks and delegation | Documentary review |
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
+| [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | Working copy of the AI candidate architecture at d4ccaf605. Joint review starts at study 09 §1. | Baseline only |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
