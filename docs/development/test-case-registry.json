@@ -2149,11 +2149,9 @@
       "path": "apps/backend/tests/test_candidate_solver.py",
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
-      "candidate_behavior": "candidate solver py",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "purpose": "Compare single-grid and joint week selection with exact enumeration, fixed work, mandatory rest, daily limits, minimum gaps, ranking, precedence, clock precision and timeout.",
+      "invariant": "Never sacrifice hard bounds for preferences or certify a truncated or unverified search.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/test_conditional_temporal_openapi_contract.py",

@@ -1,0 +1,327 @@
+"""Joint, minute-precise scheduling over an already authorized civil-time snapshot.
+
+No database or model access. The caller must guarantee complete coverage and
+unambiguous civil times. Durations are indivisible. A day is a half-open window.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from time import monotonic
+from typing import Literal
+
+from ortools.sat.python import cp_model as cp
+
+Span = tuple[int, int]
+DAY = 1440
+Status = Literal["optimal", "impossible", "timeout", "invalid"]
+
+
+@dataclass(frozen=True)
+class Job:
+    minutes: int
+    # None means mandatory. Larger optional ranks take precedence, without weights.
+    priority: int | None = None
+    only: Span = (0, DAY)
+    prefer: Span | None = None
+    allowed: tuple[int, ...] | None = None
+    original: int | None = None
+    after: int | None = None
+    recovery: str = ""
+    focused: bool = False
+
+
+@dataclass(frozen=True)
+class Day:
+    window: Span
+    occupied: tuple[Span, ...] = ()
+    focus_used: int = 0
+
+
+@dataclass(frozen=True)
+class Week:
+    days: tuple[Day, ...]
+    jobs: tuple[Job, ...]
+    gap: int = 0
+    limit: int = DAY
+    rest: int = 0
+    focus_limit: int = 10
+    free_days: int = 0
+
+
+@dataclass(frozen=True)
+class Option:
+    starts: tuple[int | None, ...]
+    loads: tuple[int, ...]
+    free: tuple[int, ...]
+    moves: int
+    shift: int
+    missed: int
+    covered: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Result:
+    status: Status
+    options: tuple[Option, ...] = ()
+    compared: bool = False
+
+
+def union(spans: tuple[Span, ...]) -> tuple[Span, ...]:
+    result: list[Span] = []
+    for left, right in sorted(spans):
+        if not 0 <= left < right <= DAY:
+            raise ValueError("Invalid civil interval")
+        if result and result[-1][1] >= left:
+            left, previous = result.pop()
+            right = max(previous, right)
+        result.append((left, right))
+    return tuple(result)
+
+
+def validate(w: Week) -> None:
+    if not (
+        1 <= len(w.days) <= 7
+        and 1 <= len(w.jobs) <= 10
+        and 0 <= w.gap < DAY
+        and 0 < w.limit <= DAY
+        and 0 <= w.rest <= DAY
+        and 0 <= w.focus_limit <= 10
+        and 0 <= w.free_days <= len(w.days)
+    ):
+        raise ValueError("Invalid planning envelope")
+    for day in w.days:
+        union((day.window,))
+        union(day.occupied)
+        if day.focus_used < 0 or len(day.occupied) > 256:
+            raise ValueError("Invalid coverage")
+    for i, job in enumerate(w.jobs):
+        union((job.only,))
+        if job.prefer is not None:
+            union((job.prefer,))
+        if not (1 <= job.minutes < DAY) or (
+            job.allowed is not None and any(not 0 <= d < len(w.days) for d in job.allowed)
+        ):
+            raise ValueError("Invalid job")
+        if job.priority is not None and (not 1 <= job.priority <= 10 or job.original is not None):
+            raise ValueError("Cannot omit an existing obligation")
+        if job.original is not None and not 0 <= job.original < DAY * len(w.days):
+            raise ValueError("Outside scope")
+        if job.after is not None and not 0 <= job.after < i:
+            raise ValueError("Expected topological order")
+
+
+def ranks(w: Week) -> list[int]:
+    return sorted({j.priority for j in w.jobs if j.priority is not None}, reverse=True)
+
+
+def check(valid: bool) -> None:
+    if not valid:
+        raise ValueError("Unverified schedule")
+
+
+def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
+    """Independent sweep. Never trust a solver status in place of this check."""
+    validate(w)
+    check(len(starts) == len(w.jobs))
+    used = [list(union(day.occupied)) for day in w.days]
+    focus = [d.focus_used for d in w.days]
+    recovery: dict[str, list[int]] = {}
+    moves = shift = missed = 0
+    hits = dict.fromkeys(ranks(w), 0)
+    for job, start in zip(w.jobs, starts, strict=True):
+        if start is None:
+            check(job.priority is not None)
+            continue
+        d, a = divmod(start, DAY)
+        check(0 <= d < len(w.days))
+        day = w.days[d]
+        b = a + job.minutes
+        check(day.window[0] <= a < b <= day.window[1] and job.only[0] <= a < b <= job.only[1])
+        check(job.allowed is None or d in job.allowed)
+        check(all(b + w.gap <= left or right + w.gap <= a for left, right in used[d]))
+        used[d].append((a, b))
+        if job.after is not None:
+            before = starts[job.after]
+            check(before is not None and before + w.jobs[job.after].minutes <= start)
+        if job.recovery:
+            previous = recovery.setdefault(job.recovery, [])
+            check(all(abs(d - e) > 1 for e in previous))
+            previous.append(d)
+        focus[d] += int(job.focused)
+        if job.original is not None:
+            moves += int(start != job.original)
+            shift += abs(start - job.original)
+        if job.priority is not None:
+            hits[job.priority] += 1
+        if job.prefer:
+            missed += int(not (job.prefer[0] <= a and b <= job.prefer[1]))
+    loads = []
+    free = []
+    for d, day in enumerate(w.days):
+        loads.append(sum(b - a for a, b in used[d]))
+        check(loads[-1] <= w.limit and focus[d] <= w.focus_limit)
+        cursor, end = day.window
+        longest = 0
+        for a, b in sorted(used[d]):
+            longest = max(longest, min(end, a) - cursor)
+            cursor = max(cursor, b)
+        free.append(max(longest, end - cursor))
+        check(free[-1] >= w.rest)
+    check(
+        sum(n == day.window[1] - day.window[0] for n, day in zip(free, w.days, strict=True))
+        >= w.free_days
+    )
+    return Option(starts, tuple(loads), tuple(free), moves, shift, missed, tuple(hits.values()))
+
+
+def solve(w: Week, *, seconds: float = 1.5) -> Result:
+    if not 0 < seconds <= 3:
+        raise ValueError("Invalid time budget")
+    deadline = monotonic() + seconds
+    validate(w)
+    primary = search(w, deadline, False)
+    if not primary.options:
+        return primary
+    second = search(w, deadline, True)
+    if not second.options:
+        return primary if second.status == "timeout" else Result("invalid")
+    a, b = primary.options[0], second.options[0]
+    # Reverse the flexible criteria only. Never trade a higher rank for a lower one.
+    if a.covered != b.covered:
+        return Result("invalid")
+
+    def score(p: Option) -> tuple[int, ...]:
+        empty = sum(n == d.window[1] - d.window[0] for n, d in zip(p.free, w.days, strict=True))
+        return p.moves, p.shift, p.missed, max(p.loads), -empty
+
+    distinct = score(a) != score(b)
+    return Result("optimal", (a, b) if distinct else (a,), True)
+
+
+def search(w: Week, deadline: float, balance_first: bool) -> Result:
+    m = cp.CpModel()
+    starts = []
+    present = []
+    by_day: list[list[cp.IntVar]] = [[] for _ in w.days]
+    intervals: list[list[cp.IntervalVar]] = [[] for _ in w.days]
+    misses = []
+    moves = []
+    shifts = []
+    for i, j in enumerate(w.jobs):
+        x = m.new_int_var(0, len(w.days) * DAY - 1, f"start{i}")
+        starts.append(x)
+        active = m.new_bool_var(f"active{i}")
+        present.append(active)
+        if j.priority is None:
+            m.add(active == 1)
+        m.add(x == 0).only_enforce_if(~active)
+        if j.after is not None:
+            m.add_implication(active, present[j.after])
+            m.add(x >= starts[j.after] + w.jobs[j.after].minutes).only_enforce_if(active)
+        if j.original is not None:
+            delta = m.new_int_var(0, len(w.days) * DAY, "")
+            m.add_abs_equality(delta, x - j.original)
+            moved = m.new_bool_var("")
+            m.add(delta == 0).only_enforce_if(~moved)
+            m.add(delta >= 1).only_enforce_if(moved)
+            moves.append(moved)
+            shifts.append(delta)
+        choices = []
+        for d, day in enumerate(w.days):
+            on = m.new_bool_var("")
+            by_day[d].append(on)
+            choices.append(on)
+            if j.allowed is not None and d not in j.allowed:
+                m.add(on == 0)
+            m.add(x >= d * DAY + max(day.window[0], j.only[0])).only_enforce_if(on)
+            m.add(x + j.minutes <= d * DAY + min(day.window[1], j.only[1])).only_enforce_if(on)
+            intervals[d].append(
+                m.new_optional_fixed_size_interval_var(x, j.minutes + w.gap, on, "")
+            )
+            for left, right in union(day.occupied):
+                earlier = m.new_bool_var("")
+                m.add(x + j.minutes + w.gap <= d * DAY + left).only_enforce_if([on, earlier])
+                m.add(x >= d * DAY + right + w.gap).only_enforce_if([on, ~earlier])
+            if j.prefer:
+                miss = m.new_bool_var("")
+                m.add(miss <= on)
+                m.add(x >= d * DAY + j.prefer[0]).only_enforce_if([on, ~miss])
+                m.add(x + j.minutes <= d * DAY + j.prefer[1]).only_enforce_if([on, ~miss])
+                misses.append(miss)
+        m.add(sum(choices) == active)
+    peak = m.new_int_var(0, w.limit, "peak")
+    empty = []
+    for d, day in enumerate(w.days):
+        on_day = by_day[d]
+        fixed = union(day.occupied)
+        m.add_no_overlap(intervals[d])
+        m.add(
+            sum(j.minutes * on_day[i] for i, j in enumerate(w.jobs)) + sum(b - a for a, b in fixed)
+            <= peak
+        )
+        m.add(
+            sum(on_day[i] for i, j in enumerate(w.jobs) if j.focused) + day.focus_used
+            <= w.focus_limit
+        )
+        for tag in {j.recovery for j in w.jobs if j.recovery}:
+            m.add(
+                sum(
+                    by_day[k][i]
+                    for i, j in enumerate(w.jobs)
+                    if j.recovery == tag
+                    for k in range(d, min(d + 2, len(w.days)))
+                )
+                <= 1
+            )
+        lo, hi = day.window
+        if not any(a < hi and b > lo for a, b in fixed):
+            unused = m.new_bool_var("")
+            m.add(sum(on_day) == 0).only_enforce_if(unused)
+            empty.append(unused)
+        if w.rest:
+            # One continuous break inside the authorized window. It can include transition time.
+            rest = m.new_int_var(d * DAY + lo, d * DAY + hi, "")
+            m.add(rest + w.rest <= d * DAY + hi)
+            real = [
+                m.new_optional_fixed_size_interval_var(starts[i], j.minutes, on_day[i], "")
+                for i, j in enumerate(w.jobs)
+            ]
+            real.extend(m.new_fixed_size_interval_var(d * DAY + a, b - a, "") for a, b in fixed)
+            m.add_no_overlap([*real, m.new_fixed_size_interval_var(rest, w.rest, "")])
+    m.add(sum(empty) >= w.free_days)
+    objectives = [
+        -sum(present[i] for i, j in enumerate(w.jobs) if j.priority == rank) for rank in ranks(w)
+    ]
+    flexible = [sum(moves), sum(shifts), sum(misses), peak, -sum(empty)]
+    if balance_first:
+        flexible = (
+            [peak, sum(misses), sum(moves), sum(shifts), -sum(empty)]
+            if moves or misses
+            else [-sum(empty), peak]
+        )
+    objectives.extend(flexible)
+    objectives.append(sum(starts))
+    solver = cp.CpSolver()
+    solver.parameters.num_search_workers = 1
+    solver.parameters.random_seed = 0
+    for target in objectives:
+        if isinstance(target, int):
+            continue
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            return Result("timeout")
+        m.minimize(target)
+        solver.parameters.max_time_in_seconds = remaining
+        status = solver.solve(m)
+        if monotonic() > deadline or status in (cp.UNKNOWN, cp.FEASIBLE):
+            return Result("timeout")
+        if status == cp.INFEASIBLE:
+            return Result("impossible")
+        if status != cp.OPTIMAL:
+            return Result("invalid")
+        m.add(target == solver.value(target))
+    values = tuple(
+        solver.value(x) if solver.value(p) else None for x, p in zip(starts, present, strict=True)
+    )
+    return Result("optimal", (audit(w, values),))
