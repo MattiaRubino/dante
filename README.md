@@ -47,6 +47,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [09-intelligent-orchestration.md](09-intelligent-orchestration.md) | Model routing, controlled comparisons, provider data flows and usage economics. |
 | [10-fine-tuning-distillation-synthetic-data.md](10-fine-tuning-distillation-synthetic-data.md) | Synthetic evaluation data and portable specialization options. Vendor-managed fine-tuning excluded. AI-15 remains unchanged. |
 | [11-actions-specialists-background-work.md](11-actions-specialists-background-work.md) | Calendar and World operations, approvals, delegated work, background processing and comparative tests. |
+| [12-tool-selection-delegation-proactive-intelligence.md](12-tool-selection-delegation-proactive-intelligence.md) | Tool retrieval controls, bounded specialist assignments and timing or suppression of proactive suggestions. |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -62,7 +63,7 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026.** Chapters 09–11 extend the original study. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapter 11 references the phase-2 candidate separately from main. The earlier checkpoint below records the original scope and estimates only.
+**21 December 2026.** Chapters 09–12 extend the original study. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapters 11 and 12 reference the phase-2 candidate separately from main. The earlier checkpoint below records the original scope and estimates only.
 
 ### Original checkpoint
 
