@@ -1,15 +1,33 @@
-# Dante AI — Architettura in revisione
+# Dante AI — Studio architetturale integrato
 
-**21 dicembre 2026 · Mappa di lavoro · Nessuna tecnologia approvata**
+**21 dicembre 2026 · Revisione congiunta · Prima selezione trasversale**
 
-La domanda che guida la selezione è come ottenere un risultato utile, corretto e comprensibile anche dopo una correzione, con il minimo accesso necessario ai dati e un costo sostenibile. La [copia del candidato](#riferimento-storico) rimane disponibile per un confronto successivo. Nessuna soluzione riceve priorità per il fatto di essere già implementata.
+La decisione centrale è quanto lavoro affidare a ciascun componente per dare una risposta utile e fedele, anche dopo un ripensamento. Il parametro di confronto è l’intera richiesta risolta, con gli effetti consentiti, i dati effettivamente trasferiti, il tempo di attesa e il costo dei tentativi falliti.
 
-**Avanzamento.** Prima selezione sull’orchestrazione ([09](09-intelligent-orchestration.md), [36](36-routing-decisions.md), [37](37-verification-escalation.md), [38](38-small-model-systems.md), [39](39-multi-model-continuity.md), [40](40-inference-economics.md)) e primo raccordo con [10](10-fine-tuning-distillation-synthetic-data.md). Per [11](11-actions-specialists-background-work.md)–[35](35-attention-and-control.md) i collegamenti indicano dove esaminare le evidenze. Restano da discutere insieme. [17](17-research-review-map.md) e [26](26-research-decisions.md) aiutano a controllare le omissioni, senza contare due volte le stesse evidenze. Mondi esclusi in questa fase.
+**Primo esito.** La prima scelta da approfondire riguarda il modo in cui si riconosce di aver compreso tutta la richiesta. Da questa scelta dipendono il contesto iniziale, il valore di un router separato e la possibilità di affidare parti del lavoro a specialisti. Il numero di modelli rimane aperto.
+
+[Decisioni da confrontare](#decisioni-da-confrontare) · [Mappa delle dipendenze](#mappa-delle-dipendenze) · [Confronto delle alternative](#confronto-delle-alternative) · [Caso che unisce i rami](#caso-che-unisce-i-rami) · [Questioni aperte](#questioni-aperte) · [Riferimento storico](#riferimento-storico)
+
+## Decisioni da confrontare
+
+I sei blocchi sono gruppi di lettura. Le conclusioni confluiscono nelle stesse decisioni A01–A15. Le fonti possono sostenere un meccanismo e al tempo stesso limitarne un altro. Le mappe [17](17-research-review-map.md) e [26](26-research-decisions.md) servono al controllo della copertura e non aggiungono evidenze indipendenti. La copia del candidato resta disponibile in fondo per il confronto successivo. Mondi esclusi in questa fase.
+
+| Lettura congiunta | Quale decisione può cambiare | Quale osservazione la rimetterebbe in discussione |
+|---|---|---|
+| 1 · Orchestrazione, specializzazione e costo · [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [16](16-ai-economics.md) [36](36-routing-decisions.md) [37](37-verification-escalation.md) [38](38-small-model-systems.md) [39](39-multi-model-continuity.md) [40](40-inference-economics.md) | A01–A07, A10–A15. Quando conviene cambiare percorso o modello? | Il risparmio svanisce trasferendo il contesto, la verifica non intercetta l’errore o il passaggio perde una correzione. |
+| 2 · Comprensione, comunicazione e azioni · [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [18](18-structured-communication.md) [19](19-mixed-utterances.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [26](26-research-decisions.md) | A01–A04, A07, A09–A12, A14. Quali parti di una richiesta possono proseguire da sole? | Una struttura congiunta risolve anche la selezione del percorso, oppure una chiamata autonoma perde la condizione che ne limita l’effetto. |
+| 3 · Contesto e memoria · [13](13-context-engineering.md) [14](14-personal-intelligence.md) [21](21-personal-facts.md) [22](22-memory-selection.md) [23](23-open-source-traces.md) [24](24-background-consolidation.md) [27](27-memory-products.md) [28](28-notion-knowledge.md) [29](29-calendar-memory.md) [30](30-retrieval-in-code.md) [31](31-memory-lifecycle-review.md) | A02, A07–A08, A12–A14. Quali fonti devono precedere l’interpretazione? | L’interprete riceve il dato giusto e sbaglia comunque, oppure una revoca rende inutilizzabile una sintesi condivisa. |
+| 4 · Adattamento · [14](14-personal-intelligence.md) [21](21-personal-facts.md) [22](22-memory-selection.md) [31](31-memory-lifecycle-review.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) | A05, A08, A10, A15. Quando una stima personale può influire sulla scelta? | Una presunta abitudine sparisce considerando le sole occasioni in cui esisteva un’alternativa. |
+| 5 · Pianificazione · [09](09-intelligent-orchestration.md) [15](15-planning-intelligence.md) [19](19-mixed-utterances.md) [25](25-cross-system-consistency.md) [29](29-calendar-memory.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) | A03–A05, A07, A10–A12. Chi stabilisce fattibilità, preferibilità e stabilità del piano? | Il conflitto attribuito al motore dipende da una preferenza trasformata in obbligo o da un calendario incompleto. |
+| 6 · Iniziativa e lavoro differito · [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [24](24-background-consolidation.md) [25](25-cross-system-consistency.md) [29](29-calendar-memory.md) [32](32-personal-adaptation.md) [33](33-preference-evidence.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) | A04, A07–A08, A11–A15. Quando rivalutare, mostrare, interrompere o tacere? | Una proposta esatta al momento del calcolo diventa superflua o non autorizzata prima della consegna. |
+
+**Stato della revisione.** Gli otto studi del primo gruppo sono stati confrontati insieme. Gli altri gruppi forniscono già obiezioni e dipendenze da verificare. La loro selezione dettagliata resta aperta. Nessuna prova nuova o scelta di implementazione.
 
 ## Come si legge la mappa
 
 Ogni scelta ha una sede principale. Quando uno studio cambia l’ingresso, l’uscita, il rischio o il costo di una scelta esistente, si aggiorna quella voce e si indicano le conseguenze per le altre. Si apre una voce autonoma solo se cambia una responsabilità o emerge una decisione indipendente. I riferimenti A01–A15 identificano problemi, senza imporre ordine di esecuzione, chiamate AI o servizi separati.
 
+- **Mantenere** per i principi che restano utili in più configurazioni, senza vincolare la tecnologia.
 - **Approfondire** quando due alternative plausibili cambiano il risultato per la persona o i dati che servono.
 - **Condizionale** quando manca ancora la ragione per sostenere un costo o una dipendenza. La voce indica cosa la riaprirebbe.
 - **Escluso per un uso specifico** quando il meccanismo non fornisce la garanzia necessaria. Gli altri impieghi restano valutabili.
@@ -69,32 +87,84 @@ Questi raccordi sono ipotesi da vagliare nel passaggio sui relativi studi. Evita
 | A03 → pianificazione → A10 e A12 · [15](15-planning-intelligence.md) [29](29-calendar-memory.md) [33](33-preference-evidence.md) | Obiettivi, vincoli rigidi, preferenze, flessibilità e loro origine | Separare fattibilità e ordinamento. Una preferenza debole può cambiare il punteggio senza eliminare l’unico piano possibile. |
 | Evento → iniziativa → A04, A14 e A12 · [11](11-actions-specialists-background-work.md) [12](12-tool-selection-delegation-proactive-intelligence.md) [34](34-proactive-assistants.md) [35](35-attention-and-control.md) | Evento aggiornato, incarico, urgenza, interventi già mostrati | Distinguere valutare, proporre, interrompere e agire. Se il conflitto si risolve prima della consegna, riesaminare l’utilità dell’avviso. |
 
-## Primo filtro delle tecnologie
+## Confronto delle alternative
 
-Le alternative entrano nel confronto soltanto per la responsabilità indicata. I nomi rimandano alle fonti raccolte negli studi. I prodotti chiusi documentano alcuni comportamenti e metodi di valutazione. L’eventuale composizione per Dante è una proposta.
+### A01–A04 e A08 · In quali condizioni il primo interprete può fermarsi?
 
-| Dove | Cosa merita confronto | Cosa lasciare fuori o riaprire a condizione |
+**Approfondire due percorsi e tenerne un terzo come estensione.** Nello stesso messaggio un fatto può spiegare una richiesta senza costituire un compito. Una negazione può limitare un solo effetto oppure tutti. Il confronto deve mostrare che cosa ciascun percorso lascerebbe irrisolto. Fonti incrociate · [09](09-intelligent-orchestration.md) [13](13-context-engineering.md) [19](19-mixed-utterances.md) [36](36-routing-decisions.md) [38](38-small-model-systems.md) [39](39-multi-model-continuity.md).
+
+| Percorso | Cosa produce | Dove conviene | Cosa lo mette in crisi |
+|---|---|---|---|
+| P1 · Riconoscimento circoscritto con passaggio all’interprete | Una lettura o un comando candidato, parti del testo riconosciute, esclusioni e residui | Operazioni ripetitive con riferimenti espliciti. Il percorso nativo di Home Assistant suggerisce il vantaggio da cercare. | Riconoscere «domani» e «agenda» non copre «e dimmi se potrei spostare la corsa senza farlo». Un residuo che può cambiare il significato impedisce di chiudere il turno. |
+| P2 · Interpretazione congiunta | Obiettivi e legami tra richieste, fatti, condizioni, riferimenti, correzioni e dubbi | Lingua libera e richieste miste. La stessa lettura può già indicare le capacità necessarie. | Un oggetto enorme costa e mescola destinatari. Se manca un campo di una richiesta, la parte indipendente deve poter sopravvivere. |
+| P3 · Rivalutazione mirata, combinabile con P1 e P2 | Nuove osservazioni associate alle sole conclusioni che cambiano | L’identità, il conflitto o la fattibilità emergono da una lettura successiva. | Una seconda chiamata priva di dati nuovi o di una capacità diversa aggiunge costo senza sciogliere il dubbio. |
+
+**Punto di integrazione.** Prima di generare una risposta, ogni parte rilevante dovrebbe risultare trattata, sospesa per un motivo esplicito, superata da una correzione oppure usata come semplice contesto. Questa è una proprietà da confrontare. Non richiede una chiamata AI dedicata per classificare ogni frase. Per P1 resta da stabilire se una grammatica che copre l’intero comando basti o se convenga rinunciare presto all’analisi locale. Per P2 vanno confrontati un risultato congiunto e aggiornamenti a una proposta esistente. Per P3 il criterio di arresto dipende da A10–A11.
+
+**Che cosa può smentire questa impostazione.** La riscrittura in frasi autonome di [19](19-mixed-utterances.md) fallisce se divide «cerca un posto» da «prenota solo se è gratis» perdendo il legame. Con prezzo ignoto la ricerca può restare utile e la prenotazione rimane sospesa. Se manca il referente di «la seconda», il problema è diverso. A02 cerca prima l’elenco effettivamente mostrato. Un modello più potente non può ricostruire con certezza un ordine mai ricevuto.
+
+### A04–A07 e A14 · Dove collocare il router
+
+La scelta iniziale del modello e la scelta dell’operazione applicativa possono avvenire in momenti diversi. Prima dell’interpretazione completa sono disponibili solo segnali già osservabili, come lingua, vincoli sul trasferimento, canale, proposta pendente e capacità richieste esplicitamente. Una scelta basata su conflitti nel calendario richiede invece una lettura. Usare quei conflitti per valutare retrospettivamente il primo router gli attribuirebbe informazioni che allora non aveva.
+
+| Contributo esterno riportato negli studi | Parte riutilizzabile | Limite emerso dall’incrocio |
 |---|---|---|
-| A01–A03 | Confrontare il percorso nativo di Home Assistant con un interprete congiunto. Un classificatore come Arch-Router può restringere i percorsi, GLiNER può individuare entità. | Una corrispondenza tematica non dimostra che l’intero turno sia risolto. Escludere la chiusura automatica in presenza di condizioni irrisolte. |
-| A04–A07 | Combinare segnali di difficoltà e strumenti come nel sistema GPT-5 descritto da OpenAI, rivalutazione come in Notion Auto e scelta per vantaggio stimato come in Bedrock e RouteLLM. | Un router dedicato vale un approfondimento solo se percorsi diversi risolvono casi diversi e il vantaggio si può prevedere in anticipo. Evitare di scegliere dal solo ultimo testo nei turni dipendenti. |
-| A05 e A09 | Flussi espliciti per operazioni note, scomposizione dinamica come nei modelli proposti da Anthropic, specializzazione mirata come in Shopify. | Più agenti solo se il lavoro è separabile e il beneficio supera contesto duplicato e coordinamento. Confrontare prima letture native indipendenti. |
-| A08–A09 | Confrontare filtri strutturati e ricerca lessicale con embedding E5 o BGE e riordinamento dei risultati. | Se la risorsa è già identificata, privilegiare il confronto con una lettura diretta. La somiglianza non verifica identità, freschezza o autorizzazione. |
-| A10–A12 | Confrontare verifiche applicative, cascata con controllo e secondo interprete sulla sola ambiguità residua. | Nessun voto tra modelli può confermare una scrittura incerta. Riaprire l’ipotesi di un redattore dedicato se la risposta diretta perde continuità o qualificatori. |
-| A13–A15 | Confronti riproducibili sullo stesso stato come nel metodo di Notion. Misurare separatamente comprensione e risultato operativo. | Rimandare motore di inferenza, quantizzazione e gestione GPU finché non si conoscono modello, lunghezza dei contesti e carico. |
+| OpenAI e vLLM Semantic Router · [09](09-intelligent-orchestration.md) [36](36-routing-decisions.md) | Tenere distinti segnali di difficoltà, strumenti, intenzione esplicita e regole prioritarie. | La difficoltà linguistica non misura il rischio dell’effetto. Similarità e probabilità di classe richiedono calibrazioni distinte. |
+| Bedrock e RouteLLM · [09](09-intelligent-orchestration.md) [36](36-routing-decisions.md) | Stimare il guadagno del secondo modello rispetto al primo. | «La seconda» richiede stato. Un embedding esterno può già trasferire il testo prima di scegliere un generatore locale. A14 precede anche questa operazione. |
+| Notion Auto e ciclo strumento–osservazione · [09](09-intelligent-orchestration.md) [39](39-multi-model-continuity.md) [40](40-inference-economics.md) | Riesaminare il percorso quando cambia il lavoro. | Cambiare interprete costa contesto, può perdere cache e introdurre una nuova interpretazione di un vincolo già risolto. |
+| Anthropic e Shopify · [09](09-intelligent-orchestration.md) [38](38-small-model-systems.md) | Separare compiti indipendenti e specializzare i più onerosi. | Se la parte onerosa è una lettura nota o un calcolo, confrontare prima una funzione applicativa con lo specialista. |
+| FrugalGPT e AutoMix · [36](36-routing-decisions.md) [37](37-verification-escalation.md) | Decidere se spendere ancora dopo aver visto il primo risultato. | La cascata dipende dalla capacità di intercettare risposte plausibili ma errate. Un secondo modello ignaro della medesima fonte non la recupera. |
 
-### Come lo studio [10](10-fine-tuning-distillation-synthetic-data.md) cambia le scelte precedenti
+**Composizione da confrontare.** Filtrare i destinatari ammessi, interpretare con P1 o P2, poi usare P3 soltanto sui rami cambiati. Il primo modello può essere fisso per classe di dati ammessa. Un selettore predittivo è un’aggiunta possibile prima della prima chiamata o dopo una lettura. Nessuna delle due posizioni richiede che esista anche l’altra.
 
-L’errore osservato determina quale ramo riaprire. Si possono usare gli stessi scenari di partenza, ma servono evidenze diverse per ogni decisione.
+**Selezione separata, condizionale.** Annotare sugli stessi casi i quattro esiti possibili. Se riescono entrambi, scegliere il percorso meno oneroso a qualità equivalente. Se riesce solo il più capace, capire se il caso fosse riconoscibile in anticipo. Se riesce solo l’economico, misurare la regressione da cambio. Se falliscono entrambi, verificare prima fonti e contratto. La scelta perfetta a posteriori dà un limite superiore al beneficio del routing. Un margine trascurabile elimina la ragione per studiare un selettore complesso su quel compito. Un margine ampio merita ulteriore ricerca solo se segnali disponibili in tempo permettono di sfruttarlo.
 
-| Se il problema è… | Dove intervenire | Confronto utile e motivo per fermarsi |
+### A05, A09 e A15 · Quale lavoro specializzare
+
+**Prima distinzione.** Uno specialista può essere una funzione, un modello già disponibile con istruzioni ristrette o un modello adattato. Sono tre investimenti differenti. Anche una scelta di strumenti mediante esempi può condividere la tecnologia di ricerca di A08, mantenendo distinte le fonti personali, le descrizioni delle funzioni e gli esempi sintetici.
+
+| Errore osservabile | Primo confronto utile | Condizione per investire ancora |
 |---|---|---|
-| «Anzi, solo venerdì» perde la correzione | A01–A03 e A08 | Prima controllare che l’interprete riceva la proposta corretta. Poi confrontare istruzioni, esempi selezionati e piccolo modello a pesi invariati. Se manca lo stato, correggere il contesto. |
-| Lo strumento è giusto ma l’ambito è sbagliato | A09–A10 | Confrontare estrazione vincolata e specialisti di chiamate come FunctionGemma o xLAM. Verificare anche le istanze intatte. Se il contratto non distingue istanza e serie, rivedere il contratto prima del modello. |
-| Il modello più caro sembra migliore | A06, A13 e A15 | Confrontare gli esiti accoppiati. Le annotazioni dell’intenzione non insegnano quale modello riuscirà. Se i modelli falliscono insieme, indagare dati e strumenti prima del router. |
-| Mancano esempi comparabili | A15, con riuso in A01 e A10 | Dal metodo APIGen-MT ricavare prima stato, esito ammesso ed effetti vietati, poi le varianti linguistiche. Tenere le parafrasi della stessa radice nello stesso gruppo e separare esempi mostrati e valutazione. |
-| Rimane un errore ripetibile su un compito stabile | A01 oppure A09, secondo l’errore | SFT, LoRA, QLoRA o distillazione sono condizionali. Prima occorrono un vantaggio plausibile sui controlli semplici, diritti di riuso e una decisione esplicita sull’addestramento. |
+| Negazione o revoca omessa | Regole ed esempi mirati contro interpretazione congiunta a pesi invariati | Confrontare piccoli interpreti se ricevono il contesto giusto e il problema resta ricorrente. Un classificatore di dominio come Arch-Router o un estrattore come GLiNER copre solo parte del compito. |
+| Manca lo strumento giusto | Catalogo ammesso intero contro filtro per capacità o ricerca con E5/BGE ed eventuale riordinamento | Se lo strumento sparisce prima della generazione, intervenire sul filtro. Un modello migliore non può selezionare un’opzione invisibile. |
+| Funzione giusta, oggetto o ambito sbagliato | Verificare che il contratto distingua istanza e serie, poi confrontare estrazione vincolata, FunctionGemma o xLAM | Uno specialista merita attenzione su un catalogo stabile con errori residui frequenti. Osservare anche gli oggetti che dovevano restare invariati. |
+| Piano inadeguato | Fornire gli stessi vincoli verificati a una procedura semplice e a un solver | Se la preferenza temporanea era già stata trasformata in obbligo, correggere la provenienza del vincolo. Aprire il confronto tra motori solo per un limite di calcolo. |
+| Troppi rinvii al modello potente | Separare difficoltà reali, dati mancanti ed errori del verificatore | Un router appreso richiede esiti accoppiati. Le sole annotazioni di intento non dicono quale generatore risolverà il caso. |
 
-**Confine della ricerca.** Lo studio [10](10-fine-tuning-distillation-synthetic-data.md) esclude il fine-tuning gestito da fornitori esterni. L’inferenza via API è una scelta distinta. Anche un classificatore locale supervisionato comporta addestramento. La specializzazione autonoma resta sospesa e richiederebbe di riesaminare AI-15. L’adattamento delle preferenze personali in [32](32-personal-adaptation.md)–[33](33-preference-evidence.md) è una decisione distinta dalla modifica dei pesi.
+Per costruire confronti futuri riutilizzare l’idea di APIGen-MT e degli ambienti riproducibili di Notion. Fissare prima stato, orologio, permessi, obiettivo ed effetti vietati. Variare poi lingua, refusi e ordine delle correzioni. Tenere le parafrasi della stessa radice nello stesso gruppo e separare esempi mostrati e valutazione. Una stessa radice può generare etichette diverse per A01, A06 e A10. La riuscita di una singola chiamata non prova il successo dell’intera conversazione. Fonti · [09](09-intelligent-orchestration.md) [10](10-fine-tuning-distillation-synthetic-data.md) [15](15-planning-intelligence.md) [18](18-structured-communication.md) [38](38-small-model-systems.md).
+
+**Specializzazione dei pesi, sospesa.** [10](10-fine-tuning-distillation-synthetic-data.md) esclude il fine-tuning gestito da fornitori esterni, mentre l’inferenza API resta valutabile. L’eventuale addestramento autonomo, incluso un classificatore supervisionato, richiederebbe una decisione esplicita su AI-15. Riaprire SFT o adattatori LoRA/QLoRA solo davanti a un errore ripetibile, con base e tokenizer recuperabili, diritti di riuso e vantaggio plausibile rispetto ai controlli semplici. La distillazione richiede inoltre un insegnante migliore sul compito. Una preferenza correggibile della persona resta una questione di dati e validità temporale, trattata in [32](32-personal-adaptation.md) e [33](33-preference-evidence.md).
+
+### A02, A07 e A10–A12 · Cosa trasferire e quando fermarsi
+
+Un cambio di modello è giustificabile se aggiunge una capacità utile e preserva gli impegni presi. La continuità riguarda almeno quattro cose. Il significato della richiesta, gli effetti già avvenuti, la voce dell’assistente e il protocollo con cui si associano le chiamate ai risultati possono deteriorarsi indipendentemente. Fonti · [13](13-context-engineering.md) [20](20-model-service-protocols.md) [25](25-cross-system-consistency.md) [37](37-verification-escalation.md) [39](39-multi-model-continuity.md).
+
+| Dubbio | Prova risolutiva | Passaggio utile | Quando chiudere |
+|---|---|---|---|
+| «La seconda» dopo un riordino | Lista e versione viste dall’utente | Risolvere il riferimento sulla lista originale e rileggere la risorsa corrente | Se manca la lista e la scelta cambia l’effetto, chiedere quale opzione. |
+| «Solo questa» interpretato come serie | Testo originale, riferimento e insieme delle istanze interessate | Confrontare ambito richiesto e oggetti che cambierebbero | Fermare la modifica se resta una differenza. Lasciare proseguire una lettura indipendente. |
+| Prenotazione inviata, risposta persa | Ricevuta o effetto osservabile presso il servizio | Riconciliare. L’identificatore della chiamata associa i messaggi, la deduplicazione dell’effetto dipende dal servizio. | Se la prova manca, comunicare l’incertezza e sospendere la ripetizione. |
+| Piano formalmente valido che viola una preferenza | Vincoli attivi, distinzione tra obbligo e preferenza, alternative fattibili | Riesaminare il solo compromesso contestato | Se la scelta dipende dalla persona, esporre le alternative. |
+| Due interpreti concordano ma manca una fonte | Copertura dei dati consentiti | Recuperare la fonte o delimitare la risposta | Evitare altre votazioni sulla stessa ipotesi. |
+
+Per un passaggio tra modelli valutare uno stato compatto con riferimento temporale, provenienza e validità dei vincoli, opzioni mostrate, correzioni, dubbi e ricevute. Collegare i frammenti originali solo se il destinatario può leggerli. Conservare separatamente dati dichiarati dalla persona e ipotesi dell’assistente. Un riassunto può abbreviare la cronologia ma deve preservare «forse», «solo» e «non ancora». Un riferimento che il destinatario non può risolvere non basta.
+
+**Tre esiti di presentazione da confrontare.** Per una ricevuta con ambito certo può bastare una frase applicativa. Per una spiegazione aperta la risposta diretta evita una generazione aggiuntiva. Un redattore unico merita confronto se il cambio di modello degrada il tono o se serve comporre più risultati. La verifica riguarda anche ciò che il redattore potrebbe trasformare da proposta a promessa. Il criterio di scarto è una perdita di fedeltà all’esito, anche se il tono migliora.
+
+### A06, A11, A13 e A15 · Quando il risparmio si inverte
+
+I numeri seguenti sono esempi analitici ripresi dagli studi. Servono a individuare quali variabili potrebbero cambiare la scelta. Nessuna cifra rappresenta il costo osservato degli utenti di Dante.
+
+| Ipotesi | Controesempio documentato | Effetto sulla selezione |
+|---|---|---|
+| «Tre piccoli specialisti costano meno» · [38](38-small-model-systems.md) [40](40-inference-economics.md) | Con 1.500 token comuni e 200 specifici ciascuno, tre letture consumano 5.100 token contro 2.100 per una lettura condivisa. Senza cache, sul solo input, il pareggio è circa il 41,2% del prezzo unitario della chiamata condivisa. | Prima confrontare il costo di distribuire solo i dati necessari. Includere risultati intermedi e sintesi. Il parallelismo può accorciare l’attesa pur lasciando invariato il volume. |
+| «Partire sempre dal modello economico conviene» · [36](36-routing-decisions.md) [37](37-verification-escalation.md) | Percorso diretto 10 unità. Selezione, primo tentativo e verifica costano insieme 4. Il rinvio ne aggiunge 12. Il costo medio è `4 + 12p`, con pareggio al 50% di rinvii. | Calcolare il costo sui casi realmente rinviati, spesso più lunghi. Verificare anche la quota di errori plausibili accettati e il tempo dei casi più lenti. |
+| «Il mix di modelli è sempre più economico» · [16](16-ai-economics.md) | Nei profili ipotetici del capitolo, il mix sul profilo regolare costa 0,919 USD contro 1,065 del modello intermedio fisso. Sul profilo intensivo costa 9,962 contro 8,650. | La conclusione cambia con la distribuzione del lavoro. Questi conti non dimostrano equivalenza qualitativa. Mantenere un modello fisso tra i riferimenti di confronto. |
+| «Cambiare modello costa solo la nuova risposta» · [39](39-multi-model-continuity.md) [40](40-inference-economics.md) | Il nuovo destinatario può dover rileggere istruzioni, risultati e stato. Cambiando strumenti o prefisso può sparire il riuso. | Distinguere il riuso del calcolo sul prefisso dalla validità di una vecchia risposta. Una disponibilità in calendario richiede informazioni aggiornate anche in presenza di testi identici. |
+
+Il confronto economico deve sommare selezione, input, generazione, recupero, verifica, errori, lavoro differito e quote di infrastruttura. Dividere per richieste utili interamente risolte, riportando a parte chiarimenti necessari e risultati parziali. Confrontare per lingua e tipo di lavoro, a qualità e vincoli confrontabili. Rilevare tempo al primo contenuto utile e tempo al completamento, sia mediano sia al 95° percentile. Una chiamata interna rapida non garantisce che l’utente abbia già ricevuto qualcosa di utile.
+
+**Locale, remoto o ibrido.** La collocazione si riapre quando sono noti il compito, i dati trasferibili e il carico. Se il costo fisso locale nel periodo è F, il costo marginale per esito utile locale è L e l’alternativa remota costa A, il pareggio semplificato è `F / (A − L)` per A maggiore di L. In L vanno inclusi anche i rinvii remoti. La disponibilità di una GPU da 8 GB da sola non stabilisce capacità simultanea, memoria libera per il contesto, tempi di avvio o convenienza. Rimandare il confronto tra motori, quantizzazione, batching e decodifica speculativa a quando una di queste grandezze diventa il limite.
 
 ## Caso che unisce i rami
 
@@ -107,7 +177,13 @@ L’errore osservato determina quale ramo riaprire. Si possono usare gli stessi 
 4. A07 riapre la scelta della settimana. Se manca una data condivisa, A11 chiede quale settimana controllare. Il divieto di spostare resta valido. Nessun promemoria è stato richiesto.
 5. A15 può distinguere un errore di riferimento, una preferenza estesa oltre la scadenza, una disponibilità inventata e una modifica indebita. Ciascuno riapre una decisione diversa.
 
-## Questioni che meritano il prossimo approfondimento
+**Se la persona precisa «la settimana dopo, avvisami se si libera il martedì»,** la correzione risolve un dubbio e introduce un incarico distinto. Il piano può essere ricalcolato senza applicare modifiche. Il controllo futuro richiede un periodo, un criterio verificabile per «si libera» e un canale consentito. Due aggiornamenti dello stesso evento possono richiedere una sola rivalutazione. Prima di avvisare occorre controllare che lo spazio sia ancora disponibile e che l’incarico sia attivo. Un avviso ignorato non dimostra disinteresse per lo studio del martedì. Questo collega la pianificazione alla proattività senza trasformare la preferenza temporanea in un’abitudine.
+
+## Questioni aperte
+
+**Mantenere nel confronto** il percorso circoscritto e quello congiunto, la rivalutazione su evidenze nuove, i controlli esterni al modello e una configurazione a modello fisso per misurare il beneficio delle alternative. **Condizionare** router dedicato, specialisti, redattore unico e passaggi multipli alla presenza di un problema misurabile. **Escludere** per la conferma di un effetto la sola plausibilità del testo, la sola validità del JSON e il consenso fra interpreti.
+
+La prossima lettura congiunta riguarda comprensione, comunicazione e azioni. Prima di investire in un classificatore bisogna chiarire quale informazione manca davvero all’uscita dell’interprete.
 
 | Priorità di discussione | Decisione che cambierebbe | Evidenza discriminante |
 |---|---|---|
