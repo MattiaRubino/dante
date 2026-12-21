@@ -107,3 +107,14 @@ def test_joint_optimum_matches_an_independent_exhaustive_search() -> None:
         assert (1 - result.covered[0], result.missed, sum(t or 0 for t in result.starts)) == min(
             scores
         )
+
+
+def test_equivalent_slots_do_not_make_referenced_jobs_interchangeable() -> None:
+    from dante.modules.temporal.week_solver import Day, Job, Week, solve
+
+    w = Week((Day((600, 690)),), (Job(30), Job(30), Job(30, only=(630, 660), after=1)))
+    assert solve(w).options[0].starts == (660, 600, 630)
+    repeated = Week((Day((540, 720)),) * 2, (Job(60), Job(60)))
+    balanced, compact = solve(repeated).options
+    assert balanced.loads == (60, 60)
+    assert compact.loads == (120, 0)

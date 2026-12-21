@@ -81,7 +81,10 @@ async def place(run: Run, c: Change) -> Step:
         raise personal_plan.ProtectedPlanError
     start = datetime.combine(c.day, time.min) + timedelta(minutes=c.minute)
     end = start + timedelta(minutes=c.minutes)
-    slot = await check_free(run, start, end)
+    # Only a joint preview may rely on a preceding move. At commit the move must already exist.
+    slot = await check_free(
+        run, start, end, run.releasing if not op and c.kind == "create" else None
+    )
     ref = None
     basis: object = None
     correct_title = c.title

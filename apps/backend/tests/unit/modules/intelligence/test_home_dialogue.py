@@ -731,3 +731,43 @@ def test_precise_timeline_changes_preserve_scope_and_reject_partial_commands() -
         assert incomplete_change(line)
     assert not incomplete_change("Come funziona una registrazione?")
     assert not incomplete_change("Elimina la mia preferenza per Inglese")
+
+
+def test_weekly_intent_is_explicit_and_never_ignores_qualifiers() -> None:
+    from datetime import date
+
+    from dante.modules.intelligence.application.week_intent import looks_like, parse
+
+    today = date(2030, 1, 1)
+    it = (
+        "Organizza da domani per 5 giorni dalle 9:05 alle 12: Inglese 45 minuti, Palestra 60 minuti"
+    )
+    en = "Plan from tomorrow for 5 days from 9:05 to 12: Inglese 45 minutes, Palestra 60 minutes"
+    assert looks_like(it)
+    assert looks_like(en)
+    assert parse(it, today) == parse(en, today)
+    sample = parse(
+        "Simula "
+        + it
+        + " x 2 non consecutivi, Progetto 15 minuti facoltativo priorità 2 dopo 1 preferibilmente 10-11, pausa 5 minuti, riposo 10 minuti, 1 fascia libera",
+        today,
+    )
+    assert sample.simulate
+    assert sample.first == date(2030, 1, 2)
+    assert sample.window == (545, 720)
+    assert len(sample.items) == 4
+    assert sample.items[2].recovery
+    assert sample.items[3].optional == 2
+    assert sample.items[3].after == 0
+    assert sample.items[3].prefer == (600, 660)
+    assert (sample.gap, sample.rest, sample.free) == (5, 10, 1)
+    for invalid in (
+        it + " salvo venerdì",
+        it + ", cancella tutto",
+        it + " x 10",
+        en + " after 5",
+        it.replace("5 giorni", "8 giorni"),
+        it.replace("9:05", "9:70"),
+    ):
+        with pytest.raises(ValueError, match=r".+"):
+            parse(invalid, today)

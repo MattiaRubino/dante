@@ -76,6 +76,12 @@ async def process(run: Run, c: Change) -> Step:
 async def preview(run: Run, items: tuple[Change, ...], revision: int) -> Bundle:
     steps: list[Step] = []
     for item in items:
+        if run.releasing is not None and steps:
+            require(
+                steps[0].change.kind == "move"
+                and steps[0].schedule == run.releasing
+                and item.kind == "create"
+            )
         current = await process(run, item)
         for previous in steps:
             if current.change == previous.change or (

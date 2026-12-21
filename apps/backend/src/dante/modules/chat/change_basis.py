@@ -50,6 +50,7 @@ class Run:
     it: bool
     expected: Step | None = None
     operation: str | None = None
+    releasing: UUID | None = None
 
     @property
     def actor(self) -> NativeRef:

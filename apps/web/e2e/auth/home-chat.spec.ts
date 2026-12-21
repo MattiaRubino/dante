@@ -104,6 +104,21 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     await expect(chat.locator('.answer').last()).toContainText(
       'Proposta scartata',
     );
+    await send(
+      'Organizza dal 2090-03-08 per 2 giorni dalle 9 alle 11: Lettura 30 minuti, Corsa 45 minuti',
+    );
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Confermo piano 2',
+    );
+    await page.reload();
+    await expect(field).toBeVisible();
+    await send('Confermo piano 2');
+    await expect(chat.locator('.answer').last()).toContainText(
+      'Timeline aggiornata',
+    );
+    await send('Cosa ho il 2090-03-08?');
+    await expect(chat.locator('.answer').last()).toContainText('Lettura');
+    await expect(chat.locator('.answer').last()).toContainText('Corsa');
     if (await button('Riduci chat').isVisible())
       await button('Riduci chat').click();
     await chat.locator('.head .name').click();

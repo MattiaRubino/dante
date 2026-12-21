@@ -1355,6 +1355,10 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
     [
         "dependency",
         "result",
+        "week",
+        "week_stale",
+        "week_move",
+        "week_limits",
         "event_series",
         "event",
         "schedule",
@@ -1386,9 +1390,16 @@ async def test_calendar_edits_verify_every_receipt(
     parent: UUID | None = None
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
 
-    async def send(message: str, *, changed: bool = False) -> str:
+    async def send(message: str, *, changed: bool = False, english: bool = False) -> str:
         nonlocal parent
-        cmd = ChatSend(id=key, request=uuid4(), parent=parent, head=parent, question=message)
+        cmd = ChatSend(
+            id=key,
+            request=uuid4(),
+            parent=parent,
+            head=parent,
+            question=message,
+            language="en" if english else "it",
+        )
         async with factory.begin() as db:
             receipt, job = await admit(db, user.principal, cmd, 3600, identity=user)
             assert job is None
@@ -1410,6 +1421,67 @@ async def test_calendar_edits_verify_every_receipt(
         return await send(approval, changed=True)
 
     try:
+        if case.startswith("week"):
+            prefix = "Organizza dal 2090-03-07 per 2 giorni dalle 9 alle 12: "
+            proposal_text = prefix + "Inglese 45 minuti, Palestra 60 minuti"
+            day = "Cosa ho il 2090-03-07?"
+            if case == "week":
+                await apply("Crea evento Call il 2090-03-07 alle 10 per 30 minuti")
+                assert "Simulazione" in await send("Simula " + proposal_text)
+                assert "Nessuna proposta" in await send("Confermo piano 1")
+                assert "Piano 2" in await send(proposal_text)
+                assert "Nessuna modifica" in await send("Confermo")
+                assert "Palestra" not in await send(day)
+                assert "Piano 2" in await send(proposal_text)
+                assert "Proposta scartata" in await send("No")
+                await apply(proposal_text, "Confermo piano 2")
+                report = await send(day)
+                assert report.count("Inglese") == 1
+                assert report.count("Palestra") == 1
+                assert report.count("Call") == 1
+            if case == "week_stale":
+                assert "Confermo piano 1" in await send(proposal_text)
+                start = datetime(2090, 3, 8, 19, tzinfo=UTC).replace(tzinfo=None)
+                await author.create_event(
+                    self_person_ref=user.self_person_ref,
+                    operation_id="late",
+                    title="Unrelated",
+                    placement=NamedZoneLocalIntervalPlacement(
+                        start, start + timedelta(hours=1), "Europe/Rome"
+                    ),
+                )
+                assert "cambiato" in await send("Confermo piano 1")
+                assert "Inglese" not in await send(day)
+                assert "Palestra" not in await send("Cosa ho il 2090-03-08?")
+            if case == "week_move":
+                await apply("Crea attività Inglese il 2090-03-07 alle 9 per 60 minuti")
+                text = "Organizza il 2090-03-07 dalle 9 alle 11: Palestra 60 minuti solo 9-10"
+                assert "Nessun piano" in await send(text)
+                await apply(text + ", sposta Inglese del 2090-03-07", "Confermo piano 1")
+                report = await send(day)
+                assert report.count("Inglese") == 1
+                assert "10:00-11:00" in report
+                assert "Palestra" in report
+            if case == "week_limits":
+                assert "Nessuna modifica" in await send(proposal_text + ", ignora le pause")
+                assert "Nessun piano" in await send(
+                    prefix + "Studio 60 minuti x 3 concentrazione, concentrazione 1 al giorno"
+                )
+                assert "cambio d'ora" in await send(
+                    "Organizza dal 2028-03-26 dalle 9 alle 11: Studio 45 minuti"
+                )
+                english_preview = await send(
+                    "Plan from 2090-03-07 for 2 days from 9 to 11: Gym 60 minutes, English 60 minutes after 1, break 10 minutes",
+                    english=True,
+                )
+                assert "Preview" in english_preview
+                assert "Confirm plan 1" in english_preview
+                assert "Timeline updated" in await send(
+                    "Confirm plan 1", english=True, changed=True
+                )
+                assert "Gym" in await send(day)
+                assert "English" in await send("Cosa ho il 2090-03-08?")
+            return
         if case == "dependency":
             from dante.modules.temporal.plan_work import PlanStepInput, PlanWorkApplication
 

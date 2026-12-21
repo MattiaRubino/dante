@@ -208,11 +208,21 @@ def search(w: Week, deadline: float, balance_first: bool) -> Result:
     misses = []
     moves = []
     shifts = []
+    # Equivalent independent jobs can always be assigned in input order. A
+    # referenced job cannot be swapped, even if its own constraints coincide.
+    referenced = {task.after for task in w.jobs if task.after is not None}
+    equivalent: dict[Job, int] = {}
     for i, j in enumerate(w.jobs):
         x = m.new_int_var(0, len(w.days) * DAY - 1, f"start{i}")
         starts.append(x)
         active = m.new_bool_var(f"active{i}")
         present.append(active)
+        if i not in referenced and j.original is None:
+            if j in equivalent:
+                prev = equivalent[j]
+                m.add_implication(active, present[prev])
+                m.add(x >= starts[prev] + j.minutes).only_enforce_if(active)
+            equivalent[j] = i
         if j.priority is None:
             m.add(active == 1)
         m.add(x == 0).only_enforce_if(~active)

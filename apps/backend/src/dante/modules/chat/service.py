@@ -19,6 +19,7 @@ from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import safe_answer
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.timeline_intent import parse as parse_operation
+from dante.modules.intelligence.application.week_intent import looks_like
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -72,13 +73,16 @@ async def admit(
     day = now.astimezone(ZoneInfo(view.effective_zone_id)).date() if view else now.date()
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
         raise problem("quote")
+    planning = bool(view and looks_like(q.question))
     reading = (
-        parse_ask(q.question, day, None, prior_kind="follow") if view and not q.quote else None
+        parse_ask(q.question, day, None, prior_kind="follow")
+        if view and not q.quote and not planning
+        else None
     )
     writing = bool(view and actions.may_apply(q.question))
     if writing:
         await db.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
-    operation = bool(
+    operation = planning or bool(
         view and not q.quote and (parse_operation(q.question, day) or changes(q.question, day))
     )
     # Prepare a read-only candidate before the global monetary lock. The account,

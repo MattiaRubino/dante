@@ -2,6 +2,8 @@
 
 **Specifica di prodotto e di integrazione · Fase 1.3 · [Riesame A–D](#riesame-del-client-prima-della-13-e) concluso, [collaudo DEV/UAT](#collaudo-chromium-in-devuat) eseguito. Prova del proprietario [al termine della 2.6](../../architecture/dante-ai-implementation-baseline-final.md#fase-2--intelligenza-personale-e-operativa)**
 
+**Estensione 2.5.** La [pianificazione congiunta](../../architecture/dante-ai-implementation-baseline-final.md#pianificazione-congiunta-nella-home-in-25) usa lo stesso campo di invio nelle due viste. La chat confronta i piani verificati, spiega il compromesso e richiede il numero del piano nella conferma. La sola simulazione non abilita la scrittura.
+
 **Estensione 2.3 e 2.4.** Le [azioni della Timeline e le rispettive conferme](../../architecture/dante-ai-implementation-baseline-final.md#azioni-verificate-in-24) sono disponibili a tutti gli utenti autenticati in DEV/UAT nelle due viste della chat. La persona risponde all’anteprima nel ramo attivo con la formula indicata oppure scarta con «No». Se occorrono altre scelte o non si può garantire una modifica atomica, la chat indica di aprire l’editor della Timeline. Solo una ricevuta con modifica confermata o ripristino riuscito segnala di aggiornare la Timeline. Le restrizioni per account della 1.3 E descrivono il collaudo storico.
 
 **Estensione 2.1 e 2.2.** La [specifica AI della Home](../../architecture/dante-ai-implementation-baseline-final.md#integrazione-home-di-21-e-22) definisce le letture della Timeline, i due fusi e le preferenze confermate. Le esclusioni e le prove della 1.3 sotto descrivono quella fase. L'estensione usa lo stesso invio in entrambe le viste.

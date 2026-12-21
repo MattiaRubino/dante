@@ -14,12 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.change_intent import changes
 from dante.modules.intelligence.application.timeline_intent import Operation, Request, parse
+from dante.modules.intelligence.application.week_intent import looks_like
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import authoring, personal_plan
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 
 from . import changes as group
+from . import week
 from .change_basis import Bundle, Run, require
 from .contracts import ChatSend
 from .preferences import Reply, literal
@@ -38,6 +40,7 @@ def decision(text: str) -> str:
 
 _RESTORE = {"annulla rimozione", "undo removal"}
 _SPECIFIC = {
+    *week.CONFIRM,
     "confermo risultato",
     "confirm outcome",
     "confermo dipendenza",
@@ -77,10 +80,10 @@ class Ticket(BaseModel):
 @dataclass(frozen=True)
 class Result:
     reply: Reply
-    ticket: Ticket | Bundle | None = None
+    ticket: Ticket | Bundle | week.Proposal | None = None
 
 
-_saved: TypeAdapter[Ticket | Bundle] = TypeAdapter(Ticket | Bundle)
+_saved: TypeAdapter[Ticket | Bundle | week.Proposal] = TypeAdapter(Ticket | Bundle | week.Proposal)
 
 
 def changed(data: str | None) -> bool:
@@ -272,6 +275,54 @@ async def handle(
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
     pending = _saved.validate_json(saved) if saved else None
+    planning = interpreted is None and looks_like(q.question)
+    if (
+        planning
+        or answer in week.CONFIRM
+        or (isinstance(pending, week.Proposal) and answer in _CONFIRM | _SPECIFIC | _CANCEL)
+    ):
+        if q.source or q.quote or q.excerpt or q.parent != q.head:
+            return say(
+                "Invia la richiesta sul ramo attivo senza citazioni.",
+                "Send your request on the active branch without quotes.",
+            )
+        run = Run(
+            db,
+            async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint"),
+            ctx,
+            now,
+            it,
+        )
+        try:
+            async with db.begin_nested():
+                if planning:
+                    message, offer = await week.preview(run, q.question, revision)
+                    return Result(Reply(message), offer)
+                if not isinstance(pending, week.Proposal) or not parent:
+                    return say(
+                        "Nessuna proposta valida. Nessuna modifica.",
+                        "No valid proposal. No changes.",
+                    )
+                if answer in _CANCEL:
+                    return say(
+                        "Proposta scartata. Nessuna modifica.", "Proposal discarded. No changes."
+                    )
+                if answer not in week.CONFIRM:
+                    return say(
+                        "Serve la conferma del piano scelto. Chiedi una nuova anteprima. Nessuna modifica.",
+                        "Confirm a specific plan. Request a fresh preview. No changes.",
+                    )
+                message, applied_week = await week.confirm(
+                    run, pending, parent.question, week.CONFIRM[answer], revision, turn
+                )
+                return Result(Reply(message), applied_week)
+        except RefusalError as exc:
+            return say(exc.it + " Nessuna modifica.", exc.en + " No changes.")
+        except ValueError, RuntimeError, LookupError, OverflowError, SQLAlchemyError, ProblemError:
+            return say(
+                "Non posso verificare il piano. Controlla la Timeline e chiedi una nuova anteprima. Nessuna modifica.",
+                "Unable to verify this plan. Check the Timeline and request a new preview. No changes.",
+            )
     proposal = changes(q.question, today) if not req else None
     reply_group = (
         not req
