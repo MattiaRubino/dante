@@ -71,6 +71,11 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [33-preference-evidence.md](33-preference-evidence.md) | Evidence, changing preferences, corrections and feedback loops | Documentary review |
 | [34-proactive-assistants.md](34-proactive-assistants.md) | Scheduled assistants, event monitoring, reviews and open-source automation | Documentary review |
 | [35-attention-and-control.md](35-attention-and-control.md) | Attention, timing, silence, delivery and open design questions | Documentary review |
+| [36-routing-decisions.md](36-routing-decisions.md) | Routing, allowed paths, mixed requests and cascade costs | Documentary review |
+| [37-verification-escalation.md](37-verification-escalation.md) | Verification, calibration, escalation and abstention | Documentary review |
+| [38-small-model-systems.md](38-small-model-systems.md) | Small models, context selection, bounded tasks and delegation | Documentary review |
+| [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
+| [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -86,7 +91,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026 · Current research checkpoint.** [32 · Personal adaptation](32-personal-adaptation.md) and [33 · Evidence](33-preference-evidence.md) cover learning from behavior. [34 · Proactive assistants](34-proactive-assistants.md) and [35 · Attention and control](35-attention-and-control.md) cover initiative and the decision to stay silent. Documentary research only. No application changes, training or experiments.
+**21 December 2026 · Current research checkpoint.** Chapters [36](36-routing-decisions.md), [37](37-verification-escalation.md), [38](38-small-model-systems.md), [39](39-multi-model-continuity.md) and [40](40-inference-economics.md) revisit the first study in depth. Read in order from routing through verification, small models and conversation continuity to inference economics. Numerical examples are analytical illustrations. Research stops here for joint review. No experiments or product decisions.
+
+**21 December 2026 · Earlier checkpoint.** [32 · Personal adaptation](32-personal-adaptation.md) and [33 · Evidence](33-preference-evidence.md) cover learning from behavior. [34 · Proactive assistants](34-proactive-assistants.md) and [35 · Attention and control](35-attention-and-control.md) cover initiative and the decision to stay silent. Documentary research only. No application changes, training or experiments.
 
 **Earlier memory review.** Start with [31 · Memory lifecycle and open questions](31-memory-lifecycle-review.md). Chapters 27–30 compare external products, calendar semantics, retrieval implementations and user controls. Documentary research only. Model routing and optimization remain deferred.
 
