@@ -54,6 +54,14 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [16-ai-economics.md](16-ai-economics.md) | Workload arithmetic, usage tails, pricing alternatives and spend controls. |
 | [17-research-review-map.md](17-research-review-map.md) | Review map across all studies, updated candidate evidence and the London scenario. |
 | [18-structured-communication.md](18-structured-communication.md) | External study of assistant commands, constrained generation, tool exchanges, production validation and personal facts. |
+| [19-mixed-utterances.md](19-mixed-utterances.md) | Mixed utterances, intent and parameter binding, references and clarification | Documentary review |
+| [20-model-service-protocols.md](20-model-service-protocols.md) | Model messages, service calls, alternative payloads and receipts | Documentary review |
+| [21-personal-facts.md](21-personal-facts.md) | Source grounding, identity, temporal relations and corrections | Documentary review |
+| [22-memory-selection.md](22-memory-selection.md) | Memory admission, usefulness, user control and over-personalization | Documentary review |
+| [23-open-source-traces.md](23-open-source-traces.md) | Pinned public source paths across assistant, memory and calendar projects | Documentary review |
+| [24-background-consolidation.md](24-background-consolidation.md) | Immediate use, background consolidation and delayed corrections | Documentary review |
+| [25-cross-system-consistency.md](25-cross-system-consistency.md) | Cross-service effects, partial results and reconciliation | Documentary review |
+| [26-research-decisions.md](26-research-decisions.md) | Reading map, alternative architectures, limits and product questions | Documentary review |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -69,7 +77,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**21 December 2026.** Start with the [research review map](17-research-review-map.md). Chapters 09–17 extend the original study. Chapter 18 compares published external systems before the memory review. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapters 13–17 reference phase-2 candidate 50c1f97b8 separately from main and the earlier snapshots in 11–12. Scenario calculations are illustrative. No live performance claims follow from these calculations. The earlier checkpoint below records the original scope and estimates only.
+**21 December 2026 · Current research checkpoint.** Start with [26 · Research decisions](26-research-decisions.md) for the synthesis of 19–25 and [23 · Source traces](23-open-source-traces.md) for the pinned code. External documentary study only. No experiments or product changes. The earlier checkpoints retain their original scope.
+
+**21 December 2026.** For chapters 01–17 use the [research review map](17-research-review-map.md). Chapters 09–17 extend the original study. Chapter 18 compares published external systems before the memory review. Compare frozen models, native operations and bounded specialist delegation on controlled synthetic scenarios. The owner excludes provider-managed fine-tuning. No training, spending or product changes are authorized by these documents. Chapters 13–17 reference phase-2 candidate 50c1f97b8 separately from main and the earlier snapshots in 11–12. Scenario calculations are illustrative. No live performance claims follow from these calculations. The earlier checkpoint below records the original scope and estimates only.
 
 ### Original checkpoint
 
