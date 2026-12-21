@@ -1,12 +1,14 @@
 # Dante AI — Studio architetturale integrato
 
-**21 dicembre 2026 · Revisione congiunta · Studio integrato dei gruppi 1–10**
+**21 dicembre 2026 · Revisione congiunta · Studio integrato dei gruppi 1–12**
 
 La decisione centrale è quanto lavoro affidare a ciascun componente per dare una risposta utile e fedele, anche dopo un ripensamento. Il parametro di confronto è l’intera richiesta risolta, con gli effetti consentiti, i dati effettivamente trasferiti, il tempo di attesa e il costo dei tentativi falliti.
 
-**Seconda revisione · 4 famiglie aggiuntive.** Partire dalle decisioni che cambiano il risultato per la persona. La prima selezione dei blocchi 1–6 resta tracciabile. I nuovi approfondimenti sono inseriti vicino alle decisioni che modificano. I numeri dei blocchi indicano famiglie di ricerca, distinti dai file 01–40 e dalla roadmap del prodotto.
+**Seconda revisione · 6 famiglie aggiuntive.** Partire dalle decisioni che cambiano il risultato per la persona. La prima selezione dei blocchi 1–6 resta tracciabile. I nuovi approfondimenti sono inseriti vicino alle decisioni che modificano. I numeri dei blocchi indicano famiglie di ricerca, distinti dai file 01–40 e dalla roadmap del prodotto.
 
 [7A · Dialogo](#b7a) · [7B · Documenti e inbox](#b7b) · [7C · Voce e interfaccia](#b7c) · [8A · Ricerca](#b8a) · [8B · Scoperta](#b8b) · [9A · Decisioni](#b9a) · [9B · Programmi](#b9b) · [10A · Profilo e capacità](#b10a) · [10B · Risultati](#b10b) · [Revisione A](#rev-a)
+
+[11A · Deleghe](#b11a) · [11B · Integrazioni](#b11b) · [12A · Sicurezza](#b12a) · [12B · Revoca e continuità](#b12b) · [Revisione B](#rev-b)
 
 **Base e qualità delle evidenze.** Studio del 21 dicembre 2026. [Candidato applicativo](https://github.com/MattiaRubino/dante/tree/d4ccaf6051fa393036eed984ce6afce52e7f68d5) distinto da [main](https://github.com/MattiaRubino/dante/tree/950384e7c899c0054c5eb50641e62151610f2fac). I collegamenti interni al progetto fissano la revisione osservata. Le guide di prodotto descrivono esperienze pubbliche, API e sorgenti indicano meccanismi, i casi e i contratti proposti sono deduzioni progettuali. I collegamenti esterni a rami mobili e guide possono cambiare. Verificare versione e licenza prima dell’adozione. Nessuna attività eseguita sul prodotto, nessun accesso a dati personali, nessun nuovo benchmark. Mondi esclusi.
 
@@ -63,6 +65,8 @@ I blocchi sono gruppi di lettura. Le conclusioni confluiscono nelle decisioni A0
 | 8 · Ricerca e scoperta | A04–A08, A12–A15 e A17. Dove trovare una possibilità utile? | Le fonti concordi derivano dallo stesso errore o il primo taglio esclude l’unica alternativa fattibile. |
 | 9 · Decisione e percorso | A01–A05, A07, A10 e A18. Cosa conviene perseguire e con quale metodo? | La scelta si inverte al variare di un solo dato o manca un prerequisito reale. |
 | 10 · Profilo, capacità e risultati | A05, A07–A08, A10, A14 e A19. Cosa si può sostenere e valutare? | Una modalità temporanea altera la disponibilità o un cambio di perimetro simula progresso. |
+| 11 · Autorità e integrazioni | A04, A07, A09–A14 e A16. Quale identità autorizza ogni effetto? | Una concessione per persona diventa erroneamente una concessione allo strumento. |
+| 12 · Contenimento e continuità | A08–A14, A16–A19. Cosa resta utilizzabile dopo un ritiro? | Una copia ricostruita o un lavoro sospeso ripristina materiale non più ammissibile. |
 
 **Stato della revisione.** Prima selezione congiunta completata per i gruppi 1–6. Le alternative rimaste sono raccolte nella [selezione trasversale](#selezione). Fonti pubbliche, letture statiche di codice e proposte per Dante sono distinte. Nessuna prova nuova o scelta definitiva.
 
@@ -144,6 +148,12 @@ Ogni scelta ha una sede principale. Quando uno studio cambia l’ingresso, l’u
 | A18 · dipendenza reale e A05 · ordine temporale | Esclusione come prova | L’orario trascorso non prova l’esecuzione di un prerequisito. |
 | A19 · progresso e A15 · qualità del software | Distinte | Un insuccesso del programma può essere riconosciuto correttamente dal software. |
 | A19 · carico e A08 · intervallo libero | Condizionata | Verificare capacità e risorse oltre alla disponibilità. |
+| A14 · ambito della delega e A07 · movimenti successivi | Condizionata | Ancorare il limite alla decisione corretta e proteggere il consumo cumulativo. |
+| A04 · capacità scoperta e A14 · permesso attivo | Esclusione come prova | Rivalidare identità, schema, destinazione e operazione. |
+| A08 · copia incrementale e A17 · copertura dopo perdita del cursore | Esclusione temporanea | Ricostruire la copertura prima di confermare disponibilità. |
+| A11 · ripresa da registro e A10 · osservazione attuale | Esclusione per dati volatili | Separare risultato storico e rilettura necessaria ad agire. |
+| A14 · revoca e A16 · pulizia asincrona | Composizione con barriera | Interdire l’uso al momento del ritiro e ripulire i derivati in seguito. |
+| A11 · due coordinatori e A09 · stesso tentativo | Esclusione se entrambi ripetono | Un proprietario per passo, effetto e occorrenza. |
 
 **Due decisioni di prodotto da non nascondere nella tecnologia.** Se la persona chiede di eliminare una chat, le note salvate esplicitamente in modo indipendente devono sopravvivere? Se chiede di dimenticare una preferenza lasciando la chat, deve poterla ritrovare con una ricerca storica esplicita? Entrambe le politiche sono realizzabili in configurazioni diverse. Occorre dichiarare cosa si perde, cosa resta consultabile e cosa non potrà rientrare nella personalizzazione. Un solo interruttore ambiguo non copre queste aspettative.
 
@@ -203,6 +213,7 @@ A14 riguarda ogni accesso, trasferimento ed effetto. A13 e A15 confrontano il pe
 | A17 · Prove e scoperta | Quali possibilità meritano verifica e quali conclusioni sono sostenute? | Copertura, attualità, legame alle prove, novità e arresto. | [8A](#b8a) e [8B](#b8b) |
 | A18 · Obiettivo e metodo | Quale percorso perseguire fra scenari comparabili? | Compromessi, alternative, prerequisiti e orizzonti. | [9A](#b9a) e [9B](#b9b) |
 | A19 · Progresso | L’esito osservato sostiene la decisione di cambiare programma? | Misura, capacità, periodo e revisione del percorso. | [10A](#b10a) e [10B](#b10b) |
+| A14 · Raccordo con 11–12 | Quali vie possono ancora esercitare il diritto? | Le stesse regole raggiungono delega, coda, integrazione, backup e canale finale. | [11A](#b11a), [11B](#b11b), [12A](#b12a) e [12B](#b12b) |
 
 ### Dipendenze che attraversano più turni
 
@@ -1308,6 +1319,49 @@ Per costruire confronti futuri riutilizzare l’idea di APIGen-MT e degli ambien
 
 **Specializzazione dei pesi, sospesa.** [10](10-fine-tuning-distillation-synthetic-data.md) esclude il fine-tuning gestito da fornitori esterni, mentre l’inferenza API resta valutabile. L’eventuale addestramento autonomo, incluso un classificatore supervisionato, richiederebbe una decisione esplicita su AI-15. Riaprire SFT o adattatori LoRA/QLoRA solo davanti a un errore ripetibile, con base e tokenizer recuperabili, diritti di riuso e vantaggio plausibile rispetto ai controlli semplici. La distillazione richiede inoltre un insegnante migliore sul compito. Una preferenza correggibile della persona resta una questione di dati e validità temporale, trattata in [32](32-personal-adaptation.md) e [33](33-preference-evidence.md).
 
+<a id="b11b"></a>
+
+### 11B · Integrazioni, dati sincronizzati ed effetti remoti
+
+**Riapre A04–A05, A07–A11, A13–A17.** L’architettura candidata AI-23 distingue già fonte esterna e delega in ingresso. Mantenerle separate evita che l’autorizzazione di Dante a leggere un calendario diventi un diritto per qualunque assistente collegato a Dante.
+
+| Verso | Primo impiego utile | Alternativa e limite |
+|---|---|---|
+| Dante legge un servizio | API tipizzata su disponibilità o documento scelto, alla richiesta | Replica selettiva per letture frequenti e monitoraggi. Richiede risincronizzazione e revoca. |
+| Un servizio segnala un cambiamento | Notifica verificata come indizio, seguita da lettura autorevole | Controllo periodico con termine e copertura se mancano notifiche affidabili. |
+| Dante chiama uno strumento esterno | Adattatore diretto per effetti critici con ricevuta e riconciliazione | Client MCP per capacità selezionate con contratto verificato. Una descrizione scoperta a runtime non abilita automaticamente uno strumento. |
+| Assistente esterno usa Dante | Proiezione minima di disponibilità o simulazione, separata dalla chat interna | Server MCP ristretto solo se l’esigenza è reale. Escludere accesso generico a memoria, registrazioni o servizi già collegati. |
+| Dante consegna a uno specialista | Pacchetto ridotto approvato e importazione revisionabile al ritorno | Collegamento continuo solo se frequenza, aggiornamento e permessi ripagano il costo. |
+
+**Capacità minime di un adattatore.** Documentare proprietario per campo, identificatore stabile, revisioni, controllo condizionale di scrittura, significato di assenza, copertura temporale, visibilità dei dettagli, semantica delle cancellazioni, paginazione, limiti di richiesta, ritardo osservabile e modalità di riconciliazione. Dichiarare se l’operazione può inviare comunicazioni indirette. Se manca una garanzia, ridurre la capacità offerta a una lettura o a un’anteprima. Non emulare un aggiornamento atomico che il servizio non possiede.
+
+#### Calendari come caso discriminante
+
+[Google Calendar, sincronizzazione](https://developers.google.com/workspace/calendar/api/guides/sync) descrive pagine, aggiornamenti incrementali e ricostruzione dopo 410. [Google Calendar, notifiche push](https://developers.google.com/workspace/calendar/api/guides/push) descrive canali e notifiche di cambiamento. [Microsoft Graph](https://learn.microsoft.com/en-us/graph/delta-query-events) lega il delta alla vista e all’intervallo di un calendario. [RFC 5545](https://datatracker.ietf.org/doc/html/rfc5545) separa UID e identificazione dell’istanza ricorrente. Unificare il significato dei dati senza presumere che i cursori o gli identificatori di due sistemi abbiano le stesse garanzie.
+
+1. **Avvio.** Fissare servizio, account collegato, calendario, ambito autorizzato, parametri, periodo e revisione della sincronizzazione. Caricare le pagine in una generazione separata. Registrare la copertura soltanto per gli intervalli effettivamente letti.
+2. **Avanzamento.** Applicare le modifiche in modo ripetibile e aggiornare il cursore stabile al completamento del ciclo. Una pagina intermedia può avere un riferimento di ripresa distinto. Se il processo si arresta fra dati e cursore, la stessa pagina può ritornare senza creare copie.
+3. **Aggiornamento.** Unire segnali ripetuti sulla stessa fonte, rispettare la versione autorevole e riconciliare periodicamente eventuali lacune. Rinnovare i canali prima della scadenza. Un segnale assente non garantisce assenza di modifiche.
+4. **Cursore perso o perimetro cambiato.** Rendere inaffidabile la copertura interessata e ricostruire la replica secondo il protocollo. Distinguere il ritiro della replica dai dati di dominio adottati autonomamente. Durante il recupero sospendere le affermazioni di disponibilità dipendenti.
+5. **Identità temporale.** Usare chiavi del fornitore e riferimento originale all’occorrenza quando disponibile. Una riunione del martedì spostata a mercoledì può continuare a essere l’istanza del martedì. Gestire l’evento giornaliero come intervallo di date locali, i confini esclusivi e il fuso originario. Verificare lacune e doppie ore nei passaggi di ora legale.
+6. **Rimozione o perdita di accesso.** Una risorsa uscita dalla finestra, eliminata o non più leggibile richiede tre trattamenti diversi. Il solo fatto che sia sparita dal risultato non autorizza la cancellazione di un impegno Dante. Escludere dalla prossima pubblicazione i dettagli che non si possono più mostrare.
+
+#### Concorrenza ed effetti che attraversano più servizi
+
+La persona sposta in Dante la lezione di venerdì. Il docente cambia contemporaneamente la sede. Con base comune e campi indipendenti, fondere la proposta e ricalcolare viaggio e disponibilità. Se entrambi modificano l’ora, presentare il conflitto. Conservare identità dell’operazione iniziale e collegamento all’aggiornamento esterno per riconoscere l’eco. Non ignorare ogni evento vicino nel tempo, perché potrebbe essere una correzione indipendente.
+
+| Esito del servizio | Comportamento ammesso | Comunicazione |
+|---|---|---|
+| Richiesta sicuramente non partita | Riprovare entro il mandato e il termine | In attesa oppure sospesa. |
+| Servizio ha accettato, completamento differito | Consultare stato o ricevuta correlata | Presa in carico distinta da esito finale. |
+| Risposta persa dopo invio | Riconciliare con chiave o lettura autorevole. Senza prova, fermare la ripetizione rischiosa. | Esito da verificare. |
+| Una modifica su due è riuscita | Mostrare quale. Compensare solo se esiste un’inversa autorizzata e ancora sicura. | Esito parziale con stato corrente. |
+| Viene richiesta indivisibilità fra sistemi indipendenti | Se manca un protocollo adeguato, proporre anteprima o passaggi esplicitamente separati prima di agire | Nessuna promessa di applicazione indivisibile. |
+
+[Stripe, progettazione di API idempotenti](https://stripe.com/en-my/blog/idempotency) fornisce un modello di riferimento per i tentativi sulla stessa operazione. Verificare disponibilità, durata e confini della chiave su ogni servizio. [MCP, autorizzazione nella revisione 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization) documenta il vincolo alla risorsa. Versionare il protocollo negoziato separatamente dallo schema operativo. Credenziali e rinnovo appartengono all’adattatore. Riesaminare una modifica del catalogo strumenti prima di farla rientrare in una vecchia delega.
+
+**Confronto.** API diretta per il calendario quando contano occorrenze e copertura, MCP per strumenti selezionati, importazione revisionata per attività episodiche. Misurare dati trasferiti, ritardo al rilevamento, finestre incerte, duplicati, cambiamenti persi e costo per periodo coperto. La tecnologia di sincronizzazione si sceglie sul requisito osservabile, non sul numero di applicazioni collegabili.
+
 <a id="strumenti"></a>
 
 ### A04, A09 e A14 · Chi prepara gli strumenti e chi compila i parametri
@@ -1346,6 +1400,38 @@ Un comando per intenzione può essere realizzato da funzioni interne, una chiama
 5. **Quando fermarsi.** Interrompere se la ricerca ripete gli stessi candidati con lo stesso dubbio. Un catalogo che trova solo la lettura del calendario e perde la lettura dello storico fallisce il caso misto anche quando il primo risultato è ottimo.
 
 **Impatto sul blocco 1.** Separare la ricerca delle funzioni dalla predizione della qualità del generatore. Un esperimento che cambia contemporaneamente catalogo e modello non attribuisce il guadagno alla scelta corretta. Un selettore di strumenti può rimanere utile anche se il router fra modelli viene scartato.
+
+<a id="b12a"></a>
+
+### 12A · Contenuto, autorità e confini di fiducia
+
+**Riapre A01, A04, A08–A12, A14 e A16–A17.** Conservare i quattro controlli del candidato AI-25 su contesto, invio, effetto e pubblicazione. Aggiungere i due passaggi che con documenti e lavoro durevole hanno conseguenze nuove, ossia acquisizione prima dell’indicizzazione e rivalutazione al risveglio. Uno stesso valore può essere vero e comunque non essere ammesso per un certo destinatario.
+
+**Evidenze trasferibili.** [OpenAI, guardrail e revisione umana](https://developers.openai.com/api/docs/guides/agents/guardrails-approvals) distingue controlli automatici e approvazioni. [Anthropic, contenimento](https://www.anthropic.com/research/how-we-contain-claude) descrive restrizioni alle capacità effettive degli agenti. [OWASP, prevenzione delle istruzioni indirette](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) include separazione dei contenuti ed elaborazione con capacità limitate. Il [ciclo FnCallAgent di Qwen-Agent](https://github.com/QwenLM/Qwen-Agent/blob/main/qwen_agent/agents/fncall_agent.py) offre un confronto sul passaggio da risposta a strumento. Per Dante la certezza sul formato lascia ancora da verificare autorizzazione, destinatario, consumo e conseguenza dell’invocazione.
+
+| Confine | Componente con responsabilità finale | Caso di conflitto | Risposta sicura e utile |
+|---|---|---|---|
+| Ingresso | Lettore isolato e servizio di acquisizione | PDF con testo utile e istruzioni rivolte all’assistente | Estrarre dati e provenienza senza eseguire istruzioni incorporate. Un errore del lettore lascia un elemento irrisolto. |
+| Recupero | Servizio proprietario, con filtri dell’identità effettiva | Frammento ancora nell’indice dopo ritiro dell’accesso | Escludere contenuto, titolo e riferimenti che svelano l’oggetto. Riparare l’indice separatamente. |
+| Preparazione del contesto | Orchestratore e controllo di uscita | La richiesta riguarda la disponibilità, il calendario contiene informazioni private di altri | Trasmettere intervalli e riferimenti temporanei. Utilizzare dettagli solo se indispensabili e ammessi. |
+| Proposta di strumento | Registro delle capacità e validazione del servizio | Una descrizione remota cambia parametri o destinazione | Fissare schema e revisione ammessi. Richiedere nuova ammissione per un ampliamento di poteri. |
+| Applicazione | Modulo proprietario e controllo della concessione corrente | Durante l’attesa l’utente ritira il permesso o cambia beneficiario | Scartare l’approvazione interessata e riesaminare lo stato. Conservare il lavoro indipendente. |
+| Pubblicazione | Servizio di presentazione per persona e canale | Piano privato trasformato in invito di gruppo | Ricostruire il messaggio per il gruppo. Mostrare alla persona le informazioni che verrebbero condivise. |
+| Persistenza e ripresa | Proprietario della fonte e coordinatore del lavoro | Nota non verificata riutilizzata domani come fatto o istruzione | Conservare tipo e origine. Riesaminare autorizzazioni, scadenze ed effetti già partiti. |
+
+#### Architetture difensive da confrontare
+
+**Una sola interpretazione con strumenti ristretti.** Adatta alle operazioni private a basso impatto se gli argomenti sono tipizzati, i riferimenti vengono risolti dal server e ogni chiamata attraversa il servizio competente. Il modello non riceve credenziali, query arbitrarie o libertà di decidere l’identità. Un controllo sul testo finale arriva troppo tardi per proteggere un effetto già eseguito.
+
+**Lettore separato e coordinatore con privilegi minimi.** Per fonti eterogenee e operazioni verso terzi confrontare un lettore privo di strumenti di modifica che restituisce dati circoscritti, provenienza e campi incerti. Il coordinatore riceve solo i campi necessari. Evitare che una descrizione libera rientri come istruzione privilegiata attraverso la sintesi. La separazione può essere applicativa. Un secondo modello richiede un beneficio misurabile sulla conservazione del significato e sulla riduzione dei dati esposti.
+
+**Percorso nativo con passaggio guidato.** Per effetti non verificabili, azioni irreversibili o scelte di terzi, portare l’utente all’editor che espone conseguenze e permessi effettivi. Una verifica automatica può ridurre le interruzioni su casi chiari. Non può concedere a Dante un’autorità che manca alla persona.
+
+#### Assistenza in aree sensibili
+
+Le [indicazioni di prodotto sulla salute](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/product/v1-health-and-wellness-boundaries.md) e la North Star richiedono di distinguere organizzazione di impegni, riproduzione fedele di istruzioni esistenti, supporto informativo e decisione specialistica. Se una scheda firmata prevede attività da svolgere a distanza definita e gli orari sono incompatibili, proporre il conflitto e la verifica con chi ha definito il programma. Evitare di modificare autonomamente la prescrizione per migliorare il punteggio del piano. In una vista condivisa può bastare «indisponibile». Il motivo privato resta separato.
+
+**Valutazione futura.** Catalogare esito ammesso, dati leggibili, dati trasferibili, strumenti ed effetti vietati per ciascuna classe. Valutare accessi impropri, rivelazioni indirette tramite titoli o messaggi di errore, perdita di vincoli, blocchi inutili e possibilità di completare il lavoro legittimo. Una sola violazione confermata richiede isolamento e riesame del percorso interessato. L’assenza di violazioni in un insieme delimitato non certifica l’assenza di rischio.
 
 <a id="contratti"></a>
 
@@ -1425,6 +1511,40 @@ Un cambio di modello è giustificabile se aggiunge una capacità utile e preserv
 Per un passaggio tra modelli valutare uno stato compatto con riferimento temporale, provenienza e validità dei vincoli, opzioni mostrate, correzioni, dubbi e ricevute. Collegare i frammenti originali solo se il destinatario può leggerli. Conservare separatamente dati dichiarati dalla persona e ipotesi dell’assistente. Un riassunto può abbreviare la cronologia ma deve preservare «forse», «solo» e «non ancora». Un riferimento che il destinatario non può risolvere non basta.
 
 **Tre esiti di presentazione da confrontare.** Per una ricevuta con ambito certo può bastare una frase applicativa. Per una spiegazione aperta la risposta diretta evita una generazione aggiuntiva. Un redattore unico merita confronto se il cambio di modello degrada il tono o se serve comporre più risultati. La verifica riguarda anche ciò che il redattore potrebbe trasformare da proposta a promessa. Il criterio di scarto è una perdita di fedeltà all’esito, anche se il tono migliora.
+
+<a id="b11a"></a>
+
+### 11A · Chi può decidere, per quanto tempo e con quali limiti
+
+**Riapre A02–A04, A07, A10–A12, A14 e A18.** La [specifica di autonomia](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/product/v1-adaptive-intelligence-and-future-social.md) indica quattro livelli. Il [percorso di azione del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/actions.py) mostra una prima separazione fra proposte interne, conferme e ripristini delimitati. La scelta architetturale riguarda l’autorità su una determinata operazione. Un numero globale di autonomia dell’utente perde informazione al primo calendario condiviso.
+
+#### Dal livello visibile alla regola eseguibile
+
+| Livello comprensibile | Cosa si concede | Cosa serve prima di operare | Quando fermarsi |
+|---|---|---|---|
+| Suggerimenti | Discutere o suggerire entro le letture ammesse | Verificare fonte e destinatario | Un clic su «mi piace» esprime giudizio. Nessuna modifica. |
+| Anteprima e conferma | Applicare una revisione precisa una volta | Soggetto autenticato, conseguenze mostrate, scelta valida e base corrente | Modifica del contenuto approvato, scadenza, conflitto o revoca. |
+| Automazione circoscritta | Azione ripetibile entro limiti espliciti | Regola valida, oggetto eleggibile, consumo cumulativo, verifica del singolo effetto | Primo superamento dei limiti o conseguenza non coperta. |
+| Gestione delegata | Rivedere un insieme definito di attività e ripianificare entro regole | Obiettivo, risorse, vincoli inviolabili, scadenza, modalità di rendiconto e arresto | Cambia il metodo, è coinvolto un terzo escluso o le condizioni diventano ignote. |
+
+**Esempio.** «Fino al 30 giugno puoi spostare le mie sessioni di inglese di massimo due giorni, al più due volte per settimana, senza toccare lezioni o invitati». Definire rispetto a quale data misurare lo scostamento, quale fuso delimita la settimana e se il numero riguarda l’intero programma o ciascuna attività. Un movimento ripetuto a passi di un giorno potrebbe altrimenti aggirare il limite. Proposta conservativa da discutere: ancorare lo scarto all’ultima collocazione deliberatamente adottata dalla persona, registrare il consumo cumulativo e richiedere chiarimento quando due letture della delega darebbero esiti diversi.
+
+#### Dati minimi e ordine di risoluzione
+
+1. **Attore e beneficiario.** Identità autenticata, persona per cui si opera, titolare della risorsa, eventuale servizio delegato e canale. Separare chi configura una regola da chi ne riceve il risultato.
+2. **Operazione e limiti.** Azione, perimetro di risorse, esclusioni, intervallo di validità, prerequisiti, soglia per singola azione e per periodo, destinazioni e visibilità. Vietare estensione transitiva a strumenti terzi.
+3. **Regole sovrapposte.** Verificare vincoli di dominio, diritti attuali e divieti pertinenti. Intersecare le concessioni necessarie. Una regola locale può restringere la portata di una generale. Un ampliamento richiede una decisione nuova e autorizzata. Conflitto irrisolto o contesto mancante sospendono il solo effetto dipendente.
+4. **Vincolo alla proposta.** Conservare riferimento a revisione, parte selezionata, conseguenze visibili, destinatari e durata della conferma. Se due dispositivi confermano, consumare una sola volta la stessa autorizzazione. Una vista superata non modifica silenziosamente la nuova.
+5. **Prima dell’effetto.** Ricontrollare condizioni e limiti insieme all’ammissione dell’operazione. Due worker non devono spendere entrambi l’ultima modifica disponibile. Una prenotazione di quota rimane da riconciliare se l’esito esterno è ignoto.
+6. **Riscontro.** Conservare motivo esprimibile, attore, stato prima e dopo, delega applicata, operazioni accettate, rifiutate e incerte. Mostrare se esiste un’inversa verificabile. Un invito già ricevuto non è annullato dalla sola cancellazione locale.
+
+#### Controllo dell’assistente e storico delle decisioni
+
+[Notion Custom Agents](https://www.notion.com/help/custom-agents) rende consultabili attività e impostazioni. Le [regole di condivisione](https://www.notion.com/help/custom-agents-sharing-and-permissions) evidenziano la necessità di considerare risorse visibili all’agente e persone che possono usarlo. Nel codice [Dify, timeout degli interventi umani](https://github.com/langgenius/dify/blob/main/api/tasks/human_input_timeout_tasks.py) si distinguono scadenze di un passaggio e dell’intero lavoro. Per Dante aggiungere una terza scadenza, quella dell’utilità reale della proposta. La persona può rispondere nei tempi del modulo quando l’orario offerto è ormai trascorso.
+
+Una vista di controllo dovrebbe distinguere regole attive, incarichi in attesa, decisioni già prese ed esiti da verificare. Da lì sospendere una singola occasione, una regola o tutte le automazioni secondo l’intento. Per «perché hai ridotto il corso?» leggere il fatto disponibile al momento, il limite espresso e la decisione umana o automatica risultante. Se il motivo è stato cancellato, dichiararne l’indisponibilità. Un log delle chiamate tecniche non sostituisce questo resoconto.
+
+**Biforcazione tecnologica.** Mantenere regole tipizzate nel servizio proprietario come riferimento. [OpenFGA](https://github.com/openfga/openfga.dev/blob/docs-next/docs-site/modeling/contextual-time-based-authorization.mdx) merita confronto se il problema dominante diventa chi è collegato a quali risorse con condizioni contestuali. [Open Policy Agent](https://www.openpolicyagent.org/docs/management-decision-logs) offre un confronto per politiche condivise e mascheramento dei registri. Entrambi lasciano al dominio controllo di versione, budget transazionale ed effetto. Evitare due autorità che producono autonomamente decisioni divergenti. Valutare casi di deleghe sovrapposte, revoca durante la conferma, consumo concorrente, spiegabilità e tempo di propagazione.
 
 <a id="effetti"></a>
 
@@ -1713,6 +1833,46 @@ Per A12 confrontare una motivazione breve visibile («Ho privilegiato il mattino
 - Per attese prolungate, più servizi e recupero dopo interruzioni, confrontare [Temporal](https://docs.temporal.io/durable-execution), [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/interrupts) e la [pausa per approvazione dell’Agents SDK](https://openai.github.io/openai-agents-python/human_in_the_loop/) secondo il requisito effettivo. LangGraph può rieseguire il nodo che si era interrotto. Spostare l’effetto dopo l’assenso o proteggerlo da repliche. Anche [Temporal raccomanda attività idempotenti](https://docs.temporal.io/activities). Riprendere il coordinamento non garantisce da solo un unico effetto esterno.
 
 **Raccordo con l’iniziativa.** La [definizione dell’incarico](#iniziativa) stabilisce cosa osservare. La [decisione sull’attenzione](#attenzione) stabilisce quando intervenire. Di seguito si confrontano le alternative per tenere il lavoro disponibile senza estendere il mandato.
+
+<a id="b12b"></a>
+
+### 12B · Conservazione, revoca e continuità del servizio
+
+**Riapre A07–A08, A10–A14 e A16–A19.** La [revoca nella memoria](#revoca) si estende alle copie che possono ancora condizionare il lavoro. [ChatGPT, memoria](https://help.openai.com/en/articles/8590148-memory-in-chatgpt) e [gestione di file e conversazioni](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt) offrono esempi di cicli di vita distinguibili. Per Dante definire prima l’esito percepibile di ogni comando. Evitare un interruttore unico che lasci la persona incerta su cosa sarà usato domani.
+
+#### Regole per classe di dato
+
+| Classe | Contenuto minimo e proprietario logico | Ritiro o scadenza | Ripristino |
+|---|---|---|---|
+| Messaggio e citazione | Ramo, autore e riferimento nella conversazione | Escludere dai recuperi vietati. Indicare se esistono adozioni indipendenti. | Ricostruire solo materiale ancora ammesso. |
+| Originale, audio ed estratti | Acquisizione secondo lo scopo scelto, con durata distinta per supporto | Rimuovere derivati senza base autonoma. Conservare elementi adottati soltanto secondo regola esplicita. | Evitare rielaborazione automatica di allegati scaduti. |
+| Preferenze e osservazioni | Dato, ambito, origine, periodo e stato di conferma | Distinguere sospensione del riuso, correzione, oblio e divieto di nuova estrazione. | Prevalgono le disposizioni più recenti. |
+| Indici, vettori, cache e sintesi | Riferimenti a versione e ambito, minimo contenuto necessario | Bloccare interrogazioni e accessi diretti prima della rimozione asincrona. | Ricostruire dalle sole fonti valide, con stato di copertura esplicito. |
+| Piano adottato e registrazioni | Modulo di dominio e regola storica pertinente | Eliminare una chat non equivale a cancellare una registrazione deliberata. Mostrare operazioni distinte. | Riconciliare la verità applicativa con eventuali servizi esterni. |
+| Coda, attesa, notifica e ricevuta | Riferimento minimo, scadenza, operazione e stato | Fermare i passi futuri. Rileggere lo stato per consegne incerte. | Nessun nuovo invio alla cieca durante il recupero. |
+| Provider, diagnostica e backup | Destinazione, modalità ammessa, contratto di trattamento e stato della richiesta | Distinguere blocco locale, richiesta al fornitore e conferma ottenuta. | Verificare regole correnti prima di riaprire accesso e automazioni. |
+
+Durate, destinazioni e procedure di cancellazione rimangono decisioni di prodotto, gestione tecnica e verifica normativa separata. Il disegno non presume che un parametro di una singola API descriva l’intero ciclo di conservazione.
+
+#### La finestra critica tra stop logico e pulizia
+
+1. Il servizio che riceve il ritiro rende immediatamente non eleggibile il dato per lo scopo ritirato e identifica la revisione superata. Se la verifica corrente non è disponibile, sospendere le sole operazioni dipendenti a rischio.
+2. Pubblicare l’obbligo di invalidazione con la modifica locale. Il [transactional outbox descritto da AWS](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) lega registrazione dell’evento e cambiamento locale. Il consumatore deve riconoscere una replica dello stesso evento. Una consegna futura non garantisce da sola il blocco immediato.
+3. Il lavoro già in corso controlla la revisione prima di pubblicare o agire. Una vecchia scrittura di consolidamento non può rendere di nuovo eleggibile il dato. Distinguere un ritiro selettivo dalla cancellazione di tutte le fonti indipendenti dello stesso fatto.
+4. Per un archivio recuperato da copia precedente, isolare prima la nuova istanza. Riapplicare ritiri e revisioni successive tramite evidenza minima disponibile indipendentemente da quella copia. Se la finestra non è ricostruibile, lasciare indisponibile l’ambito fino alla riconciliazione. Riattivare letture e automazioni separatamente.
+5. Presentare alla persona stato immediato, eventuale pulizia in corso, eccezioni note e limiti dei sistemi esterni. Non promettere il ritiro di una comunicazione già letta.
+
+#### Quale componente riprende il lavoro
+
+| Alternativa | Stato da affidargli | Condizione che lo renderebbe inadeguato |
+|---|---|---|
+| Transazione locale e worker applicativo | Ammissione, prenotazione, tentativo, ricevuta, scadenza e riesame | Attese e migrazioni numerose impongono logica di coordinamento difficile da mantenere. |
+| [LangGraph, interrupt](https://docs.langchain.com/oss/javascript/langgraph/interrupts) | Sospensione e ripresa di un percorso di ragionamento con controllo umano | Rieseguire un nodo può ripetere lavoro precedente alla pausa. Isolare gli effetti e leggere le fonti volatili al momento opportuno. |
+| [Temporal Activities](https://docs.temporal.io/activities) o [Restate, journal](https://docs.restate.dev/foundations/key-concepts) | Attese lunghe, passi ripetibili, cronologia di esecuzione e ripresa distribuita | Stato sensibile duplicato nel motore o contrasto con il proprietario applicativo. Una lettura riprodotta dal registro non è una disponibilità aggiornata. |
+
+Un motore può governare la ripresa interna e un altro la durata del processo solo se il confine è esplicito. Per ogni effetto esiste un solo responsabile dell’ammissione e per ogni occorrenza un solo proprietario del tentativo. Alla perdita di un worker, impedire che il vecchio esecutore torni a pubblicare dopo la riassegnazione. Una concessione temporanea da sola non revoca un invio remoto già partito.
+
+**Continuità per funzione.** Con AI indisponibile preservare Home, Timeline e funzioni native qualificate. Con indice incompleto passare all’accesso per chiave o dichiarare copertura parziale. Con memoria revocata mantenere quanto l’utente autorizza nel turno. Con calendario inaccessibile continuare una spiegazione generale, sospendere la dichiarazione di fattibilità. Con fornitore alternativo escluso per quel dato mantenere il lavoro locale anche se più lento. Riaprire l’infrastruttura dedicata solo con evidenza di perdita, duplicazione, ritardo o costo di gestione sullo stesso incarico.
 
 <a id="lavoro-durevole"></a>
 
@@ -2334,7 +2494,24 @@ Questa sequenza è una specifica ragionata da discutere. Il confronto con gli st
 
 **Quattro responsabilità da rendere esplicite.** A16 governa l’acquisizione e le revisioni della fonte. A17 verifica se le prove bastano per la conclusione o la scoperta. A18 confronta metodi, obiettivi e compromessi prima dell’incastro. A19 interpreta i risultati rispetto al percorso e al criterio scelto. Sono decisioni separabili perché un estratto accurato può sostenere una conclusione sbagliata, un piano ammissibile può non perseguire il risultato e un risultato corretto può cambiare il piano. Non implicano quattro nuovi servizi.
 
-**Rami ridimensionati.** Un solo profilo universale, una ricerca multiagente obbligatoria e un punteggio unico di successo perdono informazioni essenziali. Conservare pipeline miste e passaggi reversibili. Restano da definire il diritto di usare una fonte fra conversazioni, la portata di una delega e l’effetto di una revoca su materiali già prodotti. La successiva revisione B affronta questi conflitti.
+**Rami ridimensionati.** Un solo profilo universale, una ricerca multiagente obbligatoria e un punteggio unico di successo perdono informazioni essenziali. Conservare pipeline miste e passaggi reversibili. Restano da definire il diritto di usare una fonte fra conversazioni, la portata di una delega e l’effetto di una revoca su materiali già prodotti. La [revisione B](#rev-b) affronta questi conflitti.
+
+<a id="rev-b"></a>
+
+### Revisione B · Chi conserva l’ultima parola dopo una revoca
+
+**Caso composito.** La persona adotta in Dante la lezione del giovedì dal PDF. Autorizza lo spostamento delle sole sessioni private. Un calendario esterno segnala una variazione e il worker prepara una proposta. Mentre il telefono è offline, vengono rimossi l’accesso al calendario collegato e l’uso del PDF per la personalizzazione. Le due decisioni hanno portata diversa.
+
+| Oggetto | Conseguenza della revisione | Componente che chiude il dubbio |
+|---|---|---|
+| Lezione già adottata | Verificare la base autonoma. Se valida rimane nel piano, senza inventare aggiornamenti del docente. | Dominio e fonte dell’adozione, A16 e A18. |
+| Disponibilità esterna | Perde copertura. Escludere il vecchio dato da risposte che richiedono attualità. | Adattatore e verifica della fonte, A08 e A17. |
+| Bozza e push | Bloccare pubblicazione se dipende dalla disponibilità ritirata. Al riavvio mostrare stato aggiornato. | A07, A12 e A14. |
+| Comando già accettato | Impedire nuovi effetti. Riconciliare solo nei limiti rimasti, eventualmente indicare verifica esterna alla persona. | A10–A11 e servizio proprietario. |
+| Programma e analisi | Conservare misure con base valida. Segnalare esclusioni che cambiano il denominatore. | A19. |
+| Ripresa da copia | Nessuna riattivazione prima del recupero delle disposizioni correnti. | A14 applicata anche a worker, indici e proiezioni. |
+
+**Esito della revisione.** L’autonomia resta una proprietà di operazioni definite e il motore durevole una scelta subordinata. Non occorre un secondo sistema di autorizzazione per distinguere una delega da una preferenza. Occorre che gli stessi confini siano rispettati da ogni via di accesso. I punti ancora aperti riguardano il comportamento atteso in assenza delle fonti, la finestra di ripristino accettabile e chi paga il costo della ridondanza. Questi requisiti delimitano i confronti infrastrutturali.
 
 ## Questioni aperte
 
