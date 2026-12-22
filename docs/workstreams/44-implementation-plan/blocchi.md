@@ -131,7 +131,7 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B03 · Regia e interpretazione senza effetti
 
-[Esito locale, prove e limiti](registro.md#esito-b03) · [Passaggio a B04](b00.md#handoff)
+[Esito locale, prove e limiti](registro.md#esito-b03) · [Blocco successivo](#b04)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Validare identità e grafo finito. Impedire che il modello costruisca una causa indipendente o un passaggio implicito.
 
@@ -161,6 +161,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 <a id="b04"></a>
 
 ## B04 · Gateway, costo e capacità
+
+[Esito locale, prove e limiti](registro.md#esito-b04) · [Passaggio a B05](b00.md#handoff)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Prenotare entro i limiti condivisi prima di invocare un modello. Un ramo negato non deve consumare una chiamata.
 

@@ -2,6 +2,10 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+## B04 · Controllo della partenza
+
+Il [gateway](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) limita il trasporto al profilo Home esistente. Per la [prova dei rami](../../../apps/backend/src/dante/modules/intelligence/application/gateway.py) la radice condivide lo stesso tentativo con persona e progetto. Il rifiuto libera i posti ottenuti localmente e non trasferisce alcuna riserva. Solo il [ledger Home](../../../apps/backend/src/dante/modules/chat/ledger.py) può autorizzare il trasporto UAT. La riconciliazione non riapre il dialogo. [Evidenza locale](registro.md#esito-b04). Nessun produttore automatico attivato.
+
 ## B03 · Regia senza nuovi produttori
 
 Nel [servizio Home](../../../apps/backend/src/dante/modules/chat/service.py) il tentativo ripetuto rilegge l’esito sotto il controllo del titolare. Una proposta linguistica non può formare una causa, una ricevuta, un ordine di pubblicazione o una conferma. [La decisione locale](../../../apps/backend/src/dante/modules/intelligence/application/automation.py) esige storia completa, ingresso e arco esatti, identità canonica e limiti sia iniziali sia correnti. Continuazione e controllo restano al proprietario. Il profilo effettivo è chiuso. Le [prove](registro.md#esito-b03) su configurazioni sintetiche non attestano persistenza, numero di card o consegne su worker reali.
@@ -100,10 +104,10 @@ Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccord
 | V34 | A → B, C in B03 | 0 B e 1 C nel profilo sintetico ammesso, 0 entrambi nel profilo iniziale. | Decisioni pure su B e C, 0 e 1 ammesse nella fixture, 0 e 0 con il profilo chiuso. Uscite operative NR. |
 | V35 | Conferma da UI e coda → comando B02, B11 | 0 radici aggiuntive per la conferma duplicata, 1 per il nuovo comando indipendente. | NR |
 | V36 | B e C → D in PostgreSQL B05 | 1 prenotazione, 1 lavoro, 2 riferimenti allo stesso vincitore. | NR |
-| V37 | D ed E → ultimo posto o saldo B04–05 | 1 ammesso, 0 riserve orfane per ciascuna gara. | NR |
-| V38 | Regia → capacità B03–05 | Massimo ammesso a parità di facoltà, 0 partenze eccedenti ogni dimensione. | Nove dimensioni al limite ammesse, nove primi eccessi respinti. Termine esclusivo. Partenze NR. |
+| V37 | D ed E → ultimo posto o saldo B04–05 | 1 ammesso, 0 riserve orfane per ciascuna gara. | B04 · Due titolari PostgreSQL, 1 ammissione e 0 riserve orfane. Posto distribuito NR. |
+| V38 | Regia → capacità B03–05 | Massimo ammesso a parità di facoltà, 0 partenze eccedenti ogni dimensione. | Nove dimensioni al limite ammesse, nove primi eccessi respinti. Termine esclusivo. B04 · Un ramo ammesso su fixture. Rami vietati senza impegno, duplicato respinto. Partenze distribuite NR. |
 | V39 | Commit → uscita B05 | Stessa chiave dopo rollback certo, 1 uscita a commit confermato, 0 nuove nell’incertezza. | NR |
-| V40 | Gateway → contabilità B04–05 | 1 debito incerto, 1 regolamento per due ricevute uguali, 0 invii sostitutivi. | NR |
+| V40 | Gateway → contabilità B04–05 | 1 debito incerto, 1 regolamento per due ricevute uguali, 0 invii sostitutivi. | B04 · PostgreSQL con trasporto sostituito, 1 debito incerto e 1 regolamento su 2 ricevute, 0 reinvii. Ripartenza distribuita NR. |
 | V41 | Due notifiche → fonte B13 | 1 fatto canonico, 0 radici aggiunte. | NR |
 | V42 | Versione opaca → riconciliazione B13 | 0 successi dedotti, 0 regole o tentativi autonomi. | NR |
 | V43 | Eco vecchia → risorsa B13 | 0 regressioni di versione, 0 attraversamenti verso altra connessione. | NR |
