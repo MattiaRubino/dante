@@ -37,7 +37,7 @@ import {
   invalidateTemporalPlanningRead,
   invalidateTemporalTimelineRead,
 } from '../../../temporal/timeline-invalidation';
-import { ChatFault, nextRead, remote } from './remote';
+import { canQuote, ChatFault, nextRead, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
 import type { Positions } from './reading';
 import { Thread } from './thread';
@@ -524,13 +524,7 @@ function Workspace({
         );
         if (!current()) return false;
         const text = source.turns.find((t) => t.id === q.quote)?.answer;
-        if (
-          !text ||
-          !q.excerpt ||
-          !text.includes(q.excerpt) ||
-          text.indexOf(q.excerpt) !== text.lastIndexOf(q.excerpt)
-        )
-          throw new ChatFault('quote');
+        if (!canQuote(text, q.excerpt)) throw new ChatFault('quote');
       }
       remember(key, id + '::' + q.request);
       setPending(q);

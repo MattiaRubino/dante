@@ -18,6 +18,20 @@ import { createWebFetch } from '../../../../platform/api/web-fetch';
 import type { ChatSession } from './surface-types';
 
 export class ChatFault extends Error {}
+
+// Match the server's literal citation check. The only safe repetition is
+// the entire content repeated without any other surrounding text.
+export function canQuote(
+  text: string | null | undefined,
+  excerpt: string | null | undefined,
+) {
+  if (!text || !excerpt || !text.includes(excerpt)) return false;
+  return (
+    text.indexOf(excerpt) === text.lastIndexOf(excerpt) ||
+    !text.replaceAll(excerpt, '').trim()
+  );
+}
+
 // Validate the full window before it enters the query cache. A syntactically
 // valid payload can still target another thread or skip an ancestor.
 function projectWindow(q: ChatWindow, page: ChatPage) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { nextRead, remote } from './remote';
+import { canQuote, nextRead, remote } from './remote';
 
 const id = crypto.randomUUID();
 const turn = crypto.randomUUID();
@@ -71,6 +71,12 @@ function transport(body: unknown, status = 200) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('authenticated chat windows', () => {
+  it('distinguishes a repeated answer from the same words in different instructions', () => {
+    expect(canQuote('Sì. Sì.', 'Sì.')).toBe(true);
+    expect(canQuote('Sposta A. Non spostare B.', 'spostare B')).toBe(true);
+    expect(canQuote('Oggi alle 9, domani alle 9', 'alle 9')).toBe(false);
+    expect(canQuote(null, 'alle 9')).toBe(false);
+  });
   it('only accelerates successful reads of a recently admitted active tip', async () => {
     const body = fixture();
     const now = Date.parse(created);

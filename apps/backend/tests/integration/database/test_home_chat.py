@@ -168,8 +168,10 @@ def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -
                 quote=job.turn,
                 excerpt="sintetica",
             )
-            with pytest.raises(ProblemError, match="quote"):
-                await submit(q.model_copy(update={"excerpt": "inventata"}))
+            for excerpt in ("inventata", "a"):
+                # Missing or repeated inside different words of the same answer.
+                with pytest.raises(ProblemError, match="quote"):
+                    await submit(q.model_copy(update={"excerpt": excerpt}))
             second, work = await submit(q)
             assert work is None
             async with factory.begin() as db:
