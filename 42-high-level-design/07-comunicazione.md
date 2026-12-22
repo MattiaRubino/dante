@@ -68,6 +68,8 @@ sequenceDiagram
 
 Per una consultazione standard il modello non deve ricevere gli eventi del calendario per capire «45 minuti». Il proprietario restituisce l’informazione strettamente necessaria. Neppure il controllo periodico richiede di interpretare di nuovo il messaggio. H05 conserva i termini già risolti. Se il modello diventa indisponibile dopo l’ammissione, il monitoraggio può continuare alle condizioni ammesse dal servizio.
 
+Il [percorso di contesto H08](08-contesto.md#h05) precisa gli ingressi di ciascuna fase. Prima di affidare la richiesta all’interprete, [C08-08](../43-low-level-design/08-composizione.md#c08-08) richiede la verifica della rappresentazione finale, incluso il segmento con il divieto.
+
 ## Cosa può rompersi pur avendo JSON valido
 
 - **Referente errato.** «La seconda» punta all’opzione esposta in quella specifica vista. Un elemento appena diventato secondo non la sostituisce.

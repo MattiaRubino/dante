@@ -98,4 +98,4 @@ Questa è una verifica di trasferibilità dell’architettura. Il profilo tecnic
 
 ## Cosa passa ai capitoli seguenti
 
-H08 deve costruire la vista minima che conserva insieme ambito, riferimenti e divieti, anche sotto pressione di budget. H09 separa informazione situazionale e ricordo. H12–13 ricevono obiettivi e vincoli con origine e durata. H15–16 ricevono solo richieste risolte e possono ancora rifiutarle. H18 traduce i protocolli esterni. H23–25 verificano sia omissioni sia conseguenze indebite. Il [contratto della regia](../43-low-level-design/06-regia.md) rende visibili i punti di arresto.
+[H08](08-contesto.md#seconda) specifica la vista minima che conserva insieme ambito, riferimenti e divieti e il [comportamento sotto pressione di budget](../43-low-level-design/08-composizione.md#c08-07). H09 separa informazione situazionale e ricordo. H12–13 ricevono obiettivi e vincoli con origine e durata. H15–16 ricevono solo richieste risolte e possono ancora rifiutarle. H18 traduce i protocolli esterni. H23–25 verificano sia omissioni sia conseguenze indebite. Il [contratto della regia](../43-low-level-design/06-regia.md) rende visibili i punti di arresto.
