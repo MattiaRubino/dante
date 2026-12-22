@@ -20,6 +20,49 @@ class ReadOperation(StrEnum):
     LIBRARY = "chat.library"
 
 
+class Projection(StrEnum):
+    DETAIL = "detail"
+    OCCUPANCY = "occupancy"
+    RECEIPT = "receipt"
+    HISTORY = "history"
+    EXCERPT = "excerpt"
+    CLARIFICATION = "clarification"
+
+
+def projection(operation: ReadOperation) -> Projection:
+    return {
+        ReadOperation.DAY: Projection.DETAIL,
+        ReadOperation.EVENTS: Projection.DETAIL,
+        ReadOperation.ACTIVITIES: Projection.DETAIL,
+        ReadOperation.SESSIONS: Projection.DETAIL,
+        ReadOperation.AVAILABILITY: Projection.OCCUPANCY,
+        ReadOperation.RECEIPT: Projection.RECEIPT,
+        ReadOperation.HISTORY: Projection.HISTORY,
+        ReadOperation.LIBRARY: Projection.EXCERPT,
+        ReadOperation.CLARIFICATION: Projection.CLARIFICATION,
+    }[operation]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class SourcePolicy:
+    """One current owner restriction. A missing or changed basis invalidates use."""
+
+    revision: int
+    allowed: frozenset[Projection]
+    denied: frozenset[Projection] = frozenset()
+    memory_revision: UUID | None = None
+    preferences_revision: int | None = None
+
+    def permits(self, view: Projection) -> bool:
+        return (
+            type(self.revision) is int
+            and self.revision == 1
+            and all(isinstance(item, Projection) for item in self.allowed | self.denied)
+            and view in self.allowed
+            and view not in self.denied
+        )
+
+
 class ReadReason(StrEnum):
     ELIGIBLE = "eligible"
     NO_BASIS = "no_basis"
@@ -37,6 +80,7 @@ class InteractiveAccess:
     session: UUID
     person: UUID
     valid_until: datetime
+    sources: tuple[SourcePolicy, ...]
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -61,6 +105,7 @@ class ReadDecision:
     evaluated_at: datetime
     valid_until: datetime | None
     reason: ReadReason
+    sources: tuple[SourcePolicy, ...] = ()
 
     @property
     def outcome(self) -> PolicyDecisionOutcome:
@@ -91,10 +136,11 @@ def decide_read(
         )
     ):
         reason = ReadReason.UNSUPPORTED
-    elif current is None:
+    elif current is None or not current.sources:
         reason = ReadReason.NO_BASIS
     elif (
-        request.account != current.account
+        any(not source.permits(projection(request.operation)) for source in current.sources)
+        or request.account != current.account
         or request.session != current.session
         or request.subject != current.person
         or request.recipient != current.person
@@ -112,6 +158,7 @@ def decide_read(
             or admission.boundary is not PolicyBoundary.CONTEXT_EXPOSURE
             or admission.outcome is not PolicyDecisionOutcome.ALLOW
             or admission.request != request
+            or admission.sources != current.sources
             or admission.valid_until is None
             or admission.evaluated_at.utcoffset() is None
             or admission.valid_until.utcoffset() is None
@@ -126,4 +173,4 @@ def decide_read(
         reason = ReadReason.UNSUPPORTED
     else:
         reason = ReadReason.ELIGIBLE
-    return ReadDecision(request, boundary, now, limit, reason)
+    return ReadDecision(request, boundary, now, limit, reason, current.sources if current else ())

@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.contracts.context import (
     ContextStrategy,
     ContextStrategyKind,
@@ -43,8 +44,8 @@ from dante.modules.temporal.execution_window import recorded_sessions
 from dante.platform.time import local_day_utc_bounds
 
 
-def request_for(work: UUID, day: date, zone: str, sessions: bool) -> SemanticQueryRequest:
-    source = "temporal.sessions" if sessions else "temporal.window"
+def request_for(work: UUID, day: date, zone: str, operation: ReadOperation) -> SemanticQueryRequest:
+    source = "temporal.sessions" if operation is ReadOperation.SESSIONS else "temporal.window"
     need = InformationNeed(
         need_id=uuid7(),
         revision=1,
@@ -69,7 +70,7 @@ def request_for(work: UUID, day: date, zone: str, sessions: bool) -> SemanticQue
         reality_scope=need.reality_scope,
         required_guarantee=InformationGuarantee.BOUNDED_COMPLETE,
         source_classes=(source,),
-        permitted_transformations=(),
+        permitted_transformations=("occupancy",) if operation is ReadOperation.AVAILABILITY else (),
         exclusions=(),
         max_refinements=0,
     )
@@ -81,7 +82,7 @@ def record(**values: SemanticScalar) -> SemanticRecord:
 
 
 def placement(
-    item: temporal.TimelineItem, day: date, zone: ZoneInfo
+    item: temporal.TimelineItem, day: date, zone: ZoneInfo, *, occupancy: bool
 ) -> tuple[UUID, SemanticRecord]:
     source: UUID
     if isinstance(
@@ -95,7 +96,9 @@ def placement(
     else:
         kind = "event"
         source = item.event_ref
-    fields: dict[str, SemanticScalar] = {"title": item.title, "kind": kind, "ref": source}
+    fields: dict[str, SemanticScalar] = (
+        {} if occupancy else {"title": item.title, "kind": kind, "ref": source}
+    )
     if isinstance(item, temporal.TimelineExpectedOccurrenceItem):
         return source, record(**fields, form="expected")
     p = item.placement if isinstance(item, temporal.TimelineScheduledOccurrenceItem) else item
@@ -147,6 +150,8 @@ def placement(
     right = min(upper, end.replace(tzinfo=None))
     # Preserve the repeated hour. No clock-gap inference from a folded interval.
     if right <= left:
+        if occupancy:
+            return source, record(form="fold")
         return source, record(**fields, form="fold", label=f"{left:%H:%M}-{right:%H:%M} {zone.key}")
     return source, record(
         **fields,
@@ -163,15 +168,20 @@ class TemporalGateway:
     day: date
     request: SemanticQueryRequest
     now: datetime
+    operation: ReadOperation
 
     async def execute(self, request: SemanticQueryRequest) -> SemanticQueryOutcome:
         if request != self.request:
             return SemanticQueryOutcome(request.query_id, SemanticQueryStatus.POLICY_BLOCKED)
         sessions = request.capability_contract_id == "temporal.sessions:v1"
-        expected = request_for(request.work_id, self.day, self.ctx.effective_zone_id, sessions)
+        expected = request_for(
+            request.work_id, self.day, self.ctx.effective_zone_id, self.operation
+        )
         if (
             request.capability_contract_id != expected.capability_contract_id
             or request.strategy.kind != expected.strategy.kind
+            or request.strategy.permitted_transformations
+            != expected.strategy.permitted_transformations
             or request.purpose != expected.purpose
             or request.information_need.requirement != expected.information_need.requirement
         ):
@@ -192,7 +202,9 @@ class TemporalGateway:
             SemanticQueryStatus.SUCCEEDED,
             payload=SemanticRecordSet(tuple(r for _, r in rows)),
             achieved_guarantee=InformationGuarantee.BOUNDED_COMPLETE,
-            source_bindings=tuple(dict.fromkeys(NativeRefBinding(ref) for ref, _ in rows)),
+            source_bindings=()
+            if self.operation is ReadOperation.AVAILABILITY
+            else tuple(dict.fromkeys(NativeRefBinding(ref) for ref, _ in rows)),
             currentness=SourceCurrentness.CURRENT,
             basis_refs=(request.capability_contract_id, request.information_need.requirement),
             coherence_evidence=(EffectDisposition.NO_EFFECT.value,),
@@ -216,7 +228,10 @@ class TemporalGateway:
                 result.end_date_exclusive,
             ) != (self.ctx.self_person_ref, zone.key, self.day, self.day + timedelta(days=1)):
                 raise ValueError("Incoherent projection")
-            return [placement(x, self.day, zone) for x in result.items]
+            return [
+                placement(x, self.day, zone, occupancy=self.operation is ReadOperation.AVAILABILITY)
+                for x in result.items
+            ]
         start, end = local_day_utc_bounds(self.day, zone.key)
         rows = []
         for title, s in await recorded_sessions(self.db, self.ctx, start, end):

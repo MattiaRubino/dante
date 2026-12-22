@@ -1819,3 +1819,85 @@ async def test_calendar_edits_verify_every_receipt(
             assert "Call" in report
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_revoked_entry_precedes_recovery_history_and_budget(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from sqlalchemy import update
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import service
+    from dante.platform.database.mappings.auth import AuthSessionRow
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    ctx = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    key = uuid4()
+    try:
+        async with factory.begin() as db:
+            seed = ChatSend(id=key, request=uuid4(), question="Agenda 2027-03-07")
+            first, _ = await admit(db, actor, seed, 3600, identity=ctx)
+        async with factory.begin() as db:
+            await db.execute(
+                update(AuthSessionRow)
+                .where(AuthSessionRow.auth_session_ref == actor.auth_session_ref)
+                .values(revoked_at=datetime.now(UTC), revocation_reason_code="logout")
+            )
+        for name in ("recover", "context", "lock_budget", "affordable"):
+            monkeypatch.setattr(service, name, AsyncMock(side_effect=AssertionError(name)))
+        for question in ("Spiegami la fotosintesi", "Sospendi la memoria", "Confermo"):
+            request = ChatSend(
+                id=key, request=uuid4(), question=question, head=first.turn, parent=first.turn
+            )
+            with pytest.raises(ProblemError, match=r"^chat\.session$"):
+                async with factory.begin() as db:
+                    await admit(db, actor, request, 3600, identity=ctx)
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_availability_excludes_private_material_before_rendering(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import ask
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import FloatingLocalIntervalPlacement
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    ctx = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    start = datetime(2027, 3, 7, 9, tzinfo=None)  # noqa: DTZ001 - floating wall clock
+    try:
+        await TemporalAuthoringApplication(factory).create_activity(
+            self_person_ref=ctx.self_person_ref,
+            operation_id="restricted:visit",
+            title="VisitaPrivata",
+            placement=FloatingLocalIntervalPlacement(start, start + timedelta(hours=1)),
+        )
+        render = Mock(wraps=ask.render)
+        monkeypatch.setattr(ask, "render", render)
+        q = ChatSend(id=uuid4(), request=uuid4(), question="Disponibilità 2027-03-07")
+        async with factory.begin() as db:
+            receipt, job = await admit(db, actor, q, 3600, identity=ctx)
+            assert job is None
+        async with factory.begin() as db:
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.answer
+            assert "00:00-09:00" in row.answer
+            assert "10:00-24:00" in row.answer
+            assert "VisitaPrivata" not in row.answer
+        (record,) = render.call_args.args[0].records
+        assert {field.name for field in record.fields} == {"form", "start", "end"}
+    finally:
+        await runtime.dispose()

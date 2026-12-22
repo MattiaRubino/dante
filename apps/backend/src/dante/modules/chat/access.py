@@ -13,8 +13,10 @@ from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import (
     InteractiveAccess,
     PrivateRead,
+    Projection,
     ReadDecision,
     ReadOperation,
+    SourcePolicy,
     decide_read,
 )
 from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
@@ -39,6 +41,8 @@ async def _current(
             AccountApplicationContextRow.self_person_ref,
             AuthSessionRow.expires_at,
             AuthSessionRow.last_user_activity_at,
+            AccountApplicationContextRow.preferences_revision,
+            AccountApplicationContextRow.memory_revision,
         )
         .select_from(AuthSessionRow)
         .join(AccountRow, AccountRow.account_ref == AuthSessionRow.account_ref)
@@ -58,10 +62,43 @@ async def _current(
     row = (await db.execute(query)).one_or_none()
     if row is None:
         return None
-    account, session, person, expires, last_activity = row
+    account, session, person, expires, last_activity, revision, memory = row
     return InteractiveAccess(
-        account, session, person, min(expires, last_activity + timedelta(seconds=idle))
+        account,
+        session,
+        person,
+        min(expires, last_activity + timedelta(seconds=idle)),
+        (
+            SourcePolicy(
+                1,
+                frozenset(
+                    {
+                        Projection.OCCUPANCY,
+                        Projection.DETAIL,
+                        Projection.HISTORY,
+                        Projection.EXCERPT,
+                        Projection.RECEIPT,
+                        Projection.CLARIFICATION,
+                    }
+                ),
+                memory_revision=memory,
+                preferences_revision=revision,
+            ),
+        ),
     )
+
+
+async def require_interactive(
+    db: AsyncSession, ctx: DanteContext, idle: int, *, lock: bool = False
+) -> None:
+    """Check current identity before even looking up a user-supplied reference."""
+    current = await _current(db, ctx, idle, publishing=lock)
+    if (
+        current is None
+        or current.person != ctx.self_person_ref
+        or current.valid_until <= datetime.now(UTC)
+    ):
+        raise problem("session", 403)
 
 
 def _require(decision: ReadDecision) -> None:
@@ -83,7 +120,7 @@ def _require(decision: ReadDecision) -> None:
 @asynccontextmanager
 async def private_read(
     db: AsyncSession, ctx: DanteContext, idle: int, work: UUID, operation: ReadOperation
-) -> AsyncIterator[None]:
+) -> AsyncIterator[ReadDecision]:
     request = PrivateRead(
         work=work,
         operation=operation,
@@ -99,7 +136,7 @@ async def private_read(
         datetime.now(UTC),
     )
     _require(admission)
-    yield
+    yield admission
     # Hold the final session lock through the caller's short commit only.
     publication = decide_read(
         request,

@@ -8,12 +8,15 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.private_read import ReadDecision, ReadOperation
+from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
 from dante.modules.intelligence.contracts.semantic_query import (
     SemanticQueryStatus,
     SemanticRecordSet,
 )
 from dante.platform.time import local_day_utc_bounds
 
+from .contracts import problem
 from .preferences import applicable, literal
 from .temporal_gateway import TemporalGateway, request_for
 
@@ -25,6 +28,20 @@ class Ask:
     after: int = 0
     before: int = 1440
     preferences: bool = False
+
+    @property
+    def operation(self) -> ReadOperation:
+        choice = {
+            "agenda": ReadOperation.DAY,
+            "activity": ReadOperation.ACTIVITIES,
+            "event": ReadOperation.EVENTS,
+            "free": ReadOperation.AVAILABILITY,
+            "session": ReadOperation.SESSIONS,
+            "follow": ReadOperation.CLARIFICATION,
+        }.get(self.kind)
+        if choice is None:
+            raise problem("session", 403)
+        return choice
 
 
 _DAYS = "oggi|domani|dopodomani|ieri|stasera|today|tomorrow|yesterday|tonight|[0-9]{4}-[0-9]{2}-[0-9]{2}"
@@ -151,7 +168,7 @@ def render(
     busy = []
     uncertain = False
     for row in rows:
-        kind = row["kind"]
+        kind = "free" if ask.kind == "free" else row["kind"]
         if ask.kind not in {"agenda", "free", kind} and not (
             kind == "routine" and ask.kind == "activity"
         ):
@@ -270,7 +287,7 @@ async def ask_day(
     db: AsyncSession,
     ctx: DanteContext,
     ask: Ask,
-    work: UUID,
+    access: ReadDecision,
     now: datetime,
     it: bool,
     account_zone: str,
@@ -281,8 +298,21 @@ async def ask_day(
             if it
             else "Which day and time range do you mean?"
         ), None
-    req = request_for(work, ask.day, ctx.effective_zone_id, ask.kind == "session")
-    outcome = await TemporalGateway(db, ctx, ask.day, req, now).execute(req)
+    scope = access.request
+    if (
+        access.outcome is not PolicyDecisionOutcome.ALLOW
+        or access.boundary is not PolicyBoundary.CONTEXT_EXPOSURE
+        or scope.operation is not ask.operation
+        or scope.account != ctx.principal.account_ref
+        or scope.session != ctx.principal.auth_session_ref
+        or scope.subject != ctx.self_person_ref
+        or (
+            ask.preferences and scope.operation not in {ReadOperation.DAY, ReadOperation.ACTIVITIES}
+        )
+    ):
+        raise problem("session", 403)
+    req = request_for(scope.work, ask.day, ctx.effective_zone_id, ask.operation)
+    outcome = await TemporalGateway(db, ctx, ask.day, req, now, ask.operation).execute(req)
     if outcome.status != SemanticQueryStatus.SUCCEEDED or not isinstance(
         outcome.payload, SemanticRecordSet
     ):

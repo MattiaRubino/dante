@@ -13,7 +13,7 @@ from dante.context.dependencies import require_mutating_dante_context
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.platform.config.settings import Environment
 
-from .access import private_read
+from .access import private_read, require_interactive
 from .contracts import (
     ChatChange,
     ChatLibrary,
@@ -58,7 +58,11 @@ async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
 @router.post("/change", operation_id="chatChange")
 async def update_chat(q: ChatChange, request: Request, ctx: Context) -> ChatReceipt:
     async with sessions(request).begin() as db:
-        return await change(db, ctx.principal.account_ref, q)
+        idle = get_auth_service(request).session_idle_seconds
+        await require_interactive(db, ctx, idle)
+        receipt = await change(db, ctx.principal.account_ref, q)
+        await require_interactive(db, ctx, idle, lock=True)
+        return receipt
 
 
 @router.post("/send", operation_id="chatSend")

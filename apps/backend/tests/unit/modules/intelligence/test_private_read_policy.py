@@ -9,8 +9,10 @@ import pytest
 from dante.modules.intelligence.application.private_read import (
     InteractiveAccess,
     PrivateRead,
+    Projection,
     ReadOperation,
     ReadReason,
+    SourcePolicy,
     decide_read,
 )
 from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
@@ -21,7 +23,13 @@ _PUBLISH = PolicyBoundary.PUBLICATION
 
 
 def _scope() -> tuple[PrivateRead, InteractiveAccess]:
-    access = InteractiveAccess(uuid7(), uuid7(), uuid7(), _NOW + timedelta(seconds=10))
+    access = InteractiveAccess(
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        _NOW + timedelta(seconds=10),
+        (SourcePolicy(1, frozenset(Projection)),),
+    )
     return PrivateRead(
         uuid7(), ReadOperation.DAY, access.account, access.session, access.person, access.person
     ), access
@@ -95,3 +103,35 @@ def test_publication_respects_the_earliest_exclusive_expiry() -> None:
     assert (
         decide_read(scope, _PUBLISH, shortened, _NOW, admission=prior).reason is ReadReason.EXPIRED
     )
+
+
+def test_reduced_projection_needs_a_separate_grant_from_every_source() -> None:
+    scope, access = _scope()
+    restriction = SourcePolicy(1, frozenset(Projection), frozenset({Projection.DETAIL}))
+    sources = (*access.sources, restriction)
+    limited = replace(access, sources=sources)
+    denied = decide_read(scope, _READ, limited, _NOW)
+    assert denied.outcome is PolicyDecisionOutcome.DENY
+    reduced = replace(scope, operation=ReadOperation.AVAILABILITY)
+    assert (
+        decide_read(reduced, _PUBLISH, limited, _NOW, admission=denied).outcome
+        is PolicyDecisionOutcome.DENY
+    )
+    admitted = decide_read(reduced, _READ, limited, _NOW)
+    assert admitted.outcome is PolicyDecisionOutcome.ALLOW
+    assert (
+        decide_read(reduced, _PUBLISH, limited, _NOW, admission=admitted).outcome
+        is PolicyDecisionOutcome.ALLOW
+    )
+    for changed in (
+        (),
+        access.sources,
+        (replace(restriction, revision=2),),
+        (replace(restriction, allowed=frozenset()),),
+        (sources[0], replace(restriction, memory_revision=uuid7())),
+    ):
+        current = replace(limited, sources=changed)
+        assert (
+            decide_read(reduced, _PUBLISH, current, _NOW, admission=admitted).outcome
+            is PolicyDecisionOutcome.DENY
+        )

@@ -30,7 +30,7 @@ from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
 from . import actions
-from .access import private_read
+from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
@@ -113,6 +113,10 @@ async def admit(
     writing = bool(view and actions.may_apply(q.question))
     if writing:
         await db.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+    if view:
+        await require_interactive(db, view, idle)
+    elif not await session_active(db, principal, idle):
+        raise problem("session", 403)
     operation = planning or bool(
         view and not q.quote and (parse_operation(q.question, day) or changes(q.question, day))
     )
@@ -145,6 +149,8 @@ async def admit(
     )
     if not (reading or operation or writing):
         await lock_budget(db)
+    if view:
+        await require_interactive(db, view, idle)
     await recover(db, account)
     c = await owned(db, account, q.id)
     if c and c.deleted:
@@ -236,19 +242,9 @@ async def admit(
                 )
             if reading.kind == "follow":
                 reading = replace(reading, day=None)
-            read_operation = {
-                "agenda": ReadOperation.DAY,
-                "activity": ReadOperation.ACTIVITIES,
-                "event": ReadOperation.EVENTS,
-                "free": ReadOperation.AVAILABILITY,
-                "session": ReadOperation.SESSIONS,
-                "follow": ReadOperation.CLARIFICATION,
-            }.get(reading.kind)
-            if read_operation is None:
-                raise problem("session", 403)
-            async with private_read(db, view, idle, turn, read_operation):
+            async with private_read(db, view, idle, turn, reading.operation) as access:
                 answer, resolved_day = await ask_day(
-                    db, view, reading, turn, now, q.language == "it", identity.effective_zone_id
+                    db, view, reading, access, now, q.language == "it", identity.effective_zone_id
                 )
                 reply = Reply(answer)
         else:
@@ -319,6 +315,8 @@ async def admit(
             home.credential()
         except (ValueError, KeyError, OSError) as exc:
             raise problem("disabled", 503) from exc
+        if view:
+            await require_interactive(db, view, idle, lock=True)
         cost = plan.maximum
         if not await affordable(db, cost):
             raise problem("budget", 429)
