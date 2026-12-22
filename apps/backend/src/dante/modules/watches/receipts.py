@@ -74,6 +74,11 @@ async def lookup(
         or (w.state == "PUBLISHED") != (card is not None)
     ):
         raise WorkError("unproven_terminal")
+    if (
+        w.state == "EXPIRED"
+        and await authorized(db, authority, f, epoch, control=True) < w.deadline
+    ):
+        raise WorkError("unproven_terminal")
     if card:
         observation = await db.get(Check, (*key, card.check_ref))
         if (
@@ -81,6 +86,8 @@ async def lookup(
             or observation.state != "WINDOW"
             or observation.revision != w.revision
             or not observation.observed_at
+            or not w.starts_at <= card.window_start < card.window_end <= w.ends_at
+            or (card.window_end - card.window_start).total_seconds() < w.duration_seconds
             or not observation.observed_at <= card.decided_at < w.deadline
         ):
             raise WorkError("unproven_publication")

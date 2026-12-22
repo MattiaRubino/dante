@@ -66,6 +66,10 @@ async def now(db: AsyncSession) -> datetime:
 async def guard(db: AsyncSession, f: Fence, *, control: bool = False) -> Epoch:
     if not db.in_transaction():
         raise WorkError("transaction_required")
+    if await db.scalar(
+        text("SELECT pg_is_in_recovery() OR current_setting('transaction_read_only') = 'on'")
+    ):
+        raise WorkError("primary_required")
     row = await db.get(
         Epoch, (*f.owner.key, f.epoch), with_for_update={"read": True}, populate_existing=True
     )

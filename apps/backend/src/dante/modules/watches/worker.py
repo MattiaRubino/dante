@@ -7,6 +7,7 @@ from uuid import UUID, uuid7
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
@@ -20,6 +21,7 @@ from dante.platform.database.mappings.watches import (
 
 from .authority import Authority, Fence, WorkError, authorized, guard, lock_owner
 from .queue import Signal, position, reserve, root
+from .recovery import preflight
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +117,20 @@ async def claim(
             expired.state = "EXPIRED"
             await cancel_pending(db, expired)
             return None
+        earlier = aliased(Check)
+        pending = (
+            select(earlier.check_ref)
+            .where(
+                earlier.account_ref == Check.account_ref,
+                earlier.self_person_ref == Check.self_person_ref,
+                earlier.watch_ref == Check.watch_ref,
+                earlier.revision == Check.revision,
+                earlier.slot < Check.slot,
+                earlier.state.in_(("DUE", "HELD")),
+            )
+            .correlate(Check)
+            .exists()
+        )
         pair = (
             await db.execute(
                 select(Watch, Check)
@@ -130,6 +146,7 @@ async def claim(
                     Watch.self_person_ref == f.owner.person,
                     Watch.epoch == f.epoch,
                     Watch.state == "ACTIVE",
+                    pending.is_(False),
                     or_(
                         (Check.state == "DUE") & (Check.due_at <= at),
                         (Check.state == "HELD") & (Check.lease_until <= at),
@@ -191,6 +208,19 @@ async def finish(
         if last > c.slot:
             release(c, "GAP")
             c.missed_through = last - 1
+            await db.execute(
+                update(Check)
+                .where(
+                    Check.account_ref == w.account_ref,
+                    Check.self_person_ref == w.self_person_ref,
+                    Check.watch_ref == w.watch_ref,
+                    Check.revision == w.revision,
+                    Check.slot > c.slot,
+                    Check.slot < last,
+                    Check.state == "DUE",
+                )
+                .values(state="CANCELLED")
+            )
             gap = await reserve(db, w, Signal(w.watch_ref, c.check_ref, w.revision, last, 1))
             if gap.check is None:
                 w.state = "FAILED"
@@ -239,3 +269,34 @@ async def finish(
                     await cancel_pending(db, w)
             # After the last grid instant only the deadline sweep may expire it.
         return w.state
+
+
+class Verifier(Protection, Protocol):
+    async def observe(self, claim: Claim) -> Observation:
+        """Evaluate outside the queue transaction, without dispatch rights."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class Worker:
+    """One bounded iteration, explicitly started by an authorized composition."""
+
+    factory: async_sessionmaker[AsyncSession]
+    authority: Authority
+    fence: Fence
+    identity: UUID
+
+    @classmethod
+    async def start(
+        cls, factory: async_sessionmaker[AsyncSession], authority: Authority, f: Fence
+    ) -> Worker:
+        async with factory.begin() as db:
+            await preflight(db, authority, f)
+        return cls(factory, authority, f, uuid7())
+
+    async def run_once(self, lease: timedelta, verifier: Verifier) -> str | None:
+        held = await claim(self.factory, self.authority, self.fence, self.identity, lease)
+        if held is None:
+            return None
+        result = await verifier.observe(held)
+        return await finish(self.factory, self.authority, held, result, verifier)

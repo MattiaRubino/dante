@@ -29,6 +29,7 @@ from dante.platform.time import validate_iana_timezone
 
 from .authority import Authority, Fence, WorkError, authorized, guard, lock_owner
 from .queue import Signal, position, reserve, root
+from .receipts import lookup
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,9 +229,8 @@ async def apply(
         )
     )
     if prior:
-        previous = await root(db, f.owner, prior.watch_ref)
-        await authorized(db, authority, f, epoch, control=True)
-        return Receipt(previous.watch_ref, prior.decision, prior.revision, previous.state)
+        status = await lookup(db, authority, f.owner, envelope)
+        return Receipt(status.watch, prior.decision, prior.revision, status.state)
     if epoch.state != "OPEN" and not stop:
         raise WorkError("retired_epoch")
     at = await authorized(db, authority, f, epoch, control=stop)
@@ -313,6 +313,15 @@ async def apply(
     if not stop:
         if position(w, first) >= w.deadline:
             raise WorkError("no_future_check")
+        # Half-open grid. The protected admission read is already complete.
+        # Each future native observation reserves one local check, never a model call.
+        last = (w.deadline - w.anchor_at - timedelta.resolution) // timedelta(
+            seconds=w.cadence_seconds
+        )
+        if last - first + 1 > min(
+            w.node_limit - w.nodes, w.unit_limit - w.units, w.exam_limit - w.exams
+        ):
+            raise WorkError("capacity")
         receipt = await reserve(db, w, Signal(w.watch_ref, envelope, w.revision, first, 1))
         if receipt.check is None:
             raise WorkError("capacity")

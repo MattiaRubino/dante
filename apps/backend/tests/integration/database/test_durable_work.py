@@ -11,8 +11,14 @@ from uuid import UUID, uuid4, uuid7
 import psycopg
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from psycopg import sql
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
@@ -23,9 +29,10 @@ from dante.modules.chat.service import admit
 from dante.modules.watches import authority
 from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.modules.watches.commands import Control, Mandate, Origin, Receipt, apply, issue
-from dante.modules.watches.queue import Signal, consume
+from dante.modules.watches.queue import Ceiling, Signal, consume
 from dante.modules.watches.receipts import lookup
-from dante.modules.watches.worker import Claim, Observation, claim, finish
+from dante.modules.watches.recovery import Continuity, isolate_restored, preflight
+from dante.modules.watches.worker import Claim, Observation, Worker, claim, finish
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -261,12 +268,11 @@ async def test_causal_consumption_links_one_winner_and_serializes_last_quota(
     scene: Scenario, nodes: int, units: int
 ) -> None:
     s = scene
-    spec = replace(SPEC, nodes=nodes, units=units)
-    a = await s.submit(await s.envelope(spec), spec)
+    a = await s.submit(await s.envelope())
 
     async def deliver(event: Signal) -> tuple[str, UUID | None]:
         async with s.factory.begin() as db:
-            d = await consume(db, s, s.fence, event)
+            d = await consume(db, s, s.fence, event, live=Ceiling(nodes, units))
             return d.result, d.check
 
     event = Signal(a.watch, uuid7(), 1, 2, 1)
@@ -284,3 +290,268 @@ async def test_causal_consumption_links_one_winner_and_serializes_last_quota(
         assert w
         assert (w.nodes, w.units, w.exams) == (3, 3, 5)
         assert await db.scalar(select(func.count()).select_from(Check)) == 3
+
+
+@pytest.mark.asyncio
+async def test_offline_expiry_retired_epoch_and_incompatible_workers_are_fenced(
+    scene: Scenario,
+) -> None:
+    s = scene
+    key = await s.envelope()
+    s.at += 5 * MIN
+    assert await s.envelope() == key
+    with pytest.raises(WorkError, match="expired_envelope"):
+        await s.submit(key)
+    s.origin = replace(s.origin, clause=uuid7())
+    next_key = await s.envelope()
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET state='DRAINING'")
+    with pytest.raises(WorkError, match="retired_epoch"):
+        await s.submit(next_key)
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET state='ISOLATED'")
+        conn.execute(
+            """INSERT INTO dante.watch_epoch VALUES (%s,%s,2,%s,2,'OPEN',%s,%s,1,1)""",
+            (*s.fence.owner.key, s.fence.history, BASE, BASE + 240 * MIN),
+        )
+    with pytest.raises(WorkError, match="isolated"):
+        await s.acquire()
+    s.fence = replace(s.fence, epoch=2, generation=2)
+    assert await s.envelope() == next_key
+    with pytest.raises(WorkError, match="missing"):
+        await s.submit(next_key)
+    for wrong in (
+        replace(s.fence, version=2),
+        replace(s.fence, generation=1),
+        replace(s.fence, history=uuid7()),
+    ):
+        with pytest.raises(WorkError, match="stale_generation"):
+            await claim(s.factory, s, wrong, uuid7(), MIN)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(Watch)) == 0
+
+
+@pytest.mark.asyncio
+async def test_revise_stop_and_chat_retirement_keep_the_historical_mandate(scene: Scenario) -> None:
+    s = scene
+    key = await s.envelope()
+    receipt = await s.submit(key)
+    s.at += 15 * MIN
+    first = await s.acquire()
+    assert first
+    shorten = Control(receipt.watch, 1, BASE + 100 * MIN)
+    edited = await s.submit(await s.envelope(shorten), shorten)
+    assert edited.revision == 2
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, s, first, s.window(), s)
+    s.at += 15 * MIN
+    second = await s.acquire()
+    assert second
+    assert second.revision == 2
+    stop = Control(receipt.watch, 2)
+    stopped = await s.submit(await s.envelope(stop), stop)
+    assert stopped.current == "STOPPED"
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, s, second, s.window(), s)
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.chat_conversation SET deleted=true,title=''")
+    assert await s.submit(key) == replace(receipt, current="STOPPED")
+    async with s.factory.begin() as db:
+        assert (await lookup(db, s, s.fence.owner, key)).state == "STOPPED"
+        with pytest.raises(ProblemError, match="missing"):
+            await outcome(
+                db,
+                s.ctx.principal.account_ref,
+                ChatOutcomeQuery(id=s.chat, request=s.origin.request),
+                authority=s,
+            )
+        assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+
+
+@pytest.mark.asyncio
+async def test_missing_grid_positions_do_not_become_successful_observations(
+    scene: Scenario,
+) -> None:
+    s = scene
+    key = await s.envelope()
+    await s.submit(key)
+    s.at += 45 * MIN
+    c = await s.acquire()
+    assert c
+    assert await finish(s.factory, s, c, Observation("NO_WINDOW", s.at), s) == "ACTIVE"
+    async with s.factory.begin() as db:
+        checks = (await db.scalars(select(Check).order_by(Check.slot))).all()
+        assert [(r.slot, r.state, r.missed_through) for r in checks] == [
+            (1, "GAP", 2),
+            (3, "NO_WINDOW", None),
+            (4, "DUE", None),
+        ]
+        assert await preflight(db, s, s.fence) == 1
+    s.at = SPEC.deadline
+    assert await s.acquire() is None
+    async with s.factory.begin() as db:
+        assert (await lookup(db, s, s.fence.owner, key)).state == "EXPIRED"
+
+
+@pytest.mark.asyncio
+async def test_terminal_without_proof_cannot_be_published_replayed_or_repaired(
+    scene: Scenario,
+) -> None:
+    s = scene
+    key = await s.envelope()
+    await s.submit(key)
+    s.at += 15 * MIN
+    current = await s.acquire()
+    assert current
+    assert await finish(s.factory, s, current, s.window(), s) == "PUBLISHED"
+    # Inject loss in the disposable copy. The runtime cannot remove this row.
+    with s.admin() as conn:
+        conn.execute("DELETE FROM dante.watch_publication")
+    with pytest.raises(WorkError, match="unproven_terminal"):
+        await s.submit(key)
+
+    async def restart() -> None:
+        async with s.factory.begin() as db:
+            await preflight(db, s, s.fence)
+
+    with pytest.raises(WorkError, match="unproven_terminal"):
+        await restart()
+    assert await s.acquire() is None
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+
+
+@pytest.mark.asyncio
+async def test_generation_handoff_blocks_stale_completion_and_reuses_the_same_debt(
+    scene: Scenario,
+) -> None:
+    s = scene
+    key = await s.envelope()
+    await s.submit(key)
+    s.at += 15 * MIN
+    old = await s.acquire()
+    assert old
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
+    with pytest.raises(WorkError, match="stale_generation"):
+        await finish(s.factory, s, old, s.window(), s)
+    s.fence = replace(s.fence, generation=2)
+    assert await s.acquire() is None
+    s.at += MIN
+    fresh = await s.acquire()
+    assert fresh
+    assert fresh.check == old.check
+    assert await finish(s.factory, s, fresh, s.window(), s) == "PUBLISHED"
+    async with s.factory.begin() as db:
+        assert await preflight(db, s, s.fence) == 1
+        assert await db.scalar(select(Watch.units)) == 1
+
+
+@pytest.mark.asyncio
+async def test_copy_before_revocation_and_publication_cannot_restore_an_old_worker(
+    scene: Scenario,
+) -> None:
+    """A PostgreSQL database copy from before both events, never the owner's databases."""
+    s = scene
+    key = await s.envelope()
+    await s.submit(key)
+    s.origin = replace(s.origin, clause=uuid7())
+    other = await s.submit(await s.envelope())
+    source = s.db
+    assert source.name.startswith("dante_test_")
+    replica = replace(source, name="dante_test_" + uuid4().hex)
+    admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
+    admin["dbname"] = "postgres"
+    # TEMPLATE takes a physical database copy. Drain the pool before cloning.
+    async with s.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    await engine.dispose()
+    with psycopg.connect(**admin, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(replica.name), sql.Identifier(source.name)
+            )
+        )
+    restored = create_database_runtime(replica.runtime_settings())
+    operator = create_async_engine(
+        replica.sqlalchemy_url(source.cluster.admin_user, source.cluster.admin_password)
+    )
+    try:
+        stop = Control(other.watch, 1)
+        await s.submit(await s.envelope(stop), stop)
+        s.at += 15 * MIN
+        original = await s.acquire()
+        assert original
+        assert await finish(s.factory, s, original, s.window(), s) == "PUBLISHED"
+        async with restored.session_factory.begin() as db:
+            assert (
+                await db.scalar(
+                    select(func.count()).select_from(Watch).where(Watch.state == "ACTIVE")
+                )
+                == 2
+            )
+            assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+        trusted = Continuity(s.fence, True, True, True, True, False)
+        for missing in (
+            replace(trusted, restored=True),
+            replace(trusted, revocations_complete=False),
+            replace(trusted, outputs_complete=False),
+            replace(trusted, primary_exclusive=False),
+            replace(trusted, commits_complete=False),
+        ):
+            with pytest.raises(WorkError, match="unproven_history"):
+                await claim(restored.session_factory, missing, s.fence, uuid7(), MIN)
+        # Quarantine must survive restart, even if an old process presents
+        # a previously valid grant against the restored rows.
+        async with async_sessionmaker(operator).begin() as db:
+            await db.execute(text("SET LOCAL ROLE dante_owner"))
+            assert await isolate_restored(db, s.fence.history) == 1
+            assert await isolate_restored(db, s.fence.history) == 0
+        await restored.engine.dispose()
+        with pytest.raises(WorkError, match="isolated"):
+            await claim(restored.session_factory, trusted, s.fence, uuid7(), MIN)
+        async with restored.session_factory.begin() as db:
+            with pytest.raises(WorkError, match="isolated"):
+                await lookup(db, trusted, s.fence.owner, key)
+            assert await db.scalar(select(func.sum(Check.generation))) == 0
+            assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+    finally:
+        await restored.dispose()
+        await operator.dispose()
+        with psycopg.connect(**admin, autocommit=True) as conn:
+            conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(replica.name)))
+
+
+@pytest.mark.asyncio
+async def test_worker_starts_only_after_reconciling_the_obligation_and_rechecks_after_wait(
+    scene: Scenario,
+) -> None:
+    s = scene
+    insufficient = replace(SPEC, units=6)
+    with pytest.raises(WorkError, match="capacity"):
+        await s.submit(await s.envelope(insufficient), insufficient)
+    s.origin = replace(s.origin, clause=uuid7())
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+
+    class Delayed:
+        async def observe(self, lease: Claim) -> Observation:
+            # T2 is committed and another connection sees exactly one lease.
+            async with s.factory.begin() as db:
+                assert await db.scalar(select(Check.worker_ref)) == lease.worker
+            return s.window()
+
+        async def verify(self, db: AsyncSession, lease: Claim, observation: Observation) -> bool:
+            s.at = lease.until
+            return True
+
+    worker = await Worker.start(s.factory, s, s.fence)
+    with pytest.raises(WorkError, match="expired_claim"):
+        await worker.run_once(MIN, Delayed())
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.private_watch SET units=units+1")
+    with pytest.raises(WorkError, match="unbalanced_reservations"):
+        await Worker.start(s.factory, s, s.fence)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(Publication)) == 0

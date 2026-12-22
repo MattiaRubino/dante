@@ -55,7 +55,19 @@ def position(watch: Watch, slot: int) -> datetime:
         raise WorkError("invalid_position") from exc
 
 
-async def reserve(db: AsyncSession, w: Watch, s: Signal) -> Decision:
+@dataclass(frozen=True, slots=True)
+class Ceiling:
+    """Optional producer's current limits may only narrow its share of a root."""
+
+    nodes: int
+    units: int
+
+    def __post_init__(self) -> None:
+        if any(type(n) is not int or n < 0 for n in (self.nodes, self.units)):
+            raise WorkError("invalid_ceiling")
+
+
+async def reserve(db: AsyncSession, w: Watch, s: Signal, live: Ceiling | None = None) -> Decision:
     """Caller owns the root lock. Flush in FK order, never commit here."""
     if s.watch != w.watch_ref:
         raise WorkError("wrong_root")
@@ -81,11 +93,13 @@ async def reserve(db: AsyncSession, w: Watch, s: Signal) -> Decision:
     )
     if existing is not None and existing.units != s.units:
         raise WorkError("consequence_conflict")
+    nodes = min(w.node_limit, live.nodes) if live else w.node_limit
+    units = min(w.unit_limit, live.units) if live else w.unit_limit
     w.exams += 1
     winner: UUID | None
     if existing:
         result, winner = "LINKED", existing.check_ref
-    elif w.nodes >= w.node_limit or s.units > w.unit_limit - w.units:
+    elif w.nodes >= nodes or s.units > units - w.units:
         result, winner = "LIMIT", None
     else:
         result, winner = "RESERVED", uuid7()
@@ -123,7 +137,9 @@ async def reserve(db: AsyncSession, w: Watch, s: Signal) -> Decision:
     return Decision(result, winner)
 
 
-async def consume(db: AsyncSession, authority: Authority, f: Fence, s: Signal) -> Decision:
+async def consume(
+    db: AsyncSession, authority: Authority, f: Fence, s: Signal, *, live: Ceiling
+) -> Decision:
     """For an authorized local continuation only. Never accept model/transport identifiers."""
     epoch = await guard(db, f)
     await lock_owner(db, f.owner)
@@ -131,4 +147,4 @@ async def consume(db: AsyncSession, authority: Authority, f: Fence, s: Signal) -
     at = await authorized(db, authority, f, epoch)
     if w.epoch != f.epoch or at >= w.deadline:
         raise WorkError("stale_mandate")
-    return await reserve(db, w, s)
+    return await reserve(db, w, s, live)
