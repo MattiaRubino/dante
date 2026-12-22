@@ -100,7 +100,7 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B02 · Contratto Home e recupero
 
-[Esito locale, prove e limiti](registro.md#esito-b02) · [Passaggio a B03](b00.md#handoff)
+[Esito locale, prove e limiti](registro.md#esito-b02) · [Blocco successivo](#b03)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Conservare la ricevuta al retry. Mostrare sul lavoro esistente un esito parziale rilevante senza generare un contatto dalla diagnostica.
 
@@ -130,6 +130,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 <a id="b03"></a>
 
 ## B03 · Regia e interpretazione senza effetti
+
+[Esito locale, prove e limiti](registro.md#esito-b03) · [Passaggio a B04](b00.md#handoff)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Validare identità e grafo finito. Impedire che il modello costruisca una causa indipendente o un passaggio implicito.
 

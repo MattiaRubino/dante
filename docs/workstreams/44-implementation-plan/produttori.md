@@ -2,6 +2,10 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+## B03 · Regia senza nuovi produttori
+
+Nel [servizio Home](../../../apps/backend/src/dante/modules/chat/service.py) il tentativo ripetuto rilegge l’esito sotto il controllo del titolare. Una proposta linguistica non può formare una causa, una ricevuta, un ordine di pubblicazione o una conferma. [La decisione locale](../../../apps/backend/src/dante/modules/intelligence/application/automation.py) esige storia completa, ingresso e arco esatti, identità canonica e limiti sia iniziali sia correnti. Continuazione e controllo restano al proprietario. Il profilo effettivo è chiuso. Le [prove](registro.md#esito-b03) su configurazioni sintetiche non attestano persistenza, numero di card o consegne su worker reali.
+
 <a id="letture-b02"></a>
 
 ## B02 · Recupero di una richiesta
@@ -86,18 +90,18 @@ Le righe seguenti completano l’[inventario fisico con collegamenti alle righe 
 
 ## V31–V50 · Registro delle differenze da osservare
 
-Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccordi-casi.md#cicli) e alla [scheda del 44](cicli-automazioni.md#prove). I conteggi attesi riguardano ogni configurazione descritta nella singola variante. **NR** significa non rilevato, mai zero osservato. Nessuna delle varianti è stata eseguita. La matrice specifica per ogni percorso quale confine dovrà produrre la misura. Gli archi di prova sono sintetici.
+Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccordi-casi.md#cicli) e alla [scheda del 44](cicli-automazioni.md#prove). I conteggi attesi riguardano ogni configurazione descritta nella singola variante. **NR** significa non rilevato, mai zero osservato. I dati di [B03](registro.md#esito-b03) distinguono decisioni pure da conteggi di esecuzione. Le altre misure restano aperte. La matrice specifica per ogni percorso quale confine dovrà produrre la misura. Gli archi di prova sono sintetici.
 
 | Variante | Produttore → consumatore e prova mancante | Conteggio o condizione attesa | Osservato |
 |---|---|---|---|
-| V31 | Politica → validatore B03 | 0 revisioni cicliche attivate, anche con alias. | NR |
+| V31 | Politica → validatore B03 | 0 revisioni cicliche attivate, anche con alias. | Respinte configurazioni con ciclo diretto, transitivo e alias. Nessun aggiornamento del profilo immutabile. Registro attivo NR. |
 | V32 | Card → regia B05–07 | 1 card, 0 nuove invocazioni, lavori o effetti di rientro. | NR |
-| V33 | Nodo B → A dopo riavvio B03–05 | 0 nuovi nodi A. Ricevuta RULE_REENTRY. | NR |
-| V34 | A → B, C in B03 | 0 B e 1 C nel profilo sintetico ammesso, 0 entrambi nel profilo iniziale. | NR |
+| V33 | Nodo B → A dopo riavvio B03–05 | 0 nuovi nodi A. Ricevuta RULE_REENTRY. | RULE_REENTRY con antenato ricostruito e alias. Riavvio e nodi persistiti NR. |
+| V34 | A → B, C in B03 | 0 B e 1 C nel profilo sintetico ammesso, 0 entrambi nel profilo iniziale. | Decisioni pure su B e C, 0 e 1 ammesse nella fixture, 0 e 0 con il profilo chiuso. Uscite operative NR. |
 | V35 | Conferma da UI e coda → comando B02, B11 | 0 radici aggiuntive per la conferma duplicata, 1 per il nuovo comando indipendente. | NR |
 | V36 | B e C → D in PostgreSQL B05 | 1 prenotazione, 1 lavoro, 2 riferimenti allo stesso vincitore. | NR |
 | V37 | D ed E → ultimo posto o saldo B04–05 | 1 ammesso, 0 riserve orfane per ciascuna gara. | NR |
-| V38 | Regia → capacità B03–05 | Massimo ammesso a parità di facoltà, 0 partenze eccedenti ogni dimensione. | NR |
+| V38 | Regia → capacità B03–05 | Massimo ammesso a parità di facoltà, 0 partenze eccedenti ogni dimensione. | Nove dimensioni al limite ammesse, nove primi eccessi respinti. Termine esclusivo. Partenze NR. |
 | V39 | Commit → uscita B05 | Stessa chiave dopo rollback certo, 1 uscita a commit confermato, 0 nuove nell’incertezza. | NR |
 | V40 | Gateway → contabilità B04–05 | 1 debito incerto, 1 regolamento per due ricevute uguali, 0 invii sostitutivi. | NR |
 | V41 | Due notifiche → fonte B13 | 1 fatto canonico, 0 radici aggiunte. | NR |

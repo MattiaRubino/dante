@@ -2,6 +2,10 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B03 · Regia senza effetti
+
+G06 raccoglie i [segmenti e le dipendenze](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) prima del [matching](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py). Home recupera prima le richieste già ammesse. G07–08 separano [profili](../../../apps/backend/src/dante/modules/intelligence/application/interpretation_profiles.py), [decodifica](../../../apps/backend/src/dante/modules/intelligence/contracts/bounded_json.py), [legame con la fonte](../../../apps/backend/src/dante/modules/intelligence/application/interpretation.py) e controllo semantico. G09 usa ContextPlan e InformationNeed per le [prove sintetiche](../../../apps/backend/src/dante/modules/intelligence/application/turn_results.py). La [proiezione Chat](../../../apps/backend/src/dante/modules/chat/projection.py) compone gli esiti IT/EN senza modificare il router. G27 limita [radici e archi](../../../apps/backend/src/dante/modules/intelligence/application/automation.py). Restano separati gateway, persistenza, disponibilità reale e conferma della vista. [Riscontri e limiti](registro.md#esito-b03).
+
 ## Aggiornamento B02 · Recupero Home
 
 G04 espone [chatTurnOutcome](../../../apps/backend/src/dante/modules/chat/api.py) e rigenera [schema e client](../../../packages/api-client/src/index.ts). G24 mantiene la chiave di turno della [storia](../../../apps/backend/src/dante/modules/chat/history.py) e lo schema 203–206. G05 verifica [contratto e finestra](../../../apps/web/src/features/home/ui/ai-surface/remote.ts), [sessione e bozza](../../../apps/web/src/features/home/ui/ai-surface/conversation.tsx) e [posizione](../../../apps/web/src/features/home/ui/ai-surface/reading.ts). Il vecchio ripiego che attribuiva ogni 422 alla lunghezza è ritirato. G25 resta aperto per ricevute autonome, barriera durevole e manifesti di B05. [Riscontri e rientro](registro.md#esito-b02).
