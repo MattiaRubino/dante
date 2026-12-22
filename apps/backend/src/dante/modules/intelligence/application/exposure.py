@@ -4,9 +4,12 @@ The local book exercises the same movement arithmetic as the Home reader.
 It cannot issue a durable claim. Only the PostgreSQL owner can do that.
 """
 
+from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
+from fractions import Fraction
 from threading import RLock
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -220,7 +223,8 @@ class Position:
         if unit is Unit.TOKENS:
             if self.tokens is None:
                 return Balance(exposed=requested)
-            return Balance(confirmed=self.tokens)
+            pending = max(0, requested - self.tokens) if self.amount.conflict else 0
+            return Balance(confirmed=self.tokens, exposed=pending)
         return Balance(confirmed=requested)
 
 
@@ -380,6 +384,7 @@ class Forecast:
                 self._positions[pos.reservation.key] = replace(
                     pos,
                     released=False,
+                    tokens=max(pos.tokens or 0, proof.tokens or 0),
                     amount=replace(
                         current, conflict=True, confirmed=max(current.confirmed, proof.nano or 0)
                     ),
@@ -429,9 +434,114 @@ class Forecast:
                 pos,
                 last=proof,
                 amount=updated,
-                tokens=proof.tokens if proof.tokens is not None else pos.tokens,
+                tokens=(
+                    max(pos.tokens or 0, proof.tokens or 0)
+                    if conflict
+                    else proof.tokens
+                    if kind is Kind.SUBSTITUTE or proof.tokens is not None
+                    else pos.tokens
+                ),
                 released=kind is Kind.NOT_SENT and not conflict,
             )
             self._proofs[proof.identity] = proof
             self._positions[pos.reservation.key] = updated_pos
             return updated_pos
+
+
+class Result(StrEnum):
+    DENIED = "denied"
+    ERROR = "error"
+    CANCELLED = "cancelled"
+    REFUSED = "refused"
+    QUALIFIED = "qualified"
+
+
+@dataclass(frozen=True, slots=True)
+class Observation:
+    """One evaluated request, including every attempt and verification cost."""
+
+    family: str
+    configuration: str
+    result: Result
+    attempts: int
+    corrections: int
+    provider: Balance
+    local_nano: int
+    elapsed_ms: int
+    on_time: bool
+    denial: str | None = None
+
+    def __post_init__(self) -> None:
+        count(self.elapsed_ms)
+        count(self.local_nano)
+        if (
+            not self.family
+            or not self.configuration
+            or not isinstance(self.result, Result)
+            or count(self.corrections) > count(self.attempts)
+            or (self.result is Result.DENIED) != bool(self.denial)
+            or (self.result is Result.DENIED and (self.attempts or self.provider.total))
+            or self.provider.opening
+        ):
+            raise ValueError("invalid_observation")
+
+
+@dataclass(frozen=True, slots=True)
+class Cohort:
+    received: int
+    admitted: int
+    denials: tuple[tuple[str, int], ...]
+    errors: int
+    cancelled: int
+    refusals: int
+    attempts: int
+    corrections: int
+    qualified: int
+    timely_qualified: int
+    provider: Balance
+    local_nano: int
+    completion_ms: tuple[int, ...]
+
+    def cost_per_result(self) -> tuple[Fraction, Fraction] | None:
+        if not self.qualified:
+            return None
+        return (
+            Fraction(self.local_nano + self.provider.confirmed, self.qualified),
+            Fraction(self.local_nano + self.provider.total, self.qualified),
+        )
+
+    def percentile_ms(self, percentile: int) -> int | None:
+        """Nearest rank on all qualified times within this cohort."""
+        if not 1 <= count(percentile) <= 100:
+            raise ValueError("invalid_percentile")
+        if not self.completion_ms:
+            return None
+        return self.completion_ms[(percentile * self.qualified - 1) // 100]
+
+
+def summarize(samples: Iterable[Observation]) -> dict[tuple[str, str], Cohort]:
+    """Offline C21/C22 comparison. No promotion or runtime policy decisions."""
+    groups: dict[tuple[str, str], list[Observation]] = defaultdict(list)
+    for row in samples:
+        groups[row.family, row.configuration].append(row)
+    report = {}
+    for key, group in groups.items():
+        results = Counter(row.result for row in group)
+        denials = Counter(row.denial for row in group if row.denial)
+        useful = [row for row in group if row.result is Result.QUALIFIED]
+        report[key] = Cohort(
+            len(group),
+            len(group) - denials.total(),
+            tuple(sorted(denials.items())),
+            results[Result.ERROR],
+            results[Result.CANCELLED],
+            results[Result.REFUSED],
+            sum(r.attempts for r in group),
+            sum(r.corrections for r in group),
+            len(useful),
+            sum(r.on_time for r in useful),
+            sum((r.provider for r in group), Balance()),
+            sum(r.local_nano for r in group),
+            tuple(sorted(r.elapsed_ms for r in useful)),
+        )
+    return report

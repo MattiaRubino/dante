@@ -206,3 +206,61 @@ def test_repair_cannot_abandon_the_original_budget_or_extend_expiry() -> None:
             book.reserve(changed, NOW)
     book.reserve(second, NOW)
     assert book.balance(limit) == Balance(confirmed=3, reserved=10)
+
+
+def test_cost_comparison_keeps_failures_latency_and_denied_families_visible() -> None:
+    from fractions import Fraction
+
+    from dante.modules.intelligence.application.exposure import Observation, Result, summarize
+
+    ok = Observation("short", "one", Result.QUALIFIED, 1, 0, Balance(confirmed=2), 1, 30, True)
+    failed = replace(
+        ok,
+        result=Result.ERROR,
+        attempts=2,
+        corrections=1,
+        provider=Balance(confirmed=1, exposed=6),
+        on_time=False,
+    )
+    denied = Observation("long", "one", Result.DENIED, 0, 0, Balance(), 0, 1, False, "capacity")
+    report = summarize(
+        [
+            ok,
+            replace(ok, elapsed_ms=300, on_time=False),
+            failed,
+            denied,
+            denied,
+            replace(ok, configuration="two"),
+        ]
+    )
+    short = report["short", "one"]
+    assert (short.received, short.admitted, short.attempts, short.corrections, short.errors) == (
+        3,
+        3,
+        4,
+        1,
+        1,
+    )
+    assert (short.qualified, short.timely_qualified) == (2, 1)
+    assert (short.percentile_ms(50), short.percentile_ms(95)) == (30, 300)
+    assert short.cost_per_result() == (Fraction(4), Fraction(7))
+    long = report["long", "one"]
+    assert (long.received, long.admitted, long.denials) == (2, 0, (("capacity", 2),))
+    assert long.cost_per_result() is None
+    assert long.percentile_ms(99) is None
+    with pytest.raises(ValueError, match="invalid_observation"):
+        replace(denied, attempts=1)
+
+
+def test_disputed_token_evidence_cannot_free_quota() -> None:
+    limit = Limit("project", Unit.USD_NANO, JAN, 1, 50)
+    tokens = replace(limit, unit=Unit.TOKENS)
+    book = Forecast((limit, tokens))
+    attempt = uuid7()
+    book.allocate(request(), NOW, uuid7(), attempt)
+    final = Proof("source", "project", "receipt", attempt, Kind.FINAL, 4, tokens=6)
+    book.reconcile(final)
+    assert book.balance(tokens) == Balance(confirmed=6)
+    with pytest.raises(ValueError, match="receipt_conflict"):
+        book.reconcile(replace(final, tokens=3))
+    assert book.balance(tokens) == Balance(confirmed=6, exposed=14)
