@@ -8,7 +8,7 @@
     "name": "invalidate_availability",
     "ownership_class": "dante_owned"
   },
-  "purpose": "Route both row images to the canonical person, invalidating a decision once per transaction, including direct DML.",
+  "purpose": "Route both row images to the canonical person, invalidating a decision once per transaction, including direct DML. Revision 210 restricts context-field access to membership updates.",
   "classification": {
     "persistence_role": "availability_invalidation",
     "canonicality": "capability_surface",
@@ -89,7 +89,7 @@
   },
   "proof": {
     "obligations": [
-      "Route both row images to the canonical person, invalidating a decision once per transaction, including direct DML."
+      "Route both row images to the canonical person, invalidating a decision once per transaction, including direct DML. Revision 210 restricts context-field access to membership updates."
     ],
     "test_refs": [
       "apps/backend/tests/integration/database/test_migrations.py",

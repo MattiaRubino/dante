@@ -525,10 +525,11 @@ async def test_monthly_all_day_event_following_edit_resolves_midnight_and_preser
     materializer = RoutineOccurrenceMaterializationApplication(runtime.session_factory)
     timeline = TemporalTimelineApplication(runtime.session_factory)
     series = RecurringSeriesEditApplication(runtime.session_factory)
-    first_day = date(2026, 11, 16)
-    selected_day = date(2026, 12, 21)
-    next_day = date(2027, 1, 18)
-    end_exclusive = date(2027, 1, 20)
+    # Same third Mondays and zone offsets, with the selected anchor still in the future.
+    first_day = date(2037, 11, 16)
+    selected_day = date(2037, 12, 21)
+    next_day = date(2038, 1, 18)
+    end_exclusive = date(2038, 1, 20)
     zone = ZoneInfo("Europe/Rome")
     recurrence = replace(
         _daily_named_zone(),
@@ -560,7 +561,7 @@ async def test_monthly_all_day_event_following_edit_resolves_midnight_and_preser
         )
         # Both checkpoint and timeline read impose a 62-day maximum. Keep
         # adjacent half-open windows to cover the three monthly occurrences.
-        boundary = date(2026, 12, 17)
+        boundary = date(2037, 12, 17)
         windows = ((first_day, boundary), (boundary, end_exclusive))
         instances = {}
         for index, (window_start, window_end) in enumerate(windows, start=1):

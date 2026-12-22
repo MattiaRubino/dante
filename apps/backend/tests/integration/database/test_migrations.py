@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261222_209"
+_CURRENT_HEAD = "20261222_211"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -258,6 +258,26 @@ def test_existing_people_receive_empty_guards_on_upgrade(
         ).fetchone() == (1, 1, 1)
 
 
+def test_availability_guard_cannot_be_removed(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261222_209")
+    with pytest.raises(RuntimeError, match="Drain protected readers"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261222_209"}
+
+
+def test_availability_routing_is_forward_only(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261222_210")
+    with pytest.raises(
+        RuntimeError, match="Availability record routing requires a forward migration"
+    ):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261222_210"}
+
+
 def test_current_repository_head_refuses_downgrade_by_design(
     provisioned_database: Any,
     alembic_config: Config,
@@ -268,7 +288,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Drain protected readers"):
+    with pytest.raises(RuntimeError, match="Drain materialization cycles"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}

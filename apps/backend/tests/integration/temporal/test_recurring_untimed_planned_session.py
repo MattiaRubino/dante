@@ -264,8 +264,12 @@ async def test_recurring_activity_retry_after_binding_failure_creates_one_comple
         async def fail_binding(**_kwargs: Any) -> None:
             raise OccurrencePersistenceError("Injected failure after Activity authoring")
 
-        original_bind = materialization._bind_activity
-        monkeypatch.setattr(materialization, "_bind_activity", fail_binding)
+        original_bind = RoutineOccurrenceMaterializationApplication._bind_activity
+        monkeypatch.setattr(
+            RoutineOccurrenceMaterializationApplication,
+            "_bind_activity",
+            staticmethod(fail_binding),
+        )
 
         async def checkpoint() -> None:
             await materialization.checkpoint_window(
@@ -288,6 +292,15 @@ async def test_recurring_activity_retry_after_binding_failure_creates_one_comple
             end=date(2026, 10, 7),
         )
         assert len(occurrences) == 1
+        async with runtime.session_factory.begin() as db:
+            assert (
+                await db.execute(
+                    text(
+                        "SELECT phase,generation,last_step FROM dante.availability_cycle WHERE self_person_ref=:actor"
+                    ),
+                    {"actor": actor},
+                )
+            ).one() == ("pending", 1, 1)
         operation = f"b14:occurrence-activity:{occurrences[0]}"
         with psycopg.connect(
             **migrated_database.connection_kwargs(
@@ -300,9 +313,19 @@ async def test_recurring_activity_retry_after_binding_failure_creates_one_comple
                 "WHERE self_person_ref=%s AND operation_id=%s",
                 (actor, operation),
             ).fetchone() == (0,)
-        monkeypatch.setattr(materialization, "_bind_activity", original_bind)
+        monkeypatch.setattr(
+            RoutineOccurrenceMaterializationApplication, "_bind_activity", original_bind
+        )
         await checkpoint()
         async with runtime.session_factory() as session, session.begin():
+            assert (
+                await session.execute(
+                    text(
+                        "SELECT phase,generation,last_step FROM dante.availability_cycle WHERE self_person_ref=:actor"
+                    ),
+                    {"actor": actor},
+                )
+            ).one() == ("closed", 2, 2)
             bindings = (
                 (
                     await session.execute(

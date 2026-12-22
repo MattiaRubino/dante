@@ -115,18 +115,18 @@
       "AI-AVAILABILITY"
     ],
     "standalone_entries": {
-      "tables": 263,
+      "tables": 264,
       "views": 5,
       "routines": 281,
-      "total": 549
+      "total": 550
     },
     "embedded_objects": {
-      "triggers": 221,
-      "physical_indexes": 544
+      "triggers": 222,
+      "physical_indexes": 546
     },
     "constraints": {
-      "foreign_keys": 472,
-      "check_constraints": 665
+      "foreign_keys": 473,
+      "check_constraints": 666
     }
   },
   "technical_foundation": {

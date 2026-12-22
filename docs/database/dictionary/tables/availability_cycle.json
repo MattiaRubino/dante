@@ -1,0 +1,349 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.availability_cycle",
+    "type": "table",
+    "schema": "dante",
+    "name": "availability_cycle",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Preserve native checkpoint identity and block strong conclusions until every policy write commits.",
+  "classification": {
+    "persistence_role": "availability_revision",
+    "canonicality": "technical",
+    "family": "availability"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/protezione-temporale.md",
+      "docs/architecture/ai/43-low-level-design/19-persistenza.md"
+    ],
+    "domain_concepts": [
+      "Person",
+      "Schedule",
+      "Occurrence",
+      "Session"
+    ],
+    "logical_families": [
+      "Temporal"
+    ],
+    "reference_families": [
+      "NativeRef"
+    ],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-AVAILABILITY",
+    "alembic_revision": "20261222_211",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.availability",
+      "symbol": "AvailabilityCycleRow"
+    },
+    "runtime_acl_stage": "AI-AVAILABILITY"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable personal calendar root.",
+        "semantic_type": null,
+        "value_contract": "Personal availability revision. Zero transaction marker denotes initial state."
+      },
+      {
+        "name": "operation_id",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable native checkpoint key.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "source_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Routine or Event source, retained after retirement.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "starts",
+        "postgres_type": "date",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "First civil date.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "ends",
+        "postgres_type": "date",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive civil bound.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "zone",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original IANA zone.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Attempt fence across recovery.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "epoch",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original authority generation.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "membership_rev",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original membership.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "phase",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Pending or closed.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      },
+      {
+        "name": "last_step",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Last committed step.",
+        "semantic_type": null,
+        "value_contract": "Native materialization under the personal guard."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_availability_cycle",
+      "columns": [
+        "self_person_ref",
+        "operation_id"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_availability_cycle_guard",
+        "columns": [
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "availability_guard",
+          "columns": [
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Bind the generation to a protected calendar."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_availability_cycle_bounds",
+        "expression_contract": "generation > 0 AND epoch > 0 AND membership_rev > 0 AND ends > starts AND ((phase = 'pending' AND last_step = 1) OR (phase = 'closed' AND last_step = 2))",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_availability_cycle",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "self_person_ref",
+          "operation_id"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Recover by scoped operation.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_availability_cycle_pending",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "self_person_ref",
+          "source_ref"
+        ],
+        "predicate": "phase = 'pending'",
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Single open cycle and bounded lookup by person.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [
+      {
+        "name": "av_availability_cycle",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "self_person_ref",
+          "direct"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
+      }
+    ],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Only one pending operation per personal source.",
+    "chronology": "Step one commits the native checkpoint. Step two commits all policy effects and closure.",
+    "immutability_policy": "Generation fences displaced workers. Never expire an open cycle by age."
+  },
+  "lifecycle": {
+    "retention": "Bound to the person and the lifetime of the protected read protocol.",
+    "redaction": "No calendar content, session details or user text.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Retain incomplete cycles and closed evidence through the native replay horizon."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "generation",
+          "phase",
+          "last_step"
+        ],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Preserve native checkpoint identity and block strong conclusions until every policy write commits."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/temporal/test_recurring_untimed_planned_session.py"
+    ],
+    "staged_evidence": []
+  }
+}

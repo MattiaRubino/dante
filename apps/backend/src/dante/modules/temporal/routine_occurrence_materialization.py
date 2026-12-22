@@ -22,12 +22,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from dante.modules.temporal import availability_cycle
 from dante.modules.temporal.authoring import (
     ActivityChildIntent,
     AuthoringLifeAreaIntent,
     AuthoringResult,
     TemporalAuthoringApplication,
 )
+from dante.modules.temporal.availability_guard import lock_roots, restartable
 from dante.modules.temporal.event_occurrence_policy import (
     EventOccurrencePolicyApplication,
     EventOccurrencePolicyPersistenceError,
@@ -1033,61 +1035,78 @@ class RoutineOccurrenceMaterializationApplication:
             )
             for owner, source_ref in sources:
                 if owner == "event" and source_ref in pending_first:
-                    # Legacy B06 conversion excluded the first Event coordinate.
-                    # Recover it atomically only when its original provenance,
-                    # Event Schedule and current Recurrence still agree. Regular
-                    # sources return NULL through an indexed constant-time read.
-                    async with self._session_factory() as repair_session, repair_session.begin():
-                        await repair_session.execute(
-                            text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
-                        )
-                        await repair_session.execute(
+                    # Independent, complete repair under the original source gate.
+                    async with self._session_factory() as repair, repair.begin():
+                        await repair.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+                        await repair.execute(
                             text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                             {"key": f"dante:recurrence-materialization:{source_ref}"},
                         )
-                        await repair_session.scalar(
+                        if await repair.scalar(
+                            text("SELECT to_regclass('dante.availability_guard') IS NOT NULL")
+                        ):
+                            await lock_roots(repair, self_person_ref)
+                        await repair.scalar(
                             text("SELECT dante.repair_self_event_legacy_first(:actor,:source)"),
                             {"actor": self_person_ref, "source": source_ref},
                         )
-                # A transaction-level lock covers checkpoint + ALL subsequent
-                # policy writes, even though the downstream applications own
-                # independent transactions. Hard-delete takes this same key
-                # before skipping an instance or deleting the series.
-                # Transaction end always releases the lock, including on error.
-                async with self._session_factory() as gate, gate.begin():
-                    await gate.execute(
-                        text("SELECT pg_advisory_xact_lock(hashtextextended(:admission_key,0))"),
-                        {"admission_key": f"dante:recurrence-materialization:{source_ref}"},
-                    )
-                    checkpoint = await self._occurrences.checkpoint(
+                request = availability_cycle.Step(
+                    _window_source_operation_id(
+                        root_operation_id=operation_id,
                         owner=owner,
-                        self_person_ref=self_person_ref,
                         source_ref=source_ref,
-                        operation_id=_window_source_operation_id(
-                            root_operation_id=operation_id,
-                            owner=owner,
-                            source_ref=source_ref,
-                            start_date=start_date,
-                            end_date_exclusive=end_date_exclusive,
-                            effective_zone_id=effective_zone_id,
-                        ),
                         start_date=start_date,
                         end_date_exclusive=end_date_exclusive,
                         effective_zone_id=effective_zone_id,
-                    )
-                    checkpoints.append(checkpoint)
-                    if owner == "routine":
-                        await self._apply_routine_policy(
-                            self_person_ref=self_person_ref,
-                            source_ref=source_ref,
-                            checkpoint=checkpoint,
-                        )
-                    elif owner == "event":
-                        await self._apply_event_policy(
-                            self_person_ref=self_person_ref,
-                            source_ref=source_ref,
-                            checkpoint=checkpoint,
-                        )
+                    ),
+                    start_date,
+                    end_date_exclusive,
+                    effective_zone_id,
+                )
+                for attempt in range(3):
+                    try:
+                        async with availability_cycle.reserve_pair(self._session_factory) as (
+                            gate,
+                            child,
+                        ):
+                            checkpoint, cycle, recovering = await availability_cycle.checkpoint(
+                                gate,
+                                child,
+                                self._occurrences,
+                                self_person_ref,
+                                owner,
+                                source_ref,
+                                request,
+                            )
+                            joined = RoutineOccurrenceMaterializationApplication(
+                                async_sessionmaker(
+                                    await gate.connection(),
+                                    expire_on_commit=False,
+                                    join_transaction_mode="create_savepoint",
+                                )
+                            )
+                            apply_policy = (
+                                joined._apply_routine_policy
+                                if owner == "routine"
+                                else joined._apply_event_policy
+                            )
+                            await apply_policy(
+                                self_person_ref=self_person_ref,
+                                source_ref=source_ref,
+                                checkpoint=checkpoint,
+                            )
+                            if cycle is not None:
+                                cycle.phase = "closed"
+                                cycle.last_step = 2
+                    except Exception as exc:
+                        if attempt == 2 or not restartable(exc):
+                            raise
+                        continue
+                    if not recovering:
+                        checkpoints.append(checkpoint)
+                        break
+                else:
+                    raise OccurrencePersistenceError("Concurrent recovery did not settle")
         except (
             RoutineOccurrencePolicyPersistenceError,
             EventOccurrencePolicyPersistenceError,

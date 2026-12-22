@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from dante.modules.temporal.availability_guard import lock_roots
 from dante.modules.temporal.event import _read_event_in_session
 from dante.modules.temporal.event_occurrence_policy import EventOccurrencePolicyApplication
 from dante.modules.temporal.life_area import (
@@ -1306,6 +1307,7 @@ class RecurringSeriesEditApplication:
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
             {"key": f"dante:recurrence-materialization:{source_ref}"},
         )
+        await lock_roots(session, self_person_ref)
         routine_owned = await session.scalar(
             text(
                 "SELECT EXISTS(SELECT 1 FROM dante.list_self_routines(:actor) "

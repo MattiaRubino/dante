@@ -17,6 +17,7 @@ from dante.modules.intelligence.application.timeline_intent import Operation, Re
 from dante.modules.intelligence.application.week_intent import looks_like
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import authoring, personal_plan
+from dante.modules.temporal.availability_guard import UnprotectedError, lock_roots
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 
@@ -202,6 +203,12 @@ def describe(plan: Ticket, it: bool) -> str:
 async def apply(
     db: AsyncSession, ctx: DanteContext, plan: Ticket, now: datetime, turn: UUID, undo: bool
 ) -> Ticket:
+    # Preserve the caller's SERIALIZABLE snapshot and Home refusal policy.
+    # Lock before recomputing the option, even on an empty destination.
+    try:
+        await lock_roots(db, ctx.self_person_ref)
+    except UnprotectedError as exc:
+        raise personal_plan.ProtectedPlanError from exc
     if undo:
         if not plan.source or not plan.after:
             raise personal_plan.ProtectedPlanError
