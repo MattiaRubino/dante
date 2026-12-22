@@ -1,0 +1,229 @@
+"""Finite, non-executing cross-rule admission. No installed automation edges."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from graphlib import CycleError, TopologicalSorter
+from uuid import UUID
+
+
+class Cause(StrEnum):
+    USER_COMMAND = "user_command"
+    SCHEDULE_OCCURRENCE = "schedule_occurrence"
+    EXTERNAL_CHANGE = "external_change"
+    DERIVED = "derived"
+    CONTINUATION = "continuation"
+    CONTROL = "control"
+    UNKNOWN = "unknown"
+
+
+ROOTS = frozenset({Cause.USER_COMMAND, Cause.SCHEDULE_OCCURRENCE, Cause.EXTERNAL_CHANGE})
+
+
+@dataclass(frozen=True, slots=True)
+class Budget:
+    depth: int
+    children: int
+    nodes: int
+    candidates: int
+    effects: int
+    inferences: int
+    attempts: int
+    cost: int
+    tokens: int
+
+    def values(self) -> tuple[int, ...]:
+        return (
+            self.depth,
+            self.children,
+            self.nodes,
+            self.candidates,
+            self.effects,
+            self.inferences,
+            self.attempts,
+            self.cost,
+            self.tokens,
+        )
+
+    def __post_init__(self) -> None:
+        if any(type(n) is not int or n < 0 for n in self.values()):
+            raise ValueError("invalid_limits")
+
+
+@dataclass(frozen=True, slots=True)
+class Rules:
+    revision: int
+    rules: frozenset[str]
+    aliases: tuple[tuple[str, str], ...]
+    ingress: frozenset[tuple[Cause, str]]
+    edges: frozenset[tuple[str, str, str]]
+    maximum: Budget
+
+    def canonical(self, name: str) -> str:
+        return dict(self.aliases).get(name, name)
+
+    def __post_init__(self) -> None:
+        names = dict(self.aliases)
+        if (
+            self.revision < 1
+            or len(names) != len(self.aliases)
+            or self.rules.intersection(names)
+            or any(not k.strip() for k in self.rules.union(names))
+            or not set(names.values()) <= self.rules
+        ):
+            raise ValueError("ambiguous_rule")
+        if any(
+            not isinstance(c, Cause) or c not in ROOTS or r not in self.rules
+            for c, r in self.ingress
+        ):
+            raise ValueError("invalid_entry")
+        graph: TopologicalSorter[str] = TopologicalSorter()
+        for source, fact, target in self.edges:
+            if source not in self.rules or target not in self.rules or not fact.strip():
+                raise ValueError("invalid_edge")
+            graph.add(target, source)
+        try:
+            graph.prepare()
+        except CycleError:
+            raise ValueError("rule_cycle") from None
+
+
+CLOSED = Rules(1, frozenset(), (), frozenset(), frozenset(), Budget(0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+
+@dataclass(frozen=True, slots=True)
+class Node:
+    root: UUID
+    ref: UUID
+    parent: UUID | None
+    rule: str
+    fact: str
+
+
+@dataclass(frozen=True, slots=True)
+class History:
+    """Owner-provided chain and cumulative root consumption, never model fields."""
+
+    root: UUID
+    cause: Cause
+    chain: tuple[Node, ...]
+    consumed: Budget
+    deadline: datetime
+    proven: bool
+    authorized: bool
+    paused: bool = False
+
+
+def assess(
+    pinned: Rules,
+    current: Rules,
+    history: History,
+    target: str,
+    fact: str,
+    estimate: Budget,
+    now: datetime,
+) -> str:
+    if not history.proven or not isinstance(history.cause, Cause) or history.cause is Cause.UNKNOWN:
+        return "CAUSE_UNPROVEN"
+    if not history.authorized:
+        return "AUTHORITY_CHANGED"
+    if history.cause in (Cause.CONTINUATION, Cause.CONTROL):
+        return "OWNER_ONLY"
+    revisions = (pinned, current)
+    if current.revision < pinned.revision or (
+        current.revision == pinned.revision and current != pinned
+    ):
+        return "HISTORY_UNSAFE"
+    rule = pinned.canonical(target)
+    if current.canonical(target) != rule:
+        return "HISTORY_UNSAFE"
+    if history.cause not in ROOTS or len(history.chain) != history.consumed.depth:
+        return "HISTORY_UNSAFE"
+    if (
+        history.consumed.nodes < len(history.chain)
+        or history.consumed.candidates < history.consumed.nodes
+        or history.consumed.children < max(len(history.chain) - 1, 0)
+        or not fact.strip()
+        or history.deadline.utcoffset() is None
+        or now.utcoffset() is None
+    ):
+        return "HISTORY_UNSAFE"
+    ancestors: set[str] = set()
+    ids: set[UUID] = set()
+    parent = None
+    for index, node in enumerate(history.chain):
+        if (
+            node.root != history.root
+            or node.parent != parent
+            or node.ref in ids
+            or node.rule in ancestors
+            or node.ref == node.root
+            or not node.fact.strip()
+        ):
+            return "HISTORY_UNSAFE"
+        if parent is None:
+            if (history.cause, node.rule) not in pinned.ingress:
+                return "HISTORY_UNSAFE"
+        elif (history.chain[index - 1].rule, node.fact, node.rule) not in pinned.edges:
+            return "HISTORY_UNSAFE"
+        ancestors.add(node.rule)
+        ids.add(node.ref)
+        parent = node.ref
+    if rule in ancestors:
+        return "RULE_REENTRY"
+    for policy in revisions:
+        if history.chain:
+            if (history.chain[-1].rule, fact, rule) not in policy.edges:
+                return "EDGE_DENIED"
+        elif (history.cause, rule) not in policy.ingress:
+            return "EDGE_DENIED"
+    if now >= history.deadline:
+        return "DEADLINE"
+    if history.paused:
+        return "SOURCE_PAUSED"
+    if (
+        estimate.depth != 1
+        or estimate.nodes != 1
+        or estimate.candidates != 1
+        or estimate.children != int(bool(history.chain))
+    ):
+        return "INVALID_ESTIMATE"
+    for used, extra, initial, live in zip(
+        history.consumed.values(),
+        estimate.values(),
+        pinned.maximum.values(),
+        current.maximum.values(),
+        strict=True,
+    ):
+        if used + extra > min(initial, live):
+            return "LIMIT"
+    return "ELIGIBLE"
+
+
+@dataclass(frozen=True, slots=True)
+class Progress:
+    part: UUID
+    revision: int
+    missing: str
+    basis: UUID
+    result: str
+
+
+def may_revisit(
+    step: Progress,
+    seen: tuple[Progress, ...],
+    *,
+    maximum: int,
+    remaining_ms: int,
+    remaining_cost: int,
+) -> bool:
+    """A later clock or a fresh attempt ID alone is not progress."""
+    return (
+        len(seen) < maximum
+        and remaining_ms > 0
+        and remaining_cost >= 0
+        and step not in seen
+        and step.revision > 0
+        and bool(step.missing.strip())
+        and bool(step.result.strip())
+    )

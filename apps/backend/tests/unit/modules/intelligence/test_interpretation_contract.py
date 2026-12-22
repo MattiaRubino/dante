@@ -1,11 +1,29 @@
 """Local interpretation, from original bytes to independently checked source bindings."""
 
+import json
+from dataclasses import replace
+from datetime import UTC, datetime
+from uuid import uuid4
+
 import pytest
 
+from dante.modules.intelligence.application.interpretation import (
+    Answer,
+    Candidate,
+    Limits,
+    ProposalError,
+    Terminal,
+    interpret,
+    prepare_view,
+)
+from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.application.structured_output import (
     StructuredOutputValidationError,
     validate_structured_output,
 )
+from dante.modules.intelligence.application.turn_graph import Intake, State, prepare
+from dante.modules.intelligence.application.turn_policy import Scope, partition
+from dante.modules.intelligence.contracts.bounded_json import Bounds
 from dante.modules.intelligence.contracts.model_access import StructuredOutputContract
 
 
@@ -54,3 +72,237 @@ def test_original_json_limits_and_exact_nested_types() -> None:
         validate_structured_output(StructuredOutputContract("shape", '{"const":[true]}'), "[1]")
     with pytest.raises(StructuredOutputValidationError):
         validate_structured_output(StructuredOutputContract("shape", '{"$schema":"unknown"}'), "{}")
+
+
+QUERY = '{"profile": "availability_watch_v1", "parts": [{"segment": "a", "quote": "Controlla se", "role": "ask", "applies_to": "query"}, {"segment": "a", "quote": "oggi", "role": "day", "applies_to": "query"}, {"segment": "a", "quote": "tra le 15", "role": "window_start", "applies_to": "query"}, {"segment": "a", "quote": "e le 18", "role": "window_end", "applies_to": "query"}, {"segment": "a", "quote": "45 minuti", "role": "duration", "applies_to": "query"}, {"segment": "a", "quote": "consecutivi", "role": "continuous", "applies_to": "query"}, {"segment": "b", "quote": "Se ora non ci sono", "role": "when_absent", "applies_to": "watch"}, {"segment": "b", "quote": "ricontrolla", "role": "recheck", "applies_to": "watch"}, {"segment": "b", "quote": "pubblica", "role": "publish", "applies_to": "watch"}, {"segment": "b", "quote": "un solo avviso", "role": "at_most_one", "applies_to": "watch"}, {"segment": "b", "quote": "nel mio pannello", "role": "private_panel", "applies_to": "watch"}, {"segment": "b", "quote": "prima delle 14", "role": "before", "applies_to": "watch"}, {"segment": "c", "quote": "Non spostare niente", "role": "forbid_move", "applies_to": "both"}]}'
+
+MOVEMENT = '{"profile": "single_move_interpretation_v1", "parts": [{"segment": "a", "quote": "Sposta", "role": "move", "applies_to": "change"}, {"segment": "a", "quote": "solo la lezione di sabato", "role": "target", "applies_to": "change"}, {"segment": "a", "quote": "solo", "role": "one_occurrence", "applies_to": "change"}, {"segment": "a", "quote": "alle 11.30", "role": "new_start", "applies_to": "change"}, {"segment": "a", "quote": "se c\u2019è ancora spazio", "role": "only_if_free", "applies_to": "change"}, {"segment": "b", "quote": "Poi avvisami qui nel pannello", "role": "panel_after_success", "applies_to": "followup"}, {"segment": "c", "quote": "Non toccare la serie", "role": "protect_series", "applies_to": "change"}]}'
+
+MEMORY = '{"profile": "memory_claim_v1", "claims": [{"local": "a", "kind": "preference", "act": "remember", "anchors": [{"segment": "s1", "role": "directive", "quote": "Ricordati"}, {"segment": "s1", "role": "target", "quote": "inglese"}, {"segment": "s1", "role": "attitude", "quote": "preferisco"}, {"segment": "s1", "role": "duration", "quote": "45 minuti"}, {"segment": "s1", "role": "period", "quote": "la sera"}]}, {"local": "b", "kind": "preference", "act": "declare", "anchors": [{"segment": "s2", "role": "validity", "quote": "Questa settimana"}, {"segment": "s2", "role": "attitude", "quote": "preferisco"}, {"segment": "s2", "role": "period", "quote": "la mattina"}]}], "links": [{"from": "b", "relation": "exception_to", "to": "a"}]}'
+
+TEXT = "Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio pannello prima delle 14. Non spostare niente."
+MOVE = "Sposta solo la lezione di sabato alle 11.30, se c\u2019è ancora spazio. Poi avvisami qui nel pannello. Non toccare la serie."
+NOW = datetime(2027, 1, 14, 11, tzinfo=UTC)
+LIMITS = Limits(Bounds(4096, 6, 400, 5), 40, 180, 8192, 9000, 500, 50, 100, 1)
+SCOPE = Scope(15, True, True)
+
+
+def intake(text: str) -> Intake:
+    return prepare(
+        text,
+        request=uuid4(),
+        owner=uuid4(),
+        branch=uuid4(),
+        revision=1,
+        accepted=NOW,
+        zone="Europe/Rome",
+        locale="it",
+    )
+
+
+def propose(t: Intake, payload: str, profile: Profile = Profile.AVAILABILITY) -> Candidate:
+    view = prepare_view(t, profile, uuid4(), LIMITS, allowed=True)
+    return interpret(
+        view,
+        Answer(view.binding, Terminal.COMPLETE, payload.encode()),
+        current=t,
+        elapsed_ms=1,
+        allowed=True,
+    )
+
+
+def test_normalized_query_is_independent_of_model_order_and_retains_prohibitions() -> None:
+    t = intake(TEXT)
+    doc = json.loads(QUERY)
+    got = partition(t, SCOPE, propose(t, QUERY))
+    assert got == partition(t, SCOPE)
+    doc["parts"].pop()
+    doc["parts"].reverse()
+    assert got == partition(t, SCOPE, propose(t, json.dumps(doc)))
+    assert all("explicit_no_move" in p.constraints for p in got.graph.parts)
+    intent = got.intent
+    assert intent
+    assert intent.window_start.isoformat() == "2027-01-14T15:00:00+01:00"
+    assert intent.window_end.hour == 18
+    assert intent.duration_minutes == 45
+    assert intent.conditional_request
+    assert intent.conditional_request.publish_before.hour == 14
+    assert got.graph.links[0].predicate == "verified_no_window_now"
+    assert partition(t, Scope(), propose(t, QUERY)).intent is None
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "swapped",
+        "wrong_scope",
+        "duplicate",
+        "invented",
+        "absent",
+        "approved",
+        "version",
+        "null",
+        "unresolved",
+        "repeated",
+        "root",
+    ],
+)
+def test_well_formed_words_cannot_change_meaning_or_grant_authority(case: str) -> None:
+    doc = json.loads(QUERY)
+    rows = doc["parts"]
+    text = TEXT
+    match case:
+        case "swapped":
+            rows[3]["role"], rows[-2]["role"] = rows[-2]["role"], rows[3]["role"]
+        case "wrong_scope":
+            rows[1]["applies_to"] = "watch"
+        case "duplicate":
+            rows.append(rows[1])
+        case "invented":
+            rows[4]["quote"] = "30 minuti"
+        case "absent":
+            rows.pop(3)
+        case "approved":
+            doc["approved"] = True
+        case "version":
+            doc["profile"] = "not_qualified"
+        case "null":
+            rows[0]["quote"] = None
+        case "unresolved":
+            rows[1]["role"] = "other"
+        case "repeated":
+            text = text.replace("45 minuti", "45 minuti o 45 minuti")
+        case _:
+            assert case == "root"
+    t = intake(text)
+    with pytest.raises(ProposalError):
+        partition(t, SCOPE, propose(t, json.dumps(doc) + ("{}" if case == "root" else "")))
+
+
+@pytest.mark.parametrize("terminal", [x for x in Terminal if x != Terminal.COMPLETE])
+def test_unfinished_mixed_and_denied_outputs_are_distinct(terminal: Terminal) -> None:
+    t = intake(TEXT)
+    view = prepare_view(t, Profile.AVAILABILITY, uuid4(), LIMITS, allowed=True)
+    with pytest.raises(ProposalError, match=terminal.value):
+        interpret(
+            view,
+            Answer(view.binding, terminal, QUERY.encode()),
+            current=t,
+            elapsed_ms=1,
+            allowed=True,
+        )
+
+
+def test_interpretation_checks_exposure_budget_composition_and_revision() -> None:
+    t = intake(TEXT)
+    with pytest.raises(ProposalError, match="exposure"):
+        prepare_view(t, Profile.AVAILABILITY, uuid4(), LIMITS, allowed=False)
+    view = prepare_view(t, Profile.AVAILABILITY, uuid4(), LIMITS, allowed=True)
+    assert str(t.owner).encode() not in view.wire
+    assert b"Non spostare" in view.wire
+    with pytest.raises(ProposalError, match="input_budget"):
+        prepare_view(
+            t,
+            Profile.AVAILABILITY,
+            uuid4(),
+            replace(LIMITS, capacity=len(view.wire) + 549),
+            allowed=True,
+        )
+    answer = Answer(view.binding, Terminal.COMPLETE, QUERY.encode())
+    for item, access, elapsed, reason in (
+        (answer, False, 1, "stale"),
+        (answer, True, 100, "deadline"),
+        (replace(answer, binding=replace(view.binding, attempt=uuid4())), True, 1, "stale"),
+        (replace(answer, content=b" " * 4097), True, 1, "bytes"),
+    ):
+        with pytest.raises(ProposalError, match=reason):
+            interpret(view, item, current=t, elapsed_ms=elapsed, allowed=access)
+    with pytest.raises(ProposalError, match="stale"):
+        interpret(view, answer, current=replace(t, revision=2), elapsed_ms=1, allowed=True)
+
+
+def test_explicit_preview_overrides_proposal_and_drops_panel_followup() -> None:
+    t = intake(MOVE + " Anzi, fammi solo vedere cosa cambierebbe.")
+    ref = uuid4()
+    scope = Scope(
+        own_calendar=True, occurrences=(("solo la lezione di sabato", ref, NOW.replace(day=16)),)
+    )
+    c = propose(t, MOVEMENT, Profile.MOVE)
+    result = partition(t, scope, c)
+    assert result.preview
+    assert result.preview.start.strftime("%H:%M") == "11:30"
+    assert result.preview.occurrence == ref
+    assert result.preview.only_if_free
+    assert result.graph.parts[0].constraints == {"protect_series", "preview_only"}
+    assert result.graph.parts[1].state is State.SUPERSEDED
+    assert partition(t, replace(scope, occurrences=scope.occurrences * 2), c).preview is None
+    with pytest.raises(ProposalError):
+        propose(t, MOVEMENT.replace('"parts":', '"approved":true,"parts":'), Profile.MOVE)
+
+
+def test_claim_links_do_not_transfer_authority_to_exception() -> None:
+    t = intake(
+        "Ricordati che per inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina"
+    )
+    proposal = propose(t, MEMORY, Profile.MEMORY)
+    assert proposal.claims[1][2] == "declare"
+    assert proposal.relations == (("b", "a", "exception_to"),)
+    assert partition(t, SCOPE, proposal).graph.parts[0].state is State.INFORMATION_ONLY
+    doc = json.loads(MEMORY)
+    doc["links"].append({"from": "a", "to": "b", "relation": "corrects"})
+    with pytest.raises(ProposalError, match="cycle"):
+        propose(t, json.dumps(doc), Profile.MEMORY)
+
+
+@pytest.mark.parametrize("stamp", ["2027-03-28T00:00:00+00:00", "2027-10-31T00:00:00+00:00"])
+def test_non_unique_civil_time_never_rolls_to_a_different_hour(stamp: str) -> None:
+    t = replace(
+        intake("Controlla se oggi tra le 02:30 e le 5 ho 45 minuti consecutivi."),
+        accepted=datetime.fromisoformat(stamp),
+    )
+    assert partition(t, SCOPE).intent is None
+
+
+def test_retraction_and_unresolved_watch_leave_only_independent_query() -> None:
+    for text, reason in [
+        (TEXT + " Ma non attivare alcun avviso.", "withdrawn"),
+        (TEXT.replace(" prima delle 14", ""), "deadline"),
+        (TEXT.replace("Se ora", "Se domani"), "condition"),
+    ]:
+        result = partition(intake(text), SCOPE)
+        assert result.intent
+        assert result.intent.conditional_request is None
+        assert result.graph.parts[1].reason == reason
+    assert partition(intake(TEXT + " Solo se puoi anche avvisarmi."), SCOPE).intent is None
+    assert partition(intake(TEXT), Scope(None, True, True)).graph.parts[1].reason == "observation"
+
+
+def test_bilingual_coverage_uses_authoritative_clock_and_preserves_the_ban() -> None:
+    t = replace(
+        intake("Check today between 3 pm and 6 pm for 45 minutes straight. Non spostare niente."),
+        locale="en",
+    )
+    doc = json.loads(QUERY)
+    doc["parts"] = doc["parts"][:6] + doc["parts"][-1:]
+    for row, text in zip(
+        doc["parts"],
+        [
+            "Check",
+            "today",
+            "between 3 pm",
+            "and 6 pm",
+            "45 minutes",
+            "straight",
+            "Non spostare niente",
+        ],
+        strict=True,
+    ):
+        row["quote"] = text
+    doc["parts"][-1]["segment"] = "b"
+    result = partition(t, SCOPE, propose(t, json.dumps(doc)))
+    assert result == partition(t, SCOPE)
+    assert result.intent
+    assert result.intent.window_start.hour == 15
+    assert result.intent.window_end.hour == 18
+    assert result.intent.conditional_request is None
+    assert "explicit_no_move" in result.graph.parts[0].constraints

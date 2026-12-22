@@ -528,7 +528,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Verify distant literal quotes and reject ambiguous fragments. Check disabled outcome and regeneration after confirmed creation. Recover by owner, chat and request beyond twenty turns without replay or disclosure. Exercise Home HTTP isolation, scoped stop, denied recovery, minimal availability, approval and correction lineage, late receipts and exported diagnostic projections. Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
+      "purpose": "Prove authenticated replay and conflicting envelopes bypass interpretation. Verify distant literal quotes and reject ambiguous fragments. Check disabled outcome and regeneration after confirmed creation. Recover by owner, chat and request beyond twenty turns without replay or disclosure. Exercise Home HTTP isolation, scoped stop, denied recovery, minimal availability, approval and correction lineage, late receipts and exported diagnostic projections. Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
@@ -6117,6 +6117,14 @@
       "contract_id": "AI-DIALOGUE",
       "purpose": "Verify bounded original JSON, schema and literal role bindings for bilingual Home interpretation including omitted prohibitions, terminal signals, forged content and temporal scope.",
       "invariant": "No lossy mapping, implicit approval or inferred monitor. Unknown or invalid meaning cannot authorize execution.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Compare bilingual native routes, evidence-only examples, scoped ordinal acknowledgements, contracted groups, minimal P3 invalidation and finite rule histories.",
+      "invariant": "Only independently covered requests reach P1. Cycles, stale views, repeated attempts and incomplete ancestry never confer authority.",
       "status": "QUALIFIED"
     }
   ]

@@ -1957,7 +1957,17 @@ async def test_proposal_continuation_replay_and_new_gesture_keep_distinct_author
         assert latest().operation is Operation.ACCEPT
         assert latest().origin is Origin.CONTINUATION
         assert latest().predecessor == proposed.turn
-        assert await send(follow) == accepted
+        with monkeypatch.context() as replay_guard:
+            from dante.modules.chat import service as chat_service
+
+            def reject_interpretation(*args: Any, **kwargs: Any) -> None:
+                raise AssertionError("replay or conflict reached interpretation")
+
+            replay_guard.setattr(chat_service, "home_plan", reject_interpretation)
+            replay_guard.setattr(chat_service, "parse_ask", reject_interpretation)
+            assert await send(follow) == accepted
+            with pytest.raises(ProblemError, match=r"^chat\.conflict$"):
+                await send(follow.model_copy(update={"question": "Agenda domani"}))
         assert latest().origin is Origin.REPLAY
         assert latest().turn == accepted.turn
         with pytest.raises(ProblemError, match=r"^chat\.conflict$"):
@@ -1974,6 +1984,19 @@ async def test_proposal_continuation_replay_and_new_gesture_keep_distinct_author
         assert latest().origin is Origin.USER_COMMAND
         assert latest().predecessor is None
         assert latest().turn != proposed.turn
+        # A complete linguistic profile is still not an enabled service.
+        for question in (
+            "Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio pannello prima delle 14. Non spostare niente.",
+            "Sposta Inglese il 2090-03-07 alle 12, anzi fammi solo vedere cosa cambierebbe.",
+        ):
+            limited = await send(ChatSend(id=uuid4(), request=uuid4(), question=question))
+            assert not limited.timeline_changed
+            async with factory.begin() as db:
+                rejected = await db.get(Turn, limited.turn)
+                assert rejected
+                assert rejected.timeline_action is None
+                assert rejected.timeline_day is None
+                assert not await attempts(db, rejected)
         async with factory.begin() as db:
             parent = await db.get(Turn, fresh.turn)
             assert parent

@@ -1,0 +1,437 @@
+"""Immutable turn-local plan. Readiness is semantic, never authority to mutate."""
+
+import re
+from contextlib import suppress
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
+from enum import StrEnum
+from graphlib import TopologicalSorter
+from uuid import UUID, uuid5
+from zoneinfo import ZoneInfo
+
+
+class Mode(StrEnum):
+    DIRECT = "direct"
+    QUOTED = "quoted"
+    REPORTED = "reported"
+    EXAMPLE = "example"
+    EXTERNAL = "external"
+    UNCERTAIN = "uncertain"
+
+
+@dataclass(frozen=True, slots=True)
+class Segment:
+    ref: str
+    start: int
+    text: str = field(repr=False)
+    mode: Mode
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class Intake:
+    request: UUID
+    owner: UUID
+    branch: UUID
+    revision: int
+    accepted: datetime
+    zone: str
+    locale: str
+    segments: tuple[Segment, ...] = field(repr=False)
+
+    def key(self, source: str, goal: str) -> UUID:
+        # A browser request is only unique within its authorized chat.
+        return uuid5(self.branch, f"{self.owner}:{self.request}:{source}:{goal}")
+
+    @property
+    def text(self) -> str:
+        return "".join(s.text for s in self.segments)
+
+
+_DISCUSS = re.compile(
+    r"^(?:spiegami\b|explain\b|traduci\b|translate\b|come (?:si |posso |faccio )|how (?:to |do i |can i )|(?:mostrami|fammi|show me|give me) (?:un esempio|an example|come |how )|ipotizziamo\b|suppose\b|what if\b)",
+    re.I,
+)
+_REPORTED = re.compile(
+    r"^(?:(?:\w+ )?(?:ha detto|dice|said|says)|il documento (?:dice|riporta)|the document says)\b",
+    re.I,
+)
+
+
+def discussion(text: str) -> bool:
+    """Only explicit discussion can bypass the operational recognizers."""
+    clean = text.strip()
+    return bool(
+        _DISCUSS.search(clean)
+        or _REPORTED.search(clean)
+        or re.match(
+            r"^(?:non controllare (?:il calendario|l.agenda)|do not check (?:my |the )?calendar)[.!]\s*(?:mostrami come|show me how)\b",
+            clean,
+            re.I,
+        )
+        or (len(clean) > 1 and (clean[0], clean[-1]) in {("«", "»"), ("“", "”"), ('"', '"')})
+    )
+
+
+def prepare(
+    text: str,
+    *,
+    request: UUID,
+    owner: UUID,
+    branch: UUID,
+    revision: int,
+    accepted: datetime,
+    zone: str,
+    locale: str,
+    external: bool = False,
+) -> Intake:
+    if (
+        revision < 1
+        or accepted.utcoffset() is None
+        or locale not in {"it", "en"}
+        or not text.strip()
+    ):
+        raise ValueError("invalid_turn")
+    ZoneInfo(zone)
+    # Retain exact Unicode, separators and offsets. A quoted sentence cannot
+    # become a new instruction just because it contains a full stop.
+    segments: list[Segment] = []
+    end_quote = ""
+    start = 0
+    quotes = {"«": "»", "“": "”", '"': '"', "\u2018": "\u2019", "`": "`"}
+    for i, ch in enumerate(text):
+        if end_quote:
+            if ch == end_quote:
+                end_quote = ""
+        elif ch in quotes:
+            end_quote = quotes[ch]
+        elif ch == "'" and (not i or text[i - 1].isspace()):
+            end_quote = "'"
+        last = i + 1 == len(text)
+        if not last and (
+            end_quote or ch not in ".?!;\n" or (ch == "." and not text[i + 1].isspace())
+        ):
+            continue
+        fragment = text[start : i + 1]
+        clean = fragment.strip()
+        mode = Mode.DIRECT
+        if external:
+            mode = Mode.EXTERNAL
+        elif end_quote:
+            mode = Mode.UNCERTAIN
+        elif _DISCUSS.search(clean):
+            mode = Mode.EXAMPLE
+        elif _REPORTED.search(clean):
+            mode = Mode.REPORTED
+        elif clean.startswith((*quotes, "'")):
+            mode = Mode.QUOTED
+        index = len(segments)
+        ref = chr(97 + index) if index < 26 else f"s{index + 1}"
+        segments.append(Segment(ref, start, fragment, mode, revision))
+        start = i + 1
+    return Intake(request, owner, branch, revision, accepted, zone, locale, tuple(segments))
+
+
+class State(StrEnum):
+    READY = "READY"
+    NEEDS_INPUT = "NEEDS_INPUT"
+    BLOCKED = "BLOCKED"
+    UNSUPPORTED = "UNSUPPORTED"
+    SUPERSEDED = "SUPERSEDED"
+    INFORMATION_ONLY = "INFORMATION_ONLY"
+
+
+class Relation(StrEnum):
+    REQUIRES = "requires"
+    WHEN = "when"
+    EXCLUDES = "excludes"
+    TOGETHER = "together"
+    LIMITS = "limits"
+    REVISES = "revises"
+
+
+@dataclass(frozen=True, slots=True)
+class Part:
+    ref: UUID
+    sources: tuple[str, ...]
+    goal: str
+    state: State
+    reason: str
+    revision: int
+    constraints: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
+class Link:
+    source: UUID
+    target: UUID
+    kind: Relation
+    predicate: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ClauseGraph:
+    intake: Intake
+    parts: tuple[Part, ...]
+    links: tuple[Link, ...] = ()
+
+    def __post_init__(self) -> None:
+        ids = {p.ref for p in self.parts}
+        refs = {s.ref for s in self.intake.segments}
+        if (
+            len(ids) != len(self.parts)
+            or not ids
+            or any(
+                not p.sources
+                or not set(p.sources) <= refs
+                or not 1 <= p.revision <= self.intake.revision
+                or not isinstance(p.state, State)
+                for p in self.parts
+            )
+            or {s for p in self.parts for s in p.sources} != refs
+        ):
+            raise ValueError("invalid_coverage")
+        if len(set(self.links)) != len(self.links) or any(
+            link.source not in ids
+            or link.target not in ids
+            or link.source == link.target
+            or not isinstance(link.kind, Relation)
+            or (link.kind is Relation.WHEN) != bool(link.predicate)
+            for link in self.links
+        ):
+            raise ValueError("invalid_link")
+
+    def affected(self, changed: frozenset[UUID]) -> frozenset[UUID]:
+        if not changed or not changed <= {p.ref for p in self.parts}:
+            raise ValueError("invalid_delta")
+        affected = set(changed)
+        before = -1
+        while before != len(affected):
+            before = len(affected)
+            for edge in self.links:
+                if edge.kind is Relation.REVISES:
+                    continue
+                if edge.source in affected:
+                    affected.add(edge.target)
+                if edge.kind in (Relation.TOGETHER, Relation.EXCLUDES) and edge.target in affected:
+                    affected.add(edge.source)
+        return frozenset(affected)
+
+    def ordered(
+        self, *, atomic: frozenset[frozenset[UUID]] = frozenset()
+    ) -> tuple[tuple[UUID, ...], ...]:
+        """Contract atomic groups, checking dependencies inside as well as across groups.
+        Only independently schedulable components survive a cycle.
+        """
+        ids = [p.ref for p in self.parts]
+        groups = {k: frozenset((k,)) for k in ids}
+        for e in self.links:
+            if e.kind is Relation.TOGETHER:
+                merged = groups[e.source] | groups[e.target]
+                for k in merged:
+                    groups[k] = merged
+        inner: TopologicalSorter[UUID] = TopologicalSorter()
+        outer: TopologicalSorter[frozenset[UUID]] = TopologicalSorter()
+        blocked = {
+            groups[p.ref]
+            for p in self.parts
+            if p.state not in (State.READY, State.INFORMATION_ONLY)
+        }
+        for k in ids:
+            inner.add(k)
+            outer.add(groups[k])
+            if len(groups[k]) > 1 and groups[k] not in atomic:
+                blocked.add(groups[k])
+        for e in self.links:
+            a, b = groups[e.source], groups[e.target]
+            if e.kind is Relation.EXCLUDES:
+                blocked.update((a, b))
+            if e.kind in (Relation.REQUIRES, Relation.WHEN):
+                inner.add(e.target, e.source)
+                if a != b:
+                    outer.add(b, a)
+        internal = _acyclic(inner)
+        blocked.update(groups[k] for k in ids if k not in internal)
+        result = []
+        for group in _acyclic(outer):
+            if group in blocked or any(
+                e.kind in (Relation.REQUIRES, Relation.WHEN)
+                and e.target in group
+                and groups[e.source] in blocked
+                for e in self.links
+            ):
+                blocked.add(group)
+            else:
+                result.append(tuple(k for k in internal if k in group))
+        return tuple(result)
+
+
+def _acyclic[T](graph: TopologicalSorter[T]) -> list[T]:
+    from graphlib import CycleError
+
+    # graphlib still exposes exactly the independent acyclic frontiers.
+    with suppress(CycleError):
+        graph.prepare()
+    ordered: list[T] = []
+    while graph.is_active():
+        batch = graph.get_ready()
+        ordered.extend(batch)
+        graph.done(*batch)
+    return ordered
+
+
+class RevisionState(StrEnum):
+    UPDATED = "updated"
+    CONFLICT = "conflict"
+    RECONCILE = "reconcile"
+    TERMINAL = "terminal"
+    NEEDS_INPUT = "needs_input"
+
+
+@dataclass(frozen=True, slots=True)
+class Revision:
+    state: RevisionState
+    graph: ClauseGraph
+    invalidated: frozenset[UUID] = frozenset()
+
+
+def revise(
+    previous: ClauseGraph,
+    changed: frozenset[UUID],
+    expected_revision: int,
+    *,
+    uncertain: frozenset[UUID] = frozenset(),
+    terminal: frozenset[UUID] = frozenset(),
+) -> Revision:
+    if expected_revision != previous.intake.revision:
+        return Revision(RevisionState.CONFLICT, previous)
+    if not changed:
+        return Revision(RevisionState.NEEDS_INPUT, previous)
+    affected = previous.affected(changed)
+    if affected & uncertain:
+        return Revision(RevisionState.RECONCILE, previous, affected)
+    if affected & terminal:
+        return Revision(RevisionState.TERMINAL, previous, affected)
+    revision = expected_revision + 1
+    parts = tuple(
+        replace(p, revision=revision, state=State.NEEDS_INPUT, reason="basis_changed")
+        if p.ref in affected
+        else p
+        for p in previous.parts
+    )
+    return Revision(
+        RevisionState.UPDATED,
+        replace(previous, parts=parts, intake=replace(previous.intake, revision=revision)),
+        affected,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PresentedView:
+    session: UUID
+    branch: UUID
+    audience: UUID
+    surface: UUID
+    work: UUID
+    page: UUID
+    revision: int
+    basis: UUID
+    expires: datetime
+    options: tuple[UUID, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class DisplayAck:
+    view: PresentedView
+    displayed: tuple[UUID, ...]
+
+
+def ordinal(
+    current: PresentedView,
+    acks: tuple[DisplayAck, ...],
+    position: int,
+    now: datetime,
+    *,
+    permitted: frozenset[UUID],
+) -> UUID | None:
+    """Resolve a page-relative ordinal only, never confirm the referenced object."""
+    if (
+        type(position) is not int
+        or position < 1
+        or current.revision < 1
+        or now >= current.expires
+        or len(set(current.options)) != len(current.options)
+    ):
+        return None
+    # Even an exact match is insufficient when another visible page is plausible.
+    context = (current.session, current.branch, current.audience, current.surface)
+    plausible = {
+        ack
+        for ack in acks
+        if (ack.view.session, ack.view.branch, ack.view.audience, ack.view.surface) == context
+        and now < ack.view.expires
+    }
+    if len(plausible) != 1:
+        return None
+    candidates = {ack.displayed for ack in plausible if ack.view == current}
+    if len(candidates) != 1:
+        return None
+    shown = candidates.pop()
+    if (
+        tuple(k for k in current.options if k in shown) != shown
+        or position > len(shown)
+        or shown[position - 1] not in permitted
+    ):
+        return None
+    return shown[position - 1]
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    """Instance-local delta to re-evaluate. Never an executable selection."""
+
+    part: UUID
+    option: UUID
+    basis: UUID
+    day: date | None
+    minutes: int | None
+
+
+def revisit(
+    previous: ClauseGraph,
+    target: UUID,
+    expected_revision: int,
+    current: PresentedView,
+    acks: tuple[DisplayAck, ...],
+    position: int,
+    now: datetime,
+    *,
+    permitted: frozenset[UUID],
+    day: date | None = None,
+    minutes: int | None = None,
+    uncertain: frozenset[UUID] = frozenset(),
+    terminal: frozenset[UUID] = frozenset(),
+) -> tuple[Revision, Selection | None]:
+    """Resolve a displayed option on the authorized work, then invalidate its closure."""
+    turn = previous.intake
+    if expected_revision != turn.revision:
+        return Revision(RevisionState.CONFLICT, previous), None
+    part = next((p for p in previous.parts if p.ref == target), None)
+    if (
+        part is None
+        or part.state in (State.SUPERSEDED, State.UNSUPPORTED, State.BLOCKED)
+        or (current.work, current.branch, current.audience, current.revision)
+        != (turn.request, turn.branch, turn.owner, part.revision)
+        or (minutes is not None and (type(minutes) is not int or minutes <= 0))
+        or (day is not None and type(day) is not date)
+    ):
+        return Revision(RevisionState.NEEDS_INPUT, previous), None
+    choice = ordinal(current, acks, position, now, permitted=permitted)
+    if choice is None:
+        return Revision(RevisionState.NEEDS_INPUT, previous), None
+    change = revise(
+        previous, frozenset({target}), expected_revision, uncertain=uncertain, terminal=terminal
+    )
+    if change.state is not RevisionState.UPDATED:
+        return change, None
+    return change, Selection(target, choice, current.basis, day, minutes)

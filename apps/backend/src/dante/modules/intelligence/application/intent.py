@@ -3,6 +3,7 @@
 import re
 
 from .dispatch import Coverage, Resolution
+from .turn_graph import discussion
 
 OTHER = re.compile(
     r"\b(?:nell.altra chat|dall.altra chat|come nell.altra conversazione|the other chat|another conversation)\b",
@@ -53,6 +54,12 @@ def coverage(text: str, language: str, *, quoted: bool) -> Coverage | Resolution
             if language == "it"
             else "Which passage do you mean? Paste it here so I can use it in this chat.",
         )
+    if discussion(text) and not re.search(
+        r"\b(?:e poi|poi|then|and also|e|and) (?:sposta|cancella|elimina|aggiungi|modifica|crea|move|add|reschedule|delete|cancel|book|create)\b",
+        text,
+        re.I,
+    ):
+        return Coverage.DIALOGUE
     clauses = re.split(
         r"[;!?\n]+|\b(?:e poi|poi|then|and also|(?:e|and) (?=sposta|cancella|elimina|aggiungi|modifica|crea|move|add|reschedule|delete|cancel|book|create))\b",
         text,

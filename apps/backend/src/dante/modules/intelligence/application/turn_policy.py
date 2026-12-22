@@ -1,0 +1,415 @@
+"""Pure C06 partition and C07 domain resolution. No storage, provider or command port."""
+
+import re
+from collections.abc import Callable
+from contextlib import suppress
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from . import change_intent, timeline_intent, week_intent
+from .interpretation import Anchor, Candidate, ProposalError
+from .interpretation_profiles import Profile
+from .turn_graph import ClauseGraph, Intake, Link, Mode, Part, Relation, State, discussion
+
+
+@dataclass(frozen=True, slots=True)
+class Monitoring:
+    publish_before: datetime
+    when: str = field(default="verified_no_window_now", init=False)
+    observe: str = field(default="sample_current_state", init=False)
+    surface: str = field(default="private_panel", init=False)
+    max_publications: int = field(default=1, init=False)
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedIntent:
+    zone: str
+    window_start: datetime
+    window_end: datetime
+    duration_minutes: int
+    conditional_request: Monitoring | None
+    schema_version: int = field(default=1, init=False)
+    question: str = field(default="continuous_availability", init=False)
+    calendar_scope: str = field(default="own_dante_calendar", init=False)
+    protected_constraints: tuple[str, ...] = field(
+        default=("no_calendar_mutation", "no_external_delivery"), init=False
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Preview:
+    occurrence: UUID
+    start: datetime
+    only_if_free: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Scope:
+    # Supplied only by the owner after authorization. No default monitoring profile.
+    cadence_minutes: int | None = None
+    own_calendar: bool = False
+    panel: bool = False
+    occurrences: tuple[tuple[str, UUID, datetime], ...] = field(default=(), repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    graph: ClauseGraph
+    intent: ResolvedIntent | None = None
+    preview: Preview | None = None
+    condition_known: bool = False
+
+    def part(self, goal: str) -> Part | None:
+        return next((p for p in self.graph.parts if p.goal == goal), None)
+
+
+def _node(
+    turn: Intake, refs: tuple[str, ...], goal: str, state: State, reason: str, *limits: str
+) -> Part:
+    return Part(
+        turn.key(refs[0], goal), refs, goal, state, reason, turn.revision, frozenset(limits)
+    )
+
+
+def _single(turn: Intake, goal: str, state: State, reason: str) -> Decision:
+    part = _node(turn, tuple(s.ref for s in turn.segments), goal, state, reason)
+    return Decision(ClauseGraph(turn, (part,)))
+
+
+_CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?(?: [ap]m)?"
+_QUERY = re.compile(
+    rf"(?P<ask>controlla se|verifica se|check(?: if)?) (?P<day>oggi|today|domani|tomorrow) "
+    rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK}) "
+    r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)",
+    re.I,
+)
+_FOLLOW_UP = (
+    r"(?P<recheck>ricontrolla|check again|recheck) (?:e|and) "
+    r"(?P<publish>pubblica|publish|post) (?P<at_most_one>un solo avviso|one alert|a single alert) "
+    rf"(?P<private_panel>nel mio pannello|in my (?:private )?panel)(?: (?P<before>(?:prima delle|before) {_CLOCK}))?"
+)
+_WATCH = re.compile(
+    r"(?P<when_absent>se ora non ci sono|if (?:there is no window now|not now|none now)),? "
+    + _FOLLOW_UP,
+    re.I,
+)
+_OTHER_CONDITION = re.compile(r"(?:se domani non ci sono|if none tomorrow),? " + _FOLLOW_UP, re.I)
+_BAN = re.compile(
+    r"(?P<forbid_move>non spostare (?:niente|nulla)|do not move anything|don't move anything)", re.I
+)
+_CANCEL = re.compile(
+    r"(?:ma |but )?(?:non attivare (?:alcun avviso|l.avviso)|non pubblicare|do not activate (?:any |the )?alert|do not publish)",
+    re.I,
+)
+# Only an independently delimited monitoring request can leave the query intact.
+_UNRESOLVED_WATCH = re.compile(
+    r"(?:avvisami|ricontrolla|notify me|recheck|check again)(?: (?:più tardi|later))?", re.I
+)
+_MOVE = re.compile(
+    rf"(?P<move>sposta|move) (?P<target>(?P<one_occurrence>solo|only) [\w\u2019' -]+?) (?P<new_start>(?:alle|to|at) {_CLOCK})(?:,? (?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free))?",
+    re.I,
+)
+_FOLLOW = re.compile(
+    r"(?P<panel_after_success>poi avvisami qui nel pannello|then notify me (?:here )?in the panel)",
+    re.I,
+)
+_SERIES = re.compile(
+    r"(?P<protect_series>non toccare (?:il resto della |la )serie|do not (?:change|touch) the series)",
+    re.I,
+)
+_PREVIEW = re.compile(
+    r"(?P<preview_only>(?:anzi,? |actually,? )?(?:(?:fammi|lasciami) (?:solo|prima) vedere(?: cosa cambierebbe)?|solo (?:un.)?anteprima|preview only|just show me(?: what would change)?))",
+    re.I,
+)
+
+
+def _civil(value: str, base: datetime, zone: str) -> datetime:
+    raw = re.search(_CLOCK + r"$", value, re.I)
+    if not raw:
+        raise ValueError("clock")
+    clock, _, suffix = raw[0].lower().partition(" ")
+    h, _, m = clock.replace(".", ":").partition(":")
+    hour = int(h)
+    if suffix:
+        if not 1 <= hour <= 12:
+            raise ValueError("clock")
+        hour = hour % 12 + 12 * (suffix == "pm")
+    local = base.astimezone(ZoneInfo(zone)).replace(
+        hour=hour, minute=int(m or 0), second=0, microsecond=0, fold=0
+    )
+    if local.utcoffset() != local.replace(fold=1).utcoffset():
+        raise ValueError("ambiguous_or_missing")
+    return local
+
+
+def _check(
+    proposal: Candidate | None, expected: set[Anchor], *, recoverable: frozenset[str] = frozenset()
+) -> None:
+    if proposal is None:
+        return
+    actual = set(proposal.anchors)
+    if actual - expected or any(a.role not in recoverable for a in expected - actual):
+        raise ProposalError("semantic_coverage")
+
+
+def _anchors(match: re.Match[str], ref: str, start: int, scope: str) -> set[Anchor]:
+    return {
+        Anchor(ref, start + match.start(role), value, role, scope)
+        for role, value in match.groupdict().items()
+        if value is not None
+    }
+
+
+def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
+    expected: set[Anchor] = set()
+    query = None
+    watch = None
+    qrefs: list[str] = []
+    wrefs: list[str] = []
+    bans: list[str] = []
+    cancelled = unknown = False
+    for segment in t.segments:
+        text = segment.text.strip(" \t\r\n.?!;")
+        start = segment.start + segment.text.find(text)
+        if m := _QUERY.fullmatch(text):
+            if query or wrefs:
+                return _single(t, "availability", State.NEEDS_INPUT, "scope")
+            query = m
+            qrefs.append(segment.ref)
+            expected.update(_anchors(m, segment.ref, start, "query"))
+        elif m := _BAN.fullmatch(text):
+            bans.append(segment.ref)
+            expected.update(_anchors(m, segment.ref, start, "both"))
+        elif (m := _WATCH.fullmatch(text)) and query and not wrefs:
+            watch = m
+            wrefs.append(segment.ref)
+            expected.update(_anchors(m, segment.ref, start, "watch"))
+        elif _CANCEL.fullmatch(text) and wrefs:
+            cancelled = True
+            wrefs.append(segment.ref)
+        elif (
+            query
+            and not wrefs
+            and (_UNRESOLVED_WATCH.fullmatch(text) or _OTHER_CONDITION.fullmatch(text))
+        ):
+            unknown = True
+            wrefs.append(segment.ref)
+        else:
+            return _single(t, "availability", State.NEEDS_INPUT, "residual_scope")
+    if query is None:
+        return _single(t, "availability", State.NEEDS_INPUT, "query")
+    _check(candidate, expected, recoverable=frozenset({"forbid_move"}))
+    day = t.accepted.astimezone(ZoneInfo(t.zone))
+    if query["day"].lower() in {"domani", "tomorrow"}:
+        day += timedelta(days=1)
+    duration = int(query["duration"].split()[0])
+    try:
+        begin = _civil(query["window_start"], day, t.zone)
+        end = _civil(query["window_end"], day, t.zone)
+        if duration <= 0 or end.astimezone(UTC) - begin.astimezone(UTC) < timedelta(
+            minutes=duration
+        ):
+            raise ValueError("duration")
+    except ValueError:
+        return _single(t, "availability", State.NEEDS_INPUT, "interval")
+    constraints = ["no_calendar_mutation", "no_external_delivery"]
+    if bans:
+        constraints.append("explicit_no_move")
+    q = _node(
+        t,
+        tuple(qrefs + bans),
+        "availability",
+        State.READY if scope.own_calendar else State.BLOCKED,
+        "resolved" if scope.own_calendar else "access",
+        *constraints,
+    )
+    parts = [q]
+    links = []
+    monitor = None
+    if wrefs:
+        reason = "condition"
+        status = State.NEEDS_INPUT
+        if cancelled:
+            status, reason = State.SUPERSEDED, "withdrawn"
+        elif not scope.panel or not scope.own_calendar:
+            status, reason = State.BLOCKED, "access"
+        elif watch and not unknown:
+            cadence = scope.cadence_minutes
+            if not watch["before"]:
+                reason = "deadline"
+            elif type(cadence) is not int or not 0 < cadence <= 1440:
+                reason = "observation"
+            else:
+                try:
+                    deadline = _civil(watch["before"], day, t.zone)
+                    if not (
+                        t.accepted.astimezone(UTC) + timedelta(minutes=cadence)
+                        < deadline.astimezone(UTC)
+                        <= begin.astimezone(UTC)
+                    ):
+                        raise ValueError("deadline")
+                    monitor = Monitoring(deadline)
+                    status, reason = State.READY, "conditional"
+                except ValueError:
+                    reason = "deadline"
+        w = _node(t, tuple(wrefs + bans), "watch", status, reason, *constraints)
+        parts.append(w)
+        links.append(
+            Link(
+                q.ref,
+                w.ref,
+                Relation.WHEN,
+                "verified_no_window_now" if watch and not unknown else "unresolved",
+            )
+        )
+    intent = ResolvedIntent(t.zone, begin, end, duration, monitor) if scope.own_calendar else None
+    return Decision(
+        ClauseGraph(t, tuple(parts), tuple(links)),
+        intent,
+        condition_known=bool(watch and not unknown),
+    )
+
+
+def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
+    expected: set[Anchor] = set()
+    sources: list[str] = []
+    follow: list[str] = []
+    move = None
+    preview = False
+    for s in t.segments:
+        text = s.text.strip(" \t\r\n.?!;")
+        start = s.start + s.text.find(text)
+        correction = re.search(r",\s*(?=(?:anzi|actually)\b)", text, re.I)
+        if correction:
+            text, tail = text[: correction.start()], text[correction.end() :]
+            if not (p := _PREVIEW.fullmatch(tail)):
+                return _single(t, "move", State.NEEDS_INPUT, "correction")
+            expected.update(_anchors(p, s.ref, start + correction.end(), "change"))
+            preview = True
+        if (m := _MOVE.fullmatch(text)) and not move:
+            move = m
+        elif (m := _FOLLOW.fullmatch(text)) and move and not follow:
+            follow.append(s.ref)
+            expected.update(_anchors(m, s.ref, start, "followup"))
+            continue
+        elif m := _PREVIEW.fullmatch(text):
+            preview = True
+        elif not (m := _SERIES.fullmatch(text)):
+            return _single(t, "move", State.NEEDS_INPUT, "residual_scope")
+        sources.append(s.ref)
+        expected.update(_anchors(m, s.ref, start, "change"))
+    if not move:
+        return _single(t, "move", State.NEEDS_INPUT, "target")
+    _check(candidate, expected, recoverable=frozenset({"preview_only", "protect_series"}))
+    selected = [(ref, day) for label, ref, day in scope.occurrences if label == move["target"]]
+    result = None
+    if scope.own_calendar and len(selected) == 1:
+        ref, day = selected[0]
+        if day.utcoffset() is not None:
+            with suppress(ValueError):
+                result = Preview(
+                    ref, _civil(move["new_start"], day, t.zone), bool(move["only_if_free"])
+                )
+    change = _node(
+        t,
+        tuple(sources),
+        "move",
+        State.READY if result else State.NEEDS_INPUT,
+        "preview" if result else "target_or_time",
+        "protect_series",
+        "preview_only" if preview else "requires_confirmation",
+    )
+    if not follow:
+        return Decision(ClauseGraph(t, (change,)), preview=result)
+    panel = _node(
+        t,
+        tuple(follow),
+        "panel",
+        State.SUPERSEDED if preview else State.BLOCKED,
+        "preview_only" if preview else "requires_verified_commit",
+    )
+    return Decision(
+        ClauseGraph(t, (change, panel), (Link(change.ref, panel.ref, Relation.WHEN, "committed"),)),
+        preview=result,
+    )
+
+
+def partition(turn: Intake, scope: Scope, proposal: Candidate | None = None) -> Decision:
+    if proposal and proposal.intake != turn:
+        raise ProposalError("stale")
+    if any(s.mode is Mode.UNCERTAIN for s in turn.segments):
+        return _single(turn, "dialogue", State.NEEDS_INPUT, "quotation")
+    if any(s.mode is not Mode.DIRECT for s in turn.segments):
+        return _single(turn, "dialogue", State.INFORMATION_ONLY, "reported")
+    if proposal and proposal.profile is Profile.MEMORY:
+        return _single(turn, "memory", State.INFORMATION_ONLY, "candidate_only")
+    if (proposal and proposal.profile is Profile.MOVE) or (
+        not proposal and _MOVE.match(turn.text.strip())
+    ):
+        return _move(turn, scope, proposal)
+    return _availability(turn, scope, proposal)
+
+
+@dataclass(frozen=True, slots=True)
+class NativePlan[T]:
+    graph: ClauseGraph
+    reading: T | None = None
+
+    @property
+    def route(self) -> str:
+        return self.graph.parts[0].goal
+
+
+def home_plan[T](
+    turn: Intake, recognize: Callable[[str, date], T | None], *, quoted: bool
+) -> NativePlan[T]:
+    """P1 consumes the whole source. A linguistic proposal never enters this gate."""
+    text = turn.text
+
+    def result(route: str, state: State = State.READY, reading: T | None = None) -> NativePlan[T]:
+        return NativePlan(
+            _single(turn, route, state, "native" if state is State.READY else "restricted").graph,
+            reading,
+        )
+
+    if discussion(text) or all(s.mode is not Mode.DIRECT for s in turn.segments):
+        return result("discussion", State.INFORMATION_ONLY)
+    if any(s.mode is not Mode.DIRECT for s in turn.segments):
+        return result("clarify", State.NEEDS_INPUT)
+    if quoted:
+        return result("dialogue", State.INFORMATION_ONLY)
+    day = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
+    if week_intent.looks_like(text):
+        try:
+            simulate = week_intent.parse(text, day).simulate
+        except ValueError:
+            return result("plan_clarification", State.NEEDS_INPUT)
+        return result("simulate" if simulate else "propose")
+    reading = recognize(text, day)
+    if reading is not None:
+        return result("read", reading=reading)
+    if re.search(
+        r"\b(?:anzi|actually|preview only|solo (?:un.)?anteprima|fammi solo vedere)\b", text, re.I
+    ) and re.search(r"\b(?:sposta|move|reschedule|crea|create)\b", text, re.I):
+        return result("clarify", State.NEEDS_INPUT)
+    operation = timeline_intent.parse(text, day)
+    if operation:
+        return result("simulate" if operation.simulate else "propose")
+    batch = change_intent.changes(text, day)
+    if batch:
+        return result("simulate" if batch[0] else "propose")
+    if (
+        _QUERY.match(text)
+        or _MOVE.match(text)
+        or re.match(
+            r"^(?:non controllare|do not check|controlla (?:soltanto |solo )?se|check only if)\b",
+            text,
+            re.I,
+        )
+    ):
+        # C05 is not enabled. Even a complete interpretation cannot trigger a
+        # calendar read, a watch or provider dispatch in this composition.
+        return NativePlan(partition(turn, Scope()).graph)
+    return result("dialogue", State.INFORMATION_ONLY)

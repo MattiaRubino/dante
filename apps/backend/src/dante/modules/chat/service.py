@@ -13,15 +13,14 @@ from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.application.cancellation import ModelCancellationSignal
-from dante.modules.intelligence.application.change_intent import changes, incomplete_change
+from dante.modules.intelligence.application.change_intent import incomplete_change
 from dante.modules.intelligence.application.dialogue import Answer, Dialogue
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import safe_answer
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
-from dante.modules.intelligence.application.timeline_intent import parse as parse_operation
-from dante.modules.intelligence.application.week_intent import looks_like
-from dante.modules.intelligence.application.week_intent import parse as parse_week
+from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
+from dante.modules.intelligence.application.turn_policy import home_plan
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -108,12 +107,8 @@ async def admit(
     day = now.astimezone(ZoneInfo(view.effective_zone_id)).date() if view else now.date()
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
         raise problem("quote")
-    planning = bool(view and looks_like(q.question))
-    reading = (
-        parse_ask(q.question, day, None, prior_kind="follow")
-        if view and not q.quote and not planning
-        else None
-    )
+    # Transaction isolation must be selected before any SQL. This lexical
+    # hint does not resolve a proposal or classify authority.
     writing = bool(view and actions.may_apply(q.question))
     if writing:
         await db.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
@@ -121,14 +116,66 @@ async def admit(
         await require_interactive(db, view, idle)
     elif not await session_active(db, principal, idle):
         raise problem("session", 403)
-    native = parse_operation(q.question, day) if view and not q.quote else None
-    batch = changes(q.question, day) if view and not q.quote and not native else None
-    operation = planning or bool(native or batch)
+    # Serialize same-owner admissions before deciding if this is a new turn.
+    # Preserve the ledger's budget-before-row lock ordering.
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(126582,hashtext(:owner))"), {"owner": str(account)}
+    )
+    existing = (
+        await db.execute(
+            select(
+                Conversation.chat_ref,
+                Conversation.revision,
+                Conversation.deleted,
+                Conversation.head_ref,
+                select(Turn.turn_ref)
+                .where(Turn.chat_ref == Conversation.chat_ref, Turn.request_ref == q.request)
+                .exists()
+                .label("replay"),
+            ).where(Conversation.account_ref == account, Conversation.client_ref == q.id)
+        )
+    ).one_or_none()
+    if existing and existing.deleted:
+        raise problem("missing", 404)
+    if existing and not existing.replay and existing.head_ref != q.head:
+        raise problem("conflict")
+    if not existing and (q.head or q.parent or q.source):
+        raise problem("missing", 404)
+    route = "dialogue"
+    reading = None
+    if view and not (existing and existing.replay):
+        intake = prepare_intake(
+            q.question,
+            request=q.request,
+            owner=account,
+            branch=existing.chat_ref if existing else q.id,
+            revision=1,
+            accepted=now,
+            zone=view.effective_zone_id,
+            locale=q.language,
+        )
+        native = home_plan(
+            intake,
+            lambda question, today: parse_ask(question, today, None, prior_kind="follow"),
+            quoted=bool(q.quote),
+        )
+        reading = native.reading
+        route = native.route
+    operation = route in {"simulate", "propose", "plan_clarification"}
+    limited = route in {"availability", "move", "clarify"}
+    conversational = route in {"discussion", "dialogue"}
     # Prepare a read-only candidate before the global monetary lock. The account,
     # revision, expected head and ancestry checks below remain authoritative.
     candidate = None
     snapshot = None
-    if q.parent and q.head and not (reading or operation or writing or q.quote):
+    if (
+        existing
+        and not existing.replay
+        and q.parent
+        and q.head
+        and conversational
+        and not (writing or q.quote)
+    ):
         snapshot = (
             await db.execute(
                 select(Conversation.chat_ref, Conversation.revision).where(
@@ -148,10 +195,7 @@ async def admit(
     # Serialize accounting across all UAT owners and workers. No provider I/O in this lock.
     # All admissions for the same owner serialize even on an empty chat. A
     # potentially expensive Timeline query never holds the global budget lock.
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(126582,hashtext(:owner))"), {"owner": str(account)}
-    )
-    if not (reading or operation or writing):
+    if conversational and not writing and not (existing and existing.replay):
         await lock_budget(db)
     if view:
         await require_interactive(db, view, idle)
@@ -216,15 +260,8 @@ async def admit(
     if reading:
         requested = Operation.READ
     elif operation:
-        simulate = (native and native.simulate) or (batch and batch[0])
-        if planning:
-            try:
-                simulate = parse_week(q.question, day).simulate
-            except ValueError:
-                # The weekly adapter owns the existing clarification text.
-                simulate = False
-        requested = Operation.SIMULATE if simulate else Operation.PROPOSE
-    elif view:
+        requested = Operation.SIMULATE if route == "simulate" else Operation.PROPOSE
+    elif view and route == "dialogue":
         requested = (
             preferences.requested_operation(q, parent)
             or actions.requested_step(q.question, parent)
@@ -260,7 +297,7 @@ async def admit(
     reply: Reply | None = None
     resolved_day = None
     ticket = None
-    if view and identity:
+    if view and identity and route != "discussion" and not limited:
         owner = await db.scalar(
             select(Owner)
             .where(Owner.account_ref == account, Owner.self_person_ref == view.self_person_ref)
@@ -321,7 +358,7 @@ async def admit(
                 )
         if reply and not reading:
             await require_interactive(db, view, idle, lock=True)
-    if view and not reply and incomplete_change(q.question):
+    if view and route == "dialogue" and not reply and incomplete_change(q.question):
         reply = Reply(
             "Nessuna modifica. Indica tipo, titolo, giorno e operazione. Per una ricorrenza specifica se intendi la singola occorrenza o la serie. Per le altre opzioni usa l'editor della Timeline."
             if q.language == "it"
@@ -330,6 +367,7 @@ async def admit(
     frame = (
         extraction(q.question, day)
         if view
+        and route == "dialogue"
         and home.enabled()
         and not reply
         and not q.quote
@@ -337,7 +375,13 @@ async def admit(
         and q.parent == q.head
         else None
     )
-    if view and not reply and not frame and incomplete(q.question):
+    if limited:
+        reply = Reply(
+            "Con questi dati non posso eseguire la richiesta."
+            if q.language == "it"
+            else "I can't execute that request as written."
+        )
+    if view and not reply and not frame and route == "dialogue" and incomplete(q.question):
         reply = Reply(
             "Con questi dati non posso preparare la modifica. Indica una sola attività da spostare o un'attività o evento da creare, titolo, giorno e ora. Per creare serve anche la durata."
             if q.language == "it"
