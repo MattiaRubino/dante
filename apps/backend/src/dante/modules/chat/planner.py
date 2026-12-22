@@ -1,16 +1,10 @@
 """Adapt server-owned history to the same decision and invocation path as the lab."""
 
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from decimal import Decimal
 from uuid import UUID, uuid7
 
-from dante.modules.intelligence.adapters.outbound.model import home
-from dante.modules.intelligence.adapters.outbound.model.chat import (
-    ChatAdapter,
-)
-from dante.modules.intelligence.application.attempts import AttemptBudget
+from dante.modules.intelligence import home_gateway as gateway
 from dante.modules.intelligence.application.conversation import (
     FIRST,
     Selection,
@@ -18,17 +12,11 @@ from dante.modules.intelligence.application.conversation import (
     quoted,
     select_context,
 )
-from dante.modules.intelligence.application.dialogue import Access, Limits, Scope, Turn
+from dante.modules.intelligence.application.dialogue import Access, Scope, Turn
 from dante.modules.intelligence.application.dispatch import (
-    Coverage,
-    Option,
-    Policy,
     Resolution,
-    Task,
 )
 from dante.modules.intelligence.application.intent import coverage
-from dante.modules.intelligence.application.model_access import ModelAccessRuntime
-from dante.modules.intelligence.application.strategy import dialogue_policy
 from dante.modules.intelligence.contracts.context import (
     ContextPlan,
     ContextReadiness,
@@ -41,19 +29,13 @@ from dante.modules.intelligence.contracts.context import (
 )
 from dante.modules.intelligence.contracts.model_access import (
     ConversationExchange,
-    ProviderInvocationRequest,
 )
 from dante.modules.intelligence.contracts.work import WorkContract
+from dante.modules.intelligence.home_gateway import LIMITS as LIMITS
 from dante.platform.database.mappings.chat import ChatTurnRow
 
 from .context import MAX_SIGNALS, RECENT, Branch, fingerprint
 from .contracts import ChatSend, problem
-
-REVISION = "home-bilingual-5"
-# Bounded independently of the cumulative 10 USD allocation. Reserve the entire
-# conservative envelope of each admitted attempt, including any revision.
-LIMITS = Limits(home.INPUT + home.OUTPUT, home.OUTPUT, home.INPUT, Decimal("0.10"))
-Guard = Callable[[ProviderInvocationRequest], Awaitable[bool]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +43,7 @@ class Plan:
     turn: Turn
     history: tuple[ConversationExchange, ...]
     access: Access
+    admission: gateway.Admission
     strategy: str
     model: str
     maximum: int
@@ -71,46 +54,6 @@ class Plan:
     readiness: ContextReadiness
     selection: Selection
     stamps: tuple[tuple[UUID, bytes], ...] = field(repr=False)
-
-
-async def _preview(_: ProviderInvocationRequest) -> bool:
-    return False
-
-
-def policy_for(
-    question: str,
-    language: str,
-    quoted: bool,
-    guard: Guard = _preview,
-    *,
-    prior: tuple[str, ...] = (),
-    extracting: bool = False,
-) -> Policy:
-    def option(role: str) -> Option:
-        route = home.snapshot(role)
-        (binding,) = route.document.provider_binding_definitions
-        runtime = ModelAccessRuntime(
-            route, {binding.ref: ChatAdapter(home.dispatch, home_route=route, authorize=guard)}
-        )
-        return Option(
-            runtime,
-            AttemptBudget(LIMITS.turn_usd, home.rate(binding.model)),
-            frozenset(Task),
-            home_only=True,
-        )
-
-    standard, analysis, constraints = map(option, home.ROLES)
-    return dialogue_policy(
-        revision=REVISION,
-        instruction=question,
-        prior_instructions=prior,
-        standard=standard,
-        analysis=analysis,
-        constraints=constraints,
-        coverage=lambda *_: (
-            Coverage.DIALOGUE if extracting else coverage(question, language, quoted=quoted)
-        ),
-    )
 
 
 def prepare(
@@ -160,7 +103,9 @@ def prepare(
         str(owner),
         RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION),
         str(q.id),
-        ContextResourceConstraints(RECENT + 3 * MAX_SIGNALS + 64, home.INPUT, home.INPUT, 1),
+        ContextResourceConstraints(
+            RECENT + 3 * MAX_SIGNALS + 64, LIMITS.input_bytes, LIMITS.input_bytes, 1
+        ),
         needs,
         protected_need_ids=needs,
     )
@@ -186,8 +131,9 @@ def prepare(
             q.question,
             sources,
             current=current,
-            system=home.SYSTEM,
-            ceiling=contract.resource_constraints.max_bytes,
+            system=gateway.INSTRUCTIONS,
+            ceiling=min(gateway.projection_ceiling(), contract.resource_constraints.max_bytes),
+            encoded_size=gateway.encoded_size,
             has_quote=bool(q.quote),
             incomplete=bool(branch and branch.partial),
             overflow=bool(branch and branch.overflow),
@@ -231,7 +177,7 @@ def prepare(
         summary_refs=selected.summaries,
         history_partial=selected.trimmed,
     )
-    policy = policy_for(
+    policy = gateway.policy_for(
         q.question, q.language, bool(q.quote), prior=selected.routing, extracting=extracting
     )
     dependencies = set(selected.refs)
@@ -246,6 +192,12 @@ def prepare(
     decision = policy.decide(turn, history)
     if isinstance(decision, Resolution):
         return decision
+    mandate = gateway.mandate(work_id, q.language, deadline)
+    if decision.pinned_digest:
+        mandate = replace(mandate, pinned=decision.pinned_digest)
+    admission = gateway.select(mandate, policy, decision.task, current, history)
+    if not admission:
+        raise problem("disabled", 503)
     access = Access(
         scope,
         work_id,
@@ -253,27 +205,17 @@ def prepare(
         deadline,
         1,
         frozenset(range(1, turn.position)),
-        frozenset(o.digest for o in policy.options),
+        frozenset(p.digest for p in admission.profiles),
     )
-    option = policy.select(
-        decision,
-        allowed=access.allowed_routes,
-        local=False,
-        remaining=LIMITS.turn_usd,
-        context=LIMITS.context_tokens,
-        output=LIMITS.output_tokens,
-    )
-    if option is None:
-        raise problem("disabled", 503)
-    (binding,) = option.runtime.route_config.document.provider_binding_definitions
-    maximum = option.budget.tariff.ceiling(LIMITS.context_tokens, option.output)
+    primary = admission.profiles[0]
     return Plan(
         turn,
         history,
         access,
+        admission,
         decision.task.value,
-        binding.model,
-        int(maximum * home.NANO),
+        primary.model,
+        primary.maximum,
         q.question,
         q.language,
         bool(q.quote),

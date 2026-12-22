@@ -3,6 +3,7 @@
 import json
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID
@@ -364,6 +365,7 @@ def select_context(
     ranker: PassageRanker | None = None,
     summarize: bool = True,
     lexical: bool = True,
+    encoded_size: Callable[[str], int] | None = None,
 ) -> Selection:
     """Resolve dependencies before optional recency. Never truncate a required instruction."""
     missing = Selection(ContextReadinessState.NEEDS_CLARIFICATION)
@@ -451,7 +453,10 @@ def select_context(
     if recap and not sources and not has_quote and len(question.split()) <= 3:
         return missing
 
-    base = len(current.encode()) + len(system.encode()) + 64
+    # Account for escaped content before compacting assistant replies. Keep
+    # the dialogue projection's independent UTF-8 measure in Selection.
+    measure = encoded_size or (lambda text: len(text.encode()))
+    base = measure(current) + measure(system) + 64
     soft = estimate(current) + estimate(system) + 64
     if base > ceiling:
         raise ValueError("input length")
@@ -482,13 +487,13 @@ def select_context(
             else:
                 answer = compact_answer(by_ref[s.ref])
         chosen[s.ref] = user, answer
-        base += len(user.encode()) + len(answer.encode()) + 64
+        base += measure(user) + measure(answer) + 64
     if base > ceiling:
         # Keep the usual representation when it fits. Under pressure extract
         # only as many additional replies as needed, least relevant first.
         for s in sorted(smaller, key=lambda s: (scores.get(s.ref, 0), -s.depth)):
             digest = _digest(by_ref[s.ref], keys)
-            saving = len(s.answer.encode()) - len(digest.encode())
+            saving = measure(s.answer) - measure(digest)
             if saving <= 0:
                 continue
             chosen[s.ref] = chosen[s.ref][0], digest
@@ -510,7 +515,7 @@ def select_context(
         s = note.source
         user = quoted(s.question, s.excerpt)
         answer = compact_answer(note) if compact else s.answer
-        size = len(user.encode()) + len(answer.encode()) + 64
+        size = measure(user) + measure(answer) + 64
         if base + size > ceiling:
             return
         cost = estimate(user) + estimate(answer) + 64
@@ -564,5 +569,8 @@ def select_context(
         tuple(summaries),
         trimmed,
         soft,
-        base,
+        len(current.encode())
+        + len(system.encode())
+        + 64
+        + sum(len(p.user.encode()) + len(p.assistant.encode()) + 64 for p in pairs),
     )

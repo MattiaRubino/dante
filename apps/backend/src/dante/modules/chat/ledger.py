@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.adapters.outbound.model import home
-from dante.modules.intelligence.application.attempts import Receipt
+from dante.modules.intelligence import home_gateway as gateway
+from dante.modules.intelligence.application.attempts import Receipt, nano_usd
 from dante.modules.intelligence.application.dialogue import Access
 from dante.modules.intelligence.application.private_read import InteractiveAccess
 from dante.modules.intelligence.application.timeline_intent import Frame
@@ -33,7 +33,7 @@ from .access import current_access
 from .context import unchanged
 from .diagnostics import Signal, record
 from .origin import CommandBasis, Operation
-from .planner import LIMITS, REVISION, Plan
+from .planner import Plan
 
 Factory = async_sessionmaker[AsyncSession]
 
@@ -60,7 +60,7 @@ class Job:
 async def authorized(db: AsyncSession, job: Job) -> bool:
     access = job.dispatch
     if (
-        not home.enabled()
+        not gateway.enabled()
         or not access.active
         or job.plan.access != access
         or access.scope != job.plan.turn.scope
@@ -113,7 +113,7 @@ async def lock_budget(db: AsyncSession) -> None:
 
 async def affordable(db: AsyncSession, extra: int) -> bool:
     total = await db.scalar(select(func.sum(Turn.charge)))
-    return (total or 0) + extra <= home.LIMIT
+    return (total or 0) + extra <= gateway.allowance()
 
 
 async def locked_turn(db: AsyncSession, job: Job) -> tuple[Conversation, Turn]:
@@ -161,13 +161,25 @@ class Ledger:
 
     async def claim(self, request: ProviderInvocationRequest) -> bool:
         """Only one worker can cross the dispatch boundary per ordinal."""
+        remaining = (request.deadline - datetime.now(UTC)).total_seconds()
+        if remaining <= 0:
+            return False
+        # The same remaining time bounds pool, monetary lock and row acquisition.
+        try:
+            async with asyncio.timeout(remaining):
+                return await self._claim(request)
+        except TimeoutError:
+            return False
+
+    async def _claim(self, request: ProviderInvocationRequest) -> bool:
         job = self.job
         if (
             request.work_id != job.turn
             or request.rendered_input != job.plan.turn.text
             or request.history != job.plan.history
-            or request.rendered_instructions != home.SYSTEM
-            or request.max_output_tokens != home.OUTPUT
+            or request.work_revision != job.plan.turn.work.revision
+            or job.plan.admission.scope.deadline != job.plan.access.expires
+            or job.plan.admission.task.value != job.plan.strategy
             or request.route_config_identity.content_sha256 not in job.plan.access.allowed_routes
         ):
             record(Signal.STALE)
@@ -189,10 +201,14 @@ class Ledger:
             entries = await attempts(db, row)
             if len(entries) >= 2 or [a.attempt_ref for a in entries] != self.claimed:
                 return False
-            tariff = home.rate(request.provider_model)
-            maximum = int(
-                tariff.ceiling(LIMITS.context_tokens, request.max_output_tokens) * home.NANO
+            profile = job.plan.admission.dispatch(
+                request,
+                previous=entries[0].route if entries else None,
+                spent=row.charge if entries else 0,
             )
+            if profile is None or not gateway.enabled():
+                return False
+            maximum = profile.maximum
             if not entries:
                 if (
                     row.model != request.provider_model
@@ -201,12 +217,13 @@ class Ledger:
                 ):
                     return False
             else:
-                if (
-                    entries[0].outcome not in {"completed", "incomplete"}
-                    or row.charge + maximum > int(LIMITS.turn_usd * home.NANO)
-                    or not await affordable(db, maximum)
+                if entries[0].outcome not in {"completed", "incomplete"} or not await affordable(
+                    db, maximum
                 ):
                     return False
+            if request.deadline <= datetime.now(UTC) or not gateway.enabled():
+                return False
+            if entries:
                 row.reserved += maximum
                 row.charge += maximum
             db.add(
@@ -215,11 +232,11 @@ class Ledger:
                     turn_ref=job.turn,
                     invocation_ref=request.model_invocation_id,
                     ordinal=len(entries) + 1,
-                    policy=REVISION,
+                    policy=profile.policy,
                     strategy=job.plan.strategy,
                     route=request.route_config_identity.content_sha256,
                     model=request.provider_model,
-                    tariff=tariff.version,
+                    tariff=profile.tariff.version,
                     reserved=maximum,
                     charge=maximum,
                     outcome="dispatching",
@@ -240,13 +257,18 @@ class Ledger:
                 entry.invocation_ref != receipt.invocation
                 or entry.route != receipt.route.content_sha256
                 or entry.tariff != receipt.tariff.version
-                or entry.reserved != int(receipt.reserved * home.NANO)
+                or receipt.work != self.job.turn
+                or receipt.revision != self.job.plan.turn.work.revision
+                or entry.model != receipt.model
+                or entry.reserved != nano_usd(receipt.reserved, reserve=True)
             ):
                 raise ValueError("unmatched dispatch receipt")
             if entry.outcome not in {"dispatching", "unknown"}:
                 return
             entry.finished_at = datetime.now(UTC)
-            entry.charge = int(receipt.held * home.NANO)
+            entry.charge = nano_usd(
+                receipt.held, reserve=receipt.amount is None or receipt.conflict
+            )
             if receipt.conflict:
                 entry.outcome = "conflict"
             elif receipt.amount is None:

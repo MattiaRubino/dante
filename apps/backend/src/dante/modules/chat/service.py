@@ -11,12 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.adapters.outbound.model import home
+from dante.modules.intelligence import home_gateway as gateway
 from dante.modules.intelligence.application.cancellation import ModelCancellationSignal
 from dante.modules.intelligence.application.change_intent import incomplete_change
-from dante.modules.intelligence.application.dialogue import Answer, Dialogue
+from dante.modules.intelligence.application.dialogue import Answer
 from dante.modules.intelligence.application.dispatch import Resolution
-from dante.modules.intelligence.application.intent import safe_answer
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
@@ -50,7 +49,7 @@ from .ledger import (
 )
 from .ledger import Job as Job
 from .origin import Operation
-from .planner import LIMITS, Plan, policy_for, prepare
+from .planner import Plan, prepare
 from .preferences import Reply, preference
 
 
@@ -368,7 +367,7 @@ async def admit(
         extraction(q.question, day)
         if view
         and route == "dialogue"
-        and home.enabled()
+        and gateway.enabled()
         and not reply
         and not q.quote
         and not q.source
@@ -414,12 +413,8 @@ async def admit(
     if isinstance(plan, Plan):
         if requested is not Operation.DIALOGUE:
             raise problem("conflict")
-        if not home.enabled():
+        if not gateway.available():
             raise problem("disabled", 503)
-        try:
-            home.credential()
-        except (ValueError, KeyError, OSError) as exc:
-            raise problem("disabled", 503) from exc
         if view:
             dispatch_access = await require_interactive(db, view, idle, lock=True)
         cost = plan.maximum
@@ -492,24 +487,15 @@ async def active(factory: Factory, job: Job) -> bool:
 
 async def execute(ledger: Ledger) -> Answer:
     plan = ledger.job.plan
-    policy = policy_for(
+    dialogue = gateway.dialogue(
+        plan.admission,
+        plan.access,
         plan.question,
-        plan.language,
         plan.quoted,
+        plan.selection.routing,
+        ledger.job.extraction is not None,
         ledger.claim,
-        prior=plan.selection.routing,
-        extracting=ledger.job.extraction is not None,
-    )
-    option = policy.options[0]
-    dialogue = Dialogue(
-        option.runtime,
-        option.budget,
-        LIMITS,
-        lambda _: plan.access,
-        lambda _, output: safe_answer(output),
-        policy=policy,
-        home_instructions=home.SYSTEM,
-        settle=ledger.settle,
+        ledger.settle,
     )
     signal = ModelCancellationSignal()
     task = asyncio.create_task(dialogue.run_projected(plan.turn, plan.history, signal))

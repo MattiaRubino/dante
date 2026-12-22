@@ -45,7 +45,7 @@ def snapshot(role: str) -> RouteConfigSnapshot:
     if role not in ROLES:
         raise ValueError("unapproved role")
     ref = "home-" + role
-    revision = ref + "-v5"
+    revision = ref + "-v6"
     modes = [
         "provider_storage:off",
         "streaming:off",
@@ -68,6 +68,18 @@ def snapshot(role: str) -> RouteConfigSnapshot:
             f"context:{INPUT}",
             "network:openai-only",
             "sdk-retry:off",
+            "policy:home-bilingual-6",
+            "estimator:utf8-envelope-v1",
+            "history:branch-v2",
+            "output:text-only-v1",
+            "validator:safe-answer-v1",
+            "language:it-en",
+            "treatment:home-authorized-branch",
+            "attempts:1",
+            "invocations:2",
+            "schema:none",
+            "max-turn-nanousd:100000000",
+            "tariff-sha256:" + sha256(json.dumps(PRICES[role]).encode()).hexdigest(),
             "reasoning:low",
             tariff(role).version,
             "prompt:" + sha256(SYSTEM.encode()).hexdigest(),
@@ -121,7 +133,11 @@ def snapshot(role: str) -> RouteConfigSnapshot:
 
 
 def enabled() -> bool:
-    return os.getenv("DANTE_UAT_CHAT_ENABLED") == "1"
+    return os.getenv("DANTE_UAT_CHAT_ENABLED") == "1" and os.getenv("DANTE_ENV", "local") in {
+        "local",
+        "dev",
+        "uat",
+    }
 
 
 def credential() -> str:

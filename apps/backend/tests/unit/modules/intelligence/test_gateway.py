@@ -1,13 +1,18 @@
 """Home binding, cost and transport invariants. No live credentials or provider calls."""
 
 import asyncio
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from uuid import uuid7
 
 import httpx2 as http
 import pytest
 
+from dante.modules.intelligence import home_gateway as gw
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, Message
+from dante.modules.intelligence.application.dispatch import Task
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
@@ -64,3 +69,96 @@ def test_exact_inclusive_usage_and_outward_reservation_rounding() -> None:
     )
     with pytest.raises(ValueError, match="token bounds"):
         tariff.ceiling(True, 1)
+
+
+def test_profile_upgrade_cannot_expand_recipient_zone_or_permissions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    until = datetime.now(UTC) + timedelta(minutes=1)
+    original = gw.mandate(uuid7(), "it", until)
+    policy = gw.policy_for("sintesi", "it", False)
+    high = replace(original, ceiling=10**12)
+    plan = gw.select(high, policy, Task.CONSTRAINTS, "sintesi", ())
+    assert plan
+    assert plan.first == gw.catalogue()[-1].digest
+    for scope in (
+        replace(high, zones=frozenset({"local"})),
+        replace(high, recipients=frozenset({"https://example.invalid"})),
+        replace(high, bindings=frozenset()),
+        replace(high, purpose="memory"),
+        replace(high, language="fr"),
+        replace(high, data_class="private_calendar"),
+        replace(high, deadline=until - timedelta(hours=1)),
+        replace(high, pinned=gw.catalogue()[0].digest),
+        replace(high, ceiling=65279999),
+    ):
+        assert gw.select(scope, policy, Task.CONSTRAINTS, "sintesi", ()) is None
+    assert gw.select(original, policy, Task.DIALOGUE, "\\" * 10000, ()) is None
+    assert gw.select(replace(original, max_invocations=1), policy, Task.DIALOGUE, "sintesi", ())
+    assert {p.model for p in gw.catalogue()} == set(home.MODELS)
+    with pytest.raises(ValueError, match="unapproved role"):
+        home.snapshot("astra")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "prod")
+    assert not gw.enabled()
+    monkeypatch.setenv("DANTE_ENV", "uat")
+    monkeypatch.delenv("DANTE_UAT_CHAT_KEY_FILE", raising=False)
+    assert not gw.available()
+
+
+def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.intelligence.contracts.model_access import ProviderInvocationRequest
+
+    until = datetime.now(UTC) + timedelta(minutes=1)
+    scope = gw.mandate(uuid7(), "it", until)
+    policy = gw.policy_for("test", "it", False)
+    plan = gw.select(scope, policy, Task.ANALYSIS, "test", ())
+    assert plan
+    primary, review = plan.profiles
+    doc = review.route.document
+    (b,) = doc.provider_binding_definitions
+    (h,) = doc.harness_definitions
+    req = ProviderInvocationRequest(
+        uuid7(),
+        uuid7(),
+        scope.work,
+        scope.revision,
+        b.ref,
+        "general_reasoning",
+        b.model,
+        h.ref,
+        "dialogue",
+        "test",
+        until,
+        h.max_output_tokens,
+        review.route.identity,
+        rendered_instructions=home.SYSTEM,
+        reasoning_level=h.reasoning_level.value,
+        feature_modes=h.feature_modes,
+        security_basis_refs=("basis:synthetic",),
+        provider_endpoint=b.endpoint,
+        provider_api_revision=b.api_revision,
+        provider_service_tier=b.service_tier,
+    )
+    assert plan.dispatch(req, previous=primary.digest, spent=34720000) == review
+    assert plan.dispatch(req, previous=primary.digest, spent=35000000) is None
+    assert plan.dispatch(req, previous=None, spent=0) is None
+    assert plan.dispatch(req, previous=review.digest, spent=0) is None
+    for changed in (
+        replace(req, provider_endpoint="https://example.invalid"),
+        replace(req, provider_model="other"),
+        replace(req, work_revision=2),
+        replace(req, provider_service_tier="priority"),
+        replace(req, rendered_instructions="substitute"),
+        replace(req, deadline=until + timedelta(seconds=1)),
+        replace(req, feature_modes=("streaming:on",)),
+    ):
+        assert plan.dispatch(changed, previous=primary.digest, spent=0) is None
+    initial = gw.catalogue()
+    monkeypatch.setattr(
+        gw, "catalogue", lambda: (*initial[:2], replace(review, validator="unknown"))
+    )
+    assert plan.dispatch(req, previous=primary.digest, spent=0) is None
+    assert gw.select(scope, policy, Task.ANALYSIS, "test", ()) is None
