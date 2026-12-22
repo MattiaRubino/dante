@@ -1,0 +1,528 @@
+"""Personal availability through real native writers on disposable PostgreSQL."""
+
+import asyncio
+import secrets
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
+from uuid import UUID, uuid7
+
+import psycopg
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from tests.integration.temporal._u6_policy import enable_live_capture
+from tests.integration.temporal.support.life_area import ensure_test_life_area
+
+from dante.auth.contracts import Principal
+from dante.context.contracts import DanteContext
+from dante.context.service import DanteContextService
+from dante.modules.temporal.activity import TemporalActivityApplication
+from dante.modules.temporal.availability import (
+    AvailabilityEvidence,
+    Question,
+    Status,
+    Window,
+    assess,
+    first_window,
+    verify,
+)
+from dante.modules.temporal.availability_cycle import claim_step
+from dante.modules.temporal.availability_guard import UnprotectedError, lock_roots, restartable
+from dante.modules.temporal.availability_necessity import Freedom, Necessity, Problem, compare
+from dante.modules.temporal.event_occurrence_policy import EventOccurrencePolicyApplication
+from dante.modules.temporal.occurrence import OccurrencePersistenceError
+from dante.modules.temporal.recurrence import CalendarRecurrence
+from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+from dante.modules.temporal.routine_occurrence_materialization import (
+    RoutineOccurrenceMaterializationApplication as Materializer,
+)
+from dante.modules.temporal.schedule import (
+    AbsoluteIntervalPlacement,
+    DateSpanPlacement,
+    NamedZoneLocalIntervalPlacement,
+    TemporalScheduleApplication,
+)
+from dante.modules.temporal.session_runtime import SessionApplication
+from dante.platform.database.references import NativeRef
+from dante.platform.database.runtime import create_database_runtime
+from dante.platform.time import AmbiguousLocalTimeError, NonexistentLocalTimeError
+
+pytestmark = pytest.mark.postgres
+ZONE = "Europe/Rome"
+START = datetime(2027, 1, 14, 14, tzinfo=UTC)
+MIN = timedelta(minutes=1)
+QUESTION = Question(Window(START, START + 60 * MIN), 45, ZONE)
+DEADLINE = datetime(2099, 1, 1, tzinfo=UTC)
+
+
+@dataclass
+class Calendar:
+    factory: async_sessionmaker[AsyncSession]
+    ctx: DanteContext
+    area: UUID
+    db: Any
+
+    async def read(self, q: Question = QUESTION) -> AvailabilityEvidence:
+        async with self.factory.begin() as s:
+            return await assess(s, self.ctx, q, until=DEADLINE)
+
+    async def create(self, start: datetime = START) -> Any:
+        return await TemporalActivityApplication(self.factory).create_activity_with_schedule(
+            self_person_ref=self.ctx.self_person_ref,
+            life_area_ref=self.area,
+            operation_id=f"availability:{uuid7()}",
+            title="Not for export",
+            placement=AbsoluteIntervalPlacement(start, start + 40 * MIN),
+        )
+
+    def admin(self) -> psycopg.Connection[Any]:
+        return psycopg.connect(
+            **self.db.connection_kwargs(self.db.cluster.admin_user, self.db.cluster.admin_password)
+        )
+
+
+@pytest_asyncio.fixture
+async def calendar(migrated_database: Any) -> AsyncIterator[Calendar]:
+    db = migrated_database
+    # Exactly one parent and one child. Even concurrent checkpoints have
+    # to reserve both connections before entering a source gate.
+    runtime = create_database_runtime(
+        db.runtime_settings().model_copy(
+            update={"pool_size": 2, "max_overflow": 0, "pool_timeout_seconds": 5.0}
+        )
+    )
+    try:
+        now = datetime.now(UTC)
+        user = Principal(uuid7(), uuid7(), now, now)
+        with psycopg.connect(
+            **db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+        ) as conn:
+            conn.execute(
+                "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES(%s,'active',%s)",
+                (user.account_ref, now),
+            )
+            conn.execute(
+                """INSERT INTO dante.auth_session(auth_session_ref,account_ref,secret_verifier,created_at,authenticated_at,recent_auth_at,last_user_activity_at,expires_at)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (
+                    user.auth_session_ref,
+                    user.account_ref,
+                    secrets.token_bytes(32),
+                    now,
+                    now,
+                    now,
+                    now,
+                    now + timedelta(days=1),
+                ),
+            )
+        factory = runtime.session_factory
+        ctx = await DanteContextService(factory).resolve(principal=user, device_zone_id=ZONE)
+        yield Calendar(factory, ctx, ensure_test_life_area(db, ctx.self_person_ref), db)
+    finally:
+        await runtime.dispose()
+
+
+def test_half_open_union_real_duration_and_civil_ambiguity() -> None:
+    span = Window(START, START + 90 * MIN)
+    q = Question(span, 45, ZONE)
+    blocks = (
+        Window(START - 60 * MIN, START + 45 * MIN),
+        Window(START, START + 10 * MIN),
+        Window(span.end, span.end + MIN),
+    )
+    assert first_window(q, blocks) == Window(START + 45 * MIN, span.end)
+    assert first_window(replace(q, before=15 * MIN), blocks) is None
+    assert first_window(replace(q, after=15 * MIN), blocks) is None
+    first = datetime.fromisoformat("2027-10-31T02:10:00+02:00")
+    second = datetime.fromisoformat("2027-10-31T02:10:00+01:00")
+    assert Question.civil(first, second, ZONE, 60).span.end - first == 60 * MIN
+    with pytest.raises(AmbiguousLocalTimeError):
+        Question.civil(first.replace(tzinfo=None), second, ZONE, 60)
+    with pytest.raises(NonexistentLocalTimeError):
+        Question.civil(datetime.fromisoformat("2027-03-28T02:30"), second, ZONE, 60)
+    with pytest.raises(ValueError, match="offset_mismatch"):
+        Question.civil(START, second, ZONE, 60)
+
+
+@pytest.mark.asyncio
+async def test_empty_root_and_denial_do_not_disclose_the_calendar(calendar: Calendar) -> None:
+    evidence = await calendar.read()
+    assert evidence.status == Status.WINDOW
+    assert evidence.first == Window(START, START + 45 * MIN)
+    assert evidence.basis
+    assert not evidence.basis.occupied
+    async with calendar.factory.begin() as db:
+        other = replace(calendar.ctx, self_person_ref=NativeRef(uuid7()))
+        denied = await assess(db, other, QUESTION, until=DEADLINE)
+        assert denied.status == Status.DENIED
+        assert not denied.basis
+        assert not denied.first
+        expired = await assess(db, calendar.ctx, QUESTION, until=datetime(2000, 1, 1, tzinfo=UTC))
+        assert not expired.complete
+        assert expired.limit == "deadline"
+        with pytest.raises(UnprotectedError):
+            await lock_roots(db, calendar.ctx.self_person_ref, uuid7())
+    with calendar.admin() as conn:
+        conn.execute(
+            "UPDATE dante.account_application_context SET timezone_mode='fixed',fixed_zone_id='Europe/Rome' WHERE account_ref=%s",
+            (calendar.ctx.principal.account_ref,),
+        )
+    current = await calendar.read()
+    assert current.basis
+    assert current.basis.roots[0].membership == evidence.basis.roots[0].membership + 1
+    async with calendar.factory.begin() as db:
+        assert not await verify(db, calendar.ctx, evidence, until=DEADLINE)
+
+
+@pytest.mark.asyncio
+async def test_empty_interval_insert_is_reloaded_after_guard_wait(calendar: Calendar) -> None:
+    old = await calendar.read()
+    assert old.status == Status.WINDOW
+    # Hold the real writer transaction after native authoring. Observe an
+    # actual lock wait before committing rather than ordering by sleeps.
+    async with calendar.factory.begin() as writer:
+        joined = async_sessionmaker(
+            await writer.connection(), join_transaction_mode="create_savepoint"
+        )
+        await replace(calendar, factory=joined).create()
+        async with calendar.factory() as reader:
+            await reader.begin()
+            pid = await reader.scalar(text("SELECT pg_backend_pid()"))
+            task = asyncio.create_task(assess(reader, calendar.ctx, QUESTION, until=DEADLINE))
+            try:
+                async with asyncio.timeout(8):
+                    # Only PostgreSQL observes a competing backend entering its lock queue.
+                    while not await writer.scalar(
+                        text("SELECT pg_backend_pid()=ANY(pg_blocking_pids(:pid))"), {"pid": pid}
+                    ):
+                        if task.done():
+                            pytest.fail(f"Reader did not wait: {task.result()}")
+                        await asyncio.sleep(0.01)
+                await writer.commit()
+                current = await task
+            finally:
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+    assert current.status == Status.NO_WINDOW
+    assert current.first is None
+    assert old.basis
+    assert current.basis
+    assert current.basis.roots[0].basis == old.basis.roots[0].basis + 1
+    assert "Not for export" not in repr(current)
+
+
+@pytest.mark.asyncio
+async def test_serializable_snapshot_cannot_certify_a_concurrent_insert(calendar: Calendar) -> None:
+    async def fixed_snapshot() -> None:
+        async with calendar.factory.begin() as db:
+            await db.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
+            await db.execute(text("SELECT txid_current_snapshot()"))
+            await calendar.create()
+            await assess(db, calendar.ctx, QUESTION, until=DEADLINE)
+
+    with pytest.raises(DBAPIError) as caught:
+        await fixed_snapshot()
+    assert restartable(caught.value)
+    assert (await calendar.read()).status == Status.NO_WINDOW
+
+
+@pytest.mark.asyncio
+async def test_session_and_off_window_changes_invalidate_an_unchanged_solution(
+    calendar: Calendar,
+) -> None:
+    item = await calendar.create(START + timedelta(days=1))
+    actor = calendar.ctx.self_person_ref
+    ref = item.activity.activity_ref
+    await enable_live_capture(calendar.factory, actor=actor, activity_ref=ref)
+    before = await calendar.read()
+    start = SessionApplication(calendar.factory).start
+    await start(
+        self_person_ref=actor,
+        subject_kind="activity",
+        subject_native_ref=ref,
+        operation_id="protected:start",
+    )
+    after = await calendar.read()
+    assert after.first == before.first
+    assert before.complete
+    assert before.basis != after.basis
+    await start(
+        self_person_ref=actor,
+        subject_kind="activity",
+        subject_native_ref=ref,
+        operation_id="protected:start",
+    )
+    async with calendar.factory.begin() as db:
+        assert not await verify(db, calendar.ctx, before, until=DEADLINE)
+        assert await verify(db, calendar.ctx, after, until=DEADLINE)
+
+
+@pytest.mark.asyncio
+async def test_unqualified_day_and_disabled_writer_are_not_negative_proofs(
+    calendar: Calendar,
+) -> None:
+    await TemporalActivityApplication(calendar.factory).create_activity_with_schedule(
+        self_person_ref=calendar.ctx.self_person_ref,
+        life_area_ref=calendar.area,
+        operation_id="protected:day",
+        title="Day",
+        placement=DateSpanPlacement(START.date(), START.date() + timedelta(days=1)),
+    )
+    reading = await calendar.read()
+    assert reading.status == Status.UNKNOWN
+    assert reading.limit == "day_policy"
+    with calendar.admin() as conn:
+        conn.execute("ALTER TABLE dante.schedule DISABLE TRIGGER av_schedule")
+    try:
+        assert (await calendar.read()).limit == "writer"
+    finally:
+        with calendar.admin() as conn:
+            conn.execute("ALTER TABLE dante.schedule ENABLE TRIGGER av_schedule")
+
+
+@pytest.mark.asyncio
+async def test_interruption_generation_and_exception_from_another_day(
+    calendar: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = calendar.factory
+    actor = calendar.ctx.self_person_ref
+    rule = CalendarRecurrence(
+        family_code="calendar_wall_clock",
+        range_kind="open",
+        expected_occurrence_count=None,
+        effective_from=date(2027, 1, 13),
+        effective_until=None,
+        pattern_code="daily",
+        interval_count=1,
+        clock_basis_code="named_zone",
+        zone_id=ZONE,
+        pattern_anchor_date=None,
+        wall_times=(time(10),),
+        weekdays=(),
+        month_days=(),
+        ordinal_weekdays=(),
+        year_month_days=(),
+        nonexistent_local_time_policy="skip_civil_candidate",
+        ambiguous_local_time_policy="earlier",
+    )
+    created = await RecurringAuthoringApplication(factory).create_event(
+        self_person_ref=actor,
+        operation_id="protected:event",
+        title="Series",
+        life_area_intent=None,
+        agenda_parts=(),
+        description=None,
+        location=None,
+        item_color_code=None,
+        recurrence=rule,
+    )
+    await EventOccurrencePolicyApplication(factory).set(
+        self_person_ref=actor,
+        event_ref=created.source_ref,
+        placement_kind="timed",
+        duration_minutes=60,
+        duration_days=None,
+        reminder_lead_minutes=None,
+    )
+    assert (await calendar.read()).limit == "unproven_expansion"
+
+    async def run() -> None:
+        await Materializer(factory).checkpoint_window(
+            self_person_ref=actor,
+            operation_id="protected:checkpoint",
+            start_date=date(2027, 1, 13),
+            end_date_exclusive=date(2027, 1, 15),
+            effective_zone_id=ZONE,
+        )
+
+    async def interrupted(*args: Any, **kwargs: Any) -> None:
+        raise OccurrencePersistenceError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Materializer, "_apply_event_policy", interrupted)
+        with pytest.raises(OccurrencePersistenceError):
+            await run()
+    assert (await calendar.read()).limit == "pending"
+    with calendar.admin() as conn:
+        old = conn.execute(
+            "SELECT operation_id FROM dante.availability_cycle WHERE self_person_ref=%s AND phase='pending'",
+            (actor,),
+        ).fetchone()
+        assert old
+    await run()
+    async with factory.begin() as s:
+        with pytest.raises(UnprotectedError):
+            await claim_step(s, actor, created.source_ref, old[0], 1)
+    prior = await calendar.read()
+    assert prior.status == Status.WINDOW, prior
+    async with asyncio.timeout(15):
+        await asyncio.gather(run(), run())
+    assert (await calendar.read()).basis == prior.basis
+    with calendar.admin() as conn:
+        original = conn.execute(
+            """SELECT s.schedule_ref,h.material_state_ref,g.occurrence_ref
+            FROM dante.occurrence_generation g JOIN dante.schedule s ON s.subject_native_ref=g.occurrence_ref
+            JOIN dante.schedule_placement_current_history h USING(schedule_ref)
+            JOIN dante.occurrence_generation_calendar c USING(occurrence_ref)
+            WHERE g.source_native_ref=%s AND h.current_until_at IS NULL AND c.generated_date='2027-01-13'""",
+            (created.source_ref,),
+        ).fetchone()
+        assert original
+    await TemporalScheduleApplication(factory).revise_schedule(
+        self_person_ref=actor,
+        operation_id="protected:exception",
+        schedule_ref=original[0],
+        expected_material_state_ref=original[1],
+        placement=AbsoluteIntervalPlacement(START, START + 60 * MIN),
+    )
+    moved = await calendar.read()
+    assert moved.status == Status.NO_WINDOW
+    assert moved.basis
+    assert moved.basis.occupied[0].occurrence == original[2]
+    async with factory.begin() as s:
+        assert not await verify(s, calendar.ctx, prior, until=DEADLINE)
+
+
+@pytest.mark.asyncio
+async def test_two_roots_follow_person_order_and_a_direct_transfer_invalidates_both(
+    calendar: Calendar,
+) -> None:
+    first = calendar.ctx.self_person_ref
+    second = uuid7()
+    with calendar.admin() as conn:
+        conn.execute("INSERT INTO dante.person VALUES (%s)", (second,))
+        conn.execute("INSERT INTO dante.native_address VALUES (%s,'person')", (second,))
+
+    async def acquire(a: UUID, b: UUID) -> tuple[UUID, ...]:
+        async with calendar.factory.begin() as s:
+            return tuple(r.person for r in await lock_roots(s, a, b, a))
+
+    expected = tuple(sorted((first, second)))
+    assert list(await asyncio.gather(acquire(first, second), acquire(second, first))) == [
+        expected,
+        expected,
+    ]
+    created = await calendar.create()
+    with calendar.admin() as conn:
+        # Owner maintenance can enter below the Python service. Roll it
+        # back after inspecting both OLD and NEW routes in the transaction.
+        def revisions() -> dict[UUID, int]:
+            return dict(
+                conn.execute("SELECT self_person_ref,basis_rev FROM dante.availability_guard")
+            )
+
+        before = revisions()
+        conn.execute(
+            "UPDATE dante.activity_intention SET self_person_ref=%s WHERE activity_ref=%s",
+            (second, created.activity.activity_ref),
+        )
+        after = revisions()
+        assert {k for k in after if after[k] != before[k]} == {first, second}
+        conn.rollback()
+        assert revisions() == before
+    async with calendar.factory.begin() as s:
+        assert not await s.scalar(
+            text(
+                "SELECT has_column_privilege('dante.availability_guard','epoch','UPDATE') "
+                "OR has_column_privilege('dante.availability_guard','basis_rev','UPDATE') "
+                "OR has_function_privilege('dante.invalidate_availability()','EXECUTE')"
+            )
+        )
+
+
+@pytest.mark.asyncio
+async def test_freed_alternative_outside_the_target_and_changed_epoch_require_new_evidence(
+    calendar: Calendar,
+) -> None:
+    item = await calendar.create(START + timedelta(days=1))
+    prior = await calendar.read()
+    assert prior.status == Status.WINDOW
+    await TemporalScheduleApplication(calendar.factory).unschedule(
+        self_person_ref=calendar.ctx.self_person_ref,
+        operation_id="protected:release",
+        schedule_ref=item.schedule.schedule_ref,
+        expected_material_state_ref=item.schedule.material_state_ref,
+    )
+    current = await calendar.read()
+    assert current.first == prior.first
+    async with calendar.factory.begin() as db:
+        assert not await verify(db, calendar.ctx, prior, until=DEADLINE)
+        assert await verify(db, calendar.ctx, current, until=DEADLINE)
+    with calendar.admin() as conn:
+        conn.execute(
+            "UPDATE dante.availability_guard SET epoch=epoch+1 WHERE self_person_ref=%s",
+            (calendar.ctx.self_person_ref,),
+        )
+    async with calendar.factory.begin() as db:
+        assert not await verify(db, calendar.ctx, current, until=DEADLINE)
+
+
+@pytest.mark.asyncio
+async def test_dual_zone_fold_and_previous_day_carry_in_keep_absolute_bounds(
+    calendar: Calendar,
+) -> None:
+    first = datetime.fromisoformat("2027-10-31T02:10:00+02:00")
+    second = datetime.fromisoformat("2027-10-31T02:10:00+01:00")
+    slot = NamedZoneLocalIntervalPlacement(
+        first.replace(tzinfo=None),
+        datetime.fromisoformat("2027-10-31T01:10"),
+        ZONE,
+        disambiguation="earlier",
+        end_zone_id="UTC",
+    )
+    await TemporalActivityApplication(calendar.factory).create_activity_with_schedule(
+        self_person_ref=calendar.ctx.self_person_ref,
+        life_area_ref=calendar.area,
+        operation_id="protected:fold",
+        title="Fold",
+        placement=slot,
+    )
+    proof = await calendar.read(Question.civil(first, second, ZONE, 60))
+    assert proof.status == Status.NO_WINDOW
+    assert proof.basis
+    (block,) = proof.basis.occupied
+    assert (block.origin, block.destination) == (ZONE, "UTC")
+    assert block.interval.end - block.interval.start == 60 * MIN
+    midnight = datetime.fromisoformat("2027-01-14T00:00:00+01:00")
+    await calendar.create(midnight - 10 * MIN)
+    carry = await calendar.read(Question(Window(midnight, midnight + 60 * MIN), 30, ZONE))
+    assert carry.first == Window(midnight + 30 * MIN, midnight + 60 * MIN)
+
+
+@pytest.mark.asyncio
+async def test_fixed_target_allows_other_moves_and_budget_never_proves_necessity(
+    calendar: Calendar,
+) -> None:
+    x = await calendar.create()
+    y = await calendar.create(START + 40 * MIN)
+    evidence = await calendar.read(Question(Window(START, START + 200 * MIN), 40, ZONE))
+    assert evidence.complete
+    job = Question(Window(START, START + 80 * MIN), 40, ZONE)
+    destination = Window(START + 80 * MIN, START + 120 * MIN)
+    target = Freedom(
+        x.schedule.schedule_ref, (destination, Window(destination.end, destination.end + 40 * MIN))
+    )
+    other = Freedom(y.schedule.schedule_ref, (destination,))
+    problem = Problem(evidence, job, target.schedule, (target, other), True, uuid7())
+    fixed = compare(problem, limit=6)
+    assert fixed.status == Necessity.FIXED_FEASIBLE
+    assert fixed.changes == ((other.schedule, destination),)
+    constrained = replace(problem, movable=(target,))
+    assert compare(constrained, limit=2).status == Necessity.UNKNOWN
+    assert compare(replace(constrained, exact_domain=False), limit=3).status == Necessity.UNKNOWN
+    assert compare(constrained, limit=3).status == Necessity.MUST_MOVE
+    impossible = replace(constrained, movable=(Freedom(target.schedule, ()),))
+    assert compare(impossible, limit=1).status == Necessity.NO_SOLUTION
+    await TemporalScheduleApplication(calendar.factory).unschedule(
+        self_person_ref=calendar.ctx.self_person_ref,
+        operation_id="protected:unlock",
+        schedule_ref=y.schedule.schedule_ref,
+        expected_material_state_ref=y.schedule.material_state_ref,
+    )
+    async with calendar.factory.begin() as s:
+        assert not await verify(s, calendar.ctx, constrained.calendar, until=DEADLINE)

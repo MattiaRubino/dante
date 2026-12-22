@@ -6166,6 +6166,14 @@
       "purpose": "Prove private work ownership, bounded consumption, lease fencing and historical receipt recovery on isolated PostgreSQL.",
       "invariant": "Only authorized current generations may advance. Replay and competing deliveries cannot duplicate a reservation or publication.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_protected_availability.py",
+      "suite": "postgresql",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Prove personal Temporal availability, current authorization and checkpoint recovery under concurrent PostgreSQL writers.",
+      "invariant": "A definitive continuous window requires complete coverage under the current guard. Revocation, partial checkpoints and stale snapshots cannot certify a decision.",
+      "status": "QUALIFIED"
     }
   ]
 }

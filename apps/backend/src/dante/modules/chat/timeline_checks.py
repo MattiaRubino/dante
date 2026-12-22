@@ -8,10 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal import application as temporal
-from dante.modules.temporal import personal_plan
+from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal.contracts import TimelineWindowQuery
 from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
-from dante.platform.time import local_day_utc_bounds
+from dante.platform.time import local_day_utc_bounds, resolve_local_time
 
 from .temporal_gateway import placement
 
@@ -72,3 +72,20 @@ def validate_clock(
             "Posso intervenire solo su impegni futuri.", "Only future entries are supported."
         )
     return slot
+
+
+async def protect_slot(
+    db: AsyncSession, ctx: DanteContext, start: datetime, end: datetime, skip: UUID | None
+) -> None:
+    """Extra proof after the existing Home shape and native movement checks."""
+    proof = await availability.personal_day(db, ctx, start.date())
+    if proof is None:
+        raise personal_plan.ProtectedPlanError
+    zone = ctx.effective_zone_id
+    left = resolve_local_time(start, zone)
+    right = resolve_local_time(end, zone)
+    if any(
+        b.schedule != skip and left < b.interval.end and right > b.interval.start
+        for b in proof.occupied
+    ):
+        raise personal_plan.ProtectedPlanError

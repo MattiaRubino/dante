@@ -38,7 +38,7 @@ from dante.modules.intelligence.contracts.semantic_query import (
     SemanticScalar,
 )
 from dante.modules.temporal import application as temporal
-from dante.modules.temporal import schedule
+from dante.modules.temporal import availability, schedule
 from dante.modules.temporal.contracts import TimelineWindowQuery
 from dante.modules.temporal.execution_window import recorded_sessions
 from dante.platform.time import local_day_utc_bounds
@@ -213,6 +213,27 @@ class TemporalGateway:
 
     async def _read(self, sessions: bool) -> list[tuple[UUID, SemanticRecord]]:
         zone = ZoneInfo(self.ctx.effective_zone_id)
+        if self.operation is ReadOperation.AVAILABILITY:
+            # The existing Home presentation only supports ordinary civil days.
+            # Never render an incomplete inventory as an empty calendar.
+            proof = await availability.personal_day(self.db, self.ctx, self.day)
+            if proof is None:
+                raise ValueError("Incomplete coverage")
+            span = proof.request.span
+            if span.end - span.start != timedelta(days=1):
+                return [(self.request.query_id, record(form="fold"))]
+            minute = timedelta(minutes=1)
+            return [
+                (
+                    self.request.query_id,
+                    record(
+                        form="clock",
+                        start=(max(block.interval.start, span.start) - span.start) // minute,
+                        end=-((span.start - min(block.interval.end, span.end)) // minute),
+                    ),
+                )
+                for block in proof.occupied
+            ]
         if not sessions:
             # Join this request's transaction without leasing a second pool slot.
             factory = async_sessionmaker(
@@ -228,10 +249,7 @@ class TemporalGateway:
                 result.end_date_exclusive,
             ) != (self.ctx.self_person_ref, zone.key, self.day, self.day + timedelta(days=1)):
                 raise ValueError("Incoherent projection")
-            return [
-                placement(x, self.day, zone, occupancy=self.operation is ReadOperation.AVAILABILITY)
-                for x in result.items
-            ]
+            return [placement(x, self.day, zone, occupancy=False) for x in result.items]
         start, end = local_day_utc_bounds(self.day, zone.key)
         rows = []
         for title, s in await recorded_sessions(self.db, self.ctx, start, end):

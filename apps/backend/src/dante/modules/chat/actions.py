@@ -17,7 +17,6 @@ from dante.modules.intelligence.application.timeline_intent import Operation, Re
 from dante.modules.intelligence.application.week_intent import looks_like
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import authoring, personal_plan
-from dante.modules.temporal.availability_guard import UnprotectedError, lock_roots
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 
@@ -29,7 +28,7 @@ from .origin import CommandBasis
 from .origin import Operation as HomeOperation
 from .preferences import Reply, literal
 from .timeline_checks import RefusalError as RefusalError
-from .timeline_checks import busy, window
+from .timeline_checks import busy, protect_slot, window
 from .timeline_checks import validate_clock as validate_clock
 
 _CONFIRM = {"confermo", "confirm", "i confirm"}
@@ -203,12 +202,6 @@ def describe(plan: Ticket, it: bool) -> str:
 async def apply(
     db: AsyncSession, ctx: DanteContext, plan: Ticket, now: datetime, turn: UUID, undo: bool
 ) -> Ticket:
-    # Preserve the caller's SERIALIZABLE snapshot and Home refusal policy.
-    # Lock before recomputing the option, even on an empty destination.
-    try:
-        await lock_roots(db, ctx.self_person_ref)
-    except UnprotectedError as exc:
-        raise personal_plan.ProtectedPlanError from exc
     if undo:
         if not plan.source or not plan.after:
             raise personal_plan.ProtectedPlanError
@@ -232,6 +225,7 @@ async def apply(
         plan.title,
     ):
         raise personal_plan.ProtectedPlanError
+    await protect_slot(db, ctx, start, end, plan.source.schedule if plan.source else None)
     after = None
     if current.source:
         after = await personal_plan.move(db, ctx, current.source, current.title, start, end, turn)

@@ -15,7 +15,7 @@ from dante.modules.temporal.schedule_reminder import ScheduleReminderApplication
 
 from .change_basis import Run, Step, require, unique
 from .preferences import literal
-from .timeline_checks import RefusalError, busy, validate_clock, window
+from .timeline_checks import RefusalError, busy, protect_slot, validate_clock, window
 
 
 def interval(start: datetime, end: datetime) -> str:
@@ -30,6 +30,7 @@ async def check_free(
     for lo, hi in busy(rows, start.date(), run.zone, skip):
         if lo < end.hour * 60 + end.minute and hi > start.hour * 60 + start.minute:
             raise RefusalError("Questo orario è occupato.", "That time is occupied.")
+    await protect_slot(run.db, run.ctx, start, end, skip)
     return slot
 
 
