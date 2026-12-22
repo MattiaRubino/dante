@@ -470,7 +470,15 @@ test('Home chat keeps a single private path across views, refresh and deletion',
         .filter({ hasText: 'Passaggio 40 ' });
       await expect(line).toHaveCount(1);
       const thread = chat.locator('.thread');
-      await line.evaluate((p) => p.scrollIntoView({ block: 'start' }));
+      // A late first ResizeObserver callback can otherwise undo the scroll
+      // before Firefox delivers its event. Let the initial layout settle.
+      await line.evaluate(async (p) => {
+        await document.fonts.ready;
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        p.scrollIntoView({ block: 'start' });
+      });
       await expect(button('Vai agli ultimi messaggi')).toBeVisible();
       const relative = () =>
         line.evaluate(
@@ -757,7 +765,7 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     const original = await answer.innerText();
     await page.reload();
     await expect(field).toBeVisible();
-    await expect(answer).toHaveText(original);
+    await expect(answer).toHaveText(original, { useInnerText: true });
     await expect(chat.locator('article .me').last()).toHaveText(prompt);
   });
 });
