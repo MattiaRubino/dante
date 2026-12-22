@@ -96,3 +96,5 @@ Siano t0 l’ammissione, Δ la cadenza ammessa e D il termine esclusivo. La prim
 Dopo una pausa, verificare lo stato corrente una volta e annotare i controlli saltati. Non simulare il passato con più letture identiche. Un guasto dopo T2 consente una nuova assegnazione alla scadenza. Un guasto dopo il commit di T3 si risolve leggendo il riscontro. Un errore con stato del commit ignoto mantiene chiuso il percorso di nuova emissione finché non si accerta l’esito.
 
 La cadenza, i margini di ammissione, la durata della presa, il limite dei tentativi e il tempo di deduplicazione sono parametri dichiarati e versionati. Nessun valore implicito derivato dal PC o dai timeout della chat candidata. In assenza di una configurazione compatibile la consultazione può concludersi, il monitoraggio rimane inattivo.
+
+**Raccordo con H15–H18.** Per il passaggio a effetti distinti, transazione con il seguito e ripristino consultare [C16-02](16-ripresa.md#c16-02) e [C16-04](16-ripresa.md#c16-04). Rimane valido il profilo circoscritto H05.

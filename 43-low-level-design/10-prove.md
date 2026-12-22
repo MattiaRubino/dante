@@ -113,3 +113,5 @@ Prima di qualsiasi abilitazione verificare limiti di ingresso ed espansione, tip
 ## C10-07 · Diagnosi per il confronto già previsto
 
 Separare fonte assente, esclusione, indice arretrato, candidato perso, gruppo incompleto, errore di ordinamento, taglio in H08 e generazione infedele. Sul medesimo insieme ammesso misurare bisogni con tutte le prove recuperate, controprove incluse, diviso bisogni con prove disponibili. Misurare separatamente omissioni rese invisibili dall’accesso, astensioni dovute, falsi assoluti, esposizioni vietate, costo per conclusione valida e tempi per percorso. Nessun testo personale nella telemetria generale. Solo i casi di perdita nella generazione dei candidati giustificano il confronto R1/R2 del [41](../41-architettura-ai-dante.md#filtro-prove).
+
+**Raccordo con H15–H18.** Per separare perdita dei riferimenti durante il recupero e qualità del modello consultare i [risultati storici di Home e del laboratorio](../42-high-level-design/18-modelli.md) e [C18-03](18-gateway.md#c18-03).

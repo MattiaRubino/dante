@@ -10,6 +10,8 @@ Per H09 consultare [prodotti, studi e innesti sulla base applicativa](09-evidenz
 
 Per H10–14 consultare [alternative, studi e codice verificato](10-14-evidenze.md) e [revisione H01–H14](../43-low-level-design/10-14-revisione.md).
 
+Per H15–18 consultare [fonti primarie e confronti con il codice](15-18-evidenze.md), [scenari](../43-low-level-design/15-18-accettazione.md) e [revisione H01–H18](../43-low-level-design/15-18-revisione.md#insieme).
+
 ## Quale fonte risponde a quale domanda
 
 Riferimenti riletti il 22 dicembre 2026. Gli URL GitHub bloccano le revisioni osservate. Una fonte esistente può cambiare dopo questo controllo. L’analisi del codice è statica.

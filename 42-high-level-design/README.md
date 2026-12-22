@@ -35,17 +35,17 @@ Questa tabella è l’indice comune dei due documenti. Le sigle H01–H26 identi
 | H12 | Criteri di decisione, alternative, costo opportunità e risultati | [R04](../41-architettura-ai-dante.md#r04-criteri) | [HLD](12-decisioni.md), [LLD](../43-low-level-design/12-criteri.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac12) in revisione |
 | H13 | Programmi, metodi, solver, ripianificazione e verifica | [R08](../41-architettura-ai-dante.md#r08) | [HLD](13-pianificazione.md), [LLD](../43-low-level-design/13-piani.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac13) in revisione |
 | H14 | Proattività, attenzione, pannello, avvisi e superfici | [Canali](../41-architettura-ai-dante.md#iniziativa-canali) | [HLD](14-proattivita.md), [LLD](../43-low-level-design/14-contatto.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac14) in revisione |
-| H15 | Autorizzazioni, conferme puntuali, deleghe ed effetti | [R02](../41-architettura-ai-dante.md#r02) | Solo lettura e mandato di segnalazione in H05 |
-| H16 | Esecuzione durevole, worker, outbox, interruzione e recupero | [R09](../41-architettura-ai-dante.md#r09-runtime) | Protocollo iniziale in [LLD](../43-low-level-design/05-esecuzione.md) |
-| H17 | Servizi Dante, connettori, sincronizzazione e riconciliazione | [Integrazioni](../41-architettura-ai-dante.md#b11b) | Fonte temporale interna in H05 |
-| H18 | Modelli, strumenti, gateway, scelta e qualificazione dei percorsi | [Routing](../41-architettura-ai-dante.md#r10-routing) | Da definire |
-| H19 | Dati, proprietari, versioni, cache e migrazioni | [Costo del cambiamento](../41-architettura-ai-dante.md#costo-cambiamento) | Vincoli logici H05, modello fisico aperto |
-| H20 | Sicurezza, separazione dei soggetti, trasferimenti e revoche | [Contenimento](../41-architettura-ai-dante.md#b12a) | Verifiche ai confini H05, analisi complessiva aperta |
-| H21 | Distribuzione, server, carico, isolamento e concorrenza | [Capacità](../41-architettura-ai-dante.md#r10-locale) | Topologia logica in H03 |
-| H22 | Costi, quote e profili indipendenti dalle autorizzazioni | [Economia](../41-architettura-ai-dante.md#b13c) | Da definire |
+| H15 | Autorizzazioni, conferme puntuali, deleghe ed effetti | [R02](../41-architettura-ai-dante.md#r02) | [HLD](15-autorita.md), [LLD](../43-low-level-design/15-mandati.md) e [scenari](../43-low-level-design/15-18-accettazione.md#ac15) in revisione |
+| H16 | Esecuzione durevole, worker, outbox, interruzione e recupero | [R09](../41-architettura-ai-dante.md#r09-runtime) | [HLD](16-esecuzione.md), [LLD](../43-low-level-design/16-ripresa.md) e [scenari](../43-low-level-design/15-18-accettazione.md#ac16) in revisione |
+| H17 | Servizi Dante, connettori, sincronizzazione e riconciliazione | [Integrazioni](../41-architettura-ai-dante.md#b11b) | [HLD](17-integrazioni.md), [LLD](../43-low-level-design/17-connettori.md) e [scenari](../43-low-level-design/15-18-accettazione.md#ac17) in revisione |
+| H18 | Modelli, strumenti, gateway, scelta e qualificazione dei percorsi | [Routing](../41-architettura-ai-dante.md#r10-routing) | [HLD](18-modelli.md), [LLD](../43-low-level-design/18-gateway.md) e [scenari](../43-low-level-design/15-18-accettazione.md#ac18) in revisione |
+| H19 | Dati, proprietari, versioni, cache e migrazioni | [Costo del cambiamento](../41-architettura-ai-dante.md#costo-cambiamento) | Vincoli logici H05–18, modello fisico aperto |
+| H20 | Sicurezza, separazione dei soggetti, trasferimenti e revoche | [Contenimento](../41-architettura-ai-dante.md#b12a) | Verifiche H05–18, analisi complessiva aperta |
+| H21 | Distribuzione, server, carico, isolamento e concorrenza | [Capacità](../41-architettura-ai-dante.md#r10-locale) | Topologia H03, carico H16–18 da qualificare |
+| H22 | Costi, quote e profili indipendenti dalle autorizzazioni | [Economia](../41-architettura-ai-dante.md#b13c) | Riserve logiche H16 e H18, regole economiche aperte |
 | H23 | Diagnosi, spiegazioni, correlazione e minimizzazione | [Diagnosi](../41-architettura-ai-dante.md#b14a) | Segnali H05, dettaglio aperto |
-| H24 | Guasti, continuità, recupero, servizio ridotto | [Ripresa](../41-architettura-ai-dante.md#r09-stato) | Guasti H05, piano generale aperto |
-| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [H05](../43-low-level-design/05-accettazione.md), [H06–07](../43-low-level-design/06-07-accettazione.md), [H08](../43-low-level-design/08-accettazione.md), [H09](../43-low-level-design/09-accettazione.md) e [H10–14](../43-low-level-design/10-14-accettazione.md), valutazione globale aperta |
+| H24 | Guasti, continuità, recupero, servizio ridotto | [Ripresa](../41-architettura-ai-dante.md#r09-stato) | Guasti H05 e H16–18, piano generale aperto |
+| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [H05](../43-low-level-design/05-accettazione.md), [H06–07](../43-low-level-design/06-07-accettazione.md), [H08](../43-low-level-design/08-accettazione.md), [H09](../43-low-level-design/09-accettazione.md), [H10–14](../43-low-level-design/10-14-accettazione.md) e [H15–18](../43-low-level-design/15-18-accettazione.md), valutazione globale aperta |
 | H26 | Evoluzione, incompatibilità e sostituzione delle tecnologie | [Alternative](../41-architettura-ai-dante.md#alternative-condizionate) | [Confini iniziali](fonti.md#passaggio) |
 
 ## Come cresce il disegno
@@ -60,6 +60,8 @@ Per ogni capacità si parte da un lavoro completo della persona. Si identifica c
 
 **Quinto percorso.** [Programma e disponibilità](10-ricerca.md#caso) → [apprendimento dalle scelte](11-apprendimento.md) → [decisione e alternative](12-decisioni.md) → [ripianificazione](13-pianificazione.md) → [occasione di contatto](14-proattivita.md). Consultare [ricerca e codice](10-14-evidenze.md), [100 scenari](../43-low-level-design/10-14-accettazione.md) e [revisione H01–H14](../43-low-level-design/10-14-revisione.md#insieme).
 
-Il prossimo punto di ripresa è **H15–H17 · Autorità, esecuzione e integrazioni**. Partire da [proposta verificata](../43-low-level-design/13-piani.md#c13-06), [pubblicazione](../43-low-level-design/14-contatto.md#c14-06), [autorità](../41-architettura-ai-dante.md#r02), [esecuzione](../41-architettura-ai-dante.md#r09-runtime) e [connettori](../41-architettura-ai-dante.md#b11b).
+**Sesto percorso.** [Conferma e delega](15-autorita.md#caso) → [modifica e seguito](16-esecuzione.md) → [limiti del destinatario](17-integrazioni.md). [Scelta dei modelli e degli strumenti](18-modelli.md) interviene nei passi che la richiedono. Consultare [fonti e codice](15-18-evidenze.md), [80 scenari](../43-low-level-design/15-18-accettazione.md) e [revisione H01–H18](../43-low-level-design/15-18-revisione.md#insieme).
+
+Il prossimo punto di ripresa è **H19–H22 · Dati, sicurezza, distribuzione e costi**. Seguire lo [stesso incarico](../43-low-level-design/15-18-revisione.md#percorso) lungo tutte le scritture, gli accessi, le code del server e le riserve di risorse. Partire dalle [dipendenze aperte](../43-low-level-design/README.md#dipendenze).
 
 Non duplicare la tabella delle decisioni del 41. Una nuova scelta sostanziale viene motivata nel capitolo responsabile, collegata alla specifica tecnica e ai casi che la smentirebbero. I numeri dei capitoli indicano dipendenze di lettura, senza imporre un ordine di implementazione.

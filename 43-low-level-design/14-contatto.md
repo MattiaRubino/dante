@@ -126,3 +126,5 @@ Per canali esterni futuri distinguere `intent → attempt → accepted | rejecte
 | Cancella la chat | Regola concordata di H09 per ipotesi e derivati. | Un incarico autonomo valido rimane accessibile separatamente. Se perde una premessa indispensabile, fermare il passaggio dipendente. |
 
 Per la diagnosi separare occasioni idonee, bloccate per causa, pubblicazioni logiche, interruzioni effettivamente osservabili, esiti ignoti, duplicati e decisioni arrivate in tempo. Distinguere utilità dichiarata, revoche e azioni successive. Per «opportunità perse» usare solo finestre con fonte di riferimento adeguata. Il sistema che campiona non conosce il numero esatto di tutti i transitori mancati.
+
+**Raccordo con H15–H18.** Per una nuova richiesta di modifica dopo la segnalazione consultare [C15-04](15-mandati.md#c15-04) e [C16-04](16-ripresa.md#c16-04). Il mandato monouso già consumato non copre la pubblicazione successiva.

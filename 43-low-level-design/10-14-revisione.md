@@ -123,3 +123,5 @@ Restano i tre confronti del [filtro concordato](../41-architettura-ai-dante.md#f
 ## Ripresa proposta per H15–H17
 
 Seguire due varianti sullo stesso piano verificato. «Fammi vedere e basta» termina dopo la presentazione. «Sposta solo questa se è ancora possibile, poi avvisami» richiede facoltà, oggetto e revisione, esito di adozione, identità dell’effetto, sopravvivenza oltre il turno, stop, concorrenza, sincronizzazione e riconciliazione. Tenere separata la delega a ottenere un risultato dalla conferma della versione mostrata. Usare anche l'esempio di un connettore che perde la risposta dopo una possibile scrittura. Il piano 44 resta successivo alla convergenza.
+
+**Raccordo con H15–H18.** Il [percorso H15–H18](15-18-revisione.md#percorso) riprende entrambe le varianti e specifica come verificare le conseguenze senza dipendere da un modello.
