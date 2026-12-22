@@ -3,6 +3,8 @@
 **22 dicembre 2026 · Prima specifica in revisione**  
 [Indice comune dei 26 capitoli](../42-high-level-design/README.md#indice) · [Decisioni concordate](../41-architettura-ai-dante.md#architettura-concordata) · [Riscontri sul codice](../42-high-level-design/fonti.md)
 
+**Revisione di convergenza.** [Risultati nel 42](../42-high-level-design/convergenza.md) · [Regole comuni](raccordi.md) · [30 varianti collegate ai casi esistenti](raccordi-casi.md) · [Riscontri sul candidato](../42-high-level-design/convergenza-fonti.md#dante)
+
 ## Cosa si può ricavare da questa edizione
 
 Il primo percorso parte da una richiesta già interpretata, verifica una disponibilità e, solo alle condizioni previste, ammette un incarico recuperabile con una singola pubblicazione interna. Il suo scopo è rendere controllabile il passaggio più delicato fra lettura immediata e lavoro che continua sul server. L’interfaccia pubblica del candidato rimane invariata.
@@ -23,6 +25,8 @@ L’ottavo percorso segue [lo stesso incarico dopo un guasto o un aggiornamento]
 
 | Lettura | Contenuto |
 |---|---|
+| [Raccordi fra contratti](raccordi.md) | Identità, interpretazione, fonti, tempo, esiti remoti, costo, scadenze e ripresa. |
+| [Varianti di accettazione](raccordi-casi.md) | Casi trasversali riferiti agli ID esistenti senza aumentare il conteggio delle famiglie. |
 | [H05 · Comportamento](../42-high-level-design/05-lavoro.md) | Cosa si impegna a fare Dante e cosa deve vedere la persona. |
 | [05 · Contratti](05-contratti.md) | Responsabilità, identificatori, tipi, vincoli e risultati separati. |
 | [05 · Esecuzione](05-esecuzione.md) | Algoritmo, persistenza logica, transazioni, temporizzazione, concorrenza e ripresa. |
@@ -101,6 +105,6 @@ Queste dipendenze descrivono lavoro di progettazione successivo. Non sono richie
 
 ## Stato della tracciabilità
 
-I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La [revisione H09](09-accettazione.md#insieme) estende il controllo alla memoria e alle dipendenze degli altri capitoli. La [revisione H01–H14](10-14-revisione.md#insieme) collega i dieci requisiti e le sei famiglie ai nuovi contratti. La [revisione H01–H18](15-18-revisione.md#insieme) estende il controllo a conferme, riprese, connettori e gateway. La [revisione H01–H22](19-22-revisione.md#insieme) include persistenza, autorità di servizio, concorrenza, ripristino e spesa. La [revisione H01–H26](23-26-revisione.md#insieme) integra diagnosi, ripristino, qualifica e cambio di versione. La copertura operativa end-to-end resta aperta. Per ogni revisione mantenere coerenti indice del 42, contratti, accettazione, codice applicabile e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
+I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La [revisione H09](09-accettazione.md#insieme) estende il controllo alla memoria e alle dipendenze degli altri capitoli. La [revisione H01–H14](10-14-revisione.md#insieme) collega i dieci requisiti e le sei famiglie ai nuovi contratti. La [revisione H01–H18](15-18-revisione.md#insieme) estende il controllo a conferme, riprese, connettori e gateway. La [revisione H01–H22](19-22-revisione.md#insieme) include persistenza, autorità di servizio, concorrenza, ripristino e spesa. La [revisione H01–H26](23-26-revisione.md#insieme) integra diagnosi, ripristino, qualifica e cambio di versione. Il controllo strutturale di convergenza rileva 180 contratti numerati e 484 ID di accettazione distinti. Le [varianti di raccordo](raccordi-casi.md) approfondiscono i casi senza rinumerarli. La copertura operativa end-to-end resta aperta. Per ogni revisione mantenere coerenti indice del 42, contratti, accettazione, codice applicabile e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
 
 L’[ordine di sostituzione delle fonti](../42-high-level-design/fonti.md#passaggio) rimane distinto dall’ordine di implementazione. In questo ramo si progetta. Nessuna specifica qui equivale a prova eseguita, modifica della baseline o autorizzazione a rilasciare.

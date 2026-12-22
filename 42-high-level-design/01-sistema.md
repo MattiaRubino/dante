@@ -69,6 +69,8 @@ Le frecce indicano uso o passaggio di informazioni. Il worker preleva i lavori d
 
 ## H04 · Responsabilità e flusso
 
+La [revisione di convergenza](convergenza.md#struttura) specifica quali responsabilità possono vivere nello stesso processo e quali decisioni richiedono prove distinte. La numerazione dei capitoli non implica altrettanti componenti da installare.
+
 | Componente logico | Decide e restituisce | Confine da preservare |
 |---|---|---|
 | Canali e dialogo | Stato mostrato, ramo, versione, riferimenti e risposta accessibile. | Una selezione dipende dalle opzioni realmente mostrate. |

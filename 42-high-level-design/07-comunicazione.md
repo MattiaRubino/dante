@@ -22,6 +22,8 @@ I 15 minuti vengono dalla configurazione sintetica di [AC05](../43-low-level-des
 
 ## Forma del messaggio e tecnologia
 
+La [mappa dei profili](../43-low-level-design/raccordi.md#interpretazione) delimita ciò che può proporre il modello per ciascuna famiglia. Si mantengono separati il profilo di disponibilità e avviso C07 e la proposta di movimento singolo. Una funzione nuova richiede anche il relativo risolutore e un proprietario in grado di provare l’esito.
+
 | Esigenza | Scelta per il percorso iniziale | Motivo e confine di sostituzione |
 |---|---|---|
 | Conversazione senza conseguenze | Testo soggetto a controllo del contenuto e delle affermazioni operative. | Evita di forzare un racconto dentro lo schema di una mutazione. Una promessa inventata resta vietata. |

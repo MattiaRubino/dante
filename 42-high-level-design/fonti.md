@@ -16,6 +16,8 @@ Per H19–22 consultare [ricerca e riconciliazione dei riferimenti di database](
 
 Per H23–26 consultare [fonti primarie e codice](23-26-evidenze.md), [scenari](../43-low-level-design/23-26-accettazione.md), [catalogo completo](../43-low-level-design/25-qualificazione.md#c25-01) e [revisione H01–H26](../43-low-level-design/23-26-revisione.md#insieme). Le prove storiche di ripristino e valutazione conservano il perimetro delle revisioni citate.
 
+Per la revisione di convergenza consultare [confronto dei rami e riscontri esterni](convergenza-fonti.md), [decisioni e limiti](convergenza.md) e [raccordi fra contratti del 43](../43-low-level-design/raccordi.md).
+
 ## Quale fonte risponde a quale domanda
 
 Riferimenti riletti il 22 dicembre 2026. Gli URL GitHub bloccano le revisioni osservate. Una fonte esistente può cambiare dopo questo controllo. L’analisi del codice è statica.

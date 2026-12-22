@@ -107,6 +107,8 @@ Per una dimensione additiva e una finestra il margine è `limite_effettivo − c
 | Secondo arrivo della stessa ricevuta | Confrontare identità e contenuto normalizzato | Nessun secondo movimento. Una rettifica autentica ha distinto riferimento alla precedente. |
 | Fattura aggregata senza correlazione puntuale | Riconciliare il totale per progetto e periodo. Conservare scarto non attribuito | Nessuna attribuzione arbitraria a una persona e nessuna liberazione immotivata del singolo tentativo. |
 
+La [riconciliazione comune](raccordi.md#risorse) distingue le verifiche di stato, i tentativi del trasporto e l’eventuale elaborazione interna al servizio. Una ricevuta cumulativa sostitutiva e una voce incrementale richiedono operazioni diverse. In mancanza di semantica certa sospendere l’imputazione della differenza.
+
 L’esito economico può passare da ignoto a parziale o definitivo. Non far regredire un esito definitivo per una notifica meno informativa. Scaduto il termine di riconciliazione, usare la procedura di eccezione autorizzata con responsabile, prova e motivo. Finché manca, l’esposizione irrisolta resta prudenzialmente coperta. Nessuna informazione sull’uso giustifica di per sé la ripubblicazione di contenuti revocati.
 
 ### Esempio di riconciliazione completa

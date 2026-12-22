@@ -40,7 +40,7 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 | «Elimina la chat» | Conversazione selezionata e derivati dipendenti. | Cancellazione della fonte secondo il proprietario. Ricalcolo selettivo. Nessuna cancellazione automatica di appuntamenti o regole indipendenti. |
 | «Ferma anche l’avviso» | Incarico identificato e revisione. | Usare stop_watch e riferire lo stato effettivo secondo [C05-03](05-contratti.md#c05-03). |
 
-L’archiviazione di una chat non equivale automaticamente a ritiro. L’applicazione deve precisare le fonti ancora consultabili nella modalità scelta. Un comando ambiguo di larga portata non deve causare una cancellazione indiscriminata. Quando si riconosce con certezza una richiesta restrittiva, bloccare intanto l’uso interessato nel lavoro corrente e chiedere la sola distinzione necessaria per l’effetto permanente.
+La [matrice delle fonti e degli scopi](raccordi.md#fonti) precisa la differenza tra sospensione della memoria, esclusione puntuale e ritiro della fonte, inclusa la ricostruzione delle giustificazioni alternative. L’archiviazione di una chat non equivale automaticamente a ritiro. L’applicazione deve precisare le fonti ancora consultabili nella modalità scelta. Un comando ambiguo di larga portata non deve causare una cancellazione indiscriminata. Quando si riconosce con certezza una richiesta restrittiva, bloccare intanto l’uso interessato nel lavoro corrente e chiedere la sola distinzione necessaria per l’effetto permanente.
 
 <a id="c09-15"></a>
 

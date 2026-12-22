@@ -106,12 +106,14 @@ PUBLISHED indica che la card è stata registrata nel pannello privato secondo la
 
 | Situazione al momento della decisione | Risposta del ramo incarico | Può esistere un nuovo incarico? |
 |---|---|---|
-| Solo interrogazione | NOT_REQUESTED | No |
-| Ramo condizionale e WINDOW | CONDITION_FALSE | No |
-| Condizione incompleta, UNKNOWN o termine ambiguo | UNRESOLVED | No |
-| DENIED o NO_WINDOW con mandato, risorse o canale non ammessi | REFUSED | No |
+| Assenza verificata di richiesta di avviso, anche se la lettura è incompleta o negata | NOT_REQUESTED | No |
+| Richiesta di avviso, condizione riconosciuta e falsa su WINDOW, anche se manca il solo termine | CONDITION_FALSE | No |
+| Ramo richiesto con condizione irrisolta, lettura necessaria UNKNOWN oppure termine necessario ancora ambiguo | UNRESOLVED | No |
+| Ramo richiesto che dipende da accesso DENIED, oppure NO_WINDOW con mandato, risorse o canale non ammessi | REFUSED | No |
 | NO_WINDOW attuale, mandato valido e commit confermato | ACCEPTED | Sì, uno |
 | Commit tentato, conferma perduta | OUTCOME_UNKNOWN | Possibile. Recuperare la ricevuta prima di una nuova decisione. |
+
+Applicare l’[ordine dei controlli](raccordi.md#ingresso). Valutare il ramo della richiesta originaria anche quando C06 consegna a Temporal la sola lettura. Una condizione non identificabile resta irrisolta anche in presenza di una finestra. Un chiarimento che non può cambiare l’esito di un divieto già certo è inutile.
 
 Gli esiti si riferiscono alla prima ammissione. Una ripetizione può recuperare lo stato corrente separatamente senza effettuare una nuova ammissione. La lettura non eseguita per una citazione o un comando incompleto è assente dal risultato, senza inventare UNKNOWN per un controllo mai iniziato.
 

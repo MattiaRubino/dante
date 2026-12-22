@@ -64,6 +64,8 @@ Il vantaggio di questo percorso è che la conoscenza utile può crescere anche s
 
 ## Componenti e proprietà dei dati
 
+Per valutare cosa sopravvive al ritiro di una fonte, usare la [matrice dei controlli e delle prove indipendenti](../43-low-level-design/raccordi.md#fonti). La [compatibilità delle preferenze](../43-low-level-design/09-regole.md#c09-08) distingue il comportamento storico della pausa da un’autorizzazione per nuove famiglie di apprendimento.
+
 ```mermaid
 flowchart TD
     A["Turno o fatto autorizzato"] --> B["Regia H06 e vincoli H08"]

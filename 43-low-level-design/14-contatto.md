@@ -68,6 +68,8 @@ Il riferimento al problema fissa scopo e metodo. Le disponibilità devono essere
 
 ## C14-04 · Quando vale ancora la pena agire
 
+Per gli avvisi condizionali distinguere [scadenze delle verifiche e singola pubblicazione esigibile](raccordi.md#misure). La mancata osservazione di una finestra non è una prova di indisponibilità continua.
+
 Separare tempo dell’evento, disponibilità della fonte, osservazione, decisione, registrazione, consegna, visibilità, azione umana e fine di utilità. Definire `deadline` con il passaggio a cui si riferisce. Per il pannello H05 vale la decisione logica prima del limite, efficace se la transazione conclude con successo. Non promettere che il dispositivo abbia mostrato la card entro quell'istante.
 
 Per un obiettivo di decisione utile entro U riservare tempo di scelta e di esecuzione. Dalla scadenza del passaggio richiesto sottrarre, una sola volta lungo il percorso critico, ritardi di osservazione, coda, lettura, pianificazione e pubblicazione. Usare limiti garantiti per promesse forti. Percentili empirici servono a obiettivi statistici, senza sommarli come se bastassero a garantire il percentile finale. Se i margini sono ignoti o negativi proporre una promessa più debole prima dell'accettazione.

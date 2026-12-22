@@ -104,7 +104,7 @@ Proposta di strumenti OpenTelemetry da mappare sulle serie effettive prima di cr
 | `dante.ai.work.completed` | Counter, lavori per famiglia ed esito terminale | Una conclusione per incarico o occasione secondo la famiglia. Separare le revisioni annullate. |
 | `dante.ai.stage.duration` | Istogramma in secondi, fase e classe di percorso | Una misura per occorrenza della fase, attesa separata dall’esecuzione. Misurare il percorso completo a parte. |
 | `dante.ai.effect.unresolved` | Gauge, effetti aperti per categoria e fascia di anzianità | Stock ricavato dal proprietario, senza sommare repliche che osservano le stesse righe. |
-| `dante.ai.promise.due` | Counter per risultato alla scadenza e stadio promesso | Un solo esito per occasione dovuta. Distinguere caso non osservato e non esigibile. |
+| `dante.ai.promise.due` | Counter per prima classificazione alla scadenza e stadio promesso | Una sola osservazione per obbligo e stadio. Distinguere caso non osservato e non esigibile. Le rettifiche aggiornano la vista del proprietario, senza incrementare di nuovo il contatore. |
 | `dante.ai.projection.lag` | Gauge in secondi per famiglia di proiezione | Età della prima modifica applicabile ancora non propagata, con stato dell’osservatore separato. |
 | `dante.ai.dispatch.attempts` | Counter per classe di destinazione e accettazione alla fine del tentativo osservato | Ogni tentativo materiale. Una ricevuta tardiva chiarisce il registro senza generare un altro invio. |
 | `dante.ai.resources.held` | Gauge, numero di riserve per stato e anzianità | Segnale operativo. La contabilità precisa per valuta e soggetto resta H22. |
@@ -114,6 +114,8 @@ Proposta di strumenti OpenTelemetry da mappare sulle serie effettive prima di cr
 <a id="c23-06"></a>
 
 ## C23-06 · Indicatori di servizio, allarmi e silenzio tecnico
+
+Il contatore descrive quanto era noto alla prima classificazione. Per gli indicatori rettificati usare il [prospetto per coorte](raccordi.md#misure) calcolato dalle prove con una data di osservazione esplicita. Un grafico basato unicamente sui contatori non ricostruisce le rettifiche tardive.
 
 Per una finestra chiusa calcolare l’indicatore sugli impegni **scaduti nella finestra**. Definire prima cosa conta come adempimento, quali rinunce precedenti rendono l’obbligo non esigibile e come il silenzio autorizzato incide sul tipo di mandato. Non rimuovere errori o esiti ignoti per migliorare la percentuale. Se la copertura dell’inventario stesso è dubbia, indicatore non qualificato.
 

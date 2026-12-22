@@ -5,6 +5,8 @@
 
 Dante aiuta la persona a confrontare possibilità, scegliere impegni sostenibili, portarli avanti e imparare dai risultati. La prima decisione progettuale è capire che cosa l’assistente deve ancora alla persona dopo aver risposto. Una domanda sul calendario, una simulazione e un monitoraggio possono iniziare dallo stesso messaggio e terminare in momenti diversi.
 
+**Revisione del 22 dicembre.** [Esito dei controlli](convergenza.md#risultati) · [Precisione residua per tutti i capitoli](convergenza.md#copertura) · [Scelte e impatto](convergenza.md#scelte) · [Decisioni di prodotto](convergenza.md#decisioni) · [Codice e confronto esterno](convergenza-fonti.md) · [Raccordi del 43](../43-low-level-design/raccordi.md)
+
 ## Come leggere la coppia 42–43
 
 Il **42** descrive responsabilità, confini, flussi, qualità richiesta e motivi delle scelte. Il **43** precisa i contratti e i comportamenti osservabili, inclusi quelli in caso di guasto. Il [41](../41-architettura-ai-dante.md) conserva ricerca e motivazioni storiche. Il piano 44 verrà scritto dopo la convergenza di progetto e tratterà dipendenze, sequenza di consegna e passaggio all’implementazione.
@@ -66,6 +68,6 @@ Per ogni capacità si parte da un lavoro completo della persona. Si identifica c
 
 **Ottavo percorso.** [Diagnosi di una doppia card](23-diagnosi.md#caso) → [continuità e ripristino](24-continuita.md) → [valutazione](25-valutazione.md) → [compatibilità e alternative](26-evoluzione.md). Consultare [fonti e codice](23-26-evidenze.md), [80 scenari](../43-low-level-design/23-26-accettazione.md), [catalogo dei 484 scenari](../43-low-level-design/25-qualificazione.md#c25-01) e [revisione H01–H26](../43-low-level-design/23-26-revisione.md#insieme).
 
-La prima stesura dei 26 capitoli è in revisione. Il prossimo punto di ripresa è la **verifica di convergenza di 41, 42 e 43** sulle [dipendenze aperte](../43-low-level-design/README.md#dipendenze), sulle responsabilità e sulla base destinataria. Il piano 44 resta successivo alla convergenza del disegno.
+La prima [revisione di convergenza](convergenza.md) collega il 41 ai 26 capitoli del 42 e alle specifiche del 43. Restano da chiudere per ogni capacità le [dipendenze aperte](../43-low-level-design/README.md#dipendenze) e le decisioni pertinenti. Il piano 44 non è stato avviato.
 
 Non duplicare la tabella delle decisioni del 41. Una nuova scelta sostanziale viene motivata nel capitolo responsabile, collegata alla specifica tecnica e ai casi che la smentirebbero. I numeri dei capitoli indicano dipendenze di lettura, senza imporre un ordine di implementazione.

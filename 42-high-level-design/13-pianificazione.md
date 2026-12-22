@@ -6,6 +6,8 @@
 
 ## Architettura del pianificatore
 
+Il [contratto temporale condiviso](../43-low-level-design/raccordi.md#tempo) riguarda letture, proposte e controllo prima dell’effetto. Le capacità che dipendono da fusi, serie e finestre concorrenti sono limitate al profilo realmente supportato da ciascun ingresso. Vedere i [limiti verificati sul candidato](convergenza-fonti.md#dante).
+
 ```mermaid
 flowchart TD
     A["Obiettivo, metodo e lavoro residuo"] --> B["Compilazione con vincoli e revisioni"]

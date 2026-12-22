@@ -20,6 +20,8 @@ Se risultano un solo spostamento e una sola pubblicazione, ma manca la prova di 
 
 ## Tre registri, tre responsabilità
 
+Per ogni promessa soggetta a scadenza, conservare distinta la prima classificazione da quella ricostruita con prove arrivate più tardi. Il [prospetto per coorte](../43-low-level-design/raccordi.md#misure) mostra perché una ricevuta tardiva può cambiare il risultato senza aumentare il numero di impegni.
+
 | Registro | Proprietario e pubblico | Contenuto e durata |
 |---|---|---|
 | Decisione consultabile | Servizio proponente e dominio. Persona autorizzata nella superficie attuale. | Condizioni dichiarabili, versione mostrata, differenze, eventuale delega, scelta e risultato. Durata legata alla finalità e ai ritiri H09, H19. |

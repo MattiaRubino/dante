@@ -17,6 +17,8 @@
 
 ## Separare regia, selezione e trasporto
 
+Il [conteggio comune](../43-low-level-design/raccordi.md#risorse) distingue tentativi del client, lavorazioni interne del fornitore e consultazioni della stessa operazione. Il limite di tentativi di un SDK non è una prova degli addebiti o delle garanzie di un lavoro remoto differito.
+
 ```mermaid
 flowchart TD
     A["Regia H06 e bisogni H08"] --> B{"Dominio sufficiente?"}

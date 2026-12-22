@@ -70,7 +70,7 @@ Esempio sintetico di decisione prima del dispatch. I numeri non fissano i limiti
   "profile": "intent_it_v2",
   "allowed_zone": "dante_server",
   "history_projection": "ctx-9",
-  "output_contract": "move_candidate_v2",
+  "output_contract": "single_move_interpretation_v1",
   "tools": [],
   "provider_attempts_per_invocation": 1,
   "max_invocations_for_step": 1,
@@ -84,6 +84,8 @@ Il profilo sintetico sopra richiede comprensione congiunta di più clausole. Il 
 <a id="c18-04"></a>
 
 ## C18-04 · Invocazione, tentativo e riserva
+
+L’esempio di C18-03 usa il [profilo di interpretazione del movimento singolo](raccordi.md#interpretazione). `intent_it_v2` identifica il profilo del compito. Il contratto di uscita ha una versione propria. Il precedente nome illustrativo `move_candidate_v2` non costituiva uno schema definito né una versione attiva da migrare. La [regola di conteggio](raccordi.md#risorse) distingue invocazione, chiamata del trasporto, operazione remota e verifica di stato.
 
 La regia mantiene `work → step → invocation → provider_attempt`. Il primo profilo conserva un solo tentativo per invocazione. Una revisione ammessa apre un’altra invocazione con proprio tentativo. Eventuali comandi di dominio hanno le identità di C16-01, indipendenti dagli ID del modello.
 

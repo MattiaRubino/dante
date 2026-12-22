@@ -71,6 +71,8 @@ La prova di leggibilità del backup e l’avvio di PostgreSQL costituiscono due 
 
 ## C24-05 · Uscite e debito economico oltre il punto di recupero
 
+Per un’operazione già accettata ma non conclusa distinguere [PendingRemote e Uncertain](raccordi.md#uscite). In caso di recupero su una versione differente applicare [l’ordine H24, H26, H16](raccordi.md#ripresa). Una richiesta di annullamento non cancella la necessità di verificare l’esito originario.
+
 L’outbox transazionale copre il rapporto fra dato e obbligo nella stessa storia. Quando si perde anche quella storia occorre confrontare l’unione delle identità presenti nella copia, nelle prove successive indipendenti e nei riscontri esterni. Esaminare soltanto la coda ripristinata perderebbe i tentativi nati dopo la copia.
 
 **Protocollo per un’uscita a rischio.** Conservare l’obbligo canonico di H16. Prima della prima possibile trasmissione proteggere fuori dal perimetro di perdita l’identità stabile di effetto e tentativo, destinazione opaca, finestra, riferimento della chiave, tetto economico applicabile e stato “può essere partito”. Alternativa ammessa solo con inventario equivalente esaustivo e consultabile. Riaccertare generazione, diritto, arresto, scadenza, payload vincolato e disponibilità del costo immediatamente prima dell’invio. Registrare riscontro o incertezza. Una caduta fra protezione e invio può introdurre un falso sospetto. Accettiamo la sospensione al posto di un doppio effetto. La prova esterna non contiene un ordine eseguibile.

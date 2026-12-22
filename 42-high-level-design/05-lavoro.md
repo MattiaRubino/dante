@@ -22,6 +22,8 @@ L’avviso indica l’ora di verifica e la finestra osservata. Non riserva lo sp
 
 ## Cinque identità da conservare
 
+Per distinguere la richiesta Home da un incarico che può sopravvivere alla conversazione, vedere [identità, ripetizioni e ordine degli esiti](../43-low-level-design/raccordi.md#ingresso). La verifica periodica e l’avviso condizionale hanno [misure distinte](../43-low-level-design/raccordi.md#misure).
+
 | Identità | Durata | Perché è separata |
 |---|---|---|
 | Richiesta del client | Finestra di deduplicazione dichiarata | Recuperare l’esito dopo perdita di connessione. |

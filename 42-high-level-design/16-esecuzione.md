@@ -27,6 +27,8 @@ Non esiste un unico stato «finito». Dante può aver completato il cambio di or
 
 ## Una lezione, due conseguenze
 
+Per le eventuali uscite remote, [C16-02](../43-low-level-design/16-ripresa.md#c16-02) distingue una presa in carico tracciabile da un esito ignoto. La [regola sui riscontri](../43-low-level-design/raccordi.md#uscite) spiega quando si può ancora attendere, quando riconciliare e perché uno stop locale non dimostra l’annullamento remoto.
+
 Per la [richiesta del sabato](15-autorita.md#caso) lo spostamento è e1, la card di esito e2. e2 dipende da una ricevuta positiva di e1. Una risposta della chat si limita a riportare lo stato. Non è automaticamente la card richiesta.
 
 **Stessa transazione disponibile.** Se la persona richiede entrambe le cose insieme e i due proprietari possono aderire a un’unica transazione locale, registrare spostamento, card e ricevute nello stesso commit dopo tutti i controlli. Se uno dei passaggi obbligatori fallisce, annullare la transazione. Questo profilo richiede che la card sia autorizzabile in quel momento e che entrambi i servizi possano partecipare alla stessa unità di lavoro.

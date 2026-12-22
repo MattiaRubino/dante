@@ -34,13 +34,20 @@ stateDiagram-v2
     [*] --> Prepared
     Prepared --> AwaitingDecision
     AwaitingDecision --> Prepared: autorità aggiornata
-    AwaitingDecision --> Closed: rifiuto o scadenza
-    Prepared --> Closed: stop prima del confine
+    AwaitingDecision --> Closed: rifiuto, stop o scadenza
+    Prepared --> Closed: stop, scadenza o diniego definitivo
     Prepared --> Committed: commit locale provato
     Prepared --> AuthorizedAttempt: uscita registrata
+    AuthorizedAttempt --> PendingRemote: presa in carico tracciabile
+    PendingRemote --> PendingRemote: progresso o verifica non conclusiva
+    PendingRemote --> Applied: conseguenza dimostrata
+    PendingRemote --> NotApplied: mancato effetto definitivo
+    PendingRemote --> Uncertain: non più verificabile
     AuthorizedAttempt --> Applied: riscontro sufficiente
     AuthorizedAttempt --> Uncertain: risposta mancante
     AuthorizedAttempt --> NotApplied: mancato effetto certo
+    Uncertain --> PendingRemote: operazione identificata in corso
+    Uncertain --> Uncertain: riconciliazione protetta
     Uncertain --> Applied: prova positiva
     Uncertain --> NotApplied: prova negativa definitiva
     NotApplied --> Prepared: nuovo tentativo ammesso
@@ -50,7 +57,9 @@ stateDiagram-v2
     Closed --> [*]
 ```
 
-AuthorizedAttempt indica una decisione persistita prima dell’uscita, con possibilità che l’invio sia avvenuto. Se il processo muore tra registrazione e invio, trattare conservativamente il tentativo come incerto in assenza di prova contraria. Un’accettazione asincrona con ID di operazione va seguita come pendente, senza chiamarla Applied. Una mancata risposta locale al commit richiede consultazione della ricevuta sul proprietario autorevole prima della prossima azione. Non usare una replica in ritardo per dedurre che il commit sia fallito.
+AuthorizedAttempt indica una decisione persistita prima dell’uscita, con possibilità che l’invio sia avvenuto. Se il processo muore tra registrazione e invio, trattare conservativamente il tentativo come incerto in assenza di prova contraria. Un’accettazione asincrona con riferimento interrogabile o correlazione equivalente passa a PendingRemote. Se manca qualunque possibilità di correlazione, conservare il fatto dell’accettazione con conseguenza Uncertain. Si segue l’operazione senza un secondo comando. Valgono le [regole per riscontri, esiti parziali, arresto e ripetizioni](raccordi.md#uscite). Una mancata risposta locale al commit richiede consultazione della ricevuta sul proprietario autorevole prima della prossima azione. L’incertezza del chiamante sul commit è una condizione di osservazione. Non aggiungere una transizione artificiale nell’archivio che potrebbe avere già confermato Committed. Finché l’esito non è ricostruito, il chiamante non può trattarlo come Prepared. Non usare una replica in ritardo per dedurre che il commit sia fallito.
+
+Il diagramma riguarda una conseguenza elementare osservabile. Un esito composto parziale va scomposto per conseguenza dimostrabile. Un completamento tecnico del fornitore può essere soltanto una prova intermedia rispetto all’obiettivo della persona. La richiesta di annullamento è un comando distinto, il cui esito non sostituisce quello del lavoro originario.
 
 Lo stato composto specifica obblighi conclusi, in attesa, non eseguiti e incerti. Un incarico fermato può avere un tentativo esterno ancora da riconciliare. Un effetto già applicato e poi compensato rimane nella storia come applicato, con una seconda operazione collegata.
 
