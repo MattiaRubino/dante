@@ -198,3 +198,28 @@ async def test_cancelled_request_is_not_classified_as_a_server_failure() -> None
         assert [event.name for event in spans[0].events] == ["dante.request_cancelled"]
     finally:
         provider.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_trace_parent_survives_without_free_text_vendor_state() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider(sampler=ALWAYS_ON)
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    try:
+        await _invoke(
+            _runtime(provider, RecordingHttpTelemetry()),
+            path="/api/v1/chat/window",
+            route="/api/v1/chat/window",
+            headers=[
+                (b"traceparent", b"00-11111111111111111111111111111111-2222222222222222-01"),
+                (b"tracestate", b"vendor=VisitaPrivata"),
+                (b"baggage", b"context=VisitaPrivata"),
+            ],
+        )
+        (span,) = exporter.get_finished_spans()
+        assert span.parent
+        assert span.parent.span_id == 0x2222222222222222
+        assert not span.parent.trace_state
+        assert "VisitaPrivata" not in span.to_json()
+    finally:
+        provider.shutdown()

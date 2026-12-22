@@ -26,6 +26,7 @@ from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
 from dante.platform.observability.logging import log_event
 
 from .contracts import problem
+from .diagnostics import Signal, record
 
 _LOG = logging.getLogger(__name__)
 
@@ -99,6 +100,7 @@ async def require_interactive(
         or current.person != ctx.self_person_ref
         or current.valid_until <= datetime.now(UTC)
     ):
+        record(Signal.REJECTED)
         raise problem("session", 403)
     return current
 
@@ -115,8 +117,11 @@ def _require(decision: ReadDecision) -> None:
         f"chat.private_read.{decision.boundary.value}",
         fields=fields,
     )
+    publishing = decision.boundary is PolicyBoundary.PUBLICATION
     if decision.outcome is not PolicyDecisionOutcome.ALLOW:
+        record(Signal.WITHHELD if publishing else Signal.REJECTED)
         raise problem("session", 403)
+    record(Signal.RELEASE if publishing else Signal.READ)
 
 
 @asynccontextmanager
@@ -138,7 +143,12 @@ async def private_read(
         datetime.now(UTC),
     )
     _require(admission)
-    yield admission
+    try:
+        yield admission
+    except Exception:
+        record(Signal.FAILED)
+        raise
+    record(Signal.USED)
     # Hold the final session lock through the caller's short commit only.
     publication = decide_read(
         request,

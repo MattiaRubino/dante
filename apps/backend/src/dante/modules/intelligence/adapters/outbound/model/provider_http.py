@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Protocol, cast
 
 import httpx2
+from opentelemetry import context
 
 
 class HttpResponse(Protocol):
@@ -45,9 +46,20 @@ async def post(
     json: object,
     seconds: float,
 ) -> HttpResponse:
+    # Only the two qualified adapter header sets may cross this seam. Do not
+    # propagate ambient baggage, trace state or an inbound request's span.
+    names = {name.lower() for name in headers}
+    if len(names) != len(headers) or names not in (
+        {"authorization"},
+        {"x-goog-api-key", "content-type", "api-revision"},
+    ):
+        raise ValueError("Unsupported outbound headers")
+    token = context.attach(context.Context())
     try:
         return await transport.post(url, headers=headers, json=json, timeout=seconds)
     except httpx2.TimeoutException:
         raise TimeoutError from None
     except httpx2.HTTPError:
         raise ConnectionError from None
+    finally:
+        context.detach(token)

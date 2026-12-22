@@ -36,7 +36,11 @@ def _parent_context(scope: Scope) -> Context | None:
                 carrier[accepted_name.decode("ascii")] = values[0].decode("ascii")
             except UnicodeDecodeError:
                 return None
-    return _PROPAGATOR.extract(carrier, getter=_GETTER) if carrier else None
+    # Vendor values are free text, even in a syntactically valid tracestate.
+    # Preserve the bounded parent identifiers without copying vendor state
+    # to the child span, its exporter or any downstream client.
+    carrier.pop("tracestate", None)
+    return _PROPAGATOR.extract(carrier, context=Context(), getter=_GETTER) if carrier else None
 
 
 def _route_template(scope: Scope) -> str:

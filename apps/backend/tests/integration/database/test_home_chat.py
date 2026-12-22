@@ -2056,3 +2056,195 @@ async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
                 assert row.charge == 0
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_home_http_scope_and_telemetry_at_success_refusal_and_failure(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Real router and storage after the authenticated entry, with local OTel collectors."""
+    import json
+    import logging
+    from types import SimpleNamespace
+    from typing import cast
+
+    import httpx2
+    from fastapi import FastAPI
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import api
+    from dante.platform.config.settings import Environment
+    from dante.platform.http.problem import install_problem_handlers
+    from dante.platform.observability.logging import DanteJsonFormatter
+    from dante.platform.observability.metrics import HttpTelemetry
+    from dante.platform.observability.middleware import ObservabilityMiddleware
+    from dante.platform.observability.runtime import ObservabilityRuntime
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    service = DanteContextService(factory)
+    owner, other = [
+        await service.resolve(
+            principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
+        )
+        for _ in range(2)
+    ]
+    app = FastAPI()
+    install_problem_handlers(app)
+    app.include_router(api.router)
+    app.state.settings = SimpleNamespace(env=Environment.UAT)
+    app.state.database_runtime = runtime
+    app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600))
+    app.dependency_overrides[require_mutating_dante_context] = lambda: other
+    traces = TracerProvider()
+    spans = InMemorySpanExporter()
+    traces.add_span_processor(SimpleSpanProcessor(spans))
+    reader = InMemoryMetricReader()
+    meters = MeterProvider(metric_readers=[reader])
+    telemetry = cast(
+        ObservabilityRuntime,
+        SimpleNamespace(
+            http=HttpTelemetry(meters.get_meter("test")), tracer=traces.get_tracer("test")
+        ),
+    )
+    monitored = ObservabilityMiddleware(app, runtime=telemetry)
+    transport = httpx2.ASGITransport(app=monitored, raise_app_exceptions=False)
+    marker = "VisitaPrivataNonEsportabile"
+    caplog.set_level(logging.INFO, logger="dante")
+    key = uuid4()
+    try:
+        async with factory.begin() as db:
+            offer, _ = await admit(
+                db,
+                owner.principal,
+                ChatSend(
+                    id=key,
+                    request=uuid4(),
+                    question=f"Crea attività {marker} il 2090-03-07 alle 10 per 30 minuti",
+                ),
+                3600,
+                identity=owner,
+            )
+            assert offer.turn
+            original = await db.get(Turn, offer.turn)
+            assert original
+            assert original.timeline_action
+        async with httpx2.AsyncClient(
+            transport=transport,
+            base_url="https://dante.test/api/v1/chat/",
+            headers={
+                "baggage": f"visit={marker}",
+                "tracestate": f"local={marker}",
+                "traceparent": "00-11111111111111111111111111111111-2222222222222222-01",
+            },
+        ) as client:
+            forged = await client.post(
+                "window", json={"id": str(key), "self_person_ref": str(owner.self_person_ref)}
+            )
+            assert forged.status_code == 422
+            assert str(owner.self_person_ref) not in forged.text
+            widened = await client.post(
+                "send",
+                json={
+                    "id": str(key),
+                    "request": str(uuid4()),
+                    "parent": str(offer.turn),
+                    "head": str(offer.turn),
+                    "question": "Confermo",
+                    "scope": "this_and_following",
+                },
+            )
+            assert widened.status_code == 422
+            for path, fields in [
+                ("window", {}),
+                (
+                    "send",
+                    {
+                        "request": str(uuid4()),
+                        "question": "Confermo",
+                        "head": str(offer.turn),
+                        "parent": str(offer.turn),
+                    },
+                ),
+                ("change", {"turn": str(offer.turn), "action": "stop"}),
+            ]:
+                problems = []
+                for lookup in (key, uuid4()):
+                    response = await client.post(path, json={"id": str(lookup), **fields})
+                    assert response.status_code == 404
+                    body = response.json()
+                    assert body.pop("request_id")
+                    assert body["code"] == "chat.missing"
+                    assert marker not in response.text
+                    problems.append(body)
+                assert problems[0] == problems[1]
+            for lookup in (key, uuid4()):
+                result = await client.post("library", json={"within": str(lookup), "query": marker})
+                assert result.status_code == 200
+                assert result.json() == {"items": [], "more": False}
+
+            # Even a corrupt local producer must not turn a title into a label.
+            from dante.modules.chat.diagnostics import Signal, record
+
+            async def fail(*args: Any, **kwargs: Any) -> None:
+                record(cast(Signal, marker))
+                raise TimeoutError(f"{marker} https://example.invalid/?payload={marker}")
+
+            monkeypatch.setattr(api, "library", fail)
+            failure = await client.post("library", json={"query": marker})
+            assert failure.status_code == 500
+            assert failure.json()["code"] == "internal.unexpected"
+            assert marker not in failure.text
+
+        formatter = DanteJsonFormatter(maximum_message_characters=256)
+        logs = [
+            formatter.format(record)
+            for record in caplog.records
+            if record.name.startswith("dante.")
+        ]
+        assert any("internal.unexpected" in entry for entry in logs)
+        finished = spans.get_finished_spans()
+        assert {
+            span.attributes["http.response.status_code"] for span in finished if span.attributes
+        } == {200, 404, 422, 500}
+        metrics = reader.get_metrics_data()
+        assert metrics
+        emitted = [*logs, metrics.to_json(), *(span.to_json() for span in finished)]
+        output = json.dumps(emitted)
+        assert "http.server.request.count" in output
+        assert "http.server.request.duration" in output
+        assert "chat.private_read" in output
+        events = {
+            (event.name, event.attributes["outcome"])
+            for span in finished
+            for event in span.events
+            if event.attributes and event.name.startswith("chat.authority.")
+        }
+        assert ("chat.authority.context", "allowed") in events
+        assert ("chat.authority.context", "used") in events
+        assert ("chat.authority.context", "failed") in events
+        assert ("chat.authority.diagnostics", "unsupported") in events
+        assert ("chat.authority.publication", "allowed") in events
+        assert "internal.unexpected" in output
+        for private in (
+            marker,
+            str(key),
+            str(offer.turn),
+            str(owner.self_person_ref),
+            "example.invalid",
+        ):
+            assert private not in output
+        async with factory.begin() as db:
+            own = await window(db, owner.principal.account_ref, ChatWindow(id=key))
+            assert own.head == offer.turn
+            assert len(own.turns) == 1
+    finally:
+        meters.shutdown()
+        traces.shutdown()
+        await runtime.dispose()

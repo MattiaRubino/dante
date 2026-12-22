@@ -24,6 +24,7 @@ from .contracts import (
     ChatWindow,
     problem,
 )
+from .diagnostics import Signal, record
 from .history import change, library, window
 from .ledger import recover
 from .service import admit, complete
@@ -80,6 +81,8 @@ async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTas
         if getattr(exc.orig, "sqlstate", None) in {"40001", "40P01"}:
             raise problem("conflict") from exc
         raise
+    if receipt.timeline_changed:
+        record(Signal.CHANGE_RECEIPT)
     if job:
         tasks.add_task(complete, factory, job)
     return receipt

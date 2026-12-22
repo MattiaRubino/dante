@@ -31,6 +31,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .access import current_access
 from .context import unchanged
+from .diagnostics import Signal, record
 from .origin import CommandBasis, Operation
 from .planner import LIMITS, REVISION, Plan
 
@@ -169,6 +170,7 @@ class Ledger:
             or request.max_output_tokens != home.OUTPUT
             or request.route_config_identity.content_sha256 not in job.plan.access.allowed_routes
         ):
+            record(Signal.STALE)
             return False
         async with self.factory.begin() as db:
             await lock_budget(db)
@@ -182,6 +184,7 @@ class Ledger:
                 or not await authorized(db, job)
                 or not await unchanged(db, c.chat_ref, job.plan.stamps)
             ):
+                record(Signal.STALE)
                 return False
             entries = await attempts(db, row)
             if len(entries) >= 2 or [a.attempt_ref for a in entries] != self.claimed:

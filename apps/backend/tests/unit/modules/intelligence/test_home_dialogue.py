@@ -75,6 +75,8 @@ def test_projection_and_explicit_authorization(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_wire_boundary(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    from opentelemetry import baggage, context, trace
+
     marker = "synthetic-private-input-19"
     query = ChatSend(id=uuid4(), request=uuid4(), question=marker)
     packet = ChatRequest(
@@ -84,6 +86,9 @@ def test_wire_boundary(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptur
 
     def respond(request: http.Request) -> http.Response:
         calls.append(request)
+        assert not baggage.get_all()
+        assert not trace.get_current_span().get_span_context().is_valid
+        assert {"baggage", "traceparent", "tracestate"}.isdisjoint(request.headers)
         assert str(request.url) == "https://api.openai.com/v1/responses"
         payload = json.loads(request.content)
         assert payload["store"] is False
@@ -96,8 +101,17 @@ def test_wire_boundary(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptur
 
     monkeypatch.setattr(home, "credential", lambda: "unused")
     monkeypatch.setattr(http, "AsyncHTTPTransport", lambda **_: http.MockTransport(respond))
-    with pytest.raises(ChatPreflightError, match="provider rejected"):
-        asyncio.run(home.exchange(packet))
+    span = trace.NonRecordingSpan(trace.SpanContext(1, 2, False))
+    token = context.attach(
+        baggage.set_baggage("private", marker, context=trace.set_span_in_context(span))
+    )
+    try:
+        with pytest.raises(ChatPreflightError, match="provider rejected"):
+            asyncio.run(home.exchange(packet))
+        assert baggage.get_baggage("private") == marker
+        assert trace.get_current_span() is span
+    finally:
+        context.detach(token)
     assert len(calls) == 1
     assert marker not in caplog.text
     with pytest.raises(ValueError, match="unexpected"):
@@ -771,3 +785,22 @@ def test_weekly_intent_is_explicit_and_never_ignores_qualifiers() -> None:
     ):
         with pytest.raises(ValueError, match=r".+"):
             parse(invalid, today)
+
+
+@pytest.mark.asyncio
+async def test_unapproved_metadata_stops_before_transport() -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.intelligence.adapters.outbound.model import provider_http
+
+    client = AsyncMock()
+    for header in ("baggage", "TraceParent", "TraceState", "X-Account", "Cookie"):
+        with pytest.raises(ValueError, match="Unsupported outbound headers"):
+            await provider_http.post(
+                client,
+                "https://synthetic.invalid",
+                headers={"Authorization": "unused", header: "private"},
+                json={},
+                seconds=1,
+            )
+    client.post.assert_not_awaited()

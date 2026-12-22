@@ -21,6 +21,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.timeline_intent import parse as parse_operation
 from dante.modules.intelligence.application.week_intent import looks_like
+from dante.modules.intelligence.application.week_intent import parse as parse_week
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -34,6 +35,7 @@ from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
+from .diagnostics import Signal, record
 from .history import owned, path, tip_for
 from .ledger import (
     Factory,
@@ -74,6 +76,7 @@ def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
         q.view_zone_id,
     ):
         raise problem("conflict")
+    record(Signal.REPLAY)
     return ChatReceipt(
         id=q.id,
         turn=prior.turn_ref,
@@ -214,6 +217,12 @@ async def admit(
         requested = Operation.READ
     elif operation:
         simulate = (native and native.simulate) or (batch and batch[0])
+        if planning:
+            try:
+                simulate = parse_week(q.question, day).simulate
+            except ValueError:
+                # The weekly adapter owns the existing clarification text.
+                simulate = False
         requested = Operation.SIMULATE if simulate else Operation.PROPOSE
     elif view:
         requested = (
@@ -222,6 +231,10 @@ async def admit(
             or Operation.DIALOGUE
         )
     basis = origin.resolve(c.chat_ref, c.revision, turn, requested, q, parent)
+    if basis.origin is origin.Origin.CONTINUATION:
+        record(Signal.CONTINUE)
+    elif basis.origin is origin.Origin.UNRESOLVED:
+        record(Signal.UNRESOLVED)
     # Only now can recovery change stale attempts, or a new conversation be created.
     await recover(db, account)
     if creating:
@@ -286,6 +299,8 @@ async def admit(
             if action:
                 reply = action.reply
                 ticket = action.ticket
+                if ticket and requested is Operation.SIMULATE:
+                    raise problem("conflict")
             else:
                 reply = await preference(db, view, q, parent, now, owner, basis)
             if writing and not reply:
@@ -294,8 +309,8 @@ async def admit(
                     if q.language == "it"
                     else "No active proposal. No changes."
                 )
-        if reply and not reading and not await session_active(db, principal, idle):
-            raise problem("session", 403)
+        if reply and not reading:
+            await require_interactive(db, view, idle, lock=True)
     if view and not reply and incomplete_change(q.question):
         reply = Reply(
             "Nessuna modifica. Indica tipo, titolo, giorno e operazione. Per una ricorrenza specifica se intendi la singola occorrenza o la serie. Per le altre opzioni usa l'editor della Timeline."
@@ -483,6 +498,7 @@ async def complete(factory: Factory, job: Job) -> None:
             or not await unchanged(db, c.chat_ref, job.plan.stamps)
             or answer.reason in {"cancelled", "access_changed"}
         ):
+            record(Signal.STOPPED)
             row.status = "stopped"
         elif any(a.outcome in {"unknown", "dispatching", "conflict"} for a in entries):
             row.status = "unknown"

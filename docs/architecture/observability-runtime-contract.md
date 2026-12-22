@@ -87,6 +87,9 @@ and business identity are never attached.
 
 Distributed parent context accepts only a single ASCII `traceparent` and
 `tracestate`. Duplicate or malformed context is ignored rather than trusted.
+Only the validated parent identifiers and trace flags can propagate. Vendor
+values from `tracestate` are removed before span creation. Model transports
+start with an empty telemetry context and accept only adapter-owned headers.
 Health requests retain metrics but are not traced by default.
 
 ### 4.2 Auth operational pressure
