@@ -1,5 +1,7 @@
 # Dante AI — Studio architetturale integrato
 
+**22 dicembre 2026 · [Scelte strutturali e costi di migrazione](#scelte-strutturali)** · [Stato](#struttura-stato) · [Memoria](#struttura-memoria) · [Incarichi](#struttura-incarichi) · [Effetti](#struttura-effetti) · [Programmi](#struttura-programmi) · [Apprendimento](#struttura-apprendimento) · [Conseguenze](#struttura-conseguenze)
+
 **22 dicembre 2026 · [Decisioni dopo F](#decisioni-dopo-f)** · [Sette indirizzi di prodotto](#indirizzi-prodotto) · [Conferme](#conferme-memoria) · [Proattività](#iniziativa-canali) · [Profili di servizio](#profili-servizio) · [Confronti residui](#filtro-prove) · [File](#perimetro-file) · [Costo dei cambiamenti](#costo-cambiamento) · [Alternative con asterisco](#alternative-condizionate)
 
 Il server di Dante ospiterà il servizio in produzione. Il PC attuale è destinato allo sviluppo. Per le scelte di prodotto prevalgono le indicazioni del 22 dicembre. La selezione delle tecnologie rimane una proposta di ricerca.
@@ -5526,6 +5528,8 @@ A, B e C sono configurazioni di confronto, non tappe obbligate. La scelta più p
 
 ### Direzioni concordate e scelte ancora aperte
 
+[Conseguenze per le conferme e le deleghe](#struttura-effetti)
+
 I riferimenti 2.1–2.7 richiamano la discussione con il titolare. Nella [tabella conclusiva F](#rev-f-esito) l’avviso unico e i suggerimenti erano due righe. Qui confluiscono in 2.3. L’apprendimento trasversale a memoria e iniziativa ha una riga propria in 2.5. Le lettere delle opzioni qui sotto appartengono alla rispettiva domanda e sono distinte dalle [configurazioni architetturali A, B e C](#rev-f-scelte).
 
 | Scelta concordata | Effetto sul progetto e alternative eliminate come unico comportamento | Dettaglio ancora aperto |
@@ -5543,6 +5547,8 @@ I riferimenti 2.1–2.7 richiamano la discussione con il titolare. Nella [tabell
 <a id="conferme-memoria"></a>
 
 ### Conferme e memoria personale
+
+[Quando si elimina la conversazione](#struttura-memoria)
 
 **Cosa dicono le fonti.** Nella [telemetria di Claude Code pubblicata da Anthropic](https://www.anthropic.com/research/how-we-contain-claude) veniva approvato circa il 93% delle richieste di permesso. [L’analisi sull’autonomia](https://www.anthropic.com/research/measuring-agent-autonomy) distingue approvazioni automatiche e interventi durante il lavoro. Fra gli utenti con maggiore esperienza crescono entrambi. Sono osservazioni su attività di sviluppo. Da quel 93% non si può dedurre quante persone vogliano salvare un dato personale senza domanda.
 
@@ -5565,6 +5571,8 @@ Una vista consultabile delle memorie dovrebbe distinguere dichiarazioni, osserva
 
 ### Proattività con limiti comuni a tutte le superfici
 
+[Quando il lavoro sopravvive al turno](#struttura-incarichi)
+
 **Proposta.** Il servizio sul server individua un’occasione. Una decisione separata valuta se presentarla, con quale urgenza e attraverso quale superficie. Il pannello, un riepilogo, una notifica o in futuro l’avatar sono modi diversi di presentare la stessa occasione. Un nuovo canale eredita divieti, interruzioni già effettuate e preferenze. Non avvia un secondo processo di scoperta.
 
 | Passaggio | Decisione | Esempio |
@@ -5585,6 +5593,8 @@ Una vista consultabile delle memorie dovrebbe distinguere dichiarazioni, osserva
 
 ### Qualità, risorse e possibili piani futuri
 
+[Separazione dalle autorizzazioni e dalle quote dei provider](#struttura-conseguenze)
+
 | Attività | Priorità iniziale concordata | Indicatore proposto |
 |---|---|---|
 | Conversazione semplice | Velocità | Tempo fino alla prima risposta utile e al completamento |
@@ -5603,6 +5613,8 @@ Una vista consultabile delle memorie dovrebbe distinguere dichiarazioni, osserva
 <a id="filtro-prove"></a>
 
 ### Quali confronti sopravvivono alle evidenze esterne
+
+[Cosa decidere prima di confrontare le strategie di pianificazione](#struttura-programmi)
 
 Le cinque famiglie discusse dopo F portano a tre confronti iniziali proposti. Comprensione e modelli condividono i casi, con variabili separate. Le prove documentali avanzate restano subordinate al perimetro di 7B. Non è stato eseguito alcun confronto. Le fonti riducono le alternative plausibili e non misurano il comportamento di Dante.
 
@@ -5651,6 +5663,8 @@ La [guida OWASP sugli upload](https://cheatsheetseries.owasp.org/cheatsheets/Fil
 
 ### Il punto 5 della discussione · Cosa conviene fissare prima di accumulare dati
 
+[Confronto con migrazioni reali e contratti già accettati](#scelte-strutturali)
+
 L’obiettivo è evitare di perdere informazioni che nessuna tecnologia successiva potrebbe ricostruire, senza registrare indiscriminatamente ogni interazione. Si tratta di vincoli da descrivere nel contratto pertinente. Nessun sottoprogetto separato e nessuna nuova raccolta autorizzata.
 
 | Dove | Decisione minima da documentare | Caso che permette di gestire |
@@ -5687,6 +5701,133 @@ L’asterisco segnala un’alternativa da riaprire solo se emerge il problema in
 | \* Grafo dedicato | [R06](#r06-ricerca) · Relazioni esplicite nel dominio | Domande frequenti che richiedono percorsi complessi fra entità e risultano insufficienti col modello relazionale. |
 
 **Punto di ripresa.** Le direzioni 2.1–2.7 valgono per la progettazione successiva. I valori iniziali di memoria, autonomia e interruzione, le garanzie per i canali e i limiti dei percorsi esterni restano da precisare. I tre confronti sono candidati per la fase sperimentale, quando sarà autorizzata. La [revisione F](#rev-f) conserva lo stato precedente e la motivazione dei rami esaminati.
+
+<a id="scelte-strutturali"></a>
+
+## Dopo F · Scelte che diventano costose da cambiare
+
+**22 dicembre 2026 · Analisi comparativa successiva alle [sette direzioni di prodotto](#indirizzi-prodotto).** La domanda è quali alternative costringerebbero a reinterpretare dati già accumulati, migrare lavori vivi, cambiare una promessa alla persona o ricostruire decisioni passate. Il costo è una stima relativa basata sulle dipendenze. Non sono stati eseguiti esperimenti o migrazioni. I riscontri distinguono documentazione accettata in main, meccanismi del candidato, casi pubblicati e raccomandazioni per la prossima progettazione.
+
+**Risultato.** Dei sei punti sotto, il primo ha già una decisione sulla titolarità dei dati e sul confine dei provider. Per gli altri cinque resta da specificare come applicare i principi in presenza di dati storici e lavoro differito. Le scelte di prodotto consentono di eliminare varie alternative senza costruirle. L’ibridazione è utile se i componenti svolgono compiti diversi. Quando due componenti potrebbero prendere la stessa decisione serve una regola univoca su quale prevale.
+
+| Punto | Strada raccomandata | Se si cambia tardi | Come decidere |
+|---|---|---|---|
+| [1 · Stato e componenti](#struttura-stato) | Titolarità univoca nel dominio. Applicazione modulare, esecutori e indici separabili. | Molto alto se lo stato operativo resta presso il modello o viene duplicato. | Confermare i confini esistenti. Separare fisicamente solo per cause osservabili. |
+| [2 · Memoria e ritiro](#struttura-memoria) | Combinare dati adottati autonomamente, informazioni dipendenti dalle fonti e derivati ricostruibili. | Molto alto se occorre risalire alle origini di migliaia di informazioni già fuse. | Decidere la semantica di cancellazione e uso futuro. Una misura di qualità non può sceglierla. |
+| [3 · Incarichi e ripresa](#struttura-incarichi) | Lavoro breve nella richiesta, incarico persistente per promesse e conseguenze oltre il turno. Un coordinatore per occorrenza. | Alto quando ci sono lavori sospesi e versioni da far convivere. | Definire il passaggio a incarico ora. Confrontare motori solo se ne emerge la necessità. |
+| [4 · Autorizzazione ed effetto](#struttura-effetti) | Una sola autorità applicativa per l’effetto, con conferma puntuale e delega come contratti distinti. | Molto alto se bisogna ricostruire cosa fosse stato autorizzato o già inviato. | Definire cosa sopravvive al cambio di sessione e le condizioni che fermano l’esecuzione. |
+| [5 · Programma, calendario e fonti esterne](#struttura-programmi) | Separare metodo, piano adottato, istanze, esecuzione e stato del fornitore. Calcolo misto con verifica comune. | Molto alto se si ricostruisce il passato dagli eventi correnti o si confondono originali e copie. | Fissare identità e versioni. Misurare solo la strategia di ricerca e riparazione. |
+| [6 · Apprendimento](#struttura-apprendimento) | Registrare il minimo contesto autorizzato utile a distinguere scelta, imposizione e automazione. | Talvolta irreversibile. Le alternative mai registrate non si deducono con certezza dall’esito. | Decidere scopo e limiti prima di raccogliere. Misurare più avanti l’utilità delle stime. |
+
+<a id="struttura-stato"></a>
+
+### 1 · Chi conserva lo stato quando cambia un modello o un servizio
+
+**Punto di partenza verificato.** In [ADR-005](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/decisions/ADR-005-ai-gateway.md) il gateway AI è sostituibile, l’accesso al contesto è circoscritto e gli effetti restano governati dal dominio. [ADR-010](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/decisions/ADR-010-postgresql-persistence-constitution.md) stabilisce PostgreSQL 18 come riferimento unico per persistenza canonica e storia materiale, con stato corrente esplicito, identità proprie e relazioni specifiche. [ADR-006](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/decisions/ADR-006-hybrid-personal-data-model.md) è superato. Memoria articolata e inferenza ibrida non riaprono il modello generico di entità e proprietà. L’[emendamento Search/Intelligence](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-search-intelligence-boundary-amendment-2026-09.md) mantiene la ricerca facoltativa per esigenza informativa.
+
+**Due migrazioni istruttive.** [Notion, partizionamento di PostgreSQL](https://www.notion.com/blog/sharding-postgres-at-notion) ha dovuto ricostruire la chiave dello spazio di lavoro durante il trasferimento perché mancava sulle righe del vecchio archivio. [Shopify, retrospettiva su Packwerk](https://shopify.engineering/a-packwerk-retrospective) descrive perché raggruppare il codice per nomi e dichiarare interfacce pubbliche non elimina dipendenze improprie. Per Dante conviene identificare titolare e perimetro di ogni dato quando nasce, mantenendo distinte persona, account, attore e destinatario. Questo non richiede sharding, una colonna universale uguale su tutte le tabelle o un servizio per ogni modulo.
+
+[Anthropic, Managed Agents](https://www.anthropic.com/research/managed-agents) racconta il passaggio da un contenitore che riuniva sessione, logica ed esecuzione a interfacce separate, dopo problemi di perdita della sessione e diagnosi dei blocchi. Adotterei la separazione fra stato del lavoro, elaborazione ed esecutore. Eviterei di copiare ogni contenuto personale in un registro permanente. [OpenAI](https://developers.openai.com/api/docs/guides/your-data) distingue persistenza applicativa, registri operativi e condizioni per funzionalità. Nel candidato [Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L198-L213) disabilita salvataggio e background su quel percorso. Questo parametro da solo non descrive ogni forma di conservazione.
+
+**Raccomandazione.** Un solo backend di dominio modulare come riferimento iniziale. I lavori onerosi possono avere processi separati sul server. Un fornitore può mantenere stato tecnico se autorizzato, con riferimenti esterni, durata e percorso di rimozione espliciti. L’incarico, la versione vista, il permesso e il riscontro devono restare intelligibili a Dante se il fornitore scompare. Cambiare provider richiederà ancora qualificazione di formati, capacità, costi e trattamento dei dati. Non dovrebbe richiedere la ricostruzione delle promesse fatte alle persone.
+
+<a id="struttura-memoria"></a>
+
+### 2 · Cosa sopravvive quando si elimina una conversazione
+
+**Il bivio.** Mantenere tutto legato alla chat elimina anche informazioni che la persona ha adottato separatamente. Rendere ogni estrazione indipendente crea ricordi che la persona potrebbe credere di avere eliminato. Il problema diventa difficile da correggere quando una sintesi, un indice e una proposta in attesa mescolano fonti con regole diverse.
+
+[ChatGPT](https://help.openai.com/en/articles/8590148-memory-in-chatgpt) documenta la separazione delle memorie salvate dalla cronologia e spiega che cancellare la chat originaria non rimuove automaticamente la memoria separata. [Notion, ricostruzione dell’indice lessicale](https://www.notion.com/blog/rebuilding-notions-lexical-search-reindexer) descrive ricostruzioni con permessi per documento e aggiornamento versionato per recuperare scritture concorrenti. Il primo è un comportamento di prodotto, il secondo è un meccanismo tecnico. Per Dante servono entrambi i ragionamenti. La [base AI-03B, §§15–25](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-03b-retrieval-memory-architecture.md) distingue già uso corrente, ammissione alla conservazione, correzione, oblio e soppressione della fonte.
+
+**Politica iniziale proposta da concordare.**
+
+| Oggetto | Se si elimina la chat di origine | Cosa rende possibile cambiare politica |
+|---|---|---|
+| Ipotesi automatica sostenuta solo da quella chat | Sospendere il riuso e invalidare le copie dipendenti. | Collegamento alla versione della fonte e causa dell’ammissione. |
+| Stima sostenuta anche da registrazioni indipendenti consentite | Ricalcolarla senza il contributo rimosso, riducendo la garanzia se necessario. | Separare le evidenze indipendenti da copie e riassunti della stessa fonte. |
+| Regola salvata consapevolmente e autonoma | Renderne visibile la sopravvivenza e offrire la rimozione separata o congiunta. | Scopo, origine dell’adozione, validità e titolare distinti dalla chat. |
+| Evento confermato o registrazione effettiva | Resta governato dalla Timeline. Un’eventuale cancellazione segue le regole del dominio. | Identità dell’oggetto accettato separata dalla proposta che l’ha generato. |
+| Monitoraggio ancora attivo | Mostrare che esiste. Se richiede la fonte rimossa, sospendere quel passaggio. Per un mandato autonomo offrire anche lo stop esplicito. | Identità dell’incarico, fonti necessarie e dipendenze dalla conversazione. |
+
+Un comando più ampio come «dimentica questa informazione ovunque» ha un perimetro diverso dalla cancellazione della chat. Va impedito il riuso delle copie ritirate anche se si ricostruisce l’indice o si riprende un lavoro interrotto. L’eventuale permanenza di una registrazione di dominio deve essere spiegabile. Restano da definire classi, durata e modalità di cancellazione effettiva per ogni archivio. Non servono conferme per ogni memorizzazione ordinaria.
+
+<a id="struttura-incarichi"></a>
+
+### 3 · Quando una richiesta diventa un incarico persistente
+
+La [baseline di main, §§10 e 27](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-implementation-baseline-final.md) delimita il primo percorso alla lettura e allo stato della richiesta. Richiede una motivazione separata per la ripresa durevole. La proattività concordata fornisce quella motivazione per i monitoraggi, senza giustificare la persistenza dell’intero ragionamento di ogni risposta.
+
+**Scelta ibrida.** La consultazione «ho tempo giovedì?» termina con la risposta. «Se cambia qualcosa entro venerdì avvisami» crea un incarico autonomo sul server. Anche un effetto già inviato e ancora incerto richiede uno stato recuperabile. Nel primo caso basta il riferimento necessario alla conversazione. Negli altri conservare identità, versione dell’obiettivo, termine, mandato, stato minimo, riferimenti alle prove da rileggere, prossima verifica ed eventuale effetto pendente. Evitare di congelare l’intero prompt come unico mezzo di ripresa.
+
+**Perché il cambio di motore può costare.** [LangGraph](https://docs.langchain.com/oss/python/langgraph/backward-compatibility) richiede compatibilità del nuovo grafo con stati già salvati. [Temporal](https://docs.temporal.io/develop/python/workflows/versioning) documenta cambiamenti versionati per le esecuzioni in corso. [DBOS per Python](https://docs.dbos.dev/python/tutorials/upgrading-workflows) spiega come far convivere versioni applicative fino al completamento dei lavori precedenti. Passare da un motore all’altro diventa oneroso se soltanto i suoi checkpoint descrivono lo stato comprensibile del lavoro.
+
+**Punto di uscita suggerito.** L’incarico applicativo descrive quanto è dovuto alla persona. Il motore conserva quanto occorre alla ripresa tecnica. Un solo componente decide il prossimo tentativo per la stessa occorrenza. Per migrare, affidare i nuovi incarichi al nuovo esecutore e lasciare esaurire quelli finiti sulla versione precedente. Per monitoraggi lunghi trasferire la responsabilità in un punto noto, dopo aver verificato cursore, scadenze ed effetti incerti e impedito che il vecchio esecutore continui a pubblicare. Nessuna doppia emissione come tecnica di migrazione. I candidati con asterisco restano condizionali.
+
+<a id="struttura-effetti"></a>
+
+### 4 · Chi autorizza e come si riconosce un effetto già partito
+
+**Confronto con il candidato.** In [week.py](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/week.py#L328-L360) la conferma verifica titolare, attore, sessione, fuso, revisione, stato e fotografia della settimana. Verifica gli orari scelti senza riottimizzarli. In [changes.py](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/changes.py#L110-L126) una chiave deriva da turno e posizione del passo. È un riferimento per quel percorso interattivo. La stessa identità non basta se l’incarico viene ripreso da un altro turno, se cambia l’ordine dei passi o se un avviso passa dal pannello a un altro canale.
+
+**Scelta.** Conferma puntuale e delega devono coesistere. Una sola decisione applicativa vicino al servizio che produce l’effetto stabilisce se sia ancora lecito procedere. Non estendere artificialmente la vita della sessione della persona per far funzionare un worker.
+
+| Modo | Cosa vale | Se qualcosa cambia |
+|---|---|---|
+| Proposta o simulazione | Facoltà di leggere i dati ammessi e valutare soluzioni. | La nuova proposta può essere rigenerata, senza acquisire il diritto di eseguirla. |
+| Conferma puntuale | Esatta conseguenza mostrata con bersaglio, versione e perimetro. | Una variazione sostanziale richiede una nuova scelta. Se cambiano dati estranei, valutare la convalida selettiva soltanto quando copre tutte le dipendenze. |
+| Delega a risultato | Soggetto autorizzante, azioni, oggetti, condizioni, durata, limiti consumabili, destinatari e revoca. | Ricalcolo entro quei limiti. Se il primo risultato ammissibile richiede di cambiare metodo o coinvolgere terzi fuori mandato, tornare alla proposta. |
+| Recupero di un esito dubbio | Facoltà di controllare l’esito secondo i permessi correnti. | Un controllo può stabilire che il cambiamento è già avvenuto. Ripetere l’effetto richiede una verifica separata. |
+
+[Stripe](https://stripe.com/blog/idempotency) descrive identificatori riutilizzati per ritentare la stessa operazione. [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/resources/event?view=graph-rest-1.0) espone transactionId per evitare creazioni ripetute dello stesso evento dopo un timeout. Questo meccanismo specifico non garantisce la deduplicazione di ogni modifica o notifica. In Dante [ADR-012](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/decisions/ADR-012-email-delivery-platform.md) offre un precedente interno per l’outbox e gli esiti ambigui, con perimetro email.
+
+**Conseguenza pratica.** Un’identità dell’effetto per singola intenzione e occorrenza logica, condivisa dai tentativi, con riferimento alla versione autorizzata. Ogni tentativo ha un proprio riscontro. Una seconda azione identica chiesta esplicitamente in seguito può essere una nuova intenzione. Se cambia il contenuto sostanziale, distinguere sostituzione dell’intenzione e nuovo tentativo. Conservare il collegamento al predecessore e riconciliare il suo esito prima di un altro invio. La chiave da sola non rende atomica una modifica fra sistemi indipendenti.
+
+<a id="struttura-programmi"></a>
+
+### 5 · Quale identità conserva un programma quando cambiano orari, metodo o calendario esterno
+
+**La semplificazione costosa.** Salvare soltanto la serie di eventi correnti rende difficile distinguere un cambio di strategia da uno spostamento, attribuire una registrazione al piano in vigore quel giorno o riconoscere una vecchia occorrenza dopo una modifica «questa e successive».
+
+[Google Calendar](https://developers.google.com/workspace/calendar/api/guides/recurringevents) distingue l’inizio originario di un’istanza all’interno della serie dall’orario corrente. Avverte anche delle conseguenze di modificare singolarmente tutte le occorrenze. Il [contratto di sincronizzazione](https://developers.google.com/workspace/calendar/api/guides/sync) prevede una risincronizzazione completa quando il cursore viene invalidato. [Timefold](https://docs.timefold.ai/timefold-solver/latest/responding-to-change/non-disruptive-replanning) distingue elementi bloccati e costo di spostare quelli modificabili. Sono tre livelli diversi della stessa decisione in Dante.
+
+Il candidato ha già una [cronologia delle revisioni del lavoro del piano](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/database/dictionary/tables/plan_work_current_history.json) e la [traccia delle occorrenze ricorrenti sostituite](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/database/dictionary/tables/recurring_occurrence_supersession.json). Prima di aggiungere strutture, verificare quali relazioni manchino per metodo, proposta e autonomia. Questi riferimenti non provano che tale copertura sia già completa.
+
+**Raccomandazione.**
+
+1. Il dominio conserva obiettivo, metodo e sua versione, piano adottato, istanze ed esecuzioni. Una proposta alternativa resta distinta finché non viene adottata. Spostare l’istanza conserva il legame con la sua origine. Se viene sostituita, conservare la relazione di sostituzione dove prevista.
+2. Il pianificatore riceve input versionati ed esplicita vincoli rigidi, costo del cambiamento, perimetro considerato ed esito dimostrabile. Un verificatore comune riesamina il risultato prima di proporre effetti. Evitare di far dipendere la storia del programma dalle variabili interne del solver.
+3. Per il [confine delle integrazioni](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/integration-hub-boundaries.md), distinguere importazione accettata, copia sincronizzata, lettura dal vivo, indice e azione sul provider. Ogni campo modificabile ha una regola di prevalenza e riconciliazione. Una cancellazione del mirror durante la risincronizzazione non implica cancellazione degli impegni adottati in Dante.
+4. Per le prime integrazioni proporrei consultazione e anteprima, scrittura esplicita dove la singola operazione è qualificata. Limitare la sincronizzazione bidirezionale ai casi in cui identità, conflitti, cancellazioni, serie e notifiche a terzi siano ben definiti. Una regola universale “vince l’ultima modifica” non gestisce questi casi.
+
+**Cosa misurare.** A parità di metodo, input e vincoli, confrontare riparazione mirata con ricerca congiunta. Includere la riapertura di una finestra apparentemente libera che si occupa durante l’attesa. Se manca la fonte aggiornata, degradare la garanzia prima di giudicare il solver. Questo è il [terzo confronto già previsto](#filtro-prove).
+
+<a id="struttura-apprendimento"></a>
+
+### 6 · Che cosa resta di una scelta e quali conclusioni sono ancora lecite
+
+[Google, Rules of ML, regola 29](https://developers.google.com/machine-learning/guides/rules-of-ml/) illustra il problema di ricostruire a posteriori le caratteristiche effettivamente disponibili al momento della decisione. [Vowpal Wabbit](https://vowpalwabbit.org/docs/vowpal_wabbit/python/latest/tutorials/python_Contextual_bandits_and_Vowpal_Wabbit.html) mostra un caso più esigente in cui la valutazione di una politica usa anche la probabilità di selezione dell’azione. Nessuna di queste fonti impone di registrare ogni scelta personale o di randomizzare il calendario.
+
+**Per Dante distinguerei tre livelli di evidenza.**
+
+| Domanda | Minimo che può sostenerla, se ammesso | Conclusione da evitare |
+|---|---|---|
+| Quanto dura di solito una sessione? | Durate effettive e casi comparabili, con interruzioni e registrazioni mancanti distinte. | «La persona preferisce questa durata». |
+| A parità di condizioni sceglie la sera? | Informazione su disponibilità effettiva, alternative realmente visibili, preselezione, decisione manuale o automatica, eventuale correzione. | Dedurre una preferenza dalle sole sessioni accettate quando la mattina era occupata. |
+| Il suggerimento ha cambiato l’esito? | Esiti confrontabili e un disegno di valutazione appropriato. Se il metodo richiede probabilità di esposizione note, i vecchi log privi di tali dati non bastano. | Confondere l’effetto di proporre la sera per prima con il gusto della persona. |
+
+**Raccomandazione.** Definire per la prima capacità adattiva lo scopo, i dati minimi, il tempo di conservazione, il comportamento alla correzione e la forma di astensione. Ad esempio, può bastare classificare se esisteva una vera alternativa mattutina, evitando di copiare gli impegni privati di tutta la settimana. Conservare soltanto il dato consentito e sufficiente per la domanda. Dove la scelta non è osservabile, indicarla come ignota. Una futura versione più sofisticata dovrà eventualmente ripartire da nuove osservazioni. Nessun recupero inventato dal profilo corrente.
+
+<a id="struttura-conseguenze"></a>
+
+### Conseguenze per il prossimo disegno e per i confronti
+
+**Aspetto trasversale già previsto.** La [baseline in main, §23](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-implementation-baseline-final.md) distingue credito commerciale, quote esterne, capacità della piattaforma e autorizzazioni. [Stripe Entitlements](https://docs.stripe.com/billing/entitlements) associa funzionalità interne ai prodotti commerciali. Per Dante, mantenere il [profilo di servizio](#profili-servizio) distinto dai poteri dell’assistente e dalle capacità tecniche del modello. Oggi basta l’interfaccia concettuale. Una futura variazione di abbonamento deve avere una politica per incarichi già accettati. Non serve scegliere un fornitore di pagamenti.
+
+**Le scelte di prodotto più difficili da recuperare a posteriori** riguardano il destino delle informazioni e degli incarichi dopo la cancellazione di una chat, le operazioni che una delega permette di completare fuori sessione e il contesto riutilizzabile per apprendere. Le proposte sopra sono raccomandazioni da discutere. Il perimetro di scrittura su servizi esterni si definisce per connettore prima di attivarlo.
+
+**Confronti.** Conservare i tre confronti del [filtro precedente](#filtro-prove). Le evidenze sulla separazione dello stato e sui limiti delle fonti non giustificano un quarto confronto generalizzato tra piattaforme. Quando il disegno sarà concretizzato occorreranno verifiche di correttezza, distinte dagli esperimenti di selezione. Fra queste rientrano ritiro di una fonte durante l’attesa, conferma superata, rilascio durante un monitoraggio, timeout dopo invio e ripristino di un indice mentre cambia il calendario.
+
+**Caso che attraversa i sei punti.** «Se giovedì si libera un’ora, sposta solo la mia sessione flessibile e avvisami una volta». Il server deve distinguere l’obbligo accettato dalla chat e dalle ipotesi usate per proporlo. Se durante l’attesa si aggiorna l’applicazione, una sola versione prende in carico l’occorrenza. Se la fonte calendario perde la sincronizzazione, la mancanza di dati non dimostra lo spazio libero. Se il fornitore non può proteggere la condizione richiesta, ridurre l’effetto al percorso autorizzato concretamente sostenibile. Se dopo l’invio si perde il riscontro, verificare il tentativo prima di ripeterlo. Lo spostamento effettuato da Dante non diventa prova di una preferenza personale per il giovedì. Un’eventuale cancellazione della chat applica la politica sul mandato, senza cambiare retroattivamente ciò che è già accaduto.
 
 ## Riferimento storico
 
