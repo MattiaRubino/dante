@@ -114,4 +114,6 @@ Il caso mostra un risparmio strutturale. Una volta risolta la richiesta e ammess
 - **Nessun numero universale di messaggi o token.** I limiti operativi dipendono da modello, adattatore, capacità, scopo e prove di qualificazione. Le quote commerciali possono cambiare risorse e percorsi ammessi, senza attenuare un divieto o ampliare diritti.
 - **Conservazione minima delle dipendenze.** Per una decisione correggibile serve poter risalire alle fonti ammesse. Se il contenuto è stato legittimamente rimosso, accettare che il risultato non sia più riproducibile e impedire il riuso incompatibile.
 
+Il [percorso di riuso in H09](09-memoria.md#automatico) applica questi confini a una dichiarazione personale ripresa in un’altra conversazione. La [specifica di ritiro](../43-low-level-design/09-controllo.md#c09-16) chiarisce quando una prova indipendente è ancora sufficiente.
+
 Le [evidenze](08-evidenze.md) spiegano il peso di ciascuna alternativa. I [criteri tecnici](../43-low-level-design/08-accettazione.md#uscita) precisano le condizioni ancora necessarie prima dello sviluppo.

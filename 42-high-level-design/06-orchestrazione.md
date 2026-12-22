@@ -94,7 +94,7 @@ Una continuazione ha un riferimento esplicito al lavoro di origine. Nel profilo 
 - «Ricordati che adesso ho una macchina fotografica» introduce una richiesta di memoria da inviare a H09. Non autorizza a inventare modello, prezzo, passione per la fotografia o registrazione contabile.
 - «Organizzami una corsa prima di pranzo, senza spostare nulla» richiede valutazione e forse una proposta. La presenza di un’intenzione non determina da sola se creare un evento. Il mandato e la capacità applicativa decidono il passaggio.
 
-Questa è una verifica di trasferibilità dell’architettura. Il profilo tecnico H07 di questa edizione copre solo il percorso H05. La memoria personale richiederà regole proprie di ammissione, rettifica e ritiro.
+Questa è una verifica di trasferibilità dell’architettura. Il profilo tecnico H07 di questa edizione copre solo il percorso H05. [H09](09-memoria.md#caso) segue la stessa frase fino alla rettifica e al ritiro. [Il caso di riuso fra chat](09-memoria.md#automatico) chiarisce come una fonte autorizzata possa tornare utile senza diventare una regola autonoma.
 
 ## Cosa passa ai capitoli seguenti
 

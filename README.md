@@ -79,8 +79,8 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
 | [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | [Agreed logical architecture and remaining choices](41-architettura-ai-dante.md#architettura-concordata). [Migration costs](41-architettura-ai-dante.md#scelte-strutturali). [Product directions and research filter](41-architettura-ai-dante.md#decisioni-dopo-f). Groups 1–14 and R01–R10. [Joint review F](41-architettura-ai-dante.md#rev-f) covers all 45 decision pairs, cross-cutting cases, technology options and unresolved choices across A01–A20. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
-| [42 · High-Level Design](42-high-level-design/README.md) | System scope, design map, work lifecycle, orchestration and communication boundaries. | In design review |
-| [43 · Low-Level Design and specifications](43-low-level-design/README.md) | Proposed contracts, state transitions and acceptance scenarios for H05–H08. | In design review |
+| [42 · High-Level Design](42-high-level-design/README.md) | System scope, design map, work lifecycle, orchestration, context and personal memory. | In design review |
+| [43 · Low-Level Design and specifications](43-low-level-design/README.md) | Proposed contracts, state transitions and acceptance scenarios for H05–H09. | In design review |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -96,7 +96,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**22 December 2026 · Current design checkpoint.** [H08](42-high-level-design/08-contesto.md) defines purpose-specific context for interpretation, correction, retrieval and publication. See [studies and code](42-high-level-design/08-evidenze.md), [contracts](43-low-level-design/08-contratti.md), [packing](43-low-level-design/08-composizione.md), [continuity and revocation](43-low-level-design/08-continuita.md) and [40 additional scenarios](43-low-level-design/08-accettazione.md). 92 acceptance scenarios specified across H05–H08. No tests run or application changes. Next dependency is H09, personal memory.
+**22 December 2026 · Current design checkpoint.** [H09](42-high-level-design/09-memoria.md) covers personal memory, conditional preferences, adoption, corrections, forgetting and recovery. See [research and code](42-high-level-design/09-evidenze.md), [admission](43-low-level-design/09-ammissione.md), [field updates](43-low-level-design/09-regole.md), [consolidation](43-low-level-design/09-consolidamento.md), [user control](43-low-level-design/09-controllo.md) and [H01–H09 review](43-low-level-design/09-accettazione.md#insieme). 52 new scenarios bring the total to 144. Design only. No tests run or application changes. Next dependency is H10, retrieval and evidence coverage.
+
+**22 December 2026 · Earlier H08 checkpoint.** [H08](42-high-level-design/08-contesto.md) defines purpose-specific context for interpretation, correction, retrieval and publication. See [studies and code](42-high-level-design/08-evidenze.md), [contracts](43-low-level-design/08-contratti.md), [packing](43-low-level-design/08-composizione.md), [continuity and revocation](43-low-level-design/08-continuita.md) and [40 additional scenarios](43-low-level-design/08-accettazione.md). 92 acceptance scenarios specified across H05–H08. No tests run or application changes.
 
 **22 December 2026 · Earlier H06–H07 checkpoint.** [H06](42-high-level-design/06-orchestrazione.md) and [H07](42-high-level-design/07-comunicazione.md) connect free-form requests to H05. Follow the [interpretation contract](43-low-level-design/07-contratti.md), [evidence and code review](42-high-level-design/06-07-fonti.md) and [32 additional acceptance scenarios](43-low-level-design/06-07-accettazione.md). The first structured profile covers one availability query and an optional private watch. Design only. No tests run, application changes or replacement of the current baseline.
 

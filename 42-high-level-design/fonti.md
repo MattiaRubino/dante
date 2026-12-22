@@ -6,6 +6,8 @@ Per H06 e H07 consultare anche [comparativa, innesti sul codice e costo delle al
 
 Per H08 consultare [studi sulla qualità, prodotti, codice pubblico e basi Dante](08-evidenze.md) e la [matrice dei 33 invarianti AI-03A](../43-low-level-design/08-accettazione.md#invarianti).
 
+Per H09 consultare [prodotti, studi e innesti sulla base applicativa](09-evidenze.md) e la [matrice AI-03B e AI-03C](../43-low-level-design/09-accettazione.md#invarianti).
+
 ## Quale fonte risponde a quale domanda
 
 Riferimenti riletti il 22 dicembre 2026. Gli URL GitHub bloccano le revisioni osservate. Una fonte esistente può cambiare dopo questo controllo. L’analisi del codice è statica.

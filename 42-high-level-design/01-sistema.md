@@ -74,7 +74,7 @@ Le frecce indicano uso o passaggio di informazioni. Il worker preleva i lavori d
 | Canali e dialogo | Stato mostrato, ramo, versione, riferimenti e risposta accessibile. | Una selezione dipende dalle opzioni realmente mostrate. |
 | Coordinamento | Parti del lavoro, loro dipendenze, correzioni, limite di esecuzione e stato finale per parte. | P1 solo per copertura completa o parte provatamente indipendente. P2 interpreta le relazioni. P3 riapre dipendenze specifiche. |
 | Contesto e ricerca | Esigenze informative, fonti ammesse, risultati e limiti della prova. | Un riferimento diretto può evitare Search. Un indice suggerisce candidati, il proprietario stabilisce validità e copertura. |
-| Memoria e adattamento | Informazioni riusabili, origini, eccezioni, stime e motivi di astensione. | L’uso per rispondere non autorizza da solo un salvataggio. Una stima non è una delega. |
+| [Memoria](09-memoria.md) e adattamento | Informazioni riusabili, origini, eccezioni, stime e motivi di astensione. | L’uso per rispondere non autorizza da solo un salvataggio. Una stima non è una delega. |
 | Criteri e pianificazione | Fattibilità, metodi, alternative, costo dei cambiamenti e garanzie ottenute. | Confrontare prima gli obblighi. Ordinare personalmente solo alternative confrontabili. |
 | Servizi di dominio | Stato riconosciuto, invarianti, comandi verificati, transazioni e riscontri. | La Timeline mantiene identità e vincoli di eventi, attività, sessioni e serie. Nessuna seconda agenda AI. |
 | Controlli di accesso e conseguenze | Scopo, consenso ove pertinente, facoltà di intervenire, versione della conferma e limiti consumabili. | L’applicazione fa rispettare l’esito vicino alla lettura, al trasferimento, all’effetto e alla pubblicazione. |

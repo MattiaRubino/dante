@@ -1,0 +1,146 @@
+# H09 · Memoria personale di Dante
+
+[Indice 42](README.md#indice) · [Studi e scelte](09-evidenze.md) · [Ammissione](../43-low-level-design/09-ammissione.md) · [Regole](../43-low-level-design/09-regole.md) · [Consolidamento](../43-low-level-design/09-consolidamento.md) · [Controllo e oblio](../43-low-level-design/09-controllo.md) · [Revisione H01–H09](../43-low-level-design/09-accettazione.md)
+
+**22 dicembre 2026 · Disegno in revisione.** L’indirizzo B+C e le [regole concordate](../41-architettura-ai-dante.md#architettura-concordata) restano vincolanti. I criteri operativi, gli esempi di comportamento e l’attivazione per famiglie descritti qui sono proposte tecniche. Nessuna modifica delle autorizzazioni o della persistenza applicativa è stata eseguita.
+
+<a id="obiettivo"></a>
+
+## Che cosa deve saper fare Dante
+
+Una persona deve poter riprendere un lavoro senza raccontare di nuovo tutto, capire perché ha ricevuto un consiglio e cambiare ciò che Dante ha imparato. La memoria ha valore se migliora una decisione futura precisa. Per Dante distinguerei tre domande in ogni passaggio.
+
+1. **Serve adesso?** Il pranzo di oggi può delimitare una finestra utile nella conversazione in corso.
+2. **Vale la pena conservarlo oltre questo lavoro?** Una regola sui giorni in ufficio può tornare utile. Un singolo pranzo non stabilisce quell’abitudine.
+3. **È pertinente e permesso usarlo qui?** Anche una regola valida sui giorni in ufficio può essere irrilevante quando si chiede l’orario di un treno.
+
+La scelta B+C consente di individuare autonomamente informazioni utili e costruire una conoscenza personale ampia nelle fonti ammesse. La prima proposta è farlo in larga parte **rileggendo in modo intelligente la storia che Dante possiede già**, integrandola con regole esplicite, ricordi circoscritti e ipotesi controllabili. La ricchezza della conoscenza dipende anche dalla capacità di ricostruire relazioni valide fra dati. Copiare tutte le chat in un altro archivio aumenterebbe i punti da correggere e cancellare.
+
+<a id="caso"></a>
+
+## Il caso della corsa, del pranzo e della fotocamera
+
+Scenario sintetico. La persona scrive «Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica». Nessun incarico attivo. Il turno può essere utile senza produrre tre scritture.
+
+| Passaggio | Interpretazione lecita | Uso e durata proposti | Conseguenza da evitare |
+|---|---|---|---|
+| Oggi voglio correre | Intenzione con orizzonte giornaliero. | Nel turno o nella proposta di giornata se richiesta. | Aprire una sessione, marcarla svolta o imparare una frequenza settimanale. |
+| Mangio alle 12 | Indicazione temporale. Durata e ricorrenza ignote. | Vincolo situazionale per una proposta pertinente. | Creare ogni giorno una pausa di un’ora. |
+| Ho comprato una fotocamera | Episodio dichiarato di acquisto. L’uso personale è incerto. | Se la famiglia e lo scopo sono ammessi, candidato collegato alla fonte. Altrimenti resta nel racconto. | Deducere automaticamente proprietà attuale, modello, prezzo, passione per la fotografia o registrazione contabile. |
+
+La prima risposta può essere «Vuoi che cerchi uno spazio per correre prima di pranzo?». Se la persona aveva già chiesto di pianificare la giornata, Dante può dare direttamente una proposta basata su disponibilità e durata risolte. Se invece il racconto era soltanto un esempio da commentare, non si forma alcun fatto personale. H06 verifica l’atto comunicativo prima dell’estrazione.
+
+### Come cambia la conoscenza nei giorni successivi
+
+| Nuova informazione | Cambiamento | Risposta o azione corretta |
+|---|---|---|
+| «Era un regalo per mia sorella» | Collegare la precisazione all’episodio giusto. Ritirare l’eventuale ipotesi di disponibilità personale e le raccomandazioni dipendenti. | «Terrò conto che la fotocamera era un regalo.» Se è cambiato solo il turno, circoscrivere il riscontro alla conversazione. Evitare di creare un profilo della sorella. |
+| «Nei giorni in ufficio pranzo sempre alle 12» | Possibile regola condizionale. Distinguere dichiarazione, scelta di conservarla e regola effettivamente adottata. | Verificare che il giorno sia di ufficio prima di applicarla. Se la condizione è ignota, evitare un blocco automatico. |
+| «Ricordati che per le corse brevi preferisco 30 minuti» | Richiesta esplicita, bersaglio e ambito da risolvere. | Con servizio abilitato e corrispondenza univoca, una sola scrittura governata e riscontro dopo conferma del proprietario. |
+| «Questa volta ne faccio 20» | Eccezione alla singola istanza. | Il prossimo giorno la preferenza di 30 rimane disponibile. |
+| «Perché mi proponi sempre la sera?» | Richiesta di spiegazione. | Distinguere orari disponibili, preferenze dichiarate ed eventuale stima. Offrire correzione senza modificare nulla per il solo fatto che è stata posta una domanda. |
+| «Cancella la conversazione di lunedì» | Cancellazione della fonte indicata. | Bloccare le ipotesi che dipendono solo da quella fonte. Rendere distinguibili preferenze adottate separatamente, attività confermate e incarichi autonomi. |
+
+### Tre domande sulla stessa fotografia
+
+«Cosa ti avevo raccontato?» può essere sostenuto da un passaggio autorizzato della chat. «Che fotocamera possiedo?» richiede informazioni sulla disponibilità attuale. «Che obiettivo dovrei comprare?» richiede almeno modello compatibile, utilizzo e condizioni personali pertinenti. Una risposta corretta alla prima domanda può essere insufficiente per le altre due. Se la fonte è stata ritirata, la capacità di ricostruire una frase da un vecchio riassunto non autorizza il recupero.
+
+<a id="automatico"></a>
+
+## Come funziona B+C quando la persona non dice «ricordati»
+
+Esempio positivo di riuso fra chat. L’ambito personale consente di consultare dichiarazioni precedenti per preparare proposte di giornata. Il servizio non ha una delega per modificare l’agenda. La configurazione qui descritta è illustrativa e presuppone che l’utente abbia a disposizione i controlli indicati.
+
+1. **Lunedì.** «Quando sono in ufficio pranzo sempre alle 12, a casa dipende». H06 riconosce due condizioni e un solo orario determinato. H09 riconosce un’utilità futura precisa per la pianificazione. Se la chat è una fonte ammessa e recuperabile, il sistema può usare quel riferimento senza creare una preferenza autonoma. L’eventuale indice è un derivato soggetto alla stessa revoca. Nessun evento viene generato.
+2. **Giovedì, in un’altra conversazione.** «Domani sarò in ufficio. Trovami un posto per la corsa prima di pranzo». C’è un bisogno concreto per H08. Il turno identifica la condizione ufficio. H09 recupera la dichiarazione ammissibile, verifica che non sia stata rettificata e distingue l’abitudine da un impegno certo. Il calendario e l’eventuale durata della corsa vengono risolti separatamente.
+3. **Proposta.** Se la persona ha chiesto 30 minuti e la fascia è disponibile, Dante può dire «Nei giorni in ufficio mi avevi detto che pranzi alle 12. Ho trovato 30 minuti dalle 11 alle 11.30». L’orario abituale è una premessa visibile e correggibile. Non occorre chiederlo di nuovo per formulare una proposta reversibile. Prima di un effetto che richiede certezza va rispettato il mandato specifico.
+4. **Rettifica.** «Da questo mese in ufficio pranzo alle 13». La nuova dichiarazione limita la precedente solo nel periodo pertinente. Le proposte non più attuali perdono la vecchia premessa. Una corsa già confermata rimane al suo posto.
+5. **Adozione.** «Usalo come orario abituale anche nelle altre chat». Se il servizio consente una regola condizionale e il significato è univoco, il proprietario può adottarla e spiegare che resterà disponibile anche rimuovendo la chat. Se il profilo attivo copre soltanto durata e fascia delle attività, dichiarare il limite. Non trasformare il pranzo alle 13 in una generica preferenza per il pomeriggio.
+6. **Ritiro.** Se si elimina la sola fonte prima dell’adozione, il suo contributo diventa inutilizzabile. Se si elimina la rettifica, la vecchia dichiarazione superata non torna automaticamente affidabile per oggi. In assenza di prova attuale chiedere nuovamente l’orario quando necessario, senza rivelare il contenuto rimosso. Una regola già adottata separatamente segue il perimetro di ritiro scelto.
+
+Il vantaggio di questo percorso è che la conoscenza utile può crescere anche senza compilare un profilo manualmente. Il controllo della persona si esercita sia sulla disponibilità delle fonti sia sul passaggio da premessa dipendente a regola autonoma.
+
+<a id="architettura"></a>
+
+## Componenti e proprietà dei dati
+
+```mermaid
+flowchart TD
+    A["Turno o fatto autorizzato"] --> B["Regia H06 e vincoli H08"]
+    B --> C{"Scopo e classe risolti?"}
+    C -->|Solo lavoro corrente| D["Stato temporaneo H05"]
+    C -->|Possibile utilità futura| E["Ammissione per famiglia"]
+    C -->|Divieto o rettifica| F["Controllo immediato del riuso"]
+    E --> G{"Chi possiede il significato?"}
+    G -->|Dominio| H["Comando al proprietario"]
+    G -->|Fonte già disponibile| I["Rilettura o calcolo mirato"]
+    G -->|Derivato giustificato| J["Proiezione con dipendenze"]
+    G -->|Nessuna base valida| K["Scarto o chiarimento"]
+    F --> H
+    F --> J
+    H --> L["Verifica attuale di scopo e prove"]
+    I --> L
+    J --> L
+    L --> M["Vista H08 per il destinatario"]
+```
+
+Il diagramma mostra le responsabilità. I divieti emersi nel turno si applicano prima di qualsiasi acquisizione, anche se la parte da correggere richiede ancora identificazione. Una richiesta mista può terminare in più rami. Il controllo sulla fonte e sui derivati precede anche la lettura di un’informazione già memorizzata.
+
+| Componente logico | Ruolo nel monolite modulare sul server | Stato di cui risponde |
+|---|---|---|
+| Regia e canale | Riconoscere istruzioni dirette, citazioni, correzioni, pausa e ambito. Collegare un riscontro a ogni parte richiesta. | Turno e stato della presentazione. |
+| Proprietari applicativi | Stabilire eventi, attività, risultati, obiettivi e regole personali adottate. Applicare mutazioni autorizzate. | Oggetti canonici PostgreSQL, revisioni e ricevute pertinenti. |
+| Controlli personali e politica | Decidere uso, conservazione, destinatari, soppressioni e loro durata. | Decisioni che devono sopravvivere alla ricostruzione delle proiezioni. |
+| Intelligence | Formulare candidati, verificare origini e utilità, distinguere osservazioni, ipotesi e conoscenza dichiarata. | Stato di calcolo normalmente temporaneo. Proiezioni persistenti solo con ragione e ciclo di vita dimostrabili. |
+| Ricerca e contesto H08–10 | Delimitare le fonti utilizzabili, trovare prove, risolvere revisioni e comporre il necessario. | Rappresentazioni ricostruibili, copertura e basi della conclusione. |
+| Apprendimento H11 | Stabilire quando l’insieme di scelte legittime supporta una stima e con quali limiti. | Metodo, qualità, incertezza e periodo di applicabilità. |
+| Esecutore e riconciliazione | Aggiornare derivati ammessi, invalidare copie e recuperare operazioni interrotte. | Posizione di avanzamento, versione del lavoro ed eventuali obblighi durevoli. |
+| Controllo utente | Mostrare quanto è riusabile, perché, durata, provenienza e operazioni consentite. | Vista ricostruita dai proprietari. Nessuna seconda copia autorevole del profilo. |
+
+### Dove collocare fisicamente ogni famiglia
+
+La [baseline AI-03B](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-03b-retrieval-memory-architecture.md) distingue nove famiglie. La [specifica di materializzazione AI-03C](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-03c-destructive-validation-materialization-blueprint.md) richiede di motivare la sopravvivenza oltre l’esecuzione. Le applicherei così.
+
+| Famiglia | Scelta per Dante | Errore evitato |
+|---|---|---|
+| Stato applicativo canonico | Leggere il dominio. Se occorre modificarlo, usare il suo percorso di effetto. | Due calendari o due durate entrambe considerate vere. |
+| Continuità di interazione | Riferimenti, opzioni e ambito del ramo finché utili e ammessi. | Scambiare la trascrizione per una dichiarazione personale verificata. |
+| Memoria di lavoro | Risposte intermedie, ipotesi di calcolo e candidati temporanei. | Conservare per sempre una bozza scartata. |
+| Sintesi o punto di ripresa | Solo continuità autorizzata e collegamento alle fonti forti. | Perdere l’eccezione e trattare il riassunto come verità. |
+| Memoria personale derivata | Calcolo ricostruibile per impostazione iniziale. Tipi circoscritti e controllo utente per eventuali derivati durevoli. | Un’inferenza opaca che nessuno può correggere. |
+| Esperienza operativa | Evidenze verificate per capacità, ambiente e versione, rivalutate a ogni cambio pertinente. | Trasformare un’anomalia tecnica di un provider in preferenza personale o regola di sicurezza. |
+| Stato del provider | Ottimizzazione condizionata alla possibilità di limitare il trattamento e interrompere il riuso. | Dipendere dal fornitore per ricostruire il profilo o ritirarlo. |
+| Rappresentazioni di ricerca | Indici, estratti, sintesi e vettori sostituibili, ciascuno legato a una generazione. | Sopravvivenza di un’informazione attraverso copie dimenticate. |
+| Prove di esecuzione | Riscontri minimi del proprietario e dell’operazione, con finalità propria. | Usare i log per rigenerare un ricordo eliminato. |
+
+<a id="ibrido"></a>
+
+## Quando apprendere senza interrompere la persona
+
+Userei tre momenti diversi. Il comando esplicito, la rettifica, la pausa e il divieto vengono trattati nel turno. L’identificazione di possibili informazioni durevoli avviene solo negli ambiti ammessi e può essere differita se non cambia la risposta. Il consolidamento fra episodi può avvenire sul server quando esistono nuove prove o una correzione, con recupero degli arretrati. Nessun obbligo di scansionare ogni notte l’intera vita della persona.
+
+| Caso | Comportamento iniziale proposto | Controllo visibile |
+|---|---|---|
+| Richiesta esplicita chiara su classe abilitata a basso impatto | Applicare direttamente se l’ordine è già sufficiente e il servizio è autorizzato. | Breve ricevuta con cosa vale, fino a quando e come modificarla. |
+| Dichiarazione stabile non formulata come comando | Valutare automaticamente pertinenza e possibile riuso dipendente dalla fonte. Per renderla autonoma serve una base di adozione adeguata. | Distinguere ciò che è stato detto da una regola adottata. |
+| Segnale ripetuto e reversibile | Se la famiglia è attiva e le prove sono indipendenti, possibile stima debole e correggibile. | Mostrare ragione e incertezza quando incide sul consiglio. Nessun vincolo rigido implicito. |
+| Eccezione a termine | Limitare all’istanza, al lavoro o all’intervallo indicato. | Data o condizione di fine. Ritorno alla regola ancora valida. |
+| Categoria sensibile, terzo, ambito ambiguo o effetto rilevante | Escludere l’ammissione automatica generica. Usare il percorso specifico se esiste ed è autorizzato. | Domanda puntuale solo quando può cambiare legittimamente la decisione. |
+| Informazione occasionale senza utilità futura identificata | Conservare esclusivamente quanto serve al compito ammesso. | Nessun pannello di conferma e nessuna nuova voce permanente. |
+
+L’obiettivo è ridurre le conferme ripetitive conservando controllo effettivo. Il consenso generale alla memoria non equivale a una delega per modificare l’agenda. «Ricordati che corro prima di pranzo» non autorizza a prenotare la fascia, attivare notifiche o comunicare il fatto ad altri.
+
+<a id="scelte"></a>
+
+## Quali bivi chiuderei per Dante
+
+| Bivio | Scelta iniziale motivata | Condizione che riapre la scelta |
+|---|---|---|
+| Profilo unico in prosa o dati circoscritti | Regole e asserzioni tipizzate, fonti originali e sintesi ricostruibile per orientamento. Una rettifica può interessare una sola dimensione. | Aggiungere famiglie solo se esiste un uso e un controllo comprensibile. |
+| Tutto sincrono o tutto in background | I controlli che limitano il riuso hanno effetto immediato al confine governato. Le elaborazioni costose possono proseguire dopo. | Anticipare un calcolo soltanto se il ritardo osservato peggiora la risposta e il trattamento è ammesso. |
+| Salvare ogni deduzione o ricostruirla | Ricalcolo dalle fonti autorizzate. Persistenza eccezionale con necessità dimostrata e garanzie di ritiro. | Ripetizione costosa, continuità o riproducibilità che richiedono davvero una proiezione dedicata. |
+| Relazionale, vettoriale o grafo | PostgreSQL per oggetti e controlli, relazioni esplicite fra revisioni. Lettura diretta e ricerca appropriata H10. | Indice semantico su lacune lessicali misurate. Motore a grafo solo se le relazioni temporali complesse giustificano un altro sistema da governare. |
+| Un estrattore universale o più specialisti | Interpretazione congiunta H06 per conservare i legami, verificatori e comandi limitati per famiglia. | Separare un estrattore se riduce errori e costo a parità di clausole e copertura. |
+| Memoria del provider o proprietà Dante | Il servizio applicativo mantiene identità, controlli, effetti e possibilità di cambiare modello. | Eventuali servizi gestiti solo dietro adattatore e dopo verifica puntuale dell’intero ciclo di vita. |
+
+Prima di passare a un piano d’implementazione usare la [verifica finale](../43-low-level-design/09-accettazione.md#uscita). Nessuna tecnologia di memoria esterna viene selezionata come dipendenza obbligatoria di H09.

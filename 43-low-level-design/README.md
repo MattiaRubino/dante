@@ -11,6 +11,8 @@ Il secondo percorso risale dalla frase originale alla richiesta di H05. Comprend
 
 Il terzo percorso specifica il contesto da cui dipendono interpretazione, lettura, correzione e risposta. La [richiesta del laboratorio](../42-high-level-design/08-contesto.md#seconda) e il caso H05 fanno da filo conduttore.
 
+Il quarto percorso riguarda la memoria personale. Distingue ciò che può essere riconosciuto automaticamente, le regole adottate, i fatti del dominio e le condizioni per cambiare o ritirare un’informazione.
+
 | Lettura | Contenuto |
 |---|---|
 | [H05 · Comportamento](../42-high-level-design/05-lavoro.md) | Cosa si impegna a fare Dante e cosa deve vedere la persona. |
@@ -26,6 +28,11 @@ Il terzo percorso specifica il contesto da cui dipendono interpretazione, lettur
 | [08 · Composizione](08-composizione.md) | C08-05–08. Algoritmo, ordine, budget e verifica dopo la serializzazione. |
 | [08 · Continuità](08-continuita.md) | C08-09–13. Viste, cache, revoca, ripresa e collegamento alla memoria. |
 | [08 · Accettazione](08-accettazione.md) | 40 ulteriori scenari, copertura progettuale degli invarianti AI-03A e dipendenze aperte. |
+| [09 · Ammissione](09-ammissione.md) | C09-01–04. Perimetri, candidato linguistico, famiglie, durata e conferme. |
+| [09 · Regole](09-regole.md) | C09-05–08. Campi, periodi, conflitti, eredità e compatibilità. |
+| [09 · Consolidamento](09-consolidamento.md) | C09-09–12. Provenienza, scritture, ripresa, uso e passaggio a H11. |
+| [09 · Controllo](09-controllo.md) | C09-13–17. Ispezione, oblio, esclusioni, migrazioni e recupero. |
+| [09 · Accettazione](09-accettazione.md) | 52 scenari, revisione H01–H09 e corrispondenza con AI-03B e AI-03C. |
 
 **Convenzioni.** H05 rinvia al capitolo logico del 42. AI-REQ identifica un requisito trasversale. C05 identifica un contratto proposto e AC05 uno scenario. I numeri non rinominano le fasi AI già esistenti, gli ADR o le revisioni R01–R10. Le denominazioni nuove del 43 sono nomi di progetto. I simboli già presenti nel repository sono collegati alle loro definizioni.
 
@@ -33,11 +40,13 @@ Il terzo percorso specifica il contesto da cui dipendono interpretazione, lettur
 
 <a id="dipendenze"></a>
 
-## Dipendenze tecniche aperte per H05–H08
+## Dipendenze tecniche aperte per H05–H09
 
 | Ambito e responsabile logico | Informazione richiesta prima di sviluppare il relativo percorso | Comportamento in mancanza |
 |---|---|---|
-| H09–10 · Memoria e fonti | Regole di ammissione e ritiro dei derivati, garanzie dell’indice e copertura dimostrabile per ciascuna fonte. | Sospendere la conclusione interessata o riferire il perimetro effettivamente verificato. |
+| H10 · Fonti e ricerca | Verifica delle riscritture, garanzia di copertura, invalidazione degli indici e ricostruzione senza materiale ritirato. | Sospendere la conclusione interessata o riferire il perimetro effettivamente verificato. |
+| H11–15 · Adattamento, scelta e autorità | Valore delle osservazioni indipendenti, criteri di spareggio, iniziative e facoltà di adozione per famiglia. | Preservare i vincoli e usare un ordine neutro. Nessun effetto privo di mandato. |
+| H19–20, H24 · Memoria e recupero | Proprietari fisici, versioni, tempi di conservazione per famiglia, ritiro selettivo e riconciliazione dopo ripristino. | Nessuna nuova persistenza o riapertura di una famiglia senza percorso di correzione e ritiro. |
 | H19–20 · Viste e autorità | Identità e durata della vista presentata, riscontro di superficie, basi di accesso e controllo delle versioni fra dispositivi. | Ripresentare alternative ammesse. Nessuna conferma su base superata. |
 | H18, H21–22 · Modelli e risorse | Configurazioni qualificate, vincoli effettivamente tradotti, decodifica, limiti di input e output, ripetizioni, tempo e costo. | Tenere indisponibile la configurazione per il profilo. Usare solo alternative già ammesse. |
 | H13, H17, H19 · Temporal | Contratto che restituisce occupazioni e copertura coerenti, comprese serie, eccezioni, eventi giornalieri e inserimenti concorrenti. Individuare il meccanismo che protegge l’intera fascia. | Non attestare assenza e non pubblicare l’occasione. |
@@ -50,6 +59,6 @@ Queste dipendenze descrivono lavoro di progettazione successivo. Non sono richie
 
 ## Stato della tracciabilità
 
-I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La copertura operativa completa degli altri cinque percorsi resta aperta. Per ogni ulteriore capitolo aggiornare la riga nell’indice del 42 e aggiungere i collegamenti a contratti, accettazione, codice esistente e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
+I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La [revisione H09](09-accettazione.md#insieme) estende il controllo alla memoria e alle dipendenze degli altri capitoli. La copertura operativa completa degli altri cinque percorsi resta aperta. Per ogni ulteriore capitolo aggiornare la riga nell’indice del 42 e aggiungere i collegamenti a contratti, accettazione, codice esistente e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
 
 L’[ordine di sostituzione delle fonti](../42-high-level-design/fonti.md#passaggio) rimane distinto dall’ordine di implementazione. In questo ramo si progetta. Nessuna specifica qui equivale a prova eseguita, modifica della baseline o autorizzazione a rilasciare.
