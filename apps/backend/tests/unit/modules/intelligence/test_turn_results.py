@@ -1,0 +1,271 @@
+"""Synthetic owner proofs for availability and conditional notification. No clock or IO."""
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import uuid7
+
+import pytest
+
+from dante.modules.chat.contracts import ReadPart, WatchPart
+from dante.modules.chat.projection import present
+from dante.modules.intelligence.application.turn_graph import prepare
+from dante.modules.intelligence.application.turn_policy import Scope, partition
+from dante.modules.intelligence.application.turn_results import (
+    Access,
+    Context,
+    Observation,
+    Receipt,
+    WatchState,
+    compose,
+    plan_context,
+    reconcile,
+    register_read,
+)
+from dante.modules.intelligence.contracts.context import (
+    ContextResourceConstraints,
+    InformationNeedStatus,
+)
+
+NOW = datetime(2027, 1, 14, 11, tzinfo=UTC)
+LATER = NOW + timedelta(minutes=1)
+QUERY = "Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi."
+REQUEST = (
+    QUERY
+    + " Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio pannello prima delle 14. Non spostare niente."
+)
+SLOT = NOW.replace(hour=14, minute=30)
+A = tuple((NOW.replace(hour=h), NOW.replace(hour=h, minute=30)) for h in (14, 15, 16))
+B = ((SLOT, SLOT + timedelta(minutes=45)),)
+
+
+def fixture(
+    text: str = REQUEST, locale: str = "it", cadence: int | None = 15
+) -> tuple[Context, Access, Observation]:
+    t = prepare(
+        text,
+        request=uuid7(),
+        owner=uuid7(),
+        branch=uuid7(),
+        revision=1,
+        accepted=NOW,
+        zone="Europe/Rome",
+        locale=locale,
+    )
+    ctx = plan_context(
+        partition(t, Scope(cadence, True, True)),
+        uuid7(),
+        ContextResourceConstraints(3, 4096, 4096, 0),
+    )
+    access = Access(ctx.plan.work_id, 1, t.owner, t.branch, uuid7(), True, True, True)
+    call = register_read(ctx, uuid7(), uuid7(), access.basis)
+    return ctx, access, Observation(call, uuid7(), NOW, LATER, True, A)
+
+
+def active(ctx: Context) -> Receipt:
+    ref = uuid7()
+    state = WatchState(ref, 1, "ACTIVE", NOW.replace(hour=13), 15, NOW, LATER, "private_panel", 1)
+    return Receipt(
+        ctx.plan.work_id,
+        1,
+        ctx.decision.graph.parts[1].ref,
+        ctx.decision.graph.intake.owner,
+        NOW,
+        "ACCEPTED",
+        ref,
+        state,
+    )
+
+
+@pytest.mark.parametrize("locale", ["it", "en"])
+def test_disjoint_half_hours_cannot_be_added_and_only_verified_state_allows_a_promise(
+    locale: str,
+) -> None:
+    ctx, access, r = fixture(locale=locale)
+    assert ctx.plan.protected_need_ids == tuple(n.need_id for n in ctx.needs)
+    assert r.call.query.conditional_request is None
+    (match,) = reconcile((r.call,), (r,))
+    shown = present(ctx, access, NOW, match, active(ctx))
+    assert shown
+    read, watch = shown.parts
+    assert isinstance(read, ReadPart)
+    assert read.result == "NO_WINDOW"
+    assert isinstance(watch, WatchPart)
+    assert watch.current
+    assert watch.current.state == "ACTIVE"
+    assert watch.admission == "ACCEPTED"
+    assert ("every 15 minutes" if locale == "en" else "ogni 15 minuti") in shown.text
+    assert "14:00" in shown.text
+    assert ("private panel" if locale == "en" else "pannello privato") in shown.text
+    assert str(access.owner) not in repr(shown)
+    withheld = present(ctx, replace(access, panel=False), NOW, match, active(ctx))
+    assert withheld
+    assert withheld.parts == (read,)
+    assert "14:00" not in withheld.text
+    assert present(ctx, replace(access, visible=False), NOW, match, active(ctx)) is None
+    assert present(ctx, replace(access, revision=2), NOW, match) is None
+    assert present(ctx, replace(access, branch=uuid7()), NOW, match) is None
+    denied = present(ctx, replace(access, calendar=False), NOW, match)
+    assert denied
+    assert isinstance(denied.parts[0], ReadPart)
+    assert denied.parts[0].result == "DENIED"
+    assert "45" not in denied.text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (REQUEST, "CONDITION_FALSE"),
+        (REQUEST.replace(" prima delle 14", ""), "CONDITION_FALSE"),
+        (REQUEST.replace("Se ora", "Se domani"), "UNRESOLVED"),
+        (REQUEST + " Ma non attivare alcun avviso.", "NOT_REQUESTED"),
+        (QUERY, "NOT_REQUESTED"),
+    ],
+)
+def test_window_condition_and_retraction(text: str, expected: str) -> None:
+    ctx, access, r = fixture(text)
+    split = SLOT + timedelta(minutes=20)
+    (match,) = reconcile((r.call,), (replace(r, free=((SLOT, split), (split, B[0][1]))),))
+    result = compose(ctx, access, NOW, match)
+    assert result
+    assert result.admission == expected
+    shown = present(ctx, access, NOW, match)
+    assert shown
+    assert "15:30-16:15" in shown.text
+    assert "Fino a che ora" not in shown.text
+    assert len(shown.parts) == (1 if text == QUERY else 2)
+
+
+def test_same_words_preserve_independent_read_and_minimal_question() -> None:
+    for text, cadence, reason in [
+        (REQUEST.replace(" prima delle 14", ""), 15, "deadline"),
+        (REQUEST, None, "observation"),
+        (REQUEST, 15, "conditional"),
+    ]:
+        ctx, access, r = fixture(text, cadence=cadence)
+        (match,) = reconcile((r.call,), (r,))
+        result = compose(ctx, access, NOW, match)
+        assert result
+        assert result.reading
+        assert result.reading.result == "NO_WINDOW"
+        assert result.admission == "UNRESOLVED"
+        assert result.reason == reason
+        assert result.current is None
+
+
+def test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts() -> None:
+    one, a, r = fixture()
+    two, b, s = fixture()
+    s = replace(s, free=B)
+    calls = (r.call, s.call)
+    normal = reconcile(calls, (r, s))
+    assert reconcile(calls, (s, s, replace(r, call=replace(r.call, revision=2)), r, r)) == normal
+    assert normal[0].proof == r
+    assert normal[1].proof == s
+    for bad in [calls[:1] * 2, (r.call, replace(s.call, operation=r.call.operation))]:
+        with pytest.raises(ValueError, match="duplicate_call"):
+            reconcile(bad, ())
+    assert all(
+        m.status is InformationNeedStatus.CONFLICTED
+        for m in reconcile(calls, (r, replace(s, result_ref=r.result_ref)))
+    )
+    conflict, ok = reconcile(calls, (s, r, replace(r, free=B)))
+    assert conflict.status is InformationNeedStatus.CONFLICTED
+    assert ok == normal[1]
+    stale = compose(one, a, NOW, ok)
+    assert stale
+    assert stale.reading
+    assert stale.reading.status is InformationNeedStatus.STALE
+    assert compose(two, b, NOW, ok) != stale
+
+
+def test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot() -> None:
+    ctx, access, r = fixture()
+    for replies in [
+        (),
+        (replace(r, free=(), complete=False),),
+        (replace(r, expires=NOW),),
+        (replace(r, free=(*B, *B)),),
+        (replace(r, free=(*A, *B)),),
+        (replace(r, free=((NOW, LATER),)),),
+        (replace(r, call=replace(r.call, revision=2)),),
+        (r, replace(r, free=B)),
+    ]:
+        (match,) = reconcile((r.call,), replies)
+        result = compose(ctx, access, NOW, match)
+        assert result
+        assert result.reading
+        assert result.reading.result == "UNKNOWN"
+        assert result.admission == "UNRESOLVED"
+    (match,) = reconcile((r.call,), (r,))
+    changed = present(ctx, replace(access, basis=uuid7()), NOW, match)
+    assert changed
+    assert "45" not in changed.text
+    assert "Non riesco" in changed.text
+
+
+def test_history_precedes_current_calendar_and_cannot_fabricate_current_status() -> None:
+    ctx, access, r = fixture()
+    (match,) = reconcile((r.call,), (replace(r, free=B),))
+    receipt = active(ctx)
+    state = receipt.current
+    assert state
+    for pending in [
+        replace(receipt, outcome="OUTCOME_UNKNOWN"),
+        replace(receipt, part=uuid7()),
+        replace(receipt, owner=uuid7()),
+    ]:
+        result = compose(ctx, access, NOW, match, pending)
+        assert result
+        assert result.admission == "OUTCOME_UNKNOWN"
+        assert result.current is None
+    for invalid in [
+        None,
+        replace(state, ref=uuid7()),
+        replace(state, cadence_minutes=10),
+        replace(state, deadline=NOW),
+        replace(state, surface="email"),
+        replace(state, expires=NOW),
+        replace(state, max_publications=2),
+    ]:
+        shown = present(ctx, access, NOW, match, replace(receipt, current=invalid))
+        assert shown
+        assert isinstance(shown.parts[1], WatchPart)
+        assert shown.parts[1].admission == "ACCEPTED"
+        assert shown.parts[1].current is None
+        assert "Ricontrollerò" not in shown.text
+    stopped = present(
+        ctx,
+        access,
+        NOW,
+        match,
+        replace(receipt, current=replace(state, status="STOPPED", revision=2)),
+    )
+    assert stopped
+    assert "ora è fermo" in stopped.text
+    assert "15:30-16:15" in stopped.text
+    assert isinstance(stopped.parts[1], WatchPart)
+    assert stopped.parts[1].admission == "ACCEPTED"
+    assert stopped.parts[1].current
+    assert stopped.parts[1].current.state == "STOPPED"
+    refused = present(
+        ctx, access, NOW, None, replace(receipt, outcome="REFUSED", current=None, ref=None)
+    )
+    assert refused
+    assert "rifiutata" in refused.text
+    assert "45" not in refused.text
+
+
+def test_incomplete_read_without_conditional_branch_and_context_limits() -> None:
+    ctx, access, r = fixture(QUERY)
+    for limits, reply in [
+        (ctx.plan.resource_constraints, replace(r, complete=False, free=())),
+        (ContextResourceConstraints(3, 1, 1, 0), r),
+    ]:
+        bounded = replace(ctx, plan=replace(ctx.plan, resource_constraints=limits))
+        (match,) = reconcile((r.call,), (reply,))
+        result = compose(bounded, access, NOW, match)
+        assert result
+        assert result.reading
+        assert result.reading.result == "UNKNOWN"
+        assert result.admission == "NOT_REQUESTED"
+        assert result.current is None

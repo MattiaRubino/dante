@@ -6126,6 +6126,14 @@
       "purpose": "Compare bilingual native routes, evidence-only examples, scoped ordinal acknowledgements, contracted groups, minimal P3 invalidation and finite rule histories.",
       "invariant": "Only independently covered requests reach P1. Cycles, stale views, repeated attempts and incomplete ancestry never confer authority.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Verify synthetic availability, protected dependencies and localized Chat projections.",
+      "invariant": "Only complete correlated observations establish absence. Receipts and current authority independently constrain statements about monitoring.",
+      "status": "QUALIFIED"
     }
   ]
 }

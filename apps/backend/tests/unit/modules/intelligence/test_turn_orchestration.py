@@ -258,7 +258,13 @@ def test_finite_rules_and_restriction_of_running_paths() -> None:
     assert (
         assess(rules, replace(CLOSED, revision=2), chain, "B", "done", extra, NOW) == "EDGE_DENIED"
     )
-    for bad in [("B", "done", "A"), ("A", "done", "A"), ("A", "done", "missing")]:
+    for bad in [
+        ("C", "done", "A"),
+        ("C", "done", "oldA"),
+        ("B", "done", "A"),
+        ("A", "done", "A"),
+        ("A", "done", "missing"),
+    ]:
         with pytest.raises(ValueError, match=r"invalid_edge|rule_cycle"):
             replace(rules, edges=rules.edges | {bad})
     with pytest.raises(ValueError, match="ambiguous_rule"):
@@ -321,3 +327,16 @@ def test_followup_delta_is_instance_local_and_never_approves() -> None:
         )[0].state
         is RevisionState.RECONCILE
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Explain this. Move English tomorrow at 11.",
+        "Spiegami «Sposta la lezione.",
+        "Marco dice di aspettare. Sposta Inglese domani alle 11.",
+    ],
+)
+def test_uncertain_or_mixed_scope_does_not_route_a_command_as_an_example(text: str) -> None:
+    t = make(text)
+    assert home_plan(t, lambda *_: pytest.fail("private matching"), quoted=False).route == "clarify"

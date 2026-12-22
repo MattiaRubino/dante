@@ -22,7 +22,7 @@ from dante.modules.intelligence.application.structured_output import (
     validate_structured_output,
 )
 from dante.modules.intelligence.application.turn_graph import Intake, State, prepare
-from dante.modules.intelligence.application.turn_policy import Scope, partition
+from dante.modules.intelligence.application.turn_policy import Occurrence, Scope, partition
 from dante.modules.intelligence.contracts.bounded_json import Bounds
 from dante.modules.intelligence.contracts.model_access import StructuredOutputContract
 
@@ -224,14 +224,25 @@ def test_interpretation_checks_exposure_budget_composition_and_revision() -> Non
 def test_explicit_preview_overrides_proposal_and_drops_panel_followup() -> None:
     t = intake(MOVE + " Anzi, fammi solo vedere cosa cambierebbe.")
     ref = uuid4()
-    scope = Scope(
-        own_calendar=True, occurrences=(("solo la lezione di sabato", ref, NOW.replace(day=16)),)
+    basis = Occurrence(
+        "solo la lezione di sabato",
+        ref,
+        uuid4(),
+        uuid4(),
+        NOW.replace(day=16, hour=9),
+        NOW.replace(day=16, hour=10, minute=10),
     )
+    scope = Scope(own_calendar=True, occurrences=(basis,))
     c = propose(t, MOVEMENT, Profile.MOVE)
     result = partition(t, scope, c)
     assert result.preview
+    preview = result.preview
+    assert preview.end.strftime("%H:%M") == "12:40"
+    assert preview.matches(basis, preview.start, preview.end)
+    assert not preview.matches(basis, preview.start, preview.end.replace(minute=30))
+    assert not preview.matches(replace(basis, policy=uuid4()), preview.start, preview.end)
     assert result.preview.start.strftime("%H:%M") == "11:30"
-    assert result.preview.occurrence == ref
+    assert result.preview.basis.ref == ref
     assert result.preview.only_if_free
     assert result.graph.parts[0].constraints == {"protect_series", "preview_only"}
     assert result.graph.parts[1].state is State.SUPERSEDED

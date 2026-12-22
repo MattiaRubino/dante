@@ -39,10 +39,38 @@ class ResolvedIntent:
 
 
 @dataclass(frozen=True, slots=True)
-class Preview:
-    occurrence: UUID
+class Occurrence:
+    label: str = field(repr=False)
+    ref: UUID
+    placement: UUID
+    policy: UUID
     start: datetime
+    end: datetime
+
+    @property
+    def elapsed(self) -> timedelta:
+        if self.start.utcoffset() is None or self.end.utcoffset() is None:
+            raise ValueError("unresolved_time")
+        return self.end.astimezone(UTC) - self.start.astimezone(UTC)
+
+
+@dataclass(frozen=True, slots=True)
+class Preview:
+    basis: Occurrence
+    start: datetime
+    end: datetime
     only_if_free: bool
+
+    def matches(self, current: Occurrence, start: datetime, end: datetime) -> bool:
+        """Compare owner placement and full elapsed time, including preparation."""
+        return (
+            self.basis == current
+            and start.utcoffset() is not None
+            and end.utcoffset() is not None
+            and self.start.astimezone(UTC) == start.astimezone(UTC)
+            and self.end.astimezone(UTC) == end.astimezone(UTC)
+            and end.astimezone(UTC) - start.astimezone(UTC) == current.elapsed
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +79,7 @@ class Scope:
     cadence_minutes: int | None = None
     own_calendar: bool = False
     panel: bool = False
-    occurrences: tuple[tuple[str, UUID, datetime], ...] = field(default=(), repr=False)
+    occurrences: tuple[Occurrence, ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +88,7 @@ class Decision:
     intent: ResolvedIntent | None = None
     preview: Preview | None = None
     condition_known: bool = False
+    cadence_minutes: int | None = None
 
     def part(self, goal: str) -> Part | None:
         return next((p for p in self.graph.parts if p.goal == goal), None)
@@ -269,6 +298,7 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
         ClauseGraph(t, tuple(parts), tuple(links)),
         intent,
         condition_known=bool(watch and not unknown),
+        cadence_minutes=scope.cadence_minutes if monitor else None,
     )
 
 
@@ -303,15 +333,15 @@ def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
     if not move:
         return _single(t, "move", State.NEEDS_INPUT, "target")
     _check(candidate, expected, recoverable=frozenset({"preview_only", "protect_series"}))
-    selected = [(ref, day) for label, ref, day in scope.occurrences if label == move["target"]]
+    selected = [item for item in scope.occurrences if item.label == move["target"]]
     result = None
     if scope.own_calendar and len(selected) == 1:
-        ref, day = selected[0]
-        if day.utcoffset() is not None:
-            with suppress(ValueError):
-                result = Preview(
-                    ref, _civil(move["new_start"], day, t.zone), bool(move["only_if_free"])
-                )
+        basis = selected[0]
+        with suppress(ValueError, OverflowError):
+            if basis.elapsed > timedelta():
+                new_start = _civil(move["new_start"], basis.start, t.zone)
+                new_end = (new_start.astimezone(UTC) + basis.elapsed).astimezone(ZoneInfo(t.zone))
+                result = Preview(basis, new_start, new_end, bool(move["only_if_free"]))
     change = _node(
         t,
         tuple(sources),
@@ -374,7 +404,11 @@ def home_plan[T](
             reading,
         )
 
-    if discussion(text) or all(s.mode is not Mode.DIRECT for s in turn.segments):
+    if any(s.mode is Mode.UNCERTAIN for s in turn.segments):
+        return result("clarify", State.NEEDS_INPUT)
+    if all(s.mode is not Mode.DIRECT for s in turn.segments) or (
+        discussion(text) and all(s.mode is not Mode.DIRECT for s in turn.segments[1:])
+    ):
         return result("discussion", State.INFORMATION_ONLY)
     if any(s.mode is not Mode.DIRECT for s in turn.segments):
         return result("clarify", State.NEEDS_INPUT)
