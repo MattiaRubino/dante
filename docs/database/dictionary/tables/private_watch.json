@@ -283,6 +283,18 @@
         "meaning": "Total distinct consumption decisions.",
         "semantic_type": null,
         "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "failure",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Permanent impediment at termination. No diagnostic text, calendar or user content.",
+        "semantic_type": null,
+        "value_contract": "From 20261222_213 the owner writes SOURCE_REMOVED or CAPACITY on failure. Null otherwise or for older evidence."
       }
     ],
     "primary_key": {
@@ -481,7 +493,8 @@
           "deadline",
           "nodes",
           "units",
-          "exams"
+          "exams",
+          "failure"
         ],
         "grant_option": false
       }

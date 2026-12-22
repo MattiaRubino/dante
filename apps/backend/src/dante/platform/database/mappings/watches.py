@@ -163,6 +163,7 @@ class PrivateWatchRow(Base):
     nodes: Mapped[int] = mapped_column(BigInteger)
     units: Mapped[int] = mapped_column(BigInteger)
     exams: Mapped[int] = mapped_column(BigInteger)
+    failure: Mapped[str | None] = mapped_column(Text)
 
 
 class WatchRevisionRow(Base):

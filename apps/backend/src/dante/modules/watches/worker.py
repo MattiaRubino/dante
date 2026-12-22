@@ -62,8 +62,13 @@ class Observation:
             raise WorkError("unexpected_window")
 
 
+type Final = Observation | Literal["REVOKED", "SOURCE_REMOVED", "EXPIRED"]
+
+
 class Protection(Protocol):
-    async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+    async def verify(
+        self, db: AsyncSession, claim: Claim, observation: Observation
+    ) -> bool | Final:
         """Revalidate mandate, channel and exact Temporal basis under local protection."""
         ...
 
@@ -175,7 +180,9 @@ async def claim(
         return Claim(f, w.watch_ref, w.revision, c.check_ref, c.generation, worker, c.lease_until)
 
 
-async def _held(db: AsyncSession, authority: Authority, claim: Claim) -> tuple[Epoch, Watch, Check]:
+async def held(
+    db: AsyncSession, authority: Authority, claim: Claim, *, closing: bool = False
+) -> tuple[Epoch, Watch, Check]:
     f = claim.fence
     epoch = await guard(db, f)
     await lock_owner(db, f.owner)
@@ -191,7 +198,8 @@ async def _held(db: AsyncSession, authority: Authority, claim: Claim) -> tuple[E
         != ("HELD", claim.generation, claim.worker, claim.until)
     ):
         raise WorkError("lost_claim")
-    if await authorized(db, authority, f, epoch) >= min(claim.until, w.deadline):
+    at = await authorized(db, authority, f, epoch)
+    if at >= min(claim.until, w.deadline) and not (closing and at >= w.deadline):
         raise WorkError("expired_claim")
     return epoch, w, c
 
@@ -203,7 +211,7 @@ async def renew(
     if lease <= timedelta():
         raise WorkError("invalid_lease")
     async with factory.begin() as db:
-        epoch, w, c = await _held(db, authority, claim)
+        epoch, w, c = await held(db, authority, claim)
         at = await authorized(db, authority, claim.fence, epoch)
         end = min(at + lease, w.deadline, epoch.ends_at, claim.fence.valid_until)
         if at >= claim.until or end <= claim.until:
@@ -222,10 +230,27 @@ async def finish(
     """An old worker cannot advance even when it still has a valid computation."""
     f = claim.fence
     async with factory.begin() as db:
-        epoch, w, c = await _held(db, authority, claim)
-        if await protection.verify(db, claim, observation) is not True:
-            raise WorkError("unverified_basis")
+        epoch, w, c = await held(db, authority, claim, closing=True)
+        proof: bool | Final = "EXPIRED"
+        if await authorized(db, authority, f, epoch) < w.deadline:
+            proof = await protection.verify(db, claim, observation)
         at = await authorized(db, authority, f, epoch)
+        if at >= w.deadline:
+            w.state = "EXPIRED"
+            await cancel_pending(db, w)
+            return w.state
+        if at >= claim.until:
+            raise WorkError("expired_claim")
+        if proof in ("REVOKED", "SOURCE_REMOVED"):
+            w.state = "REVOKED" if proof == "REVOKED" else "FAILED"
+            w.failure = "SOURCE_REMOVED" if w.state == "FAILED" else None
+            await cancel_pending(db, w)
+            return w.state
+        if isinstance(proof, Observation):
+            # A fresh protected evaluation supersedes speculative computation.
+            observation = proof
+        elif proof is not True:
+            raise WorkError("unverified_basis")
         if at >= min(claim.until, w.deadline) or not c.due_at <= observation.observed <= at:
             raise WorkError("expired_claim")
         # A late check proves only the actual instant. Preserve missed grid positions.
@@ -249,6 +274,7 @@ async def finish(
             gap = await reserve(db, w, Signal(w.watch_ref, c.check_ref, w.revision, last, 1))
             if gap.check is None:
                 w.state = "FAILED"
+                w.failure = "CAPACITY"
                 await cancel_pending(db, w)
                 return w.state
             current = await db.get(
@@ -268,6 +294,10 @@ async def finish(
                 or (end - start).total_seconds() < w.duration_seconds
             ):
                 raise WorkError("outside_mandate")
+            # Recovery of a skipped position can itself have waited on SQL.
+            at = await authorized(db, authority, f, epoch)
+            if at >= min(w.deadline, claim.until):
+                raise WorkError("expired_claim")
             db.add(
                 Publication(
                     account_ref=w.account_ref,
@@ -291,6 +321,7 @@ async def finish(
                 )
                 if next_check.check is None:
                     w.state = "FAILED"
+                    w.failure = "CAPACITY"
                     await cancel_pending(db, w)
             # After the last grid instant only the deadline sweep may expire it.
         return w.state

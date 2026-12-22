@@ -164,18 +164,39 @@ async def issue(
         if prior.turn_ref != origin.turn or prior.intent != intent(action):
             raise WorkError("intent_conflict")
         return prior.envelope_ref
-    source = await db.scalar(
-        select(Turn.turn_ref)
-        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
-        .where(
-            Conversation.account_ref == f.owner.account,
-            Turn.turn_ref == origin.turn,
-            Turn.request_ref == origin.request,
-            Turn.status != "deleted",
-            Conversation.deleted.is_(False),
+    if isinstance(action, Control):
+        # The original turn is only an opaque FK. Never require a live chat,
+        # consult deleted text or derive authority from it for panel actions.
+        source = await db.scalar(
+            select(Command.turn_ref)
+            .join(
+                Watch,
+                (Watch.account_ref == Command.account_ref)
+                & (Watch.self_person_ref == Command.self_person_ref)
+                & (Watch.envelope_ref == Command.envelope_ref),
+            )
+            .where(
+                Watch.account_ref == f.owner.account,
+                Watch.self_person_ref == f.owner.person,
+                Watch.epoch == f.epoch,
+                Watch.watch_ref == action.watch,
+                Command.kind == "CREATE",
+                Command.turn_ref == origin.turn,
+            )
         )
-        .with_for_update(read=True, of=(Conversation, Turn))
-    )
+    else:
+        source = await db.scalar(
+            select(Turn.turn_ref)
+            .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+            .where(
+                Conversation.account_ref == f.owner.account,
+                Turn.turn_ref == origin.turn,
+                Turn.request_ref == origin.request,
+                Turn.status != "deleted",
+                Conversation.deleted.is_(False),
+            )
+            .with_for_update(read=True, of=(Conversation, Turn))
+        )
     if source is None:
         raise WorkError("missing")
     at = await authorized(db, authority, f, epoch, control=stop)

@@ -108,10 +108,16 @@ def _single(turn: Intake, goal: str, state: State, reason: str) -> Decision:
 
 
 _CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?(?: [ap]m)?"
-_QUERY = re.compile(
+_RANGE = (
     rf"(?P<ask>controlla se|verifica se|check(?: if)?) (?P<day>oggi|today|domani|tomorrow) "
     rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK}) "
-    r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)",
+)
+_INCOMPLETE = re.compile(
+    _RANGE + r"(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?", re.I
+)
+_QUERY = re.compile(
+    _RANGE
+    + r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)",
     re.I,
 )
 _FOLLOW_UP = (
@@ -202,6 +208,8 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     for segment in t.segments:
         text = segment.text.strip(" \t\r\n.?!;")
         start = segment.start + segment.text.find(text)
+        if _INCOMPLETE.fullmatch(text):
+            return _single(t, "availability", State.NEEDS_INPUT, "duration")
         if m := _QUERY.fullmatch(text):
             if query or wrefs:
                 return _single(t, "availability", State.NEEDS_INPUT, "scope")
@@ -273,14 +281,15 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
             else:
                 try:
                     deadline = _civil(watch["before"], day, t.zone)
-                    if not (
-                        t.accepted.astimezone(UTC) + timedelta(minutes=cadence)
-                        < deadline.astimezone(UTC)
-                        <= begin.astimezone(UTC)
-                    ):
+                    if deadline.astimezone(UTC) > begin.astimezone(UTC):
                         raise ValueError("deadline")
-                    monitor = Monitoring(deadline)
-                    status, reason = State.READY, "conditional"
+                    if t.accepted.astimezone(UTC) + timedelta(
+                        minutes=cadence
+                    ) >= deadline.astimezone(UTC):
+                        status, reason = State.BLOCKED, "no_future_check"
+                    else:
+                        monitor = Monitoring(deadline)
+                        status, reason = State.READY, "conditional"
                 except ValueError:
                     reason = "deadline"
         w = _node(t, tuple(wrefs + bans), "watch", status, reason, *constraints)
@@ -436,6 +445,7 @@ def home_plan[T](
         return result("simulate" if batch[0] else "propose")
     if (
         _QUERY.match(text)
+        or _INCOMPLETE.match(text)
         or _MOVE.match(text)
         or re.match(
             r"^(?:non controllare|do not check|controlla (?:soltanto |solo )?se|check only if)\b",

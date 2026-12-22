@@ -1,8 +1,11 @@
 """Private panel across native placements, turn retirement and worker restarts."""
 
-from datetime import datetime, timedelta, tzinfo
+import asyncio
+import secrets
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
-from uuid import uuid4, uuid7
+from uuid import UUID, uuid4, uuid7
 
 import pytest
 import pytest_asyncio
@@ -11,13 +14,33 @@ from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 
+from dante.auth.contracts import Principal
+from dante.context.service import DanteContextService
 from dante.modules.chat import service
-from dante.modules.chat.contracts import ChatOutcomeQuery, ChatSend, ReadPart, WatchPart
-from dante.modules.chat.history import outcome
+from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, ReadPart, WatchPart
+from dante.modules.chat.history import change, outcome
 from dante.modules.temporal import availability
 from dante.modules.temporal.activity import TemporalActivityApplication
-from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+from dante.modules.temporal.availability_guard import lock_roots
+from dante.modules.temporal.schedule import (
+    AbsoluteIntervalPlacement,
+    DateSpanPlacement,
+    TemporalScheduleApplication,
+)
+from dante.modules.watches.authority import Fence, Owner, WorkError
+from dante.modules.watches.availability import Calendar, Profile, serve
+from dante.modules.watches.commands import Control
+from dante.modules.watches.panel import Panel
+from dante.modules.watches.worker import Worker, finish
+from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
+from dante.platform.database.mappings.watches import (
+    WatchCheckRow as Check,
+)
+from dante.platform.database.mappings.watches import (
+    WatchPublicationRow as Publication,
+)
+from dante.platform.http.problem import ProblemError
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 ASK = (
@@ -104,3 +127,417 @@ async def test_native_answer_survives_refresh_without_creating_work(
             assert reading.window.end == SPEC.starts + 75 * MIN
         assert not history.sync
         assert await db.scalar(select(func.count()).select_from(Watch)) == 0
+
+
+ENABLED = Profile(
+    15, 24, controls=True, admit=True, check=True, publish=True, expose=True, source="AVAILABLE"
+)
+
+
+@dataclass
+class Access:
+    scene: Scenario
+    settings: Profile = ENABLED
+
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        return self.scene.current(owner, epoch)
+
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        assert fence == self.scene.fence
+        return self.settings
+
+    @property
+    def panel(self) -> Panel:
+        return Panel(self.scene.factory, self, self.scene.ctx, IDLE)
+
+    @property
+    def calendar(self) -> Calendar:
+        return Calendar(self.scene.factory, self)
+
+
+async def offer(s: Scenario) -> tuple[ChatOutcomeQuery, UUID]:
+    q = await ask(s, 15)
+    async with s.factory.begin() as db:
+        history = await outcome(db, s.ctx.principal.account_ref, q)
+        watch = history.parts[1]
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "UNRESOLVED"
+        return q, watch.clause
+
+
+async def open_slot(s: Scenario, item: Any) -> None:
+    await TemporalScheduleApplication(s.factory).revise_schedule(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id=f"panel:{uuid7()}",
+        schedule_ref=item.schedule.schedule_ref,
+        expected_material_state_ref=item.schedule.material_state_ref,
+        placement=AbsoluteIntervalPlacement(SPEC.starts + 75 * MIN, SPEC.starts + 90 * MIN),
+    )
+
+
+async def counts(s: Scenario) -> tuple[int, int, int]:
+    async with s.factory.begin() as db:
+        return (
+            int(await db.scalar(select(func.count()).select_from(Watch)) or 0),
+            int(await db.scalar(select(func.count()).select_from(Publication)) or 0),
+            int(
+                await db.scalar(
+                    select(func.count()).select_from(Check).where(Check.state == "WINDOW")
+                )
+                or 0
+            ),
+        )
+
+
+async def test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card(
+    home: Scenario,
+) -> None:
+    s = home
+    access = Access(s)
+    panel = access.panel
+    middle = await prepare(s)
+    q, clause = await offer(s)
+    a, b = await asyncio.gather(panel.confirm(q, clause), panel.confirm(q, clause))
+    assert a == b
+    assert a.original == "ACCEPTED"
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    claim = await s.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert sample.state == "WINDOW"
+    inserted = await block(s, 50, 60)
+    assert await finish(s.factory, access, claim, sample, access.calendar) == "ACTIVE"
+    assert await counts(s) == (1, 0, 0)
+    await TemporalScheduleApplication(s.factory).unschedule(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="panel:release",
+        schedule_ref=inserted.schedule.schedule_ref,
+        expected_material_state_ref=inserted.schedule.material_state_ref,
+    )
+    s.at += 15 * MIN
+    async with s.factory.begin() as db:
+        before = await lock_roots(db, s.ctx.self_person_ref)
+    old = await s.acquire()
+    assert old
+    stale = await access.calendar.observe(old)
+    s.at += MIN
+    leases = await asyncio.gather(s.acquire(), s.acquire())
+    (new,) = [item for item in leases if item]
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, access, old, stale, access.calendar)
+    valid = await access.calendar.observe(new)
+    assert await finish(s.factory, access, new, valid, access.calendar) == "PUBLISHED"
+    later = await panel.control(uuid4(), Control(a.watch, 1))
+    assert later.current == "PUBLISHED"
+    assert later.original == "ALREADY_TERMINAL"
+    async with s.factory.begin() as db:
+        assert await lock_roots(db, s.ctx.self_person_ref) == before
+    await block(s, 50, 60)
+    s.at = SPEC.deadline + MIN
+    first, second = await asyncio.gather(panel.read(a.watch), panel.read(a.watch))
+    assert first.card
+    assert first.card == second.card
+    assert first.card.observed == BASE + 31 * MIN
+    assert first.card.window.start == SPEC.starts + 30 * MIN
+    assert first.card.window.end == SPEC.starts + 75 * MIN
+    assert (await panel.refresh(a.watch)).status == "NO_WINDOW"
+    assert await panel.read(a.watch) == first
+    assert await counts(s) == (1, 1, 1)
+    access.settings = replace(access.settings, expose=False)
+    assert (await panel.read(a.watch)).card is None
+
+
+async def test_seven_due_positions_include_one_gap_and_no_observation_at_deadline(
+    home: Scenario,
+) -> None:
+    s = home
+    await prepare(s)
+    access = Access(s)
+    watch = await access.panel.confirm(*await offer(s))
+    for minute in [15, 30, 60, 75, 90, 105, 120]:
+        s.at = BASE + minute * MIN
+        owner = await Worker.start(s.factory, access, s.fence)
+        await owner.run_once(MIN, access.calendar)
+    item = await access.panel.read(watch.watch)
+    assert item.state == "EXPIRED"
+    assert item.last_valid == BASE + 105 * MIN
+    assert item.missed == 1
+    assert item.following is None
+    async with s.factory.begin() as db:
+        checks = (await db.scalars(select(Check).order_by(Check.slot))).all()
+        assert [c.due_at for c in checks] == [BASE + i * 15 * MIN for i in range(1, 8)]
+        assert [c.slot for c in checks if c.state == "NO_WINDOW"] == [1, 2, 4, 5, 6, 7]
+        assert checks[2].state == "GAP"
+    assert await counts(s) == (1, 0, 0)
+
+
+async def test_chat_deletion_preserves_independent_revision_and_stop_fences(home: Scenario) -> None:
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    panel = access.panel
+    q, clause = await offer(s)
+    a = await panel.confirm(q, clause)
+    async with s.factory.begin() as db:
+        result = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        read, live = result.parts
+        assert isinstance(live, WatchPart)
+        assert live.current
+        assert live.current.ref == a.watch
+        assert isinstance(read, ReadPart)
+        await change(
+            db,
+            s.ctx.principal.account_ref,
+            ChatChange(id=q.id, action="delete", revision=1, turn=result.turn),
+        )
+    async with s.factory.begin() as db:
+        retired = await db.get(Turn, result.turn)
+        assert retired
+        assert (retired.question, retired.answer, retired.availability_receipt) == ("", None, None)
+        with pytest.raises(ProblemError, match="missing"):
+            await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+    (visible,) = await panel.inventory(active=True)
+    assert visible.ref == a.watch
+    await open_slot(s, middle)
+    s.at = BASE + 15 * MIN
+    lease = await s.acquire()
+    assert lease
+    sample = await access.calendar.observe(lease)
+    key = uuid4()
+    action = Control(a.watch, 1, BASE + 60 * MIN)
+    edited = await panel.control(key, action)
+    assert edited == await panel.control(key, action)
+    with pytest.raises(WorkError, match="intent_conflict"):
+        await panel.control(key, replace(action, deadline=BASE + 75 * MIN))
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, access, lease, sample, access.calendar)
+    s.at += 15 * MIN
+    new = await s.acquire()
+    assert new
+    sample = await access.calendar.observe(new)
+    assert sample.state == "WINDOW"
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await panel.control(uuid4(), Control(a.watch, 1))
+    stop = await panel.control(uuid4(), Control(a.watch, 2))
+    assert stop.current == "STOPPED"
+    assert not await panel.inventory(active=True)
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, access, new, sample, access.calendar)
+    assert await counts(s) == (1, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("change_kind", "expected"),
+    [
+        ("revoked", "REVOKED"),
+        ("removed", "FAILED"),
+        ("late", "EXPIRED"),
+        ("publication", "ACTIVE"),
+        ("unknown", "ACTIVE"),
+    ],
+)
+async def test_last_gate_after_claim_prevents_forbidden_publication(
+    home: Scenario, change_kind: str, expected: str
+) -> None:
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    receipt = await access.panel.confirm(*await offer(s))
+    await open_slot(s, middle)
+    s.at = SPEC.deadline - MIN
+    claim = await s.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert sample.state == "WINDOW"
+    if change_kind == "late":
+        s.at = SPEC.deadline
+    elif change_kind == "revoked":
+        access.settings = replace(ENABLED, revoked=True)
+    elif change_kind == "publication":
+        access.settings = replace(ENABLED, publish=False)
+    else:
+        access.settings = replace(
+            ENABLED, source="REMOVED" if change_kind == "removed" else "UNKNOWN"
+        )
+    assert await finish(s.factory, access, claim, sample, access.calendar) == expected
+    item = await access.panel.read(receipt.watch)
+    assert item.last_valid == BASE
+    assert item.failure == ("SOURCE_REMOVED" if change_kind == "removed" else None)
+    if expected == "ACTIVE":
+        assert item.unknown == 1
+        assert item.impaired
+    assert await counts(s) == (1, 0, 0)
+
+
+async def test_autonomous_server_recovers_after_logout_without_chat_session(home: Scenario) -> None:
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    receipt = await access.panel.confirm(*await offer(s))
+    s.at = BASE + 15 * MIN
+    assert await s.acquire()
+    await open_slot(s, middle)
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET revoked_at=clock_timestamp(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+            (s.ctx.principal.auth_session_ref,),
+        )
+    with pytest.raises(ProblemError, match="session"):
+        await access.panel.read(receipt.watch)
+    s.at = BASE + 67 * MIN
+    stop = asyncio.Event()
+    runner = asyncio.create_task(
+        serve(s.factory, access, s.fence, stop, lease=MIN, poll=timedelta(seconds=1))
+    )
+    try:
+        async with asyncio.timeout(10):
+            while await counts(s) != (1, 1, 1):
+                if runner.done():
+                    await runner
+                await asyncio.sleep(0.05)
+    finally:
+        stop.set()
+        await runner
+    async with s.factory.begin() as db:
+        gap = await db.scalar(select(Check).where(Check.state == "GAP"))
+        assert gap
+        assert gap.missed_through == 3
+        assert await db.scalar(select(Publication.decided_at)) == s.at
+
+
+async def test_confirmation_rechecks_source_capacity_and_live_terms(home: Scenario) -> None:
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    q, clause = await offer(s)
+    access.settings = replace(ENABLED, capacity=6)
+    with pytest.raises(WorkError, match="capacity"):
+        await access.panel.confirm(q, clause)
+    access.settings = replace(ENABLED, controls=False)
+    with pytest.raises(WorkError, match="unavailable"):
+        await access.panel.confirm(q, clause)
+    access.settings = ENABLED
+    await open_slot(s, middle)
+    with pytest.raises(WorkError, match="condition_unverified"):
+        await access.panel.confirm(q, clause)
+    s.at = SPEC.deadline - 10 * MIN
+    with pytest.raises(WorkError, match="unavailable"):
+        await access.panel.confirm(q, clause)
+    async with s.factory.begin() as db:
+        original = await outcome(db, s.ctx.principal.account_ref, q)
+        assert isinstance(original.parts[0], ReadPart)
+        assert original.parts[0].result == "NO_WINDOW"
+    assert await counts(s) == (0, 0, 0)
+
+
+async def test_replay_after_stop_and_broken_source_cannot_create_new_work(home: Scenario) -> None:
+    s = home
+    await prepare(s)
+    access = Access(s)
+    q, clause = await offer(s)
+    original = await access.panel.confirm(q, clause)
+    await TemporalActivityApplication(s.factory).create_activity_with_schedule(
+        self_person_ref=s.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(s.db, s.ctx.self_person_ref),
+        operation_id="panel:unknown",
+        title="Day",
+        placement=DateSpanPlacement(BASE.date(), BASE.date() + timedelta(days=1)),
+    )
+    s.at += 15 * MIN
+    w = await Worker.start(s.factory, access, s.fence)
+    assert await w.run_once(MIN, access.calendar) == "ACTIVE"
+    item = await access.panel.read(original.watch)
+    assert item.unknown == 1
+    assert item.last_valid == BASE
+    assert item.following == BASE + 30 * MIN
+    again = await ask(s, 15)
+    async with s.factory.begin() as db:
+        partial = await outcome(db, s.ctx.principal.account_ref, again)
+        result, watch = partial.parts
+        assert isinstance(result, ReadPart)
+        assert result.result == "UNKNOWN"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "UNRESOLVED"
+    with pytest.raises(WorkError, match="missing"):
+        await access.panel.confirm(again, watch.clause)
+    await access.panel.control(uuid4(), Control(item.ref, 1))
+    s.at = SPEC.deadline + MIN
+    assert await access.panel.confirm(q, clause) == replace(original, current="STOPPED")
+    assert await counts(s) == (1, 0, 0)
+
+
+async def test_foreign_account_cannot_discover_replay_or_stop_a_watch(home: Scenario) -> None:
+    s = home
+    await prepare(s)
+    access = Access(s)
+    q, clause = await offer(s)
+    receipt = await access.panel.confirm(q, clause)
+    now = datetime.now(UTC)
+    other = Principal(uuid7(), uuid7(), now, now)
+    with s.admin() as conn:
+        conn.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',%s)",
+            (other.account_ref, now),
+        )
+        conn.execute(
+            """INSERT INTO dante.auth_session(auth_session_ref,account_ref,secret_verifier,created_at,
+            authenticated_at,recent_auth_at,last_user_activity_at,expires_at)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (
+                other.auth_session_ref,
+                other.account_ref,
+                secrets.token_bytes(32),
+                now,
+                now,
+                now,
+                now,
+                now + timedelta(days=1),
+            ),
+        )
+    ctx = await DanteContextService(s.factory).resolve(principal=other, device_zone_id=SPEC.zone)
+    foreign = replace(access.panel, ctx=ctx)
+    assert not await foreign.inventory()
+    for ref in (receipt.watch, uuid7()):
+        with pytest.raises(WorkError, match=r"^missing$"):
+            await foreign.read(ref)
+        with pytest.raises(WorkError, match=r"^missing$"):
+            await foreign.control(uuid4(), Control(ref, 1))
+        with pytest.raises(WorkError, match=r"^missing$"):
+            await foreign.inventory(before=ref)
+    with pytest.raises(WorkError, match=r"^missing$"):
+        await foreign.confirm(q, clause)
+    assert (await access.panel.read(receipt.watch)).state == "ACTIVE"
+
+
+async def test_late_initial_request_keeps_read_without_any_useful_periodic_check(
+    home: Scenario,
+) -> None:
+    await prepare(home)
+    home.at = SPEC.deadline - 10 * MIN
+    q = await ask(home, 15)
+    async with home.factory.begin() as db:
+        history = await outcome(db, home.ctx.principal.account_ref, q)
+        reading, watch = history.parts
+        assert isinstance(reading, ReadPart)
+        assert reading.result == "NO_WINDOW"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "REFUSED"
+    assert await counts(home) == (0, 0, 0)
+
+
+async def test_late_restart_reads_once_then_keeps_original_grid(home: Scenario) -> None:
+    s = home
+    await prepare(s)
+    access = Access(s)
+    receipt = await access.panel.confirm(*await offer(s))
+    s.at += 15 * MIN
+    assert await s.acquire()
+    s.at = BASE + 67 * MIN
+    runner = await Worker.start(s.factory, access, s.fence)
+    assert await runner.run_once(MIN, access.calendar) == "ACTIVE"
+    assert await runner.run_once(MIN, access.calendar) is None
+    item = await access.panel.read(receipt.watch)
+    assert item.last_valid == s.at
+    assert item.missed == 3
+    assert item.following == BASE + 75 * MIN

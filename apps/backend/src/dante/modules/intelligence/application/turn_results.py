@@ -356,10 +356,12 @@ def compose(
         return Outcome(read, "NOT_REQUESTED", "withdrawn")
     if read and read.result == "WINDOW" and d.condition_known:
         return Outcome(read, "CONDITION_FALSE", "window")
+    if read and read.result == "UNKNOWN":
+        return Outcome(read, "UNRESOLVED", "incomplete")
     if w.state is State.BLOCKED or (read and read.result == "DENIED"):
         return Outcome(read, "REFUSED", "access")
     if not d.condition_known:
         return Outcome(read, "UNRESOLVED", "condition")
-    if not read or read.result == "UNKNOWN":
+    if not read:
         return Outcome(read, "UNRESOLVED", "incomplete")
     return Outcome(read, "UNRESOLVED", w.reason)

@@ -409,3 +409,14 @@ def test_every_limit_at_equality_and_first_excess_and_independent_sibling() -> N
         assess(profile, replace(profile, revision=2), resumed, "before", "done", estimate, NOW)
         == "RULE_REENTRY"
     )
+
+
+def test_direct_query_with_missing_duration_never_borrows_a_number_from_a_quote() -> None:
+    text = "Controlla se oggi tra le 15 e le 18 ho minuti consecutivi."
+    t = make(text)
+    plan = home_plan(t, lambda q, d: parse_ask(q, d, None), quoted=False)
+    assert plan.route == "availability"
+    assert plan.graph.parts[0].reason == "duration"
+    assert plan.graph.parts[0].state is State.NEEDS_INPUT
+    assert partition(t, Scope(15, True, True)).intent is None
+    assert home_plan(make(f"«{text}»"), lambda *_: None, quoted=False).route == "discussion"

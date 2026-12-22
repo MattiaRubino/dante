@@ -747,4 +747,17 @@ test('Home chat keeps a single private path across views, refresh and deletion',
       await peer.close();
     }
   });
+  await test.step('reads a continuous slot once and preserves the conditional result on reload', async () => {
+    const prompt =
+      'Controlla se domani tra le 15 e le 18 ho 45 minuti consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio pannello prima delle 14. Non spostare niente.';
+    await send(prompt);
+    const answer = chat.locator('.answer').last();
+    await expect(answer).toContainText('15:00-15:45');
+    await expect(answer).toContainText("L'avviso non è partito");
+    const original = await answer.innerText();
+    await page.reload();
+    await expect(field).toBeVisible();
+    await expect(answer).toHaveText(original);
+    await expect(chat.locator('article .me').last()).toHaveText(prompt);
+  });
 });

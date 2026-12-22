@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
+from typing import Protocol
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -95,7 +96,7 @@ class Occupation:
 class Basis:
     roots: tuple[Root, ...]
     account: UUID
-    session: UUID
+    session: UUID | None
     access_revision: int
     display_zone: str
     request: Question
@@ -216,6 +217,28 @@ _ACCESS = text("""
 """)
 
 
+_SCHEDULED = text("""
+ SELECT COALESCE(ctx.preferences_revision,0)
+ FROM dante.account_application_context ctx
+ JOIN dante.account a USING(account_ref)
+ WHERE ctx.account_ref=:account AND ctx.self_person_ref=:actor AND a.status_code='active'
+ AND (ctx.fixed_zone_id IS NULL OR ctx.fixed_zone_id=:display)
+ FOR SHARE OF ctx
+""")
+
+
+class ScheduledRead(Protocol):
+    async def authorize(self, db: AsyncSession) -> tuple[UUID, UUID, Question, datetime]:
+        """Verify and hold the owner, mandate, exact lease and revision until commit."""
+        ...
+
+
+async def assess_scheduled(db: AsyncSession, grant: ScheduledRead) -> AvailabilityEvidence:
+    """No client-supplied scope, browser identity or sideloaded calendar query."""
+    account, actor, query, until = await grant.authorize(db)
+    return await _assess(db, account, actor, None, query.zone, query, until, scheduled=True)
+
+
 async def assess(
     db: AsyncSession, ctx: DanteContext, request: Question, *, until: datetime
 ) -> AvailabilityEvidence:
@@ -224,18 +247,34 @@ async def assess(
     SQL failures propagate to the transaction boundary, never to a partial
     result. No solver, activation, provider call or native mutation here.
     """
+    return await _assess(
+        db,
+        ctx.principal.account_ref,
+        ctx.self_person_ref,
+        ctx.principal.auth_session_ref,
+        ctx.effective_zone_id,
+        request,
+        until,
+    )
+
+
+async def _assess(
+    db: AsyncSession,
+    account: UUID,
+    actor: UUID,
+    session: UUID | None,
+    display: str,
+    request: Question,
+    until: datetime,
+    *,
+    scheduled: bool = False,
+) -> AvailabilityEvidence:
     if not db.in_transaction():
         raise UnprotectedError
     deadline = normalize_utc_instant(until)
-    actor = ctx.self_person_ref
-    principal = ctx.principal
-    params = {
-        "actor": actor,
-        "account": principal.account_ref,
-        "session": principal.auth_session_ref,
-        "display": ctx.effective_zone_id,
-    }
-    if await db.scalar(_ACCESS, params) is None:
+    access = _SCHEDULED if scheduled else _ACCESS
+    params = {"account": account, "actor": actor, "session": session, "display": display}
+    if await db.scalar(access, params) is None:
         return AvailabilityEvidence(Status.DENIED, await _now(db))
     try:
         roots = await lock_roots(db, actor)
@@ -243,7 +282,7 @@ async def assess(
         return AvailabilityEvidence(Status.UNKNOWN, await _now(db), limit="guard")
     # New commands after FOR UPDATE. At fixed snapshots a changed guard
     # instead forces a serialization abort in PostgreSQL.
-    revision = await db.scalar(_ACCESS, params)
+    revision = await db.scalar(access, params)
     at = await _now(db)
     if revision is None:
         return AvailabilityEvidence(Status.DENIED, at)
@@ -281,14 +320,14 @@ async def assess(
     at = await _now(db)
     if at >= deadline:
         return AvailabilityEvidence(Status.UNKNOWN, at, limit="deadline")
-    if await db.scalar(_ACCESS, params) != revision:
+    if await db.scalar(access, params) != revision:
         return AvailabilityEvidence(Status.DENIED, at)
     basis = Basis(
         roots,
-        principal.account_ref,
-        principal.auth_session_ref,
+        account,
+        session,
         revision,
-        ctx.effective_zone_id,
+        display,
         request,
         blocks,
     )
