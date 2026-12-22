@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.watches.authority import Authority, WorkError
+from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
@@ -21,6 +23,10 @@ from .contracts import (
     ChatQuery,
     ChatReceipt,
     ChatWindow,
+    OutcomePart,
+    SyncHint,
+    WatchPart,
+    WatchView,
     problem,
 )
 
@@ -135,7 +141,9 @@ async def path(
     return [records[i] for i in ids]
 
 
-async def outcome(db: AsyncSession, owner: UUID, q: ChatOutcomeQuery) -> ChatOutcomeV1:
+async def outcome(
+    db: AsyncSession, owner: UUID, q: ChatOutcomeQuery, *, authority: Authority | None = None
+) -> ChatOutcomeV1:
     """No recovery worker, dispatch, prompt reconstruction or read acknowledgement."""
     row = (
         await db.execute(
@@ -156,14 +164,39 @@ async def outcome(db: AsyncSession, owner: UUID, q: ChatOutcomeQuery) -> ChatOut
     turn, state, ticket = row
     # Historical turns have no typed clause receipts. A verified native change
     # can request a fresh read but cannot supply an inferred outcome part.
+    try:
+        watches = await for_turn(db, authority, owner, turn)
+    except WorkError as exc:
+        raise problem("unavailable", 503) from exc
+    parts: list[OutcomePart] = [
+        WatchPart(
+            kind="watch",
+            clause=w.clause,
+            as_of=w.decided,
+            admission="ACCEPTED",
+            current=WatchView.model_validate(
+                {
+                    "ref": w.watch,
+                    "revision": w.revision,
+                    "state": w.state,
+                    "deadline": w.deadline,
+                    "card_ref": w.card,
+                }
+            ),
+        )
+        for w in watches
+    ]
+    sync: list[SyncHint] = ["timeline", "plan"] if state == "completed" and changed(ticket) else []
+    if parts:
+        sync.append("watches")
     return ChatOutcomeV1(
         version=1,
         id=q.id,
         request=q.request,
         turn=turn,
         turn_state=state,
-        parts=[],
-        sync=["timeline", "plan"] if state == "completed" and changed(ticket) else [],
+        parts=parts,
+        sync=sync,
     )
 
 

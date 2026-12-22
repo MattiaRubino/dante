@@ -1,0 +1,319 @@
+"""Server issuance, replay and owner control. Caller owns the PostgreSQL transaction."""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from typing import Literal, Protocol
+from uuid import UUID, uuid7
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.modules.chat.access import require_interactive
+from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
+from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+from dante.platform.database.mappings.watches import (
+    PrivateWatchRow as Watch,
+)
+from dante.platform.database.mappings.watches import (
+    WatchCheckRow as Check,
+)
+from dante.platform.database.mappings.watches import (
+    WatchCommandRow as Command,
+)
+from dante.platform.database.mappings.watches import (
+    WatchRevisionRow as Revision,
+)
+from dante.platform.time import validate_iana_timezone
+
+from .authority import Authority, Fence, WorkError, authorized, guard, lock_owner
+from .queue import Signal, position, reserve, root
+
+
+@dataclass(frozen=True, slots=True)
+class Mandate:
+    starts: datetime
+    ends: datetime
+    seconds: int
+    zone: str
+    deadline: datetime
+    cadence: int
+    nodes: int
+    units: int
+    exams: int
+
+    def __post_init__(self) -> None:
+        validate_iana_timezone(self.zone)
+        if any(t.utcoffset() is None for t in (self.starts, self.ends, self.deadline)) or any(
+            type(n) is not int or not 0 < n < 2**63
+            for n in (self.seconds, self.cadence, self.nodes, self.units, self.exams)
+        ):
+            raise WorkError("invalid_mandate")
+        if (
+            self.deadline.astimezone(UTC) > self.starts.astimezone(UTC)
+            or (self.ends.astimezone(UTC) - self.starts.astimezone(UTC)).total_seconds()
+            < self.seconds
+        ):
+            raise WorkError("invalid_window")
+
+
+@dataclass(frozen=True, slots=True)
+class Control:
+    watch: UUID
+    expected: int
+    deadline: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.expected) is not int
+            or self.expected <= 0
+            or (self.deadline is not None and self.deadline.utcoffset() is None)
+        ):
+            raise WorkError("invalid_control")
+
+
+class ProtectedRead(Protocol):
+    async def no_window(self, db: AsyncSession, fence: Fence, mandate: Mandate) -> bool:
+        """Stabilize the owner basis until commit. Unknown or partial must return False."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class Origin:
+    turn: UUID
+    request: UUID
+    clause: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class Receipt:
+    watch: UUID
+    original: str
+    revision: int
+    current: str
+
+
+def kind(action: Mandate | Control) -> Literal["CREATE", "STOP", "REVISE"]:
+    if isinstance(action, Mandate):
+        return "CREATE"
+    return "STOP" if action.deadline is None else "REVISE"
+
+
+def intent(action: Mandate | Control) -> str:
+    def instant(t: datetime) -> str:
+        return t.astimezone(UTC).isoformat(timespec="microseconds")
+
+    fields: tuple[str, ...]
+    if isinstance(action, Mandate):
+        fields = (
+            instant(action.starts),
+            instant(action.ends),
+            str(action.seconds),
+            action.zone,
+            instant(action.deadline),
+            str(action.cadence),
+            str(action.nodes),
+            str(action.units),
+            str(action.exams),
+        )
+    else:
+        fields = (
+            str(action.watch),
+            str(action.expected),
+            instant(action.deadline) if action.deadline else "",
+        )
+    return sha256("\0".join(("watch-v1", kind(action), *fields)).encode()).hexdigest()
+
+
+async def _interactive(
+    db: AsyncSession, ctx: DanteContext, idle: int, f: Fence, *, stop: bool
+) -> None:
+    if (ctx.principal.account_ref, ctx.self_person_ref) != f.owner.key:
+        raise WorkError("missing")
+    await lock_owner(db, f.owner)
+    await require_interactive(db, ctx, idle, lock=True, stop=stop)
+
+
+async def issue(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    authority: Authority,
+    f: Fence,
+    origin: Origin,
+    action: Mandate | Control,
+    expires: datetime,
+) -> UUID:
+    """Issue only for a server-resolved command. A server retry never refreshes its expiry."""
+    stop = kind(action) == "STOP"
+    epoch = await guard(db, f, control=stop)
+    await _interactive(db, ctx, idle, f, stop=stop)
+    at = await authorized(db, authority, f, epoch, control=stop)
+    prior = await db.scalar(
+        select(Command).where(
+            Command.account_ref == f.owner.account,
+            Command.self_person_ref == f.owner.person,
+            Command.kind == kind(action),
+            Command.request_ref == origin.request,
+            Command.clause_ref == origin.clause,
+        )
+    )
+    if prior:
+        if prior.turn_ref != origin.turn or prior.intent != intent(action):
+            raise WorkError("intent_conflict")
+        return prior.envelope_ref
+    source = await db.scalar(
+        select(Turn.turn_ref)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .where(
+            Conversation.account_ref == f.owner.account,
+            Turn.turn_ref == origin.turn,
+            Turn.request_ref == origin.request,
+            Turn.status != "deleted",
+            Conversation.deleted.is_(False),
+        )
+        .with_for_update(read=True, of=(Conversation, Turn))
+    )
+    if source is None:
+        raise WorkError("missing")
+    at = await authorized(db, authority, f, epoch, control=stop)
+    if expires.utcoffset() is None or not at < expires <= epoch.ends_at:
+        raise WorkError("expired_envelope")
+    envelope = uuid7()
+    db.add(
+        Command(
+            account_ref=f.owner.account,
+            self_person_ref=f.owner.person,
+            envelope_ref=envelope,
+            kind=kind(action),
+            epoch=f.epoch,
+            request_ref=origin.request,
+            turn_ref=origin.turn,
+            clause_ref=origin.clause,
+            intent=intent(action),
+            issued_at=at,
+            expires_at=expires,
+        )
+    )
+    await db.flush()
+    return envelope
+
+
+async def apply(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    authority: Authority,
+    f: Fence,
+    envelope: UUID,
+    action: Mandate | Control,
+    *,
+    protected: ProtectedRead | None = None,
+) -> Receipt:
+    """Return only through a committing owner. Lost acknowledgement uses this same key."""
+    epoch = await guard(db, f, control=True)
+    stop = kind(action) == "STOP"
+    await _interactive(db, ctx, idle, f, stop=stop)
+    cmd = await db.get(Command, (*f.owner.key, envelope))
+    if not cmd or cmd.epoch != f.epoch:
+        raise WorkError("missing")
+    if cmd.intent != intent(action) or cmd.kind != kind(action):
+        raise WorkError("intent_conflict")
+    prior = await db.scalar(
+        select(Revision).where(
+            Revision.account_ref == f.owner.account,
+            Revision.self_person_ref == f.owner.person,
+            Revision.envelope_ref == envelope,
+        )
+    )
+    if prior:
+        previous = await root(db, f.owner, prior.watch_ref)
+        await authorized(db, authority, f, epoch, control=True)
+        return Receipt(previous.watch_ref, prior.decision, prior.revision, previous.state)
+    if epoch.state != "OPEN" and not stop:
+        raise WorkError("retired_epoch")
+    at = await authorized(db, authority, f, epoch, control=stop)
+    if not cmd.issued_at <= at < cmd.expires_at:
+        raise WorkError("expired_envelope")
+    if isinstance(action, Mandate):
+        if protected is None or await protected.no_window(db, f, action) is not True:
+            raise WorkError("condition_unverified")
+        at = await authorized(db, authority, f, epoch)
+        if at >= cmd.expires_at or not at < action.deadline <= epoch.ends_at:
+            raise WorkError("expired_envelope")
+        w = Watch(
+            account_ref=f.owner.account,
+            self_person_ref=f.owner.person,
+            watch_ref=uuid7(),
+            epoch=f.epoch,
+            envelope_ref=envelope,
+            revision=1,
+            state="ACTIVE",
+            starts_at=action.starts,
+            ends_at=action.ends,
+            duration_seconds=action.seconds,
+            zone=action.zone,
+            anchor_at=at,
+            cadence_seconds=action.cadence,
+            deadline=action.deadline,
+            node_limit=action.nodes,
+            unit_limit=action.units,
+            exam_limit=action.exams,
+            nodes=0,
+            units=0,
+            exams=0,
+        )
+        first = 1
+        decision = "ACCEPTED"
+        db.add(w)
+    else:
+        w = await root(db, f.owner, action.watch)
+        at = await authorized(db, authority, f, epoch, control=stop)
+        if w.epoch != f.epoch or at >= cmd.expires_at:
+            raise WorkError("expired_envelope")
+        if w.state != "ACTIVE":
+            raise WorkError("terminal")
+        if w.revision != action.expected:
+            raise WorkError("revision_conflict")
+        first = (at - w.anchor_at) // timedelta(seconds=w.cadence_seconds) + 1
+        if action.deadline is not None:
+            if at >= w.deadline or not at < action.deadline <= min(w.starts_at, epoch.ends_at):
+                raise WorkError("invalid_deadline")
+            w.deadline = action.deadline
+            decision = "REVISED"
+        else:
+            w.state = "STOPPED"
+            decision = "STOPPED"
+        await db.execute(
+            update(Check)
+            .where(
+                Check.account_ref == w.account_ref,
+                Check.self_person_ref == w.self_person_ref,
+                Check.watch_ref == w.watch_ref,
+                Check.state.in_(("DUE", "HELD")),
+            )
+            .values(state="CANCELLED", worker_ref=None, lease_until=None)
+        )
+        w.revision += 1
+    await db.flush()
+    db.add(
+        Revision(
+            account_ref=w.account_ref,
+            self_person_ref=w.self_person_ref,
+            watch_ref=w.watch_ref,
+            revision=w.revision,
+            envelope_ref=envelope,
+            decision=decision,
+            recorded_at=at,
+            deadline=w.deadline,
+        )
+    )
+    await db.flush()
+    if not stop:
+        if position(w, first) >= w.deadline:
+            raise WorkError("no_future_check")
+        receipt = await reserve(db, w, Signal(w.watch_ref, envelope, w.revision, first, 1))
+        if receipt.check is None:
+            raise WorkError("capacity")
+    return Receipt(w.watch_ref, decision, w.revision, w.state)

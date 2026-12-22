@@ -1,0 +1,112 @@
+"""C24 before C26 before C16. Never infer recovery authority from a restored row."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol
+from uuid import UUID
+
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Context,
+)
+from dante.platform.database.mappings.auth import AccountRow
+from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
+
+
+class WorkError(ValueError):
+    """Abort the entire unit of work. Never retry under a fresh identity."""
+
+
+@dataclass(frozen=True, slots=True)
+class Owner:
+    account: UUID
+    person: UUID
+
+    @property
+    def key(self) -> tuple[UUID, UUID]:
+        return self.account, self.person
+
+
+@dataclass(frozen=True, slots=True)
+class Fence:
+    """Short-lived capability from the independent authority, never a request field."""
+
+    owner: Owner
+    history: UUID
+    epoch: int
+    generation: int
+    valid_until: datetime
+    version: int = 1
+
+    def __post_init__(self) -> None:
+        if self.valid_until.utcoffset() is None or any(
+            type(n) is not int or n < 1 for n in (self.epoch, self.generation, self.version)
+        ):
+            raise WorkError("bad_authority")
+
+
+class Authority(Protocol):
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        """Local check of an independently fenced grant. No remote I/O under lock.
+
+        Return None on lost authority, unknown restore coverage, pending revocation,
+        unaccounted outputs, or an incompatible history. No default issuer.
+        """
+        ...
+
+
+async def now(db: AsyncSession) -> datetime:
+    # transaction_timestamp would ignore time spent waiting for the lock.
+    value: datetime = (await db.execute(text("SELECT clock_timestamp()"))).scalar_one()
+    return value
+
+
+async def guard(db: AsyncSession, f: Fence, *, control: bool = False) -> Epoch:
+    if not db.in_transaction():
+        raise WorkError("transaction_required")
+    row = await db.get(
+        Epoch, (*f.owner.key, f.epoch), with_for_update={"read": True}, populate_existing=True
+    )
+    if row is None or row.state == "ISOLATED":
+        raise WorkError("isolated")
+    if (
+        row.format_version != 1
+        or f.version != row.format_version
+        or f.history != row.history_ref
+        or row.generation != f.generation
+    ):
+        raise WorkError("stale_generation")
+    if not control and row.state != "OPEN":
+        raise WorkError("retired_epoch")
+    return row
+
+
+async def authorized(
+    db: AsyncSession, authority: Authority, f: Fence, epoch: Epoch, *, control: bool = False
+) -> datetime:
+    at = await now(db)
+    if (
+        authority.current(f.owner, f.epoch) != f
+        or at >= f.valid_until
+        or at < epoch.opens_at
+        or (not control and at >= epoch.ends_at)
+    ):
+        raise WorkError("unproven_history")
+    return at
+
+
+async def lock_owner(db: AsyncSession, owner: Owner) -> None:
+    # Account has a dedicated lock capability. Direct FOR UPDATE is forbidden.
+    await db.execute(
+        text("SELECT dante.acquire_account_security_lock(:account)"), {"account": owner.account}
+    )
+    current = await db.scalar(
+        select(Context.self_person_ref)
+        .join(AccountRow, AccountRow.account_ref == Context.account_ref)
+        .where(Context.account_ref == owner.account, AccountRow.status_code == "active")
+        .with_for_update(read=True, of=Context)
+    )
+    if current != owner.person:
+        raise WorkError("owner_changed")

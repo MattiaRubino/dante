@@ -65,7 +65,12 @@ async def read_outcome(q: ChatOutcomeQuery, request: Request, ctx: Context) -> C
     async with sessions(request).begin() as db:
         idle = get_auth_service(request).session_idle_seconds
         async with private_read(db, ctx, idle, uuid7(), ReadOperation.RECEIPT):
-            return await outcome(db, ctx.principal.account_ref, q)
+            return await outcome(
+                db,
+                ctx.principal.account_ref,
+                q,
+                authority=getattr(request.app.state, "watch_authority", None),
+            )
 
 
 @router.post("/window", operation_id="chatWindow", dependencies=[Depends(_advertise_outcome)])

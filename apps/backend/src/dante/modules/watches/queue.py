@@ -1,0 +1,134 @@
+"""One local consumer for a private watch. The check itself is the durable due item."""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from uuid import UUID, uuid7
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.platform.database.mappings.watches import (
+    PrivateWatchRow as Watch,
+)
+from dante.platform.database.mappings.watches import (
+    WatchCheckRow as Check,
+)
+from dante.platform.database.mappings.watches import (
+    WatchConsumptionRow as Consumption,
+)
+
+from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
+
+
+@dataclass(frozen=True, slots=True)
+class Signal:
+    watch: UUID
+    cause: UUID
+    revision: int
+    slot: int
+    units: int
+
+    def __post_init__(self) -> None:
+        if any(
+            type(n) is not int or not 0 < n < 2**63 for n in (self.revision, self.slot, self.units)
+        ):
+            raise WorkError("invalid_position")
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    result: str
+    check: UUID | None
+
+
+async def root(db: AsyncSession, owner: Owner, watch: UUID) -> Watch:
+    row = await db.get(Watch, (*owner.key, watch), with_for_update=True, populate_existing=True)
+    if row is None:
+        raise WorkError("missing")
+    return row
+
+
+def position(watch: Watch, slot: int) -> datetime:
+    try:
+        return watch.anchor_at + timedelta(seconds=watch.cadence_seconds * slot)
+    except OverflowError as exc:
+        raise WorkError("invalid_position") from exc
+
+
+async def reserve(db: AsyncSession, w: Watch, s: Signal) -> Decision:
+    """Caller owns the root lock. Flush in FK order, never commit here."""
+    if s.watch != w.watch_ref:
+        raise WorkError("wrong_root")
+    scope = (w.account_ref, w.self_person_ref, w.watch_ref)
+    prior = await db.get(Consumption, (*scope, s.cause))
+    if prior:
+        if (prior.revision, prior.slot, prior.units) != (s.revision, s.slot, s.units):
+            raise WorkError("cause_conflict")
+        return Decision(prior.decision, prior.check_ref)
+    due = position(w, s.slot)
+    if w.state != "ACTIVE" or w.revision != s.revision or due >= w.deadline:
+        raise WorkError("ineligible")
+    if w.exams >= w.exam_limit:
+        return Decision("SCAN_CLOSED", None)
+    existing = await db.scalar(
+        select(Check).where(
+            Check.account_ref == w.account_ref,
+            Check.self_person_ref == w.self_person_ref,
+            Check.watch_ref == w.watch_ref,
+            Check.revision == s.revision,
+            Check.slot == s.slot,
+        )
+    )
+    if existing is not None and existing.units != s.units:
+        raise WorkError("consequence_conflict")
+    w.exams += 1
+    winner: UUID | None
+    if existing:
+        result, winner = "LINKED", existing.check_ref
+    elif w.nodes >= w.node_limit or s.units > w.unit_limit - w.units:
+        result, winner = "LIMIT", None
+    else:
+        result, winner = "RESERVED", uuid7()
+        w.nodes += 1
+        w.units += s.units
+        db.add(
+            Check(
+                account_ref=w.account_ref,
+                self_person_ref=w.self_person_ref,
+                watch_ref=s.watch,
+                check_ref=winner,
+                revision=s.revision,
+                slot=s.slot,
+                due_at=due,
+                units=s.units,
+                state="DUE",
+                generation=0,
+            )
+        )
+        await db.flush()
+    db.add(
+        Consumption(
+            account_ref=w.account_ref,
+            self_person_ref=w.self_person_ref,
+            watch_ref=s.watch,
+            cause_ref=s.cause,
+            revision=s.revision,
+            slot=s.slot,
+            units=s.units,
+            decision=result,
+            check_ref=winner,
+        )
+    )
+    await db.flush()
+    return Decision(result, winner)
+
+
+async def consume(db: AsyncSession, authority: Authority, f: Fence, s: Signal) -> Decision:
+    """For an authorized local continuation only. Never accept model/transport identifiers."""
+    epoch = await guard(db, f)
+    await lock_owner(db, f.owner)
+    w = await root(db, f.owner, s.watch)
+    at = await authorized(db, authority, f, epoch)
+    if w.epoch != f.epoch or at >= w.deadline:
+        raise WorkError("stale_mandate")
+    return await reserve(db, w, s)
