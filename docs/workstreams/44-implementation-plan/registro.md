@@ -25,7 +25,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B00 · Base di consegna e differenze](blocchi.md#b00) | VERIFIED | [Audit statico](b00.md) e [cataloghi dei due cluster locali](riscontri-b00.md#r2). |
 | [B01 · Identità, facoltà e prova minima](blocchi.md#b01) | VERIFIED | [B01](#esito-b01) · Uscite locali su Home. Resta separata la qualifica complessiva. |
 | [B02 · Contratto Home e recupero](blocchi.md#b02) | VERIFIED | [B02](#esito-b02) · Recupero autenticato fuori pagina, due schede, citazioni e identità. Verifica locale. |
-| [B03 · Regia e interpretazione senza effetti](blocchi.md#b03) | TODO | Risolvere clausole, dipendenze, correzioni e divieti senza introdurre effetti. |
+| [B03 · Regia e interpretazione senza effetti](blocchi.md#b03) | IN PROGRESS | Risolvere clausole, dipendenze, correzioni e divieti senza introdurre effetti. |
 | [B04 · Gateway, costo e capacità](blocchi.md#b04) | TODO | Ammettere il profilo e il costo prima dell’uscita, con trasporto sostituibile. |
 | [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | TODO | Recuperare una presa senza seconda conseguenza o seconda spesa, anche cambiando generazione. |
 | [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | TODO | Provare copertura e protezione degli intervalli vuoti rispetto agli scrittori equivalenti. |
@@ -129,7 +129,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [H03 · Distribuzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
 | [H04 · Responsabilità](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
 | [H05 · Incarico](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [dettaglio](#h05) | [B02](blocchi.md#b02), [B07](blocchi.md#b07) | IN PROGRESS | [B02](#esito-b02) · Lettura storica di turno. Ammissione e gestione autonome in B05 e B07. |
-| [H06 · Regia](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [dettaglio](#h06) | [B03](blocchi.md#b03) | TODO | — |
+| [H06 · Regia](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [dettaglio](#h06) | [B03](blocchi.md#b03) | IN PROGRESS | — |
 | [H07 · Interpretazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [dettaglio](#h07) | [B02](blocchi.md#b02), [B03](blocchi.md#b03) | IN PROGRESS | [B02](#esito-b02) · Problemi per operazione e decoder di esiti. Interpretazione delle clausole in B03. |
 | [H08 · Contesto](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [dettaglio](#h08) | [B02](blocchi.md#b02), [B03](blocchi.md#b03), [B09](blocchi.md#b09) | IN PROGRESS | [B02](#esito-b02) · Controlli di fonte, ramo e bozza. Copertura delle dipendenze in B03 e B09. |
 | [H09 · Memoria](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [dettaglio](#h09) | [B08](blocchi.md#b08) | TODO | — |
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B03 prima del codice.** Una ripetizione già riconosciuta deve evitare la regia. Su turni sintetici IT/EN verificare la copertura dei frammenti, una clausola autonoma con seguito irrisolto, divieti, rettifica in anteprima, riferimento ordinale obsoleto e arresto dei cicli. La proposta del modello non conferma alcuna operazione. Provare il rifiuto di chiavi duplicate prima della mappa, troncamento e falsificazione delle fonti. Confrontare con P1 e comporre da prove sintetiche senza invio esterno né mutazione.
 
 **Delta B02 prima del codice.** Una richiesta già salvata e uscita dalla pagina deve essere riletta per account, chat e request senza seconda ammissione. Il servizio non deve esporre testo, costi o un effetto dedotto. Provare due schede sulla stessa testa, variante, citazione ritirata, cambio identità, risposta tardiva, assenza della capacità e 422 temporale. Osservare il numero di invii nel browser e lo stato in PostgreSQL.
 

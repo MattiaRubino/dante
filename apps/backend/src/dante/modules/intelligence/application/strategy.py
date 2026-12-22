@@ -1,10 +1,8 @@
 """Conservative bilingual signals for read-only chat. Never infer authority from text."""
 
-import json
 import re
 from collections.abc import Callable
 from dataclasses import replace
-from typing import Any
 
 from dante.modules.intelligence.application.dialogue import Turn
 from dante.modules.intelligence.application.dispatch import (
@@ -16,13 +14,8 @@ from dante.modules.intelligence.application.dispatch import (
     Resolution,
     Task,
 )
+from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.model_access import ConversationExchange
-
-
-def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    if len(dict(pairs)) != len(pairs):
-        raise ValueError("ambiguous fields")
-    return dict(pairs)
 
 
 def _json_requested(prompt: str) -> bool:
@@ -39,7 +32,7 @@ def _shape(prompt: str, answer: str) -> Check:
     """Check observable contracts only. An answer key must never steer selection."""
     if _json_requested(prompt):
         try:
-            data = json.loads(answer, object_pairs_hook=_object)
+            data = decode(answer)
         except ValueError:
             return Check.REPAIR
         if not isinstance(data, dict):

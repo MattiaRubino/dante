@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from itertools import pairwise
 from uuid import UUID
 
+from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.route_config import RouteConfigIdentity
 
 
@@ -138,8 +138,8 @@ class StructuredOutputContract:
         _require_text(self.name, name="name")
         _require_text(self.schema_json, name="schema_json")
         try:
-            document = json.loads(self.schema_json)
-        except json.JSONDecodeError as exc:
+            document = decode(self.schema_json)
+        except ValueError as exc:
             raise ValueError("schema_json must contain valid JSON") from exc
         if not isinstance(document, dict):
             raise ValueError("schema_json must contain a JSON object schema")

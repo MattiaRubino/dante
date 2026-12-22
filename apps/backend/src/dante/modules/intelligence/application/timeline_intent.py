@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
 
+from dante.modules.intelligence.contracts.bounded_json import decode
+
 Operation = Literal["activity", "event", "move"]
 
 
@@ -175,7 +177,7 @@ class Frame:
 
     def resolve(self, output: str) -> Request | None:
         try:
-            value = json.loads(output)
+            value = decode(output)
         except ValueError, RecursionError:
             return None
         if (

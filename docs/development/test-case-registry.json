@@ -6110,6 +6110,14 @@
       "invariant": "Pure requests enforce bounded distinct target namespaces before persistence; actual ownership/rollback/replay remains at the separate PostgreSQL boundary.",
       "status": "QUALIFIED",
       "audit_note": "Owner 6f1969ad4, 2026-12-13, Testo incollato(6).txt: all 32 added fast cases pass in their existing owners. Web files explicitly PASS 61 editor / 23 rail / 17 temporal-rule cases; backend model/projection files have no failures within 1252 PASS / 15 unrelated FAIL. Whole normal suite remains RED (3 other Web failures). New catalog/fixture/UI reconciliation needs its own rerun."
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Verify bounded original JSON, schema and literal role bindings for bilingual Home interpretation including omitted prohibitions, terminal signals, forged content and temporal scope.",
+      "invariant": "No lossy mapping, implicit approval or inferred monitor. Unknown or invalid meaning cannot authorize execution.",
+      "status": "QUALIFIED"
     }
   ]
 }

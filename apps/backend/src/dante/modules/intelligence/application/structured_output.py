@@ -6,11 +6,11 @@ provider's structured-output claim. Unsupported schema keywords fail before prov
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from typing import cast, override
 
+from dante.modules.intelligence.contracts.bounded_json import CEILING, Bounds, decode
 from dante.modules.intelligence.contracts.model_access import StructuredOutputContract
 
 _SUPPORTED_KEYWORDS = frozenset(
@@ -48,7 +48,7 @@ class StructuredOutputValidationError(ValueError):
 
 
 def _schema_document(contract: StructuredOutputContract) -> dict[str, object]:
-    loaded = json.loads(contract.schema_json)
+    loaded = decode(contract.schema_json)
     if not isinstance(loaded, dict):
         raise StructuredOutputValidationError("schema_root_not_object", "$")
     return cast(dict[str, object], loaded)
@@ -57,10 +57,17 @@ def _schema_document(contract: StructuredOutputContract) -> dict[str, object]:
 def _validate_schema_shape(schema: dict[str, object], *, path: str) -> None:
     unknown = set(schema) - _SUPPORTED_KEYWORDS
     if unknown:
-        raise StructuredOutputValidationError(
-            f"unsupported_schema_keyword:{sorted(unknown)[0]}", path
-        )
+        raise StructuredOutputValidationError("unsupported_schema_keyword", path)
 
+    if "$schema" in schema and schema["$schema"] != "https://json-schema.org/draft/2020-12/schema":
+        raise StructuredOutputValidationError("unsupported_dialect", path)
+    if any(v is None and key != "const" for key, v in schema.items()):
+        raise StructuredOutputValidationError("invalid_schema_null", path)
+    if "enum" in schema and (not isinstance(schema["enum"], list) or not schema["enum"]):
+        raise StructuredOutputValidationError("invalid_enum", path)
+    for name in ("description", "title"):
+        if name in schema and not isinstance(schema[name], str):
+            raise StructuredOutputValidationError("invalid_metadata", path)
     type_value = schema.get("type")
     types: tuple[str, ...]
     if type_value is not None:
@@ -153,6 +160,20 @@ def _matches_type(value: object, expected: str) -> bool:
     return False
 
 
+def _exact(value: object, expected: object) -> bool:
+    if type(value) is not type(expected):
+        return False
+    if isinstance(value, dict) and isinstance(expected, dict):
+        return value.keys() == expected.keys() and all(
+            _exact(v, expected[k]) for k, v in value.items()
+        )
+    if isinstance(value, list) and isinstance(expected, list):
+        return len(value) == len(expected) and all(
+            _exact(a, b) for a, b in zip(value, expected, strict=True)
+        )
+    return value == expected
+
+
 def _validate_value(value: object, schema: dict[str, object], *, path: str) -> None:
     type_value = schema.get("type")
     accepted_types: tuple[str, ...]
@@ -169,9 +190,9 @@ def _validate_value(value: object, schema: dict[str, object], *, path: str) -> N
     if enum_values is not None:
         if not isinstance(enum_values, list):
             raise StructuredOutputValidationError("enum_not_array", path)
-        if value not in enum_values:
+        if not any(_exact(value, x) for x in enum_values):
             raise StructuredOutputValidationError("enum_mismatch", path)
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and not _exact(value, schema["const"]):
         raise StructuredOutputValidationError("const_mismatch", path)
 
     if isinstance(value, dict):
@@ -187,9 +208,7 @@ def _validate_value(value: object, schema: dict[str, object], *, path: str) -> N
         if schema.get("additionalProperties") is False:
             extra = set(value) - set(properties)
             if extra:
-                raise StructuredOutputValidationError(
-                    "additional_property_forbidden", f"{path}.{sorted(extra)[0]}"
-                )
+                raise StructuredOutputValidationError("additional_property_forbidden", path)
         for name, child_value in value.items():
             child_schema = properties.get(name)
             if isinstance(child_schema, dict):
@@ -232,11 +251,18 @@ def _validate_value(value: object, schema: dict[str, object], *, path: str) -> N
             raise StructuredOutputValidationError("maximum_violation", path)
 
 
-def validate_structured_output(contract: StructuredOutputContract, payload: str) -> None:
-    """Validate finalized provider JSON against DANTE's accepted schema subset."""
-    validate_contract_schema(contract)
+def validated_value(
+    contract: StructuredOutputContract, payload: str | bytes, limits: Bounds = CEILING
+) -> object:
+    schema = _schema_document(contract)
+    _validate_schema_shape(schema, path="$")
     try:
-        value = json.loads(payload)
-    except json.JSONDecodeError as exc:
+        value = decode(payload, limits)
+    except ValueError as exc:
         raise StructuredOutputValidationError("invalid_json", "$") from exc
-    _validate_value(value, _schema_document(contract), path="$")
+    _validate_value(value, schema, path="$")
+    return value
+
+
+def validate_structured_output(contract: StructuredOutputContract, payload: str) -> None:
+    validated_value(contract, payload)
