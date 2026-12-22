@@ -1,5 +1,7 @@
 # DANTE AI-04A — Direct Evaluation Specification
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CLOSED / STRUCTURALLY ACCEPTED / A01..A30 / EV01..EV20
 - **Branch:** `feature/ai-architecture`
 - **Phase:** AI-04 — Productionization Architecture

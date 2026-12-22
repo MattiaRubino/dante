@@ -1,5 +1,7 @@
 # DANTE AI-05B — First Destructive Pass + Bounded Hardening
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** FIRST DESTRUCTIVE PASS FAIL BOUNDED / AI05B-H01..H07 MATERIALIZED / FRESH RETEST REQUIRED
 - **Branch:** `feature/ai-architecture`
 - **Phase:** AI-05 — Whole-System Acceptance + Implementation Blueprint

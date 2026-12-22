@@ -1,5 +1,7 @@
 # DANTE AI Model Eval — Gemini 3.8 Flash Results
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 Date: 2026-09-05
 Branch: `feature/ai-implementation`
 Status: INITIAL DEVELOPMENT BINDING EVIDENCE / NOT PRODUCTION QUALIFICATION

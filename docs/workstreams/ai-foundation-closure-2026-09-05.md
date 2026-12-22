@@ -1,5 +1,7 @@
 # DANTE AI Low-Level Foundation — Closure Checkpoint
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 - **Date:** 2026-09-05
 - **Branch:** `feature/ai-implementation`
 - **Status:** DEVELOPMENT QUALIFICATION CLOSED / DETERMINISTIC FOUNDATION CLOSURE PASS

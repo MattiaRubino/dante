@@ -1,5 +1,7 @@
 # DANTE AI-04C — Production Assurance / Security / Privacy / Control Plane / Operations
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CLOSED / STRUCTURALLY ACCEPTED / PA-01..PA-61
 - **Branch:** `feature/ai-architecture`
 - **Phase:** AI-04 — Productionization Architecture

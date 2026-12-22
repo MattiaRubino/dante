@@ -1,5 +1,7 @@
 # DANTE AI-05B — Full Retest Failure + Third Bounded Hardening
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** FULL RETEST FAIL BOUNDED / AI05B-H13..H15 MATERIALIZED / FINAL FRESH RETEST REQUIRED
 - **Branch:** `feature/ai-architecture`
 - **Phase:** AI-05 — Whole-System Acceptance + Implementation Blueprint

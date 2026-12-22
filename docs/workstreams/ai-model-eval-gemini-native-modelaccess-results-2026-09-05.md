@@ -1,5 +1,7 @@
 # Gemini 3.8 Flash — Native ModelAccess Development Qualification
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 - **Date:** 2026-09-05
 - **Branch:** `feature/ai-implementation`
 - **Scope:** development qualification of the production-shaped DANTE ModelAccess path

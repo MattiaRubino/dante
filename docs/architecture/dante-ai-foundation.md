@@ -1,5 +1,7 @@
 # DANTE AI Foundation — AI-00 Semantic and Architectural Baseline
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CURRENT BRANCH-LOCAL SEMANTIC / ARCHITECTURAL BASELINE / NON-IMPLEMENTATION
 - **Workstream:** `feature/ai-architecture`
 - **Established:** 2026-08-31

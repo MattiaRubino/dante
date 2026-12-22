@@ -1,5 +1,7 @@
 # DANTE
 
+[DANTE AI · HLD / LLD](docs/architecture/ai/README.md) · [Candidate and delivery status](docs/workstreams/44-implementation-plan/b00.md)
+
 DANTE is a personal operating system designed to help people understand, organize and improve real life by turning intentions, needs and possibilities into outcomes they can realistically pursue.
 
 **Compass:** *Understand life. Shape what comes next.*

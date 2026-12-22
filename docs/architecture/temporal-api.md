@@ -45,8 +45,8 @@ possono aggiungere altri casi.
 ## Dal linguaggio naturale a una capacità
 
 Questo catalogo descrive l’implementazione HTTP. Nessuna rotta è abilitata automaticamente
-come strumento AI. Applicare la [governance delle capacità](dante-ai-04b-concrete-runtime-capability-architecture.md)
-e i [confini del contesto](dante-ai-implementation-baseline-final.md#contesto-e-runtime).
+come strumento AI. Applicare la [governance delle capacità](ai/43-low-level-design/operazioni.md)
+e i [confini del contesto](ai/43-low-level-design/08-contratti.md) insieme alla [protezione degli scrittori](ai/43-low-level-design/protezione-temporale.md).
 
 1. Risolvere intenti, persona ammessa e soggetto. Se due card hanno lo stesso titolo o orario,
    disambiguare l’identità. Una modifica ricorrente richiede anche l’istanza e l’ambito.

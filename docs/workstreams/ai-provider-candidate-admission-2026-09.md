@@ -1,5 +1,7 @@
 # DANTE AI — Provider Candidate Admission — 2026-09
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 - **Status:** CURRENT C8 / P1 ADMISSION DECISION
 - **Branch:** `feature/ai-implementation`
 - **Decision date:** 2026-09-03

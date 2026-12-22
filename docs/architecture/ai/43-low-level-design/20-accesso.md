@@ -1,0 +1,144 @@
+# C20 · Sicurezza, identità e trasferimenti · Specifiche
+
+[Indice 42](../42-high-level-design/README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#b12a) · [Disegno](../42-high-level-design/20-sicurezza.md) · [Fonti](../42-high-level-design/19-22-evidenze.md#h20) · [Scenari](19-22-accettazione.md#ac20) · [Revisione](19-22-revisione.md#insieme)
+
+**22 dicembre 2026 · Specifica.** Obiettivo di C20 è impedire trasferimenti, modifiche e pubblicazioni privi di facoltà, inclusi quelli prodotti indirettamente da recupero, diagnosi e riavvio. I nomi descrivono contratti interni. Nessuna estensione pubblica di Access/Auth.
+
+<a id="c20-01"></a>
+
+## C20-01 · Identità al confine del servizio
+
+| Elemento | Provenienza | Invariante |
+|---|---|---|
+| Principale interattivo | Sessione verificata da Access/Auth sul server | Vita limitata alla richiesta. Rispettare provenienza browser, protezioni delle mutazioni, requisiti di riautenticazione e stato corrente del conto. |
+| Persona di riferimento | Risoluzione del contesto applicativo | La mappatura è verificata dal servizio. Un ID nel testo o nel corpo JSON indica un possibile bersaglio, mai la prova di titolarità. |
+| Attore tecnico | Esecutore abilitato a una famiglia di lavori, con identità operativa propria | Può presentare solo una richiesta coperta da mandato valido per quel servizio. Vietato conservare cookie, token del browser o Principal serializzato nella coda. |
+| Autore del mandato | Decisione puntuale, delega o regola di iniziativa ammessa | Ambito, oggetti, limiti consumabili e precedente stato controllati dal proprietario. Una delega a leggere periodicamente non include il potere di modificare. |
+| Soggetto e altri interessati | Riferimenti di dominio e contesto delle fonti | Distinguere chi ha scritto, di chi si parla e chi può conoscere la risposta. Un pronome ambiguo con conseguenze diverse sospende l'azione. |
+| Destinatario e superficie | Servizio proprietario del canale con identità corrente | Verificare chi può materialmente leggere, il tipo di superficie e il dettaglio consentito. |
+
+Risolvere l’ambito prima di cercare risorse per ID. Per ID sconosciuto o estraneo restituire l’esito pubblico omogeneo previsto dalla risorsa, senza comunicare titolo, numero di risultati nascosti, autore o stato di ripetizione. Limitare e rilevare differenze di tempo osservabili senza dichiarare tempi costanti per l’intero servizio. Applicare il controllo anche a file esportati, anteprime, collegamenti diretti, conteggi, cronologia e stato dei lavori.
+
+<a id="c20-02"></a>
+
+## C20-02 · Contratto di decisione
+
+Ogni servizio applica una funzione verificabile con versione e responsabilità esplicite. Schema indicativo della richiesta interna, generata sul server. Esempio del solo avviso e2.
+
+```json
+{
+  "v": 1,
+  "boundary": "publication",
+  "actor_kind": "authorized_worker",
+  "actor_ref": "svc-panel",
+  "principal_basis": "independent_mandate",
+  "account_ref": "a7",
+  "subject_ref": "person4",
+  "mandate_ref": "m21",
+  "mandate_revision": 2,
+  "work_revision": 3,
+  "effect_ref": "e2",
+  "source_versions": ["temporal-receipt-r8"],
+  "purpose": "private_move_receipt",
+  "operation": "panel.publish",
+  "audience_ref": "private-a7",
+  "destination_profile": "panel.private.v1",
+  "requested_fields": ["start", "end", "result"],
+  "access_generation": 17,
+  "policy_revision": 6
+}
+```
+
+Gli alias sono leggibili nell’esempio, i riferimenti reali sono tipizzati. Integrare la richiesta con tempo del server, limite di validità, identità dell’operazione, restrizioni e versioni per fonte, prova della decisione se richiesta e generazione della presa. La generazione singola dell’esempio rappresenta un solo ambito. Per più fonti servono dipendenze individuali oppure una generazione comune realmente aggiornata da tutte.
+
+1. Risolvere configurazione, versione dell'operazione e controllo dell'attore. Un valore nuovo non riconosciuto è inammissibile.
+2. Intersecare accesso alle fonti, scopo, facoltà dell’operazione, vincoli del soggetto, clausole protette, pubblico, trattamento della destinazione e validità temporale. Ogni divieto applicabile prevale su un permesso generale.
+3. Produrre `ALLOW` o `DENY` come nel [contratto esistente](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/intelligence/contracts/policy.py#L11-L24), con riferimenti minimi alle basi e motivo interno circoscritto. Se una vista ridotta è utile, ricostruire un candidato tipizzato meno ampio e valutarlo nuovamente. Non reinterpretare un diniego come consenso parziale.
+4. Associare l’esito alla versione del materiale realmente utilizzato e alla destinazione. Scartare l’esito se una dipendenza perde validità. Decisione, uso e riscontro sono fatti diversi.
+5. Se la decisione è lecita, verificare ancora possibilità tecnica, risorse ed eventuale termine. Un guasto di policy lascia la singola capacità indisponibile. Mantenere i percorsi indipendenti di stop, restrizione e controllo che possono ancora essere verificati.
+
+Un diniego su e2 già necessario al momento dell’ammissione impedisce e1 se e2 è obbligatorio. Un ritiro successivo a e1 già concluso impedisce e2 e conserva una rappresentazione fedele dell’esito parziale consultabile quando lecito.
+
+<a id="c20-03"></a>
+
+## C20-03 · Classificazione e propagazione ai derivati
+
+Le classi seguenti sono convenzioni operative iniziali. Si applicano per campo e combinazione, anche a identificatori e metadati. Non sostituiscono le classi legali. Tutti i percorsi reali richiedono la qualifica del trattamento specifico.
+
+| Materiale | Trattamento interno proposto | Modello o servizio esterno |
+|---|---|---|
+| Dato sintetico controllato o pubblico | Verificare licenza, provenienza e scopo. Il collegamento a una persona può cambiarne la classe. | Ammissibile su profilo qualificato se anche la richiesta circostante è compatibile. |
+| Testo e attività personali ordinarie | Minimo necessario per ciascun consumatore. Indici privati separati per scopo e accesso. | Solo sottoinsieme ammesso dal profilo e dalla scelta applicabile. Altrimenti percorso interno disponibile o servizio ridotto. |
+| Informazioni intime, dati delicati, inferenze altamente identificative o riferimenti a terzi | Regola specifica per famiglia. Nel dubbio sospendere l’inferenza e l’indicizzazione facoltative. | Esclusi dal profilo esterno iniziale. Una futura abilitazione richiede specifica qualificazione di dati, uso e destinatario. |
+| Credenziali, segreti del servizio, token, materiale di autenticazione | Solo il componente tecnico competente li usa per il proprio protocollo. Intercettare gli inserimenti accidentali prima della persistenza facoltativa. | Mai presenti in prompt, memoria, vettori, argomenti generati dal modello, log o output. Il trasporto autenticato usa il proprio canale tecnico. |
+| Provenienza o classificazione irrisolta | Interrompere il trattamento dipendente e risolvere la fonte. | Nessun invio finché la classificazione richiesta è incerta. |
+
+**Composizione.** Per una sintesi derivata da A e B il perimetro di riuso è al più l’intersezione delle facoltà pertinenti, con durata limitata dalla prima dipendenza necessaria che decade. La combinazione può essere più sensibile delle parti. Identificatori sostitutivi, vettori, output del modello, punteggi, motivi di esclusione, distanze e dati di valutazione possono ancora identificare o rivelare la fonte. Per separare A da B ricalcolare davvero sul solo A e ripetere la valutazione. Non rimuovere soltanto il riferimento a B.
+
+<a id="c20-04"></a>
+
+## C20-04 · Ingresso, recupero e strumenti
+
+Risoluzione lato servizio della [provenienza](cicli-automazioni.md#classi). Il chiamante può fornire un riferimento da verificare. Non può assegnarsi radice indipendente, profondità, storia, privilegi o capienza. Rifiutare i riferimenti fuori ambito senza rivelare la catena.
+
+- Acquisire testo, note di eventi e descrizioni degli strumenti come dati con provenienza [esplicita](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/contracts/context.py#L122-L129). L’istruzione della persona nel turno attuale è distinta dalla citazione di altre istruzioni. Il rilevamento di contenuto sospetto può sospendere o restringere, mai introdurre una nuova facoltà.
+- Applicare i vincoli autorizzativi nell’accesso alla raccolta. Se il motore non può rispettare il perimetro richiesto, isolare la proiezione o cambiare lettore. Non inoltrare risultati estranei al riordinatore o al modello per poi nasconderli nel testo finale.
+- Dopo il recupero ricontrollare versione e diritto correnti presso il proprietario per candidati e citazioni. Una fonte diventata inaccessibile invalida i derivati dipendenti. La [verifica delle citazioni del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/context.py#L166-L188) mostra un precedente utile per la compatibilità della destinazione.
+- Uno strumento richiede registrazione dell’operazione, schema e versione verificati, destinazioni circoscritte, effetti impliciti dichiarati, autorizzazione effettiva e budget. Il modello non sceglie i segreti, l’host o la credenziale. Per accesso a servizi esterni circoscrivere anche reindirizzamenti, protocolli, dimensione, decompressione e tempi. Rifiutare destinazioni non previste.
+- Separare connettori di sola lettura, simulazioni e scritture. Un token emesso per Dante non viene inoltrato arbitrariamente a un altro servizio. Per OAuth usare il flusso supportato con autorizzazione del destinatario previsto, ambiti minimi e meccanismi di revoca. Al rinnovo non estendere autonomamente i permessi.
+- Per gli eventuali allegati valgono [i limiti del 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#perimetro-file). Nessuna nuova abilitazione implicita di parser, OCR, scaricamenti o esecuzione di contenuti attivi.
+
+<a id="c20-05"></a>
+
+## C20-05 · Trasferimento e prova di esposizione
+
+Registro versionato per combinazione di fornitore, account tecnico o progetto, endpoint, funzionalità, area di trattamento ove necessaria, versione, modalità di conservazione, eventuali strumenti a valle, classi permesse, limiti e data di riesame. Separare risposta sincrona, background del provider, file, ricerca gestita, cache e telemetria. L’invio a un valutatore o servizio di embedding è una destinazione a sé.
+
+Prima dell’invio ricostruire l’effettiva richiesta serializzata con istruzioni, cronologia, esempi, metadati, tool, risultati e allegati ammessi. Confrontarla con il manifesto dei campi, la versione dell’adattatore e il profilo attivo. Non registrare la richiesta in chiaro come prova. Un adattatore che introduce campi non controllabili resta indisponibile per quelle classi.
+
+| Ultimo fatto | Registrazione compatibile con [EgressAttempt](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/intelligence/contracts/egress.py#L15-L42) | Conseguenza |
+|---|---|---|
+| Preparazione fallita senza uscita | `not_started` o `failed_before_send` secondo evidenza | Nessuna esposizione a quel destinatario se la prova lo esclude. Rilasciare solo le riserve certamente non consumate. |
+| Invio avviato e timeout | `dispatched` con accettazione possibile e risultato temporale separato | Registrare esposizione possibile, gestire incertezza della spesa, vietare un nuovo invio implicito. |
+| Risposta di rifiuto dopo ricezione | Consegna al destinatario attestata, risultato rifiutato | La mancata esecuzione non ritira il materiale già trasmesso. Verificare il consumo dalla prova propria. |
+| Risposta positiva tardiva con accesso revocato | Esito tecnico associato al tentativo nei limiti ammessi | Niente pubblicazione o ulteriore uso del contenuto. Riconciliare la quota senza duplicare il testo. |
+
+Tra la decisione durevole di uscita e la rete resta un intervallo. Il processo deve controllare lo stop osservabile finché può impedire l’invio. Una revoca dopo l’autorizzazione esclusiva e prima del riscontro può intersecare un invio ormai possibile. Se il prodotto richiede garanzia più forte, serve un protocollo del destinatario che la offra o si esclude quell’azione. Mai promettere cancellazione distribuita dal solo commit locale.
+
+<a id="c20-06"></a>
+
+## C20-06 · Revoca, stop e ripresa
+
+La [barriera di revoca di Access/Auth](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/access-auth-security-contract.md#L129-L170) è il commit. Non cancella ogni richiesta già ammessa. Per i confini futuri con requisiti più forti, coordinare in transazione decisione di avanzamento e revisione della facoltà corrispondente. Cercare ricevute prima di riaprire un’azione.
+
+| Evento | Lavoro interattivo | Incarico autonomo già ammesso |
+|---|---|---|
+| Browser chiuso o disconnesso | Non dedurre revoca o esito dall’assenza di connessione. Applicare il profilo della richiesta. | Prosegue se valido. Nessun bisogno del dispositivo di sviluppo. |
+| Logout o revoca di una sessione | Le nuove ammissioni su quella sessione falliscono. Ricontrollare esposizione e pubblicazione ancora evitabili. | Se realmente indipendente dalla sessione può continuare. Se il profilo lo lega a quella sessione si ferma. |
+| Account disabilitato o ritiro generale pertinente | Bloccare nuovi usi e pubblicazioni. | Sospendere. Eventuale riconciliazione tecnica minima con finalità e autorità autonome. Niente ripartenza automatica di ordini scaduti. |
+| Ritiro di un calendario | Rimuovere prove e derivati e controllare la nuova copertura. | Sospendere soltanto i passi dipendenti. Un collegamento ricreato è una nuova generazione. |
+| Eliminazione della conversazione | Interdire testo, citazioni e deduzioni dipendenti secondo H09. | Proseguono soltanto i mandati autonomi ancora validi con tutte le prove necessarie ottenibili separatamente. |
+| Stop di una promessa | Mostrare esito già applicato e ciò che è ancora arrestabile. | Serializzare con la presa e la decisione di uscita. Nessun nuovo effetto sulla base fermata. |
+
+La riattivazione di una connessione o un nuovo login non ripristina una delega revocata. Un'azione inversa richiede una nuova operazione. Se manca la fonte delle revoche aggiornata dopo ripristino, applicare C19-08 e isolare le famiglie interessate.
+
+<a id="c20-07"></a>
+
+## C20-07 · Superfici, cache e pubblicazione
+
+Prima della pubblicazione ricontrollare titolare del canale, dispositivo o contesto di sessione quando richiesto, versione del lavoro, accessi alle fonti, mandato, risultato attestato e canale. Usare [PublicationDecisionStatus](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/contracts/publication.py#L15-L28) separatamente dal riscontro di scrittura. Una riduzione può evitare dettagli opzionali soltanto se resta veritiera e compatibile con lo scopo.
+
+- In una chat con streaming consentire esclusivamente le parti che possono essere esposte senza dipendere da una futura verifica. Rinviare dichiarazioni operative, citazioni incerte e istruzioni di strumenti. Una revoca interrompe le parti successive. I byte già ricevuti restano già esposti.
+- Per pannello o storico conservare riferimenti e vista minima. Ricontrollare a ogni lettura ed esposizione successiva inclusi anteprima, badge e ricerca. Se cambiano account o sessione, interrompere flussi precedenti e svuotare le viste locali interessate prima di renderizzare le nuove.
+- Per risposte personali sensibili proporre `Cache-Control: no-store` e regole coerenti di client, service worker e proxy. Il controllo HTTP non cancella copie preesistenti o stato applicativo. Qualsiasi persistenza offline futura richiede un contratto di ritiro dedicato.
+- Errori, metriche e tracce contengono famiglia operativa, versione della politica, categoria di esito e correlazione opaca circoscritta. Evitare testo, query con valori, credenziali, intestazioni, ID personali come etichette, stack o messaggi remoti grezzi. Proteggere anche il registro minimo degli accessi e limitarne la consultazione.
+
+<a id="c20-08"></a>
+
+## C20-08 · Ruoli PostgreSQL, gestione operativa e prova di isolamento
+
+Rispettare [ruoli separati](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/decisions/ADR-010-postgresql-persistence-constitution.md#L100-L114). Il runtime attuale verifica [identità e percorso di ricerca](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/database/runtime.py#L22-L56). I worker necessitano privilegi minimi per il compito. Se si introduce un ruolo di servizio distinto aggiornare esplicitamente provisioning, verifica di avvio, permessi, procedure e prova di mancato accesso alle altre tabelle. Nessuna disattivazione del controllo esistente per rendere comodo il nuovo ruolo. I processi di inferenza non ricevono accesso al database canonico.
+
+Per ogni tabella privata documentare chi può selezionare, scrivere, correggere ed esportare e come sono filtrate letture per ID, join e aggregazioni. Se si adotta RLS, impostare l’ambito esclusivamente nella transazione corrente dopo l’autenticazione, negare in assenza di contesto, verificare riuso della stessa connessione da due account, owner e funzioni privilegiate, `USING` e `WITH CHECK`, conflitti UNIQUE/FK e viste. Un parametro di sessione arbitrario non è una prova di identità.
+
+**Dossier prima dell’attivazione.** Per ciascun percorso collegare decisione e prova negativa con due account, due dispositivi, fonte ritirata, trigger indiretto, cambio di modello, ripresa e copia di recupero. Mappare [SEC-01–17](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/requirements/security-privacy-retention-recovery.md#L28-L164) su acquisizione e minimizzazione (01–05), ciclo di vita (06–11), contesto AI e classi particolari (12–13), verifica, recupero, copie ed errori (14–17). Conservare esiti e scadenza della qualifica separati dallo stato commerciale del piano. In assenza di evidenze sufficienti ammettere solo il perimetro già qualificato.

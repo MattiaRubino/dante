@@ -1,0 +1,586 @@
+# B00 · Componenti, dipendenze e decisioni di transizione
+
+[Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
+
+## Aggiornamento B01 · Lettura interattiva privata
+
+La mappa B00 sotto conserva le classificazioni iniziali. In G02–03 [Intelligence](../../../apps/backend/src/dante/modules/intelligence/application/private_read.py) decide se la singola operazione può usare il contesto o presentare il risultato. In G01 [Chat](../../../apps/backend/src/dante/modules/chat/access.py) acquisisce lo stato corrente da Access e dal contesto applicativo. G26 riceve solo fase, esito e codice di rifiuto. [Punti di applicazione](produttori.md#letture-b01) · [Prove e limiti](registro.md#letture-b01).
+
+## Classificazioni iniziali
+
+Le classificazioni riguardano il destino del codice rispetto a 42 e 43. Nessuna riduce i contratti da realizzare. La classificazione per funzione prevale su quella sintetica di un file che svolge più ruoli. KEEP preserva il comportamento circoscritto, ADAPT estende il confine, REFACTOR sposta responsabilità conservando parti valide, REPLACE cambia l’implementazione della responsabilità indicata, REMOVE elimina la duplicazione dopo il passaggio, NEW copre una lacuna. Tutti gli esiti di accettazione del nuovo sistema restano da dimostrare.
+
+I percorsi partono da [backend](../../../apps/backend/), [sorgente](../../../apps/backend/src/dante/) o radice. C = [Chat](../../../apps/backend/src/dante/modules/chat/), I = [Intelligence](../../../apps/backend/src/dante/modules/intelligence/), T = [Temporal](../../../apps/backend/src/dante/modules/temporal/), S = [Search](../../../apps/backend/src/dante/modules/search/), W = [Home AI](../../../apps/web/src/features/home/ui/ai-surface/). I numeri nelle dipendenze identificano gruppi di questa mappa. I prefissi H, F e B appartengono al progetto. Il primo blocco di preparazione può precedere il blocco proprietario del contratto. Nessuna dipendenza di preparazione richiede di anticipare l’attivazione.
+
+| Gruppo | Valutazione | Blocchi | Famiglie |
+|---|---|---|---|
+| [01 · Identità e controlli HTTP](#g01) | KEEP | B01 | F14 |
+| [02 · Contratti locali e validatori](#g02) | KEEP | B01 | F03 F11 F14 |
+| [03 · Mandati, facoltà e prova minima](#g03) | NEW | B01, B11, B12 | F11 F14 |
+| [04 · HTTP, cronologia e client](#g04) | ADAPT | B02 | F01 F02 |
+| [05 · Vista Home e trasporto](#g05) | ADAPT | B02, B07 | F01 F02 F15 |
+| [06 · Regia del turno](#g06) | REPLACE | B03 | F03 |
+| [07 · Interpreti nativi e modello](#g07) | REFACTOR | B03, B11 | F03 F04 |
+| [08 · Prompt e interpretazione strutturata](#g08) | REPLACE | B03, B04 | F04 |
+| [09 · Composizione del contesto](#g09) | REFACTOR | B03, B09 | F05 |
+| [10 · Ricerca e navigazione native](#g10) | ADAPT | B09 | F07 |
+| [11 · Derivati, ricerca delle prove e indice](#g11) | NEW | B09 | F05 F07 |
+| [12 · Gateway e adattatori](#g12) | REFACTOR | B04, B13 | F04 F12 |
+| [13 · Composizione concreta duplicata nella chat](#g13) | REMOVE | B04 | F03 F12 |
+| [14 · Configurazione e destinazioni](#g14) | ADAPT | B01, B04 | F12 F14 |
+| [15 · Autorità contabile per turno](#g15) | REPLACE | B04, B05 | F12 F13 |
+| [16 · Esecuzione breve e recupero](#g16) | REFACTOR | B05 | F03 F16 |
+| [17 · Preferenze esplicite](#g17) | REFACTOR | B08 | F06 |
+| [18 · Memoria B+C e ritiro](#g18) | NEW | B08 | F06 |
+| [19 · Stime, scelte e criteri](#g19) | NEW | B10, B11 | F08 F09 |
+| [20 · Incarichi, pubblicazione e continuazione](#g20) | NEW | B05, B07 | F02 F10 F13 |
+| [21 · Disponibilità e scrittori equivalenti](#g21) | REFACTOR | B06 | F09 F13 |
+| [22 · Nucleo CP-SAT e verifica del sottoinsieme](#g22) | KEEP | B11 | F09 |
+| [23 · Piani e comandi di dominio](#g23) | REFACTOR | B06, B11 | F09 F11 |
+| [24 · Storia PostgreSQL e mappature](#g24) | KEEP | B02, B05, B08 | F13 F17 |
+| [25 · Ricevute autonome, epoche e barriera](#g25) | NEW | B01, B05 | F11 F13 F17 |
+| [26 · Capacità, diagnosi e infrastruttura](#g26) | REFACTOR | B01, B04, B05, B14 | F12 F14 F16 |
+| [27 · Registro operazioni e controllo dei cicli](#g27) | NEW | B01, B03, B04, B05, B11 | F03 F10 F11 F14 |
+| [28 · Iniziativa e attenzione](#g28) | NEW | B12 | F10 |
+| [29 · Connettori e integrazioni](#g29) | NEW | B09, B13 | F07 F11 F14 |
+| [30 · Qualificazione e laboratorio](#g30) | ADAPT | B04, B10, B14 | F16 F17 |
+
+<a id="g01"></a>
+
+## 01 · Identità e controlli HTTP · KEEP
+
+[H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B01](blocchi.md#b01)
+
+**Perimetro** — `auth/dependencies.py, provider_flow.py, bootstrap/app.py, platform/http/problem.py`
+
+Principal, account attivo, CSRF, limiti corpo, errori privati senza cache. Il callback protegge il tempo di autenticazione.
+
+**Intervento** — Mantenere il controllo della sessione della piattaforma. Non trasferire al client la risoluzione di persona o ruolo. Aggiungere le facoltà a valle in 03.
+
+**Dati e dipendenze** — Nessun trasferimento di credenziali. Le correzioni Access restano indipendenti dalla chat.
+
+**Regressioni e prove richieste** — [test_google_account_grant_session](../../../apps/backend/tests/integration/auth/test_google_account_grant_session.py), [test_private_chat](../../../apps/backend/tests/integration/database/test_home_chat.py). Sessione scaduta, stesso nome in altro account e risposte 403 senza dettagli.
+
+**Limite di rientro** — Disabilitare solo l’adattatore nuovo.
+
+<a id="g02"></a>
+
+## 02 · Contratti locali e validatori · KEEP
+
+[H04](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B01](blocchi.md#b01)
+
+**Perimetro** — `I/contracts/{work,effects,policy,egress,verification,publication,references,evidence}.py, I/ports/policy.py`
+
+WorkContract con UUIDv7, scadenza, relazione e sola lettura. Effetto limitato a NO_EFFECT. Identità e maturità separate.
+
+**Intervento** — Il confine tipizzato impedisce che una lettura attribuisca potere operativo. Mantenerlo per il profilo esistente. Nuovo mandato distinto in 03.
+
+**Dati e dipendenze** — Nessun backfill o promozione dei riferimenti a comandi.
+
+**Regressioni e prove richieste** — [test_work_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_work_contracts.py), [test_effect_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_effect_contracts.py), [test_policy_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_policy_contracts.py), [test_egress_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_egress_contracts.py). Rifiutare condizioni di approvazione nel profilo storico.
+
+**Limite di rientro** — Lasciare disponibile la sola lettura.
+
+<a id="g03"></a>
+
+## 03 · Mandati, facoltà e prova minima · NEW
+
+[H01](../../architecture/ai/43-low-level-design/profili-operativi.md#h01) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B01](blocchi.md#b01) · [B11](blocchi.md#b11) · [B12](blocchi.md#b12)
+
+**Perimetro** — `01–02, C/actions.py, C/change_basis.py`
+
+Verifiche distribuite per operazione e conferma. Manca una decisione unitaria per conseguenze espanse, canale e destinatario.
+
+**Intervento** — Distinguere autorità dell’attore, livello A–D, oggetto, finalità, versione, divieti e facoltà residue. Ricontrollare prima del commit, dell’uscita e della presentazione.
+
+**Dati e dipendenze** — Dipende da 01, 02 e 25. Identità dei mandati nuove. Una vecchia conferma non genera delega.
+
+**Regressioni e prove richieste** — [test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement](../../../apps/backend/tests/integration/database/test_home_chat.py), [test_publication_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_publication_contracts.py). Revoca fra verifica e uso, stop dopo commit.
+
+**Limite di rientro** — Negare soltanto la conseguenza priva di prova.
+
+<a id="g04"></a>
+
+## 04 · HTTP, cronologia e client · ADAPT
+
+[H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B02](blocchi.md#b02)
+
+**Perimetro** — `C/api.py, contracts.py, history.py, packages/api-client`
+
+Quattro POST, busta confrontata in admit, percorso a rami, limite pagina e stato del turno. Il replay di send non è una consultazione indipendente.
+
+**Intervento** — Assicurare la lettura delle forme storiche e la compatibilità dei client secondo il 43 durante la transizione. Introdurre chatTurnOutcome e, sulle sole superfici abilitate, chatViewPresented. Separare gli errori per operazione. Rigenerare dalla fonte.
+
+**Dati e dipendenze** — R2, 01 e 24. Conservare request locale a chat, parent, source, quote, testa attesa, lingua e zona. Nessuna fusione per UUID uguale fra chat.
+
+**Regressioni e prove richieste** — [test_private_chat](../../../apps/backend/tests/integration/database/test_home_chat.py), [test_history_pressure](../../../apps/backend/tests/integration/database/test_home_chat.py), [chat-transport.test.ts](../../../apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts). Perdere la risposta e uscire dalla prima pagina. Due schede con stessa testa.
+
+**Limite di rientro** — Client precedente sui quattro POST, esiti nuovi esclusi sulle viste incapaci.
+
+<a id="g05"></a>
+
+## 05 · Vista Home e trasporto · ADAPT
+
+[H03](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B02](blocchi.md#b02) · [B07](blocchi.md#b07)
+
+**Perimetro** — `W/remote.ts, conversation.tsx, ai-surface.tsx, controls.tsx, composer.tsx, thread.tsx, markdown.tsx, reading.ts, chat.css, surface-types.ts, home-page.tsx, home-shell.tsx, routes/_app.home.tsx`
+
+Due viste, bozza, lettura paginata, caching circoscritto, BroadcastChannel e polling. remote.ts associa un 422 ignoto a length. Il cambio di vista non deve replicare l’invio.
+
+**Intervento** — Conservare geometria inclusi 840 px del compositore espanso. Tipizzare errori e aggiornamenti per singolo esito. Riancorare elenco, focus, IME e selezione. Validare chiave di sessione e versione presentata.
+
+**Dati e dipendenze** — Dipende da 04. Invalidare dati e citazioni in cache dopo ritiro o cambio identità. Nessuna persistenza aggiuntiva del testo nel browser.
+
+**Regressioni e prove richieste** — [chat-transport.test.ts](../../../apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts), [home-page.test.tsx](../../../apps/web/src/features/home/ui/home-page.test.tsx), [home-chat.spec.ts](../../../apps/web/e2e/auth/home-chat.spec.ts). Distinguere 422 temporale, citazione ritirata, due schede e timeout. Serve ispezione reale UI.
+
+**Limite di rientro** — Disabilitare nuova presentazione, conservare rilettura e gestione incarichi dovuti.
+
+<a id="g06"></a>
+
+## 06 · Regia del turno · REPLACE
+
+[H01](../../architecture/ai/43-low-level-design/profili-operativi.md#h01) · [H04](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [B03](blocchi.md#b03)
+
+**Perimetro** — `C/service.py admit/execute/complete, C/planner.py prepare, I/application/dialogue.py, dispatch.py, strategy.py`
+
+Ordine di condizioni e primo Reply utile nel servizio. Dialogue decide per un turno proiettato. Non rappresenta contemporaneamente lettura, correzione, seguito e spesa.
+
+**Intervento** — Una regia Intelligence per clausole, dipendenze, indivisibilità, prove, P1/P2/P3 e riapertura minima. Chat resta proprietaria di ammissione conversazionale e proiezione. Mantenere annullamento, conflitto e limiti.
+
+**Dati e dipendenze** — 03–05, 07–09. Tradurre storico e stati terminali senza riaprire turni o rigiocare comandi.
+
+**Regressioni e prove richieste** — [test_dialogue_turn](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_turn.py), [test_dialogue_routing](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py), [test_paired_home_and_laboratory](../../../apps/backend/tests/integration/database/test_home_chat.py). Negazione su un solo ramo, dipendenza irrisolta, ripetizione concorrente.
+
+**Limite di rientro** — Confronto puro senza spesa né effetti. Prima del primo stato non leggibile tornare al percorso precedente, dopo mantenere lettore nuovo.
+
+<a id="g07"></a>
+
+## 07 · Interpreti nativi e modello · REFACTOR
+
+[H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [B03](blocchi.md#b03) · [B11](blocchi.md#b11)
+
+**Perimetro** — `I/application/{intent,change_intent,timeline_intent,week_intent}.py, C/ask.py, preferences.py`
+
+Parser IT/EN per forme circoscritte, rifiuto di alcuni incompleti, estrazione di un frame mascherato. Un formato valido non risolve la portata.
+
+**Intervento** — Conservare le regole precise come riconoscitori P1. P2 deve restituire segmenti, provenienza, riferimenti, residui, condizioni e negazioni. Ricostruire sul server la richiesta ammessa e verificare ciò che resta fuori schema.
+
+**Dati e dipendenze** — 06 e 08. Nessuna reinterpretazione operativa retroattiva di cronologia o testo citato.
+
+**Regressioni e prove richieste** — [test_home_dialogue](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py), [test_metered_interpretation_cannot_approve_or_invent_and_is_available_across_owners](../../../apps/backend/tests/integration/database/test_home_chat.py). Rettifica a sola anteprima, giorno ambiguo, schema corretto con oggetto inventato.
+
+**Limite di rientro** — In assenza di copertura chiedere il dato indispensabile o limitarsi all’esito ammesso.
+
+<a id="g08"></a>
+
+## 08 · Prompt e interpretazione strutturata · REPLACE
+
+[H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B03](blocchi.md#b03) · [B04](blocchi.md#b04)
+
+**Perimetro** — `I/adapters/outbound/model/home.py SYSTEM, I/application/{strategy,structured_output}.py, I/contracts/model_access.py`
+
+Prompt generale nell’adattatore, regole di forma per compiti specifici, validazione strutturale indipendente disponibile. Il prompt non è una politica di autorizzazione.
+
+**Intervento** — Sostituire la costruzione delle istruzioni con manifesto versionato per ruolo, schema, prove e operazioni consentite. Mantenere validatore e controllo semantico separati. Risposta formulata da risultati verificati. REPLACE riguarda la costruzione delle istruzioni e il contratto di interpretazione. Preservare il dialogo testuale autorizzato. Un formato operativo non diventa obbligatorio per una risposta libera.
+
+**Dati e dipendenze** — 07, 09 e 12. Identificare versioni per i tentativi in corso. Non importare testo privato nei log.
+
+**Regressioni e prove richieste** — [test_model_access_runtime](../../../apps/backend/tests/unit/modules/intelligence/test_model_access_runtime.py), [test_home_dialogue](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py). Chiavi duplicate, schema non supportato, troncamento e istruzioni in un titolo.
+
+**Limite di rientro** — Rifiuto chiuso o formulazione nativa su fatti già provati.
+
+<a id="g09"></a>
+
+## 09 · Composizione del contesto · REFACTOR
+
+[H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H10](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B03](blocchi.md#b03) · [B09](blocchi.md#b09)
+
+**Perimetro** — `C/context.py, planner.py, I/application/conversation.py, I/contracts/context.py`
+
+RECENT=24 e MAX_SIGNALS=48, selezione, citazioni e impronte con ricontrollo. Un campione del ramo non dimostra l’assenza di un fatto.
+
+**Intervento** — Piano di prova per bisogno e destinatario. Raggruppare regola, eccezione e rettifica. Calcolare busta serializzata e margini dopo schema e output. Verificare nuovamente prima dell’esposizione.
+
+**Dati e dipendenze** — 04, 10, 11, 12. Invalidare le proiezioni obsolete. Le sintesi non diventano fonti indipendenti.
+
+**Regressioni e prove richieste** — [test_context_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_context_contracts.py), [test_history_pressure](../../../apps/backend/tests/integration/database/test_home_chat.py), [test_context_source_rechecked_before_exposure_and_publication](../../../apps/backend/tests/integration/database/test_home_chat.py). Revoca tra composizione e dispatch, gruppo eccedente il budget.
+
+**Limite di rientro** — Ridurre con proiezione esatta o astenersi. Vietato tagliare un divieto.
+
+<a id="g10"></a>
+
+## 10 · Ricerca e navigazione native · ADAPT
+
+[H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H10](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [B09](blocchi.md#b09)
+
+**Perimetro** — `S/application.py, contracts.py, ports/query.py, public.py, I/contracts/{semantic_query,retrieval}.py, C/history.py library`
+
+Registro SearchFamilyRegistry, garanzie e controllo di eleggibilità. Ricerca conversazioni separata. Nessuna composizione generale di SearchApplication nella Home osservata.
+
+**Intervento** — Registrare solo fonti ammesse, conservare identità e garanzie delle famiglie, paginazione e risoluzione proprietaria. Integrare nel piano di prova senza attribuire facoltà di comando.
+
+**Dati e dipendenze** — 09, 11 e 17. Riferimenti stabili. Nessuna copia di testi privati in un nuovo catalogo per default.
+
+**Regressioni e prove richieste** — search/[test_application](../../../apps/backend/tests/unit/modules/search/test_application.py), [test_retrieval](../../../apps/backend/tests/unit/modules/intelligence/test_retrieval.py), [test_semantic_query](../../../apps/backend/tests/unit/modules/intelligence/test_semantic_query.py), [test_reference_resolution](../../../apps/backend/tests/unit/modules/intelligence/test_reference_resolution.py). Omonimi fra account, conteggi e pagine parziali.
+
+**Limite di rientro** — Escludere la fonte, esplicitare la copertura parziale.
+
+<a id="g11"></a>
+
+## 11 · Derivati, ricerca delle prove e indice · NEW
+
+[H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H10](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B09](blocchi.md#b09)
+
+**Perimetro** — `I/contracts/retrieval.py, I/application/conversation.py, tooling/ai_lab/retrieval.py`
+
+Porte, ranking di conversazione ed esperimenti. Non emerge un ciclo applicativo di indicizzazione personale con ritiro e riproducibilità.
+
+**Intervento** — Ricerca esatta e testuale, chiusura delle dipendenze, stato dell’indice per sorgente, generazione, cancellazione e ricostruzione verificabile. Vettori solo nel confronto B se scatta il criterio.
+
+**Dati e dipendenze** — 10, 17–18 e 25. Ricostruire da fonti lecite, invalidare prima della pulizia. Nessun recupero dal testo eliminato.
+
+**Regressioni e prove richieste** — [test_retrieval](../../../apps/backend/tests/unit/modules/intelligence/test_retrieval.py) e [test_dialogue_lab](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py) sono punti di partenza. Provare revoca durante reindicizzazione, ACL su risultati e ranking, ritardo dell’indice.
+
+**Limite di rientro** — Ignorare la proiezione non allineata e consultare il proprietario.
+
+<a id="g12"></a>
+
+## 12 · Gateway e adattatori · REFACTOR
+
+[H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [B04](blocchi.md#b04) · [B13](blocchi.md#b13)
+
+**Perimetro** — `bootstrap/intelligence.py, I/application/{model_access,cancellation,attempts}.py, I/ports/{model_access,provider_adapter}.py, I/adapters/outbound/model/, I/route_config.py`
+
+Runtime, configurazione identificata, adattatori Responses e Gemini, trasporto Home distinto, cancellazione e controllo dell’uso. Il planner istanzia anche il runtime.
+
+**Intervento** — Un’unica ammissione per capacità, finalità, classe dati, zona e budget. Tenere separati i protocolli. Validare risposta prima della consegna. Ogni ripiego ricostruisce il contesto ammesso.
+
+**Dati e dipendenze** — 03, 08, 09, 13–15. Mantenere impronta della configurazione e lettura delle vecchie ricevute.
+
+**Regressioni e prove richieste** — [test_model_access_runtime](../../../apps/backend/tests/unit/modules/intelligence/test_model_access_runtime.py), [test_route_config](../../../apps/backend/tests/unit/modules/intelligence/test_route_config.py), [test_gemini_interactions_adapter](../../../apps/backend/tests/unit/modules/intelligence/test_gemini_interactions_adapter.py), [test_openai_responses_adapter](../../../apps/backend/tests/unit/modules/intelligence/test_openai_responses_adapter.py), [test_provider_transport_boundaries](../../../apps/backend/tests/unit/test_provider_transport_boundaries.py). Rotta dormiente, rifiuto e cancellazione prima dell’uscita.
+
+**Limite di rientro** — Spegnere il binding, nessuna uscita alternativa implicita.
+
+<a id="g13"></a>
+
+## 13 · Composizione concreta duplicata nella chat · REMOVE
+
+[H04](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [B04](blocchi.md#b04)
+
+**Perimetro** — `C/planner.py policy_for.option, riferimenti Home in C/service.py e ledger.py`
+
+La logica della chat seleziona ruoli concreti, istanzia ModelAccessRuntime e usa direttamente tariffa e flag del trasporto.
+
+**Intervento** — Ritirare questa responsabilità dalla chat dopo la parità del punto 12. Conservare il profilo Home isolato e i vincoli specifici. Non eliminare planner, ledger o adattatori in blocco.
+
+**Dati e dipendenze** — 12, 14 e 15. Drenare tentativi e conservare decoder delle revisioni pendenti. Nessuna seconda invocazione di confronto.
+
+**Regressioni e prove richieste** — [test_home_dialogue](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py), [test_dialogue_routing](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py), [test_paired_home_and_laboratory](../../../apps/backend/tests/integration/database/test_home_chat.py). Vincolo esclusivo Home e nessuna promozione di binding di laboratorio.
+
+**Limite di rientro** — Prima dello scambio una sola factory abilitata. Dopo il ritiro bloccare nuovi invii in caso di divergenza.
+
+<a id="g14"></a>
+
+## 14 · Configurazione e destinazioni · ADAPT
+
+[H03](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B01](blocchi.md#b01) · [B04](blocchi.md#b04)
+
+**Perimetro** — `config/intelligence/revisions/, I/adapters/outbound/model/{pricing,provider_http,home,openai_sdk,gemini_http}.py, infra/compose/uat-chat.yaml`
+
+Home opt-in con DANTE_UAT_CHAT_ENABLED e percorso di chiave. Responses, ruoli luna/terra/sol, senza strumenti remoti o stato conversazionale provider. Astra nel tariffario non implica attivazione.
+
+**Intervento** — Inventario versionato per servizio e trattamento, separazione ambiente e qualificazione per profilo. Preservare nessun retry implicito e trasporto sostituibile. Il supporto ibrido richiede profili qualificati.
+
+**Dati e dipendenze** — 12, 15, 26. Conservare revisioni e scadenze. Nessuna copia di segreti o abilitazione automatica.
+
+**Regressioni e prove richieste** — [test_route_config](../../../apps/backend/tests/unit/modules/intelligence/test_route_config.py), [test_openai_sdk_transport](../../../apps/backend/tests/unit/modules/intelligence/test_openai_sdk_transport.py), [test_gemini_http_transport](../../../apps/backend/tests/unit/modules/intelligence/test_gemini_http_transport.py), [test_uat_tunnel_config](../../../apps/backend/tests/test_uat_tunnel_config.py). Verificare con sostituti credenziale assente e destinazione vietata.
+
+**Limite di rientro** — Disabilitare uscita. Le letture locali ammesse rimangono disponibili.
+
+<a id="g15"></a>
+
+## 15 · Autorità contabile per turno · REPLACE
+
+[H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [B04](blocchi.md#b04) · [B05](blocchi.md#b05)
+
+**Perimetro** — `C/ledger.py lock_budget, affordable, claim, settle, aggregate, I/application/attempts.py, pricing.py`
+
+Lock monetario globale, SUM dei charge dei turni, limite UAT 10 USD e 0,10 USD per turno. Tariffa e token per attempt. Una somma storica serializzata cresce col volume e non governa lavoro fuori chat.
+
+**Intervento** — Registro economico per ambito, periodo, risorsa e tentativo, riserve atomiche, costo certo e massimo residuo, rettifiche idempotenti. Conservare precisione e divieto di rete sotto lock.
+
+**Dati e dipendenze** — 12, 14, 24. C22-08. Importare dettagli o apertura di saldo per importi senza dettaglio. Mai sommare turno e tentativi. Tenere esposizioni ignote anche dopo delete.
+
+**Regressioni e prove richieste** — [test_provider_accounting_and_restart](../../../apps/backend/tests/integration/database/test_home_chat.py), [test_dialogue_lab](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py). Competizione sull’ultima unità, doppia ricevuta tardiva, cambio periodo e rettifica sopra tetto.
+
+**Limite di rientro** — Fermare nuove spese. Dopo primo costo autonomo solo riconciliazione compatibile e correzione in avanti.
+
+<a id="g16"></a>
+
+## 16 · Esecuzione breve e recupero · REFACTOR
+
+[H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B05](blocchi.md#b05)
+
+**Perimetro** — `C/api.py BackgroundTasks, service.py complete, ledger.py recover/recovery_worker, bootstrap/lifespan.py`
+
+Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 secondi, fino a 100 per scansione con lock e skip_locked e attesa di 30 secondi fra scansioni. Recupera stati senza ripetere l’invio. Non garantisce una promessa differita.
+
+**Intervento** — Tenere il percorso breve per lavoro locale al turno. Separare proprietà dei tentativi, recupero contabile e lavoro dovuto. Un solo recuperatore autorizzato per generazione.
+
+**Dati e dipendenze** — 15, 20, 25. Drenare task e classificare le prese attive prima dello scambio. Nessuna conversione di pending in incarico.
+
+**Regressioni e prove richieste** — [test_provider_accounting_and_restart](../../../apps/backend/tests/integration/database/test_home_chat.py), [test_dialogue_turn](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_turn.py). Arresto fra ammissione, dispatch e pubblicazione. Esito tardivo dopo stop.
+
+**Limite di rientro** — Bloccare nuove prese, mantenere regolazione e stop.
+
+<a id="g17"></a>
+
+## 17 · Preferenze esplicite · REFACTOR
+
+[H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B08](blocchi.md#b08)
+
+**Perimetro** — `C/preferences.py, mappings/chat.py, application_context.py, activity.py, revisione 205`
+
+Durata e fascia per attività con livello base o temporaneo, pausa, conferma e revisione. Sostituzione dell’intero record di livello.
+
+**Intervento** — Lettore compatibile C09-08 e semantica per campo. Un temporaneo mancante eredita. Una base mancante resta non specificata. Conservare persona, zona, periodo e revisione.
+
+**Dati e dipendenze** — 24 e 18. Importazione per account, persona, attività e livello. Nessun MASK inventato. Valore di pausa nullo trattato secondo il lettore storico, senza nuovo consenso.
+
+**Regressioni e prove richieste** — [test_private_memory_declarations_and_civil_week_expiry](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py), [test_live_day_and_confirmed_memory_across_private_branches](../../../apps/backend/tests/integration/database/test_home_chat.py). Correzione parziale, cambio fuso, pausa e scadenza.
+
+**Limite di rientro** — Prima della prima sospensione per campo ripiegare solo se equivalente. Poi lettura compatibile e blocco scritture incompatibili.
+
+<a id="g18"></a>
+
+## 18 · Memoria B+C e ritiro · NEW
+
+[H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B08](blocchi.md#b08)
+
+**Perimetro** — `C/history.py change, preferences.py, contratti context/retrieval`
+
+Eliminazione del testo e preferenze confermate sono distinte. Mancano sostegni tipizzati, ipotesi e rettifica transitiva.
+
+**Intervento** — Separare candidato, fatto operativo e regola adottata. Tempo di validità e di conoscenza, sostegni indipendenti, blocco sincrono del riuso e pulizia tracciata. Rispettare oblio esteso.
+
+**Dati e dipendenze** — 17, 20, 24–25. Trasferire solo fonti dimostrabili. Alla cancellazione preservare regole adottate separatamente e obblighi autonomi validi.
+
+**Regressioni e prove richieste** — [test_private_chat](../../../apps/backend/tests/integration/database/test_home_chat.py) e prove memoria esistenti. Aggiungere sostegno unico o indipendente, revoca durante lavoro, ripristino precedente al ritiro.
+
+**Limite di rientro** — Bloccare derivati e ricostruire sotto barriera. Mai riaprire da copia obsoleta.
+
+<a id="g19"></a>
+
+## 19 · Stime, scelte e criteri · NEW
+
+[H11](../../architecture/ai/43-low-level-design/profili-operativi.md#h11) · [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [B10](blocchi.md#b10) · [B11](blocchi.md#b11)
+
+**Perimetro** — `C/week.py describe/confirm, W/conversation.tsx, Temporal Session e Actual`
+
+Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tutte le alternative.
+
+**Intervento** — E0 contesto, E1 stime con copertura, E2 spareggio reversibile fra alternative comparabili. Separare metodo, risultato e implementazione. Includere coorti, sensibilità e revisione.
+
+**Dati e dipendenze** — 04, 17–18 e 11. Non dedurre esposizioni storiche da un piano scelto. Ricalcolare dopo ritiro e rettifica.
+
+**Regressioni e prove richieste** — [test_candidate_solver](../../../apps/backend/tests/test_candidate_solver.py) e [test_home_chat](../../../apps/backend/tests/integration/database/test_home_chat.py) non qualificano E2. Provare alternative mai viste, scelta obbligata, duplicato, periodo dominante e confidenza insufficiente.
+
+**Limite di rientro** — Sospendere l’influenza di E2, mostrare incertezza e conservare scelte esplicite.
+
+<a id="g20"></a>
+
+## 20 · Incarichi, pubblicazione e continuazione · NEW
+
+[H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B05](blocchi.md#b05) · [B07](blocchi.md#b07)
+
+**Perimetro** — `Confine futuro incarichi, C/ledger.py e platform/email/outbox.py come confronti`
+
+Nessun servizio di monitoraggio autonomo identificato. L’outbox email appartiene alla piattaforma email.
+
+**Intervento** — T1 ammissione, T2 presa con scadenza, T3 verifica e unica card privata nella transazione, T4 stop/revisione. Termine esclusivo, lacune e inventario indipendente dalla chat.
+
+**Dati e dipendenze** — 03, 04, 15, 21, 24–25 e 27. Nuove chiavi di lavoro, slot e pubblicazione. Mai derivare incarichi dalla cronologia.
+
+**Regressioni e prove richieste** — Nuova prova PostgreSQL e browser. Perdere risposta, chiudere browser, saltare un controllo, anteporre stop, eliminare chat e garantire zero movimenti.
+
+**Limite di rientro** — Chiudere nuove ammissioni, proseguire controlli autorizzati, revoca e riconciliazione degli obblighi validi.
+
+<a id="g21"></a>
+
+## 21 · Disponibilità e scrittori equivalenti · REFACTOR
+
+[H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [B06](blocchi.md#b06)
+
+**Perimetro** — `C/ask.py, timeline_checks.py, T/execution_window.py, session_panel_api.py, session_runtime.py, schedule.py, occurrence.py e inventario scrittori`
+
+Letture giornaliere e di sessione, controlli locali su orari e occupazioni. La modalità joined_serializable verifica isolamento del padre. Non dimostra copertura di ogni scrittore.
+
+**Intervento** — Assess del dominio con WINDOW, NO_WINDOW, UNKNOWN, DENIED. Radice per persona, appartenenza, base ed epoca. Proteggere tutti gli scrittori equivalenti prima di promettere disponibilità.
+
+**Dati e dipendenze** — 20 e 24. Inizializzare guardia sotto protezione, drenare scrittori precedenti. Conservare identità di occorrenza, storico ed entrambe le zone.
+
+**Regressioni e prove richieste** — [test_schedule_forms_precision_dst](../../../apps/backend/tests/integration/temporal/test_schedule_forms_precision_dst.py), [test_session_runtime](../../../apps/backend/tests/integration/temporal/test_session_runtime.py), [test_home_dialogue](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py). Inserimento nel vuoto, eccezione da altro giorno, ora ripetuta e cambio di sessione.
+
+**Limite di rientro** — Escludere dal percorso garantito il perimetro non protetto. L’assenza di prova lascia UNKNOWN.
+
+<a id="g22"></a>
+
+## 22 · Nucleo CP-SAT e verifica del sottoinsieme · KEEP
+
+[H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [B11](blocchi.md#b11)
+
+**Perimetro** — `T/week_solver.py, plan_candidate_solver.py, C/week.py snapshot/preview/confirm`
+
+Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e carico. Il solver settimanale distingue ottimo, infattibilità e ricerca incompleta.
+
+**Intervento** — Conservare il nucleo deterministico nell’inviluppo verificato. Il problema completo, la prova con X fisso, il confronto di metodo e la verifica finale vanno imposti dal livello 23.
+
+**Dati e dipendenze** — 19, 21. Nessuna migrazione di proposte come permessi. Versionare input, base e criterio.
+
+**Regressioni e prove richieste** — [test_joint_optimum_matches_an_independent_exhaustive_search](../../../apps/backend/tests/test_candidate_solver.py), [test_compare_stability_and_balance_without_dropping_a_priority](../../../apps/backend/tests/test_candidate_solver.py). Timeout e soluzione peggiore con X fermo.
+
+**Limite di rientro** — Mantenere simulazione perimetrata, negare necessità non dimostrata.
+
+<a id="g23"></a>
+
+## 23 · Piani e comandi di dominio · REFACTOR
+
+[H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [B06](blocchi.md#b06) · [B11](blocchi.md#b11)
+
+**Perimetro** — `C/actions.py, changes.py, calendar_changes.py, series_changes.py, recording_changes.py, plan_changes.py, temporal_gateway.py, week.py, T/personal_plan.py, personal_changes.py`
+
+Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi e verifica delle ricevute. Parte della composizione operativa vive in Chat.
+
+**Intervento** — Dominio responsabile di valutazione e commit. Separare risultato, metodo e collocazione. Verificare problema completo con e senza X, aggiornare basi anche esterne alla fascia. Collegare seguito dovuto nella stessa transazione.
+
+**Dati e dipendenze** — 03, 07, 19, 21–22, 24–25. Conservare ricevute e possibilità d’inversione consentite, invalidare proposte incompatibili. Non confondere evento, attività, routine, regola, occorrenza, schedule, sessione e actual.
+
+**Regressioni e prove richieste** — [test_calendar_edits_verify_every_receipt](../../../apps/backend/tests/integration/database/test_home_chat.py), [test_session_recording_editor](../../../apps/backend/tests/integration/temporal/test_session_recording_editor.py), [test_candidate_solver](../../../apps/backend/tests/test_candidate_solver.py). Esempio oc16, serie immutata, conferma obsoleta e fallimento intermedio.
+
+**Limite di rientro** — Prima del commit ricalcolo o anteprima. Dopo, riconciliare il fatto e usare solo operazione inversa ammessa.
+
+<a id="g24"></a>
+
+## 24 · Storia PostgreSQL e mappature · KEEP
+
+[H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B02](blocchi.md#b02) · [B05](blocchi.md#b05) · [B08](blocchi.md#b08)
+
+**Perimetro** — `migrations/versions/203–206 per suffisso, platform/database/mappings/, docs/database/dictionary/`
+
+Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e preferenze hanno già identità utilizzabili.
+
+**Intervento** — Preservare immutabilità delle revisioni e compatibilità di lettura. Qualsiasi nuova relazione richiede revisione forward, mapping, Dictionary, ACL e prova di upgrade nella stessa modifica.
+
+**Dati e dipendenze** — R2. Controllare testa reale, null, storici cancellati, unità e popolazioni prima dell’espansione. Nessun downgrade distruttivo.
+
+**Regressioni e prove richieste** — [test_migrations](../../../apps/backend/tests/integration/database/test_migrations.py), [test_current_catalog](../../../apps/backend/tests/integration/database/test_current_catalog.py), [test_database_current_catalog](../../../apps/backend/tests/integration/database/test_database_current_catalog.py) e prove cataloghi. Installazione vuota, evoluzione da 202 e 206, privilegi effettivi.
+
+**Limite di rientro** — Lasciare espansioni inattive. Solo lettori compatibili dopo la prima scrittura nuova.
+
+<a id="g25"></a>
+
+## 25 · Ricevute autonome, epoche e barriera · NEW
+
+[H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B01](blocchi.md#b01) · [B05](blocchi.md#b05)
+
+**Perimetro** — `C/service.py prior, history.py change, ledger.py, infrastruttura recovery`
+
+Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazione azzera timeline_action. Recovery PostgreSQL non classifica gli effetti nel tratto perduto.
+
+**Intervento** — Busta attestata dal server, epoca, clausola, ricezione, chiave di conseguenza, generazione, uscita e riscontro indipendenti. Interdire vecchi esecutori e riaprire selettivamente.
+
+**Dati e dipendenze** — 01, 03, 15, 24. Importare solo prove univoche. Trattenere minimo di riconciliazione. Non riprodurre da payload assente o backup vecchio.
+
+**Regressioni e prove richieste** — [test_migrations](../../../apps/backend/tests/integration/database/test_migrations.py), [test_private_chat](../../../apps/backend/tests/integration/database/test_home_chat.py) e prove recovery. Due storie con stessa request, doppio commit incerto, revoca dopo backup e dispositivo vecchio.
+
+**Limite di rientro** — Isolare famiglia o epoca. Conservare controllo, lettori e acquisizione lecita delle prove tardive.
+
+<a id="g26"></a>
+
+## 26 · Capacità, diagnosi e infrastruttura · REFACTOR
+
+[H03](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B01](blocchi.md#b01) · [B04](blocchi.md#b04) · [B05](blocchi.md#b05) · [B14](blocchi.md#b14)
+
+**Perimetro** — `platform/observability/, bootstrap/lifespan.py, I/contracts/{resource,evidence}.py, I/ports/{runtime_evidence,resource_control}.py, infra/uat/, compose, tooling/uat.sh`
+
+Tracce e protezioni di piattaforma, limiti locali, lock e riserve. Nessun inventario unico delle risorse disponibili per incarico e controllo.
+
+**Intervento** — Ammissione equa tra processi, risorse riservate ai controlli e ultimo avvio utile. Distinguere fasi e denominatori per clausola, ritardo e consumo. Esportazione a elenco chiuso.
+
+**Dati e dipendenze** — 03, 12, 15 e 25. Separare destinazioni di log da inferenza. Nessun prompt in telemetria o migrazione di log come memoria.
+
+**Regressioni e prove richieste** — [test_observability_logging](../../../apps/backend/tests/test_observability_logging.py), [test_observability_runtime](../../../apps/backend/tests/test_observability_runtime.py), [test_resource_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_resource_contracts.py), [test_uat_tunnel_config](../../../apps/backend/tests/test_uat_tunnel_config.py). Saturazione, allarme senza testo, stop disponibile e ripresa sotto carico.
+
+**Limite di rientro** — Ridurre lavoro opzionale, isolare export o binding guasto. Preservare stop e recupero.
+
+<a id="g27"></a>
+
+## 27 · Registro operazioni e controllo dei cicli · NEW
+
+[H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B01](blocchi.md#b01) · [B03](blocchi.md#b03) · [B04](blocchi.md#b04) · [B05](blocchi.md#b05) · [B11](blocchi.md#b11)
+
+**Perimetro** — `C/actions.py, temporal_gateway.py, I/contracts/policy.py, S/application.py`
+
+Dispatch esplicito, azioni autorizzate localmente. Un registro di famiglie Search non descrive comando, effetto o causalità. Home non abilita tool nativi provider.
+
+**Intervento** — Descrittore per operazione e versione, autorizzazione server, prerequisiti, risultato, costo, retry e riconciliazione. Radice e causa immediata prima di spesa o mutazione. Nessun arco automatico implicito.
+
+**Dati e dipendenze** — 03, 06, 12, 20 e 25. Nessuna conversione di trace in origine. Propagare identità ai derivati anche su strumenti interni.
+
+**Regressioni e prove richieste** — [test_effect_contracts](../../../apps/backend/tests/unit/modules/intelligence/test_effect_contracts.py), [test_provider_transport_boundaries](../../../apps/backend/tests/unit/test_provider_transport_boundaries.py). V31–V50, ritorno diretto, convergenza di due rami e avanzamento finito.
+
+**Limite di rientro** — Disattivare l’arco problematico mantenendo controllo e prosecuzioni dovute.
+
+<a id="g28"></a>
+
+## 28 · Iniziativa e attenzione · NEW
+
+[H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B12](blocchi.md#b12)
+
+**Perimetro** — `Confine futuro di iniziativa. C/ask.py e session_panel_api.py offrono letture`
+
+Un risultato di disponibilità e un promemoria nativo non autorizzano iniziativa generalizzata.
+
+**Intervento** — Arbitrare tra occasione alla visita, monitoraggio richiesto e interruzione ammessa. Misurare novità, silenzio, scadenza, canale e budget comune.
+
+**Dati e dipendenze** — 19, 20, 23, 26 e 27. Nessuna impostazione di contatto ricavata da vecchia conversazione.
+
+**Regressioni e prove richieste** — Nuove prove su due trigger della stessa causa, visita tardiva, revoca e ritardo di pubblicazione. Non riusare test email come prova.
+
+**Limite di rientro** — Spegnere iniziativa facoltativa, preservare obblighi e ricevute.
+
+<a id="g29"></a>
+
+## 29 · Connettori e integrazioni · NEW
+
+[H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B09](blocchi.md#b09) · [B13](blocchi.md#b13)
+
+**Perimetro** — `Confine Integration Hub, I/ports/provider_adapter.py, auth/provider_flow.py`
+
+Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizzazione di un calendario o mandato di scrittura esterno.
+
+**Intervento** — Profilo per operazione, cursore e generazione, prova di indipendenza, versioni, esito ambiguo e riconciliazione. Futuri Mondi attraverso lo stesso registro.
+
+**Dati e dipendenze** — 03, 10, 25 e 27. Non riciclare credenziali di login. Importare solo fatti attribuibili. Separare campi locali ed esterni.
+
+**Regressioni e prove richieste** — Nuove prove con connettore disabilitato o simulato. Pagina mista, eco, 202 seguito da stop, callback e polling duplicati.
+
+**Limite di rientro** — Lettura ammessa o quarantena. Nessuna nuova emissione dubbia.
+
+<a id="g30"></a>
+
+## 30 · Qualificazione e laboratorio · ADAPT
+
+[H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B04](blocchi.md#b04) · [B10](blocchi.md#b10) · [B14](blocchi.md#b14)
+
+**Perimetro** — `tooling/ai-evals/, apps/backend/tooling/ai_lab/, config/intelligence/lab/, tests, docs/development/test-case-registry.json`
+
+Fixture sintetiche, mock, routing, strumenti di costo, corpus e prove di confine. Qualificazione storica limitata alle rispettive versioni.
+
+**Intervento** — Mantenere casi indipendenti e confronti ripetibili. Separare utilità, sicurezza, costo e latenza. Attestare composizione e scadenza, criteri per popolazione e decisione. Nessuna dipendenza di runtime dagli strumenti.
+
+**Dati e dipendenze** — Tutti i proprietari. Conservare risultati originali, inventariare asserzioni e prove mancanti. Non promuovere gli AC a file di test.
+
+**Regressioni e prove richieste** — [test_dialogue_lab](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py), [test_dialogue_routing](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py), [test_eval_tooling](../../../tooling/ai-evals/tests/test_eval_tooling.py), [test_decision_extension_v4](../../../tooling/ai-evals/tests/test_decision_extension_v4.py). Controllo negativo, riproducibilità e capacità escluse dall’attivazione.
+
+**Limite di rientro** — Nessun rilascio del profilo privo di prova. Tornare solo a una composizione ancora qualificata e leggibile.

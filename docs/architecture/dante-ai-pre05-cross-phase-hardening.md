@@ -1,5 +1,7 @@
 # DANTE PRE-AI05 — Cross-Phase Hardening
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CLOSED / STRUCTURALLY ACCEPTED / PRE05-H01..H19
 - **Branch:** `feature/ai-architecture`
 - **Established:** 2026-09-02
@@ -330,7 +332,7 @@ WorkContract + consequence + current eligibility
 
 ## 13. PRE05-H12 — Old pre-Physical AI/context file is historical
 
-`docs/architecture/ai-context-runtime-boundaries.md` remains useful pre-Physical evidence but its old `CURRENT — Phase 6` header is not current AI authority.
+[`ai-context-runtime-boundaries.md`](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/ai-context-runtime-boundaries.md) remains useful pre-Physical evidence but its old `CURRENT — Phase 6` header is not current AI authority.
 
 Current navigation must classify it as:
 

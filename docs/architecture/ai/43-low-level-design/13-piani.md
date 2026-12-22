@@ -1,0 +1,113 @@
+# H13 · Pianificazione e ripianificazione · Specifiche
+
+[Mappa 42](../42-high-level-design/README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r08) · [Architettura](../42-high-level-design/13-pianificazione.md) · [Fonti e codice](../42-high-level-design/10-14-evidenze.md#h13) · [Scenari](10-14-accettazione.md#ac13) · [Revisione](10-14-revisione.md)
+
+**22 dicembre 2026 · Contratti logici.** Il risultato contiene distintamente la prova di un piano, la copertura della ricerca e la natura di ogni affermazione ammessa. Le formule seguenti specificano le proprietà richieste nel caso guida. Nessuna invocazione del solver fa parte dello studio.
+
+<a id="c13-01"></a>
+
+## C13-01 · Problema immutabile e controllo di completezza
+
+| Parte di PlanningProblem | Requisito minimo |
+|---|---|
+| identity | Revisione del problema, lavoro e clausole, titolare, scopo, orologio di riferimento, validità, profilo di calcolo. Una variante ha un nuovo riferimento e conserva il genitore. |
+| baseline | Programma, metodologia, obiettivo, calendario, eccezioni, preferenze, registrazioni applicabili, frontiere degli insiemi, revisione di autorizzazione. Distinguere oggetti esistenti, simulati e protetti. |
+| work | Unità e quantità residue, divisibilità, prerequisiti, sostituti, obbligatorietà, intervalli ammissibili per blocco, preparazione, pause, recuperi ed eventuali limiti di carico. |
+| time_and_resources | Calendari e zone, intervalli semiaperti, risorse con capacità, luoghi, indisponibilità e relazioni di viaggio. Esplicitare quali risorse si possono sovrapporre. |
+| freedom | Cambi ammessi in simulazione, vincoli rigidi, parti congelate per ricerca locale, condizioni da dimostrare prima di una futura adozione. |
+| objective | Criteri e ordine H12, criteri di diversità, domande di necessità, ottimo o semplice esistenza. Distinguere livelli obbligatori e facoltativi. |
+| budget | Limite totale dal ricevimento, margine per verifica e restituzione, dimensioni massime di modello, risorse e varianti. Superamento → esito limitato, mai taglio invisibile. |
+
+Prima della compilazione controllare identità, estremi, unità, domini vuoti, riferimenti mancanti, cicli di prerequisiti e risorse incompatibili. Un input invalido deve restare distinguibile da un problema valido senza soluzione. Attribuire a ogni vincolo un ID di dominio, un responsabile e una delle seguenti coperture.
+
+- **Esatta.** Soluzioni reali e rappresentate coincidono per la proprietà da dimostrare.
+- **Rilassata.** Si ammettono più soluzioni. Se persino questo soprainsieme è impossibile, il problema originale è impossibile. Ogni soluzione positiva va verificata e può fallire.
+- **Ristretta.** Si esplora un sottoinsieme, per esempio una griglia di 15 minuti o un giorno congelato per convenienza. Una soluzione valida è un testimone. Un esito negativo non basta per il problema completo.
+- **Non classificabile.** Vincoli mancanti insieme a restrizioni arbitrarie possono produrre entrambi gli errori. Nessuna dimostrazione globale. Solo i risultati positivi integralmente verificabili per il perimetro reale sono presentabili.
+
+Le proprietà valgono sulla proiezione delle soluzioni nella stessa semantica. Un vincolo rilassato più un altro ristretto non si compensano. Per provare un ottimo è possibile combinare un limite valido del rilassamento con una soluzione reale dello stesso valore, sullo stesso obiettivo.
+
+<a id="c13-02"></a>
+
+## C13-02 · Tempo e disponibilità
+
+Convertire l'intervallo civile richiesto con il servizio temporale. Conservare fuso d'origine e del destinatario, regola di decorrenza, estremi assoluti e revisione delle regole di zona quando disponibile. Una giornata civile può durare 23 o 25 ore. Risolvere orari inesistenti o doppi prima del calcolo secondo le regole del dominio. Se una scelta di offset cambia il risultato, restituire ambiguità. Un evento tutto il giorno conserva il proprio significato civile e la sua effettiva regola di occupazione. Rispettare fusi di partenza e arrivo distinti.
+
+**Confine del candidato.** Il [controllo della chat](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/timeline_checks.py#L40-L74) rifiuta nel percorso citato elementi non rappresentabili come `clock`, estremi su giorni diversi e giornate la cui durata effettiva non è 24 ore. Conservare il rifiuto fino alla qualifica dell’estensione. Le primitive [classify_local_time e resolve_local_time](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/time.py#L141-L172) sono riusabili. Il servizio che trasforma le occorrenze della timeline in intervalli deve ancora sostenere la [prova comune di disponibilità](raccordi.md#tempo), inclusi i casi in cui due orari locali ordinati celano un’ora ripetuta. Un percorso che rifiuta un caso non dimostra l’impossibilità del piano.
+
+Per una risorsa indivisibile, includere occupazioni che intersecano il periodo anche se iniziate prima. Recuperare vicini utili oltre il bordo per riposo, viaggio e preparazione. Ordinare, unire gli intervalli bloccanti e sottrarli dalla disponibilità. Due intervalli adiacenti non si sovrappongono, ma un vincolo di transizione può renderli incompatibili. Se la durata occupata è fissa D, una finestra [a,b) ammette partenze da a fino a b−D incluso. Un intervallo non positivo è scartato con il motivo corretto. Per più risorse simultanee intersecare disponibilità. Per capacità maggiori di uno, sottrarre le quantità concorrenti e rispettare il picco istantaneo.
+
+Se il viaggio dipende dalla sequenza, calcolare la transizione fra predecessore e successore effettivi. Per i → j nella sequenza scelta imporre `start_j ≥ end_i + transfer(i,j,departure) + buffer(i,j)`. Un tragitto intermedio può cambiare sede. Non applicare a tutte le coppie un costo che ha significato soltanto per vicini. Se durata e partenza si influenzano, usare fasce conservative documentate o ricontrollare il tragitto sulla soluzione. Un fallimento della stima prudenziale non dimostra l'impossibilità con il viaggio reale.
+
+<a id="c13-03"></a>
+
+## C13-03 · Modello verificabile delle due ore
+
+Settimana 11–17 gennaio 2027, Europe/Rome. Slot consentiti martedì 12 dalle 18.00 alle 19.10, venerdì 15 dalle 16.00 alle 17.10, sabato 16 dalle 10.00 alle 10.50, domenica 17 dalle 10.00 alle 10.40. Preparazione continua all'inizio, esercizio immediatamente successivo. Nessuna sovrapposizione, al massimo una seduta in ciascuno dei quattro giorni, nessuna ulteriore risorsa. Ogni minuto intero è ammesso. In altri problemi la granularità deve essere giustificata dal dominio.
+
+Per ogni finestra i di ampiezza Wᵢ introdurre presenza binaria yᵢ, minuti attivi interi xᵢ, partenza sᵢ e intervallo opzionale.
+
+- `30 yᵢ ≤ xᵢ ≤ 60 yᵢ`, durata occupata `dᵢ = xᵢ + 10 yᵢ`. Se presente, l'occupazione deve stare per intero nella finestra. Se assente, nessun contributo, nessun costo, nessuna precedenza attiva.
+- `Σ xᵢ = 120` nel caso esatto. Usare il comparatore corretto di H12 per altri obiettivi. Risorse esclusive con NoOverlap o capacità cumulative per domande multiple. Per un insieme di finestre dello stesso giorno applicare anche il limite giornaliero.
+- Per un metodo tra più alternative, selezionare una sola alternativa se richiesta. Vincolare le presenze dei relativi compiti a quella scelta. Un prerequisito obbligatorio per un successore presente deve essere soddisfatto in precedenza o essere già validato. Non farlo scomparire rendendo opzionali entrambi.
+- Variabili assenti con valori convenzionali solo se non restringono il problema. Imporre simmetrie esclusivamente fra lavori realmente intercambiabili per predecessori, identità, preferenze ed effetti.
+- Per ridurre le serate, collegare un indicatore per giorno all’esistenza di almeno un’occupazione serale. Contare le date, evitando di sommare blocchi nello stesso giorno. Per stabilità confrontare gli oggetti adottati esempio per esempio, distinguendo omissione, sostituzione, spostamento e cambio di durata.
+
+**Verifica manuale di B.** Venerdì 16.00–16.10 preparazione e 16.10–17.00 esercizio. Sabato 10.00–10.10 e 10.10–10.50. Domenica 10.00–10.10 e 10.10–10.40. Lavoro 50 + 40 + 30. Occupazione 60 + 50 + 40. Nelle tre finestre diurne la capacità massima attiva è 60 + 40 + 30. Senza sera con due sedute il massimo è 100. Tre sono necessarie. L'ultima obbliga a 30. Le due precedenti devono totalizzare 90, con la prima fra 50 e 60. Esistono undici ripartizioni intere di durata per quel sottoinsieme di giorni. Il numero di orari possibili è diverso. Se la persona chiede il picco più basso, 50 è il minimo perché le due ultime insieme non superano 70.
+
+**Effetto soglia.** Senza sera e con preparazione di 15 minuti le capacità sono 55, 35, 0 perché nella terza finestra restano 25 minuti, meno dei 30 obbligatori. Prolungare l'ultima finestra di cinque minuti permette 55 + 35 + 30. È il minimo prolungamento di quella sola finestra con gli altri vincoli fissi. Non affermare che servano trenta minuti aggiuntivi di disponibilità. Qualsiasi modifica richiede il mandato pertinente.
+
+<a id="c13-04"></a>
+
+## C13-04 · Ricerca, stabilità e varianti
+
+1. Costruire il grafo di dipendenze attraverso sovrapposizioni possibili, precedenze, risorse, limiti condivisi, scadenze e obiettivi. Anche due giorni disgiunti sono collegati da un massimo settimanale. Espandere dal cambiamento fino ai confini verificabili.
+2. Congelare i divieti reali per ogni variante. Marcare separatamente le decisioni bloccate provvisoriamente per risparmiare ricerca. Compilare e tentare la riparazione. Se manca un testimone o il costo supera la soglia richiesta, riaprire legami di confine e poi il problema congiunto entro il budget. Un conflitto locale non autorizza automaticamente un cambio di metodo.
+3. Per CP-SAT usare unità intere e controllare limiti aritmetici prima di scalare coefficienti o durate. Per ogni livello prioritario ottimizzare, leggere stato, obiettivo e limite, quindi fissare il valore solo se provato per la precisione richiesta. Se la configurazione ammette tolleranza, verificare che basti per la conclusione esposta. Riservare il tempo residuo ai livelli successivi e al verificatore.
+4. Per un’alternativa significativa escludere la firma delle conseguenze già presentate, per esempio insieme dei giorni e metodo, oppure cambiare la precedenza fra criteri flessibili a scopo di confronto. Dichiarare la diversa ipotesi. La seconda ricerca non cambia il significato della prima.
+5. Con un orizzonte lungo controllare che le assegnazioni di massima siano collocabili. Se il dettaglio fallisce, aggiungere una restrizione solo se dimostrata valida per tutti i casi che esclude. Altrimenti allargare o riformulare. Registrare le regioni non riaperte.
+
+| Esito del motore | Trattamento |
+|---|---|
+| OPTIMAL | Verificare problema rappresentato, precisione, livelli e soluzione. Non attesta unicità né validità di assunzioni esterne. |
+| FEASIBLE | Possibile anteprima solo se il percorso l’ammette e il verificatore approva. Livelli non conclusi espliciti. |
+| INFEASIBLE | Negazione per il modello descritto. Estenderla soltanto con copertura dimostrata. |
+| UNKNOWN o termine esterno | Ricerca inconclusa. Un testimone già verificato e ancora valido resta separato. |
+| MODEL_INVALID o traduzione incompleta | Errore di preparazione o capacità. Evitare di attribuirlo a impegni della persona. |
+
+<a id="c13-05"></a>
+
+## C13-05 · «Solo se indispensabile»
+
+[Consolidamento · Prove e decisione concorrente](protezione-temporale.md#garanzia)
+
+Fissare il risultato richiesto, il metodo o i metodi autorizzati, la finestra, gli oggetti protetti e l’insieme di modifiche ammissibili. Conservare l'identità di questa base tra le ricerche.
+
+| Affermazione | Obbligo di prova |
+|---|---|
+| Non occorre toccare il piano | Un testimone valido con tutti gli oggetti esistenti invariati. |
+| Serve qualche cambiamento | Incompatibilità provata senza modifiche e almeno una soluzione valida con modifiche ammesse. Se falliscono entrambe, il lavoro può essere impossibile anche cambiando. |
+| Serve cambiare X | Fissare solo X oltre alle protezioni reali e lasciare liberi tutti gli altri gradi ammessi. Provare incompatibilità, poi mostrare una soluzione valida che cambia X. |
+| Serve esattamente questo spostamento di X | Escludere quella precisa trasformazione, consentendo le altre ammesse. Provare incompatibilità e presentare un testimone della trasformazione. |
+| Bastano k modifiche e sono il minimo | Definire unità di costo. Testimone con k e prova che nessun piano ha costo inferiore. Una serie intera non equivale automaticamente a una modifica innocua. |
+| Piano unico | Definire equivalenza osservabile ed escludere la firma della soluzione. Dimostrare impossibilità delle altre classi. |
+
+Un insieme di vincoli in conflitto fornisce una spiegazione sufficiente se verificata. Non identifica necessariamente la causa minima o il cambiamento meno oneroso. Nel [volantino R08](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r08-casi), domenica termina alle 17 e il prossimo impegno inizia alle 17.30. Con viaggio di 40 minuti è incompatibile, con 25 restano cinque minuti. Per un margine necessario di dieci fallisce ancora. Se si potrebbe spostare l’impegno della domenica, il solo conflitto del sabato non rende indispensabile spostare proprio il sabato.
+
+<a id="c13-06"></a>
+
+## C13-06 · Verifica indipendente e adozione
+
+Il verificatore ricostruisce dal dominio un piano completo, includendo elementi invariati. Controlla unicità e sostituzioni, quantità, sessioni e subordinazione temporale, compatibilità di metodo, collisioni, giorni civili, prerequisiti, risorse, transizioni, limiti di spostamento, differenze ed effetti indiretti. Ricalcola i valori di H12. Un disaccordo materiale invalida la proposta. Verificare il singolo piano non dimostra da solo che non esistano alternative.
+
+Per una serie risolvere l’ambito reale del comando del proprietario, compresi singola, questa e successive o dalla successiva quando supportato. Preservare occorrenze già registrate, eccezioni, legami di sostituzione, impegni in corso e finestre oltre il bordo. Un orizzonte materializzato finito non prova libertà per tutte le ricorrenze future. Se la revisione cambia sul secondo dispositivo, invalidare la parte dipendente e ricalcolare. Non trasferire una conferma puntuale a un diverso insieme di conseguenze.
+
+`PlanProposal` contiene riferimenti a base, metodo e problema, elenco di modifiche prima/dopo, lavoro non coperto, vincoli irrisolti, testimoni, livelli provati, perimetro, costo, scadenza e dipendenze di rilettura. È consultabile senza creare attività. L’adozione, se prevista, deve passare da H15–17 con verifica contro nuove occupazioni anche senza cambiamenti agli ID noti. Per una scrittura multipla separare il caso atomico locale, gli effetti in attesa di riconciliazione e il piano parzialmente applicato. Finché il proprietario non garantisce il comportamento richiesto, offrire solo la proposta.
+
+<a id="c13-07"></a>
+
+## C13-07 · Confronto tecnico residuo
+
+Confrontare riparazione progressiva e ricerca congiunta sullo stesso motore, stessi dati, medesima granularità, obiettivo e budget complessivo. Fra casi piccoli includere esempi con conteggio e limiti dimostrabili a mano. Fra casi complessi includere eccezioni, giorni adiacenti e risorse condivise. Rilevare tempo alla prima soluzione verificata, spostamenti, false impossibilità, quote ignote e livelli provati. Se entrambi sbagliano nello stesso modo controllare prima la compilazione. Nessuna ulteriore piattaforma da confrontare senza un limite osservato.
+
+**Raccordo con H19–H22.** Per la protezione delle fasce e delle alternative liberate durante la ricerca consultare [C19-04](19-persistenza.md#c19-04). Il calcolo esteso si svolge fuori dalla transazione di applicazione.

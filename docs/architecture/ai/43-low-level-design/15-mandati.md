@@ -1,0 +1,134 @@
+# H15 · Autorizzazioni, conferme e deleghe · Specifiche
+
+[Mappa 42](../42-high-level-design/README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r02) · [Architettura](../42-high-level-design/15-autorita.md) · [Evidenze](../42-high-level-design/15-18-evidenze.md#h15) · [Scenari](15-18-accettazione.md#ac15) · [Revisione](15-18-revisione.md)
+
+**22 dicembre 2026 · Contratti logici.** I record sono interni e proposti. ID abbreviati per leggibilità. Gli identificatori reali seguono i tipi nativi. [WorkContract](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/intelligence/contracts/work.py#L13-L20) rimane di sola lettura e [EffectOutcome](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/intelligence/contracts/effects.py#L38-L65) richiede NO_EFFECT senza riferimenti proposti o eseguiti per quel profilo. Servono un profilo separato e un passaggio autorizzato al proprietario prima di attivare queste operazioni. Nessun ampliamento del primo Ask.
+
+<a id="c15-01"></a>
+
+## C15-01 · Soggetto, capacità e perimetro
+
+`resolve_authority_context(authenticated_entry, work_ref, clause_ref, operation_family, purpose) → ActorContext | Blocked`. Derivare dal server principale autenticato, attore effettivo, soggetto rappresentato quando presente, titolare della risorsa, destinatario, superficie e compartimento. Per un worker risolvere identità di servizio, mandato, beneficiario e autorizzazioni ancora applicabili. Non serializzare il token della sessione come potere permanente.
+
+| Informazione | Chi può fornirla | Controllo |
+|---|---|---|
+| Principale e sessione | Servizio di autenticazione. | Vincolo richiesto dal profilo, scadenza, eventuale nuova autenticazione. Un runner non simula la presenza dell’utente. |
+| Oggetto e stato | Proprietario mediante riferimento tipizzato e vista autorizzata. | Risorsa corretta, versione, stato materiale, visibilità, soggetto e occorrenza. |
+| Capacità | Registro di operazioni ammesse e versione dell’adattatore. | Lettura, simulazione, creazione di proposta, accettazione, esecuzione, consultazione di ricevuta e annullamento sono operazioni diverse. |
+| Mandato | Archivio applicativo delle facoltà. | Revisione, validità, revoche, consumi, limiti su dati e conseguenze. |
+| Divieti | Politica corrente e clausole protette di H06. | Nessun canale, modello o ruolo tecnico può rimuoverli copiando la richiesta. |
+
+Il permesso effettivo è l’intersezione delle facoltà pertinenti. Richiedere la presenza di ogni dato obbligatorio per l'operazione. Un attributo assente non rende falsa una proibizione e quindi lecito il comando. Se la decisione è indeterminata, bloccare l’effetto e restituire un motivo divulgabile. Il confine di policy esistente emette ALLOW o DENY. Le richieste di chiarimento e rilettura sono esiti della regia, separati dal verdetto.
+
+<a id="c15-02"></a>
+
+## C15-02 · Espansione delle conseguenze
+
+`describe_change(resolved_clause, current_basis, target_scope) → ChangeSet | Gap`. Percorso senza effetti di dominio. Per ciascuna foglia descrivere proprietario, azione, bersaglio prima/dopo, effetto indiretto, eventuale destinatario, guardie indispensabili, ulteriori attivazioni automatiche note, dipendenze, reversibilità e se il risultato è richiesto o accessorio. Rendere esplicito il perimetro indivisibile, anche per «tutto oppure niente». Una capacità ignota di avvisare invitati è un dato mancante per la clausola «non avvisare nessuno».
+
+Esempio sintetico della proiezione già risolta, non formato che il modello può autorizzare.
+
+```json
+{
+  "v": 1,
+  "intent": "i27",
+  "view": "v8",
+  "option": "o3",
+  "scope": "only_this",
+  "zone": "Europe/Rome",
+  "target": {"schedule":"s9","occurrence":"oc16","placement":"p22","policy":"mp4"},
+  "from": ["2027-01-16T10:00:00+01:00","2027-01-16T11:10:00+01:00"],
+  "to": ["2027-01-16T11:30:00+01:00","2027-01-16T12:40:00+01:00"],
+  "guards": ["own_calendar_free_at_commit","no_active_or_recorded_session","method_unchanged"],
+  "forbid": ["other_moves","series_template_change","external_delivery"],
+  "effects": [
+    {"ref":"e1","action":"move_placement","owner":"temporal"},
+    {"ref":"e2","action":"private_panel_receipt","requires":"e1.committed"}
+  ]
+}
+```
+
+Il riferimento a un’occorrenza è richiesto solo se esiste davvero. Un’attività singola non genera identificativi di serie artificiali. Per una ricorrenza mappare l’ambito secondo [occurrence_edit_scope](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/occurrence_edit_scope.py#L74-L130). `only_this` protegge il modello della serie. `this_and_following` e `from_next` richiedono inventario autorevole delle istanze materializzate interessate e rappresentazione separata del modello futuro. Se esistono esclusioni protette, confrontare con il risultato promesso. Non applicare un sottoinsieme quando l’utente esige tutte le occorrenze.
+
+<a id="c15-03"></a>
+
+## C15-03 · Proposta e conferma della versione mostrata
+
+[Consolidamento · Matrice delle facoltà e dei limiti](profili-operativi.md#h15)
+
+La proposta applicativa ha proprio ID, revisione, autore, attore abilitato alla decisione, vista di provenienza, conseguenze ordinate per significato, guardie, scadenza e stato. La presentazione include differenze, fuso, conflitti, destinatari, condizioni, opzioni escluse e conseguenze non reversibili. Il comando di decisione riferisce proposta e revisione, opzione stabile, azione richiesta, chiave di ripetizione e prova di interazione prevista. Il server rilegge l'originale e verifica chi sta decidendo. Una posizione nella lista o un ID del provider non bastano.
+
+| Stato o evento | Transizione ammessa | Esito osservabile |
+|---|---|---|
+| PREVIEW_ONLY | Nessun percorso diretto di conferma. | «Simula» non lascia una proposta eseguibile. Una nuova volontà di agire crea un nuovo passaggio. |
+| PENDING | APPROVED, DECLINED, EXPIRED, SUPERSEDED o REVOKED previa verifica della revisione. | Una sola decisione vincente. La ripetizione compatibile restituisce la decisione già registrata entro i diritti correnti. |
+| APPROVED | Consumabile per il solo effetto previsto. Può decadere prima dell’applicazione. | «Hai approvato» non equivale a «ho spostato». |
+| Correzione materiale | Nuova revisione, precedente inutilizzabile per nuove operazioni. | Una correzione di orario, fuso, partecipante o cardinalità annulla il riuso della scelta. |
+| Riuso tentato dopo effetto | Consultare l’esito originale, senza ripetere l’azione. | Se la collocazione è cambiata di nuovo, distinguere risultato storico e stato corrente. |
+
+Recuperare «la seconda» dalla vista H08 effettivamente presentata. Se la formulazione dedicata della chat del candidato richiede la stessa sessione, una conferma da altro dispositivo deve ripassare dal percorso ammesso. Una futura conferma multipiattaforma richiede un contratto di vista durevole con le stesse garanzie di identità e freschezza. La modifica di una nota non pertinente può superare il riesame selettivo solo quando la dipendenza è dimostrabilmente estranea. Nel profilo iniziale conservare il controllo più restrittivo già previsto.
+
+<a id="c15-04"></a>
+
+## C15-04 · Delega a risultato e iniziativa
+
+`Grant` contiene concedente, beneficiario autorizzato, attore di servizio, finalità, famiglie ammesse, predicati sugli oggetti, risorse, vincoli rigidi, limiti per azione e periodo, facoltà di scegliere, massimi effetti indiretti, canali, calendario civile, estremi di validità, politica di sospensione, revisione e visibilità. Niente subdelega implicita. Una regola di iniziativa aggiunge segnali ammissibili e condizione di attivazione. La presenza di un trigger non amplia il Grant.
+
+Esempio «Per le prossime tre settimane puoi collocare due lezioni a settimana dalle 18 alle 20 senza spostare altro». Risolvere prima quali settimane, fuso, lezioni, giorni, durata, se si tratta di massimo o risultato obbligatorio, eventuale preparazione e disponibilità. Se il mandato richiede due lezioni congiunte, una sola non realizza la promessa. Il sistema può mostrare una soluzione parziale senza applicarla. Nessun riporto delle quote inutilizzate a una settimana successiva in assenza di facoltà esplicita.
+
+Per limiti consumabili associare una prenotazione logica a mandato, effetto, unità di costo e periodo. Valutare `consumato + riservato + richiesto ≤ massimo` sotto protezione concorrente per tutti i limiti coinvolti. Su commit locale consumare una sola volta. Su fallimento certo liberare secondo contratto. Con esito esterno indeterminato mantenere la riserva rilevante e il vincolo di unicità. Un cambio di periodo non risolve l'esito precedente. Una modifica del mandato non azzera consumi o riserve. La revoca ferma i nuovi utilizzi e conserva la possibilità di riconciliazione se autorizzata.
+
+<a id="c15-05"></a>
+
+## C15-05 · Verifica finale e scelta di percorso
+
+La conferma vincola l’operazione e le conseguenze ammesse. Non consente di azzerare la storia, espandere il mandato o aggirare un [passaggio non autorizzato](cicli-automazioni.md#ammissione). Una decisione causale favorevole non sostituisce la verifica finale di autorità.
+
+Ordine applicativo proposto. Le operazioni prive di effetto possono concludersi prima. La restituzione di un risultato precedente richiede una verifica propria di accesso anche quando il mandato originario è scaduto.
+
+```text
+resolve actor, purpose, clause and intended consequence
+check permission to inspect the requested operation
+look up command identity and compare normalized intent
+if same command exists: project its authorized receipt or unresolved status
+if the command identity conflicts: refuse reuse
+expand current direct and indirect consequences
+if a target is ambiguous: request the minimum clarification
+if a prohibition applies: withhold that action
+if no authority covers every required leaf: prepare a permitted proposal or stop
+select the owner protocol able to enforce all required conditions
+if no such protocol exists: limit to a simulation
+at the owner boundary: recheck current basis, authority, time and consumable limits
+apply or persist the allowed pending operation, record the actual outcome
+```
+
+La prima ricerca per chiave è un’ottimizzazione. Una garanzia di unicità transazionale deve risolvere i concorrenti che la superano insieme. Il confronto riguarda intenzione, oggetto, perimetro e conseguenze normalizzati. Una chiave con contenuto diverso è un conflitto. Non includere nel confronto l’orario del ritentativo o la generazione del worker. Una nuova scelta sostanziale genera un nuovo effetto collegato al precedente dopo riconciliazione.
+
+**Innesto concreto.** [request_schedule_move_in_session](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/schedule_move.py#L225-L300) può applicare direttamente o registrare una proposta in base alla politica. Non chiamarlo per produrre una simulazione né per ottenere obbligatoriamente una proposta quando l'autorizzazione permette solo la preparazione. In quest’ultimo caso serve un comando di sola proposta oppure una precondizione protetta che escluda il ramo diretto per tutta la decisione. Una lettura della politica prima della chiamata non basta.
+
+Per `pending_confirmation` conservare il riferimento nativo e comunicare la necessità della scelta. [L’accettazione](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/migrations/versions/20260919_39_b04_schedule_move_accept_replay_fix.py#L102-L169) ricontrolla collocazione e politica. Richiesta e accettazione hanno identità di comando distinte collegate alla stessa intenzione. Non eseguire una nuova richiesta quando occorre accettare quella esistente. Per un candidato di piano usare anche la [verifica delle dipendenze](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/migrations/versions/20260929_93_b12_c_reviewed_single_move.py#L35-L143) quando applicabile. Le verifiche locali non certificano la disponibilità globale di una fascia su tutti i calendari.
+
+<a id="c15-06"></a>
+
+## C15-06 · Quando una condizione è realmente garantibile
+
+La clausola «se è ancora libero» riguarda la decisione protetta del proprietario. Verificare anche nuovi inserimenti che non cambiano la revisione del bersaglio. Due strategie locali compatibili con C05-06 sono revisione dell’intervallo aggiornata e protetta da tutti gli scrittori pertinenti, oppure protocollo di serializzazione verificato per l'intero insieme di letture e scritture. H19 deve stabilire quale è sostenibile per ogni famiglia. Se la protezione manca, presentare una possibilità osservata con il suo limite. Non indebolire la richiesta in silenzio.
+
+«Solo se indispensabile» richiede la prova specifica di [C13-05](13-piani.md#c13-05) valida anche alla decisione. Una nuova alternativa libera può invalidare la necessità senza occupare il bersaglio. Il perimetro da proteggere comprende allora anche l’insieme delle alternative. Se è troppo ampio per la garanzia offerta, sospendere quel comando. Per un effetto remoto valutare la condizione che il destinatario sa imporre al momento pertinente secondo C17.
+
+<a id="c15-07"></a>
+
+## C15-07 · Stop, correzione e operazioni inverse
+
+| Momento | Comportamento |
+|---|---|
+| Prima dell’autorizzazione | Revocare la proposta o chiudere la richiesta. Nessun comando operativo. |
+| Dopo autorizzazione, prima dell’applicazione locale | Serializzare stop e applicazione sullo stesso incarico, mandato e risorse interessate. Se vince lo stop, invalidare la presa. |
+| Dopo commit locale | Dichiarare l’applicazione anche se la risposta chat è andata persa. Una richiesta di ritorno è una nuova azione con versione e condizioni correnti. |
+| Consegna esterna possibile | Fermare i nuovi invii, cercare il riscontro se permesso e mantenere visibile l’incertezza. Il ritiro della delega non cancella un messaggio già ricevuto. |
+| Effetto primario applicato e avviso assente | Riconciliare la sola pubblicazione se ancora permessa. Non ripetere lo spostamento. |
+| Precedente posizione occupata al momento dell'annullamento | Preservare il nuovo impegno e proporre alternative se richiesto. Evitare di liberare automaticamente la vecchia fascia. |
+
+Ogni inversa richiede bersaglio attuale, facoltà specifica, verifica delle conseguenze e nuova ricevuta collegata. La correzione di una regola di memoria, il ritiro di una proposta e il ripristino del calendario hanno proprietari diversi. Una richiesta generica «annulla» con più effetti plausibili torna alla risoluzione di H06.
+
+**Raccordo con H19–H22.** Per la differenza fra sessione interattiva e mandato autonomo consultare [C20-01](20-accesso.md#c20-01) e [C20-06](20-accesso.md#c20-06).

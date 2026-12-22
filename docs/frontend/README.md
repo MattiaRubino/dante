@@ -1,5 +1,7 @@
 # DANTE — Frontend Documentation Entry Map
 
+[DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md) · [Home chat](home/chat.md)
+
 **Status:** CURRENT FRONTEND DOCUMENTATION ENTRY POINT  
 **Navigation reconciled:** 2026-12-18
 

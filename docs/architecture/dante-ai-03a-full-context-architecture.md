@@ -1,5 +1,7 @@
 # DANTE AI-03A — Full Context Architecture
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CLOSED / STRUCTURALLY ACCEPTED
 - **Branch:** `feature/ai-architecture`
 - **Accepted:** 2026-09-01

@@ -1,5 +1,7 @@
 # DANTE AI-05B — Concrete Implementation Blueprint
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CANDIDATE / SUBSTANTIVE BLUEPRINT MATERIALIZED / DESTRUCTIVE ACCEPTANCE PENDING
 - **Branch:** `feature/ai-architecture`
 - **Phase:** AI-05 — Whole-System Acceptance + Implementation Blueprint

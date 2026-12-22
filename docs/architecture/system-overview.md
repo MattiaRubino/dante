@@ -9,6 +9,8 @@
 
 ## 1. Product and authority
 
+For AI on the candidate branch use [the official target](ai/README.md) and [the implementation audit](../workstreams/44-implementation-plan/b00.md). The dated platform snapshot above predates the candidate. Verify database revisions against migrations and the [Dictionary](../database/README.md).
+
 DANTE is a personal operating system whose canonical truth represents real life over time while preserving authority, provenance, uncertainty and distinctions between intention, execution and outcome.
 
 North Star execution loop:

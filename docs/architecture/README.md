@@ -25,7 +25,9 @@ Pre-vertical foundation                      CLOSED / INTEGRATED VIA PR #66
 AI production/private-data qualification     NOT CLAIMED
 ```
 
-Current protected-main application database truth is `20260906_18` with topology `89/5/18/77/173/91/272`. The pre-vertical integration merge is `1ecd58145860aebfaaa3dc1bd356b90f7a8eb19b`.
+Historical pre-vertical application database source was `20260906_18` with topology `89/5/18/77/173/91/272`. The pre-vertical integration merge is `1ecd58145860aebfaaa3dc1bd356b90f7a8eb19b`.
+
+For the protected source and candidate read [database revisions and Dictionary](../database/README.md).
 
 ## 2. System entry points
 
@@ -36,9 +38,9 @@ Current protected-main application database truth is `20260906_18` with topology
 
 ## 3. AI / Intelligence
 
-[DANTE Intelligence — AI architecture and roadmap](dante-ai-implementation-baseline-final.md) is the single reference for decisions, technical contracts, delivery order, candidate implementation map and evidence.
+[Official target architecture](ai/README.md) · [42 — HLD](ai/42-high-level-design/README.md) · [43 — LLD](ai/43-low-level-design/README.md) · [44 — active plan](../workstreams/44-implementation-plan/README.md) · [Implementation audit](../workstreams/44-implementation-plan/b00.md)
 
-[Roadmap](dante-ai-implementation-baseline-final.md#roadmap-ai) · [Decision register](dante-ai-implementation-baseline-final.md#1-registro-delle-decisioni) · [Technical contracts](dante-ai-implementation-baseline-final.md#contratti-tecnici) · [Context and runtime](dante-ai-implementation-baseline-final.md#contesto-e-runtime)
+[Historical evidence and superseded decisions](ai/fonti-precedenti.md) are version-specific. Capability activation requires its own evidence.
 
 ## 4. Access/Auth and authenticated DANTE context
 
@@ -135,7 +137,7 @@ current DB reference
 ≈ direct tests
 ```
 
-Current protected-main database truth is `20260906_18 / 89|5|18|77|173|91|272|0|0|0`. The former `20260904_17` topology is historical integration context only.
+Historical pre-vertical database source was `20260906_18 / 89|5|18|77|173|91|272|0|0|0`. The former `20260904_17` topology is historical integration context only.
 
 ## 8. Important ADRs
 

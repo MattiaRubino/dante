@@ -1,0 +1,1126 @@
+# 44 · Registro di avanzamento
+
+[Indice](README.md) · [Handoff](b00.md) · [Schede](blocchi.md) · [Copertura](copertura.md) · [Verifiche](verifiche.md) · [Audit dei contratti](contratti-b00.md)
+
+**Registro operativo temporaneo di `codex/phase-2-ai`.** Base documentale [f602a8008](https://github.com/MattiaRubino/dante/tree/f602a8008c619eae06ec21280ee90f9567961ee8), candidato iniziale [d4ccaf605](https://github.com/MattiaRubino/dante/tree/d4ccaf6051fa393036eed984ce6afce52e7f68d5). Il [42 e il 43](../../architecture/ai/README.md) determinano la conformità. Il [44](blocchi.md) assegna il lavoro e le condizioni di uscita. Le valutazioni statiche di B00 restano la base di confronto. TODO indica lavoro o prova ancora da completare sulla nuova composizione, anche quando il candidato possiede già parte del comportamento.
+
+[Blocchi](#blocchi) · [Requisiti](#requisiti) · [Famiglie](#famiglie) · [Componenti](#componenti) · [Profili, contratti e scenari](#profili) · [Varianti](#varianti) · [Percorsi integrati](#percorsi) · [Evidenze](#evidenze)
+
+## Come aggiornare il registro
+
+1. Ripartire dal primo blocco aperto. Leggere la scheda, il raccordo con i cicli e le specifiche complete delle righe coinvolte. Prima del codice registrare la differenza osservabile e la prova che la deve rilevare. La scheda [B01](blocchi.md#piano-b01) dettaglia il primo intervento.
+2. Aggiornare le righe interessate al cambio di stato. Usare **TODO**, **IN PROGRESS**, **IMPLEMENTED**, **VERIFIED** o **BLOCKED**. Per un blocco, VERIFIED richiede tutte le uscite del suo perimetro. Per un caso richiede l’osservazione dell’esito prescritto. Per un componente comprende il passaggio di responsabilità e il ritiro applicabile. Per B00 indicare esplicitamente il perimetro statico.
+3. Per una dipendenza aperta riportare nella colonna finale il blocco, il punto preciso, l’eventuale sostituto e la prova residua. Se una parte è verificata e altre dipendono da blocchi successivi, mantenere aperta la riga complessiva. Annotare **CONDITIONAL** solo insieme alla condizione del 42/43, alla decisione di applicabilità e alla funzione esclusa. Una condizione non soddisfatta non vale come verifica.
+4. Collegare la prova alla [riga di evidenza](#evidenze). Lo stesso riferimento può coprire più casi solo con asserzioni distinte. Un cambiamento della base riapre le righe che ne dipendono. Nessun conteggio di righe equivale a una percentuale di qualità.
+5. A fine blocco aggiornare mappa, handoff e riferimenti di progetto. B14 ricompone sulla stessa versione le prove dei blocchi, le varianti e i percorsi A–I. Trasferire le evidenze durevoli ai proprietari e ritirare il registro insieme al piano secondo la [policy](../../development/documentation-lifecycle-policy.md).
+
+<a id="blocchi"></a>
+
+## Blocchi e prossima consegna
+
+Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [transizione e rientro](transizione.md). L’ultima colonna indica il risultato da osservare o il residuo aperto.
+
+| Blocco | Stato | Consegna o residuo |
+|---|---|---|
+| [B00 · Base di consegna e differenze](blocchi.md#b00) | VERIFIED | [Audit statico](b00.md) e [cataloghi dei due cluster locali](riscontri-b00.md#r2). |
+| [B01 · Identità, facoltà e prova minima](blocchi.md#b01) | IN PROGRESS | [Prima lettura Home](#letture-b01) eseguita. Proseguire con origine e facoltà per operazione secondo il [piano](blocchi.md#piano-b01). |
+| [B02 · Contratto Home e recupero](blocchi.md#b02) | TODO | Rileggere l’esito fuori pagina senza reinvio o accesso a testo ritirato. |
+| [B03 · Regia e interpretazione senza effetti](blocchi.md#b03) | TODO | Risolvere clausole, dipendenze, correzioni e divieti senza introdurre effetti. |
+| [B04 · Gateway, costo e capacità](blocchi.md#b04) | TODO | Ammettere il profilo e il costo prima dell’uscita, con trasporto sostituibile. |
+| [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | TODO | Recuperare una presa senza seconda conseguenza o seconda spesa, anche cambiando generazione. |
+| [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | TODO | Provare copertura e protezione degli intervalli vuoti rispetto agli scrittori equivalenti. |
+| [B07 · Prima capacità completa, avviso privato](blocchi.md#b07) | TODO | Osservare la richiesta a browser chiuso con al massimo una card, stop e termine rispettati. |
+| [B08 · Memoria personale e ritiro](blocchi.md#b08) | TODO | Preservare lo storico e consentire rettifica e ritiro per campo senza riuso indebito. |
+| [B09 · Ricerca e contesto integrati](blocchi.md#b09) | TODO | Chiudere le prove per fonte. Una lacuna impedisce la conclusione interessata. |
+| [B10 · Stime e adattamento](blocchi.md#b10) | TODO | Distinguere esposizione, scelta libera, necessità e automatismo prima di aggiornare una stima. |
+| [B11 · Piano e comandi di dominio](blocchi.md#b11) | TODO | Provare necessità, versione vista, validità al commit e seguito obbligatorio per i comandi inclusi. |
+| [B12 · Proattività e attenzione](blocchi.md#b12) | TODO | Distinguere iniziativa e obbligo, rispettare attenzione, silenzio e occasioni già consumate. |
+| [B13 · Confine delle integrazioni](blocchi.md#b13) | TODO | Qualificare per operazione e versione. Tenere escluse le operazioni esterne prive di prova. |
+| [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | TODO | Riconciliare contratti, scenari, varianti, migrazioni, rientro e ritiro sulla composizione esatta. |
+
+<a id="requisiti"></a>
+
+## 10 requisiti trasversali
+
+| Requisito | Invariante del [42](../../architecture/ai/42-high-level-design/01-sistema.md#h02) | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| AI-REQ-01 | Conservare il perimetro di ogni clausola, i divieti e la versione del bersaglio. | TODO | — |
+| AI-REQ-02 | Verificare scopo, titolare, soggetto, attore, destinatario e autorità al confine pertinente. | IN PROGRESS | [B01](#letture-b01) · Sessione personale e ambito Home. Restano gli altri attori e le altre operazioni. |
+| AI-REQ-03 | Legare ogni conclusione alla copertura reale delle fonti e alle dipendenze correnti. | TODO | — |
+| AI-REQ-04 | Dichiarare un incarico accettato soltanto quando il server ne può ricostruire obblighi e termine. | TODO | — |
+| AI-REQ-05 | Separare identità dell’effetto, tentativi e riscontro. | TODO | — |
+| AI-REQ-06 | Applicare correzioni, revoche e limiti di riuso alle dipendenze. | IN PROGRESS | [B01](#letture-b01) · Revoca interattiva. Mandato separato da ricomporre con B05. |
+| AI-REQ-07 | Rispettare il termine utile e il canale ammesso. | TODO | — |
+| AI-REQ-08 | Tenere distinta l’azione scelta dalla persona da quella obbligata o automatizzata. | TODO | — |
+| AI-REQ-09 | Distinguere possibilità, risultato verificato, conseguenza applicata e informazione presentata. | IN PROGRESS | [B01](#letture-b01) · Uscita del servizio. Restano consegna, visualizzazione e cache. |
+| AI-REQ-10 | Rispettare ammissione delle risorse e perimetro dei dati anche in caso di ripiego. | IN PROGRESS | [B01](#letture-b01) · Decisione locale limitata alla lettura. Restano i vincoli sul materiale e i ripieghi. |
+
+<a id="famiglie"></a>
+
+## 17 famiglie funzionali
+
+| [Famiglia](../../architecture/ai/42-high-level-design/architettura-integrata.md) | Profili | Raccordo | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|---|
+| F01 Conversazione | H01, H05–08 | [Rami, citazioni, ripetizioni e rigenerazione](../../architecture/ai/43-low-level-design/chat-home.md#rami) | TODO | — |
+| F02 Trasporto | H03, H05, H16, H21 | [Ripresa, polling e condizioni per eventi](../../architecture/ai/43-low-level-design/chat-home.md#recupero) | TODO | — |
+| F03 Orchestrazione | H04–07, H12, H16 | [Sequenza, cancellazione e limiti](../../architecture/ai/43-low-level-design/regia-modelli.md#regia) | TODO | — |
+| F04 Prompt e contratti | H07, H18, H20 | [Manifesto, istruzioni e parser](../../architecture/ai/43-low-level-design/regia-modelli.md#profili) | TODO | — |
+| F05 Contesto | H08, H10, H18 | [Composizione, provenienza e riuso](../../architecture/ai/43-low-level-design/regia-modelli.md#contesto) | TODO | — |
+| F06 Memoria | H09, H19, H24 | [Campi, origine e ritiro](../../architecture/ai/43-low-level-design/dati-personali.md#memoria) | TODO | — |
+| F07 Ricerca | H08, H10, H17 | [Interrogazione e invalidazione](../../architecture/ai/43-low-level-design/dati-personali.md#ricerca) | TODO | — |
+| F08 Apprendimento | H11, H12, H25 | [Coorti e neutralità](../../architecture/ai/43-low-level-design/dati-personali.md#scelta) | TODO | — |
+| F09 Piani | H12, H13, H19 | [Decisione e controfattuale](../../architecture/ai/43-low-level-design/operazioni.md#piano) | TODO | — |
+| F10 Proattività | H05, H14, H16 | [Griglia, occasioni e silenzio](../../architecture/ai/43-low-level-design/operazioni.md#contatto) | TODO | — |
+| F11 Strumenti | H15–18 | [Registro operazioni e conferma](../../architecture/ai/43-low-level-design/operazioni.md#strumenti) | TODO | — |
+| F12 Inferenza | H18, H21, H22 | [Scelta, tempo e costo](../../architecture/ai/43-low-level-design/regia-modelli.md#rotte) | TODO | — |
+| F13 Database | H16, H19, H24, H26 | [Vincoli, proprietà e migrazione](../../architecture/ai/43-low-level-design/dati-personali.md#schema) | TODO | — |
+| F14 Sicurezza | H03, H15, H20 | [Confini e rifiuti verificabili](../../architecture/ai/43-low-level-design/regia-modelli.md#confini) | IN PROGRESS | [B01](#letture-b01) · Sessione personale e ambito Home. Restano gli altri attori e le altre operazioni. |
+| F15 Esperienza utente | H01, H07, H08, H23 | [Composizione e interazione](../../architecture/ai/43-low-level-design/chat-home.md#vista) | TODO | — |
+| F16 Esercizio | H21–26 | [Indicatori, diagnosi e rientro](../../architecture/ai/43-low-level-design/operazioni.md#esercizio) | IN PROGRESS | [B01](#letture-b01) · Eventi del controllo Home. Restano altri produttori, tracce, metriche ed export. |
+| F17 Compatibilità | Tutti | [Ordine e responsabilità di consegna](README.md) e [tracciabilità](copertura.md) | TODO | — |
+
+<a id="componenti"></a>
+
+## 30 gruppi di componenti
+
+| Gruppo e responsabilità | Decisione B00 | Interventi diretti | Stato | Evidenza o residuo |
+|---|---|---|---|---|
+| [01 · Identità e controlli HTTP](componenti.md#g01) | KEEP | B01 | IN PROGRESS | [B01](#letture-b01) · Sessione personale e ambito Home. Restano gli altri attori e le altre operazioni. |
+| [02 · Contratti locali e validatori](componenti.md#g02) | KEEP | B01 | IN PROGRESS | [B01](#letture-b01) · Decisione locale limitata alla lettura. Restano i vincoli sul materiale e i ripieghi. |
+| [03 · Mandati, facoltà e prova minima](componenti.md#g03) | NEW | B01, B11, B12 | IN PROGRESS | [B01](#letture-b01) · Sessione personale e ambito Home. Restano gli altri attori e le altre operazioni. |
+| [04 · HTTP, cronologia e client](componenti.md#g04) | ADAPT | B02 | TODO | — |
+| [05 · Vista Home e trasporto](componenti.md#g05) | ADAPT | B02, B07 | TODO | — |
+| [06 · Regia del turno](componenti.md#g06) | REPLACE | B03 | TODO | — |
+| [07 · Interpreti nativi e modello](componenti.md#g07) | REFACTOR | B03, B11 | TODO | — |
+| [08 · Prompt e interpretazione strutturata](componenti.md#g08) | REPLACE | B03, B04 | TODO | — |
+| [09 · Composizione del contesto](componenti.md#g09) | REFACTOR | B03, B09 | TODO | — |
+| [10 · Ricerca e navigazione native](componenti.md#g10) | ADAPT | B09 | TODO | — |
+| [11 · Derivati, ricerca delle prove e indice](componenti.md#g11) | NEW | B09 | TODO | — |
+| [12 · Gateway e adattatori](componenti.md#g12) | REFACTOR | B04, B13 | TODO | — |
+| [13 · Composizione concreta duplicata nella chat](componenti.md#g13) | REMOVE | B04 | TODO | — |
+| [14 · Configurazione e destinazioni](componenti.md#g14) | ADAPT | B01, B04 | TODO | — |
+| [15 · Autorità contabile per turno](componenti.md#g15) | REPLACE | B04, B05 | TODO | — |
+| [16 · Esecuzione breve e recupero](componenti.md#g16) | REFACTOR | B05 | TODO | — |
+| [17 · Preferenze esplicite](componenti.md#g17) | REFACTOR | B08 | TODO | — |
+| [18 · Memoria B+C e ritiro](componenti.md#g18) | NEW | B08 | TODO | — |
+| [19 · Stime, scelte e criteri](componenti.md#g19) | NEW | B10, B11 | TODO | — |
+| [20 · Incarichi, pubblicazione e continuazione](componenti.md#g20) | NEW | B05, B07 | TODO | — |
+| [21 · Disponibilità e scrittori equivalenti](componenti.md#g21) | REFACTOR | B06 | TODO | — |
+| [22 · Nucleo CP-SAT e verifica del sottoinsieme](componenti.md#g22) | KEEP | B11 | TODO | — |
+| [23 · Piani e comandi di dominio](componenti.md#g23) | REFACTOR | B06, B11 | TODO | — |
+| [24 · Storia PostgreSQL e mappature](componenti.md#g24) | KEEP | B02, B05, B08 | TODO | — |
+| [25 · Ricevute autonome, epoche e barriera](componenti.md#g25) | NEW | B01, B05 | TODO | — |
+| [26 · Capacità, diagnosi e infrastruttura](componenti.md#g26) | REFACTOR | B01, B04, B05, B14 | IN PROGRESS | [B01](#letture-b01) · Eventi del controllo Home. Restano altri produttori, tracce, metriche ed export. |
+| [27 · Registro operazioni e controllo dei cicli](componenti.md#g27) | NEW | B01, B03, B04, B05, B11 | TODO | — |
+| [28 · Iniziativa e attenzione](componenti.md#g28) | NEW | B12 | TODO | — |
+| [29 · Connettori e integrazioni](componenti.md#g29) | NEW | B09, B13 | TODO | — |
+| [30 · Qualificazione e laboratorio](componenti.md#g30) | ADAPT | B04, B10, B14 | TODO | — |
+
+<a id="profili"></a>
+
+## 26 profili, 180 contratti e 484 scenari
+
+I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il primo blocco che introduce un comportamento ne possiede la prova. Per H01–H04 applicare i dieci invarianti anche in B01 e B14. Le associazioni AC–contratto per H05–H09 provengono dal [riesame B00](contratti-b00.md), quelle successive dal catalogo del 43. I rimandi AC aprono il gruppo di casi originale.
+
+| Profilo e dettaglio | Blocchi coinvolti | Stato | Evidenza o residuo |
+|---|---|---|---|
+| [H01 · Perimetro](../../architecture/ai/43-low-level-design/profili-operativi.md#h01) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
+| [H02 · Qualità](../../architecture/ai/43-low-level-design/profili-operativi.md#h02) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
+| [H03 · Distribuzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
+| [H04 · Responsabilità](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
+| [H05 · Incarico](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [dettaglio](#h05) | [B02](blocchi.md#b02), [B07](blocchi.md#b07) | TODO | — |
+| [H06 · Regia](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [dettaglio](#h06) | [B03](blocchi.md#b03) | TODO | — |
+| [H07 · Interpretazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [dettaglio](#h07) | [B02](blocchi.md#b02), [B03](blocchi.md#b03) | TODO | — |
+| [H08 · Contesto](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [dettaglio](#h08) | [B02](blocchi.md#b02), [B03](blocchi.md#b03), [B09](blocchi.md#b09) | TODO | — |
+| [H09 · Memoria](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [dettaglio](#h09) | [B08](blocchi.md#b08) | TODO | — |
+| [H10 · Ricerca](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [dettaglio](#h10) | [B09](blocchi.md#b09) | TODO | — |
+| [H11 · Apprendimento](../../architecture/ai/43-low-level-design/profili-operativi.md#h11) · [dettaglio](#h11) | [B10](blocchi.md#b10) | TODO | — |
+| [H12 · Criteri](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [dettaglio](#h12) | [B10](blocchi.md#b10), [B11](blocchi.md#b11) | TODO | — |
+| [H13 · Piano](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [dettaglio](#h13) | [B06](blocchi.md#b06), [B11](blocchi.md#b11) | TODO | — |
+| [H14 · Proattività](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [dettaglio](#h14) | [B07](blocchi.md#b07), [B12](blocchi.md#b12) | TODO | — |
+| [H15 · Mandato](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [dettaglio](#h15) | [B01](blocchi.md#b01), [B11](blocchi.md#b11), [B12](blocchi.md#b12) | IN PROGRESS | [B01](#letture-b01) · Sessione personale e ambito Home. Restano gli altri attori e le altre operazioni. |
+| [H16 · Esecuzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [dettaglio](#h16) | [B05](blocchi.md#b05), [B07](blocchi.md#b07), [B11](blocchi.md#b11) | TODO | — |
+| [H17 · Integrazioni](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [dettaglio](#h17) | [B09](blocchi.md#b09), [B13](blocchi.md#b13) | TODO | — |
+| [H18 · Modelli](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [dettaglio](#h18) | [B04](blocchi.md#b04), [B13](blocchi.md#b13) | TODO | — |
+| [H19 · Persistenza](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [dettaglio](#h19) | [B05](blocchi.md#b05), [B06](blocchi.md#b06) | TODO | — |
+| [H20 · Accesso](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [dettaglio](#h20) | [B01](blocchi.md#b01), [B08](blocchi.md#b08), [B13](blocchi.md#b13) | IN PROGRESS | [B01](#letture-b01) · Decisione locale limitata alla lettura. Restano i vincoli sul materiale e i ripieghi. |
+| [H21 · Capacità](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [dettaglio](#h21) | [B04](blocchi.md#b04), [B12](blocchi.md#b12), [B14](blocchi.md#b14) | TODO | — |
+| [H22 · Risorse](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [dettaglio](#h22) | [B04](blocchi.md#b04), [B14](blocchi.md#b14) | TODO | — |
+| [H23 · Diagnosi](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [dettaglio](#h23) | [B01](blocchi.md#b01), [B02](blocchi.md#b02), [B07](blocchi.md#b07), [B12](blocchi.md#b12), [B14](blocchi.md#b14) | IN PROGRESS | [B01](#letture-b01) · Eventi del controllo Home. Restano altri produttori, tracce, metriche ed export. |
+| [H24 · Continuità](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [dettaglio](#h24) | [B05](blocchi.md#b05), [B08](blocchi.md#b08), [B13](blocchi.md#b13), [B14](blocchi.md#b14) | TODO | — |
+| [H25 · Qualificazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [dettaglio](#h25) | [B10](blocchi.md#b10), [B14](blocchi.md#b14) | TODO | — |
+| [H26 · Evoluzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [dettaglio](#h26) | [B05](blocchi.md#b05), [B14](blocchi.md#b14) | TODO | — |
+
+<a id="h05"></a>
+
+### H05 · Incarico
+
+[Profili](#profili) · [B02](blocchi.md#b02), [B07](blocchi.md#b07) · [AC05-01–AC05-20](../../architecture/ai/43-low-level-design/05-accettazione.md#casi)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C05-01 · Richiesta risolta](../../architecture/ai/43-low-level-design/05-contratti.md#c05-01) | [G07](componenti.md#g07) · [G06](componenti.md#g06) | TODO | — |
+| [C05-02 · Lettura di disponibilità](../../architecture/ai/43-low-level-design/05-contratti.md#c05-02) | [G21](componenti.md#g21) · [G20](componenti.md#g20) | TODO | — |
+| [C05-03 · Comandi e letture del servizio incarichi](../../architecture/ai/43-low-level-design/05-contratti.md#c05-03) | [G20](componenti.md#g20) | TODO | — |
+| [C05-04 · Riscontro composito e pubblicazione](../../architecture/ai/43-low-level-design/05-contratti.md#c05-04) | [G20](componenti.md#g20) | TODO | — |
+| [C05-05 · Proprietà e stati](../../architecture/ai/43-low-level-design/05-esecuzione.md#c05-05) | [G25](componenti.md#g25) | TODO | — |
+| [C05-06 · Transazioni e protezione dai risultati tardivi](../../architecture/ai/43-low-level-design/05-esecuzione.md#concorrenza) | [G25](componenti.md#g25) | TODO | — |
+| [AC05-01](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01, C05-02 | TODO | — |
+| [AC05-02](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | TODO | — |
+| [AC05-03](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | TODO | — |
+| [AC05-04](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-02, C05-04 | TODO | — |
+| [AC05-05](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-02, C05-06 | TODO | — |
+| [AC05-06](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05, C05-06 | TODO | — |
+| [AC05-07](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | TODO | — |
+| [AC05-08](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05 | TODO | — |
+| [AC05-09](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04, C05-06 | TODO | — |
+| [AC05-10](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05, C05-06 | TODO | — |
+| [AC05-11](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05, C05-06 | TODO | — |
+| [AC05-12](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-06 | TODO | — |
+| [AC05-13](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | TODO | — |
+| [AC05-14](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | TODO | — |
+| [AC05-15](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | TODO | — |
+| [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | TODO | — |
+| [AC05-17](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | TODO | — |
+| [AC05-18](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05 | TODO | — |
+| [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-05 | TODO | — |
+| [AC05-20](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | TODO | — |
+
+<a id="h06"></a>
+
+### H06 · Regia
+
+[Profili](#profili) · [B03](blocchi.md#b03) · [AC06-01–AC06-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C06-01 · Ammettere il turno](../../architecture/ai/43-low-level-design/06-regia.md#c06-01) | [G06](componenti.md#g06) | TODO | — |
+| [C06-02 · Rappresentazione delle parti](../../architecture/ai/43-low-level-design/06-regia.md#c06-02) | [G06](componenti.md#g06) | TODO | — |
+| [C06-03 · Copertura e scelta del percorso](../../architecture/ai/43-low-level-design/06-regia.md#c06-03) | [G06](componenti.md#g06) | TODO | — |
+| [C06-04 · P3 e correzioni concorrenti](../../architecture/ai/43-low-level-design/06-regia.md#c06-04) | [G06](componenti.md#g06) | TODO | — |
+| [C06-05 · Passaggio al dominio e al turno successivo](../../architecture/ai/43-low-level-design/06-regia.md#c06-05) | [G06](componenti.md#g06) | TODO | — |
+| [AC06-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | TODO | — |
+| [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | TODO | — |
+| [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | TODO | — |
+| [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | TODO | — |
+| [AC06-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-05 | TODO | — |
+| [AC06-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | TODO | — |
+| [AC06-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | TODO | — |
+| [AC06-08](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02, C06-03 | TODO | — |
+| [AC06-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | TODO | — |
+| [AC06-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | TODO | — |
+| [AC06-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04, C06-05 | TODO | — |
+| [AC06-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04, C06-05 | TODO | — |
+| [AC06-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-04 | TODO | — |
+| [AC06-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-05 | TODO | — |
+| [AC06-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | TODO | — |
+| [AC06-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-05 | TODO | — |
+
+<a id="h07"></a>
+
+### H07 · Interpretazione
+
+[Profili](#profili) · [B02](blocchi.md#b02), [B03](blocchi.md#b03) · [AC07-01–AC07-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C07-01 · Vista di interpretazione](../../architecture/ai/43-low-level-design/07-contratti.md#c07-01) | [G09](componenti.md#g09) | TODO | — |
+| [C07-02 · Schema proposto per una domanda e al massimo un avviso](../../architecture/ai/43-low-level-design/07-contratti.md#c07-02) | [G07](componenti.md#g07) | TODO | — |
+| [C07-03 · Vincoli semantici oltre lo schema](../../architecture/ai/43-low-level-design/07-contratti.md#c07-03) | [G07](componenti.md#g07) | TODO | — |
+| [C07-04 · Costruzione della richiesta interna](../../architecture/ai/43-low-level-design/07-contratti.md#c07-04) | [G07](componenti.md#g07) | TODO | — |
+| [C07-05 · Adattatore e controlli in ordine](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-05) | [G08](componenti.md#g08) | TODO | — |
+| [C07-06 · Richieste di strumento e risultati fuori ordine](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-06) | [G27](componenti.md#g27) | TODO | — |
+| [C07-07 · Comporre la risposta](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-07) | [G06](componenti.md#g06) | TODO | — |
+| [C07-08 · Diagnosi minima e dipendenze da H08](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-08) | [G26](componenti.md#g26) | TODO | — |
+| [AC07-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-02, C07-03 | TODO | — |
+| [AC07-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-03, C07-04 | TODO | — |
+| [AC07-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-03, C07-04 | TODO | — |
+| [AC07-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-03, C07-04 | TODO | — |
+| [AC07-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-02, C07-05 | TODO | — |
+| [AC07-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-02, C07-05 | TODO | — |
+| [AC07-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-05, C07-07, C07-08 | TODO | — |
+| [AC07-08](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-05, C07-08 | TODO | — |
+| [AC07-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-03 | TODO | — |
+| [AC07-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06 | TODO | — |
+| [AC07-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | TODO | — |
+| [AC07-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | TODO | — |
+| [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07 | TODO | — |
+| [AC07-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07, C07-08 | TODO | — |
+| [AC07-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-04 | TODO | — |
+| [AC07-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-04, C07-08 | TODO | — |
+
+<a id="h08"></a>
+
+### H08 · Contesto
+
+[Profili](#profili) · [B02](blocchi.md#b02), [B03](blocchi.md#b03), [B09](blocchi.md#b09) · [AC08-01–AC08-40](../../architecture/ai/43-low-level-design/08-accettazione.md#casi)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C08-01 · Dal lavoro al fabbisogno](../../architecture/ai/43-low-level-design/08-contratti.md#c08-01) | [G09](componenti.md#g09) | TODO | — |
+| [C08-02 · Dichiarare la prova necessaria](../../architecture/ai/43-low-level-design/08-contratti.md#c08-02) | [G09](componenti.md#g09) | TODO | — |
+| [C08-03 · Acquisizione, verifica e conflitti](../../architecture/ai/43-low-level-design/08-contratti.md#c08-03) | [G09](componenti.md#g09) | TODO | — |
+| [C08-04 · Quando si può procedere](../../architecture/ai/43-low-level-design/08-contratti.md#c08-04) | [G09](componenti.md#g09) | TODO | — |
+| [C08-05 · Sequenza applicativa](../../architecture/ai/43-low-level-design/08-composizione.md#c08-05) | [G09](componenti.md#g09) | TODO | — |
+| [C08-06 · Unità indivisibili, selezione e ordine](../../architecture/ai/43-low-level-design/08-composizione.md#c08-06) | [G09](componenti.md#g09) | TODO | — |
+| [C08-07 · Verifica del budget effettivo](../../architecture/ai/43-low-level-design/08-composizione.md#c08-07) | [G09](componenti.md#g09) | TODO | — |
+| [C08-08 · Ultima verifica e protezione dai tagli successivi](../../architecture/ai/43-low-level-design/08-composizione.md#c08-08) | [G09](componenti.md#g09) | TODO | — |
+| [C08-09 · Identificare ciò che la persona ha visto](../../architecture/ai/43-low-level-design/08-continuita.md#c08-09) | [G05](componenti.md#g05) | TODO | — |
+| [C08-10 · Compressione e riuso](../../architecture/ai/43-low-level-design/08-continuita.md#c08-10) | [G09](componenti.md#g09) | TODO | — |
+| [C08-11 · Dal controllo d’accesso al riscontro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-11) | [G09](componenti.md#g09) | TODO | — |
+| [C08-12 · Revoca, rettifica ed eliminazione durante il lavoro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-12) | [G18](componenti.md#g18) | TODO | — |
+| [C08-13 · Osservabilità e passaggio a H09](../../architecture/ai/43-low-level-design/08-continuita.md#c08-13) | [G26](componenti.md#g26) | TODO | — |
+| [AC08-01](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
+| [AC08-02](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-04, C08-09 | TODO | — |
+| [AC08-03](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
+| [AC08-04](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
+| [AC08-05](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-09 | TODO | — |
+| [AC08-06](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-04 | TODO | — |
+| [AC08-07](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05, C08-09, C08-12 | TODO | — |
+| [AC08-08](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-05, C08-10 | TODO | — |
+| [AC08-09](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-08, C08-10 | TODO | — |
+| [AC08-10](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03 | TODO | — |
+| [AC08-11](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01 | TODO | — |
+| [AC08-12](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01 | TODO | — |
+| [AC08-13](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-02 | TODO | — |
+| [AC08-14](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02 | TODO | — |
+| [AC08-15](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-04 | TODO | — |
+| [AC08-16](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-04 | TODO | — |
+| [AC08-17](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03, C08-04 | TODO | — |
+| [AC08-18](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-12 | TODO | — |
+| [AC08-19](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03 | TODO | — |
+| [AC08-20](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-04 | TODO | — |
+| [AC08-21](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | TODO | — |
+| [AC08-22](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | TODO | — |
+| [AC08-23](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07 | TODO | — |
+| [AC08-24](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-08 | TODO | — |
+| [AC08-25](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07, C08-08 | TODO | — |
+| [AC08-26](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-10 | TODO | — |
+| [AC08-27](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-08, C08-11 | TODO | — |
+| [AC08-28](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07, C08-11 | TODO | — |
+| [AC08-29](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | TODO | — |
+| [AC08-30](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | TODO | — |
+| [AC08-31](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
+| [AC08-32](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
+| [AC08-33](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
+| [AC08-34](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
+| [AC08-35](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11, C08-12 | TODO | — |
+| [AC08-36](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | TODO | — |
+| [AC08-37](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | TODO | — |
+| [AC08-38](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-12, C08-13 | TODO | — |
+| [AC08-39](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | TODO | — |
+| [AC08-40](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | TODO | — |
+
+<a id="h09"></a>
+
+### H09 · Memoria
+
+[Profili](#profili) · [B08](blocchi.md#b08) · [AC09-01–AC09-52](../../architecture/ai/43-low-level-design/09-accettazione.md#casi)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C09-01 · Separare le decisioni](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-01) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-02 · Da testo libero a candidato verificabile](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-02) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-03 · Ammissione per famiglia](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-03) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-04 · Quando chiedere e come rispondere](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-04) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-05 · Identità, dimensione e tempo](../../architecture/ai/43-low-level-design/09-regole.md#c09-05) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-06 · Modifica parziale e sospensione](../../architecture/ai/43-low-level-design/09-regole.md#c09-06) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-07 · Applicabilità e precedenza](../../architecture/ai/43-low-level-design/09-regole.md#c09-07) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-08 · Compatibilità con il candidato e percorso di evoluzione](../../architecture/ai/43-low-level-design/09-regole.md#c09-08) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | TODO | — |
+| [C09-09 · Identità e indipendenza delle prove](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-09) | [G18](componenti.md#g18) | TODO | — |
+| [C09-10 · Scritture, ripetizioni e concorrenza](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-10) | [G18](componenti.md#g18) | TODO | — |
+| [C09-11 · Stati separati e rivalutazione](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-11) | [G18](componenti.md#g18) | TODO | — |
+| [C09-12 · Riuso con H08, H10, H11 e H14](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-12) | [G18](componenti.md#g18) | TODO | — |
+| [C09-13 · Cosa deve poter vedere e cambiare la persona](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) | [G18](componenti.md#g18) | TODO | — |
+| [C09-14 · Significato dei comandi](../../architecture/ai/43-low-level-design/09-controllo.md#c09-14) | [G18](componenti.md#g18) | TODO | — |
+| [C09-15 · Impedire che una deduzione rifiutata ritorni](../../architecture/ai/43-low-level-design/09-controllo.md#c09-15) | [G18](componenti.md#g18) | TODO | — |
+| [C09-16 · Ritiro selettivo e prove alternative](../../architecture/ai/43-low-level-design/09-controllo.md#c09-16) | [G18](componenti.md#g18) | TODO | — |
+| [C09-17 · Ricostruzione, migrazioni e recupero](../../architecture/ai/43-low-level-design/09-controllo.md#c09-17) | [G18](componenti.md#g18) | TODO | — |
+| [AC09-01](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-01, C09-02, C09-03 | TODO | — |
+| [AC09-02](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02 | TODO | — |
+| [AC09-03](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-11 | TODO | — |
+| [AC09-04](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-01, C09-14 | TODO | — |
+| [AC09-05](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-03, C09-04, C09-12 | TODO | — |
+| [AC09-06](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-04, C09-10 | TODO | — |
+| [AC09-07](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-04 | TODO | — |
+| [AC09-08](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-03 | TODO | — |
+| [AC09-09](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-03 | TODO | — |
+| [AC09-10](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-03, C09-12 | TODO | — |
+| [AC09-11](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-01, C09-04 | TODO | — |
+| [AC09-12](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-01, C09-03, C09-04 | TODO | — |
+| [AC09-13](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-06, C09-08 | TODO | — |
+| [AC09-14](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-06, C09-08 | TODO | — |
+| [AC09-15](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-06, C09-14 | TODO | — |
+| [AC09-16](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-06, C09-08, C09-14 | TODO | — |
+| [AC09-17](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-06, C09-07 | TODO | — |
+| [AC09-18](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | TODO | — |
+| [AC09-19](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-07 | TODO | — |
+| [AC09-20](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | TODO | — |
+| [AC09-21](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | TODO | — |
+| [AC09-22](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | TODO | — |
+| [AC09-23](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-08, C09-13 | TODO | — |
+| [AC09-24](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-08, C09-13 | TODO | — |
+| [AC09-25](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | TODO | — |
+| [AC09-26](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | TODO | — |
+| [AC09-27](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | TODO | — |
+| [AC09-28](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | TODO | — |
+| [AC09-29](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09 | TODO | — |
+| [AC09-30](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09 | TODO | — |
+| [AC09-31](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09, C09-12 | TODO | — |
+| [AC09-32](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-11, C09-12 | TODO | — |
+| [AC09-33](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-11 | TODO | — |
+| [AC09-34](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09, C09-12 | TODO | — |
+| [AC09-35](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10, C09-11, C09-17 | TODO | — |
+| [AC09-36](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-11 | TODO | — |
+| [AC09-37](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-14 | TODO | — |
+| [AC09-38](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-12, C09-14 | TODO | — |
+| [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-13, C09-14 | TODO | — |
+| [AC09-40](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-15 | TODO | — |
+| [AC09-41](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-15 | TODO | — |
+| [AC09-42](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-15 | TODO | — |
+| [AC09-43](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | TODO | — |
+| [AC09-44](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | TODO | — |
+| [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | TODO | — |
+| [AC09-46](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-14, C09-16 | TODO | — |
+| [AC09-47](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | TODO | — |
+| [AC09-48](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-17 | TODO | — |
+| [AC09-49](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-17 | TODO | — |
+| [AC09-50](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-17 | TODO | — |
+| [AC09-51](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-13, C09-17 | TODO | — |
+| [AC09-52](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-13 | TODO | — |
+
+<a id="h10"></a>
+
+### H10 · Ricerca
+
+[Profili](#profili) · [B09](blocchi.md#b09) · [AC10-01–AC10-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C10-01 · Piano di prova per bisogno](../../architecture/ai/43-low-level-design/10-prove.md#c10-01) | [G10](componenti.md#g10) | TODO | — |
+| [C10-02 · Traduzione verso le fonti e chiusura](../../architecture/ai/43-low-level-design/10-prove.md#c10-02) | [G10](componenti.md#g10) | TODO | — |
+| [C10-03 · Ricerca libera riproducibile](../../architecture/ai/43-low-level-design/10-prove.md#c10-03) | [G11](componenti.md#g11) | TODO | — |
+| [C10-04 · Asserzioni e passaggio a H08](../../architecture/ai/43-low-level-design/10-prove.md#c10-04) | [G11](componenti.md#g11) | TODO | — |
+| [C10-05 · Ciclo di vita dell’indice](../../architecture/ai/43-low-level-design/10-prove.md#c10-05) | [G11](componenti.md#g11) | TODO | — |
+| [C10-06 · Fonti documentali condizionali](../../architecture/ai/43-low-level-design/10-prove.md#c10-06) | [G11](componenti.md#g11) | TODO | — |
+| [C10-07 · Diagnosi per il confronto già previsto](../../architecture/ai/43-low-level-design/10-prove.md#c10-07) | [G11](componenti.md#g11) | TODO | — |
+| [AC10-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-01 | TODO | — |
+| [AC10-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-01 | TODO | — |
+| [AC10-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | TODO | — |
+| [AC10-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | TODO | — |
+| [AC10-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | TODO | — |
+| [AC10-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | TODO | — |
+| [AC10-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | TODO | — |
+| [AC10-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | TODO | — |
+| [AC10-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-03 | TODO | — |
+| [AC10-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-03 | TODO | — |
+| [AC10-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-03 | TODO | — |
+| [AC10-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-04 | TODO | — |
+| [AC10-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-04 | TODO | — |
+| [AC10-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-05 | TODO | — |
+| [AC10-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-05 | TODO | — |
+| [AC10-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-05 | TODO | — |
+| [AC10-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-06 | TODO | — |
+| [AC10-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-06 | TODO | — |
+| [AC10-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-06 | TODO | — |
+| [AC10-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-07 | TODO | — |
+
+<a id="h11"></a>
+
+### H11 · Apprendimento
+
+[Profili](#profili) · [B10](blocchi.md#b10) · [AC11-01–AC11-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C11-01 · Osservazioni ammissibili](../../architecture/ai/43-low-level-design/11-stime.md#c11-01) | [G19](componenti.md#g19) | TODO | — |
+| [C11-02 · Contratto di confronto](../../architecture/ai/43-low-level-design/11-stime.md#c11-02) | [G19](componenti.md#g19) | TODO | — |
+| [C11-03 · E0 ed E1](../../architecture/ai/43-low-level-design/11-stime.md#c11-03) | [G19](componenti.md#g19) | TODO | — |
+| [C11-04 · E2 come spareggio reversibile](../../architecture/ai/43-low-level-design/11-stime.md#c11-04) | [G19](componenti.md#g19) | TODO | — |
+| [C11-05 · Fasi temporali, invalidazione e riuso](../../architecture/ai/43-low-level-design/11-stime.md#c11-05) | [G19](componenti.md#g19) | TODO | — |
+| [C11-06 · Scoperta e prova di utilità](../../architecture/ai/43-low-level-design/11-stime.md#c11-06) | [G19](componenti.md#g19) | TODO | — |
+| [AC11-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | TODO | — |
+| [AC11-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | TODO | — |
+| [AC11-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | TODO | — |
+| [AC11-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | TODO | — |
+| [AC11-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-02 | TODO | — |
+| [AC11-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-02 | TODO | — |
+| [AC11-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-02 | TODO | — |
+| [AC11-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-02 | TODO | — |
+| [AC11-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-02 | TODO | — |
+| [AC11-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-03 | TODO | — |
+| [AC11-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-03 | TODO | — |
+| [AC11-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-03 | TODO | — |
+| [AC11-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-04 | TODO | — |
+| [AC11-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-04 | TODO | — |
+| [AC11-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-04 | TODO | — |
+| [AC11-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-05 | TODO | — |
+| [AC11-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-05 | TODO | — |
+| [AC11-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-05 | TODO | — |
+| [AC11-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-06 | TODO | — |
+| [AC11-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-06 | TODO | — |
+
+<a id="h12"></a>
+
+### H12 · Criteri
+
+[Profili](#profili) · [B10](blocchi.md#b10), [B11](blocchi.md#b11) · [AC12-01–AC12-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C12-01 · Identità del criterio e base di calcolo](../../architecture/ai/43-low-level-design/12-criteri.md#c12-01) | [G19](componenti.md#g19) | TODO | — |
+| [C12-02 · Risultati per famiglia](../../architecture/ai/43-low-level-design/12-criteri.md#c12-02) | [G19](componenti.md#g19) | TODO | — |
+| [C12-03 · Informazione mancante e domanda minima](../../architecture/ai/43-low-level-design/12-criteri.md#c12-03) | [G07](componenti.md#g07) | TODO | — |
+| [C12-04 · Passaggio al pianificatore e ritorno](../../architecture/ai/43-low-level-design/12-criteri.md#c12-04) | [G23](componenti.md#g23) | TODO | — |
+| [C12-05 · Ordinamento e sensibilità](../../architecture/ai/43-low-level-design/12-criteri.md#c12-05) | [G19](componenti.md#g19) | TODO | — |
+| [C12-06 · Pubblicazione e revisione dell’esito](../../architecture/ai/43-low-level-design/12-criteri.md#c12-06) | [G23](componenti.md#g23) | TODO | — |
+| [AC12-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | TODO | — |
+| [AC12-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | TODO | — |
+| [AC12-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | TODO | — |
+| [AC12-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | TODO | — |
+| [AC12-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
+| [AC12-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
+| [AC12-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
+| [AC12-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
+| [AC12-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
+| [AC12-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-03 | TODO | — |
+| [AC12-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-03 | TODO | — |
+| [AC12-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-03 | TODO | — |
+| [AC12-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-03 | TODO | — |
+| [AC12-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-04 | TODO | — |
+| [AC12-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-04 | TODO | — |
+| [AC12-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-05 | TODO | — |
+| [AC12-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-05 | TODO | — |
+| [AC12-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-05 | TODO | — |
+| [AC12-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-06 | TODO | — |
+| [AC12-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-06 | TODO | — |
+
+<a id="h13"></a>
+
+### H13 · Piano
+
+[Profili](#profili) · [B06](blocchi.md#b06), [B11](blocchi.md#b11) · [AC13-01–AC13-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C13-01 · Problema immutabile e controllo di completezza](../../architecture/ai/43-low-level-design/13-piani.md#c13-01) | [G23](componenti.md#g23) | TODO | — |
+| [C13-02 · Tempo e disponibilità](../../architecture/ai/43-low-level-design/13-piani.md#c13-02) | [G21](componenti.md#g21) | TODO | — |
+| [C13-03 · Modello verificabile delle due ore](../../architecture/ai/43-low-level-design/13-piani.md#c13-03) | [G22](componenti.md#g22) | TODO | — |
+| [C13-04 · Ricerca, stabilità e varianti](../../architecture/ai/43-low-level-design/13-piani.md#c13-04) | [G22](componenti.md#g22) | TODO | — |
+| [C13-05 · «Solo se indispensabile»](../../architecture/ai/43-low-level-design/13-piani.md#c13-05) | [G23](componenti.md#g23) | TODO | — |
+| [C13-06 · Verifica indipendente e adozione](../../architecture/ai/43-low-level-design/13-piani.md#c13-06) | [G23](componenti.md#g23) | TODO | — |
+| [C13-07 · Confronto tecnico residuo](../../architecture/ai/43-low-level-design/13-piani.md#c13-07) | [G30](componenti.md#g30) | TODO | — |
+| [AC13-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
+| [AC13-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
+| [AC13-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
+| [AC13-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
+| [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
+| [AC13-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
+| [AC13-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
+| [AC13-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | TODO | — |
+| [AC13-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | TODO | — |
+| [AC13-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | TODO | — |
+| [AC13-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | TODO | — |
+| [AC13-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
+| [AC13-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
+| [AC13-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
+| [AC13-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | TODO | — |
+| [AC13-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | TODO | — |
+| [AC13-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | TODO | — |
+| [AC13-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-06 | TODO | — |
+| [AC13-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-06 | TODO | — |
+| [AC13-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-07 | TODO | — |
+
+<a id="h14"></a>
+
+### H14 · Proattività
+
+[Profili](#profili) · [B07](blocchi.md#b07), [B12](blocchi.md#b12) · [AC14-01–AC14-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C14-01 · Contratto di osservazione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-01) | [G20](componenti.md#g20) | TODO | — |
+| [C14-02 · Identità, revisione e novità](../../architecture/ai/43-low-level-design/14-contatto.md#c14-02) | [G20](componenti.md#g20) | TODO | — |
+| [C14-03 · Esempio di profilo successivo a H05](../../architecture/ai/43-low-level-design/14-contatto.md#c14-03) | [G28](componenti.md#g28) | TODO | — |
+| [C14-04 · Quando vale ancora la pena agire](../../architecture/ai/43-low-level-design/14-contatto.md#c14-04) | [G28](componenti.md#g28) | TODO | — |
+| [C14-05 · Arbitraggio e budget](../../architecture/ai/43-low-level-design/14-contatto.md#c14-05) | [G28](componenti.md#g28) | TODO | — |
+| [C14-06 · Effetto e recupero](../../architecture/ai/43-low-level-design/14-contatto.md#c14-06) | [G20](componenti.md#g20) | TODO | — |
+| [C14-07 · Risposta della persona e governo dell’attenzione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-07) | [G28](componenti.md#g28) | TODO | — |
+| [AC14-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | TODO | — |
+| [AC14-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | TODO | — |
+| [AC14-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | TODO | — |
+| [AC14-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-02 | TODO | — |
+| [AC14-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-02 | TODO | — |
+| [AC14-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-02 | TODO | — |
+| [AC14-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-03 | TODO | — |
+| [AC14-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-03 | TODO | — |
+| [AC14-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-03 | TODO | — |
+| [AC14-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-04 | TODO | — |
+| [AC14-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-04 | TODO | — |
+| [AC14-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-04 | TODO | — |
+| [AC14-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-05 | TODO | — |
+| [AC14-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-05 | TODO | — |
+| [AC14-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-05 | TODO | — |
+| [AC14-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-06 | TODO | — |
+| [AC14-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-06 | TODO | — |
+| [AC14-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-06 | TODO | — |
+| [AC14-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-07 | TODO | — |
+| [AC14-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-07 | TODO | — |
+
+<a id="h15"></a>
+
+### H15 · Mandato
+
+[Profili](#profili) · [B01](blocchi.md#b01), [B11](blocchi.md#b11), [B12](blocchi.md#b12) · [AC15-01–AC15-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C15-01 · Soggetto, capacità e perimetro](../../architecture/ai/43-low-level-design/15-mandati.md#c15-01) | [G03](componenti.md#g03) | IN PROGRESS | [B01](#letture-b01) · Sessione personale e ambito Home. Restano gli altri attori e le altre operazioni. |
+| [C15-02 · Espansione delle conseguenze](../../architecture/ai/43-low-level-design/15-mandati.md#c15-02) | [G03](componenti.md#g03) | TODO | — |
+| [C15-03 · Proposta e conferma della versione mostrata](../../architecture/ai/43-low-level-design/15-mandati.md#c15-03) | [G23](componenti.md#g23) | TODO | — |
+| [C15-04 · Delega a risultato e iniziativa](../../architecture/ai/43-low-level-design/15-mandati.md#c15-04) | [G03](componenti.md#g03) | TODO | — |
+| [C15-05 · Verifica finale e scelta di percorso](../../architecture/ai/43-low-level-design/15-mandati.md#c15-05) | [G03](componenti.md#g03) | TODO | — |
+| [C15-06 · Quando una condizione è realmente garantibile](../../architecture/ai/43-low-level-design/15-mandati.md#c15-06) | [G23](componenti.md#g23) | TODO | — |
+| [C15-07 · Stop, correzione e operazioni inverse](../../architecture/ai/43-low-level-design/15-mandati.md#c15-07) | [G23](componenti.md#g23) | TODO | — |
+| [AC15-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | TODO | — |
+| [AC15-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | TODO | — |
+| [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | TODO | — |
+| [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | TODO | — |
+| [AC15-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | TODO | — |
+| [AC15-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | TODO | — |
+| [AC15-07](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
+| [AC15-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
+| [AC15-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
+| [AC15-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
+| [AC15-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-04 | TODO | — |
+| [AC15-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-04 | TODO | — |
+| [AC15-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-04 | TODO | — |
+| [AC15-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-05 | TODO | — |
+| [AC15-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-05 | TODO | — |
+| [AC15-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | TODO | — |
+| [AC15-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | TODO | — |
+| [AC15-18](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | TODO | — |
+| [AC15-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-07 | TODO | — |
+| [AC15-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-07 | TODO | — |
+
+<a id="h16"></a>
+
+### H16 · Esecuzione
+
+[Profili](#profili) · [B05](blocchi.md#b05), [B07](blocchi.md#b07), [B11](blocchi.md#b11) · [AC16-01–AC16-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C16-01 · Identità e vincoli di unicità](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-01) | [G25](componenti.md#g25) | TODO | — |
+| [C16-02 · Macchine a stati separate](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-02) | [G25](componenti.md#g25) | TODO | — |
+| [C16-03 · Ammissione, prenotazione e scadenza della presa](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-03) | [G20](componenti.md#g20) | TODO | — |
+| [C16-04 · Transazione della modifica e seguito](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-04) | [G23](componenti.md#g23) | TODO | — |
+| [C16-05 · Uscite, consumatori e ordine](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-05) | [G20](componenti.md#g20) | TODO | — |
+| [C16-06 · Recupero per punto di interruzione](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-06) | [G16](componenti.md#g16) | TODO | — |
+| [C16-07 · Cambio di versione, ripristino e diagnosi](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-07) | [G25](componenti.md#g25) | TODO | — |
+| [AC16-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | TODO | — |
+| [AC16-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | TODO | — |
+| [AC16-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | TODO | — |
+| [AC16-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | TODO | — |
+| [AC16-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | TODO | — |
+| [AC16-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | TODO | — |
+| [AC16-07](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | TODO | — |
+| [AC16-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | TODO | — |
+| [AC16-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | TODO | — |
+| [AC16-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | TODO | — |
+| [AC16-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | TODO | — |
+| [AC16-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | TODO | — |
+| [AC16-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | TODO | — |
+| [AC16-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-05 | TODO | — |
+| [AC16-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-05 | TODO | — |
+| [AC16-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-05 | TODO | — |
+| [AC16-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-06 | TODO | — |
+| [AC16-18](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-06 | TODO | — |
+| [AC16-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-07 | TODO | — |
+| [AC16-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-07 | TODO | — |
+
+<a id="h17"></a>
+
+### H17 · Integrazioni
+
+[Profili](#profili) · [B09](blocchi.md#b09), [B13](blocchi.md#b13) · [AC17-01–AC17-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C17-01 · Profilo di un’operazione](../../architecture/ai/43-low-level-design/17-connettori.md#c17-01) | [G29](componenti.md#g29) | TODO | — |
+| [C17-02 · Identità, provenienza e campi](../../architecture/ai/43-low-level-design/17-connettori.md#c17-02) | [G29](componenti.md#g29) | TODO | — |
+| [C17-03 · Sincronizzazione iniziale e incrementale](../../architecture/ai/43-low-level-design/17-connettori.md#c17-03) | [G29](componenti.md#g29) | TODO | — |
+| [C17-04 · Ingresso, rinnovo e assenza di segnali](../../architecture/ai/43-low-level-design/17-connettori.md#c17-04) | [G29](componenti.md#g29) | TODO | — |
+| [C17-05 · Scrittura protetta](../../architecture/ai/43-low-level-design/17-connettori.md#c17-05) | [G29](componenti.md#g29) | TODO | — |
+| [C17-06 · Riconciliazione dopo una risposta persa](../../architecture/ai/43-low-level-design/17-connettori.md#c17-06) | [G29](componenti.md#g29) | TODO | — |
+| [C17-07 · Connessione, segreti e ritiro](../../architecture/ai/43-low-level-design/17-connettori.md#c17-07) | [G29](componenti.md#g29) | TODO | — |
+| [C17-08 · Strumenti e accesso in ingresso](../../architecture/ai/43-low-level-design/17-connettori.md#c17-08) | [G27](componenti.md#g27) | TODO | — |
+| [AC17-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-01 | TODO | — |
+| [AC17-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-01 | TODO | — |
+| [AC17-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-02 | TODO | — |
+| [AC17-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-02 | TODO | — |
+| [AC17-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-02 | TODO | — |
+| [AC17-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-03 | TODO | — |
+| [AC17-07](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-03 | TODO | — |
+| [AC17-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-03 | TODO | — |
+| [AC17-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-03 | TODO | — |
+| [AC17-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-04 | TODO | — |
+| [AC17-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-04 | TODO | — |
+| [AC17-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-04 | TODO | — |
+| [AC17-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-05 | TODO | — |
+| [AC17-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-05 | TODO | — |
+| [AC17-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-06 | TODO | — |
+| [AC17-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-06 | TODO | — |
+| [AC17-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-06 | TODO | — |
+| [AC17-18](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-07 | TODO | — |
+| [AC17-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-07 | TODO | — |
+| [AC17-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | C17-08 | TODO | — |
+
+<a id="h18"></a>
+
+### H18 · Modelli
+
+[Profili](#profili) · [B04](blocchi.md#b04), [B13](blocchi.md#b13) · [AC18-01–AC18-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C18-01 · Dalla clausola alla capacità](../../architecture/ai/43-low-level-design/18-gateway.md#c18-01) | [G12](componenti.md#g12) | TODO | — |
+| [C18-02 · Identità della configurazione e scelta](../../architecture/ai/43-low-level-design/18-gateway.md#c18-02) | [G14](componenti.md#g14) | TODO | — |
+| [C18-03 · Proiezione e bilancio di contesto](../../architecture/ai/43-low-level-design/18-gateway.md#c18-03) | [G09](componenti.md#g09) | TODO | — |
+| [C18-04 · Invocazione, tentativo e riserva](../../architecture/ai/43-low-level-design/18-gateway.md#c18-04) | [G15](componenti.md#g15) | TODO | — |
+| [C18-05 · Adattamento di protocollo e validazione](../../architecture/ai/43-low-level-design/18-gateway.md#c18-05) | [G12](componenti.md#g12) | TODO | — |
+| [C18-06 · Ciclo degli strumenti](../../architecture/ai/43-low-level-design/18-gateway.md#c18-06) | [G27](componenti.md#g27) | TODO | — |
+| [C18-07 · Revisione mirata, arresto e degrado](../../architecture/ai/43-low-level-design/18-gateway.md#c18-07) | [G12](componenti.md#g12) | TODO | — |
+| [C18-08 · Esecuzione sul server, controllo del carico e cache](../../architecture/ai/43-low-level-design/18-gateway.md#c18-08) | [G26](componenti.md#g26) | TODO | — |
+| [C18-09 · Qualificazione e ritorno di versione](../../architecture/ai/43-low-level-design/18-gateway.md#c18-09) | [G30](componenti.md#g30) | TODO | — |
+| [AC18-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-01 | TODO | — |
+| [AC18-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-01 | TODO | — |
+| [AC18-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-02 | TODO | — |
+| [AC18-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-02 | TODO | — |
+| [AC18-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-03 | TODO | — |
+| [AC18-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-03 | TODO | — |
+| [AC18-07](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-04 | TODO | — |
+| [AC18-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-04 | TODO | — |
+| [AC18-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-04 | TODO | — |
+| [AC18-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-05 | TODO | — |
+| [AC18-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-05 | TODO | — |
+| [AC18-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-05 | TODO | — |
+| [AC18-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-06 | TODO | — |
+| [AC18-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-06 | TODO | — |
+| [AC18-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-07 | TODO | — |
+| [AC18-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-07 | TODO | — |
+| [AC18-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-07 | TODO | — |
+| [AC18-18](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-08 | TODO | — |
+| [AC18-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-08 | TODO | — |
+| [AC18-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac18) | C18-09 | TODO | — |
+
+<a id="h19"></a>
+
+### H19 · Persistenza
+
+[Profili](#profili) · [B05](blocchi.md#b05), [B06](blocchi.md#b06) · [AC19-01–AC19-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C19-01 · Identità, revisioni e unità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-01) | [G24](componenti.md#g24) | TODO | — |
+| [C19-02 · Relazioni minime e integrità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-02) | [G24](componenti.md#g24) | TODO | — |
+| [C19-03 · Unità di lavoro e ripetizione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-03) | [G25](componenti.md#g25) | TODO | — |
+| [C19-04 · Protezione della disponibilità e della necessità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) | [G21](componenti.md#g21) | TODO | — |
+| [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | TODO | — |
+| [C19-06 · Letture, indici e cache](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-06) | [G10](componenti.md#g10) | TODO | — |
+| [C19-07 · Proiezioni e ricostruzione verificabile](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-07) | [G11](componenti.md#g11) | TODO | — |
+| [C19-08 · Durata e ritiro per famiglia](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-08) | [G18](componenti.md#g18) | TODO | — |
+| [C19-09 · Migrazione ed evoluzione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-09) | [G24](componenti.md#g24) | TODO | — |
+| [AC19-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | TODO | — |
+| [AC19-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | TODO | — |
+| [AC19-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-02 | TODO | — |
+| [AC19-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-02 | TODO | — |
+| [AC19-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
+| [AC19-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
+| [AC19-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
+| [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
+| [AC19-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
+| [AC19-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
+| [AC19-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
+| [AC19-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
+| [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | TODO | — |
+| [AC19-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | TODO | — |
+| [AC19-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
+| [AC19-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
+| [AC19-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-07 | TODO | — |
+| [AC19-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-07 | TODO | — |
+| [AC19-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-08 | TODO | — |
+| [AC19-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-09 | TODO | — |
+
+<a id="h20"></a>
+
+### H20 · Accesso
+
+[Profili](#profili) · [B01](blocchi.md#b01), [B08](blocchi.md#b08), [B13](blocchi.md#b13) · [AC20-01–AC20-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C20-01 · Identità al confine del servizio](../../architecture/ai/43-low-level-design/20-accesso.md#c20-01) | [G01](componenti.md#g01) | IN PROGRESS | [B01](#letture-b01) · Sessione personale e ambito Home. Restano gli altri attori e le altre operazioni. |
+| [C20-02 · Contratto di decisione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) | [G03](componenti.md#g03) | IN PROGRESS | [B01](#letture-b01) · Decisione locale limitata alla lettura. Restano i vincoli sul materiale e i ripieghi. |
+| [C20-03 · Classificazione e propagazione ai derivati](../../architecture/ai/43-low-level-design/20-accesso.md#c20-03) | [G18](componenti.md#g18) | TODO | — |
+| [C20-04 · Ingresso, recupero e strumenti](../../architecture/ai/43-low-level-design/20-accesso.md#c20-04) | [G27](componenti.md#g27) | TODO | — |
+| [C20-05 · Trasferimento e prova di esposizione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-05) | [G12](componenti.md#g12) | TODO | — |
+| [C20-06 · Revoca, stop e ripresa](../../architecture/ai/43-low-level-design/20-accesso.md#c20-06) | [G03](componenti.md#g03) | IN PROGRESS | [B01](#letture-b01) · Revoca interattiva. Mandato separato da ricomporre con B05. |
+| [C20-07 · Superfici, cache e pubblicazione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-07) | [G05](componenti.md#g05) | IN PROGRESS | [B01](#letture-b01) · Uscita del servizio. Restano consegna, visualizzazione e cache. |
+| [C20-08 · Ruoli PostgreSQL, gestione operativa e prova di isolamento](../../architecture/ai/43-low-level-design/20-accesso.md#c20-08) | [G24](componenti.md#g24) | TODO | — |
+| [AC20-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | IN PROGRESS | [B01](#letture-b01) · Contesto alterato rifiutato dal servizio. Resta il payload HTTP. |
+| [AC20-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | TODO | — |
+| [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | TODO | — |
+| [AC20-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | TODO | — |
+| [AC20-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | TODO | — |
+| [AC20-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | TODO | — |
+| [AC20-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | TODO | — |
+| [AC20-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | TODO | — |
+| [AC20-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | TODO | — |
+| [AC20-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | TODO | — |
+| [AC20-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | TODO | — |
+| [AC20-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | TODO | — |
+| [AC20-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | TODO | — |
+| [AC20-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | TODO | — |
+| [AC20-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | IN PROGRESS | [B01](#letture-b01) · Revoca interattiva. Mandato separato da ricomporre con B05. |
+| [AC20-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | TODO | — |
+| [AC20-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | TODO | — |
+| [AC20-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | TODO | — |
+| [AC20-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | TODO | — |
+| [AC20-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-08 | TODO | — |
+
+<a id="h21"></a>
+
+### H21 · Capacità
+
+[Profili](#profili) · [B04](blocchi.md#b04), [B12](blocchi.md#b12), [B14](blocchi.md#b14) · [AC21-01–AC21-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C21-01 · Inventario e limiti per processo](../../architecture/ai/43-low-level-design/21-capacita.md#c21-01) | [G26](componenti.md#g26) | TODO | — |
+| [C21-02 · Budget delle connessioni e delle attese](../../architecture/ai/43-low-level-design/21-capacita.md#c21-02) | [G26](componenti.md#g26) | TODO | — |
+| [C21-03 · Richiesta di capacità e ultima partenza utile](../../architecture/ai/43-low-level-design/21-capacita.md#c21-03) | [G26](componenti.md#g26) | TODO | — |
+| [C21-04 · Ammissione distribuita e assegnazione equa](../../architecture/ai/43-low-level-design/21-capacita.md#c21-04) | [G26](componenti.md#g26) | TODO | — |
+| [C21-05 · Backpressure, ritentativi e arretrato](../../architecture/ai/43-low-level-design/21-capacita.md#c21-05) | [G26](componenti.md#g26) | TODO | — |
+| [C21-06 · Dimensionamento del modello residente](../../architecture/ai/43-low-level-design/21-capacita.md#c21-06) | [G26](componenti.md#g26) | TODO | — |
+| [C21-07 · Avvio, arresto e rilascio](../../architecture/ai/43-low-level-design/21-capacita.md#c21-07) | [G26](componenti.md#g26) | TODO | — |
+| [C21-08 · Criteri per scegliere il server](../../architecture/ai/43-low-level-design/21-capacita.md#c21-08) | [G26](componenti.md#g26) | TODO | — |
+| [AC21-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-01 | TODO | — |
+| [AC21-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-01 | TODO | — |
+| [AC21-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-02 | TODO | — |
+| [AC21-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-02 | TODO | — |
+| [AC21-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-02 | TODO | — |
+| [AC21-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-03 | TODO | — |
+| [AC21-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-03 | TODO | — |
+| [AC21-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-03 | TODO | — |
+| [AC21-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-04 | TODO | — |
+| [AC21-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-04 | TODO | — |
+| [AC21-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-04 | TODO | — |
+| [AC21-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-04 | TODO | — |
+| [AC21-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-05 | TODO | — |
+| [AC21-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-05 | TODO | — |
+| [AC21-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-05 | TODO | — |
+| [AC21-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-06 | TODO | — |
+| [AC21-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-06 | TODO | — |
+| [AC21-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-07 | TODO | — |
+| [AC21-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-07 | TODO | — |
+| [AC21-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-08 | TODO | — |
+
+<a id="h22"></a>
+
+### H22 · Risorse
+
+[Profili](#profili) · [B04](blocchi.md#b04), [B14](blocchi.md#b14) · [AC22-01–AC22-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C22-01 · Profilo e versione della politica](../../architecture/ai/43-low-level-design/22-risorse.md#c22-01) | [G15](componenti.md#g15) | TODO | — |
+| [C22-02 · Dimensioni, granularità e finestre](../../architecture/ai/43-low-level-design/22-risorse.md#c22-02) | [G15](componenti.md#g15) | TODO | — |
+| [C22-03 · Contratto tariffario e normalizzazione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-03) | [G15](componenti.md#g15) | TODO | — |
+| [C22-04 · Riscontro quantitativo sul candidato](../../architecture/ai/43-low-level-design/22-risorse.md#c22-04) | [G15](componenti.md#g15) | TODO | — |
+| [C22-05 · Riserva atomica su più limiti](../../architecture/ai/43-low-level-design/22-risorse.md#c22-05) | [G15](componenti.md#g15) | TODO | — |
+| [C22-06 · Esito incerto e rettifiche](../../architecture/ai/43-low-level-design/22-risorse.md#c22-06) | [G15](componenti.md#g15) | TODO | — |
+| [C22-07 · Lavori lunghi, limiti e cambio di profilo](../../architecture/ai/43-low-level-design/22-risorse.md#c22-07) | [G15](componenti.md#g15) | TODO | — |
+| [C22-08 · Migrazione del registro e riconciliazione aggregata](../../architecture/ai/43-low-level-design/22-risorse.md#c22-08) | [G15](componenti.md#g15) | TODO | — |
+| [C22-09 · Misurazione e criteri di revisione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-09) | [G30](componenti.md#g30) | TODO | — |
+| [AC22-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-01 | TODO | — |
+| [AC22-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-01 | TODO | — |
+| [AC22-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-02 | TODO | — |
+| [AC22-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-02 | TODO | — |
+| [AC22-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-02 | TODO | — |
+| [AC22-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-03 | TODO | — |
+| [AC22-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-03 | TODO | — |
+| [AC22-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-03 | TODO | — |
+| [AC22-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-04 | TODO | — |
+| [AC22-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-04 | TODO | — |
+| [AC22-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-05 | TODO | — |
+| [AC22-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-05 | TODO | — |
+| [AC22-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-05 | TODO | — |
+| [AC22-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-06 | TODO | — |
+| [AC22-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-06 | TODO | — |
+| [AC22-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-06 | TODO | — |
+| [AC22-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-07 | TODO | — |
+| [AC22-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-07 | TODO | — |
+| [AC22-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-08 | TODO | — |
+| [AC22-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-09 | TODO | — |
+
+<a id="h23"></a>
+
+### H23 · Diagnosi
+
+[Profili](#profili) · [B01](blocchi.md#b01), [B02](blocchi.md#b02), [B07](blocchi.md#b07), [B12](blocchi.md#b12), [B14](blocchi.md#b14) · [AC23-01–AC23-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C23-01 · Identità e legami causali](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-01) | [G26](componenti.md#g26) | TODO | — |
+| [C23-02 · Vista della decisione e spiegazione](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-02) | [G26](componenti.md#g26) | TODO | — |
+| [C23-03 · Proiezione diagnostica a elenco chiuso](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-03) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#letture-b01) · Eventi del controllo Home. Restano altri produttori, tracce, metriche ed export. |
+| [C23-04 · Contratto delle fasi](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-04) | [G26](componenti.md#g26) | TODO | — |
+| [C23-05 · Indicatori e denominatori](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-05) | [G26](componenti.md#g26) | TODO | — |
+| [C23-06 · Indicatori di servizio, allarmi e silenzio tecnico](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-06) | [G26](componenti.md#g26) | TODO | — |
+| [C23-07 · Campionamento, guasti e diagnosi ripetibile](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-07) | [G26](componenti.md#g26) | TODO | — |
+| [AC23-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | TODO | — |
+| [AC23-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | TODO | — |
+| [AC23-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | IN PROGRESS | [B01](#letture-b01) · Chiavi coincidenti isolate per account. Resta il confronto fra riferimento estraneo e inesistente via browser. |
+| [AC23-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
+| [AC23-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
+| [AC23-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
+| [AC23-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
+| [AC23-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | TODO | — |
+| [AC23-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | TODO | — |
+| [AC23-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | TODO | — |
+| [AC23-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-04 | TODO | — |
+| [AC23-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-04 | TODO | — |
+| [AC23-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | TODO | — |
+| [AC23-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | TODO | — |
+| [AC23-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | TODO | — |
+| [AC23-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | TODO | — |
+| [AC23-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | TODO | — |
+| [AC23-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-07 | TODO | — |
+| [AC23-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-07 | TODO | — |
+| [AC23-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-07 | TODO | — |
+
+<a id="h24"></a>
+
+### H24 · Continuità
+
+[Profili](#profili) · [B05](blocchi.md#b05), [B08](blocchi.md#b08), [B13](blocchi.md#b13), [B14](blocchi.md#b14) · [AC24-01–AC24-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C24-01 · Classificazione e perimetro del guasto](../../architecture/ai/43-low-level-design/24-recupero.md#c24-01) | [G25](componenti.md#g25) | TODO | — |
+| [C24-02 · Controllo dell’autorità e isolamento](../../architecture/ai/43-low-level-design/24-recupero.md#c24-02) | [G25](componenti.md#g25) | TODO | — |
+| [C24-03 · Ricostruzione verificabile](../../architecture/ai/43-low-level-design/24-recupero.md#c24-03) | [G25](componenti.md#g25) | TODO | — |
+| [C24-04 · Barriera per ritiri, revoche e dati derivati](../../architecture/ai/43-low-level-design/24-recupero.md#c24-04) | [G18](componenti.md#g18) | TODO | — |
+| [C24-05 · Uscite e debito economico oltre il punto di recupero](../../architecture/ai/43-low-level-design/24-recupero.md#c24-05) | [G15](componenti.md#g15) | TODO | — |
+| [C24-06 · Fonti esterne, client e cache](../../architecture/ai/43-low-level-design/24-recupero.md#c24-06) | [G29](componenti.md#g29) | TODO | — |
+| [C24-07 · Ordine di riapertura e pressione sull’arretrato](../../architecture/ai/43-low-level-design/24-recupero.md#c24-07) | [G25](componenti.md#g25) | TODO | — |
+| [C24-08 · Matrice della lezione oc16](../../architecture/ai/43-low-level-design/24-recupero.md#c24-08) | [G23](componenti.md#g23) | TODO | — |
+| [C24-09 · Chiusura, responsabilità e misura](../../architecture/ai/43-low-level-design/24-recupero.md#c24-09) | [G26](componenti.md#g26) | TODO | — |
+| [AC24-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-01 | TODO | — |
+| [AC24-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-01 | TODO | — |
+| [AC24-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-02 | TODO | — |
+| [AC24-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-02 | TODO | — |
+| [AC24-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-03 | TODO | — |
+| [AC24-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-03 | TODO | — |
+| [AC24-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | TODO | — |
+| [AC24-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | TODO | — |
+| [AC24-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | TODO | — |
+| [AC24-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | TODO | — |
+| [AC24-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | TODO | — |
+| [AC24-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | TODO | — |
+| [AC24-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | TODO | — |
+| [AC24-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-06 | TODO | — |
+| [AC24-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-06 | TODO | — |
+| [AC24-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-07 | TODO | — |
+| [AC24-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-07 | TODO | — |
+| [AC24-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-08 | TODO | — |
+| [AC24-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-08 | TODO | — |
+| [AC24-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-09 | TODO | — |
+
+<a id="h25"></a>
+
+### H25 · Qualificazione
+
+[Profili](#profili) · [B10](blocchi.md#b10), [B14](blocchi.md#b14) · [AC25-01–AC25-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C25-01 · Inventario e riduzione delle duplicazioni](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-01) | [G30](componenti.md#g30) | TODO | — |
+| [C25-02 · Caso riproducibile, esecuzione e riscontro](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-02) | [G30](componenti.md#g30) | TODO | — |
+| [C25-03 · Gerarchia dei criteri](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-03) | [G30](componenti.md#g30) | TODO | — |
+| [C25-04 · Campionamento, ripetizioni e decisione statistica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-04) | [G30](componenti.md#g30) | TODO | — |
+| [C25-05 · Protocollo A, comprensione e revisore](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-05) | [G30](componenti.md#g30) | TODO | — |
+| [C25-06 · Protocollo B, ricerca e rettifica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) | [G30](componenti.md#g30) | TODO | — |
+| [C25-07 · Protocollo C, stabilità del piano](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) | [G30](componenti.md#g30) | TODO | — |
+| [C25-08 · Verdetti separati e rilascio](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) | [G30](componenti.md#g30) | TODO | — |
+| [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | TODO | — |
+| [AC25-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | TODO | — |
+| [AC25-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | TODO | — |
+| [AC25-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-02 | TODO | — |
+| [AC25-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-02 | TODO | — |
+| [AC25-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-03 | TODO | — |
+| [AC25-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-03 | TODO | — |
+| [AC25-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-03 | TODO | — |
+| [AC25-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-04 | TODO | — |
+| [AC25-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-04 | TODO | — |
+| [AC25-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-04 | TODO | — |
+| [AC25-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-05 | TODO | — |
+| [AC25-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-05 | TODO | — |
+| [AC25-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-06 | TODO | — |
+| [AC25-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-06 | TODO | — |
+| [AC25-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-07 | TODO | — |
+| [AC25-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-07 | TODO | — |
+| [AC25-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-08 | TODO | — |
+| [AC25-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-08 | TODO | — |
+| [AC25-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | TODO | — |
+| [AC25-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | TODO | — |
+
+<a id="h26"></a>
+
+### H26 · Evoluzione
+
+[Profili](#profili) · [B05](blocchi.md#b05), [B14](blocchi.md#b14) · [AC26-01–AC26-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26)
+
+| Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
+|---|---|---|---|
+| [C26-01 · Manifesto della composizione effettiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-01) | [G30](componenti.md#g30) | TODO | — |
+| [C26-02 · Matrice produttore, consumatore e significato](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) | [G24](componenti.md#g24) | TODO | — |
+| [C26-03 · Incidenza della modifica sui lavori avviati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) | [G25](componenti.md#g25) | TODO | — |
+| [C26-04 · Evoluzione dei dati e rientro](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-04) | [G24](componenti.md#g24) | TODO | — |
+| [C26-05 · Proiezioni, memoria e modelli derivati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-05) | [G11](componenti.md#g11) | TODO | — |
+| [C26-06 · Versioni esterne e destinatari](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-06) | [G14](componenti.md#g14) · [G29](componenti.md#g29) | TODO | — |
+| [C26-07 · Distribuzione progressiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-07) | [G26](componenti.md#g26) | TODO | — |
+| [C26-08 · Dismissione verificabile](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-08) | [G25](componenti.md#g25) | TODO | — |
+| [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | TODO | — |
+| [AC26-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | TODO | — |
+| [AC26-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | TODO | — |
+| [AC26-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | TODO | — |
+| [AC26-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | TODO | — |
+| [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
+| [AC26-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
+| [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
+| [AC26-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
+| [AC26-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | TODO | — |
+| [AC26-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | TODO | — |
+| [AC26-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | TODO | — |
+| [AC26-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | TODO | — |
+| [AC26-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | TODO | — |
+| [AC26-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | TODO | — |
+| [AC26-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | TODO | — |
+| [AC26-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-07 | TODO | — |
+| [AC26-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-07 | TODO | — |
+| [AC26-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-08 | TODO | — |
+| [AC26-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-08 | TODO | — |
+
+<a id="varianti"></a>
+
+## 50 varianti comuni
+
+[Casistica integrale](../../architecture/ai/43-low-level-design/raccordi-casi.md) · [Controllo dei cicli](cicli-automazioni.md) · [Attesi e osservati V31–V50](produttori.md#conteggi). I blocchi sono quelli assegnati alla famiglia di varianti in copertura.
+
+| Variante | Origine | Blocchi della famiglia | Stato | Evidenza o residuo |
+|---|---|---|---|---|
+| V01 | [AC05-03](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B02, B03, B05, B07 | TODO | — |
+| V02 | [AC05-03](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B02, B03, B05, B07 | TODO | — |
+| V03 | [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B02, B03, B05, B07 | TODO | — |
+| V04 | [AC07-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B02, B03, B05, B07 | TODO | — |
+| V05 | [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | B02, B03, B05, B07 | TODO | — |
+| V06 | [AC07-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B03, B11 | TODO | — |
+| V07 | [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | TODO | — |
+| V08 | [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | TODO | — |
+| V09 | [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | TODO | — |
+| V10 | [AC09-13](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | TODO | — |
+| V11 | [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | TODO | — |
+| V12 | [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | B01, B08–B10 | TODO | — |
+| V13 | [AC11-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | B01, B08–B10 | TODO | — |
+| V14 | [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | B06, B09, B11, B13 | TODO | — |
+| V15 | [AC17-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B09, B11, B13 | TODO | — |
+| V16 | [AC17-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B09, B11, B13 | TODO | — |
+| V17 | [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | B06, B09, B11, B13 | TODO | — |
+| V18 | [AC16-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B05, B11, B13 | TODO | — |
+| V19 | [AC16-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B05, B11, B13 | TODO | — |
+| V20 | [AC17-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B05, B11, B13 | TODO | — |
+| V21 | [AC17-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B05, B11, B13 | TODO | — |
+| V22 | [AC22-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05 | TODO | — |
+| V23 | [AC22-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05 | TODO | — |
+| V24 | [AC22-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05 | TODO | — |
+| V25 | [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B07, B12, B14 | TODO | — |
+| V26 | [AC23-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | B07, B12, B14 | TODO | — |
+| V27 | [AC14-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | B07, B12, B14 | TODO | — |
+| V28 | [AC21-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | B05, B13, B14 | TODO | — |
+| V29 | [AC24-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | B05, B13, B14 | TODO | — |
+| V30 | [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B05, B13, B14 | TODO | — |
+| V31 | [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01–B03, B05, B11 | TODO | — |
+| V32 | [AC16-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | TODO | — |
+| V33 | [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01–B03, B05, B11 | TODO | — |
+| V34 | [AC16-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | TODO | — |
+| V35 | [AC16-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | TODO | — |
+| V36 | [AC19-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | B04, B05, B14 | TODO | — |
+| V37 | [AC22-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05, B14 | TODO | — |
+| V38 | [AC21-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | B04, B05, B14 | TODO | — |
+| V39 | [AC16-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B04, B05, B14 | TODO | — |
+| V40 | [AC22-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05, B14 | TODO | — |
+| V41 | [AC17-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | TODO | — |
+| V42 | [AC17-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | TODO | — |
+| V43 | [AC16-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B06, B13 | TODO | — |
+| V44 | [AC17-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | TODO | — |
+| V45 | [AC05-06](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B06, B07, B12 | TODO | — |
+| V46 | [AC09-34](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B08–B10, B12 | TODO | — |
+| V47 | [AC21-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | B01, B05, B11–B14 | TODO | — |
+| V48 | [AC24-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | B01, B05, B11–B14 | TODO | — |
+| V49 | [AC16-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01, B05, B11–B14 | TODO | — |
+| V50 | [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01, B05, B11–B14 | TODO | — |
+
+<a id="percorsi"></a>
+
+## Percorsi integrati A–I
+
+| [Percorso](verifiche.md) | Stato | Composizione, evidenza o residuo |
+|---|---|---|
+| A · Conversazione | TODO | — |
+| B · Ricevuta persa | TODO | — |
+| C · Avviso unico | TODO | — |
+| D · Memoria | TODO | — |
+| E · Piano | TODO | — |
+| F · Costo | TODO | — |
+| G · Recupero | TODO | — |
+| H · Dati e destinatario | IN PROGRESS | [B01](#letture-b01) · Due account e revoca in Home. Resta il percorso integrato. |
+| I · Qualità e risorse | TODO | — |
+
+<a id="evidenze"></a>
+
+## Evidenze di sviluppo
+
+Le [evidenze di B00](riscontri-b00.md#r2) restano separate. Per ogni prova seguire [il protocollo](verifiche.md#ciclo) e lo [standard di progetto](../../development/testing-standard.md). Collegare il riferimento anche nelle righe interessate.
+
+| Riferimento e blocco | Revisione 42–44 e ID coperti | Implementazione e versione eseguita | File e asserzione | Ambiente, comando e log ammesso | Esito, limiti e rientro |
+|---|---|---|---|---|---|
+| [Home · B01](#letture-b01) | f602a8008 · H15, H20, H23 parziali | d4ccaf605 + modifiche locali identificate sotto | [Regola](../../../apps/backend/tests/unit/modules/intelligence/test_private_read_policy.py) e [Chat](../../../apps/backend/tests/integration/database/test_home_chat.py) · ambito, revoca, isolamento | WSL, PostgreSQL isolato, sintesi sotto | PASS mirato · B01 aperto |
+
+<a id="letture-b01"></a>
+
+### B01 · Prima lettura Home · 22 dicembre 2026
+
+[Operazioni e limiti](produttori.md#letture-b01) · [Componenti](componenti.md) · [Piano e uscite richieste](blocchi.md#piano-b01).
+
+- **Regressione prima della correzione.** Da `apps/backend` con le nuove prove, `.venv/bin/python -m pytest -q --no-cov --tb=short tests/integration/database/test_home_chat.py -k private_day_revocation`. Due fallimenti su tre. Il servizio invocava il lettore dopo il logout e restituiva la ricevuta al reinvio. Il rifiuto fra lettura e pubblicazione era già efficace.
+- **Regola di lettura.** `test_private_read_policy.py` controlla le nove operazioni, la corrispondenza di account, sessione, soggetto e destinatario, la revisione, lo scopo, la destinazione e la scadenza esclusiva. La pubblicazione richiede la stessa richiesta autorizzata. Effetti e trasferimenti al modello restano esclusi.
+- **Revoca.** `test_private_day_revocation_stops_use_at_next_boundary` revoca su una connessione separata. In tutti e tre i casi il servizio rifiuta con `chat.session` e 403. Il lettore parte solo nella variante con revoca dopo la lettura. Nessun nuovo turno persiste. Per la ricevuta è coperto anche il chiamante interno senza contesto.
+- **Isolamento e diagnosi.** `test_private_day_isolates_identical_titles_and_logs_only_decisions` usa due persone, identici titolo e chiavi client, intervalli distinti. Finestra e ricerca restituiscono solo l’intervallo proprio. La finestra rifiuta una persona sostituita nel contesto. Gli eventi di ammissione e pubblicazione del controllo, formattati in JSON, escludono titolo, domanda e intervalli. Le chiamate alle funzioni API avvengono senza trasporto HTTP.
+- **Esito finale.** WSL Ubuntu 24.04, ambiente virtuale backend, PostgreSQL temporaneo con dati sintetici. 366 prove superate in 98,31 s. Ruff, formattazione e mypy superati per i sei file. Nomi conformi per 560 file, 562 censiti su 562 rilevati dal controllo del registro, 480 indicati come `UNREVIEWED`. Output del terminale sintetizzato qui. Nessuna qualifica globale, prova con provider reale o dichiarazione di copertura percentuale.
+
+Comando finale da radice in Bash e impronta dei sei file e del registro applicativo. SHA256 `334b17c2116378e1f66da297a3ae66ef2e95ff2d3478be994fb7ac6dd0120755` sul candidato locale.
+
+```bash
+python3 tooling/check-test-file-names.py && \
+  python3 tooling/testing/verify_test_integrity.py && \
+  cd apps/backend && \
+  .venv/bin/ruff check src/dante/modules/chat/{access,api,service}.py src/dante/modules/intelligence/application/private_read.py tests/integration/database/test_home_chat.py tests/unit/modules/intelligence/test_private_read_policy.py && \
+  .venv/bin/ruff format --check src/dante/modules/chat/{access,api,service}.py src/dante/modules/intelligence/application/private_read.py tests/integration/database/test_home_chat.py tests/unit/modules/intelligence/test_private_read_policy.py && \
+  .venv/bin/mypy src/dante/modules/chat/{access,api,service}.py src/dante/modules/intelligence/application/private_read.py tests/integration/database/test_home_chat.py tests/unit/modules/intelligence/test_private_read_policy.py && \
+  .venv/bin/python -m pytest -q --no-cov --tb=short tests/unit/modules/intelligence tests/unit/test_architecture_boundaries.py tests/unit/test_provider_transport_boundaries.py tests/test_observability_logging.py tests/test_observability_runtime.py tests/integration/database/test_home_chat.py
+sha256sum src/dante/modules/chat/{access,api,service}.py src/dante/modules/intelligence/application/private_read.py tests/integration/database/test_home_chat.py tests/unit/modules/intelligence/test_private_read_policy.py ../../docs/development/test-case-registry.json | sha256sum
+```
+
+**Ripresa in B01.** Completare l’inventario delle operazioni. Verificare in G27 il legame con il lavoro originario per ripetizione, conferma, correzione e ripresa prima di scrivere o spendere. Separare turno, proposta ed effetto. Restano da provare il confine HTTP, le restrizioni sul singolo materiale, la decisione separata per il risultato ridotto, la perdita di una fonte e la diagnostica su tutte le uscite. Ricomporre V12, V35 e V48 con i rispettivi blocchi. In assenza di prova negare l’uso dipendente e mantenere il lettore storico entro READ_ONLY e NO_EFFECT.

@@ -1,6 +1,6 @@
 # DANTE · Chat generale nella Home
 
-**Specifica di prodotto e di integrazione · Fase 1.3 · [Riesame A–D](#riesame-del-client-prima-della-13-e) concluso, [collaudo DEV/UAT](#collaudo-chromium-in-devuat) eseguito. Prova del proprietario [al termine della 2.6](../../architecture/dante-ai-implementation-baseline-final.md#fase-2--intelligenza-personale-e-operativa)**
+**Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
 **Estensione 2.5.** La [pianificazione congiunta](../../architecture/dante-ai-implementation-baseline-final.md#pianificazione-congiunta-nella-home-in-25) usa lo stesso campo di invio nelle due viste. La chat confronta i piani verificati, spiega il compromesso e richiede il numero del piano nella conferma. La sola simulazione non abilita la scrittura.
 
@@ -10,7 +10,7 @@
 
 Una persona scrive una domanda dalla Home, confronta due alternative, allarga la conversazione per leggere meglio, torna alla Timeline e riprende la sera. Deve ritrovare il ragionamento, la versione che stava leggendo e il lavoro già concluso. Cambiare disposizione non invia messaggi, non modifica il contesto e non consuma credito.
 
-Questa è la specifica di dettaglio della [fase 1.3 di DANTE Intelligence](../../architecture/dante-ai-implementation-baseline-final.md#fase-13--cosa-deve-funzionare-nella-home). La [fonte AI](../../architecture/dante-ai-implementation-baseline-final.md) conserva regia, decisioni AI-01–25, contratti, attivazioni ed evidenze. Qui si descrivono l'esperienza, la responsabilità di ciascun componente e i riscontri necessari per accettare la chat. Nessuna funzione proposta è dichiarata rilasciata o verificata.
+Questa è la specifica di dettaglio della [fase 1.3 di DANTE Intelligence](../../architecture/dante-ai-implementation-baseline-final.md#fase-13--cosa-deve-funzionare-nella-home). La baseline conserva i riscontri della versione esaminata. Qui si descrivono l'esperienza, la responsabilità di ciascun componente e i riscontri necessari per accettare la chat. Nessuna funzione proposta è dichiarata rilasciata o verificata.
 
 | Percorso di lettura | Sezioni |
 |---|---|
@@ -31,7 +31,7 @@ Questa è la specifica di dettaglio della [fase 1.3 di DANTE Intelligence](../..
 
 ### Punto di partenza verificabile
 
-Fotografia precedente all'integrazione. Per distinguere il codice locale, le parti versionate e la versione sul sito consultare il [punto di ripresa della 1.3](../../architecture/dante-ai-implementation-baseline-final.md#fase-13--integrazione-e-verifica).
+Fotografia precedente all'integrazione. Per distinguere il codice locale, le parti versionate e la versione sul sito consultare il [punto di ripresa della 1.3](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md#fase-13--integrazione-e-verifica).
 
 | Area | Stato iniziale | Evoluzione prevista |
 |---|---|---|
@@ -315,7 +315,7 @@ Per thread lunghi valutare [TanStack Virtual](https://tanstack.com/virtual/lates
 
 ## 10. Contratto tra web e servizio
 
-Questa sezione specifica operazioni logiche e dati minimi. Nomi HTTP, DTO, codici d'errore e percorsi finali seguiranno il [confine pubblico Intelligence](../../architecture/dante-ai-implementation-baseline-final.md#16-intelligence-and-http-public-boundary) e la generazione del client. Un riferimento inviato dal browser identifica un candidato che il servizio deve risolvere e autorizzare.
+Questa sezione specifica operazioni logiche e dati minimi. Nomi HTTP, DTO, codici d'errore e percorsi finali seguiranno il [confine pubblico Intelligence](../../architecture/ai/43-low-level-design/chat-home.md) e la generazione del client. Un riferimento inviato dal browser identifica un candidato che il servizio deve risolvere e autorizzare.
 
 | Operazione logica | Richiesta del client | Risposta minima utile |
 |---|---|---|
@@ -342,7 +342,7 @@ Questa sezione specifica operazioni logiche e dati minimi. Nomi HTTP, DTO, codic
 
 ### Concorrenza e ripetizioni
 
-Seguire [identità e concorrenza](../../architecture/dante-ai-implementation-baseline-final.md#identità-e-concorrenza) e [ricevute e recupero](../../architecture/dante-ai-implementation-baseline-final.md#ricevute-e-recupero).
+Seguire [identità e concorrenza](../../architecture/dante-ai-implementation-baseline-final.md#identità-e-concorrenza) e [ricevute e recupero](../../architecture/ai/43-low-level-design/incarichi-ricevute.md).
 
 - Stessa chiave, stesso contenuto e stessa revisione attesa nel medesimo ambito recuperano il turno originale anche quando la revisione corrente è già avanzata. Verificare sempre l'accesso attuale prima di restituire dati.
 - Stessa chiave con testo, riferimenti o versione incompatibili produce conflitto. Per una chat ancora priva di ID, risolvere atomicamente l'associazione fra account, creazione e primo invio prima di entrare nella normale deduplicazione.
@@ -381,7 +381,7 @@ Lo schema dovrà sostenere elenco recente stabile per proprietario, ricerca sul 
 
 La [verifica della 1.3 C](../../architecture/dante-ai-implementation-baseline-final.md#implementazione-13-c) descrive il percorso della Home, i limiti, il confronto IT/EN e le prove PostgreSQL e Chromium sul candidato.
 
-Applicare il [contratto conversazionale](../../architecture/dante-ai-implementation-baseline-final.md#contratto-conversazionale) e la [strategia per destinatario](../../architecture/dante-ai-implementation-baseline-final.md#6-contesto-per-richiesta-e-destinatario-ai-12). La quantità di storia caricata sullo schermo non determina ciò che riceve il modello.
+Applicare il [contratto conversazionale](../../architecture/ai/43-low-level-design/chat-home.md) e la [strategia per destinatario](../../architecture/ai/43-low-level-design/08-composizione.md). La quantità di storia caricata sullo schermo non determina ciò che riceve il modello.
 
 1. Identificare domanda corrente, citazioni valide, percorso e dipendenze indispensabili. Gestire correzioni, negazioni, riferimenti, più intenzioni e cambio di argomento.
 2. Ricostruire messaggi recenti pubblicati e decisioni pertinenti. Distinguere una richiesta della persona, un'ipotesi di DANTE, un'opzione confermata e una scelta superata. Mantenere il riferimento alla fonte di ogni conclusione.
@@ -429,7 +429,7 @@ Definire l'eventuale persistenza e l'uso successivo dei frammenti interrotti pri
 
 ### Dati e pubblicazione
 
-La [privacy della chat generale](../../architecture/dante-ai-implementation-baseline-final.md#privacy-della-chat-generale) si applica dal primo testo effettivo, anche in UAT. Usare dati sintetici fino alla qualifica della destinazione e della categoria di dati.
+La [privacy della chat generale](../../architecture/ai/43-low-level-design/20-accesso.md) si applica dal primo testo effettivo, anche in UAT. Usare dati sintetici fino alla qualifica della destinazione e della categoria di dati.
 
 | Superficie | Verifica prevista |
 |---|---|
@@ -469,7 +469,7 @@ Isolare il costo del compositore e della riga attiva tramite profilazione React.
 
 ### Misure per turno e per conversazione
 
-Seguire le [prestazioni percepite](../../architecture/dante-ai-implementation-baseline-final.md#prestazioni-percepite) e l'[economia delle richieste](../../architecture/dante-ai-implementation-baseline-final.md#15-economia-delle-richieste-ai-ai-24).
+Seguire le [prestazioni percepite](../../architecture/dante-ai-implementation-baseline-final.md#prestazioni-percepite) e l'[economia delle richieste](../../architecture/ai/43-low-level-design/22-risorse.md).
 
 | Livello | Misure |
 |---|---|
@@ -603,7 +603,7 @@ La [revisione A–D](../../architecture/dante-ai-implementation-baseline-final.m
 
 ### Responsabilità delle prove della Home
 
-La [roadmap AI · 1.3 A–E](../../architecture/dante-ai-implementation-baseline-final.md#fase-13--integrazione-e-verifica) conserva sequenza, stato e corrispondenza con la prima stesura. La tabella assegna le [prove di accettazione](#16-prove-di-accettazione) ai passaggi che devono produrre le evidenze. Una prova trasversale può richiedere più ambienti.
+La [roadmap AI · 1.3 A–E](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md#fase-13--integrazione-e-verifica) conserva sequenza, stato e corrispondenza con la prima stesura. La tabella assegna le [prove di accettazione](#16-prove-di-accettazione) ai passaggi che devono produrre le evidenze. Una prova trasversale può richiedere più ambienti.
 
 | Passaggio | Prove | Verifica nella Home |
 |---|---|---|

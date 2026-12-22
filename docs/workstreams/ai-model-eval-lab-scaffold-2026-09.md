@@ -1,5 +1,7 @@
 # DANTE AI Model Eval Lab — Scaffold Checkpoint (2026-09)
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 - **Status:** MATERIALIZED / NO LIVE PROVIDER CALL
 - **Branch:** `feature/ai-implementation`
 - **Scope:** isolated provider-neutral direct-evaluation laboratory

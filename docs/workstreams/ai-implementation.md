@@ -1,13 +1,13 @@
 # DANTE AI Implementation Workstream
 
-> Historical evidence only · 2026-09-05. Status, evidence and next steps below refer to that checkpoint. Use [DANTE Intelligence](../architecture/dante-ai-implementation-baseline-final.md#roadmap-ai) for the current plan and technical authority.
+> Historical evidence only · 2026-09-05. Status, evidence and next steps below refer to that checkpoint. Use the [AI architecture](../architecture/ai/README.md) and [active handoff](44-implementation-plan/README.md).
 
 - **Status at checkpoint:** LOW-LEVEL FOUNDATION CLOSED / MAIN-RECONCILED / PR-GREEN INTEGRATION CANDIDATE
 - **Branch:** `feature/ai-implementation`
 - **Started:** 2026-09-02
 - **Last reconciled:** 2026-09-05
 - **Architecture authority:** `../architecture/dante-ai-implementation-baseline-final.md`
-- **Search/Intelligence boundary:** [consolidated §35](../architecture/dante-ai-implementation-baseline-final.md#35-search-and-intelligence)
+- **Search/Intelligence boundary:** [consolidated §35](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md#35-search-and-intelligence)
 - **Development binding acceptance:** `ai-runtime-model-target-closure-acceptance-2026-09-05.md`
 - **Foundation closure checkpoint:** `ai-foundation-closure-2026-09-05.md`
 - **Main-reconciliation merge:** `4a0a69d9f331a65dcf4f72f53f33f06babddca46`

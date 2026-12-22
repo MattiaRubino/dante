@@ -17,6 +17,7 @@ from dante.modules.intelligence.application.change_intent import changes, incomp
 from dante.modules.intelligence.application.dialogue import Answer, Dialogue
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import safe_answer
+from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.timeline_intent import parse as parse_operation
 from dante.modules.intelligence.application.week_intent import looks_like
@@ -29,6 +30,7 @@ from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
 from . import actions
+from .access import private_read
 from .ask import ask_day, parse_ask
 from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
@@ -48,6 +50,35 @@ from .ledger import (
 from .ledger import Job as Job
 from .planner import LIMITS, Plan, policy_for, prepare
 from .preferences import Reply, preference
+
+
+def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
+    if (
+        prior.question,
+        prior.parent_ref,
+        prior.source_ref,
+        prior.quote_ref,
+        prior.quotation,
+        prior.request_language,
+        prior.expected_head,
+        prior.view_zone_id,
+    ) != (
+        q.question,
+        q.parent,
+        q.source,
+        q.quote,
+        q.excerpt,
+        q.language,
+        q.head,
+        q.view_zone_id,
+    ):
+        raise problem("conflict")
+    return ChatReceipt(
+        id=q.id,
+        turn=prior.turn_ref,
+        state=prior.status,
+        timeline_changed=actions.changed(prior.timeline_action),
+    )
 
 
 async def admit(
@@ -138,32 +169,14 @@ async def admit(
         select(Turn).where(Turn.chat_ref == c.chat_ref, Turn.request_ref == q.request)
     )
     if prior:
-        if (
-            prior.question,
-            prior.parent_ref,
-            prior.source_ref,
-            prior.quote_ref,
-            prior.quotation,
-            prior.request_language,
-            prior.expected_head,
-            prior.view_zone_id,
-        ) != (
-            q.question,
-            q.parent,
-            q.source,
-            q.quote,
-            q.excerpt,
-            q.language,
-            q.head,
-            q.view_zone_id,
-        ):
-            raise problem("conflict")
-        return ChatReceipt(
-            id=q.id,
-            turn=prior.turn_ref,
-            state=prior.status,
-            timeline_changed=actions.changed(prior.timeline_action),
-        ), None
+        # A previous admission proves history, never the right to see it now.
+        if identity:
+            async with private_read(db, identity, idle, prior.turn_ref, ReadOperation.RECEIPT):
+                receipt = _replay(q, prior)
+            return receipt, None
+        if not await session_active(db, principal, idle):
+            raise problem("session", 403)
+        return _replay(q, prior), None
     if c.archived or c.head_ref != q.head:
         raise problem("conflict")
     if c.head_ref:
@@ -223,10 +236,21 @@ async def admit(
                 )
             if reading.kind == "follow":
                 reading = replace(reading, day=None)
-            answer, resolved_day = await ask_day(
-                db, view, reading, turn, now, q.language == "it", identity.effective_zone_id
-            )
-            reply = Reply(answer)
+            read_operation = {
+                "agenda": ReadOperation.DAY,
+                "activity": ReadOperation.ACTIVITIES,
+                "event": ReadOperation.EVENTS,
+                "free": ReadOperation.AVAILABILITY,
+                "session": ReadOperation.SESSIONS,
+                "follow": ReadOperation.CLARIFICATION,
+            }.get(reading.kind)
+            if read_operation is None:
+                raise problem("session", 403)
+            async with private_read(db, view, idle, turn, read_operation):
+                answer, resolved_day = await ask_day(
+                    db, view, reading, turn, now, q.language == "it", identity.effective_zone_id
+                )
+                reply = Reply(answer)
         else:
             if writing and not await session_active(db, principal, idle):
                 raise problem("session", 403)
@@ -244,7 +268,7 @@ async def admit(
                     if q.language == "it"
                     else "No active proposal. No changes."
                 )
-        if reply and not await session_active(db, principal, idle):
+        if reply and not reading and not await session_active(db, principal, idle):
             raise problem("session", 403)
     if view and not reply and incomplete_change(q.question):
         reply = Reply(

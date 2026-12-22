@@ -1,10 +1,12 @@
 # DANTE Database System of Record
 
-- **Status:** CURRENT / INTEGRATED VIA PR #92
+[DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
+
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261222_206` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
-- **Protected-main Alembic head:** `20261216_199`
-- **Protected-main topology:** `249|5|280|111|506|450|621`
-- **Local verification:** 2026-12-18 · [migration and catalog evidence](../workstreams/timeline-temporal-operational-map.md#b155-local-closure)
+- **Protected-main Alembic head:** `20261218_202`
+- **Protected-main topology:** `250|5|280|111|507|451|629`
+- **Historical Timeline verification (199):** 2026-12-18 · [migration and catalog evidence](../workstreams/timeline-temporal-operational-map.md#b155-local-closure)
 - **Timeline record:** [Recurring profile inventory and earlier revisions](timeline-temporal-operational.md)
 - **Historical B10-C proven topology (2026-09-26):** `20260925_79` / `167|5|123|93|329|279|446`; historical `_142` candidate topology `238|5|228|103|486|421|596` (user-local catalog gate green)
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`

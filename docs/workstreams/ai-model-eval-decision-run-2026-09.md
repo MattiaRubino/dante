@@ -1,5 +1,7 @@
 # DANTE AI Model Eval — Decision Run (2026-09)
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 - **Status:** READY / LIVE RUN NOT YET EXECUTED
 - **Branch:** `feature/ai-implementation`
 - **Purpose:** obtain one decision-grade baseline from the already-available Azure OpenAI GPT-4.1 deployment before spending money on challenger providers/models

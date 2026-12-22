@@ -1,5 +1,7 @@
 # DANTE C9 Pre-Live Checkpoint — 2026-09
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 - **Status:** CURRENT / C9 OPEN / PRE-LIVE READY
 - **Branch:** `feature/ai-implementation`
 - **Validated code checkpoint:** `4bc02b783fad58ca32acd577881ccf1a9ee0998c`

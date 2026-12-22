@@ -1,5 +1,7 @@
 # DANTE AI-05 — Whole-System Implementation Readiness Hardening
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** WHOLE-SYSTEM DESTRUCTIVE PASS FAIL BOUNDED / AI05-H01 MATERIALIZED / FINAL RETEST REQUIRED
 - **Branch:** `feature/ai-architecture`
 - **Phase:** AI-05 — Whole-System Acceptance + Implementation Blueprint

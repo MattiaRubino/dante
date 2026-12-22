@@ -1,10 +1,12 @@
 # DANTE AI — Post-AI-05 Final Mega Acceptance
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CLOSED / STRUCTURALLY ACCEPTED / PRE-IMPLEMENTATION MEGA PASS
 - **Branch:** `feature/ai-architecture`
 - **Accepted:** 2026-09-02
 - **PRE-SCOPE:** `df215f6fe3bd8a91d0ec39fb7bff5c180be2d76f`
-- **Accepted candidate:** `docs/architecture/dante-ai-implementation-baseline-v3.md`
+- **Accepted candidate:** [`dante-ai-implementation-baseline-v3.md`](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-v3.md)
 - **Post-AI05 hardening:** POST05-H01..H25
 - **Fresh destructive battery:** MKT-001..MKT-100 PASS
 - **Compound collision suite:** C01..C20 PASS

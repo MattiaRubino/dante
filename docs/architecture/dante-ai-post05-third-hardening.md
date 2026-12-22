@@ -1,10 +1,12 @@
 # DANTE AI — Post-AI-05 Third Hardening
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** FRESH V2 MEGA RETEST FAIL BOUNDED / POST05-H19..H25 REQUIRED
 - **Branch:** `feature/ai-architecture`
 - **Established:** 2026-09-02
 - **PRE-SCOPE:** `e48a92d1fd253b50af56a1f6bb4c48b6bb7731bd`
-- **Input baseline:** `docs/architecture/dante-ai-implementation-baseline-v2.md`
+- **Input baseline:** [`dante-ai-implementation-baseline-v2.md`](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-v2.md)
 - **Implementation:** NONE
 - **Provider/model/SDK:** OPEN
 - **Database/Alembic change:** NONE

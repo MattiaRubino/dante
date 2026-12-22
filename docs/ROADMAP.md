@@ -1,5 +1,9 @@
 # DANTE Roadmap
 
+## AI delivery on the candidate branch
+
+[42 and 43](architecture/ai/README.md) govern AI design. [44](workstreams/44-implementation-plan/README.md) orders B00–B14 within the AI workstream. IDs are local to this plan. [B00](workstreams/44-implementation-plan/b00.md) records the delta from protected main through candidate 2.5. Qualification previously scheduled as 2.6 remains unexecuted and its criteria follow [the transition plan](workstreams/44-implementation-plan/transizione.md). B01 started after the [local database comparison](workstreams/44-implementation-plan/riscontri-b00.md#r2). The first complete new capability is a private conditional alert in B07. Full Temporal chat coverage and Worlds remain separate. The Timeline ledger below retains its own sequence.
+
 ## Phase 1 — Personal access, profile and settings
 
 **Branch preparation, 2026-12-18.** The owner selected a PC-hosted first
@@ -662,7 +666,7 @@ and delivery plan for sequencing and activation requirements. Research
 techniques require individual evaluation before adoption.
 Sources: [Global Search and Command](product/v1-global-search-and-command.md),
 [Search/Calendar/Solver boundaries](architecture/search-observability-calendar-solver-boundaries.md),
-[AI architecture and roadmap](architecture/dante-ai-implementation-baseline-final.md#roadmap-ai).
+[AI architecture](architecture/ai/README.md) and [implementation plan](workstreams/44-implementation-plan/README.md).
 
 ### D20 — Typography preference and remaining design discussions
 

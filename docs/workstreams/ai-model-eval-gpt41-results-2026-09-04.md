@@ -1,5 +1,7 @@
 # DANTE AI Model Eval — Azure GPT-4.1 Baseline Results
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](../architecture/ai/README.md) · [Delivery plan](44-implementation-plan/README.md).
+
 Date: 2026-09-04
 Branch: `feature/ai-implementation`
 Status: RECORDED BASELINE / NOT A PRODUCTION PROVIDER QUALIFICATION

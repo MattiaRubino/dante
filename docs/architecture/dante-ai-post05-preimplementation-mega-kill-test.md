@@ -1,5 +1,7 @@
 # DANTE AI — Post-AI-05 Pre-Implementation Mega Kill-Test
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** FIRST INDEPENDENT POST-CLOSURE PASS FAIL BOUNDED / POST05-H01..H13 REQUIRED
 - **Branch:** `feature/ai-architecture`
 - **Established:** 2026-09-02

@@ -1,0 +1,96 @@
+# H06 · Regia del turno, dipendenze e revisioni
+
+[HLD H06](../42-high-level-design/06-orchestrazione.md) · [Profilo H07](07-contratti.md) · [Validazione](07-esecuzione.md) · [Accettazione](06-07-accettazione.md)
+
+Specifica logica. I tipi qui descritti sono interni e proposti. La persistenza delle singole viste resta soggetta alla finalità e ai tempi di H08, H19 e H20. Un turno puramente conversazionale non richiede un nuovo registro permanente.
+
+<a id="c06-01"></a>
+
+## C06-01 · Ammettere il turno
+
+Firma proposta `prepare_turn(envelope, access, clock, active_refs) → Replay | Conflict | Admitted | Denied`. Il canale presenta le proprie asserzioni. Il server ricava identità e autorizzazioni e ne verifica la validità. Un identificatore ricevuto non prova titolarità.
+
+| Dato interno | Fonte e momento | Invariante |
+|---|---|---|
+| request_ref, input_revision, channel | Identità di richiesta stabile prima del primo invio, versione del contenuto e canale | Il ritentativo della stessa richiesta non ridefinisce il testo. Un’edit produce una nuova richiesta correlata alla precedente. |
+| actor, owner, subject, audience, purpose | Accesso autenticato e risoluzione di dominio | Distinguere chi agisce, chi possiede il dato, di chi si parla e chi riceverà il risultato. Il profilo H05 richiede coincidenza per la persona interessata. |
+| accepted_at, zone, locale | Orologio del server, preferenze applicabili e contesto temporale verificato | Fissare al primo ingresso «oggi», ancoraggio e lingua. Misurare separatamente il tempo corrente durante l’esecuzione. |
+| segments | Frammenti ordinati con origine, autore, revisione, modalità ed eventuale posizione nella fonte | L’inventario include il residuo non riconosciuto. La segmentazione preserva ordine e connettivi. Trascrizioni parziali e contenuti recuperati restano distinguibili. |
+| shown_ref, work_ref, expected_revision | Vista resa disponibile e lavoro identificato, se presenti | Verificare che siano raggiungibili nell’ambito autorizzato. In dubbio chiedere un riferimento visibile. |
+| permitted_capabilities, exposure, budget, deadline | Politiche attuali e limiti del servizio | Ogni passo può restringerli. Un ripiego non può allargarli. Distinguere termine di risposta del turno e termine dell’incarico. |
+
+**Ordine.** Autenticare, risolvere l’ambito ammesso, cercare la richiesta in quell’ambito, confrontare revisione e contenuto ammesso. In caso di conflitto fermare prima di P1/P2. Per richiesta conclusa autorizzare il recupero, poi rileggere lo stato accessibile. Per richiesta in corso collegarsi al suo esito o restituire «in elaborazione». Se manca la prova di esito di una precedente mutazione, entrare in riconciliazione. Solo una richiesta nuova percorre l’interpretazione iniziale. Il [raccordo con C05-03](raccordi.md#ingresso) distingue chiave di Home, ingresso autonomo, clausola ed effetto. La protezione fisica per le richieste tardive va qualificata sul canale prescelto.
+
+<a id="c06-02"></a>
+
+## C06-02 · Rappresentazione delle parti
+
+Un piano aciclico nel singolo turno non esclude un ritorno attraverso altri incarichi. Impedire che una parte o un risultato generato dichiari la propria origine come gesto utente. Per i passaggi tra lavori applicare il [controllo degli antenati](cicli-automazioni.md#ammissione).
+
+Si costruisce una vista per revisione. Le chiavi proposte dal modello hanno validità locale alla risposta. Dopo la validazione il server assegna un riferimento stabile per ogni clausola ammessa e conserva l’associazione con i frammenti di origine nella misura necessaria. Due richieste intenzionalmente ripetute richiedono identità distinte. Due ritentativi della stessa richiesta conservano l’identità originaria.
+
+| Elemento | Contenuto minimo | Regola |
+|---|---|---|
+| Part | part_ref, source_refs, mode, goal, subject_ref, intended_result, scope, revision | Un risultato autonomo per parte. Un divieto non è una parte da eseguire. |
+| Constraint | origine, operatore, valore o riferimento, portata, durata di validità | Separare limite esplicito, regola di servizio e ipotesi. Mai attenuare un divieto in un punteggio. |
+| Link | kind, from_ref, to_ref, predicate se pertinente | Identificatori verificati e semantica del dominio. Vietati bersagli mancanti, cicli esecutivi e autoattivazioni. |
+| Basis | Identità e versione delle fonti, copertura, scopo e limiti di riuso | Una revisione invalidata rende non utilizzabili i risultati che la richiedono. |
+| Disposition | parte, esito di preparazione, motivo, riferimento alla prova o al dato mancante | Ogni parte richiesta deve comparire nel bilancio finale, anche se non può essere eseguita. |
+
+| Relazione | Semantica | Quando si può proseguire |
+|---|---|---|
+| REQUIRES(A,B) | B usa un risultato di A. | A disponibile, attuale e sufficiente per B. |
+| WHEN(A,p,B) | B è condizionata al predicato p sul risultato di A. | Vero abilita la valutazione di B. Falso chiude il ramo. Ignoto non equivale a falso. |
+| LIMITS(C,S) | Il vincolo C restringe l’insieme di parti S. | Applicare a ogni destinazione e mantenere sulle derivazioni pertinenti, incluso un eventuale incarico. |
+| EXCLUDES(A,B) | Alternative incompatibili. | Selezione risolta dal mandato o dalla persona. Mai scegliere per ordine di arrivo. |
+| TOGETHER(S) | La persona richiede un risultato indivisibile. | Solo se il proprietario garantisce quella semantica. In assenza di garanzia offrire una diversa proposta, prima di procedere. |
+| REVISES(new,old) | Relazione storica tra revisioni. | Controllare identità, versione e campi modificabili. Non introduce una dipendenza di esecuzione all’indietro. |
+
+Per programmare le letture si raggruppano le unità indivisibili, si controllano contraddizioni interne e si ordinano REQUIRES e WHEN. Ogni prerequisito deve essere verificato anche dentro un gruppo. Un gruppo non può nascondere una dipendenza circolare. Le relazioni di esclusione e portata si applicano come vincoli. Per H05 il grafo è costruito direttamente dai tipi riconosciuti, senza un motore generico o un database a grafo.
+
+**Esempio.** Q chiede la disponibilità. W chiede il controllo futuro e autorizza al massimo una pubblicazione alle condizioni concordate. WHEN(Q, verified_no_window_now, W) dipende da Q. LIMITS(divieto_spostare, {Q,W}) rimane valido anche alla scadenza. La pubblicazione futura è una fase di W gestita da H05. Non inviare al pannello un comando parallelo alla prima lettura.
+
+<a id="c06-03"></a>
+
+## C06-03 · Copertura e scelta del percorso
+
+1. **Delimitare.** Separare testo diretto, materiale riportato ed elementi della superficie. Annotare connettivi, eccezioni, polarità, termini, cambi di soggetto, ordinali e indicatori di sospensione. Un riconoscitore è una fonte di segnali. Non può certificare l’assenza di significati non riconosciuti.
+2. **Tentare P1** se il comando ha una forma supportata e l’intero perimetro associato è risolto. Si può accettare una parte indipendente solo dopo la verifica della portata residua. Un pulsante con testo aggiunto che cambia le condizioni richiede una nuova risoluzione.
+3. **Usare P2** dove rimangono legami da capire. Conservare il contesto comune minimo e tutti i divieti pertinenti. Richiedere al profilo solo le famiglie che sa rappresentare. Se manca autorizzazione a trasferire un dato decisivo, limitarsi al percorso locale ammesso o chiedere quel dato in una forma utilizzabile.
+4. **Riconciliare.** Confrontare proposta, tracce indipendenti e inventario originale. Assegnare ogni frammento a richiesta, qualificatore, materiale informativo, citazione, testo di raccordo o irrisolto. Un blocco di testo non è coperto solo perché compare per intero in una citazione restituita dal modello. Controllare ogni qualificatore rilevante e il suo destinatario.
+5. **Provare l’autonomia.** Per ciascuna interpretazione plausibile del residuo confrontare operazione, soggetto, dati letti, autorità, risultato, destinatario, termine e vincoli. Se una parte differisce o le alternative non sono circoscrivibili, sospendere le parti che il residuo può modificare. Se la portata è ignota su tutto il turno, sospendere l’intero turno operativo.
+6. **Preparare.** Ogni parte riceve READY, NEEDS_INPUT, BLOCKED, UNSUPPORTED, SUPERSEDED o INFORMATION_ONLY. READY indica completezza semantica. Il passaggio al dominio richiede ancora accesso corrente e prerequisiti verificati. Una parte condizionale pronta rimane in attesa del predicato. Per la parte ammessa si produce il tipo richiesto dal proprietario.
+7. **Rendere conto.** Collegare a ciascuna parte un risultato o la ragione della mancata esecuzione. L’ordine dell’array del modello e l’ordine di completamento dei servizi non stabiliscono né priorità né ordine di esposizione.
+
+In caso di errore strutturale dell’intera risposta P2 non recuperare pezzi arbitrari di JSON. Un’eventuale parte P1 rimane utilizzabile se la sua autonomia era verificabile indipendentemente da quella risposta. Per un risultato P2 strutturalmente valido ma incompleto, la regola del punto 5 governa le parti superstiti. Nessuna dichiarazione di completezza linguistica universale è possibile. Le omissioni non intercettate rimangono oggetto di qualificazione.
+
+<a id="c06-04"></a>
+
+## C06-04 · P3 e correzioni concorrenti
+
+Firma proposta `revise(previous, delta, expected_revision, current_basis) → Updated | NeedsInput | Conflict | Reconcile | Terminal`. Ogni variazione esplicita quali premesse sono cambiate. Si invalida la chiusura delle dipendenze interessate prima di accettare nuovi risultati. Il lavoro precedente resta storicamente distinguibile.
+
+| Cambiamento | Conservare | Invalidare e fare |
+|---|---|---|
+| «La seconda, ma venerdì» | Identità della seconda opzione sulla vista originale. | Disponibilità, compatibilità, ordinamento dipendente e precedente approvazione. Produrre proposta rivista. |
+| «30, solo questa volta» | Attività e preferenza generale. | Durata dell’istanza, calcoli e conferme che la usavano. Chiedere l’unità se ambigua. |
+| «Anzi, fino alle 13» riferito a un incarico ACTIVE | Identità dell’incarico e tetto di una card. | Rileggere stato, verificare termine, cadenza e mandato, poi replace_watch con revisione attesa. Se fallisce, indicare il termine realmente attivo. |
+| «Guarda anche l’agenda di Luca» | Risultato personale se tuttora indipendente e consentito. | Nuovo ambito e soggetto. Non estendere il mandato H05. |
+| «Stop» su un avviso precisamente selezionato | Identità, revisione e storico dell’effetto. | stop_watch. Se PUBLISHED ha preceduto lo stop, riferire l’avvenuta pubblicazione. |
+| «Stop» durante la generazione della risposta | Stato effettivo delle operazioni già affidate. | Interrompere l’output del turno. Distinguere il controllo esplicito dell’incarico. Se il testo è ambiguo chiarirne il bersaglio. |
+| Risultato arrivato dopo una correzione | Identità tecnica del tentativo per riconciliazione autorizzata. | Nessun uso come prova corrente. Se poteva aver prodotto un effetto, recuperarne lo stato. |
+| Correzione del termine a incarico scaduto | Ricevuta terminale. | Nessuna riapertura. Una nuova richiesta richiede nuova ammissione. |
+
+**Controllo di progresso.** Prima di ripetere una fase identificare parte, revisione, variabile irrisolta, nuova fonte o informazione disponibile, residuo di tempo e costo ammesso. A parità di tali elementi e risultato, fermare la ripetizione. Una successione di fonti mutevoli termina comunque al limite di servizio. Una lettura resa obsoleta può richiedere una nuova fotografia. Un output senza vincoli essenziali richiede ripristinare il contesto o chiedere chiarimenti. Un effetto incerto richiede riconciliazione. Un rifiuto di autorità chiude il percorso.
+
+**Concorrenza.** La revisione è verificata dal proprietario al momento della mutazione. Una vecchia risposta non può sovrascrivere una nuova scelta. Due dispositivi che correggono la stessa base ricevono un esito applicato e un conflitto da rileggere se le operazioni sono diverse. Una ripetizione della stessa operazione recupera la ricevuta. Rimangono vincolanti le [transazioni di H05](05-esecuzione.md#concorrenza).
+
+<a id="c06-05"></a>
+
+## C06-05 · Passaggio al dominio e al turno successivo
+
+Un risultato di regia contiene la revisione analizzata, le parti con destinazione, le richieste risolte disponibili, le dipendenze ancora aperte, il chiarimento minimo e gli eventuali riferimenti a ricevute. Se la sola lettura è risolta, consegnare a C05-01 la richiesta senza conditional_request e trattenere separatamente il ramo richiesto ma irrisolto. La composizione deve riportare UNRESOLVED per quel ramo se resta irrisolto dopo la lettura. Se la condizione è certa e falsa si applica CONDITION_FALSE secondo [C07-07](07-esecuzione.md#c07-07). NOT_REQUESTED sarebbe corretto soltanto se la persona non avesse richiesto l’avviso.
+
+Alla risposta al chiarimento, agganciare il valore alla domanda ancora aperta e al suo lavoro. Rivalutare «ora», scadenza e disponibilità prima dell’ammissione. Il giorno risolto in origine non scorre con il cambio di data. Se il nuovo turno ha cambiato l’obiettivo, esplicitare la nuova base. Una risposta «sì» non risolve la scelta fra due alternative e non aggiorna un mandato scaduto.
+
+Alla chiusura del turno il sistema conserva solo quanto consentito per il lavoro ancora aperto. Una vista presentata, la traccia tecnica di un tentativo e il mandato di un incarico hanno finalità differenti. La cancellazione della chat si gestisce secondo la dipendenza effettiva di H05. Nessun recupero implicito del testo cancellato attraverso log o cache.

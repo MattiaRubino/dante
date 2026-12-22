@@ -1,6 +1,6 @@
 # DANTE AI Architecture Workstream
 
-> Historical evidence only · 2026-09-02. Status, evidence and next steps below refer to that checkpoint. Use [DANTE Intelligence](../architecture/dante-ai-implementation-baseline-final.md#roadmap-ai) for the current plan and technical authority.
+> Historical evidence only · 2026-09-02. Status, evidence and next steps below refer to that checkpoint. Use the [AI architecture](../architecture/ai/README.md) and [active handoff](44-implementation-plan/README.md).
 
 - **Status at checkpoint:** CLOSED / STRUCTURALLY ACCEPTED / READY TO HAND OFF TO IMPLEMENTATION
 - **Branch:** `feature/ai-architecture`

@@ -1,0 +1,143 @@
+# C24 · Continuità, ripristino e servizio ridotto · Specifiche
+
+[Indice 42](../42-high-level-design/README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r09-stato) · [Disegno](../42-high-level-design/24-continuita.md) · [Fonti](../42-high-level-design/23-26-evidenze.md#h24) · [Scenari](23-26-accettazione.md#ac24) · [Revisione](23-26-revisione.md#insieme)
+
+**22 dicembre 2026 · Specifica.** Modello di recupero per H16–H22. I nomi seguenti descrivono obblighi logici. Le strutture fisiche, il supporto indipendente e le sue procedure di disponibilità richiedono qualifica dedicata. L’operatore non invia manualmente le righe della coda né modifica a mano la storia per far tornare i conteggi.
+
+<a id="c24-01"></a>
+
+## C24-01 · Classificazione e perimetro del guasto
+
+**Ingresso.** Segnale, prima anomalia nota, ultimo stato sano attestato, domini coinvolti, possibilità di scritture concorrenti, perdita o corruzione, uscita verso terzi, stato delle chiavi. Se l’inizio è ignoto, allargare la finestra all’ultima prova utile. Ogni ipotesi conserva fonte e incertezza.
+
+| Classe | Condizione minima | Procedura |
+|---|---|---|
+| Processo | Base corrente integra, autorità unica, nessuna perdita di commit | Ripresa H16. Scadenza della concessione e acquisizione di nuova generazione prima del lavoro. |
+| Dipendenza | Base valida, limite circoscritto dimostrabile | Restringere capacità, conservare arresti, revoche e riconciliazioni. Tenere un limite unico ai tentativi su tutti gli strati. |
+| Storia divergente | Replica arretrata o copertura incerta, copia ripristinata, divergenza fra oggetti e righe | Isolamento completo del perimetro. C24-02–09. |
+| Compromissione | Identità di controllo, origini o credenziali non affidabili | Ambiente pulito e autorità ripristinata indipendentemente prima di dare fiducia a copie e prove. Coinvolgere la gestione incidenti di H20. |
+
+**Unità di chiusura.** Dipendenza, partizione di dati, insieme di persone, credenziale condivisa, canale e sua generazione. Se non è possibile delimitare le persone coperte da una chiave o dal buco nel registro, interdire tutto l’insieme superiore. La disponibilità di una vista filtrata non dimostra l’isolamento dei dettagli, degli export o dei job in background.
+
+<a id="c24-02"></a>
+
+## C24-02 · Controllo dell’autorità e isolamento
+
+1. Un responsabile del servizio apre un episodio con identificatore opaco, motivo, perimetro, tempo osservato e responsabile di riapertura. Il registro di controllo deve sopravvivere al ritorno della base alla copia scelta.
+2. Interdire ingressi mutanti, scheduler, consumo code, invii, refresh di credenziali e scritture da vecchi processi. Bloccare anche email di servizio, esportazioni, strumenti AI e processi periodici estranei all’incarico sullo stesso ripristino. Conservare separatamente il minimo per ricevere un ulteriore divieto se possibile.
+3. Isolare vecchio nodo e credenziali ai confini reali di database e rete. Produrre prova dell’esclusione. Se manca, nessun secondo primario. Un contatore nel database riportato indietro non può da solo escludere un processo sopravvissuto.
+4. Assegnare una nuova generazione di esercizio, distinta da revisione dell’incarico, generazione del worker e versione dell’oggetto. Ammettere scritture solo se generazione attiva, concessione valida e precondizioni locali sono tutte correnti. Per un terzo incapace di riconoscere la generazione, impedire l’accesso dal vecchio ambiente. Quanto era già in transito resta da riconciliare.
+5. Le callback tardive entrano come evidenza autenticata in un ingresso isolato, se disponibile. Nessun aggiornamento diretto del lavoro vecchio e nessuna callback trattata come nuovo comando. Se la ricezione non è durevole, dichiarare il buco e richiedere riallineamento alla fonte.
+
+**Invariante.** Un solo soggetto tecnico può far avanzare una conseguenza. L’identità economica e quella dell’effetto sopravvivono al cambio di generazione. Includere la generazione nella chiave di deduplicazione esterna creerebbe una seconda operazione.
+
+<a id="c24-03"></a>
+
+## C24-03 · Ricostruzione verificabile
+
+Il manifesto di recupero lega copia, identificatore del cluster, linea temporale PostgreSQL, punto di arresto richiesto ed effettivo, inventario WAL, versione PostgreSQL ed estensioni, revisioni di schema e applicazione compatibili, insieme di oggetti e generazioni delle chiavi. Conservare riferimenti e verifiche con accesso ristretto. I valori segreti risiedono fuori dal manifesto.
+
+| Passo | Criterio di avanzamento | Se manca |
+|---|---|---|
+| Scegliere il bersaglio | Definire transazione dannosa e inclusione o esclusione. Una stringa oraria locale ambigua richiede ulteriori prove | Nessuna scelta automatica del “più recente” tra storie divergenti. |
+| Ricostruire in rete isolata | Copia verificata, segmento iniziale disponibile, catena fino al bersaglio sulla linea corretta, arresto effettivo documentato | Tornare a un punto raggiungibile solo ricalcolando intervallo mancante e perimetro. |
+| Leggere con versione compatibile | Controllare catalogo, head di migrazione, vincoli e letture del dominio con il lettore appropriato | Vietato fare upgrade automatico all’avvio per superare una mancata compatibilità. H26. |
+| Verificare allegati e chiavi | Oggetto e versione corrispondono al riferimento autorizzato, integrità verificata | Nessuna sostituzione con l’ultima versione dell’oggetto. Contenuto e derivati inaccessibili. |
+| Ispezionare storia e confini | Ultima prova per registro, ricevute, fonti, credenziali, ritiri e canali confrontata con prove indipendenti | Catalogare intervalli scoperti. Nessun confronto diretto fra numeri di sequenza di archivi diversi. |
+
+La prova di leggibilità del backup e l’avvio di PostgreSQL costituiscono due passaggi. La riapertura applicativa richiede i successivi. Non collegare una copia di diagnosi a code, autorizzazioni e destinazioni di produzione. Alla chiusura dell’episodio distruggere le copie laterali secondo H19–20, incluse estrazioni temporanee.
+
+<a id="c24-04"></a>
+
+## C24-04 · Barriera per ritiri, revoche e dati derivati
+
+[Consolidamento · Registro indipendente, formati e chiusura del rischio](riapertura.md#registro)
+
+**Preesistente.** Il [runbook](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/operations/postgres-recovery-runbook.md#L180-L236) prevede una preparazione indipendente, modifica canonica, riscontro e chiusura. Lo [schema v1](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/infra/local/postgres/recovery/recovery-suppression-record-v1.schema.json#L12-L33) copre specifiche facce dello stato temporale. Non allargare informalmente il significato di un record v1.
+
+**Estensione proposta.** Definire famiglie distinte per ritiro di fonte o frammento, interruzione di incarico, revoca di conferma o delega, disconnessione di account e cancellazione di soggetto. Ogni famiglia ha un interprete responsabile e un ambito risolvibile anche quando l’oggetto non è più presente. La registrazione indica operazione, soggetto opaco e perimetro, versione interessata, limite di validità, sequenza del registro, fase e versione del formato. Nessuna motivazione libera. Anche identificatori pseudonimi richiedono protezione e una durata giustificata.
+
+| Evidenza indipendente | Stato ripristinato | Trattamento |
+|---|---|---|
+| Divieto confermato | Dato o potere nuovamente presente | Prima chiudere ogni proiezione, poi applicare la soppressione mediante il proprietario e leggere da una transazione separata. |
+| Divieto confermato | Oggetto assente | Preservare l’interdizione di reimportazione e controllare discendenti, cache e processi già preparati. |
+| Sola preparazione | Qualunque | Interdire l’ambito, accertare commit o annullamento autorevole. Vietato dichiarare avvenuta la cancellazione sulla sola preparazione. |
+| Registro incompleto, formato ignoto, duplicato anomalo o conflitto | Qualunque | Bloccare l’ambito coperto dal dubbio. Non applicare “vince l’ultima data”. |
+| Concessione successiva | Vecchia autorizzazione | Riabilitare solo in presenza di prova corrente per la specifica capacità. Nessun recupero automatico di dati già cancellati. |
+
+**Sequenza durante un guasto.** Il blocco d’uso è immediato ove possibile. Un’interdizione preparata ma non conclusa resta sospensiva. Se manca il supporto indipendente, conservare il blocco locale e comunicare soltanto la fase verificata. Qualora anche il blocco puntuale sia impossibile, chiudere il servizio interessato. La riapertura legge il registro fino a una soglia nota e si aggancia al flusso successivo senza lacune. Una revoca fra scansione e apertura deve dominare l’apertura. Occorre un punto di serializzazione verificabile o mantenere il blocco.
+
+**Chiusura delle derivazioni.** Dal riferimento ritirato seguire contesti materializzati, estratti, indici testuali e vettoriali, memorie, aggregati di apprendimento, spiegazioni, proposte e notifiche. Se la provenienza è incompleta ricostruire l’intera partizione da fonti ammesse. Un oggetto adottato con titolo proprio conserva i fatti operativi legittimi eliminando i collegamenti rivelatori. La durata del registro copre ogni copia tuttora ripristinabile e la sua propagazione. Se la protezione scade prima, ritirare la copia o impedirne la riapertura in quel perimetro.
+
+<a id="c24-05"></a>
+
+## C24-05 · Uscite e debito economico oltre il punto di recupero
+
+Per un’operazione già accettata ma non conclusa distinguere [PendingRemote e Uncertain](raccordi.md#uscite). In caso di recupero su una versione differente applicare [l’ordine H24, H26, H16](raccordi.md#ripresa). Una richiesta di annullamento non cancella la necessità di verificare l’esito originario.
+
+L’outbox transazionale copre il rapporto fra dato e obbligo nella stessa storia. Quando si perde anche quella storia occorre confrontare l’unione delle identità presenti nella copia, nelle prove successive indipendenti e nei riscontri esterni. Esaminare soltanto la coda ripristinata perderebbe i tentativi nati dopo la copia.
+
+**Protocollo per un’uscita a rischio.** Conservare l’obbligo canonico di H16. Prima della prima possibile trasmissione proteggere fuori dal perimetro di perdita l’identità stabile di effetto e tentativo, destinazione opaca, finestra, riferimento della chiave, tetto economico applicabile e stato “può essere partito”. Alternativa ammessa solo con inventario equivalente esaustivo e consultabile. Riaccertare generazione, diritto, arresto, scadenza, payload vincolato e disponibilità del costo immediatamente prima dell’invio. Registrare riscontro o incertezza. Una caduta fra protezione e invio può introdurre un falso sospetto. Accettiamo la sospensione al posto di un doppio effetto. La prova esterna non contiene un ordine eseguibile.
+
+| Cosa si sa | Decisione consentita | Condizione che vieta il seguito |
+|---|---|---|
+| Mai inviato con prova completa | Riprendere il medesimo obbligo dopo le verifiche correnti | Intento, mandato, base o finestra non ricostruiti. |
+| Possibile invio | Cercare riscontro sullo stesso account, effetto e versione. Tenere impegnata l’esposizione | Timeout, semplice assenza dal primo elenco, chiave scaduta o tentativo non identificabile. |
+| Ricevuto dal terzo | Registrare il livello provato, verificare gli ulteriori passaggi separatamente | Una presa in carico non prova visualizzazione, esecuzione o prezzo finale. |
+| Mancato effetto dimostrato | Riprovare solo se storia completa, esito ripetibile, medesima intenzione valida e politica H16–18 favorevole | Chiave cambiata, base mutata o ordine nel frattempo arrestato. |
+| Fattura tardiva anche senza lavoro locale | Legare la voce verificata al tentativo o mantenerla sospesa e deduplicata nel registro economico | Nessuna riapertura della chat, ripetizione del lavoro o compensazione automatica della lezione. |
+
+Per profili a tetto condiviso ricostruire consumo confermato più massima esposizione residua per tentativo distinto. Se il tetto di un tentativo è irrecuperabile, chiudere le nuove uscite a rischio sul budget coinvolto. Una voce tardiva sostituisce la relativa riserva secondo H22. Vietato sommarle due volte. In caso di discordanza conservare entrambe le prove, bloccare la liquidazione contestata e rendere esplicita la differenza.
+
+<a id="c24-06"></a>
+
+## C24-06 · Fonti esterne, client e cache
+
+- Riconfermare identità, concessione, collezione, filtri e versione del contratto prima di usare un cursore. Un token revocato non si “ripara” mediante credenziali recuperate dalla copia.
+- Se il cursore non è più valido, separare proiezione esterna e fatti adottati. Ricostruire la prima in una generazione nuova. Per Calendar gestire il 410 del protocollo di sincronizzazione sul solo perimetro interessato. Per Graph seguire i collegamenti opachi e gestire cambi ripetuti, ordine e ritardi. Non convertire una pagina parziale in cancellazioni.
+- Applicare i ritiri anche alla ricostruzione. Pubblicare la nuova generazione solo dopo copertura verificata, controllo delle autorizzazioni correnti e passaggio senza perdita delle variazioni concorrenti. Documentare freschezza e limiti. Se il terzo non offre una prenotazione atomica, una sincronizzazione completa non la crea.
+- Invalidare sessioni e cache della vecchia generazione. Il client riconnesso scarica una base nuova. Un vecchio comando offline è una richiesta da rivalutare separatamente, mai una seconda conferma automatica. Una vecchia notifica già consegnata può essere fuori dal controllo di Dante. Il collegamento riapre una vista autorizzata oggi.
+
+<a id="c24-07"></a>
+
+## C24-07 · Ordine di riapertura e pressione sull’arretrato
+
+Prima di riprendere una [catena sospesa](cicli-automazioni.md#esercizio) riconciliare causa, ricevute, conseguenze e saldi. Isolare i rami con storia insufficiente. Non trasformare il recupero dell’arretrato in una nuova serie di iniziative.
+
+Ogni passaggio produce una decisione per capacità con prove, generazione, limite di validità e autorità responsabile. L’apertura è una concessione revocabile. Qualunque regressione richiude i soli dipendenti dimostrabilmente isolati, altrimenti il perimetro superiore.
+
+| Fase | Verifica positiva necessaria | Cosa resta interdetto |
+|---|---|---|
+| Isolata | Autorità unica, copie e software compatibili | Tutto il traffico utente interessato. |
+| Protetta | Identità e ritiri verificati, segreti e ambiti validi, nuovo blocco immediatamente efficace | Contenuti non ricostruiti o protetti solo parzialmente. |
+| Leggibile | Versioni, provenienza e completezza sufficienti per quella vista | Comandi, conclusioni su lacune e invii. |
+| Nativa | Invarianti del proprietario, ricevute, concorrenza e copertura delle modifiche dimostrate | Worker e integrazioni il cui esito è ancora incerto. |
+| Conciliazione controllata | Accesso di sola verifica per account ammessi, limiti e risorse protetti | Invii ordinari, repliche di callback, proattività. |
+| Operativa per capacità | Tentativi classificati, limiti ripristinati, scadenze rivalutate, canale e versione qualificati | Singole operazioni sospese con vincolo verificabile contro la ripetizione. |
+
+Una lettura esterna necessaria a stabilire la base può precedere la riapertura nativa come intervento isolato e autorizzato. La tabella esprime prerequisiti per l’uso ordinario. La validità di un ambito non si propaga per analogia agli altri.
+
+**Coda di ritorno.** Trattare prima arresti, ritiri e verifiche di possibili danni. Scartare proposte obsolete, raggruppare lavori derivati sostituiti, riesaminare avvisi scaduti e conservare gli obblighi ancora dovuti. Riservare capacità alle richieste nuove e alle riconciliazioni. Con arretrato B omogeneo, arrivi λ e capacità effettiva μ nella stessa unità, il tempo ideale di svuotamento è B/(μ−λ) solo se μ supera λ. A 600 elementi, 5 arrivi e 7 chiusure al minuto sono 300 minuti teorici. Un avviso utile per altri dieci minuti richiede valutazione immediata di fattibilità, senza cambiare canale. Esempio aritmetico, nessuna misura di Dante.
+
+<a id="c24-08"></a>
+
+## C24-08 · Matrice della lezione oc16
+
+| Storia dimostrabile | Esito dell’agenda | Pannello e dialogo |
+|---|---|---|
+| Riavvio dopo e1, e2 ancora dovuto, fonte ritirata | Conservare la modifica e la serie | Usare solo il mandato autonomo se ancora valido e la ricevuta minima ammessa. |
+| Copia dopo e1 ma prima dell’eliminazione della chat | Prima reimporre il ritiro. Confermare la collocazione corrente con il proprietario | La chat resta fuori da viste e ricerca. Riconciliare e2 anche se appare pendente. |
+| Copia prima di e1, prova successiva del commit e storia integralmente ricostruibile | Recuperare tramite procedura del proprietario verificando anche le modifiche intervenute. Evitare un nuovo comando di spostamento | Se e2 è già pubblicato, conservare l’identità originaria. Eventuale stato corrente differente spiegato separatamente. |
+| Prova del vecchio commit ma storia successiva lacunosa | L’operazione storica è provata. La collocazione presente resta incerta | Nessun avviso di orario corrente. Segnalare ciò che è verificabile e chiedere una nuova scelta soltanto sulla base stabilizzata. |
+| Manca e1 e compare solo un costo o una card | Tenere l’ambito in conflitto. Nessuna deduzione di commit | Separare la riconciliazione contabile e quella di consegna. |
+| Un altro dispositivo presenta un’approvazione precedente | Rifiutare la base superata | Aggiornare la vista senza riaprire l’invio. |
+
+<a id="c24-09"></a>
+
+## C24-09 · Chiusura, responsabilità e misura
+
+Il responsabile operativo attesta punto effettivo, isolamento, copertura temporale e rischi residui. Ciascun proprietario attesta integrità e capacità riapribili. L’autorità di accesso verifica ritiri e generazione corrente. L’operatore può sospendere o restringere, non creare una delega per conto dell’utente.
+
+Registrare separatamente inizio stimato dell’impatto, rilevazione, contenimento, ultimo punto integro, prima lettura affidabile, prima scrittura verificata, riapertura delle uscite e fine della riconciliazione. Riportare lacuna massima possibile e numero di operazioni accertate come perse o ancora ignote. La differenza fra due orologi non è da sola un conteggio di dati persi. Se l’inizio è incerto pubblicare l’intervallo.
+
+Per qualificare una configurazione servirà un recupero isolato sulla stessa catena di migrazioni e stesse classi di volume e dipendenze, con revoca post-copia, vecchio worker, invio dubbio e riscontro indipendente per famiglia. [CP07](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/infra/local/postgres/recovery/cp07-whole-recovery-rehearsal.sh#L9-L10) e [CP08](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/infra/local/postgres/recovery/cp08-email-application-reopen-rehearsal.sh#L9-L10) forniscono precedenti distinti. Non trasferire i loro esiti alle nuove revisioni. Un episodio può uscire dall’emergenza con singoli effetti esplicitamente isolati, responsabile e prossima revisione assegnati. Non dichiarare riconciliazione completa finché restano ignoti.

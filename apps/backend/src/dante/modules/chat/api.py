@@ -1,6 +1,7 @@
 """Authenticated same-origin chat API. Keep text, titles and search terms out of URLs."""
 
 from typing import Annotated, cast
+from uuid import uuid7
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.exc import DBAPIError
@@ -9,8 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from dante.auth.dependencies import get_auth_service
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
+from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.platform.config.settings import Environment
 
+from .access import private_read
 from .contracts import (
     ChatChange,
     ChatLibrary,
@@ -38,14 +41,18 @@ def sessions(request: Request) -> async_sessionmaker[AsyncSession]:
 @router.post("/library", operation_id="chatLibrary")
 async def search_chat(q: ChatQuery, request: Request, ctx: Context) -> ChatLibrary:
     async with sessions(request).begin() as db:
-        return await library(db, ctx.principal.account_ref, q)
+        idle = get_auth_service(request).session_idle_seconds
+        async with private_read(db, ctx, idle, uuid7(), ReadOperation.LIBRARY):
+            return await library(db, ctx.principal.account_ref, q)
 
 
 @router.post("/window", operation_id="chatWindow")
 async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
     async with sessions(request).begin() as db:
-        await recover(db, ctx.principal.account_ref)
-        return await window(db, ctx.principal.account_ref, q)
+        idle = get_auth_service(request).session_idle_seconds
+        async with private_read(db, ctx, idle, uuid7(), ReadOperation.HISTORY):
+            await recover(db, ctx.principal.account_ref)
+            return await window(db, ctx.principal.account_ref, q)
 
 
 @router.post("/change", operation_id="chatChange")

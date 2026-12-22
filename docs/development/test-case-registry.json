@@ -3,6 +3,7 @@
   "baseline_commit": "181c58049c95d4914987a9c22f1d2cd6bc3c2f17",
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
+    "AI-PRIVATE-READ": "docs/architecture/ai/43-low-level-design/20-accesso.md",
     "AI-DIALOGUE": "docs/architecture/dante-ai-implementation-baseline-final.md",
     "T01": "docs/development/temporal-regression-testing.md",
     "T02": "docs/development/temporal-regression-testing.md",
@@ -526,7 +527,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
+      "purpose": "Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
@@ -2716,6 +2717,14 @@
       "invariant": "",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_private_read_policy.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-PRIVATE-READ",
+      "purpose": "Exercise private Home read decisions against changes to the subject, session, recipient, operation, purpose, validity and policy version.",
+      "invariant": "Publication requires both a matching admission and current authority. No read permits model egress or an effect.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_publication_contracts.py",

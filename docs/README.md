@@ -33,7 +33,7 @@ AI deterministic low-level foundation          CLOSED / INTEGRATED
 Home / World Focus                             CLOSED / INTEGRATED
 Pre-vertical foundation                        CLOSED / INTEGRATED
 
-Protected-main Alembic head                    20261216_199
+Protected-main Alembic head                    20261218_202
 Timeline lifecycle                             INTEGRATED VIA PR #92
 ```
 
@@ -153,6 +153,8 @@ Current authority:
 - PostgreSQL observer contract in the database reference
 
 ## AI / Intelligence / Search
+
+[Official target, HLD and LLD](architecture/ai/README.md) · [Delivery plan 44](workstreams/44-implementation-plan/README.md) · [Candidate assessment](workstreams/44-implementation-plan/b00.md)
 
 The deterministic low-level AI/Search foundation is integrated platform capability. It is not automatically active scheduling authority for the Timeline vertical.
 

@@ -2,7 +2,7 @@
 
 import asyncio
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4, uuid7
@@ -871,6 +871,166 @@ def test_context_source_rechecked_before_exposure_and_publication(
             await runtime.engine.dispose()
 
     asyncio.run(run())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("when", ["before_read", "before_publication", "before_replay"])
+async def test_private_day_revocation_stops_use_at_next_boundary(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    """Commit a real logout on another connection, even while the read is open."""
+    from unittest.mock import AsyncMock
+
+    from sqlalchemy import update
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import service
+    from dante.modules.chat.ask import ask_day
+    from dante.platform.database.mappings.auth import AuthSessionRow
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    ctx = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    q = ChatSend(id=uuid4(), request=uuid4(), question="Agenda 2027-03-07", language="it")
+
+    async def revoke() -> None:
+        async with asyncio.timeout(5), factory.begin() as other:
+            await other.execute(
+                update(AuthSessionRow)
+                .where(AuthSessionRow.auth_session_ref == actor.auth_session_ref)
+                .values(revoked_at=datetime.now(UTC), revocation_reason_code="logout")
+            )
+
+    async def read(*args: Any, **kwargs: Any) -> tuple[str, date | None]:
+        result = await ask_day(*args, **kwargs)
+        if when == "before_publication":
+            await revoke()
+        return result
+
+    try:
+        if when == "before_replay":
+            async with factory.begin() as db:
+                receipt, job = await admit(db, actor, q, 3600, identity=ctx)
+                assert receipt.state == "completed"
+                assert job is None
+        if when != "before_publication":
+            await revoke()
+        observed = AsyncMock(side_effect=read)
+        monkeypatch.setattr(service, "ask_day", observed)
+        with pytest.raises(ProblemError, match=r"^chat\.session$") as denied:
+            async with factory.begin() as db:
+                await admit(db, actor, q, 3600, identity=ctx)
+        assert denied.value.status == 403
+        assert observed.await_count == int(when == "before_publication")
+        async with factory.begin() as db:
+            rows = await db.scalars(
+                select(Turn)
+                .join(ChatConversationRow)
+                .where(ChatConversationRow.account_ref == actor.account_ref)
+            )
+            assert len(rows.all()) == int(when == "before_replay")
+        if when == "before_replay":
+            # The old internal caller without a resolved context also needs a live session.
+            with pytest.raises(ProblemError, match=r"^chat\.session$"):
+                async with factory.begin() as db:
+                    await admit(db, actor, q, 3600)
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_private_day_isolates_identical_titles_and_logs_only_decisions(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A client key, request ID and title shared across accounts never select the owner."""
+    import json
+    import logging
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from starlette.requests import Request
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat.api import read_chat, search_chat
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import FloatingLocalIntervalPlacement
+    from dante.platform.observability.logging import DanteJsonFormatter
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    contexts = DanteContextService(factory)
+    author = TemporalAuthoringApplication(factory)
+    app = SimpleNamespace(
+        state=SimpleNamespace(
+            database_runtime=runtime,
+            auth_runtime=SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600)),
+        )
+    )
+    request = Request({"type": "http", "app": app})
+    key = uuid4()
+    q = ChatSend(id=key, request=uuid4(), question="Agenda 2027-03-07", language="it")
+    title = "VisitaPrivata"
+    caplog.set_level(logging.INFO, logger="dante.modules.chat.access")
+    try:
+        people = [
+            await contexts.resolve(
+                principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
+            )
+            for _ in range(2)
+        ]
+        for hour, person in zip((9, 15), people, strict=True):
+            start = datetime(2027, 3, 7, hour, tzinfo=None)  # noqa: DTZ001 - floating wall clock
+            await author.create_activity(
+                self_person_ref=person.self_person_ref,
+                operation_id=f"private:day:{hour}",
+                title=title,
+                placement=FloatingLocalIntervalPlacement(start, start + timedelta(hours=1)),
+            )
+            async with factory.begin() as db:
+                receipt, job = await admit(db, person.principal, q, 3600, identity=person)
+                assert job is None
+                assert receipt.state == "completed"
+
+        for i, (own, foreign) in enumerate((("09:00", "15:00"), ("15:00", "09:00"))):
+            person = people[i]
+            page = await read_chat(ChatWindow(id=key), request, person)
+            answer = page.turns[0].answer
+            assert answer
+            assert title in answer
+            assert own in answer
+            assert foreign not in answer
+            results = await search_chat(ChatQuery(query=title), request, person)
+            assert len(results.items) == 1
+            snippet = results.items[0].excerpt
+            assert snippet
+            assert own in snippet
+            assert foreign not in snippet
+            forged = replace(person, self_person_ref=people[1 - i].self_person_ref)
+            with pytest.raises(ProblemError, match=r"^chat\.session$"):
+                await read_chat(ChatWindow(id=key), request, forged)
+
+        formatter = DanteJsonFormatter(maximum_message_characters=256)
+        events = [
+            json.loads(formatter.format(record))
+            for record in caplog.records
+            if record.name == "dante.modules.chat.access"
+        ]
+        assert {event["outcome"] for event in events} == {"allow", "deny"}
+        assert {event["event"] for event in events} == {
+            "chat.private_read.context_exposure",
+            "chat.private_read.publication",
+        }
+        assert {event.get("error_code") for event in events} == {None, "out_of_scope"}
+        output = json.dumps(events)
+        assert title not in output
+        assert q.question not in output
+        assert "09:00-10:00" not in output
+        assert "15:00-16:00" not in output
+        assert "[REDACTED_REFERENCE]" not in output
+    finally:
+        await runtime.dispose()
 
 
 @pytest.mark.asyncio

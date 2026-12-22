@@ -1,5 +1,7 @@
 # DANTE AI-02.1 — Intelligence Reengineering & Simulation Pressure-Test
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 - **Status:** CLOSED / STRUCTURALLY ACCEPTED / BRANCH-LOCAL ARCHITECTURE BASELINE
 - **Workstream:** `feature/ai-architecture`
 - **Established:** 2026-09-01

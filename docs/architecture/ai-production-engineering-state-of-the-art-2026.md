@@ -8,6 +8,8 @@ lang: en
 
 # Production AI / Agent Engineering 2026
 
+> **HISTORICAL / EVIDENCE ONLY.** Status, authority and next steps below apply only to the recorded revision. [Current AI architecture](ai/README.md) · [Delivery plan](../workstreams/44-implementation-plan/README.md).
+
 ## Concrete Techniques, Runtime Contracts, Technology Landscape and Infrastructure Reference Architecture
 
 - **Status:** RESEARCH / TECHNOLOGY LANDSCAPE / NON-DANTE-DECISION

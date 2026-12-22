@@ -1,13 +1,13 @@
 # DANTE — Project Status
 
 - **Status:** CURRENT PROTECTED-MAIN INTEGRATION RECORD
-- **Last reconciled:** 2026-12-18
+- **Last reconciled:** 2026-12-22 (source refs and Dictionary)
+- **Integrated source checked:** [PR #94 · Access and settings](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac) · [Dictionary at this revision](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/database/dictionary/scope.json)
 - **Timeline integration anchor:** [PR #92](https://github.com/MattiaRubino/dante/pull/92) · `ff1376fc27daa9db6fde4a87f34be678da5d978c`
-- **PostgreSQL source:** 18.6 · Alembic `20261216_199` · `249|5|280|111|506|450|621`
+- **PostgreSQL source:** 18.6 · Alembic `20261218_202` · `250|5|280|111|507|451|629`
 - **Verification policy:** [Local checks and protected PRs](development/branching-and-environments.md#local-verification-policy)
 
-Read the live default branch to identify its latest commit. The integration
-anchor records the source merge before this documentation update.
+Read the live default branch to identify its latest commit. The Timeline anchor records the earlier vertical integration. The current source includes revisions 200–202. Database deployment is a separate fact.
 
 ## 1. Protected-main state
 
@@ -27,8 +27,8 @@ Pre-vertical foundation                      CLOSED / INTEGRATED VIA PR #66
 Post-merge documentation reconciliation      CLOSED / INTEGRATED VIA PR #67
 
 Timeline and Temporal lifecycle              INTEGRATED VIA PR #92
-Protected-main Alembic                       20261216_199
-Protected-main topology                      249|5|280|111|506|450|621
+Protected-main Alembic                       20261218_202
+Protected-main topology                      250|5|280|111|507|451|629
 
 AI production/private-data qualification     NOT CLAIMED
 Apple registered-domain real UAT             BOUNDED DEFERRED / NON-BLOCKING
