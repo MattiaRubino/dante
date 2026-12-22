@@ -66,7 +66,7 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ### B01 · Ordine di lavoro sul candidato
 
-**In corso.** [Facoltà delle letture Home](produttori.md#letture-b01) · [Prove eseguite e lavoro residuo](registro.md#letture-b01).
+**Completato nel perimetro locale.** [Facoltà Home](produttori.md#letture-b01) · [Prove e dipendenze](registro.md#esito-b01). La sequenza sotto conserva il piano originario.
 
 [Registro](registro.md#blocchi) · [Compatibilità R1](compatibilita.md) · [Mappa](componenti.md) · [Profilo mandato](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [Accesso](../../architecture/ai/43-low-level-design/20-accesso.md) · [Diagnosi](../../architecture/ai/43-low-level-design/23-osservabilita.md) · [Origine dei comandi](../../architecture/ai/43-low-level-design/cicli-automazioni.md#classi)
 

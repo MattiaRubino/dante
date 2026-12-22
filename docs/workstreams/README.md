@@ -8,7 +8,7 @@
 
 [44 — execution plan](44-implementation-plan/README.md) · [Progress register](44-implementation-plan/registro.md) · [B01 work plan](44-implementation-plan/blocchi.md#piano-b01) · [B00 audit and handoff](44-implementation-plan/b00.md) · [Component map](44-implementation-plan/componenti.md) · [Transitions](44-implementation-plan/transizione.md) · [42 and 43 — target](../architecture/ai/README.md)
 
-Candidate through 2.5. B00 closed with local database evidence. B01 is in progress. The legacy 2.6 qualification was never executed. The September AI files record earlier checkpoints.
+Candidate through 2.5. B00 closed with local database evidence. [B01 local checks](44-implementation-plan/registro.md#esito-b01) completed. B02 has not started. The legacy 2.6 qualification was never executed. The September AI files record earlier checkpoints.
 
 ## Phase 1 — Personal access, profile and settings
 

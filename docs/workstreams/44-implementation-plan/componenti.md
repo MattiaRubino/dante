@@ -2,9 +2,14 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
-## Aggiornamento B01 · Lettura interattiva privata
+## Aggiornamento B01 · Facoltà e riscontri Home
 
-La mappa B00 sotto conserva le classificazioni iniziali. In G02–03 [Intelligence](../../../apps/backend/src/dante/modules/intelligence/application/private_read.py) decide se la singola operazione può usare il contesto o presentare il risultato. In G01 [Chat](../../../apps/backend/src/dante/modules/chat/access.py) acquisisce lo stato corrente da Access e dal contesto applicativo. G26 riceve solo fase, esito e codice di rifiuto. [Punti di applicazione](produttori.md#letture-b01) · [Prove e limiti](registro.md#letture-b01).
+La mappa B00 sotto conserva le classificazioni iniziali. In G02–03 [Intelligence](../../../apps/backend/src/dante/modules/intelligence/application/private_read.py) decide se la singola operazione può usare il contesto o presentare il risultato. In G01 [Chat](../../../apps/backend/src/dante/modules/chat/access.py) acquisisce lo stato corrente da Access e dal contesto applicativo. [Punti di applicazione](produttori.md#letture-b01) · [Prove e limiti](registro.md#esito-b01).
+
+- G01–03 · [Lettore](../../../apps/backend/src/dante/modules/chat/ask.py) e [adattatore Temporal](../../../apps/backend/src/dante/modules/chat/temporal_gateway.py) separano la disponibilità dai dettagli. Anche il [controllo dei conflitti](../../../apps/backend/src/dante/modules/chat/timeline_checks.py) usa soltanto gli intervalli.
+- G25 e G27 · [Origine](../../../apps/backend/src/dante/modules/chat/origin.py) e [ammissione](../../../apps/backend/src/dante/modules/chat/service.py) distinguono il turno dal passo ricondotto alla proposta, dalla ricevuta e dal tentativo. [Azioni](../../../apps/backend/src/dante/modules/chat/actions.py) e [preferenze](../../../apps/backend/src/dante/modules/chat/preferences.py) conservano il controllo sullo stato corrente. Nessuna radice autonoma persistita.
+- G14 · [Contabilità e autorizzazione](../../../apps/backend/src/dante/modules/chat/ledger.py) vincolano il tentativo alle rotte ammesse, alla persona e alla decisione iniziale. Il [trasporto](../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/provider_http.py) isola il contesto tecnico. Nessuna nuova rotta abilitata.
+- G26 · [Segnali Home](../../../apps/backend/src/dante/modules/chat/diagnostics.py) a elenco chiuso, con fase ed esito. [Middleware HTTP](../../../apps/backend/src/dante/platform/observability/middleware.py) conserva il riferimento tecnico del genitore e scarta lo stato libero dei fornitori prima dello span. Le metriche rimangono quelle del [contratto di piattaforma](../../architecture/observability-runtime-contract.md).
 
 ## Classificazioni iniziali
 

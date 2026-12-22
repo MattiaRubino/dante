@@ -4,7 +4,7 @@
 
 <a id="letture-b01"></a>
 
-## B01 · Facoltà della prima lettura Home
+## B01 · Facoltà Home
 
 Per tutte le righe il titolare è l’account attivo della sessione interattiva. L’attore autenticato opera per la propria persona, unico soggetto e destinatario. Scopo `ask_dante`, superficie `home.private`. Il [controllo](../../../apps/backend/src/dante/modules/chat/access.py) confronta sessione, account e persona prima dell’uso e alla pubblicazione. La revisione 1 identifica questa [regola locale](../../../apps/backend/src/dante/modules/intelligence/application/private_read.py). La validità termina alla prima scadenza fra durata assoluta e inattività, senza estensione della decisione iniziale. Il rifiuto `chat.session` interrompe la transazione.
 
@@ -14,7 +14,17 @@ Per tutte le righe il titolare è l’account attivo della sessione interattiva.
 | Reinvio · ricevuta | Chat dell’account e richiesta individuano il turno dopo il recupero tecnico. Il servizio confronta la busta completa prima della restituzione. | Nessun nuovo lavoro. Per il chiamante interno privo di contesto resta il controllo di sessione. |
 | [Finestra e ricerca](../../../apps/backend/src/dante/modules/chat/api.py) · cronologia e biblioteca | Identità di uso generata sul server. La finestra può eseguire `recover` dopo l’ammissione. La ricerca legge nel solo account corrente. | La pubblicazione è l’uscita transazionale del servizio. Resta distinta dalla visualizzazione effettiva. |
 
-[Prove e lavoro residuo](registro.md#letture-b01). Simulazione, proposta, esecuzione e stop rimangono nel censimento seguente. La verifica dell’origine prima della prima scrittura o spesa resta aperta.
+Prima della ricerca per ID `admit` verifica l’identità. Sotto il vincolo per account e conversazione, [resolve](../../../apps/backend/src/dante/modules/chat/origin.py) classifica il passo prima di `recover`, della creazione della chat e della riserva. La preparazione precedente del contesto legge un candidato nel solo account. La revisione viene ricontrollata. Un’identità di turno è distinta da quella del tentativo. Una ricevuta che riferisce un cambiamento già applicato può ricomparire senza una seconda esecuzione.
+
+| Operazione | Origine, prove e primo punto di modifica o costo | Proprietario del rifiuto |
+|---|---|---|
+| Simulazione o proposta | Gesto autenticato, oggetto e versione nel ramo attivo. Il turno può registrare l’anteprima. La simulazione non conserva una proposta applicabile. | Azioni, gruppo o piano settimanale. |
+| Conferma e applicazione | Prosecuzione del turno concluso nel ramo corrente. Verifica della proposta, sessione, versione, stato, fuso e condizioni native prima di applicare. | Il dominio può rifiutare ancora. Una conferma testuale isolata non concede l’effetto. |
+| Correzione di una preferenza pendente | Collegamento al turno e alla stessa attività e allo stesso tipo di validità. Nuova revisione della proposta. La sostituzione del dato esige una conferma distinta. | Preferenze. Pausa e oblio agiscono solo nel perimetro personale già supportato. |
+| Inversione e controlli chat | L’inversione riguarda l’operazione applicata. `chatChange` verifica account, sessione e testa o revisione prima di confermare la transazione. Stop richiede autonomamente il turno attivo e una sessione valida. | Azioni sul dominio, cronologia sui controlli. |
+| Conversazione e interpretazione | La riserva precede il tentativo. Il ledger confronta lavoro, sessione, ambito e rotte con la base ammessa. Una risposta tardiva può aggiornare i costi senza pubblicazione. L’interpretazione può solo proporre. | Servizio, ledger e adattatore prima del trasporto. |
+
+[Prove e dipendenze](registro.md#esito-b01). Il collegamento locale usa turno, predecessore, stato e versione. La radice condivisa fra ingressi, la generazione durevole e la presa autonoma restano nei blocchi indicati sotto.
 
 ## Inventario iniziale B00
 
