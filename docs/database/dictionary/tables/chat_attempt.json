@@ -346,7 +346,7 @@
       },
       {
         "name": "ck_chat_attempt_outcome",
-        "expression_contract": "outcome IN ('dispatching','unknown','rejected','completed','incomplete','invalid','refused','conflict') AND ((outcome = 'dispatching') = (finished_at IS NULL)) AND (outcome NOT IN ('dispatching','unknown','conflict') OR charge >= reserved) AND (outcome <> 'rejected' OR charge = 0)",
+        "expression_contract": "outcome IN ('dispatching','unknown','rejected','completed','incomplete','invalid','settled','refused','conflict') AND ((outcome = 'dispatching') = (finished_at IS NULL)) AND (outcome NOT IN ('dispatching','unknown','conflict') OR charge >= reserved) AND (outcome <> 'rejected' OR charge = 0)",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,
@@ -416,7 +416,7 @@
   },
   "state_history": {
     "material_state_behavior": null,
-    "current_binding": "One immutable identity per dispatch, terminal accounting on readback.",
+    "current_binding": "One immutable identity per dispatch. From 20261222_208 settled denotes financial proof alone, with no answer publication.",
     "chronology": "Ordinal per turn.",
     "immutability_policy": "Ownership and identities immutable. Restricted lifecycle and publication changes."
   },

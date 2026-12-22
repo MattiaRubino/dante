@@ -4,8 +4,9 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from dante.modules.intelligence import home_gateway
 from dante.modules.intelligence.application.attempts import nano_usd
@@ -14,6 +15,7 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
 )
+from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
@@ -64,7 +66,13 @@ def _detail(a: Attempt) -> Balance | None:
 
 
 def _line(
-    chat: UUID, turn: UUID, status: str, legacy: bool, charge: int, entries: list[Attempt]
+    chat: UUID,
+    turn: UUID,
+    status: str,
+    legacy: bool,
+    charge: int,
+    entries: list[Attempt],
+    proofs: dict[UUID, Movement],
 ) -> Line:
     if not entries:
         if legacy:
@@ -81,7 +89,13 @@ def _line(
     total = Balance()
     unresolved = False
     for ordinal, a in enumerate(entries, 1):
-        detail = _detail(a)
+        move = proofs.get(a.attempt_ref)
+        if move is None:
+            detail = _detail(a)
+        elif move.held != a.charge:
+            detail = None
+        else:
+            detail = Balance(confirmed=move.confirmed, exposed=move.held - move.confirmed)
         if detail is None or a.ordinal != ordinal:
             # Unknown formats are never converted into invented attempts.
             # Keep one opening, flag the gap and preserve the higher risk.
@@ -111,6 +125,13 @@ def _line(
 
 async def compare(db: AsyncSession) -> AsyncIterator[Line]:
     """Internal migration reader only. A single ordered statement, bounded buffering."""
+    history = aliased(Movement)
+    latest = (
+        select(func.max(history.ordinal))
+        .where(history.attempt_ref == Attempt.attempt_ref)
+        .correlate(Attempt)
+        .scalar_subquery()
+    )
     stmt = (
         select(
             Turn.chat_ref,
@@ -119,23 +140,31 @@ async def compare(db: AsyncSession) -> AsyncIterator[Line]:
             Turn.request_language.is_(None),
             Turn.charge,
             Attempt,
+            Movement,
         )
         .outerjoin(Attempt, Attempt.turn_ref == Turn.turn_ref)
+        .outerjoin(
+            Movement, (Movement.attempt_ref == Attempt.attempt_ref) & (Movement.ordinal == latest)
+        )
         .order_by(Turn.turn_ref, Attempt.ordinal)
         .execution_options(yield_per=128, populate_existing=True)
     )
     stream = await db.stream(stmt)
     group: tuple[UUID, UUID, str, bool, int] | None = None
     entries: list[Attempt] = []
+    proofs: dict[UUID, Movement] = {}
     try:
-        async for chat, turn, status, legacy, charge, entry in stream:
+        async for chat, turn, status, legacy, charge, entry, movement in stream:
             if group and group[1] != turn:
-                yield _line(*group, entries)
+                yield _line(*group, entries, proofs)
                 entries = []
+                proofs = {}
             group = (chat, turn, status, legacy, charge)
             if entry is not None:
                 entries.append(entry)
+                if movement is not None:
+                    proofs[entry.attempt_ref] = movement
         if group:
-            yield _line(*group, entries)
+            yield _line(*group, entries, proofs)
     finally:
         await stream.close()

@@ -555,3 +555,71 @@ async def test_worker_starts_only_after_reconciling_the_obligation_and_rechecks_
         await Worker.start(s.factory, s, s.fence)
     async with s.factory.begin() as db:
         assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+
+
+@pytest.mark.asyncio
+async def test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correction(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.balance import compare
+    from dante.modules.chat.billing import reconcile
+    from dante.modules.intelligence.application.exposure import Balance, Kind, Proof
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+    from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
+    from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+
+    s = scene
+    account = s.ctx.principal.account_ref
+    attempt, invocation = uuid7(), uuid7()
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.chat_turn SET status='unknown',answer=NULL,charge=10,reserved=10 WHERE turn_ref=%s""",
+            (s.origin.turn,),
+        )
+        conn.execute(
+            """INSERT INTO dante.chat_attempt
+             (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,created_at,outcome,charge,finished_at)
+             VALUES (%s,%s,%s,1,'synthetic','test',repeat('a',64),'fixture','units',10,now()-interval '2 days','unknown',10,now()-interval '1 day')""",
+            (attempt, s.origin.turn, invocation),
+        )
+
+    async def deliver(proof: Proof) -> int:
+        async with s.factory.begin() as db:
+            return await reconcile(db, account, invocation, proof)
+
+    partial = Proof("owner", str(account), "one", attempt, Kind.PARTIAL, 3)
+    assert await deliver(partial) == 10
+    async with s.factory.begin() as db:
+        (line,) = [row async for row in compare(db)]
+        assert line.balance == Balance(confirmed=3, exposed=7)
+    final = replace(partial, kind=Kind.FINAL, ref="two", nano=6)
+    first, duplicate = await asyncio.gather(deliver(final), deliver(final))
+    assert first == duplicate == 6
+    with pytest.raises(ValueError, match="receipt_conflict"):
+        await deliver(replace(final, nano=0))
+    correction = replace(final, kind=Kind.SUBSTITUTE, ref="three", previous="two", nano=11)
+    with pytest.raises(ValueError, match="missing_predecessor"):
+        await deliver(replace(correction, previous="one"))
+    assert await deliver(correction) == 11
+    assert await deliver(final) == 11
+    assert await deliver(correction) == 11
+    async with s.factory.begin() as db:
+        (line,) = [row async for row in compare(db)]
+        assert line.balance == Balance(confirmed=11)
+        assert line.difference == 0
+        assert line.unresolved
+        items = (await db.scalars(select(Movement).order_by(Movement.ordinal))).all()
+        assert [(r.previous, r.confirmed, r.held) for r in items] == [
+            (None, 3, 10),
+            (1, 6, 6),
+            (2, 11, 11),
+        ]
+        row = await db.get(Turn, s.origin.turn)
+        assert row
+        assert (row.status, row.answer, row.charge) == ("unknown", None, 11)
+        assert await db.scalar(select(Attempt.outcome)) == "conflict"
+    increment = replace(correction, kind=Kind.INCREMENT, ref="four", previous="three", nano=2)
+    assert await deliver(increment) == 13
+    assert await deliver(increment) == 13
+    with pytest.raises(ValueError, match="amount_overflow"):
+        await deliver(replace(increment, ref="overflow", previous="four", nano=2**63 - 1))

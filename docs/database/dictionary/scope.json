@@ -114,18 +114,18 @@
       "AI-WORK"
     ],
     "standalone_entries": {
-      "tables": 261,
+      "tables": 262,
       "views": 5,
       "routines": 280,
-      "total": 546
+      "total": 547
     },
     "embedded_objects": {
       "triggers": 111,
-      "physical_indexes": 540
+      "physical_indexes": 543
     },
     "constraints": {
-      "foreign_keys": 468,
-      "check_constraints": 661
+      "foreign_keys": 471,
+      "check_constraints": 664
     }
   },
   "technical_foundation": {

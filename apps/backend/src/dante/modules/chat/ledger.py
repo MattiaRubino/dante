@@ -26,6 +26,7 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderInvocationRequest,
 )
 from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
+from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -217,7 +218,16 @@ class Ledger:
             # A disputed or over-ceiling charge isolates only this composition.
             if await db.scalar(
                 select(Attempt.attempt_ref)
-                .where(Attempt.route == profile.digest, Attempt.outcome == "conflict")
+                .where(
+                    Attempt.route == profile.digest,
+                    (Attempt.outcome == "conflict")
+                    | select(Movement.ordinal)
+                    .where(
+                        Movement.attempt_ref == Attempt.attempt_ref,
+                        Movement.confirmed > Attempt.reserved,
+                    )
+                    .exists(),
+                )
                 .limit(1)
             ):
                 return False
@@ -294,6 +304,12 @@ class Ledger:
                 or (not denied and measured != receipt.amount)
             ):
                 raise ValueError("unverified settlement")
+            # A post-timeout monetary chain has its own proof identities and
+            # predecessor order. A stale worker cannot overwrite or reopen it.
+            if await db.scalar(
+                select(Movement.ordinal).where(Movement.attempt_ref == entry.attempt_ref).limit(1)
+            ):
+                return
             if entry.outcome not in {"dispatching", "unknown"}:
                 if receipt.amount is None and not receipt.conflict:
                     return
