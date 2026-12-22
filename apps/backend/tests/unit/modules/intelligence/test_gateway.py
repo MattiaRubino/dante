@@ -162,3 +162,33 @@ def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
     )
     assert plan.dispatch(req, previous=primary.digest, spent=0) is None
     assert gw.select(scope, policy, Task.ANALYSIS, "test", ()) is None
+
+
+def test_mixed_tool_output_cannot_trigger_repair() -> None:
+    response = home.parse_response(
+        {
+            "model": "gpt-6-luna",
+            "service_tier": "default",
+            "status": "incomplete",
+            "incomplete_details": {"reason": "max_output_tokens"},
+            "usage": {
+                "input_tokens": 10,
+                "output_tokens": 5,
+                "total_tokens": 15,
+                "input_tokens_details": {"cached_tokens": 0},
+                "output_tokens_details": {"reasoning_tokens": 2},
+            },
+            "output": [
+                {"type": "function_call"},
+                {
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [{"type": "output_text", "text": "ok"}],
+                },
+            ],
+        },
+        "gpt-6-luna",
+    )
+    assert response.finish == "refused"
+    assert not response.text
+    assert response.usage.total_tokens == 15

@@ -16,6 +16,7 @@ from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence import home_gateway as gateway
 from dante.modules.intelligence.application.attempts import Receipt, nano_usd
+from dante.modules.intelligence.application.capacity import Schedule
 from dante.modules.intelligence.application.dialogue import Access
 from dante.modules.intelligence.application.private_read import InteractiveAccess
 from dante.modules.intelligence.application.timeline_intent import Frame
@@ -161,7 +162,12 @@ class Ledger:
 
     async def claim(self, request: ProviderInvocationRequest) -> bool:
         """Only one worker can cross the dispatch boundary per ordinal."""
-        remaining = (request.deadline - datetime.now(UTC)).total_seconds()
+        # No unqualified latency guarantee: Home has an exclusive upper
+        # deadline, not a reserved lower bound for provider service.
+        timing = Schedule(
+            min(request.deadline, self.job.dispatch.expires), timedelta(), timedelta(), timedelta()
+        )
+        remaining = timing.wait_seconds(datetime.now(UTC))
         if remaining <= 0:
             return False
         # The same remaining time bounds pool, monetary lock and row acquisition.

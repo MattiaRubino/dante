@@ -6150,6 +6150,14 @@
       "purpose": "Check exact reservations, rollover, late cumulative and incremental adjustments across scoped resource limits.",
       "invariant": "Reconciliation never sends or authorizes work. Confirmed and at-risk balances stay disjoint even under concurrent admission or a disputed receipt.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Verify process overlap, protected control resources, time remaining and root admission against model limits.",
+      "invariant": "A denied synthetic branch acquires neither exposure nor invocation. Only confirmed physical release restores local execution slots.",
+      "status": "QUALIFIED"
     }
   ]
 }

@@ -2652,3 +2652,66 @@ async def test_shadow_balance_reconciles_legacy_and_late_receipt_without_resendi
         assert calls == ["gpt-6.1-terra"]
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_project_budget_serializes_the_last_admission_across_owners(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.chat.balance import compare
+    from dante.modules.intelligence.application.exposure import Balance
+
+    actors = [_principal(migrated_database, monkeypatch) for _ in range(2)]
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    barrier = asyncio.Barrier(2)
+    calls = []
+
+    async def transport(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        raise AssertionError("unauthorized transport")
+
+    async def submit(actor: Principal) -> Job:
+        async with factory.begin() as db:
+            await barrier.wait()
+            _, job = await admit(
+                db,
+                actor,
+                ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives"),
+                3600,
+            )
+            assert job
+            return job
+
+    monkeypatch.setattr(home, "LIMIT", 50_000_000)
+    monkeypatch.setattr(home, "exchange", transport)
+    try:
+        results = await asyncio.gather(*(submit(a) for a in actors), return_exceptions=True)
+        (winner,) = [r for r in results if isinstance(r, Job)]
+        (denied,) = [r for r in results if isinstance(r, ProblemError)]
+        assert "budget" in str(denied)
+        async with factory.begin() as db:
+            (before,) = [line async for line in compare(db)]
+            assert before.turn == winner.turn
+            assert before.balance == Balance(reserved=32_640_000)
+        # More spending authority cannot restore a revoked transfer permission.
+        grant = winner.plan.admission
+        local = replace(grant.scope, zones=frozenset({"local"}), ceiling=10**9)
+        await complete(
+            factory,
+            replace(winner, plan=replace(winner.plan, admission=replace(grant, scope=local))),
+        )
+        async with factory.begin() as db:
+            (after,) = [line async for line in compare(db)]
+            assert after.turn == winner.turn
+            assert after.balance == Balance()
+            assert after.attempts == ()
+            row = await db.get(Turn, winner.turn)
+            assert row
+            assert row.status != "running"
+            assert row.answer is None
+            assert calls == []
+    finally:
+        await runtime.dispose()

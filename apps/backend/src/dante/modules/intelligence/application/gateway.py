@@ -7,7 +7,10 @@ from uuid import UUID
 from ..contracts.model_access import ProviderInvocationRequest
 from ..contracts.route_config import ProviderBindingState, RouteConfigSnapshot, RouteTargetState
 from .attempts import Tariff, nano_usd
+from .automation import Budget, History, Rules, assess
+from .capacity import Demand, Slots
 from .dispatch import Task
+from .exposure import Cost, Forecast, Position, Reservation, Unit
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,3 +136,78 @@ class Manifest:
             == (scope.work, scope.revision, scope.purpose)
             and now < req.deadline <= scope.deadline
         )
+
+
+@dataclass(frozen=True, slots=True)
+class Branch:
+    pinned: Rules
+    current: Rules
+    history: History
+    target: str
+    fact: str
+
+
+def rehearse_branch(
+    profile: Manifest,
+    scope: Mandate,
+    task: Task,
+    branch: Branch,
+    now: datetime,
+    demand: Demand,
+    slots: Slots,
+    book: Forecast,
+    *,
+    step: UUID,
+    invocation: UUID,
+    wire_bytes: int,
+    scopes: frozenset[str],
+) -> Position:
+    """Check one synthetic inference against C16/C18/C21/C22. No provider port.
+
+    The root is another limit on this same attempt, never a second charge.
+    An automated effect requires its own separate, durable admission.
+    """
+    if (
+        not profile.permits(scope, task, now, ordinal=1, spent=0, wire_bytes=wire_bytes)
+        or demand.control
+        or not demand.schedule.useful(now)
+        or demand.schedule.deadline > min(scope.deadline, branch.history.deadline)
+    ):
+        raise ValueError("outside_profile")
+    # Use the same conservative bound as preflight. Token quota covers
+    # input plus all output, without assuming a future cache hit.
+    (harness,) = profile.route.document.harness_definitions
+    tokens = profile.combined_tokens + harness.max_output_tokens
+    if demand.tokens != profile.combined_tokens:
+        raise ValueError("wrong_sequence_bound")
+    root = str(branch.history.root)
+    required_scopes = scopes | {root, str(demand.owner)}
+    estimate = Budget(1, int(bool(branch.history.chain)), 1, 1, 0, 1, 1, profile.maximum, tokens)
+    verdict = assess(
+        branch.pinned, branch.current, branch.history, branch.target, branch.fact, estimate, now
+    )
+    if verdict != "ELIGIBLE":
+        raise ValueError(verdict)
+    reservation = Reservation(
+        scope.work,
+        scope.revision,
+        step,
+        1,
+        profile.digest,
+        profile.tariff.version,
+        required_scopes,
+        Cost(profile.maximum, tokens, nodes=1),
+        demand.schedule.deadline,
+    )
+    book.require_dimensions(
+        root,
+        now,
+        frozenset({Unit.USD_NANO, Unit.TOKENS, Unit.INVOCATIONS, Unit.ATTEMPTS, Unit.NODES}),
+    )
+    if not slots.acquire(demand, now):
+        raise ValueError("capacity")
+    try:
+        return book.allocate(reservation, now, invocation, demand.attempt)
+    except ValueError:
+        slots.release(demand, confirmed=True)
+        raise

@@ -291,6 +291,27 @@ class Forecast:
                 raise ValueError("limit_" + limit.unit.value)
         return active
 
+    def require_dimensions(self, scope: str, now: datetime, expected: frozenset[Unit]) -> None:
+        granted = {
+            limit.unit
+            for limit in self._limits
+            if limit.scope == scope and limit.window.start <= now < limit.window.end
+        }
+        if not expected <= granted:
+            raise ValueError("missing_dimension")
+
+    def allocate(self, r: Reservation, now: datetime, invocation: UUID, attempt: UUID) -> Position:
+        """Same-instant reserve and transfer. Roll back only a newly staged hold."""
+        with self._lock:
+            if r.key in self._positions:
+                raise ValueError("duplicate_step")
+            self.reserve(r, now)
+            try:
+                return self.transfer(r, now, invocation, attempt)
+            except ValueError:
+                del self._positions[r.key]
+                raise
+
     def reserve(self, r: Reservation, now: datetime) -> Position:
         with self._lock:
             old = self._positions.get(r.key)
@@ -300,7 +321,9 @@ class Forecast:
                 return old
             siblings = [p for p in self._positions.values() if p.reservation.key[:3] == r.key[:3]]
             if r.ordinal != len(siblings) + 1 or any(
-                not p.amount
+                p.reservation.scopes != r.scopes
+                or r.deadline > p.reservation.deadline
+                or not p.amount
                 or not p.amount.final
                 or p.amount.conflict
                 or p.amount.overrun

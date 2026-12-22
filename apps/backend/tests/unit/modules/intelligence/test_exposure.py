@@ -188,3 +188,21 @@ def test_missing_or_overlapping_scope_and_true_expiry_are_closed() -> None:
     book.release(r)
     book.release(r)
     assert book.balance(limit) == Balance()
+
+
+def test_repair_cannot_abandon_the_original_budget_or_extend_expiry() -> None:
+    limit = Limit("project", Unit.USD_NANO, JAN, 1, 100)
+    book = Forecast((limit, replace(limit, scope="root")))
+    r = replace(request(), scopes=frozenset({"project", "root"}))
+    attempt = uuid7()
+    book.allocate(r, NOW, uuid7(), attempt)
+    book.reconcile(Proof("source", "project", "done", attempt, Kind.FINAL, 3))
+    second = replace(r, ordinal=2)
+    for changed in (
+        replace(second, scopes=frozenset({"project"})),
+        replace(second, deadline=r.deadline + timedelta(seconds=1)),
+    ):
+        with pytest.raises(ValueError, match="unresolved_predecessor"):
+            book.reserve(changed, NOW)
+    book.reserve(second, NOW)
+    assert book.balance(limit) == Balance(confirmed=3, reserved=10)

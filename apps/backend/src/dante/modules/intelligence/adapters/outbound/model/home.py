@@ -181,7 +181,12 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
         ProviderUsageState.KNOWN, *numbers[:5], cache_write_tokens=numbers[5]
     )
     messages = [x for x in data["output"] if x["type"] != "reasoning"]
-    if any(p.get("type") == "refusal" for msg in messages for p in msg.get("content", [])):
+    if any(
+        msg["type"] != "message"
+        or msg.get("role") != "assistant"
+        or any(p.get("type") != "output_text" for p in msg.get("content", []))
+        for msg in messages
+    ):
         return ChatResponse("", "refused", evidence)
     if (
         data["status"] == "incomplete"
