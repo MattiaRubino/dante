@@ -28,7 +28,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B03 · Regia e interpretazione senza effetti](blocchi.md#b03) | VERIFIED | [B03](#esito-b03) · R4 locale, prove sintetiche e recupero Home su PostgreSQL. Esecuzione dei nuovi profili esclusa. |
 | [B04 · Gateway, costo e capacità](blocchi.md#b04) | VERIFIED | [B04](#esito-b04) · R4 locale, parità Home, contesa su PostgreSQL e lettura C22-08. Commutazione esclusa fino a B05. |
 | [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | VERIFIED | [B05](#esito-b05) · PostgreSQL 207–208, esclusione, recupero e riscontri nel profilo locale. Isolamento dopo restore. |
-| [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | IN PROGRESS | Provare copertura e protezione degli intervalli vuoti rispetto agli scrittori equivalenti. |
+| [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | VERIFIED | [B06](#esito-b06) · Lettura protetta sul calendario personale, revisione di insieme e blocco dei cicli aperti. Prove locali. |
 | [B07 · Prima capacità completa, avviso privato](blocchi.md#b07) | TODO | Osservare la richiesta a browser chiuso con al massimo una card, stop e termine rispettati. |
 | [B08 · Memoria personale e ritiro](blocchi.md#b08) | TODO | Preservare lo storico e consentire rettifica e ritiro per campo senza riuso indebito. |
 | [B09 · Ricerca e contesto integrati](blocchi.md#b09) | TODO | Chiudere le prove per fonte. Una lacuna impedisce la conclusione interessata. |
@@ -69,7 +69,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | F06 Memoria | H09, H19, H24 | [Campi, origine e ritiro](../../architecture/ai/43-low-level-design/dati-personali.md#memoria) | TODO | — |
 | F07 Ricerca | H08, H10, H17 | [Interrogazione e invalidazione](../../architecture/ai/43-low-level-design/dati-personali.md#ricerca) | TODO | — |
 | F08 Apprendimento | H11, H12, H25 | [Coorti e neutralità](../../architecture/ai/43-low-level-design/dati-personali.md#scelta) | TODO | — |
-| F09 Piani | H12, H13, H19 | [Decisione e controfattuale](../../architecture/ai/43-low-level-design/operazioni.md#piano) | TODO | — |
+| F09 Piani | H12, H13, H19 | [Decisione e controfattuale](../../architecture/ai/43-low-level-design/operazioni.md#piano) | IN PROGRESS | [B06](#esito-b06) · Alternativa a X fermo e testimone sul medesimo dominio finito. Metodo completo, adozione e seguito in B11. |
 | F10 Proattività | H05, H14, H16 | [Griglia, occasioni e silenzio](../../architecture/ai/43-low-level-design/operazioni.md#contatto) | TODO | — |
 | F11 Strumenti | H15–18 | [Registro operazioni e conferma](../../architecture/ai/43-low-level-design/operazioni.md#strumenti) | TODO | — |
 | F12 Inferenza | H18, H21, H22 | [Scelta, tempo e costo](../../architecture/ai/43-low-level-design/regia-modelli.md#rotte) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Altri fornitori in B13, qualifica in B14. |
@@ -105,9 +105,9 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [18 · Memoria B+C e ritiro](componenti.md#g18) | NEW | B08 | TODO | — |
 | [19 · Stime, scelte e criteri](componenti.md#g19) | NEW | B10, B11 | TODO | — |
 | [20 · Incarichi, pubblicazione e continuazione](componenti.md#g20) | NEW | B05, B07 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Restano disponibilità B06 e percorso utente B07. |
-| [21 · Disponibilità e scrittori equivalenti](componenti.md#g21) | REFACTOR | B06 | TODO | — |
+| [21 · Disponibilità e scrittori equivalenti](componenti.md#g21) | REFACTOR | B06 | VERIFIED | [B06](#esito-b06) · Lettura protetta sul calendario personale, revisione di insieme e blocco dei cicli aperti. Prove locali. |
 | [22 · Nucleo CP-SAT e verifica del sottoinsieme](componenti.md#g22) | KEEP | B11 | TODO | — |
-| [23 · Piani e comandi di dominio](componenti.md#g23) | REFACTOR | B06, B11 | TODO | — |
+| [23 · Piani e comandi di dominio](componenti.md#g23) | REFACTOR | B06, B11 | IN PROGRESS | [B06](#esito-b06) · Alternativa a X fermo e testimone sul medesimo dominio finito. Metodo completo, adozione e seguito in B11. |
 | [24 · Storia PostgreSQL e mappature](componenti.md#g24) | KEEP | B02, B05, B08 | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06, altri dati privati B08. |
 | [25 · Ricevute autonome, epoche e barriera](componenti.md#g25) | NEW | B01, B05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
 | [26 · Capacità, diagnosi e infrastruttura](componenti.md#g26) | REFACTOR | B01, B04, B05, B14 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
@@ -136,13 +136,13 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [H10 · Ricerca](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [dettaglio](#h10) | [B09](blocchi.md#b09) | TODO | — |
 | [H11 · Apprendimento](../../architecture/ai/43-low-level-design/profili-operativi.md#h11) · [dettaglio](#h11) | [B10](blocchi.md#b10) | TODO | — |
 | [H12 · Criteri](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [dettaglio](#h12) | [B10](blocchi.md#b10), [B11](blocchi.md#b11) | TODO | — |
-| [H13 · Piano](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [dettaglio](#h13) | [B06](blocchi.md#b06), [B11](blocchi.md#b11) | TODO | — |
+| [H13 · Piano](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [dettaglio](#h13) | [B06](blocchi.md#b06), [B11](blocchi.md#b11) | IN PROGRESS | [B06](#esito-b06) · Alternativa a X fermo e testimone sul medesimo dominio finito. Metodo completo, adozione e seguito in B11. |
 | [H14 · Proattività](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [dettaglio](#h14) | [B07](blocchi.md#b07), [B12](blocchi.md#b12) | TODO | — |
 | [H15 · Mandato](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [dettaglio](#h15) | [B01](blocchi.md#b01), [B11](blocchi.md#b11), [B12](blocchi.md#b12) | IN PROGRESS | [B01](#esito-b01) · Ambito personale del servizio. Restano delega, esecuzione autonoma e altri destinatari nei blocchi proprietari. |
 | [H16 · Esecuzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [dettaglio](#h16) | [B05](blocchi.md#b05), [B07](blocchi.md#b07), [B11](blocchi.md#b11) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Restano disponibilità B06 e percorso utente B07. |
 | [H17 · Integrazioni](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [dettaglio](#h17) | [B09](blocchi.md#b09), [B13](blocchi.md#b13) | TODO | — |
 | [H18 · Modelli](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [dettaglio](#h18) | [B04](blocchi.md#b04), [B13](blocchi.md#b13) | IN PROGRESS | [B04](#esito-b04) · Composizione Home, proiezione e vincoli prima della partenza. Terzi e protocolli ulteriori in B13. |
-| [H19 · Persistenza](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [dettaglio](#h19) | [B05](blocchi.md#b05), [B06](blocchi.md#b06) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06, altri dati privati B08. |
+| [H19 · Persistenza](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [dettaglio](#h19) | [B05](blocchi.md#b05), [B06](blocchi.md#b06) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni, operatori esterni e qualifica in B14. |
 | [H20 · Accesso](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [dettaglio](#h20) | [B01](blocchi.md#b01), [B08](blocchi.md#b08), [B13](blocchi.md#b13) | IN PROGRESS | [B01](#esito-b01) · Intersezione delle fonti e rifiuto di versioni o rotte diverse. Composizione delle altre fonti e destinazioni in B04, B08 e B13. |
 | [H21 · Capacità](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [dettaglio](#h21) | [B04](blocchi.md#b04), [B12](blocchi.md#b12), [B14](blocchi.md#b14) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [H22 · Risorse](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [dettaglio](#h22) | [B04](blocchi.md#b04), [B14](blocchi.md#b14) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
@@ -160,7 +160,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
 | [C05-01 · Richiesta risolta](../../architecture/ai/43-low-level-design/05-contratti.md#c05-01) | [G07](componenti.md#g07) · [G06](componenti.md#g06) | TODO | — |
-| [C05-02 · Lettura di disponibilità](../../architecture/ai/43-low-level-design/05-contratti.md#c05-02) | [G21](componenti.md#g21) · [G20](componenti.md#g20) | TODO | — |
+| [C05-02 · Lettura di disponibilità](../../architecture/ai/43-low-level-design/05-contratti.md#c05-02) | [G21](componenti.md#g21) · [G20](componenti.md#g20) | VERIFIED | [B06](#esito-b06) · Lettura protetta sul calendario personale, revisione di insieme e blocco dei cicli aperti. Prove locali. |
 | [C05-03 · Comandi e letture del servizio incarichi](../../architecture/ai/43-low-level-design/05-contratti.md#c05-03) | [G20](componenti.md#g20) | TODO | — |
 | [C05-04 · Riscontro composito e pubblicazione](../../architecture/ai/43-low-level-design/05-contratti.md#c05-04) | [G20](componenti.md#g20) | IN PROGRESS | [B02](#esito-b02) · DTO e lettura con parti storiche vuote. Riscontri delle clausole e pubblicazione in B05 e B07. |
 | [C05-05 · Proprietà e stati](../../architecture/ai/43-low-level-design/05-esecuzione.md#c05-05) | [G25](componenti.md#g25) | TODO | — |
@@ -504,19 +504,19 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
 | [C13-01 · Problema immutabile e controllo di completezza](../../architecture/ai/43-low-level-design/13-piani.md#c13-01) | [G23](componenti.md#g23) | TODO | — |
-| [C13-02 · Tempo e disponibilità](../../architecture/ai/43-low-level-design/13-piani.md#c13-02) | [G21](componenti.md#g21) | TODO | — |
+| [C13-02 · Tempo e disponibilità](../../architecture/ai/43-low-level-design/13-piani.md#c13-02) | [G21](componenti.md#g21) | IN PROGRESS | [B06](#esito-b06) · Intervalli personali, estremi assoluti, ora doppia e margini fissi. Regole di viaggio e risorse ulteriori non attive. |
 | [C13-03 · Modello verificabile delle due ore](../../architecture/ai/43-low-level-design/13-piani.md#c13-03) | [G22](componenti.md#g22) | TODO | — |
 | [C13-04 · Ricerca, stabilità e varianti](../../architecture/ai/43-low-level-design/13-piani.md#c13-04) | [G22](componenti.md#g22) | TODO | — |
-| [C13-05 · «Solo se indispensabile»](../../architecture/ai/43-low-level-design/13-piani.md#c13-05) | [G23](componenti.md#g23) | TODO | — |
+| [C13-05 · «Solo se indispensabile»](../../architecture/ai/43-low-level-design/13-piani.md#c13-05) | [G23](componenti.md#g23) | IN PROGRESS | [B06](#esito-b06) · Alternativa a X fermo e testimone sul medesimo dominio finito. Metodo completo, adozione e seguito in B11. |
 | [C13-06 · Verifica indipendente e adozione](../../architecture/ai/43-low-level-design/13-piani.md#c13-06) | [G23](componenti.md#g23) | TODO | — |
 | [C13-07 · Confronto tecnico residuo](../../architecture/ai/43-low-level-design/13-piani.md#c13-07) | [G30](componenti.md#g30) | TODO | — |
 | [AC13-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
 | [AC13-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
 | [AC13-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
-| [AC13-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
-| [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
-| [AC13-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
-| [AC13-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | TODO | — |
+| [AC13-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | VERIFIED | [B06](#esito-b06) · Impegno iniziato prima della mezzanotte, 30 minuti residui e prima partenza esatta. |
+| [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | VERIFIED | [B06](#esito-b06) · Ora doppia, risoluzione esplicita, partenza Roma, arrivo UTC e durata reale. |
+| [AC13-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | IN PROGRESS | [B06](#esito-b06) · Adiacenza consentita a margine nullo. Con 15 minuti obbligatori il blocco non entra. Trasferimenti dipendenti dalla sequenza in B11. |
+| [AC13-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | IN PROGRESS | [B06](#esito-b06) · Senza politica di occupazione, giornata intera sconosciuta. Nessuna sottrazione automatica di 24 ore. |
 | [AC13-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | TODO | — |
 | [AC13-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | TODO | — |
 | [AC13-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | TODO | — |
@@ -524,8 +524,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC13-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
 | [AC13-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
 | [AC13-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
-| [AC13-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | TODO | — |
-| [AC13-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | TODO | — |
+| [AC13-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | VERIFIED | [B06](#esito-b06) · Nel dominio finito Y può muoversi lasciando X fermo. Nessuna necessità di X. |
+| [AC13-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | VERIFIED | [B06](#esito-b06) · Due posizioni lecite per X. Esaurimento della ricerca produce UNKNOWN. Nessuna unicità dedotta. |
 | [AC13-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | TODO | — |
 | [AC13-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-06 | TODO | — |
 | [AC13-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-06 | TODO | — |
@@ -725,8 +725,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C19-01 · Identità, revisioni e unità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-01) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06, altri dati privati B08. |
 | [C19-02 · Relazioni minime e integrità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06, altri dati privati B08. |
 | [C19-03 · Unità di lavoro e ripetizione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06, altri dati privati B08. |
-| [C19-04 · Protezione della disponibilità e della necessità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) | [G21](componenti.md#g21) | TODO | — |
-| [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06, altri dati privati B08. |
+| [C19-04 · Protezione della disponibilità e della necessità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) | [G21](componenti.md#g21) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni, operatori esterni e qualifica in B14. |
+| [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni, operatori esterni e qualifica in B14. |
 | [C19-06 · Letture, indici e cache](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-06) | [G10](componenti.md#g10) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06, altri dati privati B08. |
 | [C19-07 · Proiezioni e ricostruzione verificabile](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-07) | [G11](componenti.md#g11) | TODO | — |
 | [C19-08 · Durata e ritiro per famiglia](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-08) | [G18](componenti.md#g18) | TODO | — |
@@ -738,12 +738,12 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC19-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
 | [AC19-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | VERIFIED | [B05](#esito-b05) · Due ammissioni con la stessa busta restituiscono lo stesso incarico. |
 | [AC19-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
-| [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
-| [AC19-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
-| [AC19-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
-| [AC19-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
-| [AC19-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | TODO | — |
-| [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | TODO | — |
+| [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Attesa osservata dal PID PostgreSQL. Rilettura READ COMMITTED e aborto sullo snapshot fisso. |
+| [AC19-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · La chiave è la persona. Proiezione completa prima di filtri e presentazione. |
+| [AC19-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Rimozione fuori fascia. Stesso primo intervallo, base respinta, nuova verifica necessaria. |
+| [AC19-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Trigger disabilitato su Schedule, esito UNKNOWN. Nessun uso della lettura incompleta. |
+| [AC19-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Due richieste inverse su coppia di radici e trasferimento SQL sotto rollback. Entrambe le revisioni cambiano. |
+| [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B06](#esito-b06) · Conflitto rilevato sullo snapshot fisso. Ripetizione limitata agli aborti certi. Adozione in B11. |
 | [AC19-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
 | [AC19-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
 | [AC19-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
@@ -1034,10 +1034,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V11 | [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | TODO | — |
 | V12 | [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | B01, B08–B10 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. Altri derivati e superfici da ricomporre in B08–10. |
 | V13 | [AC11-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | B01, B08–B10 | TODO | — |
-| V14 | [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | B06, B09, B11, B13 | TODO | — |
+| V14 | [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | B06, B09, B11, B13 | IN PROGRESS | [B06](#esito-b06) · Ora ripetuta e zone distinte verificate nel dominio personale. Restano altre fonti e profili. |
 | V15 | [AC17-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B09, B11, B13 | TODO | — |
 | V16 | [AC17-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B09, B11, B13 | TODO | — |
-| V17 | [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | B06, B09, B11, B13 | TODO | — |
+| V17 | [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | B06, B09, B11, B13 | IN PROGRESS | [B06](#esito-b06) · Attesa e conflitto provati in PostgreSQL. Restano i profili dei blocchi successivi. |
 | V18 | [AC16-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B05, B11, B13 | TODO | — |
 | V19 | [AC16-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B05, B11, B13 | TODO | — |
 | V20 | [AC17-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B05, B11, B13 | TODO | — |
@@ -1065,7 +1065,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V42 | [AC17-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | TODO | — |
 | V43 | [AC16-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B06, B13 | TODO | — |
 | V44 | [AC17-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | TODO | — |
-| V45 | [AC05-06](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B06, B07, B12 | TODO | — |
+| V45 | [AC05-06](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B06, B07, B12 | IN PROGRESS | [B06](#esito-b06) · Esito protetto del dominio. Collegamento con mandato e pannello in B07. |
 | V46 | [AC09-34](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B08–B10, B12 | TODO | — |
 | V47 | [AC21-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | B01, B05, B11–B14 | TODO | — |
 | V48 | [AC24-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | B01, B05, B11–B14 | IN PROGRESS | [B01](#esito-b01) · Risposta tardiva registrata senza pubblicazione. Mancano callback autonome e vecchie generazioni di B05–07. |
@@ -1113,7 +1113,8 @@ Le [evidenze di B00](riscontri-b00.md#r2) restano separate. Per ogni prova segui
 | [Chiusura · B02](#esito-b02) | f602a8008 · H05, H07, H08, H23 nel perimetro del turno | `67f791023` | Matrice sotto | PostgreSQL isolato, HTTP, client e tre browser | PASS locale · [seguito B03](#esito-b03) |
 | [Chiusura · B03](#esito-b03) | f602a8008 · H06–08, R4, G06–09 e G27 nel perimetro locale | `51beb6996` | Matrice sotto | WSL, simulazioni senza trasporto e PostgreSQL isolato | PASS locale · [seguito B04](#esito-b04) |
 | [Chiusura · B04](#esito-b04) | f602a8008 · H18, H21–22, R4, G08, G12–15, G26–27 e G30 nel perimetro locale | `216eda4b8` | Matrice sotto | WSL, trasporto sostituito e PostgreSQL isolato | PASS locale · [seguito B05](#esito-b05) |
-| [Chiusura · B05](#esito-b05) | f602a8008 · H16, H19, H24, H26 e schema 207–208 | `25c20d319` | Matrice sotto | PostgreSQL isolato, sostituti per Temporal e autorità esterna | PASS locale · B06 da iniziare |
+| [Chiusura · B05](#esito-b05) | f602a8008 · H16, H19, H24, H26 e schema 207–208 | `25c20d319` | Matrice sotto | PostgreSQL isolato, sostituti per Temporal e autorità esterna | PASS locale · [seguito B06](#esito-b06) |
+| [Chiusura · B06](#esito-b06) | f602a8008 · H13, H19 e C05-02, schema 209–211 | `ba95ee4db` | Matrice sotto | PostgreSQL isolato, nessun invio esterno | PASS locale · B07 da iniziare |
 
 <a id="letture-b01"></a>
 
@@ -1296,3 +1297,49 @@ git rev-parse HEAD; git status --short --branch; set -o pipefail; (python3 tooli
 ```
 
 **Diagnosi precedenti.** Una prima query di controllo dei saldi restituiva due colonne anziché un confronto scalare. Tre prove di recupero hanno fallito prima della correzione. La prima verifica finanziaria scambiava il precedente fisico della catena con la prova necessaria a una rettifica. Il duplicato della ricevuta definitiva ora rilegge l’incidenza corrente. Sul candidato precedente `6675301fd`, un’invocazione con cartelle intercalate ha prodotto 84 errori in fase di preparazione delle fixture PostgreSQL (`b05-6675301fd-local.log`). Stessi casi raggruppati per cartella, 558 superati (`b05-6675301fd-grouped.log`). Quelle prove non entrano nel totale della versione indicata. NOT_RUN per gate globale, browser, provider reali, restore operativo fuori host e rilascio.
+
+<a id="esito-b06"></a>
+
+## B06 · Disponibilità e scrittori Temporal
+
+**22 dicembre 2026 · PASS locale.** Candidato `ba95ee4dbe814e8c932d9f93ae98352389713a34` su `codex/phase-2-ai` pulito all’avvio. Base documentale `f602a8008`. [Scheda](blocchi.md#b06) · [Inventario e responsabilità](produttori.md#scrittori-b06) · [Riferimento DB](../../database/README.md) · [Registro dei test](../../development/test-case-registry.json).
+
+### Risultati sul calendario personale
+
+| Confine | Osservazione | Limite |
+|---|---|---|
+| [Migrazioni](../../../apps/backend/tests/integration/database/test_migrations.py), [catalogo e ACL](../../../apps/backend/tests/integration/database/test_current_catalog.py) | Installazione vuota, dati a 208, aggiornamento a 211 e rifiuto del downgrade a ogni revisione. Radice per persona già presente e per nuova persona. 264 tabelle, 5 viste, 281 routine, 222 trigger, 546 indici, 473 FK, 666 CHECK. | Solo PostgreSQL isolato. Prima dell’attivazione verificare installazioni, drenaggio e copertura dei percorsi storici. |
+| [Decisione](../../../apps/backend/tests/integration/database/test_protected_availability.py) | Prima finestra, assenza dimostrata, errore di copertura e diniego senza dati. Il PID del lettore attende il commit di una creazione in fascia vuota. Rilettura aggiornata oppure errore di serializzazione. Ordine comune fra radici, trasferimento sotto rollback, cambio di appartenenza, epoca e indisponibilità di uno scrittore. | L’esito vale alla decisione protetta. La disponibilità non riserva la fascia per il futuro. |
+| [Tempo](../../../apps/backend/tests/integration/temporal/test_schedule_forms_precision_dst.py) e [sessione](../../../apps/backend/tests/integration/temporal/test_session_runtime.py) | Intervalli semiaperti, occupazione dalla sera prima, margini fissi, estremi di zone diverse e ora ripetuta. L’avvio di sessione invalida la base a collocazione immutata. Il replay conserva la revisione. | Quando il dominio non qualifica una giornata intera come bloccante o libera, l’esito resta UNKNOWN. Conservate le restrizioni di Home. |
+| [Checkpoint](../../../apps/backend/tests/integration/temporal/test_recurring_untimed_planned_session.py) e [ripresa](../../../apps/backend/src/dante/modules/temporal/availability_cycle.py) | Fallimento dopo generazione. Checkpoint rileggibile e barriera aperta, nessuna Activity parziale. Ripresa alla generazione 2, chiusura con la politica, vecchio passo respinto. Doppia richiesta con due sole connessioni. Eccezione dal giorno precedente riconosciuta per Occurrence. | Nessun timeout cancella la barriera. L’incertezza sospende l’intera lettura personale. Una sorgente eliminata o un’autorità cambiata richiedono riconciliazione prima del rientro. |
+| [Necessità](../../../apps/backend/src/dante/modules/temporal/availability_necessity.py) | Una scelta su Y può lasciare X fermo. Due destinazioni lecite di X non ne rendono unica una. Senza soluzioni o a budget esaurito nessuna dichiarazione di necessità. Il ritiro di un altro impegno invalida la base. | Modello esatto solo per alternative finite autorizzate e durata conservata. Nessun movimento o consenso dedotto. Metodo, vincoli completi e adozione in B11. |
+| [Home](../../../apps/backend/tests/integration/database/test_home_chat.py) | Lettura dell’occupazione senza titolo, applicazione sotto isolamento esistente, proposta divenuta occupata e annullamento. | Sessione interattiva. Il collegamento con il mandato indipendente, il pannello e V45 appartiene a B07. |
+
+### Limiti e rientro
+
+Il primo profilo considera una risorsa personale, collocazioni precise e regole civili native. Verifica gli estremi in UTC, conserva i fusi e confronta la base completa. Controlla l’inventario dei 111 trigger tramite nome, eventi, modalità e argomenti. L’inventario o l’espansione oltre i limiti, una coordinata non dimostrata, regole non rappresentate o una collocazione ambigua non producono una risposta definitiva. Le serie coperte sono quelle di calendario con espansione verificabile. Nessuna estensione a capacità condivise, tempi di viaggio dipendenti dalla sequenza o stato remoto attuale.
+
+La migrazione 209 inizializza sotto esclusione degli scrittori, la 210 corregge il ramo UPDATE e la 211 conserva la barriera per sorgente. Per rientrare disattivare prima il lettore forte, fermare le nuove prese, conservare le chiavi e completare o isolare i cicli. Riesaminare autorità, operazioni native precedenti, permessi, epoca e copertura prima di riaprire. Nessuna disattivazione delle regole native. Correzioni solo in avanti.
+
+### Evidenza riproducibile
+
+WSL Ubuntu 24.04, Python 3.14.7, PostgreSQL 18.6 in tre cluster temporanei. Registro 570/570, 479 storici UNREVIEWED, 568 nomi conformi. Ruff, formattazione e mypy su 26 file. JSON Schema su 113 schede e scope.
+
+| Gruppo | Risultato | Log locale in temp |
+|---|---|---|
+| Controlli statici e Dictionary | PASS | `b06-ba95ee4db-static.log` |
+| Migrazioni, catalogo, dominio, guardie e unità | PASS · 674 prove in 207,98 s | `b06-ba95ee4db-0.log` |
+| Materializzazione, ricorrenze, sessioni e tempo | PASS · 61 prove in 190,13 s | `b06-ba95ee4db-1.log` |
+| Home, pianificazione e scrittori nativi | PASS · 92 prove in 281,49 s | `b06-ba95ee4db-2.log` |
+
+Totale 827 casi superati. Eseguire i comandi da Bash nella radice con la directory locale `temp` disponibile. I tre gruppi sono disgiunti e si possono ripetere in sequenza.
+
+```bash
+set -o pipefail
+(git rev-parse HEAD; git status --short --branch; git diff --check 1eec4b140..HEAD && python3 tooling/check-test-file-names.py && python3 tooling/testing/verify_test_integrity.py && cd docs/database/dictionary && python3 -c "from pathlib import Path; import json,jsonschema; load=lambda p: json.loads(Path(p).read_text()); files=[p for p in Path(\"tables\").glob(\"*.json\") if \"invalidate_availability\" in p.read_text()]+[Path(\"tables/availability_guard.json\"),Path(\"routines/invalidate_availability.json\")]; print(len(files)); schema=load(\"schema/object-v1.schema.json\"); v=jsonschema.Draft202012Validator(schema); [v.validate(load(p)) for p in files];jsonschema.Draft202012Validator(load(\"schema/scope-v1.schema.json\")).validate(load(\"scope.json\"))" && cd ../../../apps/backend && .venv/bin/ruff check migrations/versions/20261222_209_availability.py src/dante/platform/database/mappings/{__init__,availability}.py tests/integration/database/test_{absolute_window_catalog,current_catalog,database_current_catalog,migrations,recurrence_reminder_catalog,session_catalog,temporal_constraint_catalog}.py src/dante/modules/temporal/{availability_guard,recurring_series_edit,routine_occurrence_materialization}.py src/dante/modules/chat/actions.py migrations/versions/20261222_{210_availability_updates,211_availability_cycle}.py src/dante/modules/temporal/availability_cycle.py tests/integration/temporal/test_recurring_untimed_planned_session.py tests/integration/temporal/test_recurring_series_life_area.py src/dante/modules/temporal/{availability,availability_sources}.py tests/integration/database/test_protected_availability.py src/dante/modules/chat/{timeline_checks,temporal_gateway,calendar_changes}.py src/dante/modules/temporal/availability_necessity.py && .venv/bin/ruff format --check migrations/versions/20261222_209_availability.py src/dante/platform/database/mappings/{__init__,availability}.py tests/integration/database/test_{absolute_window_catalog,current_catalog,database_current_catalog,migrations,recurrence_reminder_catalog,session_catalog,temporal_constraint_catalog}.py src/dante/modules/temporal/{availability_guard,recurring_series_edit,routine_occurrence_materialization}.py src/dante/modules/chat/actions.py migrations/versions/20261222_{210_availability_updates,211_availability_cycle}.py src/dante/modules/temporal/availability_cycle.py tests/integration/temporal/test_recurring_untimed_planned_session.py tests/integration/temporal/test_recurring_series_life_area.py src/dante/modules/temporal/{availability,availability_sources}.py tests/integration/database/test_protected_availability.py src/dante/modules/chat/{timeline_checks,temporal_gateway,calendar_changes}.py src/dante/modules/temporal/availability_necessity.py && .venv/bin/mypy migrations/versions/20261222_209_availability.py src/dante/platform/database/mappings/{__init__,availability}.py tests/integration/database/test_{absolute_window_catalog,current_catalog,database_current_catalog,migrations,recurrence_reminder_catalog,session_catalog,temporal_constraint_catalog}.py src/dante/modules/temporal/{availability_guard,recurring_series_edit,routine_occurrence_materialization}.py src/dante/modules/chat/actions.py migrations/versions/20261222_{210_availability_updates,211_availability_cycle}.py src/dante/modules/temporal/availability_cycle.py tests/integration/temporal/test_recurring_untimed_planned_session.py tests/integration/temporal/test_recurring_series_life_area.py src/dante/modules/temporal/{availability,availability_sources}.py tests/integration/database/test_protected_availability.py src/dante/modules/chat/{timeline_checks,temporal_gateway,calendar_changes}.py src/dante/modules/temporal/availability_necessity.py) 2>&1 | tee temp/b06-ba95ee4db-static.log
+(cd apps/backend && .venv/bin/python -m pytest -q --no-cov --tb=short tests/test_database_dictionary_scope.py tests/integration/database/test_{absolute_window_catalog,current_catalog,database_current_catalog,recurrence_reminder_catalog,session_catalog,temporal_constraint_catalog,migrations}.py tests/integration/database/test_{duration_constraint_catalog_acl,movement_policy_catalog_acl,durable_work,protected_availability}.py tests/test_candidate_solver.py tests/unit/{temporal,modules/intelligence,test_architecture_boundaries.py,test_provider_transport_boundaries.py}) 2>&1 | tee temp/b06-ba95ee4db-0.log
+(cd apps/backend && .venv/bin/python -m pytest -q --no-cov --tb=short tests/integration/temporal/test_{existing_activity_recurrence,recurring_untimed_planned_session,recurring_instance_edit_scope_boundary,temporal_hard_deletion,objective_verification_recurring,recurring_event_create,recurring_series_life_area,objective_recurring_instance_scope,recurring_series_bounded_event_acceptance,occurrence_checkpoint,schedule_forms_precision_dst,session_runtime,schedule_hard_constraint_guard}.py) 2>&1 | tee temp/b06-ba95ee4db-1.log
+(cd apps/backend && .venv/bin/python -m pytest -q --no-cov --tb=short tests/integration/database/test_home_chat.py tests/integration/temporal/test_{activity_constraint_atomic_authoring,activity_replan,atomic_recurring_source_authoring,governed_schedule_move,plan_admission,routine_event_recurrence_authoring,schedule_revision,schedule_unschedule_undo,session_recording_editor,temporal_constraint_application,occurrence_schedule}.py) 2>&1 | tee temp/b06-ba95ee4db-2.log
+```
+
+**Diagnosi precedenti.** Il controllo iniziale sulle finestre ha rilevato due nuovi trigger. Inventari esatti aggiornati. Cinque difformità storiche nelle schede interessate sono state normalizzate secondo lo schema vigente. Alla 209 PostgreSQL risolveva i campi del contesto anche su un aggiornamento della ricorrenza. Correzione in avanti alla 210. Il primo tentativo di riunire tutto il checkpoint contraddiceva la garanzia di replay ed era incompatibile con la sorgente storica 196. La 211 mantiene il checkpoint separato e rende atomici gli effetti di politica. La prova mensile usava il 21 dicembre 2026 già trascorso. Conservati terzi lunedì e offset su date future. La prima lettura confondeva revisione preferenze NULL e diniego. Applicato il valore iniziale zero definito dal Dictionary. L’attesa concorrente viene ora osservata sul PID preciso. La conferma Home conserva il rifiuto specifico di fascia occupata. Log intermedi `b06-schema.log`, `b06-joined.log`, `b06-joined210.log`, `b06-joined211.log`, `b06-read.log`, `b06-read2.log` e `b06-home.log` esclusi dal totale. NOT_RUN per gate globale, browser, provider reali, restore operativo e distribuzione.

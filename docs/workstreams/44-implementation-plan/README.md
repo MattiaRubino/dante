@@ -1,6 +1,6 @@
 # 44 · Piano di implementazione Dante AI
 
-> **B00–B05 chiusi localmente · B06 da iniziare.** [Stato e handoff](b00.md) · [Mappa di implementazione](componenti.md) · [Confronto dei 180 contratti](contratti-b00.md) · [Produttori](produttori.md) · [Roadmap esecutiva e transizione](transizione.md) · [Riscontri](riscontri-b00.md). Aggiornare questo piano temporaneo e l’handoff a ogni blocco. Le schede conservano la sequenza e le condizioni del 44 di origine. I collegamenti B00 portano ai riscontri sul candidato.
+> **B00–B06 chiusi localmente · B07 da iniziare.** [Stato e handoff](b00.md) · [Mappa di implementazione](componenti.md) · [Confronto dei 180 contratti](contratti-b00.md) · [Produttori](produttori.md) · [Roadmap esecutiva e transizione](transizione.md) · [Riscontri](riscontri-b00.md). Aggiornare questo piano temporaneo e l’handoff a ogni blocco. Le schede conservano la sequenza e le condizioni del 44 di origine. I collegamenti B00 portano ai riscontri sul candidato.
 
 [42 · Architettura integrata](../../architecture/ai/42-high-level-design/architettura-integrata.md) · [43 · Specifiche](../../architecture/ai/43-low-level-design/README.md) · [41 · Scelte confermate](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#architettura-concordata)
 
@@ -8,7 +8,7 @@
 
 ## Dove iniziare
 
-Aprire il [registro di avanzamento](registro.md#blocchi) insieme all’[handoff B00](b00.md). Il [piano operativo B01](blocchi.md#piano-b01) dettaglia la prima consegna. Per riprendere leggere gli esiti di [B01](registro.md#esito-b01), [B02](registro.md#esito-b02), [B03](registro.md#esito-b03), [B04](registro.md#esito-b04) e [B05](registro.md#esito-b05), poi la [scheda B06](blocchi.md#b06). Aggiornare gli stati nello stesso registro per tutta la durata del 44. Le righe di B00 conservano i risultati dell’audit iniziale.
+Aprire il [registro di avanzamento](registro.md#blocchi) insieme all’[handoff B00](b00.md). Il [piano operativo B01](blocchi.md#piano-b01) dettaglia la prima consegna. Per riprendere leggere gli esiti di [B01](registro.md#esito-b01), [B02](registro.md#esito-b02), [B03](registro.md#esito-b03), [B04](registro.md#esito-b04), [B05](registro.md#esito-b05) e [B06](registro.md#esito-b06), poi la [scheda B07](blocchi.md#b07). Aggiornare gli stati nello stesso registro per tutta la durata del 44. Le righe di B00 conservano i risultati dell’audit iniziale.
 
 1. [Compatibilità e prerequisiti](compatibilita.md). Riconciliare la versione corrente di main e il candidato con il lavoro già integrato.
 2. [Inventario delle differenze](inventario.md). Individuare dipendenze da mantenere, adattare, rigenerare o lasciare separate.

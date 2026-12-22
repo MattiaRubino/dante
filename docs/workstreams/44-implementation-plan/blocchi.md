@@ -193,7 +193,7 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B05 · Persistenza, esecutore e recupero
 
-[Esito locale, prove e limiti](registro.md#esito-b05) · [Passaggio a B06](b00.md#handoff)
+[Esito locale, prove e limiti](registro.md#esito-b05) · [Blocco successivo](#b06)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Prima del primo produttore automatico dimostrare la [transazione di consumo](../../architecture/ai/43-low-level-design/cicli-automazioni.md#transazioni), la concorrenza sull’ultimo posto e la ripresa senza riaddebito.
 
@@ -223,6 +223,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 <a id="b06"></a>
 
 ## B06 · Disponibilità e scrittori Temporal
+
+[Esito locale, prove e limiti](registro.md#esito-b06) · [Passaggio a B07](b00.md#handoff)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Verificare che gli scrittori equivalenti conservino la causa, anche su serie e invalidazioni. Rispettare l’ordine di acquisizione intermodulo.
 

@@ -2,6 +2,53 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+<a id="scrittori-b06"></a>
+
+## B06 · Scrittori e revisioni personali
+
+[Protocollo](../../architecture/ai/43-low-level-design/protezione-temporale.md) · [Esito](registro.md#esito-b06) · [Mappa fisica](../../../apps/backend/migrations/versions/20261222_209_availability.py) · [Risoluzione dei titolari](../../../apps/backend/migrations/versions/20261222_210_availability_updates.py) · [Ciclo](../../../apps/backend/migrations/versions/20261222_211_availability_cycle.py).
+
+La protezione comune è la riga della persona, inizializzata anche per calendari vuoti. Le funzioni SQL, i comandi applicativi e il DML diretto convergono sugli stessi fatti. Il proprietario è `dante_owner`. La funzione di invalidazione SECURITY DEFINER usa il percorso fisso pg_catalog, dante, pg_temp e non concede esecuzione diretta al runtime. Le modifiche a più righe nello stesso commit producono una sola revisione di base per persona. Appartenenza e politica di fuso hanno anche una revisione distinta. La transazione PostgreSQL identifica l’invalidazione derivata. La chiave nativa resta la causa del comando, anche su ripresa. Nessuna invalidazione emette un nuovo comando automatico.
+
+| Percorso | Punto di serializzazione, effetto e rientro |
+|---|---|
+| Activity, Event, Schedule, spostamento, piano e annullamento | L’autore o il wrapper che apre la sessione mantiene il commit. Proposte senza occupazione escluse. Inserire, rimuovere o cambiare il corrente invalida nel commit del proprietario, compresi ritiro, undo, nuova durata e spostamento da altro giorno. Il lock nativo e il CAS restano richiesti. |
+| Home, personal_plan, calendar_changes | Nel percorso serializzabile la proposta viene rivalutata. Si conserva il rifiuto della forma non rappresentabile. La guardia e la lettura Temporal precedono l’effetto locale. Per la sola disponibilità il compositore non riceve titoli. La lettura non autorizza il movimento. |
+| Serie, conversione, extra, eccezione e revisione | La famiglia della regola e i payload risalgono alla sorgente. La preparazione della modifica prende il gate sorgente prima della guardia e conserva il CAS della serie. La coordinata materiale distinta dalla collocazione permette una ricerca per destinazione, anche quando il giorno della regola è diverso. |
+| Materializzazione, correzione iniziale e recupero | La riparazione completa resta separata e serializzabile. Riservare due connessioni prima del gate transazionale di sorgente. Il figlio conferma checkpoint e barriera insieme. Il padre attende senza radice e poi verifica titolare, operazione, generazione, passo ed epoca. Le politiche usano savepoint sulla connessione del padre. Il commit finale include chiusura e revisione. Alla ripresa, stessa sorgente e chiave, prova di replay, nuova generazione. Se manca coerenza mantenere il blocco. |
+| Session, Actual, vincoli e dipendenze | Le relazioni di esecuzione e i cambi delle politiche invalidano una decisione anche a orario costante. Le prove storiche restano del proprietario. Nessuna inferenza di Actual dalla fine della Session. |
+| SQL, import, worker, manutenzione e percorsi inversi | Per le righe aggiornate il trigger segue OLD e NEW in ordine di persona. Per transazioni su più persone prenotare prima tutte le radici ordinate. Le scritture native preesistenti prive di decisione forte incontrano la guardia nel trigger, insieme al commit. Nessun importatore o job indipendente abilitato. Inibire le decisioni forti durante TRUNCATE, replica o interventi proprietario fuori protocollo. |
+| Versioni compatibili | La 196 è usata come sorgente storica di upgrade. Il lettore protetto richiede l’intero schema 211 e l’inventario attivo. Prima della commutazione drenare i vecchi materializzatori su tutti i nodi, riconciliare il pregresso e impedire nuovi ingressi da build incompatibili. Non è una verifica delle installazioni remote. |
+
+### Inventario della revisione 211
+
+Dalle [schede](../../database/dictionary/README.md) per relazione. Fra parentesi i privilegi diretti di `dante_runtime`, anche se limitati a colonne. I indica inserimento, U aggiornamento e D cancellazione. Senza parentesi non c’è DML diretto di quel ruolo. Preservare anche i confini delle routine esistenti. La riga `seed` crea la radice. Le altre risolvono la persona dal campo indicato e dalla relazione intermedia.
+
+| Campo | Percorso | Relazioni |
+|---|---|---|
+| `activity_ref` | `subject` | `activity_decomposition_policy_current_history`, `activity_decomposition_policy_state`, `activity_execution_policy_current_history`, `activity_execution_policy_state`, `activity_responsibility`, `activity_schedule_role`, `activity_session_not_performed` |
+| `actual_material_state_ref` | `realization` | `actual_realization_session_basis` |
+| `actual_ref` | `actual` | `actual_realization_current_history`, `actual_realization_state` |
+| `constraint_ref` | `constraint` | `temporal_constraint_current_history`, `temporal_constraint_state` |
+| `decomposition_ref` | `decomposition` | `activity_decomposition_current_history`, `activity_decomposition_state` |
+| `dependency_ref` | `dependency` | `plan_dependency_current_history`, `plan_dependency_current_state`, `plan_dependency_state` |
+| `event_ref` | `subject` | `event_agenda_current`, `event_expected_participation`, `event_recurrence_current_history` (IU), `event_recurrence_state` (I) |
+| `material_state_ref` | `event` | `event_recurrence_boundary_state` (I), `event_recurrence_calendar_dst_policy`, `event_recurrence_calendar_month_day` (I), `event_recurrence_calendar_ordinal_weekday` (I), `event_recurrence_calendar_state` (I), `event_recurrence_calendar_wall_time` (I), `event_recurrence_calendar_weekday` (I), `event_recurrence_calendar_year_month_day` (I), `event_recurrence_cycle_position` (I), `event_recurrence_cyclic_state` (I), `event_recurrence_elapsed_anchor_source`, `event_recurrence_elapsed_state` (I), `event_recurrence_quota_state` (I) |
+| `material_state_ref` | `placement` | `schedule_placement_absolute_state` (I), `schedule_placement_coarse_local_period_state`, `schedule_placement_date_state` (I), `schedule_placement_floating_local_state` (I), `schedule_placement_named_zone_state` (I) |
+| `material_state_ref` | `realization` | `actual_realization_timing` |
+| `material_state_ref` | `routine` | `routine_recurrence_boundary_state` (I), `routine_recurrence_calendar_dst_policy`, `routine_recurrence_calendar_month_day` (I), `routine_recurrence_calendar_ordinal_weekday` (I), `routine_recurrence_calendar_state` (I), `routine_recurrence_calendar_wall_time` (I), `routine_recurrence_calendar_weekday` (I), `routine_recurrence_calendar_year_month_day` (I), `routine_recurrence_cycle_position` (I), `routine_recurrence_cyclic_state` (I), `routine_recurrence_elapsed_anchor_source`, `routine_recurrence_elapsed_state` (I), `routine_recurrence_quota_state` (I) |
+| `material_state_ref` | `rule` | `temporal_constraint_boundary_absolute_state`, `temporal_constraint_boundary_state`, `temporal_constraint_duration_state`, `temporal_constraint_window_absolute_state`, `temporal_constraint_window_state` |
+| `material_state_ref` | `timing` | `session_timing_absolute` (I), `session_timing_elapsed` (I), `session_timing_pause` (I) |
+| `occurrence_ref` | `subject` | `occurrence_generation_actual_anchor`, `occurrence_generation_calendar`, `occurrence_generation_cyclic`, `occurrence_generation_elapsed`, `occurrence_generation_quota` |
+| `person_ref` | `seed` | `person` |
+| `plan_ref` | `subject` | `plan_current_work_state`, `plan_dependency`, `plan_step`, `plan_step_in_state`, `plan_work_current_history`, `plan_work_state` |
+| `routine_ref` | `subject` | `routine_recurrence_current_history` (IU), `routine_recurrence_state` (I) |
+| `schedule_ref` | `schedule` | `schedule_movement_policy_current_history`, `schedule_movement_policy_state`, `schedule_placement_current_history` (IU), `schedule_placement_state` (I) |
+| `self_person_ref` | `direct` | `account_application_context` (U), `activity_decomposition`, `activity_decomposition_policy`, `activity_execution_policy`, `activity_intention`, `activity_preference` (DI), `availability_cycle` (IU), `conditional_temporal_intent`, `event_expectation`, `event_occurrence_policy`, `event_recurring_seed`, `occurrence_exclusion`, `occurrence_profile_edit`, `occurrence_skip`, `open_recurrence_allowance`, `plan_intention`, `recurring_occurrence_supersession`, `recurring_structure_policy_revision`, `routine_intention`, `routine_occurrence_activity_instance`, `routine_occurrence_policy`, `schedule_placement_lock`, `temporal_objective`, `temporal_objective_definition_revision` |
+| `session_ref` | `session` | `session_planned_schedule_link`, `session_timing_current_history` (IU), `session_timing_state` (I) |
+| `source_native_ref` | `subject` | `occurrence_generation` |
+| `subject_native_ref` | `subject` | `actual`, `schedule` (I), `session_execution_subject`, `temporal_constraint` |
+
 ## B05 · Consumo PostgreSQL
 
 Una radice privata governa le verifiche di un solo mandato. [Regole di accesso e conservazione](../../database/dictionary/README.md#private-work). L’evento canonico del proprietario distingue una riconsegna da una causa equivalente. Il vincolo di occasione è per titolare, incarico, revisione e posizione. La pubblicazione è unica per incarico attraverso le revisioni. L’esame distinto è contato anche se rifiutato, il duplicato rilegge la decisione. Una ripresa riusa impegno e identità del controllo. La coda PostgreSQL rappresenta direttamente il seguito dovuto. Il pannello locale partecipa al commit, senza un secondo trasporto. Il profilo tra regole rimane chiuso. [Prove](registro.md#esito-b05).

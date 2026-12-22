@@ -2,6 +2,14 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B06 · Disponibilità personale
+
+G21. Le [fonti native](../../../apps/backend/src/dante/modules/temporal/availability_sources.py) leggono le collocazioni correnti e verificano l’espansione. La [decisione](../../../apps/backend/src/dante/modules/temporal/availability.py) distingue WINDOW, NO_WINDOW, UNKNOWN e DENIED. [Home](../../../apps/backend/src/dante/modules/chat/temporal_gateway.py) trasmette solo l’occupazione. I [controlli di applicazione](../../../apps/backend/src/dante/modules/chat/timeline_checks.py) conservano i rifiuti preesistenti e la transazione del chiamante. Il riferimento alla prova resta interno.
+
+G23. Il [confronto finito](../../../apps/backend/src/dante/modules/temporal/availability_necessity.py) considera le libertà degli altri elementi anche a X fermo. Nessun comando emesso. La verifica del metodo, del dominio generale, delle autorizzazioni e dell’adozione completa resta in B11.
+
+G24–25. [Radici](../../../apps/backend/src/dante/modules/temporal/availability_guard.py), [cicli](../../../apps/backend/src/dante/modules/temporal/availability_cycle.py), [censimento](produttori.md#scrittori-b06) ed [evidenza](registro.md#esito-b06). B07 deve ancora collegare la verifica al mandato durevole e alla pubblicazione.
+
 ## Aggiornamento B05 · Lavoro privato e recupero
 
 G16, G20, G25. [Comandi e revisioni](../../../apps/backend/src/dante/modules/watches/commands.py) registrano la prima verifica e il riscontro nella transazione proprietaria. [Consumo](../../../apps/backend/src/dante/modules/watches/queue.py) e [worker](../../../apps/backend/src/dante/modules/watches/worker.py) distinguono causa, occasione, generazione, controllo e pubblicazione. [Autorità](../../../apps/backend/src/dante/modules/watches/authority.py) e [verifica di avvio](../../../apps/backend/src/dante/modules/watches/recovery.py) precedono la ripresa. G04, G24. [Lettura del turno](../../../apps/backend/src/dante/modules/chat/history.py) tramite [riscontri](../../../apps/backend/src/dante/modules/watches/receipts.py). [Schema](../../database/dictionary/README.md#private-work) · [207](../../../apps/backend/migrations/versions/20261222_207_durable_work.py) · [208](../../../apps/backend/migrations/versions/20261222_208_chat_charge_proof.py).
