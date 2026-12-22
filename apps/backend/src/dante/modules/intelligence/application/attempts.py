@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from uuid import UUID
 
 from dante.modules.intelligence.contracts.model_access import (
@@ -15,6 +15,19 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageState,
 )
 from dante.modules.intelligence.contracts.route_config import RouteConfigIdentity
+
+NANO = 1_000_000_000
+
+
+def nano_usd(amount: Decimal, *, reserve: bool = False) -> int:
+    """Exact USD conversion. Only a ceiling may round up, never truncate a fact."""
+    if not amount.is_finite() or amount < 0:
+        raise ValueError("invalid_amount")
+    numerator, denominator = amount.as_integer_ratio()
+    units, remainder = divmod(numerator * NANO, denominator)
+    if remainder and not reserve:
+        raise ValueError("inexact_amount")
+    return units + bool(remainder)
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,12 +46,27 @@ class Tariff:
             raise ValueError("invalid tariff")
 
     def ceiling(self, inputs: int, outputs: int) -> Decimal:
-        if inputs < 0 or outputs < 1:
+        if type(inputs) is not int or type(outputs) is not int or inputs < 0 or outputs < 1:
             raise ValueError("invalid token bounds")
-        return (
-            inputs * max(self.input_usd, self.cached_usd, self.write_usd)
-            + outputs * self.output_usd
+        return self._total(
+            (
+                (inputs, max(self.input_usd, self.cached_usd, self.write_usd)),
+                (outputs, self.output_usd),
+            )
         )
+
+    @staticmethod
+    def _total(items: tuple[tuple[int, Decimal], ...]) -> Decimal:
+        # Keep conversion independent of the ambient precision, including
+        # unusually small unit prices and a long tail of billed tokens.
+        with localcontext() as ctx:
+            ctx.prec = max(
+                1,
+                max(price.adjusted() + len(str(count)) for count, price in items)
+                - min(int(price.as_tuple().exponent) for _, price in items)
+                + 3,
+            )
+            return sum((count * price for count, price in items), Decimal(0))
 
     def cost(self, usage: ProviderUsageEvidence) -> Decimal | None:
         if usage.state is not ProviderUsageState.KNOWN:
@@ -56,11 +84,13 @@ class Tariff:
             or usage.total_tokens != inputs + outputs
         ):
             return None
-        return (
-            (inputs - cached - written) * self.input_usd
-            + written * self.write_usd
-            + cached * self.cached_usd
-            + outputs * self.output_usd
+        return self._total(
+            (
+                (inputs - cached - written, self.input_usd),
+                (written, self.write_usd),
+                (cached, self.cached_usd),
+                (outputs, self.output_usd),
+            )
         )
 
 
@@ -80,11 +110,12 @@ class Receipt:
     amount: Decimal | None = None
     conflict: bool = False
     updated_at: datetime | None = None
+    disputed: Decimal = Decimal(0)
 
     @property
     def held(self) -> Decimal:
         if self.amount is None or self.conflict:
-            return max(self.reserved, self.amount or Decimal(0))
+            return max(self.reserved, self.amount or Decimal(0), self.disputed)
         return self.amount
 
 
@@ -171,7 +202,9 @@ class AttemptBudget:
                 and (cost != entry.amount or usage != entry.usage)
             )
         ):
-            entry = replace(entry, conflict=True, updated_at=datetime.now(UTC))
+            entry = replace(
+                entry, conflict=True, disputed=cost or Decimal(0), updated_at=datetime.now(UTC)
+            )
         else:
             certainty = entry.acceptance if acceptance is Acceptance.POSSIBLE else acceptance
             if entry.amount is not None and certainty == entry.acceptance:

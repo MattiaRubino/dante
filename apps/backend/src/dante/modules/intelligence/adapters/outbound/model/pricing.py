@@ -18,8 +18,8 @@ def tariff(name: str) -> Tariff:
     _, i, o, r, w = PRICES[name]
     return Tariff(
         "standard-short-2026-12-19-" + name,
-        Decimal(i) / 1000000,
-        Decimal(o) / 1000000,
-        Decimal(r) / 1000000,
-        Decimal(w) / 1000000,
+        Decimal(i + "e-6"),
+        Decimal(o + "e-6"),
+        Decimal(r + "e-6"),
+        Decimal(w + "e-6"),
     )

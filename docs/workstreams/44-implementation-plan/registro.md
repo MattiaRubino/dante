@@ -26,7 +26,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B01 · Identità, facoltà e prova minima](blocchi.md#b01) | VERIFIED | [B01](#esito-b01) · Uscite locali su Home. Resta separata la qualifica complessiva. |
 | [B02 · Contratto Home e recupero](blocchi.md#b02) | VERIFIED | [B02](#esito-b02) · Recupero autenticato fuori pagina, due schede, citazioni e identità. Verifica locale. |
 | [B03 · Regia e interpretazione senza effetti](blocchi.md#b03) | VERIFIED | [B03](#esito-b03) · R4 locale, prove sintetiche e recupero Home su PostgreSQL. Esecuzione dei nuovi profili esclusa. |
-| [B04 · Gateway, costo e capacità](blocchi.md#b04) | TODO | Ammettere il profilo e il costo prima dell’uscita, con trasporto sostituibile. |
+| [B04 · Gateway, costo e capacità](blocchi.md#b04) | IN PROGRESS | Ammettere il profilo e il costo prima dell’uscita, con trasporto sostituibile. |
 | [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | TODO | Recuperare una presa senza seconda conseguenza o seconda spesa, anche cambiando generazione. |
 | [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | TODO | Provare copertura e protezione degli intervalli vuoti rispetto agli scrittori equivalenti. |
 | [B07 · Prima capacità completa, avviso privato](blocchi.md#b07) | TODO | Osservare la richiesta a browser chiuso con al massimo una card, stop e termine rispettati. |
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B04 prima del codice.** Togliere da Chat la composizione concreta. Provare la parità del profilo Home e zero chiamate su destinazione, autorizzazione, termine o capacità non idonei. Rifiutare contatori ambigui e doppie chiavi del trasporto. Misurare il massimo in nanodollari senza troncamento. Confrontare in sola lettura saldi e tentativi anche su storico senza dettagli e testo ritirato. Simulare contesa, limiti condivisi, cambio di periodo, timeout, doppia ricevuta e rettifica oltre soglia senza nuovi invii. La commutazione durevole resta a B05.
 
 **Delta B03 prima del codice.** Una ripetizione già riconosciuta deve evitare la regia. Su turni sintetici IT/EN verificare la copertura dei frammenti, una clausola autonoma con seguito irrisolto, divieti, rettifica in anteprima, riferimento ordinale obsoleto e arresto dei cicli. La proposta del modello non conferma alcuna operazione. Provare il rifiuto di chiavi duplicate prima della mappa, troncamento e falsificazione delle fonti. Confrontare con P1 e comporre da prove sintetiche senza invio esterno né mutazione.
 

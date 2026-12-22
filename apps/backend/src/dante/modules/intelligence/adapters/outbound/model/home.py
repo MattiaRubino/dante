@@ -14,7 +14,9 @@ from dante.modules.intelligence.adapters.outbound.model.chat import (
     ChatResponse,
 )
 from dante.modules.intelligence.adapters.outbound.model.pricing import ENDPOINT, PRICES, tariff
+from dante.modules.intelligence.application.attempts import NANO as NANO
 from dante.modules.intelligence.application.attempts import Tariff
+from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
@@ -24,7 +26,6 @@ from dante.modules.intelligence.route_config import parse_route_config
 
 from . import provider_http
 
-NANO = 1_000_000_000
 LIMIT = 10 * NANO
 INPUT = 18432
 OUTPUT = 1536
@@ -152,8 +153,14 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
         detail["cached_tokens"],
         detail.get("cache_write_tokens", 0),
     )
-    if any(type(n) is not int or n < 0 for n in numbers):
+    if any(type(n) is not int or not 0 <= n <= 2**31 - 1 for n in numbers):
         raise ValueError("invalid usage")
+    if (
+        numbers[2] != numbers[0] + numbers[1]
+        or numbers[3] > numbers[1]
+        or numbers[4] + numbers[5] > numbers[0]
+    ):
+        raise ValueError("inconsistent usage")
     evidence = ProviderUsageEvidence(
         ProviderUsageState.KNOWN, *numbers[:5], cache_write_tokens=numbers[5]
     )
@@ -181,7 +188,7 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
     return ChatResponse(text, "stop" if data["status"] == "completed" else "length", evidence)
 
 
-async def exchange(request: ChatRequest) -> ChatResponse:
+def payload(request: ChatRequest) -> dict[str, object]:
     system, *history = request.messages
     if (
         system.role != "system"
@@ -192,32 +199,57 @@ async def exchange(request: ChatRequest) -> ChatResponse:
         or sum(len(m.content.encode()) + 32 for m in request.messages) > INPUT
     ):
         raise ValueError("invalid request")
+    if (
+        not history
+        or len(history) % 2 != 1
+        or any(m.role != ("user" if i % 2 == 0 else "assistant") for i, m in enumerate(history))
+    ):
+        raise ValueError("invalid dialogue roles")
+    return {
+        "model": request.model,
+        "instructions": system.content,
+        "input": [{"role": m.role, "content": m.content} for m in history],
+        "reasoning": {"effort": "low"},
+        "tools": [],
+        "store": False,
+        "background": False,
+        "stream": False,
+        "service_tier": "default",
+        "truncation": "disabled",
+        "max_output_tokens": request.max_tokens,
+    }
+
+
+def wire_size(request: ChatRequest) -> int:
+    return len(
+        json.dumps(
+            payload(request), ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode()
+    )
+
+
+async def exchange(request: ChatRequest) -> ChatResponse:
+    try:
+        body = payload(request)
+        if wire_size(request) > INPUT:
+            raise ValueError("wire_size")
+        key = credential()
+    except (KeyError, ValueError, OSError) as exc:
+        raise ChatPreflightError("local preflight failed") from exc
     transport = provider_http.client()
     try:
         response = await provider_http.post(
             transport,
             seconds=45,
             url=ENDPOINT,
-            headers={"Authorization": "Bearer " + credential()},
-            json={
-                "model": request.model,
-                "instructions": system.content,
-                "input": [{"role": m.role, "content": m.content} for m in history],
-                "reasoning": {"effort": "low"},
-                "tools": [],
-                "store": False,
-                "background": False,
-                "stream": False,
-                "service_tier": "default",
-                "truncation": "disabled",
-                "max_output_tokens": request.max_tokens,
-            },
+            headers={"Authorization": "Bearer " + key},
+            json=body,
         )
         if response.status_code in {400, 401, 403, 404, 413, 422, 429}:
             raise ChatPreflightError("provider rejected request")
         if not 200 <= response.status_code < 300:
             raise ConnectionError
-        data = response.json()
+        data = decode(response.content)
         if not isinstance(data, dict):
             raise ValueError("invalid response")
         return parse_response(data, request.model)

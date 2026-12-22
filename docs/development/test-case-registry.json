@@ -6134,6 +6134,14 @@
       "purpose": "Verify synthetic availability, protected dependencies and localized Chat projections.",
       "invariant": "Only complete correlated observations establish absence. Receipts and current authority independently constrain statements about monitoring.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise Home gateway eligibility, normalized counters and pre-dispatch checks.",
+      "invariant": "No unqualified binding, ambiguous usage, off-profile destination or automatic retry may cross the Home boundary.",
+      "status": "QUALIFIED"
     }
   ]
 }

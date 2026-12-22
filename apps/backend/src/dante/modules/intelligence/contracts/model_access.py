@@ -291,8 +291,8 @@ class ProviderUsageEvidence:
             self.tool_use_tokens,
             self.cache_write_tokens,
         )
-        if any(value is not None and value < 0 for value in values):
-            raise ValueError("provider usage token counts must not be negative")
+        if any(value is not None and (type(value) is not int or value < 0) for value in values):
+            raise ValueError("provider usage token counts must be nonnegative integers")
         if self.state in {ProviderUsageState.KNOWN, ProviderUsageState.ESTIMATED}:
             if any(
                 value is None

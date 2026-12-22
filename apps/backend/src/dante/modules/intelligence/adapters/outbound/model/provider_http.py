@@ -9,6 +9,10 @@ from opentelemetry import context
 
 class HttpResponse(Protocol):
     status_code: int
+
+    @property
+    def content(self) -> bytes: ...
+
     headers: Mapping[str, str]
 
     def json(self) -> object: ...
