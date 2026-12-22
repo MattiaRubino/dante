@@ -24,9 +24,17 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
-## 2. Current checked-out business-schema inventory
+<a id="private-work"></a>
 
-**Current inventory** from [scope.json](scope.json), using `current_materialization`, includes 249 tables, 5 views and 280 routines (534 standalone entries), 111 triggers, 506 indexes, 450 foreign keys and 621 checks.
+## Private work on the candidate
+
+`20261222_207` adds [watch epochs](tables/watch_epoch.json), [issued commands](tables/watch_command.json), [private watches](tables/private_watch.json), [revision receipts](tables/watch_revision.json), [due checks](tables/watch_check.json), [consumption decisions](tables/watch_consumption.json) and [publication receipts](tables/watch_publication.json). See [ownership and commit boundaries](../../architecture/ai/43-low-level-design/incarichi-ricevute.md#dati). The candidate inventory in [scope](scope.json) has 261 tables, 5 views and 280 routines (546 entries), 111 triggers, 540 indexes, 468 foreign keys and 661 checks.
+
+Account and self person form the composite scope. The server verifies the source turn against its private conversation before issuance. No conversation deletion propagates. The fixed CP3 runtime role has scoped DML and no epoch issuance, activation, deletion or revision rewriting. The guard column allows row locks and can only retain its constant value. Application owners distinguish the interactive command, due worker and read-only projection. A watch consumes local checks only. Recovery needs an independent authority before any new work. No email registry changes.
+
+## 2. Historical business-schema inventory
+
+**PR #92 inventory** from [scope.json](scope.json), using `current_materialization`, includes 249 tables, 5 views and 280 routines (534 standalone entries), 111 triggers, 506 indexes, 450 foreign keys and 621 checks.
 
 **Historical `_142` candidate** verified against PostgreSQL: **238 tables, 5 views, 228 routines, 103 triggers, 486 indexes, 421 foreign keys, 596 CHECK**; **471 standalone Dictionary object entries**. The Database/Domain/Logical/Physical overlay authority lives in `../timeline-temporal-operational.md`, `../../logical-model/slices/b14-session-objective-home-workspace-2026-10-11.md`, and `../../physical-model/b14-session-objective-home-workspace-2026-10-11.md`.
 

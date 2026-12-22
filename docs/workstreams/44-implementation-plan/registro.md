@@ -27,7 +27,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B02 · Contratto Home e recupero](blocchi.md#b02) | VERIFIED | [B02](#esito-b02) · Recupero autenticato fuori pagina, due schede, citazioni e identità. Verifica locale. |
 | [B03 · Regia e interpretazione senza effetti](blocchi.md#b03) | VERIFIED | [B03](#esito-b03) · R4 locale, prove sintetiche e recupero Home su PostgreSQL. Esecuzione dei nuovi profili esclusa. |
 | [B04 · Gateway, costo e capacità](blocchi.md#b04) | VERIFIED | [B04](#esito-b04) · R4 locale, parità Home, contesa su PostgreSQL e lettura C22-08. Commutazione esclusa fino a B05. |
-| [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | TODO | Recuperare una presa senza seconda conseguenza o seconda spesa, anche cambiando generazione. |
+| [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | IN PROGRESS | Recuperare una presa senza seconda conseguenza o seconda spesa, anche cambiando generazione. |
 | [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | TODO | Provare copertura e protezione degli intervalli vuoti rispetto agli scrittori equivalenti. |
 | [B07 · Prima capacità completa, avviso privato](blocchi.md#b07) | TODO | Osservare la richiesta a browser chiuso con al massimo una card, stop e termine rispettati. |
 | [B08 · Memoria personale e ritiro](blocchi.md#b08) | TODO | Preservare lo storico e consentire rettifica e ritiro per campo senza riuso indebito. |
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B05 prima del codice.** Sul profilo privato H05 dimostrare epoca e busta server, causa, riserva, consumo unico, coda e presa con generazione, conclusione con prova atomica e rilettura B02. Due connessioni devono convergere sullo stesso effetto e contendersi l’ultimo posto senza doppio addebito. Su PostgreSQL isolato verificare arresto ai confini del commit, replay dopo perdita di risposta, esecutore obsoleto, revoca, terminale senza riscontro e ingresso offline dopo chiusura. Senza prova indipendente dopo restore, isolare e non riemettere. Verificare installazione pulita, upgrade da 202 e 206, Dictionary, mapping, ruoli e ACL. Nessun produttore automatico né invio remoto.
 
 **Delta B04 prima del codice.** Togliere da Chat la composizione concreta. Provare la parità del profilo Home e zero chiamate su destinazione, autorizzazione, termine o capacità non idonei. Rifiutare contatori ambigui e doppie chiavi del trasporto. Misurare il massimo in nanodollari senza troncamento. Confrontare in sola lettura saldi e tentativi anche su storico senza dettagli e testo ritirato. Simulare contesa, limiti condivisi, cambio di periodo, timeout, doppia ricevuta e rettifica oltre soglia senza nuovi invii. La commutazione durevole resta a B05.
 

@@ -214,7 +214,8 @@
               "B14-DRAFT-VAULT-CAPACITY",
               "SESSION-RECORDING-EDITOR",
               "AI-1.3",
-              "AI-2"
+              "AI-2",
+              "AI-WORK"
             ]
           }
         },
@@ -540,7 +541,8 @@
                   "B14-DRAFT-VAULT-CAPACITY",
                   "SESSION-RECORDING-EDITOR",
                   "AI-1.3",
-                  "AI-2"
+                  "AI-2",
+                  "AI-WORK"
                 ]
               }
             }

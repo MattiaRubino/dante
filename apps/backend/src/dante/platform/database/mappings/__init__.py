@@ -47,12 +47,20 @@ from . import (
     session,
     temporal_constraint,
     temporal_constraint_duration,
+    watches,
 )
 
 MAPPED_TABLES: tuple[Table, ...] = cast(
     tuple[Table, ...],
     (
         identity.PersonRow.__table__,
+        watches.WatchEpochRow.__table__,
+        watches.WatchCommandRow.__table__,
+        watches.PrivateWatchRow.__table__,
+        watches.WatchRevisionRow.__table__,
+        watches.WatchCheckRow.__table__,
+        watches.WatchConsumptionRow.__table__,
+        watches.WatchPublicationRow.__table__,
         chat.ChatConversationRow.__table__,
         chat.ChatTurnRow.__table__,
         chat.ActivityPreferenceRow.__table__,

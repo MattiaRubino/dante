@@ -110,21 +110,22 @@
       "B14-DRAFT-VAULT-CAPACITY",
       "SESSION-RECORDING-EDITOR",
       "AI-1.3",
-      "AI-2"
+      "AI-2",
+      "AI-WORK"
     ],
     "standalone_entries": {
-      "tables": 254,
+      "tables": 261,
       "views": 5,
       "routines": 280,
-      "total": 539
+      "total": 546
     },
     "embedded_objects": {
       "triggers": 111,
-      "physical_indexes": 521
+      "physical_indexes": 540
     },
     "constraints": {
-      "foreign_keys": 458,
-      "check_constraints": 640
+      "foreign_keys": 468,
+      "check_constraints": 661
     }
   },
   "technical_foundation": {

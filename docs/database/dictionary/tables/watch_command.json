@@ -1,0 +1,457 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.watch_command",
+    "type": "table",
+    "schema": "dante",
+    "name": "watch_command",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Server-issued, single-intent envelope. Its replay identity survives payload retirement and epoch changes.",
+  "classification": {
+    "persistence_role": "watch_command",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/incarichi-ricevute.md",
+      "docs/architecture/ai/43-low-level-design/cicli-automazioni.md",
+      "docs/architecture/ai/43-low-level-design/riapertura.md"
+    ],
+    "domain_concepts": [
+      "Person",
+      "Authority",
+      "Evidence",
+      "Request"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-WORK",
+    "alembic_revision": "20261222_207",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.watches",
+      "symbol": "WatchCommandRow"
+    },
+    "runtime_acl_stage": "AI-WORK"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Bound self person and sole recipient of private results.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "envelope_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Opaque server-issued command identity.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "epoch",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Admission epoch, never selected by a client.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "kind",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Versioned private watch command family.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "request_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable canonical channel request.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "clause_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable server-resolved clause within that request.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "turn_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original private dialogue turn, validated with its conversation and owner.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "intent",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Normalized typed intent fingerprint without conversation content.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "issued_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Server issue instant.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "expires_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive latest admission time.",
+        "semantic_type": null,
+        "value_contract": "Private watch v1, validated by the owning service and physical constraints."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_watch_command",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "envelope_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_watch_command_epoch",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "epoch"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "watch_epoch",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "epoch"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_watch_command_turn",
+        "columns": [
+          "turn_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_turn",
+          "columns": [
+            "turn_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_watch_command_key",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "request_ref",
+          "clause_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      },
+      {
+        "name": "uq_watch_command_origin",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "turn_ref",
+          "kind",
+          "clause_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      },
+      {
+        "name": "uq_watch_command_epoch",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "epoch",
+          "envelope_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_watch_command_uuidv7",
+        "expression_contract": "uuid_extract_version(envelope_ref) IS NOT DISTINCT FROM 7",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_watch_command_kind",
+        "expression_contract": "kind IN ('CREATE','STOP','REVISE')",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_watch_command_intent",
+        "expression_contract": "length(intent) = 64 AND translate(intent, '0123456789abcdef', '') = '' AND expires_at > issued_at",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_watch_command",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "envelope_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_watch_command_key",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "request_ref",
+          "clause_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_watch_command_origin",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "turn_ref",
+          "kind",
+          "clause_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_watch_command_epoch",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "epoch",
+          "envelope_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_watch_command_turn",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "turn_ref",
+          "account_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Server-issued, single-intent envelope. Its replay identity survives payload retirement and epoch changes.",
+    "chronology": "Explicit revision, decision time and lease generation where applicable.",
+    "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
+  },
+  "lifecycle": {
+    "retention": "Preserve recovery evidence through replay, dispute and backup horizons.",
+    "redaction": "No message content, prompt, credential or generated output.",
+    "retirement_tombstone": null,
+    "delete_behavior": "No cascading deletion from dialogue or direct runtime removal."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Server-issued, single-intent envelope. Its replay identity survives payload retirement and epoch changes."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_durable_work.py"
+    ],
+    "staged_evidence": []
+  }
+}

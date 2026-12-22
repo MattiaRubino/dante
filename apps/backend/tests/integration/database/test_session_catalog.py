@@ -9,7 +9,7 @@ import pytest
 
 pytestmark = pytest.mark.postgres
 
-_EXPECTED_REVISION = "20261222_206"
+_EXPECTED_REVISION = "20261222_207"
 _SESSION_TABLES = frozenset(
     {
         "session",

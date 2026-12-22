@@ -6158,6 +6158,14 @@
       "purpose": "Verify process overlap, protected control resources, time remaining and root admission against model limits.",
       "invariant": "A denied synthetic branch acquires neither exposure nor invocation. Only confirmed physical release restores local execution slots.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_durable_work.py",
+      "suite": "postgresql",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Prove private work ownership, bounded consumption, lease fencing and historical receipt recovery on isolated PostgreSQL.",
+      "invariant": "Only authorized current generations may advance. Replay and competing deliveries cannot duplicate a reservation or publication.",
+      "status": "QUALIFIED"
     }
   ]
 }
