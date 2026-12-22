@@ -131,3 +131,5 @@ Una versione in ingresso dichiara formati leggibili, scrivibili e trasformabili,
 Dopo ripristino, tenere chiuse le uscite. Stabilire una nuova epoca che escluda i worker precedenti e riallineare stop, mandati, controlli H09, ricevute, frontiere di sincronizzazione e tentativi forse partiti dopo la copia recuperata. Un contatore ripristinato dal medesimo backup non basta a distinguere due epoche. Se manca una prova indipendente, isolare le operazioni esposte nel periodo dubbio. Riaprire per famiglia quando la dipendenza è dimostrabile. Il protocollo fisico è una dipendenza H19 e H24.
 
 Misurare età del lavoro dovuto, tempo residuo alla presa, ritardi per classe, scadenze perse, conflitti, prese recuperate, tempo in esito ignoto e ultimo punto di avanzamento. Tenere separati registri necessari al recupero e telemetria di prestazione. Un exporter non disponibile non deve rendere ripetibile un effetto già eseguito.
+
+**Raccordo con H19–H22.** Per il confine transazionale effettivo e la ripresa delle assegnazioni consultare [C19-03](19-persistenza.md#c19-03) e [C21-04](21-capacita.md#c21-04).

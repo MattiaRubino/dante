@@ -1,0 +1,143 @@
+# C19 · Dati, proprietari e migrazioni · Specifiche
+
+[Indice 42](../42-high-level-design/README.md#indice) · [Studio 41](../41-architettura-ai-dante.md#costo-cambiamento) · [Disegno](../42-high-level-design/19-dati.md) · [Fonti](../42-high-level-design/19-22-evidenze.md#h19) · [Scenari](../43-low-level-design/19-22-accettazione.md#ac19) · [Revisione](../43-low-level-design/19-22-revisione.md#insieme)
+
+**22 dicembre 2026 · Specifica in revisione.** Nomi delle relazioni proposti per discutere vincoli e transazioni. Nessun nome riserva un nuovo oggetto di dominio. [ADR-010](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/decisions/ADR-010-postgresql-persistence-constitution.md#L44-L114) e [CP6-02](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/development/backend-cp6-02-postgresql-persistence-constitution.md#L906-L970) prevalgono su questa proposta. Prima di introdurre una relazione verificare se il contratto è già posseduto da un servizio e dal relativo Dictionary.
+
+<a id="c19-01"></a>
+
+## C19-01 · Identità, revisioni e unità
+
+- Identità stabile di oggetto Dante indirizzabile con `uuid` e criterio UUIDv7 del progetto. L’ordine temporale usa istanti ed eventi pertinenti. Una riga di dettaglio locale può essere indirizzata dal proprietario e dalla propria chiave nel suo ambito.
+- Conservare `NativeRef` per oggetti nativi, `MaterialStateRef` per una versione semantica, `ScopedRecordRef` per un record nel suo proprietario, `ExternalRef` per una risorsa del fornitore. FK diretta per destinazioni omogenee. Per famiglie eterogenee ammesse usare l’integrità nativa delimitata o relazioni separate. Vietata la risoluzione applicativa di una coppia arbitraria tipo e UUID come unico vincolo.
+- Revisioni intere positive per concorrenza di lavoro e configurazione. Il cambio di proprietario della presa incrementa la generazione di esecuzione. Ritiro e riconnessione modificano la generazione di accesso. La rigenerazione di un indice cambia la versione di proiezione. Questi contatori hanno domini distinti. Una ripresa non crea una nuova intenzione.
+- [Tempo](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/development/backend-cp6-02-postgresql-persistence-constitution.md#L566-L588). Istanti assoluti `timestamptz`, date giornaliere `date`, orario civile futuro con data e zona IANA. Conservare separatamente fusi di partenza e arrivo quando pertinenti, istante risolto e regola applicata se decisivi. Intervalli reali semiaperti `[inizio,fine)` e margini dichiarati. Per tutta la giornata convertire i confini locali successivi nella zona pertinente. Un cambio di ora legale può produrre 23 o 25 ore. Risoluzione ambigua o inesistente affidata al dominio temporale.
+- Importi monetari esatti con `numeric` e valuta esplicita, scarto di arrotondamento tracciabile. Interi tecnici con unità e limiti dichiarati per token, quantità, conteggi e lettura delle ricevute storiche. Ignoto, assente, costo nullo e uso incluso sono esiti diversi.
+
+<a id="c19-02"></a>
+
+## C19-02 · Relazioni minime e integrità
+
+Ogni scrittura riceve il perimetro applicativo dal servizio. Per righe private collegate verificare anche la coincidenza del proprietario, mediante chiave candidata composta e relativa FK dove l’identità è omogenea. Se la relazione attraversa proprietari distinti, usare un vincolo specifico di delega o condivisione verificata. Non aggiungere un generico `tenant_id` per sostituire la semantica del dominio.
+
+| Relazione logica | Granularità e riferimenti obbligatori | Vincolo determinante |
+|---|---|---|
+| Incarico e revisione | Identità dell’incarico, titolare ammesso, obiettivo tipizzato, versione, stato, mandato, termine e formato. Origine conversazionale opzionale. | Un riferimento esplicito alla revisione corrente esistente dello stesso incarico. Vecchia revisione conservata nei limiti del suo scopo. |
+| Occorrenza e presa | Incarico, passo stabile, occasione logica, base materiale e termine. Generazione, assegnatario e scadenza per presa. | Occasione unica nel perimetro C16-01, con avanzamento condizionato sulla generazione corrente. Nessun riuso di una presa scaduta. |
+| Proposta, vista, decisione | Autorità della proposta, revisione, opzione, destinatario, differenze e stato. | La scelta riferisce la revisione mostrata e l’opzione appartenentevi. Una decisione terminale vincente per quella revisione. |
+| Effetto e associazione Temporal | Conseguenza immutabile, ruolo, intento, bersaglio, chiave nativa di richiesta, eventuale chiave di accettazione, ricevuta. | Un solo effetto per identità logica. Una proposta pendente non possiede una ricevuta di modifica finale. |
+| Uscita e tentativo | Effetto, canale, destinatario vincolato, esecutore, stato. Singoli tentativi numerati con prova e tempi. | Unicità della consegna logica. Unicità di ordinale per uscita. Le prove tardive non cambiano l’identità. |
+| Memoria ed evidenze | Famiglia tipizzata, soggetto, dimensione, intervallo di validità, fonte, revisione, base di indipendenza, disponibilità e politica. | Una correzione ricollega le prove pertinenti. La preferenza adottata ha propria decisione di adozione. Non significa che tutto il testo di origine sia conservabile. |
+| Collegamento e ciclo di importazione | Connessione, generazione, raccolta, finestra, filtri, versione del traduttore e posizione opaca. | Nuovo ambito invalida il cursore. Un solo ciclo pubblicato per ambito, con checkpoint consistente e stato di completezza. |
+| Riserva e movimento risorse | Famiglia di limite, finestra, ammissione, unità, tentativo, importo e fonte della misura. | Un movimento logico contribuisce una volta a ciascuna dimensione pertinente. Prove contraddittorie restano distinguibili. Vedi C22. |
+
+Decisione e ricevuta devono rimanere interpretabili senza conservare il prompt. Il riferimento facoltativo a una chat cancellata può essere reciso o reso non navigabile secondo la regola di ritiro, senza cancellazione a cascata di effetti indipendenti. Nessuna tabella universale che definisca ogni oggetto tramite JSON.
+
+<a id="c19-03"></a>
+
+## C19-03 · Unità di lavoro e ripetizione
+
+Il responsabile applicativo apre la transazione. Lo stesso `AsyncSession` viene passato agli adattatori compatibili, usati in sequenza. Non condividere la sessione ORM fra attività concorrenti. Adattatori e repository possono eseguire flush. Commit e rollback spettano all’operazione applicativa. Non tenere la transazione durante inferenza, attesa dell'utente o comunicazione remota.
+
+| Operazione | Cosa deve essere indivisibile | Cosa può seguire |
+|---|---|---|
+| Accettare una promessa | Prenotazione della chiave, identità dell’incarico, mandato, budget dovuto, passo risvegliabile e prova per il chiamante | Risveglio dello scheduler. Una scansione deve ritrovare il lavoro se il segnale si perde. |
+| Cambiare la lezione | Verifica protetta di C19-04, decisione, consumo dell’autorità, nuovo stato del proprietario, ricevuta e seguito obbligatorio | Solo per profilo differibile, pubblicazione tramite voce durevole univoca. |
+| Accettare una proposta pendente | Decisione attuale, verifica di base e guardie, effetto e seguito come sopra | Consultazione della ricevuta. La vecchia attesa non autorizza il commit. |
+| Preparare un invio | Mandato e revisione correnti, prenotazione, tentativo esclusivo e destinazione | Rete fuori transazione. Rientro con prova correlata anche se il client è scomparso. |
+| Ritirare una fonte | Limite di riuso immediatamente efficace, nuova generazione, dipendenze identificabili e obbligo di propagazione | Pulizia di copie e indici, ciascuna con prova. Se non è possibile isolare i derivati bloccare la famiglia più ampia. |
+
+Chiave di idempotenza univoca su ambito operativo e chiave del chiamante. Il confronto normalizzato e versionato comprende conseguenze e vincoli materiali. Evitare di conservare dati sensibili per la sola comparazione. Una collisione concorrente attende in modo limitato la decisione vincente o ritorna stato irrisolto. Dopo il commit leggere la ricevuta con permesso attuale. Se la versione del confronto non è più interpretabile sospendere il replay.
+
+**Innesto.** [ScheduleMove](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/schedule_move.py#L225-L341) offre operazioni nella sessione. I [metodi esterni](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/schedule_move.py#L352-L391) e [PlanAdmission](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/plan_admission.py#L145-L178) mostrano invece per quali percorsi verificare chi apre la transazione. Una seconda transazione nel chiamante non avvolge un commit già eseguito. Per il piano revisionato conservare le verifiche di [B12-C](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/migrations/versions/20260929_93_b12_c_reviewed_single_move.py#L35-L143). Prima di aggiungere il seguito indivisibile occorre un ingresso componibile che le preservi oppure un’uscita durevole prodotta dallo stesso proprietario. Vietato passare a una funzione meno vincolata per comodità.
+
+<a id="c19-04"></a>
+
+## C19-04 · Protezione della disponibilità e della necessità
+
+**Scelta iniziale proposta.** Una riga durevole di controllo per insieme interno stabile di occupazione, con chiave del proprietario di quell’insieme e revisione monotona. L’insieme identifica le risorse che condividono la decisione di disponibilità. Un filtro di visualizzazione, il dispositivo o l’account che osserva non lo definiscono. Se due viste leggono lo stesso calendario devono incontrare la medesima riga. Proteggere anche appartenenza e versione della regola che definisce gli insiemi. Un'agenda appena creata riceve il controllo prima di ammettere scritture. Per agende esistenti, inizializzare e verificare la copertura prima di abilitare l’azione.
+
+| Scrittore da censire | Cambiamenti da includere |
+|---|---|
+| Creazione, spostamento, drag, modifica, replica, eliminazione o ripristino di attività ed eventi | Vecchio e nuovo insieme, intervalli e margini. Uno spostamento fra risorse blocca entrambe in ordine stabile. |
+| Serie, eccezioni, prolungamento, cambio zona o regola giornaliera | Modello e finestre interessate, comprese occorrenze ancora da espandere. Distinguere materializzazione puramente tecnica da cambiamento di disponibilità. |
+| Sessione iniziata, registrata, corretta o classificata non svolta | Stato materiale richiesto dalla guardia di movimento. Aggiornare la revisione di occupazione quando muta anche la copertura. |
+| Vincoli, politica, preparazione e disponibilità del metodo | Riferimenti materiali e revisione della regola applicabile. Una modifica può invalidare la fattibilità senza cambiare la fascia nominale. |
+| Importazioni e integrazioni, processi pianificati, manutenzione, vecchi client | Stesso protocollo a livello del servizio o dell’operazione DB, indipendente dal chiamante. Una sorgente esterna può garantire solo la condizione attestata da H17. |
+
+**Compatibilità con il percorso che esiste già.** [Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/service.py#L63-L86) imposta `SERIALIZABLE` quando identifica una possibile applicazione. [actions.apply](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/actions.py#L201-L226) ricalcola l’opzione e [personal_plan.move](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/personal_plan.py#L127-L145) usa la sessione per il comando e la verifica. [check_free](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/calendar_changes.py#L25-L33) legge le fasce. Le [varianti 2.4](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md#L343-L362) allargano il censimento a sessioni, ricorrenze e operazioni multiple. Non abbassare l’isolamento di queste operazioni. Verificare prima se tutte le famiglie concorrenti stanno già sostenendo il predicato con protocollo sufficiente. Se sì, riusarlo. La proposta di una riga di controllo risponde ai percorsi misti per i quali tale copertura non sia provabile. Nessuna dichiarazione di difetto riprodotto.
+
+Per uno scrittore serializzabile che interagisce con la nuova guardia usare scrittura o aggiornamento comparato sulla stessa riga e rilevazione di conflitto rispetto allo snapshot. In caso di stato superato o aborto ripartire dall’intera decisione quando consentito. Una nuova SELECT dentro quella stessa transazione non rinnova lo snapshot come in READ COMMITTED. Evitare scrittori che prendono solo il lock senza aggiornare la revisione all’effettivo mutamento del predicato.
+
+**Protocollo per i percorsi a READ COMMITTED.** La prima lettura calcola un insieme candidato di chiavi. Accedere solo dopo autorizzazione. L’ordine intermodulo sotto è una proposta, da riconciliare con i lock interni esistenti prima dell'attivazione.
+
+1. Prenotare la chiave di comando, bloccare in ordine deterministico i riferimenti di autorità, lavoro e limiti coinvolti. Stabilizzare la regola di appartenenza, poi acquisire in ordine di chiave le righe dell’insieme prima delle mutazioni proprietarie. Se una riga obbligatoria manca, sospendere. Evitare la lettura di un insieme vuoto come meccanismo di lock.
+2. **Dopo** avere ottenuto i lock, in un nuovo comando SQL sulla stessa transazione, rileggere insieme, configurazioni, stato e occupazioni correnti comprese le espansioni necessarie. Uno snapshot preso prima di un’attesa potrebbe non riflettere il concorrente appena concluso. Se cambia l’insieme da proteggere, annullare e ricominciare con tutte le chiavi. Nessuna acquisizione tardiva in ordine inverso.
+3. Per la sola disponibilità controllare tutte le sovrapposizioni significative di `[11.30,12.40)` escludendo soltanto il bersaglio che si sta sostituendo. Per la necessità confrontare la base completa di H13, comprese opportunità liberate fuori fascia. Se serve un solver costoso interrompere, ricalcolare fuori transazione, quindi rivalidare la base completa. Non mantenere i lock durante il solver.
+4. Rivalidare sotto protezione stato materiale, politica, decisione e scadenza. Eseguire il comando nativo conservando i suoi controlli. Se muta l'occupazione, incrementare le revisioni pertinenti nella stessa transazione. Registrare ricevuta e seguito secondo C19-03. Solo al commit diventano visibili insieme.
+5. Tutti gli scrittori che possono invalidare un predicato devono competere sulle stesse protezioni, inclusi quelli che cancellano o liberano. Uno scrittore già avviato prima della migrazione deve essersi esaurito. Una singola via non coperta rende indisponibile la garanzia su quell’insieme.
+
+**Argomento di correttezza e limite.** Se l’altro inserimento prende la guardia prima, il nuovo comando vede la sua occupazione dopo il commit. Se la prende dopo, e1 era legittimo al proprio punto di decisione. La protezione non vieta cambiamenti futuri. Se entrambi modificano risorse sovrapposte, l’ordine totale riduce i cicli. La revisione serve anche per scartare proposte obsolete ma il solo confronto prima di acquisire la protezione è insufficiente. I [lock nativi](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/database/locking.py#L16-L76) e i [controlli di accettazione](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/migrations/versions/20260919_39_b04_schedule_move_accept_replay_fix.py#L92-L169) non certificano, da soli, la copertura di questa nuova guardia.
+
+<a id="c19-05"></a>
+
+## C19-05 · Fallimenti di transazione e concorrenza
+
+| Evento | Comportamento |
+|---|---|
+| Revisione materiale o approvazione superata | Conflitto semantico. Ripresentare le differenze se lecito. Nessuna ripetizione automatica dell’intento corretto dal sistema. |
+| `40001` o `40P01` con aborto attestato | Ripartire dall’operazione completa con stessa identità, nuova lettura, attesa limitata e budget residuo. Se una parte era già uscita, riconciliare quella prima. |
+| `23505` | Distinguere il vincolo violato. Solo una collisione comprovata sulla chiave di idempotenza apre la lettura della ricevuta pertinente dopo la chiusura della transazione fallita. |
+| Lock scaduto, annullamento di query o tempo insufficiente | Determinare se la transazione si è chiusa senza commit. Con aborto certo indicare indisponibilità temporanea, con incertezza passare alla ricerca di esito. |
+| Connessione persa mentre il commit poteva riuscire | Cercare sul proprietario autorevole. Un’assenza su replica o durante un failover non prova mancata applicazione. Niente nuova identità di effetto. |
+
+Il limite operativo iniziale più prudente, finché manca una classe qualificata, è zero ripetizioni automatiche. Il profilo può abilitare un numero finito di ripetizioni entro il termine originario. Le attese di pool, lock, query e transazione consumano lo stesso tempo utile.
+
+<a id="c19-06"></a>
+
+## C19-06 · Letture, indici e cache
+
+| Bisogno | Accesso candidato | Verifica necessaria |
+|---|---|---|
+| Dettaglio o esito | Prima chiave di proprietario e ID, poi versione. Unicità per comando e per effetto. | Lettura dopo scrittura sull’autorità corrente. Su replica eventuale attendere almeno il punto richiesto o tornare al primario entro budget. |
+| Lavori pronti | Indice parziale per stato statico pronto, classe, istante utile e chiave stabile. Indice separato per prese scadute. | Confrontare con l’ora nella query. Non incorporare il passare del tempo nel predicato dell’indice. |
+| Dipendenze della memoria | Accessi separati fonte → derivati e derivato → prove, con versione e stato. | Una ricerca per somiglianza non sostituisce la chiusura transitiva di un ritiro. |
+| Intervalli | Valutare GiST per sovrapposizione di intervalli reali e B-tree per proprietario e ordinamento. | Misurare sulle letture native, inclusa espansione delle ricorrenze. Escludere duplicazioni di indici già presenti. |
+| Controllo spesa | Riga della finestra di limite e movimenti numerati, con chiave di deduplica della sorgente. | Il saldo veloce deve essere riconciliabile con i singoli movimenti. |
+
+Chiave minima di una cache privata composta da ambito autorizzativo, soggetto, computazione, scopo, destinatario, parametri normalizzati, revisioni delle fonti e degli accessi, formato, modello e trasformazioni quando pertinenti. Non includere contenuti identificativi nelle chiavi osservabili. Mancanza di una generazione necessaria → cache non utilizzabile. Una voce negativa come «nessun conflitto» deve cadere anche su inserimento. Una durata breve limita il tempo di utilizzo di una copia, senza sostituire una revoca o la guardia al commit.
+
+<a id="c19-07"></a>
+
+## C19-07 · Proiezioni e ricostruzione verificabile
+
+Creare una generazione isolata con fotografia coerente o meccanismo equivalente del proprietario e posizione di ripresa che non perda modifiche concorrenti. Copiare per lotti ripetibili. Propagare correzioni, cancellazioni e revoche sopraggiunte. Non usare il massimo UUID o un timestamp assegnato prima del commit come prova di aver osservato tutti i commit precedenti. In assenza di cursore affidabile prevedere una breve esclusione dei cambiamenti per la riconciliazione finale o mantenere la proiezione indisponibile.
+
+Prima di scambiare il riferimento alla generazione attiva confrontare appartenenza, versioni, quantità per ambito, esclusioni, campioni semantici, stato delle dipendenze e punto di avanzamento. Ripetere i controlli di accesso anche sui risultati. La ricerca approssimata con filtro può restituire meno candidati del necessario. Usare scansione esatta entro il perimetro ammesso se sostenibile oppure dichiarare copertura parziale. Nessuna inferenza di assenza. Il ritorno alla generazione precedente è lecito solo se riceve ancora aggiornamenti e ritiri ed è compatibile con le regole attuali.
+
+<a id="c19-08"></a>
+
+## C19-08 · Durata e ritiro per famiglia
+
+| Dato | Quando inizia o finisce la validità d’uso | Azione alla fine |
+|---|---|---|
+| Input effimero, buffer e contesto composto | Vita del passo autorizzato | Scartare al termine o ritiro. Per riprendere rigenerare da fonti valide. Evitare copia in log, coda o eccezione. |
+| Conversazione e sintesi | Regola della chat e dipendenze | Bloccare subito il riuso e propagare la rimozione. Distinguere archivio, pausa, cancellazione e oblio esteso di [C09-14](09-controllo.md#c09-14). |
+| Ipotesi o preferenza appresa | Scopo, evidenze ancora valide e limite di obsolescenza della famiglia | Sospendere, ricalcolare su basi indipendenti o ritirare. Una regola adottata separatamente segue il proprio comando. |
+| Mandato, scelta e incarico | Termine, revoca, esaurimento o nuova versione | Fermare i passi dipendenti. Conservare l’esito minimo e la facoltà di chiarire un’uscita incerta nei limiti ammessi. |
+| Ricevuta e deduplica | Orizzonte effettivo di nuove consegne, riconciliazione e recupero | Prima di eliminare assicurare che un vecchio comando non possa sembrare nuovo. Se indispensabile trattenere una barriera minima autorizzata o disabilitare il vecchio ingresso. |
+| Costo e prove tecniche | Periodo di riconciliazione autorizzato per quella finalità | Disaccoppiare dal contenuto. Scartare i collegamenti personali non più necessari. Una richiesta di cancellazione non genera un rimborso implicito. |
+| Indice, replica e copie di recupero | Vincoli delle fonti, finestra di recupero e procedura di ritiro | Interdire l’uso prima della pulizia. Dopo ripristino applicare le disposizioni più recenti prima di riaprire accesso e code. |
+
+La politica di ogni famiglia dichiara responsabile, inizio, durata massima, cause di riduzione, criterio di rinnovo, prova di eliminazione, eventuale base autonoma e comportamento sulle copie. Vietato il rinnovo automatico per sola lettura tecnica. In assenza di politica approvata niente nuova conservazione facoltativa durevole. Per obblighi essenziali la capacità rimane chiusa se durata e ritiro non sono compatibili. Nessun numero di giorni inventato per risolvere una scelta di prodotto o giuridica.
+
+<a id="c19-09"></a>
+
+## C19-09 · Migrazione ed evoluzione
+
+1. **Riconciliare.** Identificare ramo destinatario, revisione Alembic e Dictionary effettivi. Separare oggetti già integrati, candidato Home e nomi proposti. Un solo grafo e una sola testa prevista. Nessuna modifica di una migrazione applicata.
+2. **Espandere.** Aggiungere strutture compatibili e lettori in grado di distinguere l’assenza di dati storici. Isolare DDL non transazionale, trattare esplicitamente indici non validi e lock di validazione. Non assegnare consensi o mandati di default agli storici.
+3. **Popolare.** Lotti ordinati e riavviabili, protezione dalle correzioni concorrenti, punto di ripresa, controllo del carico e proprietario unico delle scritture. Tenere l’emissione reale disabilitata sul percorso in affiancamento.
+4. **Verificare.** Confrontare relazioni e invarianti, chiavi orfane, saldi per tentativo, casi di cancellazione, permessi effettivi e compatibilità di produttori e lettori N e N−1. La parità del conteggio totale è insufficiente.
+5. **Commutare.** Registrare versione attiva per famiglia. Drenare vecchi scrittori prima di affidarsi alla nuova guardia. Trasferire il possesso dei tentativi pendenti con chiavi immutate. Una sola autorità può inviare.
+6. **Contrarre.** Rimuovere la vecchia rappresentazione solo esauriti lettori, recuperi e necessità di riconciliazione. Se il formato precedente non può rappresentare nuove decisioni, correggere in avanti o sospendere la funzione. Nessun downgrade che riattivi uscite, permessi o testi cancellati.

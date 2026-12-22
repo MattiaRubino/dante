@@ -113,3 +113,5 @@ Gli identificativi rinviano ai [requisiti H02](../42-high-level-design/01-sistem
 | H22 · Costi e profili | Riserva, addebito e restituzione per chiamate, strumenti, verifiche e consumo locale. Priorità fra utenti e limiti per famiglia. | Nessun costo incerto trattato come zero. I piani non ampliano le autorizzazioni. |
 
 Per H23–26 restano minimizzazione delle tracce, continuità, valutazione su casi qualificati e compatibilità di evoluzione. Il [confronto H18](../42-high-level-design/18-modelli.md) fornisce riferimenti storici per scegliere dove misurare, senza promuovere un modello. La scelta di un motore di workflow dedicato, di un gateway addizionale o di un'infrastruttura separata rimane subordinata a un limite documentato. Il piano 44 resta successivo alla convergenza di progetto.
+
+**Raccordo con H19–H22.** La [revisione H01–H22](19-22-revisione.md#percorso) estende il caso dopo il commit con cancellazione della chat, riavvio del server e regolazione di un tentativo distinto.

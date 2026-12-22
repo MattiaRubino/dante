@@ -164,3 +164,5 @@ Unità di promozione proposta, capacità × configurazione × perimetro dei dati
 Nel confronto concordato isolare inizialmente la configurazione di modello a parità di vista e validatore. Successivamente confrontare a modello fissato l’aggiunta di un revisore mirato. Separare casi con evidenza ideale da casi con fonti reali autorizzate. Valutare per clausola e per lavoro intero perdita dei divieti, correzioni, risposta utile, astensione, costo inclusi scarti, latenza di coda e p95. Non riutilizzare le stesse traduzioni come osservazioni indipendenti.
 
 In caso di deriva o revoca disabilitare le nuove selezioni del profilo coinvolto, rivalutare le richieste in corso e instradare solo su un percorso già qualificato e consentito. Un ritorno di versione non revoca retroattivamente esposizioni precedenti, non riapre effetti e non cancella le riserve ancora incerte.
+
+**Raccordo con H19–H22.** Per capacità del modello, preventivo, spesa incerta e conguaglio consultare [C21-06](21-capacita.md#c21-06) e [C22-04](22-risorse.md#c22-04).

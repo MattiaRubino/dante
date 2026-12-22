@@ -128,3 +128,5 @@ Per canali esterni futuri distinguere `intent → attempt → accepted | rejecte
 Per la diagnosi separare occasioni idonee, bloccate per causa, pubblicazioni logiche, interruzioni effettivamente osservabili, esiti ignoti, duplicati e decisioni arrivate in tempo. Distinguere utilità dichiarata, revoche e azioni successive. Per «opportunità perse» usare solo finestre con fonte di riferimento adeguata. Il sistema che campiona non conosce il numero esatto di tutti i transitori mancati.
 
 **Raccordo con H15–H18.** Per una nuova richiesta di modifica dopo la segnalazione consultare [C15-04](15-mandati.md#c15-04) e [C16-04](16-ripresa.md#c16-04). Il mandato monouso già consumato non copre la pubblicazione successiva.
+
+**Raccordo con H19–H22.** Per ultima partenza utile, capacità già impegnata e conteggio dei controlli consultare [C21-03](21-capacita.md#c21-03) e [C22-07](22-risorse.md#c22-07).

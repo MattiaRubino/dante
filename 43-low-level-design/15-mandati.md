@@ -126,3 +126,5 @@ La clausola «se è ancora libero» riguarda la decisione protetta del proprieta
 | Precedente posizione occupata al momento dell'annullamento | Preservare il nuovo impegno e proporre alternative se richiesto. Evitare di liberare automaticamente la vecchia fascia. |
 
 Ogni inversa richiede bersaglio attuale, facoltà specifica, verifica delle conseguenze e nuova ricevuta collegata. La correzione di una regola di memoria, il ritiro di una proposta e il ripristino del calendario hanno proprietari diversi. Una richiesta generica «annulla» con più effetti plausibili torna alla risoluzione di H06.
+
+**Raccordo con H19–H22.** Per la differenza fra sessione interattiva e mandato autonomo consultare [C20-01](20-accesso.md#c20-01) e [C20-06](20-accesso.md#c20-06).

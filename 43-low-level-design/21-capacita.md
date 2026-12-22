@@ -1,0 +1,130 @@
+# C21 · Server, concorrenza e capacità · Specifiche
+
+[Indice 42](../42-high-level-design/README.md#indice) · [Studio 41](../41-architettura-ai-dante.md#r10-locale) · [Disegno](../42-high-level-design/21-server.md) · [Fonti](../42-high-level-design/19-22-evidenze.md#h21) · [Scenari](../43-low-level-design/19-22-accettazione.md#ac21) · [Revisione](../43-low-level-design/19-22-revisione.md#insieme)
+
+**22 dicembre 2026 · Specifica in revisione.** Nessuna capacità numerica del server è stata qualificata. Tutti i conti illustrativi usano ipotesi dichiarate. I dati del PC sono separati dai calcoli.
+
+<a id="c21-01"></a>
+
+## C21-01 · Inventario e limiti per processo
+
+Definire per ogni ruolo un manifesto di processo versionato. Identità e ambiente, configurazioni compatibili, repliche ordinarie e durante aggiornamento, CPU, memoria, thread interni, spazio temporaneo, pool DB, pool HTTP, massimi in volo, code, timeout, capacità degradabili, telemetria, segnali di avvio e arresto. Per inferenza aggiungere dispositivo, formato, revisione del modello, runtime, precisione, template, tokenizer, dimensioni di contesto e modalità di cache. Un processo riceve solo le credenziali necessarie alla propria famiglia.
+
+**Perimetro iniziale.** API autenticata e servizi applicativi con accesso ai soli endpoint interni autorizzati. Worker avviato esplicitamente con famiglie ammesse e propria vita operativa. Scheduler senza segreti dei provider se svolge solo selezione. Calcolo isolato riceve input ridotto e restituisce un candidato. Gateway unico responsabile delle uscite verso modelli. Connettori mantengono credenziali distinte per servizio. Il server di inferenza riceve le sole richieste ammesse, senza accesso diretto a Internet, segreti del backend o volumi delle fonti. Installazione e aggiornamento di modelli sono operazioni separate dal trattamento di una richiesta.
+
+Non eseguire un ciclo di lavoro globale privo di coordinamento all’avvio di ciascuna replica HTTP. Per il [recupero Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/ledger.py#L239-L287) verificare numero di processi, partecipazione alle prese e costi di scansione prima di estenderlo. Un evento può ridurre la latenza del risveglio ma il lavoro persistito deve essere ritrovabile anche dopo perdita dell’evento.
+
+<a id="c21-02"></a>
+
+## C21-02 · Budget delle connessioni e delle attese
+
+Il [runtime SQLAlchemy](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/database/runtime.py#L75-L110) possiede un engine per processo nella composizione descritta. [DatabaseSettings](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/config/database.py#L21-L33) ha valori predefiniti 5 connessioni di pool e 10 aggiuntive, attesa 30 s. Verificare sempre override, numero di engine reali e processi. Non scambiare la capacità potenziale con le connessioni effettivamente aperte.
+
+```text
+peak_app_connections = sum(max_live_processes_per_role × sum(pool_size + max_overflow per engine))
+available_for_app = max_connections
+                  - reserved_for_privileged_access
+                  - maintenance_and_non_app_clients
+                  - emergency_margin
+peak_app_connections <= available_for_app
+```
+
+Le voci sottratte devono essere disgiunte. Contare esplicitamente servizi email, scheduler, task di migrazione, diagnostica e job una tantum. Riservare anche capacità effettiva di CPU e I/O PostgreSQL. Un numero di socket sotto il massimo non garantisce latenza accettabile.
+
+**Esempio puramente aritmetico.** 3 processi web, 2 esecutori e 1 scheduler con un engine identico ciascuno possono chiedere 90 connessioni. Due processi temporanei aggiuntivi portano il massimo a 120. Con un budget disponibile ipotetico di 80, entrambe le configurazioni falliscono. Un esempio alternativo con massimi 8 per web, 4 per esecutore e 2 per scheduler richiede 34 a regime e 50 con due web aggiuntivi. Verificare le attese prima di considerarlo sostenibile. Nessuno di questi numeri costituisce la configurazione di produzione.
+
+Ogni acquisizione consuma il residuo della richiesta. Se il passo ammette 800 ms residui, non aspettare il timeout predefinito da 30 s. Separare tempo per ottenere la connessione, bloccare, interrogare e chiudere. Rilasciare prima dell’I/O remoto, del solver e della generazione. Se il pool è esaurito, limitare l’ingresso e preservare la corsia di controllo con risorse realmente partizionate. Non creare un engine estemporaneo. Per PgBouncer riesaminare stato di sessione, impostazioni di transazione, statement preparati, ascolto notifiche, lock, DDL, diagnostica e reset tra soggetti.
+
+<a id="c21-03"></a>
+
+## C21-03 · Richiesta di capacità e ultima partenza utile
+
+Un passo dichiara identità di lavoro, revisione, classe, scadenza con significato, tempo minimo residuo per le fasi successive, volume massimo, stima di servizio per profilo, intervallo di validità delle fonti, configurazioni ammesse e costo massimo autorizzabile. Le fasi parallele indipendenti consumano tempo lungo il percorso critico, ma sommano le risorse contemporanee. Non sommare i percentili dei singoli componenti presentandoli come percentile del percorso.
+
+```text
+latest_start = deadline_of_required_stage
+             - bounded_work_after_start
+             - safety_margin
+slack = latest_start - authoritative_now - expected_wait_under_current_commitments
+```
+
+Per una promessa vincolante usare limiti e capacità riservati coerenti con il livello dichiarato. Una stima media o un percentile empirico da solo ammette solo un servizio con rischio esplicito, non una garanzia assoluta. Se lo slack è negativo escludere la via. Al bordo ammettere solo se la politica include l'istante finale e il margine è già interamente contabilizzato.
+
+**Variante di H14.** Occasione alle 09.20, scadenza dell’azione 09.30, quattro minuti alla persona e uno per chiudere. La visibilità deve avvenire entro le 09.25. Supponendo 90 s di lavoro residuo, 20 s di margine e 15 s per rendere visibile la card, l’ultima partenza è 09.22.55. Alle 09.22.00 con 70 s di attesa prevista il passaggio è in ritardo di 15 s. Un percorso verificato di 35 s al posto di 90 rende lo slack positivo di 40 s a pari condizioni. Se il pannello attesta solo pubblicazione e manca una garanzia di visibilità, questi tempi non autorizzano la promessa di lettura.
+
+Scadenze persistite come istanti autorevoli con semantica civile di origine. Tempo trascorso nel processo con orologio monotono. Dopo una ripresa ricalcolare il residuo da scadenza e fonte temporale affidabile. In caso di deriva incompatibile con il margine, sospendere le promesse temporali interessate.
+
+<a id="c21-04"></a>
+
+## C21-04 · Ammissione distribuita e assegnazione equa
+
+1. Prima della coda verificare H20, possibilità del profilo e capienza del lavoro completo H22. Tenere separati tetto economico, riserva di occasione futura e capacità di esecuzione immediata. Un avviso per domani non blocca un thread o una GPU oggi.
+2. Vincolare le prenotazioni condivise alla classe, al perimetro di risorse, al lavoro e alla finestra pertinente. Proposta iniziale di coordinamento tramite transazioni brevi PostgreSQL con controllo di revisione e ordinamento stabile delle righe di limite. Un semaforo locale limita il singolo processo, senza provare il tetto globale. Separare contatori duraturi da limiti interni all’esecutore.
+3. In ogni ciclo selezionare solo lavori pronti e ancora utili. Tenere la capacità minima di controllo fuori dalla distribuzione ordinaria. Proteggere le quote già impegnate per termini. Fra titolari della stessa classe usare rotazione con credito limitato, costo stimato di servizio e addebito successivo dello scarto. Evitare che richieste lunghe monopolizzino l’esecutore o siano escluse per sempre.
+4. Per il singolo titolare e classe scegliere prima l’ultima partenza più vicina e poi ordine stabile. Applicare limite di attesa e promozione controllata ai lavori differibili, senza sottrarre capacità vincolata. Se un singolo lavoro supera la capacità ammissibile per ciclo, spezzarlo su confini verificabili oppure instradarlo in una classe dedicata limitata. Mai saltarlo indefinitamente.
+5. Ottenere la presa [C16-03](16-ripresa.md#c16-03) e i permessi di capacità immediata con durata limitata. Prima del dispatch riesaminare termine, facoltà, prove, stato del circuito e riserva. Se non disponibili rilasciare le risorse non consumate e riprogrammare solo entro termine. Nessun blocco trattenuto in attesa di un'altra coda.
+6. Dopo un guasto distinguere scadenza del diritto di avanzare e cessazione del consumo fisico. Un processo esterno può ancora usare GPU o quota. Rendere di nuovo disponibile lo slot solo con riscontro o meccanismo che limiti realmente la vecchia esecuzione. Riconciliare separatamente l’esposizione monetaria.
+
+Per anticipare promesse periodiche usare un calendario di capacità per classe e intervallo con quote già occupate, margine e calendario di manutenzione. Controllare i picchi simultanei, non soltanto il totale giornaliero. Per durata indefinita concordare una politica di rinnovo e dichiarare limiti di servizio. Rifiutare impegni impossibili da ammettere.
+
+<a id="c21-05"></a>
+
+## C21-05 · Backpressure, ritentativi e arretrato
+
+| Risorsa in pressione | Prima risposta | Cosa proteggere |
+|---|---|---|
+| DB o disco | Ridurre letture di massa e ricostruzioni, abbassare concorrenza, isolare query costose. | Decisioni di stop, integrità e ricevute. Se il proprietario non è disponibile astenersi da nuove conseguenze. |
+| CPU | Limitare solver concorrenti e thread per istanza, interrompere calcoli fuori tempo. | Nessun piano parziale presentato come ottimo o necessario. |
+| GPU o memoria | Sospendere batching aggressivo e lavori facoltativi. Rifiutare sequenze oltre profilo. | Nessun taglio di clausole per fare spazio, nessuna uscita esterna automatica. |
+| Provider | Applicare tetto per progetto, modello ed endpoint. Rispettare attese indicate e circuito per destinazione. | Le altre destinazioni rimangono indipendenti. Nessuna seconda spesa incerta. |
+| Connettore arrestato | Accorpare richieste di fotografia compatibili. Tenere distinti eventi necessari alla storia. | Non attestare continuità in una finestra non osservata. |
+| Utente molto attivo | Limite di coda, costo e richieste concorrenti sul soggetto di consumo. | Un altro titolare mantiene opportunità di servizio. Un clic duplicato consulta lo stesso stato. |
+
+**Conto dell’arretrato.** Capacità di servizio disponibile 12 unità omogenee/minuto, ingresso ordinario 9, arretrato 180. Con condizioni stabili servono almeno 60 minuti per assorbire la coda, prima di ogni nuova perdita. Se gli arrivi salgono a 12 non si recupera più. Con lavori eterogenei misurare secondi di lavoro per risorsa, età del più vecchio, slack minimo e impegni già scaduti. Un backlog di due job lunghi può essere peggiore di cento brevi.
+
+**Ritorno del servizio.** Prima scartare lavori scaduti e revocati, poi riconciliare incertezze e riattivare classi a velocità limitata. Le ripetizioni idonee hanno unico responsabile, limite cumulativo, intervalli crescenti con dispersione e scadenza originale. Il circuito passa dalla sospensione a poche sonde innocue e riapertura progressiva. Evitare sonde che eseguono vere operazioni utente o generano spesa fuori budget. Un 429 non distingue da solo quota applicativa, saturazione o limite del fornitore.
+
+<a id="c21-06"></a>
+
+## C21-06 · Dimensionamento del modello residente
+
+| Configurazione storica | Avvio s | Primo frammento caldo ms | Richiesta lunga s | Picco campionato MiB |
+|---|---:|---:|---:|---:|
+| Qwen3.5-2B | 5,9 | 32 | 1,50 | 1.642 |
+| Qwen3.5-4B | 12,8 | 74 | 3,55 | 3.408 |
+| Gemma 4 E4B | 19,5 | 53 | 2,51 | 3.496 |
+| Qwen3.5-9B | 22,2 | 99 | 5,82 | 5.698 |
+
+Fonte [laboratorio del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md#L220-L243) su RTX 5070 Laptop in WSL. Misure dirette con profilo a 16K. Il dialogo a 4K e gli esperimenti API sono serie diverse. Questi valori non dimensionano il futuro server, non dimostrano esecuzione parallela e non vanno sommati alla cache già inclusa nel picco.
+
+- Tenere Qwen3.5-4B come riferimento intermedio del [41](../41-architettura-ai-dante.md#r10-locale), 2B come controllo economico, 9B per beneficio aggiuntivo, Gemma E4B come confronto di famiglia. Un solo profilo residente iniziale quando la qualità richiesta è dimostrata. Evitare cambi di modello per turno se il caricamento consuma la scadenza.
+- Per attenzione completa con cache classica, `byte_KV_per_token = 2 × strati_attivi × teste_KV × dimensione_testa × byte_per_elemento`. Il fattore 2 conta chiavi e valori. Per l’esempio 8 × 4 × 256 con due byte e due tensori si ottengono 32.768 byte per token. Una sequenza di 16.384 token richiede 512 MiB per quella sola componente. Quattro sequenze distinte richiedono 2.048 MiB. Gli altri stati del modello ibrido sono esclusi da questo conto.
+- Budget fisico per dispositivo composto da pesi residenti, stati aggiuntivi, cache allocata per blocchi, buffer temporanei, contesto del runtime, eventuali grafi e margine. Separare RAM host e trasferimenti. Misurare il massimo simultaneo alle lunghezze e al parallelismo ammessi. Non dedurre il numero di utenti dividendo VRAM per dimensione del file.
+- Per llama.cpp qualificare contesto utile per slot, parallelismo, quantizzazione, offload e prove a cache fredda e calda. Per vLLM distinguere sequenze concorrenti, token per ciclo, prefill e decodifica, memoria KV e ricomputazioni. Batching solo fra richieste compatibili per trattamento e con attesa sostenibile. Riuso dei prefissi privati escluso fra ambiti senza isolamento dimostrato.
+- Una cancellazione del client richiede propagazione al runtime. Se la generazione continua, il costo di occupazione rimane. A esaurimento memoria isolare la configurazione, conservare gli esiti applicativi e interrompere nuovi dispatch finché il processo non è verificato.
+
+<a id="c21-07"></a>
+
+## C21-07 · Avvio, arresto e rilascio
+
+**Avvio.** Validare identità, schema compatibile, configurazione, classe di risorse e accesso alle dipendenze necessarie. Distinguere processo vivo, avvio completato, capacità pronta e degradazione per rotta. Non riavviare tutto il backend perché un provider opzionale è lento. Una lettura già autorizzata dello storico può restare disponibile anche a inferenza spenta.
+
+**Arresto programmato.** Togliere disponibilità per nuove assegnazioni, impedire nuove prese, completare o sospendere il lavoro in corso entro il tempo di drenaggio. Rilasciare le riserve certamente non usate, registrare incertezze, chiudere pool e risorse. Se l’arresto è brusco riprendere da ricevute e generazioni. Nessun comando riparte solo perché manca una risposta HTTP.
+
+**Versione nuova.** Il worker espone i formati di lavoro e di esito che sa trattare. Il selettore evita assegnazioni incompatibili. Lasciare capacità per i formati ancora in coda o migrare con verifica. Il passaggio graduale richiede tetti condivisi fra vecchie e nuove repliche. Affiancare valutazioni solo con dati e spesa ammessi, senza mandare doppie azioni ai servizi. Il rollback non annulla effetti già applicati.
+
+<a id="c21-08"></a>
+
+## C21-08 · Criteri per scegliere il server
+
+Per ogni famiglia rilevare tasso di arrivo a picco e ordinario, durata di servizio per risorsa, coda, distribuzione di token in ingresso e uscita, quota nativa, annullamenti, percentuale di riconciliazioni, temperatura del modello e concentrazione per titolare. Su finestre stabili la concorrenza media occupata è tasso di completamento per durata media di servizio. Per includere le attese usare il tempo totale. I rapporti medi non bastano a qualificare una coda a scadenza.
+
+| Carico futuro da caratterizzare | Confronto richiesto | Decisione consentita |
+|---|---|---|
+| Timeline e comandi senza AI, poi insieme a richieste AI | Latenza e fallimenti del percorso nativo, pool in attesa, CPU e I/O | Identificare quanta capacità isolare prima di attivare carico condiviso. |
+| Interazione breve e contesto lungo simultanei | Primo contenuto utile, completamento verificato, p50/p95/p99 con numerosità e scarti, memoria e ricomputazioni | Scegliere limiti per sequenza, runtime e profilo residente. |
+| Avvisi concentrati al cambio di giorno o fuso | Partenze in tempo, visibilità effettivamente misurabile, età e occasioni perse | Stabilire margini, numero di worker e capacità da riservare. |
+| Arresto provider e ritorno con coda | Tempo di recupero, quota di ripetizioni e consumo irrisolto | Tarare circuito, drenaggio e ripresa. |
+| Distribuzione con versioni sovrapposte | Picco di connessioni e memoria, lavori recuperabili e compatibilità | Autorizzare o rifiutare il tipo di rilascio. |
+
+Tenere distinti tempi del modello e tempi percepiti. Aggregare distribuzioni compatibili prima dei quantili. Esporre fallimenti, esclusioni, cancellazioni e saturazioni accanto ai percentili dei completamenti. Queste sono condizioni future di qualificazione, senza benchmark svolti in questa revisione.

@@ -79,8 +79,8 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
 | [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | [Agreed logical architecture and remaining choices](41-architettura-ai-dante.md#architettura-concordata). [Migration costs](41-architettura-ai-dante.md#scelte-strutturali). [Product directions and research filter](41-architettura-ai-dante.md#decisioni-dopo-f). Groups 1–14 and R01–R10. [Joint review F](41-architettura-ai-dante.md#rev-f) covers all 45 decision pairs, cross-cutting cases, technology options and unresolved choices across A01–A20. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
-| [42 · High-Level Design](42-high-level-design/README.md) | System scope, design map, work lifecycle, orchestration, memory, planning, permissions, execution, integrations and model selection. | In design review |
-| [43 · Low-Level Design and specifications](43-low-level-design/README.md) | Proposed contracts, state transitions and acceptance scenarios for H05–H18. | In design review |
+| [42 · High-Level Design](42-high-level-design/README.md) | System scope, design map, work lifecycle, orchestration, memory, planning, permissions, execution, integrations, model selection, data, security, capacity and costs. | In design review |
+| [43 · Low-Level Design and specifications](43-low-level-design/README.md) | Proposed contracts, state transitions and acceptance scenarios for H05–H22. | In design review |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -96,7 +96,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**22 December 2026 · Current design checkpoint.** [H15](42-high-level-design/15-autorita.md) through [H18](42-high-level-design/18-modelli.md) connect authority, durable execution, integration guarantees and model routing. See [evidence and source code](42-high-level-design/15-18-evidenze.md), [80 new scenarios](43-low-level-design/15-18-accettazione.md) and the [H01–H18 design review](43-low-level-design/15-18-revisione.md). 324 proposed scenarios in total. Design only. Next dependencies are H19–H22.
+**22 December 2026 · Current design checkpoint.** [H19](42-high-level-design/19-dati.md) through [H22](42-high-level-design/22-economia.md) connect persistence, access, capacity and spending controls. See [research and code](42-high-level-design/19-22-evidenze.md), [80 new scenarios](43-low-level-design/19-22-accettazione.md) and the [H01–H22 design review](43-low-level-design/19-22-revisione.md). 404 proposed scenarios in total. Design only. Next dependencies are H23–H26.
+
+**22 December 2026 · Previous design checkpoint.** [H15](42-high-level-design/15-autorita.md) through [H18](42-high-level-design/18-modelli.md) connect authority, durable execution, integration guarantees and model routing. See [evidence and source code](42-high-level-design/15-18-evidenze.md), [80 new scenarios](43-low-level-design/15-18-accettazione.md) and the [H01–H18 design review](43-low-level-design/15-18-revisione.md). 324 proposed scenarios in total. Design only.
 
 **22 December 2026 · Previous design checkpoint.** [H10](42-high-level-design/10-ricerca.md) through [H14](42-high-level-design/14-proattivita.md) connect retrieval, personal adaptation, decisions, scheduling and proactive contact. See [evidence and source code](42-high-level-design/10-14-evidenze.md), [100 new scenarios](43-low-level-design/10-14-accettazione.md) and the [H01–H14 design review](43-low-level-design/10-14-revisione.md). 244 proposed scenarios in total. No tests run or application changes.
 

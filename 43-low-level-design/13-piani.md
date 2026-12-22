@@ -105,3 +105,5 @@ Per una serie risolvere l’ambito reale del comando del proprietario, compresi 
 ## C13-07 · Confronto tecnico residuo
 
 Confrontare riparazione progressiva e ricerca congiunta sullo stesso motore, stessi dati, medesima granularità, obiettivo e budget complessivo. Fra casi piccoli includere esempi con conteggio e limiti dimostrabili a mano. Fra casi complessi includere eccezioni, giorni adiacenti e risorse condivise. Rilevare tempo alla prima soluzione verificata, spostamenti, false impossibilità, quote ignote e livelli provati. Se entrambi sbagliano nello stesso modo controllare prima la compilazione. Nessuna ulteriore piattaforma da confrontare senza un limite osservato.
+
+**Raccordo con H19–H22.** Per la protezione delle fasce e delle alternative liberate durante la ricerca consultare [C19-04](19-persistenza.md#c19-04). Il calcolo esteso si svolge fuori dalla transazione di applicazione.
