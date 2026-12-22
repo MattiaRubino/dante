@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -106,3 +107,14 @@ def test_email_platform_dictionary_entries_are_shared_technical_infrastructure()
         # Access/Auth is the first consumer, not the platform owner. Keeping it here records
         # current consumer traceability without collapsing platform ownership into Auth.
         assert entry["semantic_traceability"]["logical_families"] == ["Access/Auth"]
+
+
+def test_dictionary_stage_patterns_accept_declared_history_without_arbitrary_versions() -> None:
+    schema = _load_json(_DICTIONARY_ROOT / "schema" / "object-v1.schema.json")
+    stages = _load_json(_SCOPE_PATH)["current_materialization"]["completed_stages"]
+    contract = schema["properties"]["implementation"]["properties"]
+    for field in ("introducing_stage", "runtime_acl_stage"):
+        pattern = re.compile(contract[field]["pattern"])
+        assert [s for s in stages if not pattern.fullmatch(s)] == []
+        assert not pattern.fullmatch("AI-1.4")
+        assert not pattern.fullmatch("AI-1x3")

@@ -1,6 +1,6 @@
 """Short claim and conclusion transactions. Computation runs between commits."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
@@ -15,6 +15,7 @@ from dante.platform.database.mappings.watches import (
 from dante.platform.database.mappings.watches import (
     WatchCheckRow as Check,
 )
+from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
@@ -82,7 +83,9 @@ async def cancel_pending(db: AsyncSession, w: Watch) -> None:
             Check.watch_ref == w.watch_ref,
             Check.state.in_(("DUE", "HELD")),
         )
-        .values(state="CANCELLED", worker_ref=None, lease_until=None)
+        .values(
+            state="CANCELLED", worker_ref=None, lease_until=None, generation=Check.generation + 1
+        )
     )
 
 
@@ -152,7 +155,7 @@ async def claim(
                         (Check.state == "HELD") & (Check.lease_until <= at),
                     ),
                 )
-                .order_by(Check.due_at, Check.check_ref)
+                .order_by(Watch.deadline, Check.due_at, Check.check_ref)
                 .limit(1)
                 .with_for_update(skip_locked=True)
             )
@@ -172,6 +175,43 @@ async def claim(
         return Claim(f, w.watch_ref, w.revision, c.check_ref, c.generation, worker, c.lease_until)
 
 
+async def _held(db: AsyncSession, authority: Authority, claim: Claim) -> tuple[Epoch, Watch, Check]:
+    f = claim.fence
+    epoch = await guard(db, f)
+    await lock_owner(db, f.owner)
+    w = await root(db, f.owner, claim.watch)
+    c = await db.get(Check, (*f.owner.key, claim.watch, claim.check), with_for_update=True)
+    if (
+        not c
+        or w.state != "ACTIVE"
+        or w.epoch != f.epoch
+        or w.revision != claim.revision
+        or c.revision != claim.revision
+        or (c.state, c.generation, c.worker_ref, c.lease_until)
+        != ("HELD", claim.generation, claim.worker, claim.until)
+    ):
+        raise WorkError("lost_claim")
+    if await authorized(db, authority, f, epoch) >= min(claim.until, w.deadline):
+        raise WorkError("expired_claim")
+    return epoch, w, c
+
+
+async def renew(
+    factory: async_sessionmaker[AsyncSession], authority: Authority, claim: Claim, lease: timedelta
+) -> Claim:
+    """Replace the current lease token only while valid. Do not revive an expired claim."""
+    if lease <= timedelta():
+        raise WorkError("invalid_lease")
+    async with factory.begin() as db:
+        epoch, w, c = await _held(db, authority, claim)
+        at = await authorized(db, authority, claim.fence, epoch)
+        end = min(at + lease, w.deadline, epoch.ends_at, claim.fence.valid_until)
+        if at >= claim.until or end <= claim.until:
+            raise WorkError("invalid_renewal")
+        c.lease_until = end
+        return replace(claim, until=end)
+
+
 async def finish(
     factory: async_sessionmaker[AsyncSession],
     authority: Authority,
@@ -182,22 +222,7 @@ async def finish(
     """An old worker cannot advance even when it still has a valid computation."""
     f = claim.fence
     async with factory.begin() as db:
-        epoch = await guard(db, f)
-        await lock_owner(db, f.owner)
-        w = await root(db, f.owner, claim.watch)
-        c = await db.get(Check, (*f.owner.key, claim.watch, claim.check), with_for_update=True)
-        if (
-            not c
-            or w.state != "ACTIVE"
-            or w.epoch != f.epoch
-            or w.revision != claim.revision
-            or c.revision != claim.revision
-            or (c.state, c.generation, c.worker_ref, c.lease_until)
-            != ("HELD", claim.generation, claim.worker, claim.until)
-        ):
-            raise WorkError("lost_claim")
-        if await authorized(db, authority, f, epoch) >= min(claim.until, w.deadline):
-            raise WorkError("expired_claim")
+        epoch, w, c = await _held(db, authority, claim)
         if await protection.verify(db, claim, observation) is not True:
             raise WorkError("unverified_basis")
         at = await authorized(db, authority, f, epoch)

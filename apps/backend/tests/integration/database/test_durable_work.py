@@ -13,6 +13,7 @@ import pytest
 import pytest_asyncio
 from psycopg import sql
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -26,13 +27,13 @@ from dante.context.service import DanteContextService
 from dante.modules.chat.contracts import ChatOutcomeQuery, ChatSend, WatchPart
 from dante.modules.chat.history import outcome
 from dante.modules.chat.service import admit
-from dante.modules.watches import authority
+from dante.modules.watches import authority, worker
 from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.modules.watches.commands import Control, Mandate, Origin, Receipt, apply, issue
 from dante.modules.watches.queue import Ceiling, Signal, consume
 from dante.modules.watches.receipts import lookup
 from dante.modules.watches.recovery import Continuity, isolate_restored, preflight
-from dante.modules.watches.worker import Claim, Observation, Worker, claim, finish
+from dante.modules.watches.worker import Claim, Observation, Worker, claim, finish, renew
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -237,7 +238,14 @@ async def test_two_workers_expiry_and_publication_are_fenced(scene: Scenario) ->
     s.at += 15 * MIN
     pair = await asyncio.gather(s.acquire(), s.acquire())
     (old,) = [item for item in pair if item]
-    s.at += MIN
+    with pytest.raises(WorkError, match="invalid_renewal"):
+        await renew(s.factory, s, old, MIN)
+    renewed = await renew(s.factory, s, old, 2 * MIN)
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, s, old, s.window(), s)
+    s.at += 2 * MIN
+    with pytest.raises(WorkError, match="expired_claim"):
+        await renew(s.factory, s, renewed, MIN)
     new = await s.acquire()
     assert new
     assert old.check == new.check
@@ -253,6 +261,12 @@ async def test_two_workers_expiry_and_publication_are_fenced(scene: Scenario) ->
         await finish(s.factory, s, new, s.window(), s)
     assert await s.acquire() is None
     assert await s.submit(key) == replace(a, current="PUBLISHED")
+    stop = Control(a.watch, 1)
+    result_after_stop = await s.submit(await s.envelope(stop), stop)
+    assert (result_after_stop.original, result_after_stop.current) == (
+        "ALREADY_TERMINAL",
+        "PUBLISHED",
+    )
     async with s.factory.begin() as db:
         result = await lookup(db, s, s.fence.owner, key)
         assert result.card
@@ -351,6 +365,10 @@ async def test_revise_stop_and_chat_retirement_keep_the_historical_mandate(scene
     stop = Control(receipt.watch, 2)
     stopped = await s.submit(await s.envelope(stop), stop)
     assert stopped.current == "STOPPED"
+    async with s.factory.begin() as db:
+        invalidated = await db.get(Check, (*s.fence.owner.key, receipt.watch, second.check))
+        assert invalidated
+        assert invalidated.generation == second.generation + 1
     with pytest.raises(WorkError, match="lost_claim"):
         await finish(s.factory, s, second, s.window(), s)
     with s.admin() as conn:
@@ -623,3 +641,27 @@ async def test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correct
     assert await deliver(increment) == 13
     with pytest.raises(ValueError, match="amount_overflow"):
         await deliver(replace(increment, ref="overflow", previous="four", nano=2**63 - 1))
+
+
+@pytest.mark.asyncio
+async def test_publication_constraint_failure_rolls_back_observation_and_terminal(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    key = await s.envelope()
+    await s.submit(key)
+    s.at += 15 * MIN
+    lease = await s.acquire()
+    assert lease
+    # Deliberately break just the card identity, after the protected decision.
+    with monkeypatch.context() as fault:
+        fault.setattr(worker, "uuid7", uuid4)
+        with pytest.raises(IntegrityError, match="ck_watch_publication_uuidv7"):
+            await finish(s.factory, s, lease, s.window(), s)
+    async with s.factory.begin() as db:
+        state = await lookup(db, s, s.fence.owner, key)
+        assert state.state == "ACTIVE"
+        assert state.card is None
+        assert await db.scalar(select(Check.state)) == "HELD"
+        assert await db.scalar(select(Check.observed_at)) is None
+    assert await finish(s.factory, s, lease, s.window(), s) == "PUBLISHED"

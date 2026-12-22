@@ -273,6 +273,9 @@ async def apply(
         if w.epoch != f.epoch or at >= cmd.expires_at:
             raise WorkError("expired_envelope")
         if w.state != "ACTIVE":
+            if stop:
+                current = await lookup(db, authority, f.owner, w.envelope_ref)
+                return Receipt(w.watch_ref, "ALREADY_TERMINAL", current.revision, current.state)
             raise WorkError("terminal")
         if w.revision != action.expected:
             raise WorkError("revision_conflict")
@@ -293,7 +296,12 @@ async def apply(
                 Check.watch_ref == w.watch_ref,
                 Check.state.in_(("DUE", "HELD")),
             )
-            .values(state="CANCELLED", worker_ref=None, lease_until=None)
+            .values(
+                state="CANCELLED",
+                worker_ref=None,
+                lease_until=None,
+                generation=Check.generation + 1,
+            )
         )
         w.revision += 1
     await db.flush()
