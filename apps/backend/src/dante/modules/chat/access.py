@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import (
     InteractiveAccess,
@@ -29,8 +30,8 @@ from .contracts import problem
 _LOG = logging.getLogger(__name__)
 
 
-async def _current(
-    db: AsyncSession, ctx: DanteContext, idle: int, *, publishing: bool
+async def current_access(
+    db: AsyncSession, principal: Principal, idle: int, *, publishing: bool
 ) -> InteractiveAccess | None:
     # Select columns, not potentially stale identity-map entities. Do not lock
     # the session across a Temporal read: a concurrent logout must be able to win.
@@ -51,8 +52,8 @@ async def _current(
             AccountApplicationContextRow.account_ref == AccountRow.account_ref,
         )
         .where(
-            AuthSessionRow.auth_session_ref == ctx.principal.auth_session_ref,
-            AuthSessionRow.account_ref == ctx.principal.account_ref,
+            AuthSessionRow.auth_session_ref == principal.auth_session_ref,
+            AuthSessionRow.account_ref == principal.account_ref,
             AuthSessionRow.revoked_at.is_(None),
             AccountRow.status_code == "active",
         )
@@ -90,15 +91,16 @@ async def _current(
 
 async def require_interactive(
     db: AsyncSession, ctx: DanteContext, idle: int, *, lock: bool = False
-) -> None:
+) -> InteractiveAccess:
     """Check current identity before even looking up a user-supplied reference."""
-    current = await _current(db, ctx, idle, publishing=lock)
+    current = await current_access(db, ctx.principal, idle, publishing=lock)
     if (
         current is None
         or current.person != ctx.self_person_ref
         or current.valid_until <= datetime.now(UTC)
     ):
         raise problem("session", 403)
+    return current
 
 
 def _require(decision: ReadDecision) -> None:
@@ -132,7 +134,7 @@ async def private_read(
     admission = decide_read(
         request,
         PolicyBoundary.CONTEXT_EXPOSURE,
-        await _current(db, ctx, idle, publishing=False),
+        await current_access(db, ctx.principal, idle, publishing=False),
         datetime.now(UTC),
     )
     _require(admission)
@@ -141,7 +143,7 @@ async def private_read(
     publication = decide_read(
         request,
         PolicyBoundary.PUBLICATION,
-        await _current(db, ctx, idle, publishing=True),
+        await current_access(db, ctx.principal, idle, publishing=True),
         datetime.now(UTC),
         admission=admission,
     )

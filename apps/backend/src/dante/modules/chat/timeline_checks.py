@@ -44,7 +44,7 @@ def busy(
     for row in rows:
         if skip and getattr(row, "schedule_ref", None) == skip:
             continue
-        _, record = placement(row, day, ZoneInfo(zone))
+        _, record = placement(row, day, ZoneInfo(zone), occupancy=True)
         fields = {f.name: f.value for f in record.fields}
         start = fields.get("start")
         end = fields.get("end")

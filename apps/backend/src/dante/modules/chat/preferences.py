@@ -19,6 +19,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.time import local_day_utc_bounds
 
 from .contracts import ChatSend
+from .origin import CommandBasis, Operation
 
 _PERIOD = {
     "al mattino": "morning",
@@ -143,6 +144,21 @@ def expiry(now: datetime, zone: str) -> datetime:
     return local_day_utc_bounds(local + timedelta(days=7 - local.weekday()), zone)[0]
 
 
+def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
+    text = normalized(q.question)
+    if parent and parent.proposal_revision and text in _YES | _NO:
+        return Operation.SAVE if text in _YES else Operation.CONTROL
+    if declaration(q.question):
+        return Operation.PREFERENCE
+    target = _TARGET.fullmatch(text)
+    action = _CONTROL.get(text)
+    if action in {"pause", "resume"} or (target and target[1] in {"dimentica", "forget"}):
+        return Operation.CONTROL
+    if target or action == "inspect":
+        return Operation.READ
+    return None
+
+
 async def preference(
     db: AsyncSession,
     ctx: DanteContext,
@@ -150,6 +166,7 @@ async def preference(
     parent: Turn | None,
     now: datetime,
     owner: Owner,
+    basis: CommandBasis,
 ) -> Reply | None:
     text = normalized(q.question)
     it = q.language == "it"
@@ -180,6 +197,8 @@ async def preference(
             "Per gestire le preferenze scrivimi un nuovo messaggio senza citazioni.",
             "Use a new message without quotes to manage preferences.",
         )
+    if (forgetting or action in {"pause", "resume"}) and basis.operation is not Operation.CONTROL:
+        raise ValueError("Invalid control basis")
     if action in {"pause", "resume"}:
         owner.memory_revision = uuid7()
         owner.memory_paused = action == "pause"
@@ -199,7 +218,8 @@ async def preference(
         if parent is None:
             raise ValueError("Invalid local request state")
         if (
-            parent.proposal_revision != owner.memory_revision
+            not basis.permits(Operation.SAVE if text in _YES else Operation.CONTROL, parent)
+            or parent.proposal_revision != owner.memory_revision
             or q.parent != q.head
             or not parent.proposal_activity_ref
         ):

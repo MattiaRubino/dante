@@ -29,7 +29,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
-from . import actions
+from . import actions, origin, preferences
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .context import context, unchanged
@@ -48,6 +48,7 @@ from .ledger import (
     session_active,
 )
 from .ledger import Job as Job
+from .origin import Operation
 from .planner import LIMITS, Plan, policy_for, prepare
 from .preferences import Reply, preference
 
@@ -117,9 +118,9 @@ async def admit(
         await require_interactive(db, view, idle)
     elif not await session_active(db, principal, idle):
         raise problem("session", 403)
-    operation = planning or bool(
-        view and not q.quote and (parse_operation(q.question, day) or changes(q.question, day))
-    )
+    native = parse_operation(q.question, day) if view and not q.quote else None
+    batch = changes(q.question, day) if view and not q.quote and not native else None
+    operation = planning or bool(native or batch)
     # Prepare a read-only candidate before the global monetary lock. The account,
     # revision, expected head and ancestry checks below remain authoritative.
     candidate = None
@@ -151,8 +152,8 @@ async def admit(
         await lock_budget(db)
     if view:
         await require_interactive(db, view, idle)
-    await recover(db, account)
     c = await owned(db, account, q.id)
+    creating = c is None
     if c and c.deleted:
         raise problem("missing", 404)
     if not c:
@@ -169,22 +170,63 @@ async def admit(
             revision=1,
             updated_at=datetime.now(UTC),
         )
-        db.add(c)
-        await db.flush()
-    prior = await db.scalar(
-        select(Turn).where(Turn.chat_ref == c.chat_ref, Turn.request_ref == q.request)
+    prior = (
+        None
+        if creating
+        else await db.scalar(
+            select(Turn).where(Turn.chat_ref == c.chat_ref, Turn.request_ref == q.request)
+        )
     )
     if prior:
         # A previous admission proves history, never the right to see it now.
         if identity:
-            async with private_read(db, identity, idle, prior.turn_ref, ReadOperation.RECEIPT):
+            replay = origin.resolve(
+                c.chat_ref, c.revision, prior.turn_ref, Operation.RECEIPT, q, None
+            )
+            async with private_read(db, identity, idle, replay.turn, ReadOperation.RECEIPT):
                 receipt = _replay(q, prior)
+                await recover(db, account)
+                receipt.state = prior.status
             return receipt, None
         if not await session_active(db, principal, idle):
             raise problem("session", 403)
-        return _replay(q, prior), None
+        receipt = _replay(q, prior)
+        await recover(db, account)
+        receipt.state = prior.status
+        return receipt, None
     if c.archived or c.head_ref != q.head:
         raise problem("conflict")
+    turn = new_native_ref()
+    parent = (
+        await db.scalar(
+            select(Turn).where(
+                Turn.chat_ref == c.chat_ref,
+                Turn.turn_ref == q.parent,
+                Turn.status == "completed",
+            )
+        )
+        if view and q.parent
+        else None
+    )
+
+    requested = Operation.DIALOGUE
+    if reading:
+        requested = Operation.READ
+    elif operation:
+        simulate = (native and native.simulate) or (batch and batch[0])
+        requested = Operation.SIMULATE if simulate else Operation.PROPOSE
+    elif view:
+        requested = (
+            preferences.requested_operation(q, parent)
+            or actions.requested_step(q.question, parent)
+            or Operation.DIALOGUE
+        )
+    basis = origin.resolve(c.chat_ref, c.revision, turn, requested, q, parent)
+    # Only now can recovery change stale attempts, or a new conversation be created.
+    await recover(db, account)
+    if creating:
+        db.add(c)
+        await db.flush()
     if c.head_ref:
         current = await db.get(Turn, c.head_ref)
         if not current or current.status == "running":
@@ -197,22 +239,10 @@ async def admit(
                 raise problem("conflict")
         elif not q.parent or await tip_for(db, c.chat_ref, q.parent) != q.parent:
             raise problem("conflict")
-    turn = new_native_ref()
     reply: Reply | None = None
     resolved_day = None
     ticket = None
     if view and identity:
-        parent = (
-            await db.scalar(
-                select(Turn).where(
-                    Turn.chat_ref == c.chat_ref,
-                    Turn.turn_ref == q.parent,
-                    Turn.status == "completed",
-                )
-            )
-            if q.parent
-            else None
-        )
         owner = await db.scalar(
             select(Owner)
             .where(Owner.account_ref == account, Owner.self_person_ref == view.self_person_ref)
@@ -248,16 +278,16 @@ async def admit(
                 )
                 reply = Reply(answer)
         else:
-            if writing and not await session_active(db, principal, idle):
-                raise problem("session", 403)
+            if writing or requested in {Operation.CONTROL, Operation.PREFERENCE, Operation.SAVE}:
+                await require_interactive(db, view, idle, lock=True)
             action = await actions.handle(
-                db, view, q, parent, now, c.revision + int(c.head_ref is not None), turn
+                db, view, q, parent, now, c.revision + int(c.head_ref is not None), turn, basis
             )
             if action:
                 reply = action.reply
                 ticket = action.ticket
             else:
-                reply = await preference(db, view, q, parent, now, owner)
+                reply = await preference(db, view, q, parent, now, owner, basis)
             if writing and not reply:
                 reply = Reply(
                     "Nessuna proposta attiva. Nessuna modifica."
@@ -308,7 +338,10 @@ async def admit(
         history = await context(db, c.chat_ref, q)
         plan = prepare(q, history, account, turn, now + timedelta(seconds=55))
     cost = 0
+    dispatch_access = None
     if isinstance(plan, Plan):
+        if requested is not Operation.DIALOGUE:
+            raise problem("conflict")
         if not home.enabled():
             raise problem("disabled", 503)
         try:
@@ -316,7 +349,7 @@ async def admit(
         except (ValueError, KeyError, OSError) as exc:
             raise problem("disabled", 503) from exc
         if view:
-            await require_interactive(db, view, idle, lock=True)
+            dispatch_access = await require_interactive(db, view, idle, lock=True)
         cost = plan.maximum
         if not await affordable(db, cost):
             raise problem("budget", 429)
@@ -358,7 +391,15 @@ async def admit(
     db.add(row)
     job = None
     if isinstance(plan, Plan):
-        job = Job(principal, plan, idle, (view, frame) if view and frame else None)
+        job = Job(
+            principal,
+            plan,
+            idle,
+            basis,
+            plan.access,
+            dispatch_access,
+            (view, frame) if view and frame else None,
+        )
     else:
         if not plan.text:
             raise problem("disabled", 503)
@@ -483,6 +524,7 @@ async def complete(factory: Factory, job: Job) -> None:
                         row.finished_at,
                         c.revision,
                         row.turn_ref,
+                        replace(job.basis, operation=Operation.PROPOSE),
                         interpreted,
                     )
                     if result:

@@ -24,6 +24,8 @@ from . import changes as group
 from . import week
 from .change_basis import Bundle, Run, require
 from .contracts import ChatSend
+from .origin import CommandBasis
+from .origin import Operation as HomeOperation
 from .preferences import Reply, literal
 from .timeline_checks import RefusalError as RefusalError
 from .timeline_checks import busy, window
@@ -58,6 +60,17 @@ _SPECIFIC = {
 
 def may_apply(text: str) -> bool:
     return decision(text) in _CONFIRM | _UNDO | _RESTORE | _SPECIFIC
+
+
+def requested_step(text: str, parent: ChatTurnRow | None) -> HomeOperation | None:
+    answer = decision(text)
+    if answer in _UNDO | _RESTORE:
+        return HomeOperation.INVERSE
+    if answer in _CONFIRM | _SPECIFIC:
+        return HomeOperation.ACCEPT
+    if parent and parent.timeline_action and answer in _CANCEL:
+        return HomeOperation.CONTROL
+    return None
 
 
 class Ticket(BaseModel):
@@ -263,6 +276,7 @@ async def handle(
     now: datetime,
     revision: int,
     turn: UUID,
+    basis: CommandBasis,
     interpreted: Request | None = None,
 ) -> Result | None:
     it = q.language == "it"
@@ -270,12 +284,21 @@ async def handle(
     def say(italian: str, english: str) -> Result:
         return Result(Reply(italian if it else english))
 
+    if basis.turn != turn or (
+        parent is not None
+        and (basis.conversation != parent.chat_ref or basis.revision != revision - 1)
+    ):
+        raise ValueError("Unbound Home command")
     answer = decision(q.question)
     today = now.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
     pending = _saved.validate_json(saved) if saved else None
     planning = interpreted is None and looks_like(q.question)
+    if req and not (q.source or q.quote):
+        expected = HomeOperation.SIMULATE if req.simulate else HomeOperation.PROPOSE
+        if basis.operation is not expected:
+            raise ValueError("Mismatched preview operation")
     if (
         planning
         or answer in week.CONFIRM
@@ -312,6 +335,7 @@ async def handle(
                         "Serve la conferma del piano scelto. Chiedi una nuova anteprima. Nessuna modifica.",
                         "Confirm a specific plan. Request a fresh preview. No changes.",
                     )
+                require(basis.permits(HomeOperation.ACCEPT, parent))
                 message, applied_week = await week.confirm(
                     run, pending, parent.question, week.CONFIRM[answer], revision, turn
                 )
@@ -346,6 +370,8 @@ async def handle(
             async with db.begin_nested():
                 if proposal:
                     simulate, commands = proposal
+                    expected = HomeOperation.SIMULATE if simulate else HomeOperation.PROPOSE
+                    require(basis.operation is expected)
                     bundle = await group.preview(run, commands, revision)
                     info = group.details(bundle)
                     if simulate:
@@ -382,6 +408,7 @@ async def handle(
                     and pending.zone == ctx.effective_zone_id
                 )
                 if answer in _RESTORE | _UNDO:
+                    require(basis.permits(HomeOperation.INVERSE, parent))
                     message, restored = await group.restore(
                         run, pending, turn, move=answer in _UNDO
                     )
@@ -398,6 +425,7 @@ async def handle(
                         for language in (True, False)
                     }
                 )
+                require(basis.permits(HomeOperation.ACCEPT, parent))
                 result = await group.commit(run, pending, turn)
                 return Result(
                     Reply(
@@ -500,6 +528,7 @@ async def handle(
                 return say(
                     "Proposta scartata. Nessuna modifica.", "Proposal discarded. No changes."
                 )
+            require(basis.permits(HomeOperation.INVERSE if undo else HomeOperation.ACCEPT, parent))
             receipt = await apply(db, ctx, plan, now, turn, undo)
             heading = (
                 ("Orario ripristinato" if it else "Time restored")

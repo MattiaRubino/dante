@@ -16,6 +16,8 @@ from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.application.attempts import Receipt
+from dante.modules.intelligence.application.dialogue import Access
+from dante.modules.intelligence.application.private_read import InteractiveAccess
 from dante.modules.intelligence.application.timeline_intent import Frame
 from dante.modules.intelligence.contracts.model_access import (
     ProviderAcceptanceCertainty,
@@ -27,7 +29,9 @@ from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
+from .access import current_access
 from .context import unchanged
+from .origin import CommandBasis, Operation
 from .planner import LIMITS, REVISION, Plan
 
 Factory = async_sessionmaker[AsyncSession]
@@ -38,6 +42,9 @@ class Job:
     owner: Principal
     plan: Plan
     idle: int
+    basis: CommandBasis
+    dispatch: Access
+    interactive: InteractiveAccess | None
     extraction: tuple[DanteContext, Frame] | None = None
 
     @property
@@ -50,7 +57,34 @@ class Job:
 
 
 async def authorized(db: AsyncSession, job: Job) -> bool:
-    return home.enabled() and await session_active(db, job.owner, job.idle)
+    access = job.dispatch
+    if (
+        not home.enabled()
+        or not access.active
+        or job.plan.access != access
+        or access.scope != job.plan.turn.scope
+        or access.scope.account != job.owner.account_ref
+        or access.work_id != job.turn
+        or job.turn != job.basis.turn
+        or job.basis.operation is not Operation.DIALOGUE
+        or access.expires <= datetime.now(UTC)
+    ):
+        return False
+    if job.interactive is None:
+        return job.extraction is None and await session_active(db, job.owner, job.idle)
+    if job.extraction:
+        ctx, _ = job.extraction
+        if ctx.principal != job.owner or ctx.self_person_ref != job.interactive.person:
+            return False
+    current = await current_access(db, job.owner, job.idle, publishing=True)
+    return (
+        current is not None
+        and current.person == job.interactive.person
+        and current.account == job.interactive.account
+        and current.session == job.interactive.session
+        and current.sources == job.interactive.sources
+        and datetime.now(UTC) < min(current.valid_until, job.interactive.valid_until)
+    )
 
 
 async def session_active(db: AsyncSession, principal: Principal, idle: int) -> bool:
@@ -140,7 +174,8 @@ class Ledger:
             await lock_budget(db)
             c, row = await locked_turn(db, job)
             if (
-                row.status != "running"
+                c.chat_ref != job.basis.conversation
+                or row.status != "running"
                 or c.deleted
                 or c.head_ref != job.turn
                 or request.deadline <= datetime.now(UTC)

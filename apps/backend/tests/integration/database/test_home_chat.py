@@ -1901,3 +1901,158 @@ async def test_availability_excludes_private_material_before_rendering(
         assert {field.name for field in record.fields} == {"form", "start", "end"}
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_proposal_continuation_replay_and_new_gesture_keep_distinct_authority(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import origin
+    from dante.modules.chat.origin import CommandBasis, Operation, Origin
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    ctx = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    key = uuid4()
+    seen: list[CommandBasis] = []
+
+    def latest() -> CommandBasis:
+        return seen[-1]
+
+    resolve = origin.resolve
+
+    def capture(*args: Any, **kwargs: Any) -> CommandBasis:
+        basis = resolve(*args, **kwargs)
+        seen.append(basis)
+        return basis
+
+    monkeypatch.setattr(origin, "resolve", capture)
+
+    async def send(q: ChatSend) -> ChatReceipt:
+        async with factory.begin() as db:
+            receipt, job = await admit(db, actor, q, 3600, identity=ctx)
+            assert job is None
+            return receipt
+
+    try:
+        start = ChatSend(
+            id=key,
+            request=uuid4(),
+            question="Crea attività Inglese il 2090-03-07 alle 10 per 30 minuti",
+        )
+        proposed = await send(start)
+        assert not proposed.timeline_changed
+        assert latest().operation is Operation.PROPOSE
+        assert latest().origin is Origin.USER_COMMAND
+        assert proposed.turn
+        follow = ChatSend(
+            id=key, request=uuid4(), question="Confermo", parent=proposed.turn, head=proposed.turn
+        )
+        accepted = await send(follow)
+        assert accepted.timeline_changed
+        assert latest().operation is Operation.ACCEPT
+        assert latest().origin is Origin.CONTINUATION
+        assert latest().predecessor == proposed.turn
+        assert await send(follow) == accepted
+        assert latest().origin is Origin.REPLAY
+        assert latest().turn == accepted.turn
+        with pytest.raises(ProblemError, match=r"^chat\.conflict$"):
+            await send(follow.model_copy(update={"question": "Confermo serie"}))
+        ask = ChatSend(
+            id=key,
+            request=uuid4(),
+            question="Sposta Inglese il 2090-03-07 alle 15",
+            head=accepted.turn,
+            parent=accepted.turn,
+        )
+        fresh = await send(ask)
+        assert not fresh.timeline_changed
+        assert latest().origin is Origin.USER_COMMAND
+        assert latest().predecessor is None
+        assert latest().turn != proposed.turn
+        async with factory.begin() as db:
+            parent = await db.get(Turn, fresh.turn)
+            assert parent
+            forged = follow.model_copy(
+                update={"parent": fresh.turn, "head": fresh.turn, "source": accepted.turn}
+            )
+            denied = resolve(parent.chat_ref, 3, uuid7(), Operation.ACCEPT, forged, parent)
+            assert denied.origin is Origin.UNRESOLVED
+            assert not denied.permits(Operation.ACCEPT, parent)
+            assert not latest().permits(Operation.ACCEPT, parent)
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change_kind", ["version", "route", "revoked", "late"])
+async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, change_kind: str
+) -> None:
+    from dataclasses import replace
+
+    from sqlalchemy import update
+
+    from dante.context.service import DanteContextService
+    from dante.platform.database.mappings.auth import AuthSessionRow
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    ctx = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    calls = 0
+
+    async def revoke() -> None:
+        async with factory.begin() as db:
+            await db.execute(
+                update(AuthSessionRow)
+                .where(AuthSessionRow.auth_session_ref == actor.auth_session_ref)
+                .values(revoked_at=datetime.now(UTC), revocation_reason_code="logout")
+            )
+
+    async def transport(_: ChatRequest) -> ChatResponse:
+        nonlocal calls
+        calls += 1
+        await revoke()
+        return ChatResponse(
+            "Risposta privata sintetica",
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", transport)
+    try:
+        q = ChatSend(id=uuid4(), request=uuid4(), question="Spiegami la fotosintesi")
+        async with factory.begin() as db:
+            receipt, job = await admit(db, actor, q, 3600, identity=ctx)
+            assert job
+        if change_kind == "revoked":
+            await revoke()
+        elif change_kind in {"version", "route"}:
+            grant = job.plan.access
+            changed = (
+                replace(grant, epoch=grant.epoch + 1)
+                if change_kind == "version"
+                else replace(grant, allowed_routes=frozenset({"other"}))
+            )
+            job = replace(job, plan=replace(job.plan, access=changed))
+        await complete(factory, job)
+        async with factory.begin() as db:
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.status == "stopped"
+            assert row.answer is None
+            assert row.timeline_action is None
+            entries = await attempts(db, row)
+            assert len(entries) == calls == int(change_kind == "late")
+            if entries:
+                assert entries[0].outcome == "completed"
+                assert row.charge > 0
+            else:
+                assert row.charge == 0
+    finally:
+        await runtime.dispose()
