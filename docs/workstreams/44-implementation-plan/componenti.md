@@ -2,6 +2,10 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B02 · Recupero Home
+
+G04 espone [chatTurnOutcome](../../../apps/backend/src/dante/modules/chat/api.py) e rigenera [schema e client](../../../packages/api-client/src/index.ts). G24 mantiene la chiave di turno della [storia](../../../apps/backend/src/dante/modules/chat/history.py) e lo schema 203–206. G05 verifica [contratto e finestra](../../../apps/web/src/features/home/ui/ai-surface/remote.ts), [sessione e bozza](../../../apps/web/src/features/home/ui/ai-surface/conversation.tsx) e [posizione](../../../apps/web/src/features/home/ui/ai-surface/reading.ts). Il vecchio ripiego che attribuiva ogni 422 alla lunghezza è ritirato. G25 resta aperto per ricevute autonome, barriera durevole e manifesti di B05. [Riscontri e rientro](registro.md#esito-b02).
+
 ## Aggiornamento B01 · Facoltà e riscontri Home
 
 La mappa B00 sotto conserva le classificazioni iniziali. In G02–03 [Intelligence](../../../apps/backend/src/dante/modules/intelligence/application/private_read.py) decide se la singola operazione può usare il contesto o presentare il risultato. In G01 [Chat](../../../apps/backend/src/dante/modules/chat/access.py) acquisisce lo stato corrente da Access e dal contesto applicativo. [Punti di applicazione](produttori.md#letture-b01) · [Prove e limiti](registro.md#esito-b01).

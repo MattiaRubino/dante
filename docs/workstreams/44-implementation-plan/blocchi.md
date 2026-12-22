@@ -100,6 +100,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B02 · Contratto Home e recupero
 
+[Esito locale, prove e limiti](registro.md#esito-b02) · [Passaggio a B03](b00.md#handoff)
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Conservare la ricevuta al retry. Mostrare sul lavoro esistente un esito parziale rilevante senza generare un contatto dalla diagnostica.
 
 **Prerequisiti.** [B01](#b01). **Profili.** [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05), [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07), [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08), [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23).

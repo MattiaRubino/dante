@@ -2,6 +2,12 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+<a id="letture-b02"></a>
+
+## B02 · Recupero di una richiesta
+
+La perdita della risposta abilita una lettura privata con sessione e CSRF correnti. [chatWindow](../../../apps/backend/src/dante/modules/chat/api.py) espone la capacità del server. [chatTurnOutcome](../../../apps/backend/src/dante/modules/chat/history.py) collega titolare, chat e request al turno con verifica di accesso anche alla restituzione. Nessuna nuova radice, presa, spesa o attestazione di lettura. Il [client](../../../apps/web/src/features/home/ui/ai-surface/remote.ts) riapre il ramo autorizzato per ottenere il testo. Un suggerimento di sincronizzazione invalida esclusivamente la vista ammessa. Una risposta tardiva non può riattivare una chat eliminata o un’altra sessione. [Prove](registro.md#esito-b02). La barriera dopo il ritiro delle ricevute è una dipendenza di B05.
+
 <a id="letture-b01"></a>
 
 ## B01 · Facoltà Home
