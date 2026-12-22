@@ -1,10 +1,10 @@
 # DANTE — AI Research
 
-**Status** · Independent research since 2026-12-18. Product and logical architecture choices agreed on 2026-12-22. Paired HLD and LLD design started. Technical qualification remains open.  
+**Status** · Independent research since 2026-12-18. Product and logical architecture choices agreed on 2026-12-22. Integrated HLD, LLD and implementation plan available. Runtime qualification remains open.  
 **Branch:** `docs/ai-research`, orphan root `aa32f0fdcd3ef5f9b62194cb1e86a94509cc3e02`.  
 **Project:** DANTE — LifeOS Personal Operating System.
 
-**Design entry point** · [42 · High-Level Design](42-high-level-design/README.md) · [43 · Low-Level Design and specifications](43-low-level-design/README.md) · [Study 41 · Agreed architecture](41-architettura-ai-dante.md#architettura-concordata)
+**Design entry point** · [44 · Implementation plan](44-implementation-plan/README.md) · [42 · High-Level Design](42-high-level-design/README.md) · [43 · Low-Level Design and specifications](43-low-level-design/README.md) · [Study 41 · Agreed architecture](41-architettura-ai-dante.md#architettura-concordata)
 
 ## 1. Purpose and boundaries
 
@@ -79,8 +79,9 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
 | [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | [Agreed logical architecture and remaining choices](41-architettura-ai-dante.md#architettura-concordata). [Migration costs](41-architettura-ai-dante.md#scelte-strutturali). [Product directions and research filter](41-architettura-ai-dante.md#decisioni-dopo-f). Groups 1–14 and R01–R10. [Joint review F](41-architettura-ai-dante.md#rev-f) covers all 45 decision pairs, cross-cutting cases, technology options and unresolved choices across A01–A20. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
-| [42 · High-Level Design](42-high-level-design/README.md) | System scope, design map, work lifecycle, orchestration, memory, planning, permissions, execution, integrations, model selection, data, security, capacity, costs, diagnostics, recovery, qualification and evolution. | In design review |
-| [43 · Low-Level Design and specifications](43-low-level-design/README.md) | Proposed contracts, state transitions and acceptance scenarios for H05–H26. | In design review |
+| [42 · High-Level Design](42-high-level-design/README.md) | System scope, design map, work lifecycle, orchestration, memory, planning, permissions, execution, integrations, model selection, data, security, capacity, costs, diagnostics, recovery, qualification and evolution. | Integrated design |
+| [43 · Low-Level Design and specifications](43-low-level-design/README.md) | Proposed contracts, state transitions and acceptance scenarios for H05–H26. | Integrated specification |
+| [44 · Implementation plan](44-implementation-plan/README.md) | Dependency order, candidate reconciliation, verification and handoff for Codex. | Planned, no application changes |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -96,7 +97,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**22 December 2026 · Current design checkpoint.** [Convergence review across 41–43](42-high-level-design/convergenza.md) · [Code and external evidence](42-high-level-design/convergenza-fonti.md) · [Cross-contract rules](43-low-level-design/raccordi.md) · [30 linked acceptance variants](43-low-level-design/raccordi-casi.md). The design contains 180 numbered contracts and 484 distinct acceptance IDs. The [consolidated design](42-high-level-design/consolidamento.md) maps [six implementation profiles](42-high-level-design/convergenza.md#decisioni) back to agreed decisions. See [H01–H26 bindings](43-low-level-design/profili-operativi.md), [transaction boundaries](43-low-level-design/protezione-temporale.md), [receipts](43-low-level-design/incarichi-ricevute.md), [recovery](43-low-level-design/riapertura.md) and [additional evidence](42-high-level-design/consolidamento-fonti.md). Technical qualification remains open. No implementation, release or application tests. Plan 44 remains separate.
+**22 December 2026 · Current design checkpoint.** [Integrated architecture](42-high-level-design/architettura-integrata.md) · [Evidence](42-high-level-design/riscontri-finali.md) · [Chat integration](43-low-level-design/chat-home.md) · [Implementation plan](44-implementation-plan/README.md) · [Coverage](44-implementation-plan/copertura.md). B00 is the first planned step. No application changes, application tests or release.
+
+**22 December 2026 · Earlier design checkpoint.** [Convergence review across 41–43](42-high-level-design/convergenza.md) · [Code and external evidence](42-high-level-design/convergenza-fonti.md) · [Cross-contract rules](43-low-level-design/raccordi.md) · [30 linked acceptance variants](43-low-level-design/raccordi-casi.md). The design contains 180 numbered contracts and 484 distinct acceptance IDs. The [consolidated design](42-high-level-design/consolidamento.md) maps [six implementation profiles](42-high-level-design/convergenza.md#decisioni) back to agreed decisions. See [H01–H26 bindings](43-low-level-design/profili-operativi.md), [transaction boundaries](43-low-level-design/protezione-temporale.md), [receipts](43-low-level-design/incarichi-ricevute.md), [recovery](43-low-level-design/riapertura.md) and [additional evidence](42-high-level-design/consolidamento-fonti.md). Technical qualification remains open. No implementation, release or application tests. Plan 44 remains separate.
 
 **22 December 2026 · First full design draft.** [H23](42-high-level-design/23-diagnosi.md) through [H26](42-high-level-design/26-evoluzione.md) cover diagnostics, recovery, evaluation and compatibility. See [research and code](42-high-level-design/23-26-evidenze.md), [80 new scenarios](43-low-level-design/23-26-accettazione.md), the [catalog of 484 proposed scenarios](43-low-level-design/25-qualificazione.md#c25-01) and the [H01–H26 review](43-low-level-design/23-26-revisione.md#insieme). First design draft in review. No implementation or test execution.
 

@@ -1,7 +1,9 @@
 # 43 · Dante AI — Low-Level Design e specifiche tecniche
 
-**22 dicembre 2026 · Prima specifica in revisione**  
+**22 dicembre 2026 · Edizione integrata per la consegna**  
 [Indice comune dei 26 capitoli](../42-high-level-design/README.md#indice) · [Decisioni concordate](../41-architettura-ai-dante.md#architettura-concordata) · [Riscontri sul codice](../42-high-level-design/fonti.md)
+
+**Integrazione con Dante.** [Conversazione, trasporto e UI](chat-home.md) · [Regia e modelli](regia-modelli.md) · [Dati e adattamento](dati-personali.md) · [Operazioni ed esercizio](operazioni.md) · [Piano 44](../44-implementation-plan/README.md) · [Matrice dei contratti e delle prove](../44-implementation-plan/copertura.md)
 
 **Consolidamento del 22 dicembre.** [Profili H01–H26](profili-operativi.md) · [Disponibilità e scrittori](protezione-temporale.md) · [Comandi e ricevute](incarichi-ricevute.md) · [Ripristino selettivo](riapertura.md) · [Esito e filtro dei confronti](../42-high-level-design/consolidamento.md)
 
@@ -78,7 +80,7 @@ L’ottavo percorso segue [lo stesso incarico dopo un guasto o un aggiornamento]
 
 **Convenzioni.** H05 rinvia al capitolo logico del 42. AI-REQ identifica un requisito trasversale. C05 identifica un contratto proposto e AC05 uno scenario. I numeri non rinominano le fasi AI già esistenti, gli ADR o le revisioni R01–R10. Le denominazioni nuove del 43 sono nomi di progetto. I simboli già presenti nel repository sono collegati alle loro definizioni.
 
-**Criterio di lettura per lo sviluppo.** L’indirizzo concordato è distinto dalla soluzione tecnica in revisione. Dove resta un contratto del proprietario da verificare, l’implementazione non può colmare il vuoto assumendo permessi, dati completi o una nuova tabella universale. La sezione interessata si considera pronta per il piano 44 solo con quel punto risolto o con una limitazione esplicita del perimetro.
+**Criterio di lettura per lo sviluppo.** L’indirizzo concordato è distinto dalla soluzione tecnica in revisione. Dove resta un contratto del proprietario da verificare, l’implementazione non può colmare il vuoto assumendo permessi, dati completi o una nuova tabella universale. La sezione interessata si considera pronta per l’attivazione nel piano 44 solo con quel punto risolto o con una limitazione esplicita del perimetro.
 
 <a id="dipendenze"></a>
 

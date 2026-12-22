@@ -2,6 +2,8 @@
 
 [Indice 43](README.md) · [Consolidamento 42](../42-high-level-design/consolidamento.md) · [Evidenza esterna](../42-high-level-design/consolidamento-fonti.md) · [Casi trasversali](raccordi-casi.md)
 
+**Raccordi di consegna.** [F01–F17](../42-high-level-design/architettura-integrata.md) · [Home](chat-home.md) · [Regia](regia-modelli.md) · [Persistenza personale](dati-personali.md) · [Operazioni](operazioni.md) · [B00–B14](../44-implementation-plan/blocchi.md)
+
 **22 dicembre 2026 · Specifica di progetto.** Questo testo specializza i contratti numerati nei punti emersi dalla [prima revisione](../42-high-level-design/convergenza.md#copertura). Le decisioni approvate sono nel [41](../41-architettura-ai-dante.md#architettura-concordata). Nomi di interfaccia e valori di esempio descrivono il disegno. I limiti dei servizi nativi continuano a valere. Nessuna capacità si considera già disponibile per la sola presenza in questa specifica.
 
 Per i tre punti che coinvolgono più proprietari usare direttamente [Temporal](protezione-temporale.md), [incarichi e ricevute](incarichi-ricevute.md) e [riapertura](riapertura.md). Per le altre famiglie la verifica finale di ciascuna sezione indica cosa richiede riscontri sul ramo destinatario.

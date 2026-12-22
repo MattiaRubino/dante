@@ -65,7 +65,7 @@ Prima di qualsiasi adozione nel repository applicativo, aggiornare i due riferim
 |---|---|---|
 | Visione, requisiti, confini e decisioni | HLD con riferimenti agli ADR e al dominio | Ogni responsabilità ha un solo titolare. Una divergenza dagli ADR richiede una decisione esplicita nella sede corretta. |
 | Contratti e specifiche tecniche | LLD collegato ai requisiti | Corrispondenza con codice, vincoli e copertura di accettazione. |
-| Ordine di consegna e attività ancora valide | Piano 44 successivo | Individuare mantenimento, modifica, sostituzione o ritiro per ogni componente candidato. |
+| Ordine di consegna e attività ancora valide | [Piano 44](../44-implementation-plan/README.md) | Individuare mantenimento, modifica, sostituzione o ritiro per ogni componente candidato. |
 | Misure ed esiti storici | Evidenze con versione e condizioni di esecuzione | Nessuna promozione automatica a risultato di una configurazione nuova. |
 | Istruzioni superate | Cronologia Git o archivio motivato | Aggiornare insieme indici, rimandi e indicazioni per gli agenti. |
 

@@ -131,6 +131,8 @@ I tempi contrattuali, i listini, l’avatar e il trattamento documentale esteso 
 
 ## Criterio di passaggio verso il piano 44
 
+**Aggiornamento.** Il [44](../44-implementation-plan/README.md) traduce i criteri seguenti in condizioni di ingresso e attivazione per blocco. La [fotografia iniziale](../44-implementation-plan/compatibilita.md) va riconciliata con la base al momento della consegna.
+
 Per ciascuna capacità scelta serviranno una base di consegna verificata, l’autorità che governa ogni fatto, le differenze dai contratti esistenti, i profili attuativi delle decisioni confermate e una condizione di accettazione controllabile. Si può pianificare una capacità circoscritta mentre altre rimangono in revisione. Non avviare un percorso che dipende da un altro ancora indefinito senza stabilire il comportamento ridotto.
 
 Prima di chiedere a Codex di implementare la prima capacità, completare per essa le firme definitive e i risultati negativi, la mappa dei percorsi applicativi, i vincoli fisici, lo schema di autorizzazione, la politica temporale e il criterio di rientro. Il [registro tecnico](../43-low-level-design/README.md#dipendenze) resta aperto per le parti indicate. Nessuna progettazione di dettaglio qui presentata viene scambiata per una migrazione eseguita o per una decisione commerciale.

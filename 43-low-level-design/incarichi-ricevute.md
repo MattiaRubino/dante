@@ -8,6 +8,8 @@
 
 ## Ingresso, versione e risposte
 
+Per l’integrazione applicare il [contratto Home e degli incarichi](chat-home.md#api). L’ammissione nel turno avviene sul server. La lettura dello stato dal client non ricrea il comando.
+
 Il servizio applicativo resta quello di [C05-03](05-contratti.md#c05-03). Profilo HTTP proposto per l’adattatore autenticato, da collegare alle convenzioni della versione di consegna. L’identità del soggetto, la clausola stabile ammessa, la prova di disponibilità e i diritti provengono dal server. Un input del modello non può indirizzare una mutazione direttamente.
 
 | Operazione logica | Trasporto proposto e dati | Esito osservabile |

@@ -52,4 +52,4 @@ Viceversa due scheduler possono convivere solo su insiemi disgiunti o mediante c
 
 ## Criterio di uscita dal disegno
 
-Prima del piano 44 serve un riesame orizzontale delle dipendenze, una base di codice destinataria identificata, una lista dei limiti che impediscono l’attivazione per capacità e un ordine delle migrazioni con ultima via sicura di rientro. Il completamento della prima stesura H01–H26 non promuove automaticamente la base candidata, non ritira il 41 e non apre le undici alternative.
+Il [riesame orizzontale](architettura-integrata.md) e il [piano 44](../44-implementation-plan/README.md) collegano le dipendenze a una fotografia della base, ai limiti per capacità e all’ordine delle migrazioni. Al B00 verificare il ramo effettivo e l’ultima via sicura di rientro. Il completamento della prima stesura H01–H26 non promuove automaticamente la base candidata, non ritira il 41 e non apre le undici alternative.

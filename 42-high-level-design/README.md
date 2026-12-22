@@ -1,9 +1,11 @@
 # 42 · Dante AI — High-Level Design
 
-**Prima edizione di progetto · 22 dicembre 2026**  
+**Edizione integrata · 22 dicembre 2026**  
 [Studio ed evidenze](../41-architettura-ai-dante.md#architettura-concordata) · [Sistema e requisiti](01-sistema.md) · [Identità e durata del lavoro](05-lavoro.md) · [Fonti e compatibilità](fonti.md) · [43 · Low-Level Design](../43-low-level-design/README.md)
 
 Dante aiuta la persona a confrontare possibilità, scegliere impegni sostenibili, portarli avanti e imparare dai risultati. La prima decisione progettuale è capire che cosa l’assistente deve ancora alla persona dopo aver risposto. Una domanda sul calendario, una simulazione e un monitoraggio possono iniziare dallo stesso messaggio e terminare in momenti diversi.
+
+**Ingresso per lo sviluppo.** [Architettura integrata e famiglie F01–F17](architettura-integrata.md) · [Confronti e compatibilità](riscontri-finali.md) · [Piano 44](../44-implementation-plan/README.md)
 
 **Consolidamento del 22 dicembre.** [Esito e tre scelte strutturali](consolidamento.md#impatto) · [H01–H26 e profili attuativi](consolidamento.md#capitoli) · [Tre confronti condizionali](consolidamento.md#confronti) · [Nuove evidenze](consolidamento-fonti.md)
 
@@ -11,7 +13,7 @@ Dante aiuta la persona a confrontare possibilità, scegliere impegni sostenibili
 
 ## Come leggere la coppia 42–43
 
-Il **42** descrive responsabilità, confini, flussi, qualità richiesta e motivi delle scelte. Il **43** precisa i contratti e i comportamenti osservabili, inclusi quelli in caso di guasto. Il [41](../41-architettura-ai-dante.md) conserva ricerca e motivazioni storiche. Il piano 44 verrà scritto dopo la convergenza di progetto e tratterà dipendenze, sequenza di consegna e passaggio all’implementazione.
+Il **42** descrive responsabilità, confini, flussi, qualità richiesta e motivi delle scelte. Il **43** precisa i contratti e i comportamenti osservabili, inclusi quelli in caso di guasto. Il [41](../41-architettura-ai-dante.md) conserva ricerca e motivazioni storiche. Il [44](../44-implementation-plan/README.md) stabilisce dipendenze, sequenza di consegna e passaggio all’implementazione.
 
 **Autorità.** Le direzioni e le regole concordate nel 41 vincolano questa proposta. Le nuove specifiche di dettaglio in 42–43 sono in revisione. Continuano a valere le autorità dei rispettivi rami applicativi. Nessuna sostituzione della baseline è avvenuta. Vedi la [procedura di riconciliazione](fonti.md#passaggio).
 
@@ -70,6 +72,6 @@ Per ogni capacità si parte da un lavoro completo della persona. Si identifica c
 
 **Ottavo percorso.** [Diagnosi di una doppia card](23-diagnosi.md#caso) → [continuità e ripristino](24-continuita.md) → [valutazione](25-valutazione.md) → [compatibilità e alternative](26-evoluzione.md). Consultare [fonti e codice](23-26-evidenze.md), [80 scenari](../43-low-level-design/23-26-accettazione.md), [catalogo dei 484 scenari](../43-low-level-design/25-qualificazione.md#c25-01) e [revisione H01–H26](../43-low-level-design/23-26-revisione.md#insieme).
 
-La prima [revisione di convergenza](convergenza.md) collega il 41 ai 26 capitoli del 42 e alle specifiche del 43. Il [consolidamento](consolidamento.md) fissa i profili iniziali. Restano da verificare sulla base di consegna le [dipendenze tecniche](../43-low-level-design/README.md#dipendenze). Il piano 44 non è stato avviato.
+La prima [revisione di convergenza](convergenza.md) collega il 41 ai 26 capitoli del 42 e alle specifiche del 43. Il [consolidamento](consolidamento.md) fissa i profili iniziali. Restano da verificare sulla base di consegna le [dipendenze tecniche](../43-low-level-design/README.md#dipendenze). La prima attività prevista dal 44 è [B00](../44-implementation-plan/blocchi.md#b00). Nessuno sviluppo avviato da questo piano.
 
 Non duplicare la tabella delle decisioni del 41. Una nuova scelta sostanziale viene motivata nel capitolo responsabile, collegata alla specifica tecnica e ai casi che la smentirebbero. I numeri dei capitoli indicano dipendenze di lettura, senza imporre un ordine di implementazione.
