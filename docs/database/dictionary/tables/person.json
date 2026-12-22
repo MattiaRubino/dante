@@ -95,7 +95,26 @@
         "live": true
       }
     ],
-    "triggers": [],
+    "triggers": [
+      {
+        "name": "av_person",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [],
+        "invariant_role": "availability_revision",
+        "reason": "Seed a lockable root before first occupancy."
+      }
+    ],
     "table": {
       "persistence": "permanent",
       "access_method": "heap",

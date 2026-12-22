@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261222_208"
+_CURRENT_HEAD = "20261222_209"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -234,6 +234,30 @@ def test_historical_reversible_head_round_trips_to_base_and_back(
     assert _current_revisions(provisioned_database) == {_HISTORICAL_REVERSIBLE_HEAD}
 
 
+def test_existing_people_receive_empty_guards_on_upgrade(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261222_208")
+    with pytest.raises(RuntimeError, match="Charge movements require a forward migration"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261222_208"}
+    db = provisioned_database
+    kwargs = db.connection_kwargs("dante_migrator", db.cluster.migrator_password)
+    with psycopg.connect(**kwargs) as conn:
+        conn.execute("SET ROLE dante_owner")
+        actor = conn.execute("SELECT uuidv7()").fetchone()
+        assert actor
+        conn.execute("INSERT INTO dante.person VALUES (%s)", actor)
+        conn.execute("INSERT INTO dante.native_address VALUES (%s,'person')", actor)
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**kwargs) as conn:
+        conn.execute("SET ROLE dante_owner")
+        assert conn.execute(
+            "SELECT membership_rev,basis_rev,epoch FROM dante.availability_guard WHERE self_person_ref=%s",
+            actor,
+        ).fetchone() == (1, 1, 1)
+
+
 def test_current_repository_head_refuses_downgrade_by_design(
     provisioned_database: Any,
     alembic_config: Config,
@@ -244,7 +268,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Charge movements require a forward migration"):
+    with pytest.raises(RuntimeError, match="Drain protected readers"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}

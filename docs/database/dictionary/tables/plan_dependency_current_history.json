@@ -180,7 +180,31 @@
         "live": true
       }
     ],
-    "triggers": [],
+    "triggers": [
+      {
+        "name": "av_plan_dependency_current_history",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "dependency_ref",
+          "dependency"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
+      }
+    ],
     "table": {
       "persistence": "permanent",
       "access_method": "heap",

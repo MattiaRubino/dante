@@ -133,7 +133,7 @@
         "postgres_type": "bigint",
         "nullable": false,
         "default": {
-          "kind": "expression",
+          "kind": "server",
           "expression": "0"
         },
         "meaning": "Optimistic revision of the authored Activity metadata.",
@@ -336,7 +336,31 @@
         "live": true
       }
     ],
-    "triggers": [],
+    "triggers": [
+      {
+        "name": "av_activity_intention",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "self_person_ref",
+          "direct"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
+      }
+    ],
     "table": {
       "persistence": "permanent",
       "access_method": "heap",

@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261222_208` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261222_209` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,10 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Personal availability on the candidate
+
+`20261222_209` seeds a [revision for each person](dictionary/tables/availability_guard.json) under writer exclusion. [Invalidation](dictionary/routines/invalidate_availability.json) covers the bindings, current history and payloads listed by the [migration](../../apps/backend/migrations/versions/20261222_209_availability.py). Candidate topology `263|5|281|221|544|472|665`. Direct SQL and invoker or definer paths share row triggers. Runtime has no revision write grant. Keep strong readers off while draining old writers, during bulk maintenance with triggers disabled and after restore until the owner reconciles history and advances the epoch.
 
 ## Private watch expansion on the candidate
 

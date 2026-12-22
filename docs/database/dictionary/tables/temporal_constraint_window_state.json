@@ -130,7 +130,11 @@
       {
         "name": "ctrg_temporal_constraint_window_state_rule_totality",
         "routine": "dante.enforce_temporal_constraint_rule_totality",
-        "events": ["INSERT", "UPDATE", "DELETE"],
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
         "timing": "AFTER",
         "orientation": "ROW",
         "constraint_trigger": true,
@@ -142,6 +146,29 @@
         "arguments": [],
         "invariant_role": "temporal_constraint_rule_totality",
         "reason": "Require exactly one matching absolute window geometry, no boundary payload, and an admitted relationship/facet pair for every accepted window rule state."
+      },
+      {
+        "name": "av_temporal_constraint_window_state",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "material_state_ref",
+          "rule"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
       }
     ],
     "table": {

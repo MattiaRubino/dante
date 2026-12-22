@@ -56,7 +56,49 @@
       {"name":"ix_temporal_constraint_current_history_material_state_ref","method":"btree","unique":false,"keys":["material_state_ref"],"predicate":null,"include":[],"source":"explicit_index","reason":"Reverse history lookup by immutable rule MaterialStateRef.","valid":true,"ready":true,"live":true}
     ],
     "triggers": [
-      {"name":"ctrg_temporal_constraint_current_history_equivalence","routine":"dante.enforce_current_history_equivalence","events":["INSERT","UPDATE","DELETE"],"timing":"AFTER","orientation":"ROW","constraint_trigger":true,"deferrable":true,"initially_deferred":true,"enabled_mode":"ORIGIN","update_columns":[],"when_condition":null,"arguments":[],"invariant_role":"current_history_equivalence","reason":"Require the sole open rule-history episode to equal scoped_current_material_state and enforce insert-open/close-once/no-reopen history lifecycle rules."}
+      {
+        "name": "ctrg_temporal_constraint_current_history_equivalence",
+        "routine": "dante.enforce_current_history_equivalence",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": true,
+        "deferrable": true,
+        "initially_deferred": true,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [],
+        "invariant_role": "current_history_equivalence",
+        "reason": "Require the sole open rule-history episode to equal scoped_current_material_state and enforce insert-open/close-once/no-reopen history lifecycle rules."
+      },
+      {
+        "name": "av_temporal_constraint_current_history",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "constraint_ref",
+          "constraint"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
+      }
     ],
     "table": {"persistence":"permanent","access_method":"heap","partitioned":false,"row_security":false,"force_row_security":false,"replica_identity":"default","reloptions":[]},
     "view": null,

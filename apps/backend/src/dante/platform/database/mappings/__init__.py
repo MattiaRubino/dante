@@ -16,6 +16,7 @@ from . import (
     advanced_recurrence,
     application_context,
     auth,
+    availability,
     b14_create_closure,
     billing,
     chat,
@@ -55,6 +56,7 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
     tuple[Table, ...],
     (
         identity.PersonRow.__table__,
+        availability.AvailabilityGuardRow.__table__,
         watches.WatchEpochRow.__table__,
         watches.WatchCommandRow.__table__,
         watches.PrivateWatchRow.__table__,

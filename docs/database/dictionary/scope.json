@@ -111,21 +111,22 @@
       "SESSION-RECORDING-EDITOR",
       "AI-1.3",
       "AI-2",
-      "AI-WORK"
+      "AI-WORK",
+      "AI-AVAILABILITY"
     ],
     "standalone_entries": {
-      "tables": 262,
+      "tables": 263,
       "views": 5,
-      "routines": 280,
-      "total": 547
+      "routines": 281,
+      "total": 549
     },
     "embedded_objects": {
-      "triggers": 111,
-      "physical_indexes": 543
+      "triggers": 221,
+      "physical_indexes": 544
     },
     "constraints": {
-      "foreign_keys": 471,
-      "check_constraints": 664
+      "foreign_keys": 472,
+      "check_constraints": 665
     }
   },
   "technical_foundation": {

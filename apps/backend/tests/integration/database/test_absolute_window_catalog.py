@@ -12,7 +12,7 @@ from dante.platform.database.mappings import MAPPED_TABLES
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261222_208"
+_CURRENT_REVISION = "20261222_209"
 _WINDOW_TABLES = {
     "temporal_constraint_window_state",
     "temporal_constraint_window_absolute_state",
@@ -141,6 +141,8 @@ def test_b04_c_window_catalog_probe(migrated_database: Any) -> None:
         False,
     )
     assert trigger_names == {
+        "av_temporal_constraint_window_state",
+        "av_temporal_constraint_window_absolute_state",
         "ctrg_temporal_constraint_window_state_rule_totality",
         "ctrg_temporal_constraint_window_absolute_state_rule_totality",
     }

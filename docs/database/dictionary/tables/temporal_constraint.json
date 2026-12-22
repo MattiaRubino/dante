@@ -56,8 +56,68 @@
       {"name":"ix_temporal_constraint_subject_native_ref","method":"btree","unique":false,"keys":["subject_native_ref"],"predicate":null,"include":[],"source":"explicit_index","reason":"Subject-to-constraint lookup and bounded subject integrity path.","valid":true,"ready":true,"live":true}
     ],
     "triggers": [
-      {"name":"trg_temporal_constraint_native_ref","routine":"dante.enforce_native_ref_eligibility","events":["INSERT","UPDATE"],"timing":"BEFORE","orientation":"ROW","constraint_trigger":false,"deferrable":false,"initially_deferred":false,"enabled_mode":"ORIGIN","update_columns":["subject_native_ref"],"when_condition":null,"arguments":[],"invariant_role":"native_ref_eligibility","reason":"Restrict B04-A Temporal Constraint subjects to the frozen Activity/Event NativeRef families."},
-      {"name":"ctrg_temporal_constraint_owner_complete","routine":"dante.enforce_owner_creation_completeness","events":["INSERT"],"timing":"AFTER","orientation":"ROW","constraint_trigger":true,"deferrable":true,"initially_deferred":true,"enabled_mode":"ORIGIN","update_columns":[],"when_condition":null,"arguments":[],"invariant_role":"owner_creation_completeness","reason":"Require the scoped owner, rule MaterialState and current binding to become complete atomically by commit."}
+      {
+        "name": "trg_temporal_constraint_native_ref",
+        "routine": "dante.enforce_native_ref_eligibility",
+        "events": [
+          "INSERT",
+          "UPDATE"
+        ],
+        "timing": "BEFORE",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [
+          "subject_native_ref"
+        ],
+        "when_condition": null,
+        "arguments": [],
+        "invariant_role": "native_ref_eligibility",
+        "reason": "Restrict B04-A Temporal Constraint subjects to the frozen Activity/Event NativeRef families."
+      },
+      {
+        "name": "ctrg_temporal_constraint_owner_complete",
+        "routine": "dante.enforce_owner_creation_completeness",
+        "events": [
+          "INSERT"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": true,
+        "deferrable": true,
+        "initially_deferred": true,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [],
+        "invariant_role": "owner_creation_completeness",
+        "reason": "Require the scoped owner, rule MaterialState and current binding to become complete atomically by commit."
+      },
+      {
+        "name": "av_temporal_constraint",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "subject_native_ref",
+          "subject"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
+      }
     ],
     "table": {"persistence":"permanent","access_method":"heap","partitioned":false,"row_security":false,"force_row_security":false,"replica_identity":"default","reloptions":[]},
     "view": null,

@@ -23,7 +23,31 @@
     "unique_constraints": [],
     "check_constraints": [{"name":"ck_event_agenda_current_revision","expression_contract":"revision >= 1","reason":"Explicit rows exist only after a successful replacement beyond implicit initial revision 0.","enforced":true,"validated":true,"no_inherit":false}],
     "indexes": [{"name":"pk_event_agenda_current","method":"btree","unique":true,"keys":["event_ref"],"predicate":null,"include":[],"source":"primary_key","reason":"Direct current Agenda revision lookup by Event NativeRef.","valid":true,"ready":true,"live":true}],
-    "triggers": [],
+    "triggers": [
+      {
+        "name": "av_event_agenda_current",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "event_ref",
+          "subject"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
+      }
+    ],
     "table": {"persistence":"permanent","access_method":"heap","partitioned":false,"row_security":false,"force_row_security":false,"replica_identity":"default","reloptions":[]},
     "view": null,
     "routine": null

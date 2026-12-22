@@ -16,7 +16,7 @@ from dante.platform.database.mappings import MAPPED_TABLES
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261222_208"
+_CURRENT_REVISION = "20261222_209"
 _B04_STAGE_REVISION = "20260919_36"
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _B04_TABLES = {
@@ -38,6 +38,10 @@ _B04_RUNTIME_READ_TABLES = {
     "temporal_constraint_window_absolute_state",
 }
 _B04_TRIGGERS = {
+    **{
+        f"av_{table}": (False, False, False, "invalidate_availability")
+        for table in _B04_TABLES - {"temporal_constraint_mutation_operation"}
+    },
     "trg_temporal_constraint_native_ref": (False, False, False, "enforce_native_ref_eligibility"),
     "ctrg_temporal_constraint_owner_complete": (
         True,

@@ -252,7 +252,7 @@
         ],
         "predicate": "(retired_at IS NULL)",
         "include": [],
-        "source": "standalone",
+        "source": "explicit_index",
         "reason": "Unique current order, while retired rows retain their original position.",
         "valid": true,
         "ready": true,
@@ -279,6 +279,29 @@
         "arguments": [],
         "invariant_role": "registered_outcome_protection",
         "reason": "Non-performance is an explicit recorded outcome until reopened."
+      },
+      {
+        "name": "av_activity_schedule_role",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "activity_ref",
+          "subject"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
       }
     ],
     "table": {

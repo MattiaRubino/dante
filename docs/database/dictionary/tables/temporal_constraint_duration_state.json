@@ -42,7 +42,7 @@
     ]
   },
   "implementation": {
-    "introducing_stage": "B04-E-DURATION / B08-C-SESSION-MINIMUM",
+    "introducing_stage": "B04-E-DURATION",
     "alembic_revision": "20260919_40",
     "sqlalchemy": {
       "mode": "orm_row",
@@ -181,6 +181,29 @@
         "arguments": [],
         "invariant_role": "temporal_constraint_rule_totality",
         "reason": "Require exactly one duration payload and enforce family/kind/facet/strength/subject totality: Schedule placement minimum/maximum, or direct Activity Session active-duration soft minimum only."
+      },
+      {
+        "name": "av_temporal_constraint_duration_state",
+        "routine": "dante.invalidate_availability",
+        "events": [
+          "INSERT",
+          "UPDATE",
+          "DELETE"
+        ],
+        "timing": "AFTER",
+        "orientation": "ROW",
+        "constraint_trigger": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "enabled_mode": "ORIGIN",
+        "update_columns": [],
+        "when_condition": null,
+        "arguments": [
+          "material_state_ref",
+          "rule"
+        ],
+        "invariant_role": "availability_revision",
+        "reason": "Route actual mutations to the personal revision in the same commit."
       }
     ],
     "table": {

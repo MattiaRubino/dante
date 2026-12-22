@@ -28,7 +28,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B03 · Regia e interpretazione senza effetti](blocchi.md#b03) | VERIFIED | [B03](#esito-b03) · R4 locale, prove sintetiche e recupero Home su PostgreSQL. Esecuzione dei nuovi profili esclusa. |
 | [B04 · Gateway, costo e capacità](blocchi.md#b04) | VERIFIED | [B04](#esito-b04) · R4 locale, parità Home, contesa su PostgreSQL e lettura C22-08. Commutazione esclusa fino a B05. |
 | [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | VERIFIED | [B05](#esito-b05) · PostgreSQL 207–208, esclusione, recupero e riscontri nel profilo locale. Isolamento dopo restore. |
-| [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | TODO | Provare copertura e protezione degli intervalli vuoti rispetto agli scrittori equivalenti. |
+| [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | IN PROGRESS | Provare copertura e protezione degli intervalli vuoti rispetto agli scrittori equivalenti. |
 | [B07 · Prima capacità completa, avviso privato](blocchi.md#b07) | TODO | Osservare la richiesta a browser chiuso con al massimo una card, stop e termine rispettati. |
 | [B08 · Memoria personale e ritiro](blocchi.md#b08) | TODO | Preservare lo storico e consentire rettifica e ritiro per campo senza riuso indebito. |
 | [B09 · Ricerca e contesto integrati](blocchi.md#b09) | TODO | Chiudere le prove per fonte. Una lacuna impedisce la conclusione interessata. |
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B06 prima del codice.** Su `1eec4b140` applicare [C19-04](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) e [protocollo](../../architecture/ai/43-low-level-design/protezione-temporale.md). Formalizzare la copertura dei percorsi SQL e applicativi per persona. Alla 209 anche una persona senza impegni deve avere una radice. Provare isolamento, attesa su inserimento, conflitto a snapshot fisso, cambio di appartenenza, sessione a fascia immutata, eccezione da altro giorno, intervalli adiacenti e ora doppia. Interrompere il checkpoint tra generazione e politica e dimostrare la ripresa senza frazioni visibili né seconda connessione. Dimostrare lettura e convalida sotto protezione, distinguendo lacune, diniego e assenza. Nessuna modifica di interfaccia o attivazione degli avvisi.
 
 **Delta B05 prima del codice.** Sul profilo privato H05 dimostrare epoca e busta server, causa, riserva, consumo unico, coda e presa con generazione, conclusione con prova atomica e rilettura B02. Due connessioni devono convergere sullo stesso effetto e contendersi l’ultimo posto senza doppio addebito. Su PostgreSQL isolato verificare arresto ai confini del commit, replay dopo perdita di risposta, esecutore obsoleto, revoca, terminale senza riscontro e ingresso offline dopo chiusura. Senza prova indipendente dopo restore, isolare e non riemettere. Verificare installazione pulita, upgrade da 202 e 206, Dictionary, mapping, ruoli e ACL. Nessun produttore automatico né invio remoto.
 
