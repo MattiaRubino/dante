@@ -254,3 +254,26 @@ def dialogue(
         home_instructions=INSTRUCTIONS,
         settle=settle,
     )
+
+
+# Read-only identities from the pre-transition Home configuration (7bdbcbc5a).
+# They are deliberately absent from the dispatch catalogue.
+_HISTORICAL = {
+    "7d32223e817a51f7bd6fcf7d26dac5373e13bbe720d0fdcd849719d0b48903b1": "gpt-6-luna",
+    "a3af7b0bd47d6e48ca5cdba4537f22c3011d8a82822e81985cbc20708c3b8df5": "gpt-6.1-terra",
+    "cd48cea9fa46526dc7eaffc7deb342474cbb3af60c57a0b5c69cab13ab37e419": "gpt-6.2-sol",
+}
+
+
+def historical_profile(policy: str, route: str, model: str, tariff: str) -> Manifest | None:
+    for p in _QUALIFIED:
+        if (
+            p.model == model
+            and p.tariff.version == tariff
+            and (
+                (policy == p.policy and route == p.digest)
+                or (policy == "home-bilingual-5" and _HISTORICAL.get(route) == model)
+            )
+        ):
+            return p
+    return None

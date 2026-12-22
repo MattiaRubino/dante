@@ -464,6 +464,14 @@ def test_provider_accounting_and_restart(
                 assert [e.outcome for e in entries] == states
                 assert len({e.invocation_ref for e in entries}) == len(states)
                 assert row.charge == sum(e.charge for e in entries)
+                from dante.modules.chat.balance import compare
+
+                lines = [line async for line in compare(db) if line.turn == job.turn]
+                assert len(lines) == 1
+                assert lines[0].difference == 0
+                assert lines[0].attempts == tuple(e.attempt_ref for e in entries)
+                assert lines[0].balance.total == row.charge
+                assert lines[0].balance.opening == 0
                 assert all(
                     e.ordinal == k and e.finished_at and e.policy and e.route and e.tariff
                     for k, e in enumerate(entries, 1)
@@ -2521,5 +2529,126 @@ async def test_turn_outcome_scopes_request_beyond_window_without_replaying(
                 assert row
                 assert row.answer
                 assert row.answer.count("Inglese") == 1
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_shadow_balance_reconciles_legacy_and_late_receipt_without_resending(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.chat.balance import compare
+    from dante.modules.chat.service import execute
+    from dante.modules.intelligence.application.attempts import Receipt
+    from dante.modules.intelligence.application.exposure import Balance
+    from dante.modules.intelligence.contracts.model_access import (
+        ProviderAcceptanceCertainty,
+        ProviderAttemptOutcome,
+    )
+
+    principal = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls = []
+
+    async def lost(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        raise TimeoutError
+
+    monkeypatch.setattr(home, "exchange", lost)
+    q = ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives")
+    legacy = uuid7()
+    try:
+        async with factory.begin() as db:
+            _, job = await admit(db, principal, q, 3600)
+            assert job
+            db.add(
+                Turn(
+                    chat_ref=job.basis.conversation,
+                    turn_ref=legacy,
+                    request_ref=uuid4(),
+                    question="",
+                    status="deleted",
+                    model="historic",
+                    reserved=300,
+                    charge=175,
+                    created_at=datetime.now(UTC),
+                    finished_at=datetime.now(UTC),
+                )
+            )
+        async with factory.begin() as db:
+            before = {line.turn: line async for line in compare(db)}
+            assert before[legacy].balance == Balance(opening=175)
+            assert before[legacy].attempts == ()
+            assert before[job.turn].balance == Balance(reserved=32640000)
+        owner = ledger.Ledger(factory, job)
+        await execute(owner)
+        async with factory.begin() as db:
+            row = await db.get(Turn, job.turn)
+            assert row
+            row.status = "unknown"
+            row.finished_at = datetime.now(UTC)
+            (attempt,) = await attempts(db, row)
+            assert attempt.outcome == "unknown"
+            profile = job.plan.admission.profiles[0]
+            usage = ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 6000, 800, 6800, 300, 4096, cache_write_tokens=1024
+            )
+            receipt = Receipt(
+                attempt.attempt_ref,
+                attempt.invocation_ref,
+                job.turn,
+                1,
+                profile.route.identity,
+                profile.model,
+                profile.tariff,
+                Decimal("0.03264"),
+                attempt.created_at,
+                ProviderAcceptanceCertainty.ESTABLISHED,
+                usage,
+                Decimal("0.0063648"),
+            )
+        async with factory.begin() as db:
+            pending = {line.turn: line async for line in compare(db)}
+            assert pending[job.turn].balance == Balance(exposed=32640000)
+        with pytest.raises(ValueError, match="unverified settlement"):
+            await owner.settle(
+                replace(receipt, amount=Decimal(0)), ProviderAttemptOutcome.COMPLETED
+            )
+        await asyncio.gather(
+            *(owner.settle(receipt, ProviderAttemptOutcome.COMPLETED) for _ in range(2))
+        )
+        async with factory.begin() as db:
+            after = {line.turn: line async for line in compare(db)}
+            assert after[job.turn].balance == Balance(confirmed=6364800)
+            assert after[legacy] == before[legacy]
+            row = await db.get(Turn, job.turn)
+            assert row
+            assert row.status == "unknown"
+            assert row.answer is None
+            assert row.charge == 6364800
+            assert len(await attempts(db, row)) == 1
+        await owner.settle(
+            replace(
+                receipt,
+                usage=replace(usage, input_tokens=6001, total_tokens=6801),
+                amount=Decimal("0.0063658"),
+            ),
+            ProviderAttemptOutcome.COMPLETED,
+        )
+        async with factory.begin() as db:
+            disputed = {line.turn: line async for line in compare(db)}
+            assert disputed[job.turn].balance == Balance(exposed=32640000)
+            _, other = await admit(
+                db,
+                principal,
+                ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives"),
+                3600,
+            )
+            assert other
+        await complete(factory, other)
+        assert calls == ["gpt-6.1-terra"]
     finally:
         await runtime.dispose()

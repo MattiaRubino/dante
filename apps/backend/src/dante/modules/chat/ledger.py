@@ -208,6 +208,13 @@ class Ledger:
             )
             if profile is None or not gateway.enabled():
                 return False
+            # A disputed or over-ceiling charge isolates only this composition.
+            if await db.scalar(
+                select(Attempt.attempt_ref)
+                .where(Attempt.route == profile.digest, Attempt.outcome == "conflict")
+                .limit(1)
+            ):
+                return False
             maximum = profile.maximum
             if not entries:
                 if (
@@ -250,6 +257,7 @@ class Ledger:
         if receipt.attempt not in self.claimed:
             return
         async with self.factory.begin() as db:
+            await lock_budget(db)
             _, row = await locked_turn(db, self.job)
             entries = await attempts(db, row)
             entry = next(a for a in entries if a.attempt_ref == receipt.attempt)
@@ -263,13 +271,59 @@ class Ledger:
                 or entry.reserved != nano_usd(receipt.reserved, reserve=True)
             ):
                 raise ValueError("unmatched dispatch receipt")
+            profile = gateway.historical_profile(
+                entry.policy, entry.route, entry.model, entry.tariff
+            )
+            if (
+                not profile
+                or profile.tariff != receipt.tariff
+                or receipt.route != profile.route.identity
+            ):
+                raise ValueError("unmatched billing profile")
+            usage = receipt.usage
+            denied = receipt.acceptance is ProviderAcceptanceCertainty.NOT_ACCEPTED
+            measured = receipt.tariff.cost(usage) if usage else None
+            if not receipt.conflict and (
+                (denied and (receipt.amount != 0 or measured is not None))
+                or (not denied and measured != receipt.amount)
+            ):
+                raise ValueError("unverified settlement")
             if entry.outcome not in {"dispatching", "unknown"}:
+                if receipt.amount is None and not receipt.conflict:
+                    return
+                same_usage = (denied and entry.outcome == "rejected") or (
+                    not denied
+                    and usage is not None
+                    and (
+                        entry.input_tokens,
+                        entry.output_tokens,
+                        entry.cached_tokens,
+                        entry.write_tokens,
+                        entry.reasoning_tokens,
+                    )
+                    == (
+                        usage.input_tokens,
+                        usage.output_tokens,
+                        usage.cached_input_tokens or 0,
+                        usage.cache_write_tokens or 0,
+                        usage.reasoning_tokens or 0,
+                    )
+                )
+                held = nano_usd(receipt.held, reserve=receipt.conflict)
+                if receipt.conflict or not same_usage or entry.charge != held:
+                    # An ordinary duplicate can neither silently replace the
+                    # original fact nor release exposure on disputed counters.
+                    entry.outcome = "conflict"
+                    entry.charge = max(entry.reserved, entry.charge, held)
+                    aggregate(row, entries)
+                return
+            if entry.outcome == "unknown" and receipt.amount is None and not receipt.conflict:
                 return
             entry.finished_at = datetime.now(UTC)
             entry.charge = nano_usd(
                 receipt.held, reserve=receipt.amount is None or receipt.conflict
             )
-            if receipt.conflict:
+            if receipt.conflict or entry.charge > entry.reserved:
                 entry.outcome = "conflict"
             elif receipt.amount is None:
                 entry.outcome = "unknown"
@@ -286,7 +340,6 @@ class Ledger:
                     }
                     else "invalid"
                 )
-                usage = receipt.usage
                 if usage:
                     entry.input_tokens = usage.input_tokens
                     entry.output_tokens = usage.output_tokens

@@ -6142,6 +6142,14 @@
       "purpose": "Exercise Home gateway eligibility, normalized counters and pre-dispatch checks.",
       "invariant": "No unqualified binding, ambiguous usage, off-profile destination or automatic retry may cross the Home boundary.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Check exact reservations, rollover, late cumulative and incremental adjustments across scoped resource limits.",
+      "invariant": "Reconciliation never sends or authorizes work. Confirmed and at-risk balances stay disjoint even under concurrent admission or a disputed receipt.",
+      "status": "QUALIFIED"
     }
   ]
 }
