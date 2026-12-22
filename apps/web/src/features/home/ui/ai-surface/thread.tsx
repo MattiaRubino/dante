@@ -62,7 +62,9 @@ const Exchange = memo(function Exchange({
   function cite() {
     const selection = window.getSelection();
     const value =
-      selection && article.current?.contains(selection.anchorNode)
+      selection &&
+      article.current?.contains(selection.anchorNode) &&
+      article.current.contains(selection.focusNode)
         ? selection.toString().trim()
         : '';
     const source = turn.answer ?? '';

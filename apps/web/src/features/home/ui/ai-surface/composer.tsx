@@ -42,7 +42,7 @@ export function Composer({
 }: {
   drafts: Map<string, DraftSlot>;
   id: string;
-  send: (d: Draft) => Promise<boolean>;
+  send: (d: Draft) => Promise<boolean | 'withdrawn'>;
   busy: boolean;
   pending: boolean;
   stop: () => void;
@@ -57,6 +57,7 @@ export function Composer({
   const { current: draft, before, recovery } = slot;
   const [paste, setPaste] = useState(false);
   const composing = useRef(false);
+  const submitting = useRef(false);
   const over = Array.from(draft.text).length > 8000;
   const lock = busy || pending || disabled || over || !draft.text.trim();
   function save(next: DraftSlot) {
@@ -89,15 +90,29 @@ export function Composer({
     focus: () => field.current?.focus({ preventScroll: true }),
   }));
   async function submit() {
-    if (lock || composing.current) return;
+    if (lock || composing.current || submitting.current) return;
+    submitting.current = true;
     const next = before ?? { text: '' };
     save({ current: next, recovery });
-    if (!(await send(draft))) {
+    let restore = slot;
+    const sent = await send(draft);
+    if (sent === 'withdrawn') {
+      // The reference has been withdrawn. Preserve the editable question only.
+      restore = {
+        ...slot,
+        current: {
+          text: draft.text,
+          ...(draft.source ? { source: draft.source } : {}),
+        },
+      };
+    }
+    submitting.current = false;
+    if (sent !== true) {
       const current = drafts.get(id);
       // The slot can have been revoked or cleared with the session.
       if (!current) return;
-      if (current.current === next && !hasContent(next)) save(slot);
-      else save({ ...current, recovery: draft });
+      if (current.current === next && !hasContent(next)) save(restore);
+      else save({ ...current, recovery: restore.current });
     }
     focus();
   }

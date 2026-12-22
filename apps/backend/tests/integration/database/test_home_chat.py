@@ -2450,9 +2450,51 @@ async def test_turn_outcome_scopes_request_beyond_window_without_replaying(
                     ChatChange(id=first.id, action="delete", revision=c.revision, turn=head),
                 )
             deleted = await client.post("outcome", json=query)
-            for denied in (unknown, foreign, deleted):
+            app.state.settings.env = Environment.PROD
+            legacy = await client.post("window", json={"id": str(sibling.id)})
+            assert legacy.status_code == 200
+            assert "X-Dante-Chat-Outcome" not in legacy.headers
+            disabled = await client.post("outcome", json={**query, "id": str(sibling.id)})
+            for denied in (unknown, foreign, deleted, disabled):
                 assert denied.status_code == 404
                 assert denied.json()["code"] == "chat.missing"
                 assert str(original.turn) not in denied.text
+            app.state.settings.env = Environment.UAT
+            # A regenerated confirmation cannot inherit the original effect.
+            create = ChatSend(
+                id=uuid4(),
+                request=uuid4(),
+                question="Crea attività Inglese il 2090-03-07 alle 10 per 30 minuti",
+            )
+            preview = await submit(create)
+            confirmation = ChatSend(
+                id=create.id,
+                request=uuid4(),
+                head=preview.turn,
+                parent=preview.turn,
+                question="Confermo",
+            )
+            applied = await submit(confirmation)
+            assert applied.timeline_changed
+            variant = confirmation.model_copy(
+                update={"head": applied.turn, "source": applied.turn, "request": uuid4()}
+            )
+            regenerated = await submit(variant)
+            assert not regenerated.timeline_changed
+            for command, expected in ((confirmation, ["timeline", "plan"]), (variant, [])):
+                proof = await client.post(
+                    "outcome", json={"id": str(command.id), "request": str(command.request)}
+                )
+                assert proof.status_code == 200
+                assert proof.json()["sync"] == expected
+                assert proof.json()["parts"] == []
+            day = await submit(
+                ChatSend(id=uuid4(), request=uuid4(), question="Cosa ho il 2090-03-07?")
+            )
+            async with factory.begin() as db:
+                row = await db.get(Turn, day.turn)
+                assert row
+                assert row.answer
+                assert row.answer.count("Inglese") == 1
     finally:
         await runtime.dispose()

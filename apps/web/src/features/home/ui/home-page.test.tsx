@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,7 +18,11 @@ import {
 } from 'vitest';
 
 import { i18n } from '../../../bootstrap/i18n';
-import { fetchRequestUrl } from '../../../test-support/fetch-request';
+import { subscribeTemporalTimelineInvalidation } from '../../temporal/timeline-invalidation';
+import {
+  fetchRequestBody,
+  fetchRequestUrl,
+} from '../../../test-support/fetch-request';
 import { HomePage } from './home-page';
 
 // jsdom has no layout or element scrolling. Real scrolling stays covered in Playwright.
@@ -325,6 +330,78 @@ describe('Home organization ownership', () => {
     } finally {
       requests.mockRestore();
       vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('private Home session', () => {
+  it('discards a delayed admission after changing accounts, including its invalidations', async () => {
+    const identity = () => ({
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      csrf_token: 'synthetic',
+    });
+    const original = identity();
+    const key = 'dante.chat.' + original.auth_session_ref;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const invalidated = vi.fn();
+    const unsubscribe = subscribeTemporalTimelineInvalidation(invalidated);
+    const calls = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url, init) => {
+        if (fetchRequestUrl(url) !== '/api/v1/chat/send')
+          return new Promise<Response>(() => {});
+        const { id } = JSON.parse(fetchRequestBody(init?.body)) as {
+          id: string;
+        };
+        await pending;
+        return Response.json({
+          id,
+          turn: crypto.randomUUID(),
+          state: 'completed',
+          timeline_changed: true,
+        });
+      });
+    try {
+      const view = render(<HomePage chatSession={original} />);
+      const draft = 'Domanda privata';
+      const field = await screen.findByLabelText(
+        'Scrivi a DANTE',
+        {},
+        { timeout: 4000 },
+      );
+      fireEvent.change(field, { target: { value: draft } });
+      fireEvent.click(screen.getByRole('button', { name: 'Invia' }));
+      await waitFor(() =>
+        expect(sessionStorage.getItem(key)).toMatch(
+          /^[a-f0-9-]{36}::[a-f0-9-]{36}$/,
+        ),
+      );
+      expect(JSON.stringify(sessionStorage)).not.toContain(draft);
+      view.rerender(<HomePage chatSession={identity()} />);
+      expect(sessionStorage.getItem(key)).toBeNull();
+      const next = await screen.findByLabelText('Scrivi a DANTE');
+      fireEvent.change(next, { target: { value: 'Altra persona' } });
+      await act(async () => {
+        release();
+        await pending;
+      });
+      expect(invalidated).not.toHaveBeenCalled();
+      expect(screen.queryByText(draft)).toBeNull();
+      expect(screen.getByDisplayValue('Altra persona')).toBe(next);
+      expect(sessionStorage.getItem(key)).toBeNull();
+      expect(
+        calls.mock.calls
+          .filter(([url]) => fetchRequestUrl(url).startsWith('/api/v1/chat/'))
+          .map(([url]) => fetchRequestUrl(url)),
+      ).toEqual(['/api/v1/chat/send']);
+    } finally {
+      release();
+      unsubscribe();
+      calls.mockRestore();
     }
   });
 });

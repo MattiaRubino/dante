@@ -582,6 +582,43 @@ test('Home chat keeps a single private path across views, refresh and deletion',
       contentType: 'application/json',
     });
   });
+  await test.step('an unavailable quotation and invalid deadline preserve editable text', async () => {
+    await button('Cita risposta').last().click();
+    const draft = 'Controlla questa riunione';
+    await field.fill(draft);
+    let writes = 0;
+    const windows = '**/api/v1/chat/window';
+    const sends = '**/api/v1/chat/send';
+    await page.route(windows, async (route) => {
+      const body = route.request().postDataJSON() as { branch?: string };
+      if (body.branch)
+        await route.fulfill({ status: 404, json: { code: 'chat.missing' } });
+      else await route.continue();
+    });
+    await page.route(sends, async (route) => {
+      writes++;
+      await route.fulfill({
+        status: 422,
+        json: { code: 'watch.invalid_deadline' },
+      });
+    });
+    try {
+      await button('Invia').click();
+      await expect(chat.locator('.quoted')).toHaveCount(0);
+      await expect(field).toHaveValue(draft);
+      expect(writes).toBe(0);
+      await button('Invia').click();
+      await expect(chat.getByRole('alert')).toContainText(
+        'Controlla i dati inseriti.',
+      );
+      await expect(chat.getByRole('alert')).not.toContainText('troppo lungo');
+      await expect(field).toHaveValue(draft);
+      expect(writes).toBe(1);
+    } finally {
+      await page.unroute(windows);
+      await page.unroute(sends);
+    }
+  });
   await test.step('a draft in a deleted chat does not survive in another tab', async () => {
     await field.fill('Questa bozza non deve ricomparire');
     const peer = await page.context().newPage();
@@ -596,6 +633,102 @@ test('Home chat keeps a single private path across views, refresh and deletion',
         .click();
       await second.locator('.items .it').filter({ hasText: marker }).click();
       await expect(second.locator('.me').last()).toContainText('numero 21');
+      const sendPath = '**/api/v1/chat/send';
+      const peerSend = async (text: string) => {
+        await second.getByLabel('Scrivi a DANTE').fill(text);
+        const done = peer.waitForResponse((r) =>
+          r.url().endsWith('/api/v1/chat/send'),
+        );
+        await second
+          .getByRole('button', { name: 'Invia', exact: true })
+          .click();
+        expect((await done).status()).toBe(200);
+        await expect(second.locator('article .me').last()).toHaveText(text);
+      };
+      await test.step('the second writer cannot overwrite the same head', async () => {
+        const stale = 'Sposta la riunione sintetica di martedì';
+        const winner = 'Sposta la riunione sintetica di sabato';
+        let unblock!: () => void;
+        const gate = new Promise<void>((resolve) => {
+          unblock = resolve;
+        });
+        let writes = 0;
+        await page.route(sendPath, async (route) => {
+          writes++;
+          await gate;
+          await route.continue();
+        });
+        try {
+          await field.fill(stale);
+          const denied = page.waitForResponse((r) =>
+            r.url().endsWith('/api/v1/chat/send'),
+          );
+          await button('Invia').click();
+          await expect.poll(() => writes).toBe(1);
+          await peerSend(winner);
+          unblock();
+          expect((await denied).status()).toBe(409);
+          await expect(chat.locator('article .me').last()).toHaveText(winner);
+          await expect(field).toHaveValue(stale);
+          expect(writes).toBe(1);
+        } finally {
+          unblock();
+          await page.unroute(sendPath);
+        }
+      });
+      await test.step('only the authorized anchored window restores a lost receipt beyond twenty newer turns', async () => {
+        const lost = 'Sposta la riunione sintetica di domenica';
+        const next = 'Altra bozza da non sovrascrivere';
+        let releaseReceipt!: () => void;
+        const heldReceipt = new Promise<void>((resolve) => {
+          releaseReceipt = resolve;
+        });
+        let writes = 0;
+        let reference: { id: string; request: string } | undefined;
+        await page.route(sendPath, async (route) => {
+          writes++;
+          const { id, request } = route.request().postDataJSON() as {
+            id: string;
+            request: string;
+          };
+          const receipt = await route.fetch();
+          expect(receipt.status()).toBe(200);
+          reference = { id, request };
+          await heldReceipt;
+          await route.abort();
+        });
+        try {
+          await field.fill(lost);
+          await button('Invia').click();
+          await expect.poll(() => !!reference).toBe(true);
+          await field.fill(next);
+          await peer.reload();
+          await expect(second.locator('article .me').last()).toHaveText(lost);
+          for (let n = 1; n <= 20; n++)
+            await peerSend(question + ' successiva ' + n);
+          await expect(
+            second.locator('article .me').filter({ hasText: lost }),
+          ).toHaveCount(0);
+          const read = page.waitForResponse((r) =>
+            r.url().endsWith('/api/v1/chat/outcome'),
+          );
+          releaseReceipt();
+          const response = await read;
+          expect(response.status()).toBe(200);
+          expect(response.request().postDataJSON()).toEqual(reference);
+          await expect(chat.locator('.hit .me')).toHaveText(lost);
+          await expect(field).toHaveValue(next);
+          expect(writes).toBe(1);
+          await button('Vai agli ultimi messaggi').click();
+          await expect(chat.locator('article .me').last()).toContainText(
+            'successiva 20',
+          );
+        } finally {
+          releaseReceipt();
+          await page.unroute(sendPath);
+        }
+      });
+      await field.fill('Questa bozza non deve ricomparire');
       await second.locator('.head .name').click();
       await second
         .getByRole('button', { name: 'Elimina', exact: true })

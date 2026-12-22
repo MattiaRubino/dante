@@ -2,6 +2,9 @@ import {
   chatChange,
   chatSend,
   chatWindow,
+  chatTurnOutcome,
+  ChatOutcomeV1,
+  type ChatOutcomeQuery,
   chatLibrary,
   ChatLibrary,
   ChatPage,
@@ -19,6 +22,7 @@ export class ChatFault extends Error {}
 // valid payload can still target another thread or skip an ancestor.
 function projectWindow(q: ChatWindow, page: ChatPage) {
   const { turns } = page;
+  const requests = new Set<string>();
   const seen = new Set<string>();
   if (
     page.item.id !== q.id ||
@@ -32,11 +36,13 @@ function projectWindow(q: ChatWindow, page: ChatPage) {
   for (const [index, turn] of turns.entries()) {
     if (
       seen.has(turn.id) ||
+      requests.has(turn.request) ||
       !turn.variants.includes(turn.id) ||
       (index > 0 && turn.parent !== turns[index - 1]?.id)
     )
       throw new ChatFault('conflict');
     seen.add(turn.id);
+    requests.add(turn.request);
   }
   return {
     ...page,
@@ -59,53 +65,191 @@ export function nextRead(
   return age >= 0 && age < 3000 ? 400 : 1100;
 }
 
+type Operation = 'send' | 'change' | 'library' | 'window' | 'outcome';
+function problem(operation: Operation, status: number, body: unknown) {
+  const code =
+    body && typeof body === 'object' && 'code' in body ? body.code : undefined;
+  const send = operation === 'send';
+  if (status === 422) {
+    if (send && code === 'watch.invalid_deadline') return 'deadline';
+    if (
+      send &&
+      (code === 'chat.length' ||
+        (code === 'request.validation_failed' &&
+          body &&
+          typeof body === 'object' &&
+          'errors' in body &&
+          Array.isArray(body.errors) &&
+          body.errors.some(
+            (e: unknown) =>
+              e &&
+              typeof e === 'object' &&
+              'pointer' in e &&
+              e.pointer === '/question' &&
+              'code' in e &&
+              e.code === 'too_long',
+          )))
+    )
+      return 'length';
+    return 'validation';
+  }
+  if (status === 404) return 'missing';
+  if (status === 409) {
+    if (send && code === 'chat.quote') return 'quote';
+    if (send && code === 'chat.busy') return 'busy';
+    if (code === 'chat.conflict' || (send && code === 'watch.intent_conflict'))
+      return 'conflict';
+  }
+  if (send && status === 412 && code === 'watch.stale_revision') return 'stale';
+  if (send && status === 429) {
+    if (code === 'chat.budget') return 'budget';
+    if (code === 'chat.busy' || code === 'watch.busy') return 'busy';
+  }
+  if (send && status === 503 && code === 'chat.disabled') return 'disabled';
+  return 'network';
+}
+
+// Generated objects strip unknown fields. Reject such a projection, including
+// extra fields inside a part, before using even its synchronization hints.
+function closed(raw: unknown, parsed: unknown): boolean {
+  if (!parsed || typeof parsed !== 'object') return raw === parsed;
+  if (
+    !raw ||
+    typeof raw !== 'object' ||
+    Object.keys(raw).length !== Object.keys(parsed).length
+  )
+    return false;
+  return Object.entries(parsed).every(
+    ([key, value]) =>
+      Object.hasOwn(raw, key) && closed(Reflect.get(raw, key), value),
+  );
+}
+function projection(q: ChatOutcomeQuery, raw: unknown) {
+  const result = ChatOutcomeV1.safeParse(raw);
+  if (
+    !result.success ||
+    !closed(raw, result.data) ||
+    result.data.id !== q.id ||
+    result.data.request !== q.request
+  )
+    throw new ChatFault('conflict');
+  const keys = new Set<string>();
+  for (const part of result.data.parts) {
+    const key = part.clause + ':' + part.kind;
+    if (keys.has(key)) throw new ChatFault('conflict');
+    keys.add(key);
+    if (part.kind === 'availability') {
+      const interval = part.window;
+      if ((part.result === 'WINDOW') !== !!interval)
+        throw new ChatFault('conflict');
+      if (interval) {
+        if (
+          !(Date.parse(interval.start) < Date.parse(interval.end)) ||
+          /^[+-]/.test(interval.zone)
+        )
+          throw new ChatFault('conflict');
+        try {
+          new Intl.DateTimeFormat('en', { timeZone: interval.zone });
+        } catch {
+          throw new ChatFault('conflict');
+        }
+      }
+    }
+    if (
+      part.kind === 'watch' &&
+      part.current &&
+      (part.admission !== 'ACCEPTED' ||
+        (part.current.card_ref && part.current.state !== 'PUBLISHED'))
+    )
+      throw new ChatFault('conflict');
+  }
+  return result.data;
+}
+
 export function remote(
   session: ChatSession | undefined,
   onExpired: () => void,
 ) {
   const request = createWebFetch(globalThis.fetch);
-  const transport: typeof fetch = async (input, init) => {
-    if (!session) throw new ChatFault('session');
-    const deadline = AbortSignal.timeout(15000);
-    const response = await request(input, {
-      ...init,
-      signal: init?.signal
-        ? AbortSignal.any([init.signal, deadline])
-        : deadline,
-      cache: 'no-store',
-      redirect: 'error',
-      headers: { ...init?.headers, 'X-Dante-CSRF': session.csrf_token },
-    });
-    if (response.status === 401 || response.status === 403) {
-      onExpired();
-      throw new ChatFault('session');
-    }
-    if (!response.ok) {
-      const result = (await response.json().catch(() => null)) as {
-        code?: unknown;
-      } | null;
-      throw new ChatFault(
-        typeof result?.code === 'string' && result.code.startsWith('chat.')
-          ? result.code.slice(5)
-          : response.status === 422
-            ? 'length'
-            : 'network',
-      );
-    }
-    return response;
-  };
+  const transport =
+    (operation: Operation): typeof fetch =>
+    async (input, init) => {
+      if (!session) throw new ChatFault('session');
+      const deadline = AbortSignal.timeout(15000);
+      const response = await request(input, {
+        ...init,
+        signal: init?.signal
+          ? AbortSignal.any([init.signal, deadline])
+          : deadline,
+        cache: 'no-store',
+        redirect: 'error',
+        headers: { ...init?.headers, 'X-Dante-CSRF': session.csrf_token },
+      });
+      if (response.status === 401 || response.status === 403) {
+        onExpired();
+        throw new ChatFault('session');
+      }
+      if (!response.ok) {
+        const body: unknown = await response.json().catch(() => null);
+        throw new ChatFault(problem(operation, response.status, body));
+      }
+      return response;
+    };
+  async function windowRead(q: ChatWindow, signal: AbortSignal) {
+    const response = await chatWindow(q, { signal }, transport('window'));
+    return {
+      page: projectWindow(q, ChatPage.parse(response.data)),
+      enabled: response.headers.get('X-Dante-Chat-Outcome') === '1',
+    };
+  }
   return {
     library: async (q: ChatQuery, signal: AbortSignal) =>
-      ChatLibrary.parse((await chatLibrary(q, { signal }, transport)).data),
-    page: async (q: ChatWindow, signal: AbortSignal) =>
-      projectWindow(
-        q,
-        ChatPage.parse((await chatWindow(q, { signal }, transport)).data),
+      ChatLibrary.parse(
+        (await chatLibrary(q, { signal }, transport('library'))).data,
       ),
+    page: async (q: ChatWindow, signal: AbortSignal) =>
+      (await windowRead(q, signal)).page,
+    recover: async ({ id, request }: ChatOutcomeQuery, signal: AbortSignal) => {
+      const { page, enabled } = await windowRead({ id }, signal);
+      const match = page.turns.find((t) => t.request === request);
+      const legacy = match
+        ? { turn: match.id, branch: undefined, sync: ['timeline', 'plan'] }
+        : undefined;
+      if (!enabled) return legacy;
+      let body: unknown;
+      try {
+        body = (
+          await chatTurnOutcome(
+            { id, request },
+            { signal },
+            transport('outcome'),
+          )
+        ).data;
+      } catch (e) {
+        if (
+          signal.aborted ||
+          (e instanceof ChatFault &&
+            !['network', 'missing'].includes(e.message))
+        )
+          throw e;
+        return legacy;
+      }
+      const { turn, sync } = projection({ id, request }, body);
+      if (match && match.id !== turn) throw new ChatFault('conflict');
+      if (!match) {
+        const { page: anchored } = await windowRead(
+          { id, branch: turn },
+          signal,
+        );
+        if (!anchored.turns.some((t) => t.id === turn && t.request === request))
+          throw new ChatFault('conflict');
+      }
+      return { turn, branch: match ? undefined : turn, sync };
+    },
     change: async (q: ChatChange) =>
-      ChatReceipt.parse((await chatChange(q, {}, transport)).data),
+      ChatReceipt.parse((await chatChange(q, {}, transport('change'))).data),
     send: async (q: ChatSend) =>
-      ChatReceipt.parse((await chatSend(q, {}, transport)).data),
+      ChatReceipt.parse((await chatSend(q, {}, transport('send'))).data),
   };
 }
 export type Api = ReturnType<typeof remote>;

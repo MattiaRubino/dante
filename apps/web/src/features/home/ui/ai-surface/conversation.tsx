@@ -52,6 +52,7 @@ import {
 type Location = {
   id: string;
   stored: boolean;
+  request?: string | undefined;
   branch?: string | undefined;
   before?: string | undefined;
   after?: string | undefined;
@@ -61,11 +62,17 @@ function blank(): Location {
 }
 function restore(key: string): Location {
   try {
-    const [id, branch] = (sessionStorage.getItem(key) ?? '').split(':');
+    const [id, branch, request] = (sessionStorage.getItem(key) ?? '').split(
+      ':',
+    );
     if (id && /^[a-f0-9-]{36}$/.test(id))
       return {
         id,
         stored: true,
+        request:
+          !branch && request && /^[a-f0-9-]{36}$/.test(request)
+            ? request
+            : undefined,
         branch: branch && /^[a-f0-9-]{36}$/.test(branch) ? branch : undefined,
       };
   } catch {
@@ -80,6 +87,10 @@ function remember(key: string, value?: string) {
   } catch {
     // A disabled session store only affects hard reload.
   }
+}
+function synchronize(sync: readonly string[]) {
+  if (sync.includes('timeline')) invalidateTemporalTimelineRead();
+  if (sync.includes('plan')) invalidateTemporalPlanningRead();
 }
 function watchNetwork(update: () => void) {
   window.addEventListener('online', update);
@@ -97,7 +108,13 @@ function reason(e: unknown) {
 }
 function useProblem(code: string) {
   const t = useLabels();
+  const invalid = t(
+    'Controlla i dati inseriti.',
+    'Check the information you entered.',
+  );
   const copy: Record<string, string> = {
+    deadline: invalid,
+    validation: invalid,
     disabled: t(
       'Risposte AI non disponibili per questo account.',
       'AI replies are unavailable for this account.',
@@ -120,7 +137,7 @@ function useProblem(code: string) {
       'Lost connection. Check the status before retrying.',
     ),
   };
-  return copy[code] ?? copy.network;
+  return copy[code === 'stale' ? 'conflict' : code] ?? copy.network;
 }
 export default function Conversation(props: SurfaceProps) {
   const [client] = useState(
@@ -167,6 +184,24 @@ function Workspace({
   const [pending, setPending] = useState<ChatSend>();
   const timeline = useOptionalTemporalTimelineRuntime();
   const lock = useRef(false);
+  // A session change remounts this workspace. Deletion also retires its
+  // generation even if the request has already reached the server.
+  const epoch = useRef(0);
+  const observation = useRef<AbortController | null>(null);
+  useLayoutEffect(
+    () => () => {
+      epoch.current++;
+      observation.current?.abort();
+      remember(key);
+    },
+    [key, expired],
+  );
+  useLayoutEffect(() => {
+    if (collapsed) {
+      observation.current?.abort();
+      void cache.cancelQueries({ queryKey: ['thread'] });
+    } else observation.current = new AbortController();
+  }, [collapsed, cache]);
   const [uncertain] = useState(() => new Map<string, ChatSend>());
   const readTurn = useRef<string | null>(null);
   const field = useRef<ComposerHandle>(null);
@@ -175,20 +210,18 @@ function Workspace({
   const panel = useRef<HTMLDivElement>(null);
   const channel = useRef<BroadcastChannel | null>(null);
   const open = sidebar ?? (wide && split);
-  const api = useMemo(
-    () =>
-      remote(session, () => {
-        expire(true);
-        drafts.clear();
-        positions.clear();
-        uncertain.clear();
-        cache.clear();
-      }),
-    [session, drafts, cache, uncertain, positions],
-  );
+  const onExpired = useCallback(() => {
+    remember(key);
+    expire(true);
+    drafts.clear();
+    positions.clear();
+    uncertain.clear();
+    cache.clear();
+  }, [drafts, cache, uncertain, positions, key]);
+  const api = useMemo(() => remote(session, onExpired), [session, onExpired]);
   const result = useQuery({
     queryKey: ['thread', id, branch, before, after],
-    enabled: stored && !expired,
+    enabled: stored && !expired && !collapsed && !loc.request,
     queryFn: ({ signal }) =>
       api.page(
         {
@@ -201,6 +234,27 @@ function Workspace({
       ),
     refetchInterval: (q) => nextRead(q.state.data, q.state.error, Date.now()),
   });
+  // Hard reload restores only opaque references. Never reconstruct a send.
+  useEffect(() => {
+    const request = loc.request;
+    if (!request || expired || collapsed) return;
+    const controller = new AbortController();
+    const generation = epoch.current;
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(6000),
+    ]);
+    void api
+      .recover({ id, request }, signal)
+      .catch(() => undefined)
+      .then((found) => {
+        if (controller.signal.aborted || generation !== epoch.current) return;
+        if (found) synchronize(found.sync);
+        else warn('network');
+        go({ id, stored: true, branch: found?.branch });
+      });
+    return () => controller.abort();
+  }, [api, id, loc.request, expired, collapsed]);
   const page =
     result.isError &&
     ['missing', 'conflict', 'session'].includes(reason(result.error))
@@ -240,13 +294,22 @@ function Workspace({
   }, []);
   const forget = useCallback(
     (removed: string) => {
+      if (removed === id) {
+        epoch.current++;
+        observation.current?.abort();
+        observation.current = new AbortController();
+        lock.current = false;
+        wait(false);
+        setPending(undefined);
+        remember(key);
+      }
       for (const entries of [drafts, uncertain, positions]) {
         for (const k of entries.keys())
           if (k === removed || k.startsWith(removed + ':')) entries.delete(k);
       }
       cache.removeQueries({ queryKey: ['thread', removed] });
     },
-    [cache, drafts, uncertain, positions],
+    [cache, drafts, uncertain, positions, id, key],
   );
   useEffect(() => {
     if (!session || !window.BroadcastChannel) return;
@@ -279,9 +342,13 @@ function Workspace({
   useEffect(() => {
     remember(
       key,
-      !expired && stored ? (branch ? id + ':' + branch : id) : undefined,
+      !expired && stored
+        ? loc.request
+          ? id + '::' + loc.request
+          : draftKey
+        : undefined,
     );
-  }, [key, id, stored, expired, branch]);
+  }, [key, id, stored, expired, draftKey, loc.request]);
   useEffect(() => {
     if (reason(result.error) === 'missing') {
       const task = setTimeout(() => {
@@ -301,12 +368,15 @@ function Workspace({
   const read = useCallback(() => {
     if (!page || readTurn.current === page.head || document.hidden || !active)
       return;
+    const generation = epoch.current;
     readTurn.current = page.head;
     void api
       .change({ id, action: 'read', turn: page.head })
-      .then(changed)
+      .then(() => {
+        if (generation === epoch.current) changed();
+      })
       .catch(() => {
-        readTurn.current = null;
+        if (generation === epoch.current) readTurn.current = null;
       });
   }, [page, api, id, changed, active]);
   const focusOnOpen = useRef(false);
@@ -317,7 +387,7 @@ function Workspace({
     else field.current?.focus();
   }, [active, id, branch, stored, page, item?.archived]);
   function select(next: Location) {
-    if (busy) return;
+    if (lock.current) return;
     if (!stored && scratch.id !== id && hasContent(drafts.get(id)?.current))
       setScratch(loc);
     focusOnOpen.current = true;
@@ -356,6 +426,7 @@ function Workspace({
     wait(true);
     toggle(false);
     warn('');
+    const generation = epoch.current;
     try {
       await api.change({
         id,
@@ -364,6 +435,7 @@ function Workspace({
         revision: page.item.revision,
         title: name ?? null,
       });
+      if (generation !== epoch.current) return;
       if (action === 'delete') {
         channel.current?.postMessage({ deleted: id });
         forget(id);
@@ -372,12 +444,15 @@ function Workspace({
       changed();
       title.current?.focus({ preventScroll: true });
     } catch (e) {
+      if (generation !== epoch.current) return;
       warn(reason(e));
       refresh();
       title.current?.focus({ preventScroll: true });
     } finally {
-      lock.current = false;
-      wait(false);
+      if (generation === epoch.current) {
+        lock.current = false;
+        wait(false);
+      }
     }
   }
   async function send(d: Draft) {
@@ -415,64 +490,87 @@ function Workspace({
       old.excerpt === q.excerpt
     )
       Object.assign(q, old);
-    // A reload between admission and the receipt can only read this opaque
-    // location. It never restores the text or triggers a second submission.
-    remember(key, id);
-    setPending(q);
-    const admitted = (refresh: boolean) => {
-      if (refresh) {
-        invalidateTemporalTimelineRead();
-        invalidateTemporalPlanningRead();
-      }
+    const generation = epoch.current;
+    const current = () => generation === epoch.current;
+    const admitted = (sync: readonly string[], target?: string) => {
+      if (!current()) return false;
+      synchronize(sync);
       uncertain.delete(draftKey);
       if (scratch.id === id) setScratch(blank());
-      if (draftKey !== id) {
+      const destination = target ? id + ':' + target : id;
+      remember(key, destination);
+      if (draftKey !== destination) {
         const next = drafts.get(draftKey);
-        const main = drafts.get(id);
+        const main = drafts.get(destination);
         if (next && (hasContent(next.current) || next.recovery)) {
-          if (!main || !hasContent(main.current)) drafts.set(id, next);
-          else drafts.set(id, { ...main, recovery: next.current });
+          if (!main || !hasContent(main.current)) drafts.set(destination, next);
+          else drafts.set(destination, { ...main, recovery: next.current });
           drafts.delete(draftKey);
         }
       }
-      go({ id, stored: true });
+      go({ id, stored: true, branch: target });
       changed();
       return true;
     };
+    let submitted = false;
     try {
+      if (q.quote) {
+        const source = await api.page(
+          { id, branch: q.quote },
+          AbortSignal.any([
+            observation.current!.signal,
+            AbortSignal.timeout(6000),
+          ]),
+        );
+        if (!current()) return false;
+        const text = source.turns.find((t) => t.id === q.quote)?.answer;
+        if (
+          !text ||
+          !q.excerpt ||
+          !text.includes(q.excerpt) ||
+          text.indexOf(q.excerpt) !== text.lastIndexOf(q.excerpt)
+        )
+          throw new ChatFault('quote');
+      }
+      remember(key, id + '::' + q.request);
+      setPending(q);
+      submitted = true;
       const receipt = await api.send(q);
       if (receipt.id !== id || !receipt.turn) throw new ChatFault('network');
-      return admitted(receipt.timeline_changed);
+      return admitted(receipt.timeline_changed ? ['timeline', 'plan'] : []);
     } catch (e) {
+      if (!current()) return false;
       const code = reason(e);
-      if (code === 'network') {
+      if (submitted && (code === 'network' || code === 'missing')) {
         uncertain.set(draftKey, q);
         try {
-          const recovered = await api.page({ id }, AbortSignal.timeout(6000));
-          if (recovered.turns.some((turn) => turn.request === q.request)) {
-            return admitted(true);
-          }
+          const recovered = await api.recover(
+            { id, request: q.request },
+            AbortSignal.any([
+              observation.current!.signal,
+              AbortSignal.timeout(6000),
+            ]),
+          );
+          if (recovered) return admitted(recovered.sync, recovered.branch);
         } catch {
-          /* An uncertain admission must only be retried explicitly with the original key. */
+          // A failed observation is not a rejection of the original request.
         }
+      } else if (submitted) {
+        uncertain.delete(draftKey);
+        remember(key, stored ? draftKey : undefined);
       }
-      if (code !== 'network' && code !== 'session') uncertain.delete(draftKey);
-      if (code !== 'network')
-        remember(
-          key,
-          stored && code !== 'session'
-            ? branch
-              ? id + ':' + branch
-              : id
-            : undefined,
-        );
+      if (!current()) return false;
       warn(code);
       refresh();
+      if (q.quote && ['quote', 'missing'].includes(code))
+        return 'withdrawn' as const;
       return false;
     } finally {
-      lock.current = false;
-      wait(false);
-      setPending(undefined);
+      if (current()) {
+        lock.current = false;
+        wait(false);
+        setPending(undefined);
+      }
     }
   }
   function again(turn: ChatExchange) {
@@ -647,10 +745,18 @@ function Workspace({
           scroll={scroll}
           hit={branch}
           older={() =>
+            !lock.current &&
             go({ ...loc, after: undefined, before: page?.turns[0]?.id })
           }
-          newer={() => go({ ...loc, before: undefined, after: last?.id })}
-          local={pending?.question}
+          newer={() =>
+            !lock.current && go({ ...loc, before: undefined, after: last?.id })
+          }
+          local={
+            pending &&
+            !page?.turns.some((turn) => turn.request === pending.request)
+              ? pending.question
+              : undefined
+          }
           loading={stored && !page}
           locked={waiting || busy || !!item?.archived}
           read={read}

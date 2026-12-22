@@ -63,6 +63,7 @@ function transport(body: unknown, status = 200) {
   return {
     fetcher,
     expire,
+    api,
     read: (branch?: string) =>
       api.page({ id, branch: branch ?? null }, new AbortController().signal),
   };
@@ -136,6 +137,187 @@ describe('authenticated chat windows', () => {
       await expect(read()).rejects.toThrow('session');
       expect(expire).toHaveBeenCalledOnce();
       expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
+});
+
+describe('chat problem details', () => {
+  it.each([
+    ['watch.invalid_deadline', 422, 'deadline'],
+    ['chat.zone', 422, 'validation'],
+    ['request.validation_failed', 422, 'validation'],
+    ['chat.length', 422, 'length'],
+    ['chat.budget', 429, 'budget'],
+    ['watch.busy', 429, 'busy'],
+    ['watch.stale_revision', 412, 'stale'],
+    ['watch.intent_conflict', 409, 'conflict'],
+    ['watch.missing', 404, 'missing'],
+    ['chat.temporary', 503, 'network'],
+  ] as const)(
+    'maps %s only to its own problem',
+    async (code, status, expected) => {
+      const { api, fetcher } = transport({ code }, status);
+      await expect(
+        api.send({
+          id,
+          request: crypto.randomUUID(),
+          question: 'Quando?',
+          language: 'it',
+        }),
+      ).rejects.toThrow(expected);
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
+  it('only treats a confirmed question overflow on send as message length', async () => {
+    const details = {
+      code: 'request.validation_failed',
+      errors: [{ pointer: '/question', code: 'too_long' }],
+    };
+    await expect(transport(details, 422).read()).rejects.toThrow('validation');
+    await expect(
+      transport(details, 422).api.send({
+        id,
+        request: crypto.randomUUID(),
+        question: 'test',
+        language: 'it',
+      }),
+    ).rejects.toThrow('length');
+  });
+});
+
+describe('private receipt recovery', () => {
+  const signal = new AbortController().signal;
+  const request = crypto.randomUUID();
+  const outcome = {
+    version: 1,
+    id,
+    request,
+    turn,
+    turn_state: 'completed',
+    parts: [],
+    sync: ['timeline'],
+  };
+  function offered(body: unknown, status = 200) {
+    const first = fixture();
+    first.turns.shift();
+    first.older = true;
+    const { api, fetcher, expire } = transport({});
+    fetcher
+      .mockResolvedValueOnce(
+        Response.json(first, { headers: { 'X-Dante-Chat-Outcome': '1' } }),
+      )
+      .mockResolvedValueOnce(Response.json(body, { status }));
+    return { api, fetcher, expire };
+  }
+  it('only posts opaque references and verifies the anchored text separately', async () => {
+    const { api, fetcher } = offered(outcome);
+    const anchor = fixture();
+    anchor.turns[0]!.request = request;
+    fetcher.mockResolvedValueOnce(Response.json(anchor));
+    const q = { id, request, question: 'private' };
+    expect(await api.recover(q, signal)).toEqual({
+      turn,
+      branch: turn,
+      sync: ['timeline'],
+    });
+    expect(
+      fetcher.mock.calls.map(([url]) =>
+        (url instanceof Request ? url.url : url.toString()).split('/').at(-1),
+      ),
+    ).toEqual(['window', 'outcome', 'window']);
+    expect(
+      fetcher.mock.calls.map(
+        ([, init]) =>
+          JSON.parse(
+            typeof init?.body === 'string' ? init.body : '',
+          ) as unknown,
+      ),
+    ).toEqual([{ id }, { id, request }, { id, branch: turn }]);
+    expect(
+      fetcher.mock.calls.every(
+        ([, init]) =>
+          init?.cache === 'no-store' &&
+          new Headers(init.headers).get('X-Dante-CSRF') === 'synthetic',
+      ),
+    ).toBe(true);
+  });
+  it('keeps absence inconclusive on old servers and verifies positive legacy matches', async () => {
+    const page = fixture();
+    const { api, fetcher } = transport(page);
+    expect(await api.recover({ id, request }, signal)).toBeUndefined();
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(
+      await transport(page).api.recover(
+        { id, request: page.turns[0]!.request },
+        signal,
+      ),
+    ).toMatchObject({ turn });
+    expect(
+      await offered({}, 503).api.recover({ id, request }, signal),
+    ).toBeUndefined();
+  });
+  it('does not use a previous page after revocation or a mismatched anchor', async () => {
+    const denied = offered({}, 403);
+    await expect(denied.api.recover({ id, request }, signal)).rejects.toThrow(
+      'session',
+    );
+    expect(denied.expire).toHaveBeenCalledOnce();
+    const { api, fetcher } = offered(outcome);
+    fetcher.mockResolvedValueOnce(Response.json(fixture()));
+    await expect(api.recover({ id, request }, signal)).rejects.toThrow(
+      'conflict',
+    );
+  });
+  const limit = {
+    clause: turn,
+    kind: 'limit',
+    as_of: created,
+    reason: 'incomplete',
+  };
+  it.each([
+    { version: 2 },
+    { id: head },
+    { request: head },
+    { answer: 'private' },
+    { sync: ['unknown'] },
+    { parts: [limit, limit] },
+    { parts: [{ ...limit, extra: true }] },
+    {
+      parts: [
+        {
+          kind: 'availability',
+          clause: turn,
+          as_of: created,
+          result: 'WINDOW',
+          window: null,
+        },
+      ],
+    },
+    {
+      parts: [
+        {
+          kind: 'watch',
+          clause: turn,
+          as_of: created,
+          admission: 'ACCEPTED',
+          current: {
+            ref: head,
+            revision: 1,
+            state: 'ACTIVE',
+            deadline: created,
+            card_ref: turn,
+          },
+        },
+      ],
+    },
+  ])(
+    'rejects invalid projections before selecting a branch %#',
+    async (delta) => {
+      const { api, fetcher } = offered({ ...outcome, ...delta });
+      await expect(api.recover({ id, request }, signal)).rejects.toThrow(
+        'conflict',
+      );
+      expect(fetcher).toHaveBeenCalledTimes(2);
     },
   );
 });

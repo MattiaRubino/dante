@@ -91,6 +91,10 @@ export function useReading({
         positions.delete(positions.keys().next().value!);
       positions.set(position, anchor);
     }
+    // A reflow can emit scroll or selectionchange before ResizeObserver.
+    // Keep the last measured passage until layout has been reconciled.
+    let width = content.offsetWidth;
+    let height = content.offsetHeight;
     const measure = () => {
       if (!el.clientHeight) return;
       following.current =
@@ -126,21 +130,30 @@ export function useReading({
     }
     initialized.current = true;
     measure();
-    const resize = new ResizeObserver(() => {
-      if (!el.clientHeight || paused()) return;
+    const reconcile = () => {
+      if (!el.clientHeight) return;
+      width = content.offsetWidth;
+      height = content.offsetHeight;
+      if (paused()) return;
       const anchor = positions.get(position);
       if (following.current) bottom();
       else if (anchor) restore(el, anchor);
       measure();
-    });
+    };
+    const onScroll = () => {
+      if (width !== content.offsetWidth || height !== content.offsetHeight)
+        return;
+      measure();
+    };
+    const resize = new ResizeObserver(reconcile);
     resize.observe(content);
     resize.observe(el);
-    el.addEventListener('scroll', measure, { passive: true });
-    document.addEventListener('selectionchange', measure);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('selectionchange', onScroll);
     return () => {
       resize.disconnect();
-      el.removeEventListener('scroll', measure);
-      document.removeEventListener('selectionchange', measure);
+      el.removeEventListener('scroll', onScroll);
+      document.removeEventListener('selectionchange', onScroll);
     };
   }, [
     active,
