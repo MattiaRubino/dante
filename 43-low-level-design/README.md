@@ -7,12 +7,19 @@
 
 Il primo percorso parte da una richiesta già interpretata, verifica una disponibilità e, solo alle condizioni previste, ammette un incarico recuperabile con una singola pubblicazione interna. Il suo scopo è rendere controllabile il passaggio più delicato fra lettura immediata e lavoro che continua sul server. L’interfaccia pubblica del candidato rimane invariata.
 
+Il secondo percorso risale dalla frase originale alla richiesta di H05. Comprende le parti non eseguibili, la provenienza delle parole, le correzioni e la presentazione basata sui risultati dei servizi. Il profilo JSON è una proposta circoscritta a una domanda e un eventuale avviso.
+
 | Lettura | Contenuto |
 |---|---|
 | [H05 · Comportamento](../42-high-level-design/05-lavoro.md) | Cosa si impegna a fare Dante e cosa deve vedere la persona. |
 | [05 · Contratti](05-contratti.md) | Responsabilità, identificatori, tipi, vincoli e risultati separati. |
 | [05 · Esecuzione](05-esecuzione.md) | Algoritmo, persistenza logica, transazioni, temporizzazione, concorrenza e ripresa. |
 | [05 · Accettazione](05-accettazione.md) | Dati sintetici, risultati osservabili, controesempi, verifiche e rilascio. |
+| [06 · Regia](06-regia.md) | Copertura, dipendenze, indipendenza, versioni e correzioni. |
+| [07 · Contratto](07-contratti.md) | Vista minima, schema JSON, esempio e trasformazione verso C05-01. |
+| [07 · Esecuzione](07-esecuzione.md) | Validazione, strumenti, errori, risposta e diagnosi. |
+| [06–07 · Accettazione](06-07-accettazione.md) | 32 scenari e revisione con i 20 scenari H05. |
+| [06–07 · Evidenze](../42-high-level-design/06-07-fonti.md) | Tecnologie, riscontri sul codice, limiti e costo dei cambiamenti. |
 
 **Convenzioni.** H05 rinvia al capitolo logico del 42. AI-REQ identifica un requisito trasversale. C05 identifica un contratto proposto e AC05 uno scenario. I numeri non rinominano le fasi AI già esistenti, gli ADR o le revisioni R01–R10. Le denominazioni nuove del 43 sono nomi di progetto. I simboli già presenti nel repository sono collegati alle loro definizioni.
 
@@ -20,11 +27,12 @@ Il primo percorso parte da una richiesta già interpretata, verifica una disponi
 
 <a id="dipendenze"></a>
 
-## Dipendenze tecniche aperte per H05
+## Dipendenze tecniche aperte per H05–H07
 
 | Ambito e responsabile logico | Informazione richiesta prima di sviluppare il relativo percorso | Comportamento in mancanza |
 |---|---|---|
-| H06–07 · Comprensione e dialogo | Prova di copertura delle clausole, riferimento al giorno, soggetto, durata, termine, canale e scelta di correggere un incarico esistente. | Mostrare una parte autonoma verificata o chiedere il dato decisivo. Nessuna iscrizione implicita. |
+| H08–10 · Contesto e fonti | Vista autorizzata, origine e ordine di quanto presentato, limiti di esposizione, revoca e dati minimi per correggere un lavoro. | Chiarire il bersaglio o sospendere le parti che dipendono da un limite assente. |
+| H18, H21–22 · Modelli e risorse | Configurazioni qualificate, vincoli effettivamente tradotti, decodifica, limiti di input e output, ripetizioni, tempo e costo. | Tenere indisponibile la configurazione per il profilo. Usare solo alternative già ammesse. |
 | H13, H17, H19 · Temporal | Contratto che restituisce occupazioni e copertura coerenti, comprese serie, eccezioni, eventi giornalieri e inserimenti concorrenti. Individuare il meccanismo che protegge l’intera fascia. | Non attestare assenza e non pubblicare l’occasione. |
 | H14–15, H20 · Pannello e autorità | Identità del servizio, durata e revoca del mandato, destinatario, accesso alla card, arresto, regole di frequenza e visibilità. | Non attivare il monitoraggio. Nessun ripiego automatico su push, avatar o email. |
 | H16, H19 · Esecuzione e database | Proprietario persistente, eventuale riuso di contratti esistenti, schema fisico, transazione con il pannello, periodo di deduplicazione e strategia di migrazione. | Nessuna promessa di recupero finché il meccanismo non è verificato. |

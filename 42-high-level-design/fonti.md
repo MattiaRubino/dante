@@ -2,6 +2,8 @@
 
 [Indice 42](README.md) · [Specifiche 43](../43-low-level-design/README.md) · [Studio 41 alla revisione di partenza](https://github.com/MattiaRubino/dante/blob/d5c4ad4ae4151fd815aa494194184babcd9fa881/41-architettura-ai-dante.md#architettura-concordata)
 
+Per H06 e H07 consultare anche [comparativa, innesti sul codice e costo delle alternative](06-07-fonti.md).
+
 ## Quale fonte risponde a quale domanda
 
 Riferimenti riletti il 22 dicembre 2026. Gli URL GitHub bloccano le revisioni osservate. Una fonte esistente può cambiare dopo questo controllo. L’analisi del codice è statica.

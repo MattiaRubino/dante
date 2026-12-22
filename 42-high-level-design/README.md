@@ -26,8 +26,8 @@ Questa tabella è l’indice comune dei due documenti. Le sigle H01–H26 identi
 | H03 | Persone, sistemi, confini tra client, server e terzi | [R10](../41-architettura-ai-dante.md#r10-confini) | [HLD](01-sistema.md#h03) |
 | H04 | Componenti, dipendenze, proprietà dello stato | [Struttura](../41-architettura-ai-dante.md#struttura-stato) | [HLD](01-sistema.md#h04) |
 | H05 | Identità, revisione, durata e ripresa del lavoro | [Incarichi](../41-architettura-ai-dante.md#struttura-incarichi) | [HLD](05-lavoro.md) e [LLD](../43-low-level-design/05-contratti.md) in revisione su un caso circoscritto |
-| H06 | Orchestrazione P1/P2/P3, clausole e correzioni | [R05](../41-architettura-ai-dante.md#r05-percorsi) | Confine di ingresso in H05, dettaglio aperto |
-| H07 | Contratti AI, risoluzione riferimenti, validazione e presentazione | [Dialogo](../41-architettura-ai-dante.md#b7a) | Da definire con H06 |
+| H06 | Orchestrazione P1/P2/P3, clausole e correzioni | [R05](../41-architettura-ai-dante.md#r05-percorsi) | [HLD](06-orchestrazione.md) e [LLD](../43-low-level-design/06-regia.md) in revisione |
+| H07 | Contratti AI, risoluzione riferimenti, validazione e presentazione | [Dialogo](../41-architettura-ai-dante.md#b7a) | [HLD](07-comunicazione.md), [profilo H05](../43-low-level-design/07-contratti.md) e [controlli](../43-low-level-design/07-esecuzione.md) in revisione |
 | H08 | Composizione del contesto, scopo, ordine e budget | [Contesto](../41-architettura-ai-dante.md#contesto) | Da definire |
 | H09 | Ammissione, consolidamento, rettifica e ritiro dei ricordi | [Memoria](../41-architettura-ai-dante.md#struttura-memoria) | Ritiro considerato in H05, dettaglio aperto |
 | H10 | Ricerca, prove, indici, allegati e copertura | [R06](../41-architettura-ai-dante.md#r06) | Da definire, [file condizionali](../41-architettura-ai-dante.md#perimetro-file) |
@@ -45,13 +45,15 @@ Questa tabella è l’indice comune dei due documenti. Le sigle H01–H26 identi
 | H22 | Costi, quote e profili indipendenti dalle autorizzazioni | [Economia](../41-architettura-ai-dante.md#b13c) | Da definire |
 | H23 | Diagnosi, spiegazioni, correlazione e minimizzazione | [Diagnosi](../41-architettura-ai-dante.md#b14a) | Segnali H05, dettaglio aperto |
 | H24 | Guasti, continuità, recupero, servizio ridotto | [Ripresa](../41-architettura-ai-dante.md#r09-stato) | Guasti H05, piano generale aperto |
-| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [Casi H05](../43-low-level-design/05-accettazione.md), valutazione globale aperta |
+| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [Casi H05](../43-low-level-design/05-accettazione.md) e [H06–07](../43-low-level-design/06-07-accettazione.md), valutazione globale aperta |
 | H26 | Evoluzione, incompatibilità e sostituzione delle tecnologie | [Alternative](../41-architettura-ai-dante.md#alternative-condizionate) | [Confini iniziali](fonti.md#passaggio) |
 
 ## Come cresce il disegno
 
 Per ogni capacità si parte da un lavoro completo della persona. Si identifica chi decide, si verifica il codice su entrambi i riferimenti, si confrontano evidenze pertinenti e si motivano le alternative scartate. Si sviluppano poi HLD, contratti, stati, dati e scenari di accettazione nella stessa revisione. Una modifica che cambia gli assunti di un altro capitolo riapre anche quel capitolo.
 
-Il primo punto di ripresa è **H06–H07**. Si deve produrre, a partire da richieste libere, la distinzione tra lettura e mandato che H05 assume già risolta. Vanno trattati negazioni, correzioni, citazioni, riferimenti alla versione mostrata e risposte parziali. La prova discriminante è se si conserva il divieto di spostare oggetti anche quando si chiede contemporaneamente un avviso.
+**Secondo percorso.** Seguire [come vengono riconosciuti gli impegni](06-orchestrazione.md#esempio), [cosa comunica il modello](07-comunicazione.md#livelli) e [l’esempio JSON](../43-low-level-design/07-contratti.md#esempio-json). Consultare [fonti e innesti](06-07-fonti.md) e [32 nuovi scenari](../43-low-level-design/06-07-accettazione.md) per valutare la proposta insieme a H05.
+
+Il prossimo punto di ripresa è **H08 · Composizione del contesto**. Stabilire come costruire una vista minima autorizzata, preservare una selezione dopo turni intermedi, riconoscere una revoca e gestire limiti di spazio senza perdere condizioni o divieti. Partire da [C07-08](../43-low-level-design/07-esecuzione.md#c07-08) e dalla correzione «la seconda, ma venerdì».
 
 Non duplicare la tabella delle decisioni del 41. Una nuova scelta sostanziale viene motivata nel capitolo responsabile, collegata alla specifica tecnica e ai casi che la smentirebbero. I numeri dei capitoli indicano dipendenze di lettura, senza imporre un ordine di implementazione.

@@ -16,7 +16,7 @@ Nel candidato [ChatSend](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa
 
 ## C05-01 · Richiesta risolta
 
-La firma logica proposta è `resolve(input, authenticated_context, shown_revision, clock) → ResolvedIntent | Clarification | Denied`. La responsabilità di H06–07 termina quando scopo e limiti sono risolti e ogni clausola rilevante ha un destino. Il seguente oggetto rappresenta un risultato interno sintetico già normalizzato. Non è un payload affidabile inviato dal client o un’API pubblica.
+La firma logica proposta è `resolve(input, authenticated_context, shown_revision, clock) → ResolvedIntent | Clarification | Denied`. La preparazione in [C06-05](06-regia.md#c06-05) e [C07-04](07-contratti.md#c07-04) consegna la parte risolta e conserva il destino delle altre clausole. Se manca un dato per l’avviso, il ramo richiesto ma irrisolto rimane visibile al compositore anche quando il dominio riceve la sola lettura. Il seguente oggetto rappresenta un risultato interno sintetico già normalizzato. Non è un payload affidabile inviato dal client o un’API pubblica.
 
 ```json
 {
