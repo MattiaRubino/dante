@@ -79,6 +79,8 @@ Per ogni finestra i di ampiezza Wᵢ introdurre presenza binaria yᵢ, minuti at
 
 ## C13-05 · «Solo se indispensabile»
 
+[Consolidamento · Prove e decisione concorrente](protezione-temporale.md#garanzia)
+
 Fissare il risultato richiesto, il metodo o i metodi autorizzati, la finestra, gli oggetti protetti e l’insieme di modifiche ammissibili. Conservare l'identità di questa base tra le ricerche.
 
 | Affermazione | Obbligo di prova |

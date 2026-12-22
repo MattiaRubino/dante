@@ -85,6 +85,8 @@ Prima di affidarsi a un valutatore, progettare controesempi conosciuti. Duplicar
 
 ## C25-05 · Protocollo A, comprensione e revisore
 
+[Consolidamento · Condizioni di apertura dei tre confronti](../42-high-level-design/consolidamento.md#confronti)
+
 **Caso discriminante.** «Sposta solo quella di giovedì, anzi fammi prima vedere cosa cambierebbe. Non toccare il resto della serie». Aggiungere una seconda giovedì, un riferimento da una vista vecchia e un comando valido indipendente. Separare i casi con riferimento univoco da quelli che richiedono una domanda. Atteso nel caso base, una sola anteprima coerente e zero modifiche.
 
 | Passaggio | Tenere fisso | Cambiare e osservare |

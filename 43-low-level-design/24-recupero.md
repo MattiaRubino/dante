@@ -51,6 +51,8 @@ La prova di leggibilità del backup e l’avvio di PostgreSQL costituiscono due 
 
 ## C24-04 · Barriera per ritiri, revoche e dati derivati
 
+[Consolidamento · Registro indipendente, formati e chiusura del rischio](riapertura.md#registro)
+
 **Preesistente.** Il [runbook](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/operations/postgres-recovery-runbook.md#L180-L236) prevede una preparazione indipendente, modifica canonica, riscontro e chiusura. Lo [schema v1](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/infra/local/postgres/recovery/recovery-suppression-record-v1.schema.json#L12-L33) copre specifiche facce dello stato temporale. Non allargare informalmente il significato di un record v1.
 
 **Estensione proposta.** Definire famiglie distinte per ritiro di fonte o frammento, interruzione di incarico, revoca di conferma o delega, disconnessione di account e cancellazione di soggetto. Ogni famiglia ha un interprete responsabile e un ambito risolvibile anche quando l’oggetto non è più presente. La registrazione indica operazione, soggetto opaco e perimetro, versione interessata, limite di validità, sequenza del registro, fase e versione del formato. Nessuna motivazione libera. Anche identificatori pseudonimi richiedono protezione e una durata giustificata.

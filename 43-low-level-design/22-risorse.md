@@ -137,6 +137,8 @@ Un aumento del piano apre nuove opzioni nei passi futuri idonei. Una riduzione n
 
 ## C22-08 · Migrazione del registro e riconciliazione aggregata
 
+[Consolidamento · Passaggio da Home e riconciliazione delle rettifiche](incarichi-ricevute.md#passaggio)
+
 Il candidato somma [gli addebiti dei turni](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/ledger.py#L75-L82), aggrega i [tentativi](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/ledger.py#L99-L119) e conserva il massimo per casi irrisolti nel [calcolo della ricevuta](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/attempts.py#L68-L89). Sommare turno più tentativi produrrebbe doppio conteggio. `reserved` storico è una misura del massimo prenotato. Per ricostruire l’esposizione corrente occorrono esito e regolazione.
 
 1. Classificare turni preesistenti senza tentativi, con tentativi completi, incerti, in corso o con testo cancellato. Confrontare importo, unità, versione tariffaria, origine dell’autorità e stato. Non dedurre costo zero da una domanda cancellata.

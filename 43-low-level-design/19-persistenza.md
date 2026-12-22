@@ -55,6 +55,8 @@ Chiave di idempotenza univoca su ambito operativo e chiave del chiamante. Il con
 
 ## C19-04 · Protezione della disponibilità e della necessità
 
+[Consolidamento · Censimento, ordine dei lock e transazioni separate](protezione-temporale.md)
+
 **Scelta iniziale proposta.** Una riga durevole di controllo per insieme interno stabile di occupazione, con chiave del proprietario di quell’insieme e revisione monotona. L’insieme identifica le risorse che condividono la decisione di disponibilità. Un filtro di visualizzazione, il dispositivo o l’account che osserva non lo definiscono. Se due viste leggono lo stesso calendario devono incontrare la medesima riga. Proteggere anche appartenenza e versione della regola che definisce gli insiemi. Un'agenda appena creata riceve il controllo prima di ammettere scritture. Per agende esistenti, inizializzare e verificare la copertura prima di abilitare l’azione.
 
 | Scrittore da censire | Cambiamenti da includere |

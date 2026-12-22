@@ -4,6 +4,8 @@
 
 **22 dicembre 2026 · Revisione progettuale.** Base di ricerca [9e2c07458](https://github.com/MattiaRubino/dante/commit/9e2c0745812d0e7c1a48d319e370622250f1b8e5). Il 41 conserva le decisioni approvate e la storia delle alternative. Il 42 stabilisce cosa deve rimanere vero quando si compongono i componenti. Il 43 precisa le regole applicative. Questa revisione non autorizza il rilascio, non sostituisce le fonti di dominio e non introduce il piano 44.
 
+**Aggiornamento.** Il [consolidamento](consolidamento.md) completa questa prima analisi. I profili del 43 specificano ora il meccanismo iniziale per i tre punti ad alto impatto. Per le sei voci vale la [rettifica](#decisioni).
+
 **Giudizio.** Mantengo monolite modulare sul server, PostgreSQL, servizi proprietari del dato, percorsi nativi e inferenza ibrida. I rischi emersi si concentrano nelle transizioni fra due responsabilità. Aggiungere ora un secondo orchestratore, un archivio di verità parallelo o un agente autonomo per ogni capitolo aumenterebbe i punti nei quali un fatto può essere contato, autorizzato o eseguito due volte.
 
 Il disegno copre le famiglie previste. La precisione tecnica varia molto. Per esempio H05 e H07 definiscono un avviso singolo nei dettagli, mentre la pianificazione di un programma intero richiede ancora regole di equivalenza specifiche del metodo adottato. Il 43 è utilizzabile per scomporre il lavoro e riconoscere un comportamento scorretto. Non è ancora una specifica fisica completa di ogni operazione.
@@ -60,11 +62,11 @@ Non creare una tabella universale con lo stato di tutto, una transazione per ogn
 
 <a id="copertura"></a>
 
-## Esame dei 26 capitoli e precisione residua
+## Esame iniziale dei 26 capitoli
 
-La tabella indica il prossimo oggetto tecnico che manca per un’implementazione non ambigua. “Manca” indica una consegna necessaria per quello specifico percorso, non un impedimento universale. H01–H04 sono riuniti nel documento di sistema. I contratti numerati del 43 iniziano da H05.
+La tabella conserva il quadro della prima revisione. Per le risposte introdotte nel giro successivo e i soli vincoli ancora da qualificare consultare il [tracciamento dei 26 capitoli](consolidamento.md#capitoli). H01–H04 sono riuniti nel documento di sistema. I contratti numerati del 43 iniziano da H05.
 
-| Capitolo | Vincolo da conservare | Oggetto ancora necessario prima di attivare il percorso |
+| Capitolo | Vincolo da conservare | Oggetto individuato nella prima revisione |
 |---|---|---|
 | H01 | Conclusione riferita all’incarico effettivo | Elenco delle capacità offerte dalla prima versione e delle relative promesse, in particolare esito parziale. |
 | H02 | Dieci requisiti trasversali | Criteri osservabili per ambiente, profilo, stadio e popolazione. Non assegnare percentuali ad accessi indebiti accettabili. |
@@ -97,7 +99,7 @@ La tabella indica il prossimo oggetto tecnico che manca per un’implementazione
 
 ## Quali bivi cambiano davvero l’architettura
 
-**Tre punti di forte impatto tecnico da chiudere per i rispettivi percorsi.** Nessuno riapre da solo la scelta del monolite o del server.
+**Tre punti di forte impatto tecnico.** La tabella registra l’analisi iniziale. Il [profilo scelto per ciascun punto](consolidamento.md#impatto) precisa quale strada seguire e cosa impedirà l’attivazione. Nessuno riapre da solo la scelta del monolite o del server.
 
 | Punto | Come procederei | Quando cambierei soluzione | Costo del passaggio |
 |---|---|---|---|
@@ -111,23 +113,24 @@ La tabella indica il prossimo oggetto tecnico che manca per un’implementazione
 
 <a id="decisioni"></a>
 
-## Cosa spetta al titolare del prodotto
 
-Le [sette direzioni](../41-architettura-ai-dante.md#indirizzi-prodotto) e le [tre regole confermate](../41-architettura-ai-dante.md#architettura-concordata) restano valide. Le proposte sotto non sono impostazioni già approvate. Si decide la promessa, poi si misura se il sistema può mantenerla.
+## Sei applicazioni di decisioni già prese
 
-| Decisione da chiudere prima di offrire la capacità | Mia proposta iniziale per Dante | Perché è rilevante |
+**Rettifica del 22 dicembre.** La prima revisione classificava erroneamente come scelte di prodotto da riaprire sei gruppi di dettagli attuativi. La fonte delle decisioni resta il [41, punti 2.1–2.7](../41-architettura-ai-dante.md#indirizzi-prodotto) con le [tre regole e l’architettura concordata](../41-architettura-ai-dante.md#architettura-concordata). L’ultima colonna è il profilo tecnico iniziale del 42/43. I valori operativi ancora da qualificare non costituiscono nuove approvazioni del titolare.
+
+| Ambito | Indirizzo vincolante | Applicazione iniziale e limite locale |
 |---|---|---|
-| Memoria e uso di fonti archiviate, contenuti sensibili e informazioni su terzi | Mantenere B+C sulle famiglie ammesse. Lasciare consultazione esplicita dell’archivio distinta dall’estrazione continuativa. Finché manca una regola specifica, niente nuova profilazione sensibile o di terzi. | Evita che attivare la memoria trasformi uno storico preesistente in consenso a qualunque uso. |
-| Autonomia iniziale per famiglia | Letture ammesse e simulazioni autonome. Esecuzione diretta entro comando o delega che copre davvero le conseguenze. Chiedere sui cambi materiali fuori perimetro, destinatari aggiuntivi o ambiguità rilevanti. | Evita conferme ripetitive conservando il controllo su serie, invii e cambi con impatto reale. |
-| Proattività e significato dell’avviso | Pannello per suggerimenti facoltativi. Interruzioni solo se abilitate. Per monitoraggi dichiarare cadenza, termine e registrazione promessa. Offrire una garanzia più forte solo su canali in grado di provarla. | Una richiesta di avviso e un suggerimento autonomo non devono competere come se avessero la stessa priorità. |
-| Piani e cambi di metodo | Accettare adattamenti entro margini espliciti. Quando due varianti cambiano metodo, obiettivo, giorni protetti o conseguenze, mostrare la differenza e richiedere la scelta pertinente. | Evita che una strategia ottimizzata per il tempo cambi il significato del programma. |
-| Dati inviabili all’esterno e profili di servizio | Ibrido per capacità. Dichiarare per ogni famiglia il perimetro esterno consentito. Se mancano prove, limitare la via interessata. Nessun piano commerciale amplia i diritti. | Determina quali funzioni possono usare fornitori esterni, il fabbisogno del server e i costi reali. |
-| Continuità e durata dei dati | Distinguere dati adottati, incarichi, prove di ritiro, obblighi esterni e indici ricostruibili. Accettare un servizio parziale quando manca certezza. Stabilire tempi e durate prima di prometterli. | La perdita tollerabile di un indice non può stabilire quella di una revoca o di un comando confermato. |
+| Memoria · 2.1, 2.5 | B+C, riconoscimento automatico e conoscenza personale progressiva. Regole adottate distinte dalle ipotesi. | [H09–11](../43-low-level-design/profili-operativi.md#h09). Consultare un archivio su richiesta non abilita estrazione continua. Ammissione per classe e finalità. In assenza di regola specifica escludere nuova profilazione sensibile o di terzi. |
+| Autonomia · 2.2 | A–D, proposta, conferma puntuale, delega circoscritta e iniziativa autorizzata. | [H15](../43-low-level-design/profili-operativi.md#h15). Comando chiaro e già sufficiente nel suo ambito senza secondo clic di rito. Un nuovo destinatario o un impatto fuori mandato blocca quella conseguenza. |
+| Proattività · 2.3 | A–D, risposta, suggerimento alla visita, analisi anticipata e scoperta. | [H14](../43-low-level-design/profili-operativi.md#h14). Pannello privato per H05, una pubblicazione verificabile. Nessuna interruzione implicita. Scoperta separata dalla consegna dovuta. |
+| Pianificazione · 2.4, 2.5 | A–D, orario, distribuzione, metodo, strategia. E0, E1 ed E2 complementari. | [H12–13](../43-low-level-design/profili-operativi.md#h12). Esplorare tutti i livelli. Applicare nei margini del mandato. E2 spareggia solo alternative equivalenti e reversibili, mai una scelta obbligata. |
+| Dati e servizio · 2.6, 2.7 | C ibrido, dominio Dante, modelli sul server e servizi esterni ammessi. Qualità e risorse configurabili per attività. | [H18–22](../43-low-level-design/profili-operativi.md#h18). Ogni rotta richiede una destinazione ammessa. Un profilo superiore può consentire risorse maggiori, senza ampliare i diritti. PC di sviluppo, server di esercizio. |
+| Continuità e durata · regole trasversali del 41 | Eliminazione selettiva, incarichi autonomi visibili e arrestabili, apprendimento da scelta documentata. | [H24](../43-low-level-design/riapertura.md). Conservazione e obiettivi di ripristino per famiglia. Nessuna presunzione di perdita zero. Bloccare solo ciò di cui mancano le prove, allargando il blocco se il perimetro è incerto. |
 
-Le scelte di soglia per E2, la dimensione dei pool e dei batch, il numero di worker, il modello adatto e i criteri di campionamento sono responsabilità tecniche da derivare da esempi, politiche e misure. Non chiederei al titolare di scegliere numeri arbitrari. Il caricamento documentale completo, una superficie avatar e i listini commerciali restano condizionati come nello studio. Nessuna estensione ai mondi.
+I tempi contrattuali, i listini, l’avatar e il trattamento documentale esteso restano fuori da questa rettifica. Il [consolidamento](consolidamento.md) distingue parametri, prerequisiti e confronti sperimentali.
 
 ## Criterio di passaggio verso il piano 44
 
-Per ciascuna capacità scelta serviranno una base di consegna verificata, l’autorità che governa ogni fatto, le differenze dai contratti esistenti, le decisioni di prodotto pertinenti e una condizione di accettazione controllabile. Si può pianificare una capacità circoscritta mentre altre rimangono in revisione. Non avviare un percorso che dipende da un altro ancora indefinito senza stabilire il comportamento ridotto.
+Per ciascuna capacità scelta serviranno una base di consegna verificata, l’autorità che governa ogni fatto, le differenze dai contratti esistenti, i profili attuativi delle decisioni confermate e una condizione di accettazione controllabile. Si può pianificare una capacità circoscritta mentre altre rimangono in revisione. Non avviare un percorso che dipende da un altro ancora indefinito senza stabilire il comportamento ridotto.
 
 Prima di chiedere a Codex di implementare la prima capacità, completare per essa le firme definitive e i risultati negativi, la mappa dei percorsi applicativi, i vincoli fisici, lo schema di autorizzazione, la politica temporale e il criterio di rientro. Il [registro tecnico](../43-low-level-design/README.md#dipendenze) resta aperto per le parti indicate. Nessuna progettazione di dettaglio qui presentata viene scambiata per una migrazione eseguita o per una decisione commerciale.

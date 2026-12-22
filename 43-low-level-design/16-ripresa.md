@@ -92,6 +92,8 @@ no incompatible prior effect or terminal outcome
 
 ## C16-04 · Transazione della modifica e seguito
 
+[Consolidamento · Confini di commit sul candidato](incarichi-ricevute.md#commit)
+
 Esempio per effetto e1, spostamento, seguito e2, avviso. Presuppone servizi capaci di partecipare all’unità transazionale richiesta. Nessuna transazione PostgreSQL resta aperta durante I/O esterno.
 
 1. Acquisire secondo ordine stabile le risorse che devono competere, inclusi stato di decisione, disponibilità protetta, limiti consumabili e bersaglio. Concordare l’ordine con i percorsi interattivi e le funzioni del dominio. Un lock sull’incarico non blocca un editor della Timeline.

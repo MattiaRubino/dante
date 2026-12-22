@@ -68,6 +68,8 @@ Il risultato interno include ambito verificato, istanti di lettura, revisione de
 
 ## C05-03 · Comandi e letture del servizio incarichi
 
+[Consolidamento · Ingresso, epoca e risposte proposte](incarichi-ricevute.md#comandi)
+
 Le firme sono interne e proposte. Validare il bersaglio e l’autorizzazione anche quando si restituisce una ricevuta precedente. Il chiamante non determina proprietario, diritti, stato, generazione del worker o identità della pubblicazione.
 
 | Operazione | Dati richiesti oltre al contesto verificato | Risposta e invarianti |

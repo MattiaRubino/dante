@@ -3,6 +3,8 @@
 **22 dicembre 2026 · Prima specifica in revisione**  
 [Indice comune dei 26 capitoli](../42-high-level-design/README.md#indice) · [Decisioni concordate](../41-architettura-ai-dante.md#architettura-concordata) · [Riscontri sul codice](../42-high-level-design/fonti.md)
 
+**Consolidamento del 22 dicembre.** [Profili H01–H26](profili-operativi.md) · [Disponibilità e scrittori](protezione-temporale.md) · [Comandi e ricevute](incarichi-ricevute.md) · [Ripristino selettivo](riapertura.md) · [Esito e filtro dei confronti](../42-high-level-design/consolidamento.md)
+
 **Revisione di convergenza.** [Risultati nel 42](../42-high-level-design/convergenza.md) · [Regole comuni](raccordi.md) · [30 varianti collegate ai casi esistenti](raccordi-casi.md) · [Riscontri sul candidato](../42-high-level-design/convergenza-fonti.md#dante)
 
 ## Cosa si può ricavare da questa edizione
@@ -80,7 +82,9 @@ L’ottavo percorso segue [lo stesso incarico dopo un guasto o un aggiornamento]
 
 <a id="dipendenze"></a>
 
-## Dipendenze tecniche aperte per H05–H26
+## Dipendenze tecniche da qualificare sulla base di consegna
+
+I [profili H01–H26](profili-operativi.md) fissano il disegno iniziale. Il registro seguente distingue ciò che richiede ancora verifica sul ramo, sulle configurazioni e sull’ambiente reali. Le [sei applicazioni delle scelte concordate](../42-high-level-design/convergenza.md#decisioni) non riaprono le decisioni del 41.
 
 | Ambito e responsabile logico | Informazione richiesta prima di sviluppare il relativo percorso | Comportamento in mancanza |
 |---|---|---|
@@ -89,19 +93,19 @@ L’ottavo percorso segue [lo stesso incarico dopo un guasto o un aggiornamento]
 | H19–20, H24 · Memoria e recupero | Riconciliare le famiglie di [C19](19-persistenza.md#c19-08) con il Dictionary di consegna. Fissare durate ammesse, ritiro selettivo e verifica dopo ripristino. | Nessuna nuova persistenza o riapertura di una famiglia senza percorso di correzione e ritiro. |
 | H19–20 · Viste e autorità | Identità e durata della vista presentata, riscontro di superficie, basi di accesso e controllo delle versioni fra dispositivi. | Ripresentare alternative ammesse. Nessuna conferma su base superata. |
 | H18, H21–22 · Modelli e risorse | Qualificare i profili di [C18](18-gateway.md) per versione, limiti di input e output, ripetizioni effettive, tempi, carico e costo. | Tenere indisponibile la configurazione per il profilo. Usare solo alternative già ammesse. |
-| H13, H17, H19 · Temporal | Contratto che restituisce occupazioni e copertura coerenti, comprese serie, eccezioni, eventi giornalieri e inserimenti concorrenti. Censire gli scrittori e verificare la protezione comune suggerita in [C19-04](19-persistenza.md#c19-04). | Non attestare assenza e non pubblicare l’occasione. |
+| H13, H17, H19 · Temporal | Contratto che restituisce occupazioni e copertura coerenti, comprese serie, eccezioni, eventi giornalieri e inserimenti concorrenti. Completare [il censimento fino ai privilegi SQL](protezione-temporale.md#scrittori) e verificare la protezione comune di [C19-04](19-persistenza.md#c19-04). | Non attestare assenza e non pubblicare l’occasione. |
 | H14–15, H20 · Pannello e autorità | Realizzare i vincoli di [C15](15-mandati.md) su identità di servizio, scadenze, stop, destinatari e accessi alla card. Fissare i limiti di frequenza. | Non attivare il monitoraggio. Nessun ripiego automatico su push, avatar o email. |
-| H16, H19 · Esecuzione e database | Verificare il confine [C19-03](19-persistenza.md#c19-03) sul servizio di consegna. Definire schema fisico, intervalli di deduplica e passaggio controllato. | Nessuna promessa di recupero finché il meccanismo non è verificato. |
+| H16, H19 · Esecuzione e database | Verificare il confine [C19-03](19-persistenza.md#c19-03) sul servizio di consegna. Mappare [vincoli e indici](incarichi-ricevute.md#dati) nel Dictionary, verificare epoche e passaggio controllato. | Nessuna promessa di recupero finché il meccanismo non è verificato. |
 | H17, H19–20 · Integrazioni | Vincolare [C17](17-connettori.md) ai connettori selezionati, inclusi generazioni, cursori, permessi, prove di deduplicazione e uscita. | Mantenere indisponibili le operazioni prive di contratto o limitarsi a una lettura circoscritta ammessa. |
 | H20–23 · Trasferimenti | Qualificare [i sei confini](../42-high-level-design/20-sicurezza.md) per dati, ambiente e destinazione, inclusi log e copie. | Nessun invio sulla rotta non qualificata. |
 | H22 · Spesa | Prove delle unità di listino e delle ricevute, proprietà del registro e transizione da Home secondo [C22-08](22-risorse.md#c22-08). | Sospendere la nuova spesa incompatibile. Nessun doppio addebito. |
 | H21–24 · Esercizio | Dimensionare [C21](21-capacita.md) su carichi reali, decidere continuità e verificare ripartenza con copie storiche. | Rifiutare lavori che non è possibile ammettere entro termine. |
 | H23 · Diagnosi | Verificare [C23](23-osservabilita.md#c23-06) su segnali effettivi, volumi, rischi, copertura e destinatari. | Nessuna promozione motivata da silenzio telemetrico. |
-| H24 · Ripristino | Fissare protezione indipendente, limiti di perdita e tempo per famiglia. Qualificare [riapertura](24-recupero.md#c24-07) sulla versione destinataria. | Tenere isolati dati o uscite di cui manca la prova. |
+| H24 · Ripristino | Verificare il [registro indipendente](riapertura.md#registro) e misurare perdita e tempo per famiglia. Qualificare [riapertura](24-recupero.md#c24-07) sulla versione destinataria. | Tenere isolati dati o uscite di cui manca la prova. |
 | H25 · Qualificazione | Individuare composizioni, soglie, casi riservati e asserzioni esistenti secondo [C25](25-qualificazione.md#c25-01). | Nessuna dichiarazione di idoneità al rilascio. |
 | H26 · Evoluzione | Inventariare lettori reali, mandati, versioni supportate e limiti di rientro secondo [C26](26-compatibilita.md#c26-08). | Nessuna sostituzione implicita di tecnologie o contratti. |
 
-Queste dipendenze descrivono lavoro di progettazione successivo. Non sono richieste di autorizzazione, decisioni già prese dal proprietario o obblighi di installare tecnologie candidate.
+Queste dipendenze descrivono condizioni di attivazione da verificare per la capacità interessata. Non sono richieste di autorizzazione, decisioni già prese dal proprietario o obblighi di installare tecnologie candidate.
 
 ## Stato della tracciabilità
 

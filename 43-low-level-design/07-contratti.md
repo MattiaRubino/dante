@@ -26,6 +26,8 @@ Se per un altro turno occorre una lista mostrata, l’applicazione usa una vista
 
 ## C07-02 · Schema proposto per una domanda e al massimo un avviso
 
+[Consolidamento · Schema complementare per il movimento singolo](profili-operativi.md#h07)
+
 Il profilo è ristretto a H05. Per un movimento singolo usare la [specializzazione proposta](raccordi.md#interpretazione), che conserva riferimenti alla fonte e separa la clausola dell’avviso. Non allargare le enumerazioni qui sotto per abilitare comandi diversi.
 
 Il profilo usa tipi, oggetti chiusi, proprietà obbligatorie, array ed enumerazioni. La relazione di condizione ha una sola destinazione possibile per questo profilo. Nessun campo libero può contenere un comando da inoltrare. Il valore di quote è sempre trattato come dato. Le regole di conteggio, lunghezza, cardinalità, dipendenza e portata sono controlli applicativi separati, anche dove un provider offrisse un vincolo ulteriore.

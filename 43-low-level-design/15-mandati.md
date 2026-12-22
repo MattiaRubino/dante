@@ -54,6 +54,8 @@ Il riferimento a un’occorrenza è richiesto solo se esiste davvero. Un’attiv
 
 ## C15-03 · Proposta e conferma della versione mostrata
 
+[Consolidamento · Matrice delle facoltà e dei limiti](profili-operativi.md#h15)
+
 La proposta applicativa ha proprio ID, revisione, autore, attore abilitato alla decisione, vista di provenienza, conseguenze ordinate per significato, guardie, scadenza e stato. La presentazione include differenze, fuso, conflitti, destinatari, condizioni, opzioni escluse e conseguenze non reversibili. Il comando di decisione riferisce proposta e revisione, opzione stabile, azione richiesta, chiave di ripetizione e prova di interazione prevista. Il server rilegge l'originale e verifica chi sta decidendo. Una posizione nella lista o un ID del provider non bastano.
 
 | Stato o evento | Transizione ammessa | Esito osservabile |
