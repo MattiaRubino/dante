@@ -34,6 +34,8 @@ Il primo incarico H05 controlla una condizione campionata. Parametri persistiti 
 
 ## 3. Registro delle operazioni
 
+Ogni operazione che può produrre lavoro distingue i suoi passi contrattuali da eventuali nuove iniziative. Registrare la [causa canonica](cicli-automazioni.md#dati) e applicare il [controllo di ammissione](cicli-automazioni.md#ammissione) prima di accodare un altro automatismo, inclusi i rientri differiti.
+
 Ogni ingresso del registro di capacità associa versione, proprietario, tipo di comando, schema di argomenti e risultato, letture necessarie, effetti indiretti, facoltà, prova di attualità, confine atomico, identità di ripetizione, reversibilità, scadenza e stato in caso di esito incerto. Un profilo sconosciuto è indisponibile. Il modello non sceglie credenziali, metodo HTTP, URL arbitrari o funzioni interne.
 
 | Capacità logica | Proprietario e prova | Scrittura e condizione di arresto |

@@ -2,7 +2,7 @@
 
 [Indice 44](README.md) · [Schede](blocchi.md) · [Verifiche](verifiche.md) · [Requisiti](../42-high-level-design/01-sistema.md#h02)
 
-Questa matrice assegna il riesame delle specifiche ai blocchi interessati. Per ogni capitolo sono indicati i contratti numerati e l’intervallo completo degli scenari. H01–H04 sono trasversali e non hanno una propria serie AC. Nel 43 sono presenti 180 contratti e 484 identificativi AC distinti, più 30 varianti collegate. La matrice non dichiara che i corrispondenti test esistano o siano passati.
+Questa matrice assegna il riesame delle specifiche ai blocchi interessati. Per ogni capitolo sono indicati i contratti numerati e l’intervallo completo degli scenari. H01–H04 sono trasversali e non hanno una propria serie AC. Nel 43 sono presenti 180 contratti e 484 identificativi AC distinti, più 50 varianti collegate. La matrice non dichiara che i corrispondenti test esistano o siano passati.
 
 | Profilo | Contratti del 43, numeri dopo il trattino | Scenari da classificare | Blocchi coinvolti |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Questa matrice assegna il riesame delle specifiche ai blocchi interessati. Per o
 
 ## Varianti comuni
 
-Riferimento ai [30 casi trasversali](../43-low-level-design/raccordi-casi.md). Per le numerazioni preesistenti di Home usare il prefisso Home nella registrazione delle evidenze, evitando di confondere ad esempio Home C19 con il capitolo dati H19.
+Riferimento ai [50 casi trasversali](../43-low-level-design/raccordi-casi.md). Per le numerazioni preesistenti di Home usare il prefisso Home nella registrazione delle evidenze, evitando di confondere ad esempio Home C19 con il capitolo dati H19.
 
 | Varianti | Blocchi | Prova determinante |
 |---|---|---|
@@ -54,5 +54,13 @@ Riferimento ai [30 casi trasversali](../43-low-level-design/raccordi-casi.md). P
 | V22–V24 | B04, B05 | Contabilità distinta dalle lavorazioni interne, duplicati e rettifiche. |
 | V25–V27 | B07, B12, B14 | Scadenze, lacune, correzione delle misure e istante qualificato. |
 | V28–V30 | B05, B13, B14 | Versione di lettura, autorità di esecuzione e fatti tardivi. |
+| V31–V35 | B01–B03, B05, B11 | Configurazione, ritorno diretto e indiretto, autorizzazione del ramo e gesto indipendente. |
+| V36–V40 | B04, B05, B14 | Convergenza, ultima risorsa, massimi, commit incerto e riscontro economico. |
+| V41–V44 | B06, B13 | Eco, attribuzione incerta, concorrenza sulla versione e pagina mista. |
+| [V45](../43-low-level-design/raccordi-casi.md#cicli) | B06, B07, B12 | Nessun doppio conteggio dello slot e una sola card possibile sullo stesso incarico, con stop e scadenza. |
+| [V46](../43-low-level-design/raccordi-casi.md#cicli) | B08–B10, B12 | Nessuna evidenza indipendente dalla ricircolazione di contenuti prodotti dal sistema. |
+| V47–V50 | B01, B05, B11–B14 | Isolamento, prova tardiva, ripristino parziale e spegnimento selettivo dei passaggi. |
+
+[Specifiche e risultati attesi V31–V50](../43-low-level-design/raccordi-casi.md#cicli) · [Assegnazione e prove](cicli-automazioni.md#prove). B00 censisce i percorsi e B14 riunisce le evidenze di tutti i gruppi.
 
 **Riga di evidenza da produrre durante lo sviluppo.** Revisione dei documenti, blocco, requisito, contratto, AC o variante, implementazione, test e asserzione proprietaria, ambiente, versione eseguita, esito, limite e riferimento al log consentito. Il registro applicativo rimane quello del progetto.

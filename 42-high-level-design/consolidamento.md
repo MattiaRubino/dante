@@ -97,7 +97,7 @@ Le [undici alternative condizionate](26-evoluzione.md) non entrano nella configu
 
 ## Riesame congiunto dei casi
 
-Le [30 varianti](../43-low-level-design/raccordi-casi.md) restano collegate agli scenari originari. La tabella indica i punti che possono produrre risposte contraddittorie attraversando più capitoli. È un esame documentale.
+Le [50 varianti](../43-low-level-design/raccordi-casi.md) restano collegate agli scenari originari. La tabella indica i punti che possono produrre risposte contraddittorie attraversando più capitoli. È un esame documentale.
 
 | Varianti | Incrocio | Risoluzione richiesta |
 |---|---|---|
@@ -109,5 +109,6 @@ Le [30 varianti](../43-low-level-design/raccordi-casi.md) restano collegate agli
 | V22–V24 | Tentativi e costo | Una lavorazione remota può avere più componenti di costo. Ricomporre prove, duplicati e rettifiche senza sommarne le versioni. |
 | V25–V27 | Tempo e diagnosi | Distinguere scadenze esigibili da letture valide, data del fatto da data di conoscenza e decisione logica da visibilità effettiva. |
 | V28–V30 | Continuità e cambio di versione | Prima isolare, poi verificare il lettore e solo dopo riprendere. Una prova tardiva può aggiornare i fatti senza autorizzare il vecchio worker. |
+| V31–V50 | [Cicli e continuità](cicli-automazioni.md) | La storia del lavoro attraversa i processi. Un divieto di espansione lascia disponibili controllo, riscontro e seguiti ancora autorizzati. |
 
 **Esito della penultima revisione.** Nessuna delle sei voci richiede una nuova scelta generale del titolare. Restano da qualificare contratti effettivi del ramo destinatario, autorizzazioni e destinazioni configurate, capacità, tariffe, tempi e conservazione per famiglia. Questi limiti sono elencati nel [registro del 43](../43-low-level-design/README.md#dipendenze). La [revisione integrata](architettura-integrata.md) e il [piano 44](../44-implementation-plan/README.md) sono successivi a questo checkpoint. Nessuna modifica applicativa o prova eseguita nel ramo di ricerca.

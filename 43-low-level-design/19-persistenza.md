@@ -37,6 +37,8 @@ Decisione e ricevuta devono rimanere interpretabili senza conservare il prompt. 
 
 ## C19-03 · Unità di lavoro e ripetizione
 
+Per effetti capaci di generare altro lavoro estendere i vincoli di ricevuta e conseguenza con le [chiavi causali](cicli-automazioni.md#dati). Acquisire radice e padre nella fase di protezione dei lavori, prima di limiti e guardie temporali. [Ordine e recupero](cicli-automazioni.md#transazioni).
+
 Il responsabile applicativo apre la transazione. Lo stesso `AsyncSession` viene passato agli adattatori compatibili, usati in sequenza. Non condividere la sessione ORM fra attività concorrenti. Adattatori e repository possono eseguire flush. Commit e rollback spettano all’operazione applicativa. Non tenere la transazione durante inferenza, attesa dell'utente o comunicazione remota.
 
 | Operazione | Cosa deve essere indivisibile | Cosa può seguire |

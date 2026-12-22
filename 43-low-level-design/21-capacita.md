@@ -58,6 +58,8 @@ Scadenze persistite come istanti autorevoli con semantica civile di origine. Tem
 
 ## C21-04 · Ammissione distribuita e assegnazione equa
 
+All’ammissione dei rami applicare anche [massimi per radice e padre](cicli-automazioni.md#limiti). Per molte radici apparentemente distinte usare [isolamento della sorgente](cicli-automazioni.md#esercizio) senza penalizzare i controlli necessari sugli altri lavori.
+
 1. Prima della coda verificare H20, possibilità del profilo e capienza del lavoro completo H22. Tenere separati tetto economico, riserva di occasione futura e capacità di esecuzione immediata. Un avviso per domani non blocca un thread o una GPU oggi.
 2. Vincolare le prenotazioni condivise alla classe, al perimetro di risorse, al lavoro e alla finestra pertinente. Proposta iniziale di coordinamento tramite transazioni brevi PostgreSQL con controllo di revisione e ordinamento stabile delle righe di limite. Un semaforo locale limita il singolo processo, senza provare il tetto globale. Separare contatori duraturi da limiti interni all’esecutore.
 3. In ogni ciclo selezionare solo lavori pronti e ancora utili. Tenere la capacità minima di controllo fuori dalla distribuzione ordinaria. Proteggere le quote già impegnate per termini. Fra titolari della stessa classe usare rotazione con credito limitato, costo stimato di servizio e addebito successivo dello scarto. Evitare che richieste lunghe monopolizzino l’esecutore o siano escluse per sempre.

@@ -19,6 +19,8 @@ Non esiste un unico stato «finito». Dante può aver completato il cambio di or
 
 ## Componenti e proprietà
 
+Il produttore conserva insieme all’effetto la sua causa. Il consumatore distingue una continuazione già prevista da una [nuova attivazione](cicli-automazioni.md#decisione). L’unicità di consegna copre il duplicato, il controllo degli antenati copre il ritorno con una consegna diversa.
+
 - **Servizio incarichi.** Ammette promesse che può sostenere, ne mantiene identità e revisione, espone consultazione, modifica e stop. Conserva una definizione eseguibile senza vecchie credenziali utente o prompt completi.
 - **Pianificatore delle verifiche.** Calcola le scadenze con il dominio temporale. Riceve segnali premonitori da H17 e risveglia lavori dovuti. Una scansione periodica recupera risvegli persi.
 - **Esecutori.** Prendono in carico singole occorrenze con durata limitata. Fuori dalle transazioni di coda rileggono, calcolano e preparano una decisione. Il proprietario dell’avanzamento controlla la generazione al ritorno.

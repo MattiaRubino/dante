@@ -60,6 +60,8 @@ L’ultimo collegamento rappresenta una richiesta separata all’applicazione. U
 
 ## Gli avvisi tecnici devono essere azionabili
 
+Un [arresto della catena](cicli-automazioni.md#esito) produce una motivazione protetta. Aggregare gli allarmi tecnici senza reimmetterli fra le cause di prodotto. La persona vede lo stato dell’incarico interessato solo quando c’è una conseguenza utile da comunicare.
+
 L’avviso sullo stato di Dante va al responsabile del servizio. Una card proattiva H14 va alla persona. I due flussi hanno destinatari, priorità e limiti distinti. Se in sviluppo viene arrestato Docker, l’assenza del processo locale non deve essere interpretata da una regola di produzione come indisponibilità dei clienti.
 
 - **Immediato.** Possibile duplicazione di una conseguenza, esposizione non ammessa o vecchio worker in grado di inviare dopo ripristino. Bloccare la capacità interessata mediante i controlli applicativi. Un alert da solo non è un interruttore affidabile.

@@ -6,6 +6,8 @@
 
 ## Perché il costo del messaggio da solo inganna
 
+Attribuire le [spese dei rami](../43-low-level-design/cicli-automazioni.md#limiti) alla causa comune, compresi gli avvii differiti. La vista aggregata usa le medesime riserve del registro economico. Il passaggio di giorno non rinnova il massimo dell’incarico.
+
 Una frase può produrre una risposta nativa, due chiamate per interpretazione e correzione, una verifica di disponibilità e un monitoraggio per un mese. Un abbonamento alla chat, la quota tecnica del provider e le risorse che Dante decide di destinare al lavoro rispondono a domande diverse. Per ogni incarico distinguere quattro conti.
 
 | Misura | Domanda | Decisione che può influenzare |

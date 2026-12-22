@@ -29,6 +29,8 @@ Le attività qui descritte sono istruzioni per la futura fase applicativa. Nella
 
 ## 3. Scenari integrati da dimostrare sulla versione candidata
 
+**Cicli fra automazioni.** Eseguire nelle fasi proprietarie le [prove di causalità e continuità](cicli-automazioni.md#prove) e riunire in B14 i risultati [V31–V50](../43-low-level-design/raccordi-casi.md#cicli). Per i rifiuti verificare anche la mancanza di effetti, invocazioni e nuove prenotazioni. Per il percorso positivo verificare che rimangano disponibili l’avviso richiesto, il riscontro e lo stop. Documentare separatamente le capacità esterne ancora escluse.
+
 | Percorso | Preparazione e sequenza | Osservazioni obbligatorie |
 |---|---|---|
 | A · Conversazione | Generare due rami da una domanda. Riaprire il primo, citare una risposta, eliminare la fonte da un’altra scheda. | Solo antenati del ramo selezionato. Nessuna nuova spesa di navigazione. La citazione ritirata non entra nel contesto o nella pubblicazione. |

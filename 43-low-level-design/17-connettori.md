@@ -83,6 +83,8 @@ Trattare token e collegamenti come dati riservati dell’adattatore. Verificare 
 
 ## C17-04 · Ingresso, rinnovo e assenza di segnali
 
+Classificare il singolo cambiamento dopo la lettura. Per [eco, origine incerta e pagina mista](cicli-automazioni.md#rientro) mantenere distinti il bisogno di sincronizzazione, l’attribuzione dell’effetto e il permesso di aprire un nuovo lavoro.
+
 Identificare il produttore secondo il contratto effettivo, verificare la sottoscrizione prevista, il suo stato e la risorsa. Conservare il minimo elemento che permette di riesaminare l’oggetto. Prima di confermare la presa in carico nei limiti del protocollo, registrare in modo durevole l’indicazione di nuova lettura. Una notifica ripetuta può essere accorpata se interessa solo lo stato finale. Per un contratto di ogni transizione, l'accorpamento è ammesso solo dove una storia interrogabile preserva tutte le transizioni richieste.
 
 Rinnovare con anticipo compatibile con il termine reale e gestire la possibile sovrapposizione di due canali. Non misurare completezza contando notifiche. Alla scadenza annotare intervallo di incertezza, verificare lo stato corrente e rivalutare i mandati dipendenti. Se si perde la visibilità, bloccare proiezioni H10 e occasioni H14, invalidare le prese pertinenti e verificare la facoltà residua di consultare le ricevute. Una riconnessione allo stesso indirizzo visualizzato non certifica lo stesso account.

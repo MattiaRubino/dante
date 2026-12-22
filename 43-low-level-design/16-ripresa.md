@@ -109,6 +109,8 @@ Se il servizio proprietario conclude internamente la propria transazione prima c
 
 ## C16-05 · Uscite, consumatori e ordine
 
+Associare alla voce di uscita l’evento persistito dal produttore. Nella transazione di consumo collegare ricevuta, eventuale figlio, conseguenza e riserve secondo il [protocollo di ammissione](cicli-automazioni.md#transazioni). Una riconsegna e una nuova attivazione sono casi distinti.
+
 Per un’uscita in outbox conservare tipo e versione, destinatario logico, ID dell’effetto, riferimento minimo al contenuto autorizzato, vincolo di ordine, disponibilità, scadenza e stato del tentativo. Per una conferma puntuale il riferimento deve riprodurre esattamente il contenuto approvato. Se il materiale non è più accessibile o è cambiato non sostituirlo con una nuova generazione AI.
 
 **Prima della trasmissione.** Prenotare il tentativo e le risorse, controllare che le finestre di deduplicazione del destinatario coprano i ritentativi, riesaminare i permessi e la destinazione. Dopo la decisione di uscita persiste un intervallo in cui una revoca può arrivare quando il comando non è più ritirabile. Se il requisito esige revocabilità fino al commit remoto, è necessaria una capacità del destinatario che la imponga. In caso contrario non offrire quella garanzia.

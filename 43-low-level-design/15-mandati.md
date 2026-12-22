@@ -82,6 +82,8 @@ Per limiti consumabili associare una prenotazione logica a mandato, effetto, uni
 
 ## C15-05 · Verifica finale e scelta di percorso
 
+La conferma vincola l’operazione e le conseguenze ammesse. Non consente di azzerare la storia, espandere il mandato o aggirare un [passaggio non autorizzato](cicli-automazioni.md#ammissione). Una decisione causale favorevole non sostituisce la verifica finale di autorità.
+
 Ordine applicativo proposto. Le operazioni prive di effetto possono concludersi prima. La restituzione di un risultato precedente richiede una verifica propria di accesso anche quando il mandato originario è scaduto.
 
 ```text

@@ -69,6 +69,8 @@ stateDiagram-v2
 
 ## C05-06 · Transazioni e protezione dai risultati tardivi
 
+Registrare con T1 la causa dell’incarico. Un’invalidazione successiva può aggiornare la base della verifica prevista. Non ammettere un altro incarico dalla stessa notifica. [Raccordo con T1–T4](cicli-automazioni.md#continuita).
+
 **T1 · Ammissione.** Derivare il titolare dal contesto corrente. Verificare chiave di ripetizione, clausole e diritti. Preparare la lettura del dominio. Nella transazione applicativa serializzare la chiave di comando, verificare nuovamente mandato, attualità della prova, termine, profilo di osservazione e disponibilità di risorse. Se l’assenza è superata, rileggere nei limiti del budget. Se non è più dimostrabile, nessuna attivazione. Registrare insieme incarico ACTIVE, prima verifica futura e ricevuta. Restituire ACCEPTED dopo commit confermato. Se il commit è incerto consultare la stessa chiave. Non usare una chiave nuova.
 
 **T2 · Presa in carico.** Usare l’orologio autorevole del server e una transazione breve per scegliere lavori dovuti con formato supportato, stato attivo e assegnazione assente o scaduta. Ordinare per prossima attivazione e identificatore stabile. L’equità fra account sarà verificata in H21. Acquisire le righe disponibili con blocco per coda e SKIP LOCKED, aumentare la generazione e assegnare una scadenza limitata. Restituire al worker ID, revisione, assegnatario, generazione e scadenza. Chiudere la transazione prima del calcolo. Non applicare SKIP LOCKED alle righe degli impegni.

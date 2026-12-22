@@ -13,6 +13,8 @@ Dante aiuta la persona a confrontare possibilità, scegliere impegni sostenibili
 
 ## Come leggere la coppia 42–43
 
+**Automazioni.** Leggere il [confine fra obbligo esistente e nuova iniziativa](cicli-automazioni.md) insieme a H05, H06 e H14–H17. I limiti condivisi e la ripresa coinvolgono H19–H26. [Specifiche](../43-low-level-design/cicli-automazioni.md) · [Consegna](../44-implementation-plan/cicli-automazioni.md).
+
 Il **42** descrive responsabilità, confini, flussi, qualità richiesta e motivi delle scelte. Il **43** precisa i contratti e i comportamenti osservabili, inclusi quelli in caso di guasto. Il [41](../41-architettura-ai-dante.md) conserva ricerca e motivazioni storiche. Il [44](../44-implementation-plan/README.md) stabilisce dipendenze, sequenza di consegna e passaggio all’implementazione.
 
 **Autorità.** Le direzioni e le regole concordate nel 41 vincolano questa proposta. Le nuove specifiche di dettaglio in 42–43 sono in revisione. Continuano a valere le autorità dei rispettivi rami applicativi. Nessuna sostituzione della baseline è avvenuta. Vedi la [procedura di riconciliazione](fonti.md#passaggio).

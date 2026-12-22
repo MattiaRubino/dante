@@ -5,9 +5,11 @@
 
 **Integrazione con Dante.** [Conversazione, trasporto e UI](chat-home.md) · [Regia e modelli](regia-modelli.md) · [Dati e adattamento](dati-personali.md) · [Operazioni ed esercizio](operazioni.md) · [Piano 44](../44-implementation-plan/README.md) · [Matrice dei contratti e delle prove](../44-implementation-plan/copertura.md)
 
+**Causalità fra automazioni.** [Protocollo completo](cicli-automazioni.md) · [V31–V50](raccordi-casi.md#cicli) · [Attuazione e rilascio](../44-implementation-plan/cicli-automazioni.md).
+
 **Consolidamento del 22 dicembre.** [Profili H01–H26](profili-operativi.md) · [Disponibilità e scrittori](protezione-temporale.md) · [Comandi e ricevute](incarichi-ricevute.md) · [Ripristino selettivo](riapertura.md) · [Esito e filtro dei confronti](../42-high-level-design/consolidamento.md)
 
-**Revisione di convergenza.** [Risultati nel 42](../42-high-level-design/convergenza.md) · [Regole comuni](raccordi.md) · [30 varianti collegate ai casi esistenti](raccordi-casi.md) · [Riscontri sul candidato](../42-high-level-design/convergenza-fonti.md#dante)
+**Revisione di convergenza.** [Risultati nel 42](../42-high-level-design/convergenza.md) · [Regole comuni](raccordi.md) · [50 varianti collegate ai casi esistenti](raccordi-casi.md) · [Riscontri sul candidato](../42-high-level-design/convergenza-fonti.md#dante)
 
 ## Cosa si può ricavare da questa edizione
 

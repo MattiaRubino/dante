@@ -81,6 +81,8 @@ Le tariffe sono una fotografia del candidato. Nei profili futuri non affidarsi a
 
 ## C22-05 · Riserva atomica su più limiti
 
+Per un’automazione includere il [limite condiviso della causa](cicli-automazioni.md#limiti) tra le dimensioni pertinenti della stessa riserva. Non duplicare il costo sul padre. Conservare il collegamento al tentativo anche in caso di incertezza o cambio di finestra.
+
 Relazioni proposte per il requisito durevole. Definizione del limite e finestra, importo disponibile ricostruibile, prenotazione del lavoro, allocazioni figlie per tentativo, movimenti di regolazione e prove con identità propria. L’identità del movimento comprende sorgente, ambito e identificativo del fatto o rettifica. Il record di ammissione conserva la versione della tariffa e i limiti effettivi. Una sola autorità scrive ciascun saldo.
 
 Per una dimensione additiva e una finestra il margine è `limite_effettivo − consumato_confermato − esposizione_aperta − riserva_libera_di_lavori_ammessi`. Le voci devono essere disgiunte. Una prenotazione trasferita da un lavoro a un tentativo non si somma alla prenotazione del genitore. Per dimensioni simultanee come VRAM usare invece il vincolo di capacità di C21.

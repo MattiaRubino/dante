@@ -8,6 +8,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B00 · Base di consegna e differenze
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Ricostruire gli ingressi che possono riattivare un produttore e censire i punti di commit con la [scheda di inventario](cicli-automazioni.md#inventario).
+
 **Prerequisiti.** Inizio del piano. Nessuna modifica applicativa. **Profili.** [H01](../43-low-level-design/profili-operativi.md#h01), [H02](../43-low-level-design/profili-operativi.md#h02), [H03](../43-low-level-design/profili-operativi.md#h03), [H04](../43-low-level-design/profili-operativi.md#h04).
 
 **Obiettivo.** Fissare la revisione dei documenti e il codice destinatario. Consultare lo stato reale, selezionare le fonti autorevoli e classificare ogni riga della matrice.
@@ -34,6 +36,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B01 · Identità, facoltà e prova minima
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Stabilire chi può attestare un gesto indipendente e collegare conferma, correzione o ripresa all’operazione originaria.
+
 **Prerequisiti.** [B00](#b00). **Profili.** [H15](../43-low-level-design/profili-operativi.md#h15), [H20](../43-low-level-design/profili-operativi.md#h20), [H23](../43-low-level-design/profili-operativi.md#h23).
 
 **Obiettivo.** Costruire il confine comune tra richiesta, soggetto, attore, destinatario, scopo e prove. Privilegiare un percorso in sola lettura.
@@ -59,6 +63,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 <a id="b02"></a>
 
 ## B02 · Contratto Home e recupero
+
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Conservare la ricevuta al retry. Mostrare sul lavoro esistente un esito parziale rilevante senza generare un contatto dalla diagnostica.
 
 **Prerequisiti.** [B01](#b01). **Profili.** [H05](../43-low-level-design/profili-operativi.md#h05), [H07](../43-low-level-design/profili-operativi.md#h07), [H08](../43-low-level-design/profili-operativi.md#h08), [H23](../43-low-level-design/profili-operativi.md#h23).
 
@@ -87,6 +93,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B03 · Regia e interpretazione senza effetti
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Validare identità e grafo finito. Impedire che il modello costruisca una causa indipendente o un passaggio implicito.
+
 **Prerequisiti.** [B01](#b01), [B02](#b02). **Profili.** [H06](../43-low-level-design/profili-operativi.md#h06), [H07](../43-low-level-design/profili-operativi.md#h07), [H08](../43-low-level-design/profili-operativi.md#h08).
 
 **Obiettivo.** Introdurre clausole, profili e controlli locali su esempi sintetici, con esecuzione operativa esclusa.
@@ -113,6 +121,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 <a id="b04"></a>
 
 ## B04 · Gateway, costo e capacità
+
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Prenotare entro i limiti condivisi prima di invocare un modello. Un ramo negato non deve consumare una chiamata.
 
 **Prerequisiti.** [B01](#b01), [B03](#b03). **Profili.** [H18](../43-low-level-design/profili-operativi.md#h18), [H21](../43-low-level-design/profili-operativi.md#h21), [H22](../43-low-level-design/profili-operativi.md#h22).
 
@@ -141,6 +151,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B05 · Persistenza, esecutore e recupero
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Prima del primo produttore automatico dimostrare la [transazione di consumo](../43-low-level-design/cicli-automazioni.md#transazioni), la concorrenza sull’ultimo posto e la ripresa senza riaddebito.
+
 **Prerequisiti.** [B01](#b01), [B02](#b02), [B04](#b04). **Profili.** [H16](../43-low-level-design/profili-operativi.md#h16), [H19](../43-low-level-design/profili-operativi.md#h19), [H24](../43-low-level-design/profili-operativi.md#h24), [H26](../43-low-level-design/profili-operativi.md#h26).
 
 **Obiettivo.** Costruire le garanzie condivise necessarie alle promesse durevoli prima di attivare il primo incarico.
@@ -168,6 +180,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B06 · Disponibilità e scrittori Temporal
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Verificare che gli scrittori equivalenti conservino la causa, anche su serie e invalidazioni. Rispettare l’ordine di acquisizione intermodulo.
+
 **Prerequisiti.** [B01](#b01), [B05](#b05). **Profili.** [H13](../43-low-level-design/profili-operativi.md#h13), [H19](../43-low-level-design/profili-operativi.md#h19).
 
 **Obiettivo.** Dimostrare i predicati di disponibilità e necessità nel dominio prima di farci affidamento in chat.
@@ -192,6 +206,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 <a id="b07"></a>
 
 ## B07 · Prima capacità completa, avviso privato
+
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Dimostrare V45 con la griglia H05, senza abilitare archi fra regole. Distinguere il contratto di verifica dall’apertura di nuovi avvisi.
 
 **Prerequisiti.** [B02](#b02), [B03](#b03), [B04](#b04), [B05](#b05), [B06](#b06). **Profili.** [H05](../43-low-level-design/profili-operativi.md#h05), [H14](../43-low-level-design/profili-operativi.md#h14), [H16](../43-low-level-design/profili-operativi.md#h16), [H23](../43-low-level-design/profili-operativi.md#h23).
 
@@ -218,6 +234,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B08 · Memoria personale e ritiro
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Conservare la discendenza della proposta e propagare il ritiro senza creare una nuova evidenza di scelta.
+
 **Prerequisiti.** [B02](#b02), [B03](#b03), [B05](#b05). **Profili.** [H09](../43-low-level-design/profili-operativi.md#h09), [H20](../43-low-level-design/profili-operativi.md#h20), [H24](../43-low-level-design/profili-operativi.md#h24).
 
 **Obiettivo.** Rendere le conoscenze B+C selettive per fonte, dimensione e finalità, con controllo personale effettivo.
@@ -242,6 +260,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 <a id="b09"></a>
 
 ## B09 · Ricerca e contesto integrati
+
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Una reindicizzazione non genera una nuova iniziativa. Non attribuire una lettura mista al primo produttore trovato.
 
 **Prerequisiti.** [B03](#b03), [B04](#b04), [B08](#b08). **Profili.** [H08](../43-low-level-design/profili-operativi.md#h08), [H10](../43-low-level-design/profili-operativi.md#h10), [H17](../43-low-level-design/profili-operativi.md#h17).
 
@@ -269,6 +289,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B10 · Stime e adattamento
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Escludere auto-rinforzo da copie, esposizioni e suggerimenti. Verificare anche la scelta indipendente successiva.
+
 **Prerequisiti.** [B08](#b08), [B09](#b09). **Profili.** [H11](../43-low-level-design/profili-operativi.md#h11), [H12](../43-low-level-design/profili-operativi.md#h12), [H25](../43-low-level-design/profili-operativi.md#h25).
 
 **Obiettivo.** Applicare E0 ed E1 e rendere E2 disponibile solo per gruppi equivalenti con dati qualificati.
@@ -294,6 +316,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 <a id="b11"></a>
 
 ## B11 · Piano e comandi di dominio
+
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Separare e1, e2 e proposta di nuovo piano. Una scrittura prodotta dal piano non autorizza il pianificatore a riavviarsi.
 
 **Prerequisiti.** [B03](#b03), [B05](#b05), [B06](#b06), [B09](#b09), [B10](#b10). **Profili.** [H12](../43-low-level-design/profili-operativi.md#h12), [H13](../43-low-level-design/profili-operativi.md#h13), [H15](../43-low-level-design/profili-operativi.md#h15), [H16](../43-low-level-design/profili-operativi.md#h16).
 
@@ -321,6 +345,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B12 · Proattività e attenzione
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Verificare causa, novità e attenzione separatamente. Isolare sorgenti in raffica preservando stop e incarichi validi.
+
 **Prerequisiti.** [B07](#b07), [B08](#b08), [B10](#b10), [B11](#b11). **Profili.** [H14](../43-low-level-design/profili-operativi.md#h14), [H15](../43-low-level-design/profili-operativi.md#h15), [H21](../43-low-level-design/profili-operativi.md#h21), [H23](../43-low-level-design/profili-operativi.md#h23).
 
 **Obiettivo.** Estendere la singola occasione H05 a proposte alla visita, analisi anticipata e scoperta secondo policy.
@@ -347,6 +373,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 
 ## B13 · Confine delle integrazioni
 
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Qualificare correlazione e attribuzione per capacità. Applicare [rientri e pagine miste](../43-low-level-design/cicli-automazioni.md#rientro) anche al cambio di connessione.
+
 **Prerequisiti.** [B04](#b04), [B05](#b05), [B09](#b09), [B11](#b11). **Profili.** [H17](../43-low-level-design/profili-operativi.md#h17), [H18](../43-low-level-design/profili-operativi.md#h18), [H20](../43-low-level-design/profili-operativi.md#h20), [H24](../43-low-level-design/profili-operativi.md#h24).
 
 **Obiettivo.** Verificare il contratto di un adattatore senza rendere obbligatoria la connessione ad alcun servizio esterno.
@@ -371,6 +399,8 @@ B00–B14 sono blocchi locali al piano 44. Non sostituiscono le fasi della roadm
 <a id="b14"></a>
 
 ## B14 · Accettazione, migrazione e passaggio di consegne
+
+**[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Raccogliere gli esiti di V31–V50 e verificare [arresto, migrazione e rientro](cicli-automazioni.md#rilascio) sulla revisione effettiva.
 
 **Prerequisiti.** [B07](#b07), [B08](#b08), [B09](#b09), [B10](#b10), [B11](#b11), [B12](#b12), [B13](#b13). **Profili.** [H21](../43-low-level-design/profili-operativi.md#h21), [H22](../43-low-level-design/profili-operativi.md#h22), [H23](../43-low-level-design/profili-operativi.md#h23), [H24](../43-low-level-design/profili-operativi.md#h24), [H25](../43-low-level-design/profili-operativi.md#h25), [H26](../43-low-level-design/profili-operativi.md#h26).
 

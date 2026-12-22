@@ -11,6 +11,7 @@
 3. [Schede esecutive](blocchi.md). Per ogni blocco leggere profili, specifiche, ordine, punti di intervento, file di test da esaminare e condizioni di arresto.
 4. [Copertura](copertura.md). Raggiungere contratti e scenari dal capitolo e risalire al responsabile della loro verifica.
 5. [Verifiche e passaggio di consegne](verifiche.md). Registrare prove, limiti, rientro e prossima operazione sicura per una nuova sessione.
+6. [Cicli fra automazioni](cicli-automazioni.md). Censire i produttori già in B00, proteggere il primo incarico e verificare i passaggi fra lavori durante ciascun blocco.
 
 ## Sequenza proposta
 
@@ -47,4 +48,4 @@ In caso di errore verificare prima se la specifica è violata, una fonte è inco
 
 ## Istruzione di avvio per Codex
 
-> Leggi il 44 alla revisione documentale concordata. Parti dal primo blocco non chiuso e verifica il suo stato sul codice reale con AGENTS.md e lo standard di test vigente. Se non c’è un handoff affidabile inizia da B00. Usa il 42 per responsabilità e invarianti, il 43 per contratti e casi. Non sostituire i comportamenti nativi con ricostruzioni dall’output del modello. Prima di ogni cambio individua il test proprietario e la regressione richiesta. A fine blocco registra ciò che hai verificato, le prove mancanti e il prossimo passaggio sicuro secondo il modello in verifiche.md. Non estendere il perimetro di prodotto per risolvere una lacuna tecnica.
+> Leggi il 44 alla revisione documentale concordata. Parti dal primo blocco non chiuso e verifica il suo stato sul codice reale con AGENTS.md e lo standard di test vigente. Se non c’è un handoff affidabile inizia da B00. Usa il 42 per responsabilità e invarianti, il 43 per contratti e casi. Per ogni produttore di lavoro applica anche la scheda cicli-automazioni.md del 44 e le varianti pertinenti V31–V50. Non sostituire i comportamenti nativi con ricostruzioni dall’output del modello. Prima di ogni cambio individua il test proprietario e la regressione richiesta. A fine blocco registra ciò che hai verificato, le prove mancanti e il prossimo passaggio sicuro secondo il modello in verifiche.md. Non estendere il perimetro di prodotto per risolvere una lacuna tecnica.

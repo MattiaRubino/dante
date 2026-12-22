@@ -17,6 +17,8 @@ Una visita può visualizzare una proposta preparata autonomamente. L’origine r
 
 ## Un solo coordinamento per tutta l’applicazione
 
+L’identità di un’occasione evita il doppio contatto. La [causa dell’iniziativa](cicli-automazioni.md#confine) impedisce anche che la pubblicazione, il suo riscontro o la sua indicizzazione avviino un’altra regola. Una verifica già richiesta mantiene il proprio calendario.
+
 1. **Rilevatori.** Segnali di cambiamento del calendario, tempo trascorso, nuove opportunità o visita. Il segnale può invalidare una lettura. Non prova da solo che ci sia qualcosa da dire.
 2. **Verifica.** H10 acquisisce le prove necessarie. H11 fornisce solo le stime ammesse. H12 e H13 verificano valore, fattibilità e differenza rispetto a quanto già esposto. Impiegare un calcolo minore quando basta, per esempio per l’avviso di sola disponibilità H05.
 3. **Coordinatore dell’attenzione.** Riunisce le occasioni concorrenti della persona, compresi altri moduli del server. Applica mandato, soppressioni, scadenze, politiche e budget. Può decidere di astenersi.

@@ -8,6 +8,8 @@
 
 ## C23-01 · Identità e legami causali
 
+I riferimenti di [causalità funzionale](cicli-automazioni.md#dati) restano nel registro protetto anche quando manca la trace. Non usare l’identità della trace come prova di indipendenza. Le metriche aggregate e i riscontri tecnici non producono attivazioni di prodotto.
+
 | Chiave o riferimento | Cardinalità e uso | Vincolo |
 |---|---|---|
 | Richiesta del canale | Uno per scambio di trasporto | Un reinvio può cambiare questa identità. Non abilita a leggere il lavoro. |

@@ -25,6 +25,8 @@ Firma proposta `prepare_turn(envelope, access, clock, active_refs) → Replay | 
 
 ## C06-02 · Rappresentazione delle parti
 
+Un piano aciclico nel singolo turno non esclude un ritorno attraverso altri incarichi. Impedire che una parte o un risultato generato dichiari la propria origine come gesto utente. Per i passaggi tra lavori applicare il [controllo degli antenati](cicli-automazioni.md#ammissione).
+
 Si costruisce una vista per revisione. Le chiavi proposte dal modello hanno validità locale alla risposta. Dopo la validazione il server assegna un riferimento stabile per ogni clausola ammessa e conserva l’associazione con i frammenti di origine nella misura necessaria. Due richieste intenzionalmente ripetute richiedono identità distinte. Due ritentativi della stessa richiesta conservano l’identità originaria.
 
 | Elemento | Contenuto minimo | Regola |

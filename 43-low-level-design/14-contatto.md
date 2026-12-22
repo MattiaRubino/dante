@@ -23,6 +23,8 @@ Una fonte corrente recuperata dopo un’interruzione può tornare utile per risp
 
 ## C14-02 · Identità, revisione e novità
 
+Applicare due verifiche distinte. Prima stabilire se è ammessa la [nuova iniziativa](cicli-automazioni.md#classi), poi verificare la novità dell’occasione. L’aggiornamento della card e la sua lettura non rinnovano da soli nessuno dei due presupposti.
+
 `Opportunity` porta origine, titolare, destinatario, scopo, tema, bersaglio, chiave di occasione, revisione del contenuto, differenza materiale, basi e termini. Assegnare chiavi canoniche dai proprietari, senza includere prompt, modello, ID della notifica, dispositivo o istante del ritentativo.
 
 - **Avviso unico.** Identità del mandato autonomo e una sola occasione nel suo ambito. Modifica del termine o del testo non ripristina il limite. Un nuovo incarico separato richiede intenzione distinta.

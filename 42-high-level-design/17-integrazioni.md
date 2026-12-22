@@ -35,6 +35,8 @@ La prima integrazione utile per un’agenda esterna è una lettura circoscritta 
 
 ## Dalla notifica alla conoscenza utilizzabile
 
+Separare prova del cambio e prova dell’indipendenza. Il [rientro di una scrittura](../43-low-level-design/cicli-automazioni.md#rientro) può completare il riscontro di Dante. Quando l’origine è incerta, mantenere la sincronizzazione consentita senza aprire un nuovo lavoro autonomo.
+
 ```mermaid
 flowchart TD
     A["Segnale o timer"] --> B["Registra la necessità di rilettura"]

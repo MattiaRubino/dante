@@ -102,6 +102,8 @@ Per profili a tetto condiviso ricostruire consumo confermato più massima esposi
 
 ## C24-07 · Ordine di riapertura e pressione sull’arretrato
 
+Prima di riprendere una [catena sospesa](cicli-automazioni.md#esercizio) riconciliare causa, ricevute, conseguenze e saldi. Isolare i rami con storia insufficiente. Non trasformare il recupero dell’arretrato in una nuova serie di iniziative.
+
 Ogni passaggio produce una decisione per capacità con prove, generazione, limite di validità e autorità responsabile. L’apertura è una concessione revocabile. Qualunque regressione richiude i soli dipendenti dimostrabilmente isolati, altrimenti il perimetro superiore.
 
 | Fase | Verifica positiva necessaria | Cosa resta interdetto |

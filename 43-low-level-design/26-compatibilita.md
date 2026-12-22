@@ -43,6 +43,8 @@ Per ogni formato inventariare scrittori e lettori attivi, client sospesi, proces
 
 ## C26-03 · Incidenza della modifica sui lavori avviati
 
+Conservare identità stabile e consumi attraverso il cambio di versione. Verificare [politica originaria e attuale](cicli-automazioni.md#ammissione) prima di espandere. Un esecutore incapace di interpretare i limiti non è eleggibile per il lavoro.
+
 Conservare per ciascun lavoro il riferimento al contratto accettato. Per ogni nuova fase rivalutare prima interruzioni e accesso, poi compatibilità, fatti e condizioni correnti, infine risorse e qualifica. Una revisione tecnica non crea un nuovo intento. Una revisione dell’intento non cancella le conseguenze già uscite.
 
 | Stato al cambio | Comportamento ammesso | Da escludere |

@@ -79,6 +79,8 @@ Le classi seguenti sono convenzioni operative iniziali. Si applicano per campo e
 
 ## C20-04 · Ingresso, recupero e strumenti
 
+Risoluzione lato servizio della [provenienza](cicli-automazioni.md#classi). Il chiamante può fornire un riferimento da verificare. Non può assegnarsi radice indipendente, profondità, storia, privilegi o capienza. Rifiutare i riferimenti fuori ambito senza rivelare la catena.
+
 - Acquisire testo, note di eventi e descrizioni degli strumenti come dati con provenienza [esplicita](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/contracts/context.py#L122-L129). L’istruzione della persona nel turno attuale è distinta dalla citazione di altre istruzioni. Il rilevamento di contenuto sospetto può sospendere o restringere, mai introdurre una nuova facoltà.
 - Applicare i vincoli autorizzativi nell’accesso alla raccolta. Se il motore non può rispettare il perimetro richiesto, isolare la proiezione o cambiare lettore. Non inoltrare risultati estranei al riordinatore o al modello per poi nasconderli nel testo finale.
 - Dopo il recupero ricontrollare versione e diritto correnti presso il proprietario per candidati e citazioni. Una fonte diventata inaccessibile invalida i derivati dipendenti. La [verifica delle citazioni del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/context.py#L166-L188) mostra un precedente utile per la compatibilità della destinazione.

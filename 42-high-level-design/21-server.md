@@ -44,6 +44,8 @@ Le frecce indicano dipendenze logiche. API e worker condividono contratti, regol
 
 ## Quale lavoro viene prima
 
+Per le [ramificazioni automatiche](cicli-automazioni.md#passaggi) applicare limiti condivisi fra i worker e contenimento per sorgente. Una raffica di notifiche non deve togliere capacità a stop, revoca e verifica degli effetti incerti.
+
 La priorità appartiene al risultato richiesto, non alla dimensione del modello o al piano acquistato. Una cancellazione deve trovare posto anche se il lavoro che vuole fermare ha saturato la coda. La pubblicazione di un avviso verificato richiede un percorso breve indipendente dalla generazione di una frase elegante.
 
 | Classe proposta | Esempi | Trattamento |

@@ -41,6 +41,8 @@ Il diagramma mostra il caso generale. Il dialogo puro può terminare dopo la com
 
 ## 3. Decisioni di integrazione
 
+**Passaggi fra automazioni.** Un fatto di dominio rimane utilizzabile per le letture ammesse e per gli incarichi esistenti. L’eventuale avvio di un altro lavoro automatico richiede una [causa dimostrabile e un passaggio esplicito](cicli-automazioni.md#passaggi). La regola attraversa le famiglie F03, F06–F11 e F13–F17, comprese le modifiche reinserite da un connettore. [Protocollo](../43-low-level-design/cicli-automazioni.md) · [Vincoli per blocco](../44-implementation-plan/cicli-automazioni.md#sequenza).
+
 | Area | Scelta esecutiva iniziale | Cosa si evita |
 |---|---|---|
 | Trasporto | Conservare invio HTTP autenticato, rilettura della finestra e messaggio concluso. Stato degli effetti separato, aggiornato da una lettura circoscritta. | Introdurre un secondo proprietario dell’esecuzione nel browser o una dipendenza dal flusso del provider. |
