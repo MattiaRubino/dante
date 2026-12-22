@@ -1,4 +1,4 @@
-"""Synthetic C07-07 projection into existing Chat parts. Not a serving route."""
+"""C07-07 projection of authorized observations into Home parts."""
 
 from dataclasses import dataclass, field
 from datetime import datetime

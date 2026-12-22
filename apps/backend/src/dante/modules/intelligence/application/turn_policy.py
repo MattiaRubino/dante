@@ -443,7 +443,7 @@ def home_plan[T](
             re.I,
         )
     ):
-        # C05 is not enabled. Even a complete interpretation cannot trigger a
-        # calendar read, a watch or provider dispatch in this composition.
+        # This routing hint carries no authority. The owner resolves the read
+        # again with its authenticated scope, never an execution grant.
         return NativePlan(partition(turn, Scope()).graph)
     return result("dialogue", State.INFORMATION_ONLY)

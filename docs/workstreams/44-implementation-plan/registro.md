@@ -29,7 +29,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B04 · Gateway, costo e capacità](blocchi.md#b04) | VERIFIED | [B04](#esito-b04) · R4 locale, parità Home, contesa su PostgreSQL e lettura C22-08. Commutazione esclusa fino a B05. |
 | [B05 · Persistenza, esecutore e recupero](blocchi.md#b05) | VERIFIED | [B05](#esito-b05) · PostgreSQL 207–208, esclusione, recupero e riscontri nel profilo locale. Isolamento dopo restore. |
 | [B06 · Disponibilità e scrittori Temporal](blocchi.md#b06) | VERIFIED | [B06](#esito-b06) · Lettura protetta sul calendario personale, revisione di insieme e blocco dei cicli aperti. Prove locali. |
-| [B07 · Prima capacità completa, avviso privato](blocchi.md#b07) | TODO | Osservare la richiesta a browser chiuso con al massimo una card, stop e termine rispettati. |
+| [B07 · Prima capacità completa, avviso privato](blocchi.md#b07) | IN PROGRESS | Osservare la richiesta a browser chiuso con al massimo una card, stop e termine rispettati. |
 | [B08 · Memoria personale e ritiro](blocchi.md#b08) | TODO | Preservare lo storico e consentire rettifica e ritiro per campo senza riuso indebito. |
 | [B09 · Ricerca e contesto integrati](blocchi.md#b09) | TODO | Chiudere le prove per fonte. Una lacuna impedisce la conclusione interessata. |
 | [B10 · Stime e adattamento](blocchi.md#b10) | TODO | Distinguere esposizione, scelta libera, necessità e automatismo prima di aggiornare una stima. |
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B07 prima del codice.** Su `ba6a1db87` collegare la lettura Temporal alle clausole H05, senza diritti di movimento né invio. Provare A–D su PostgreSQL, ammissione condizionale e replay, sette occasioni con un salto, termine esclusivo, nuova lettura dopo inserimento, revoca e perdita di fonte. Dimostrare V45 con due esecutori, entrambi gli ordini stop/card, consultazione e controllo dopo ritiro della chat. Separare riscontro storico, stato attuale e verifica della fascia. Senza superficie approvata, mandato indipendente, gestione e copertura valide resta disponibile solo la lettura. Nessuna apertura di epoche o arco fra regole.
 
 **Delta B06 prima del codice.** Su `1eec4b140` applicare [C19-04](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) e [protocollo](../../architecture/ai/43-low-level-design/protezione-temporale.md). Formalizzare la copertura dei percorsi SQL e applicativi per persona. Alla 209 anche una persona senza impegni deve avere una radice. Provare isolamento, attesa su inserimento, conflitto a snapshot fisso, cambio di appartenenza, sessione a fascia immutata, eccezione da altro giorno, intervalli adiacenti e ora doppia. Interrompere il checkpoint tra generazione e politica e dimostrare la ripresa senza frazioni visibili né seconda connessione. Dimostrare lettura e convalida sotto protezione, distinguendo lacune, diniego e assenza. Nessuna modifica di interfaccia o attivazione degli avvisi.
 

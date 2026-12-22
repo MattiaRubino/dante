@@ -1,0 +1,133 @@
+"""H05. Keep only the authorized historical projection and resolved conditional terms."""
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID, uuid7
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.private_read import ReadOperation
+from dante.modules.intelligence.application.turn_graph import Intake
+from dante.modules.intelligence.application.turn_policy import Scope, partition
+from dante.modules.intelligence.application.turn_results import (
+    Access,
+    Observation,
+    plan_context,
+    reconcile,
+    register_read,
+)
+from dante.modules.intelligence.contracts.context import ContextResourceConstraints
+from dante.modules.temporal.availability import AvailabilityEvidence, Question, Status, assess
+from dante.modules.watches import authority
+
+from .access import private_read, require_interactive
+from .contracts import Interval, LimitPart, ReadPart, WatchPart, problem
+from .projection import present
+
+
+class Terms(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    span: Interval
+    minutes: int
+    deadline: AwareDatetime
+    cadence: int
+
+
+class Historical(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    version: Literal[1] = 1
+    reading: ReadPart | LimitPart
+    conditional: WatchPart | None
+    offer: Terms | None
+
+    @classmethod
+    def load(cls, value: str) -> Historical:
+        try:
+            return cls.model_validate_json(value)
+        except ValidationError:
+            raise problem("unavailable", 503) from None
+
+
+def _free(evidence: AvailabilityEvidence) -> tuple[tuple[datetime, datetime], ...]:
+    """Pass the complete clipped complement. No titles or subject identifiers."""
+    basis = evidence.basis
+    if not basis:
+        return ()
+    cursor, end = basis.request.span.start, basis.request.span.end
+    free = []
+    for block in sorted((b.interval for b in basis.occupied), key=lambda b: b.start):
+        if cursor < block.start:
+            free.append((cursor, min(block.start, end)))
+        cursor = max(cursor, block.end)
+        if cursor >= end:
+            break
+    if cursor < end:
+        free.append((cursor, end))
+    return tuple(free)
+
+
+async def answer(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    turn: UUID,
+    intake: Intake,
+    *,
+    cadence: int | None = None,
+) -> tuple[str, Historical]:
+    """A read cannot issue work. Even a complete offer requires a separate command."""
+    async with private_read(db, ctx, idle, turn, ReadOperation.AVAILABILITY):
+        session = await require_interactive(db, ctx, idle)
+        decision = partition(intake, Scope(cadence, own_calendar=True, panel=cadence is not None))
+        context = plan_context(
+            decision, turn, ContextResourceConstraints(4096, 262144, 262144, 0), live=True
+        )
+        proof = uuid7()
+        matched = None
+        allowed = True
+        intent = decision.intent
+        if intent:
+            call = register_read(context, uuid7(), uuid7(), proof)
+            query = Question.civil(
+                intent.window_start, intent.window_end, intent.zone, intent.duration_minutes
+            )
+            evidence = await assess(db, ctx, query, until=session.valid_until)
+            allowed = evidence.status != Status.DENIED
+            reply = Observation(
+                call,
+                uuid7(),
+                evidence.observed,
+                session.valid_until,
+                evidence.complete,
+                _free(evidence),
+            )
+            (matched,) = reconcile((call,), (reply,))
+        access = Access(
+            turn, intake.revision, session.account, intake.branch, proof, True, allowed, True
+        )
+        result = present(context, access, await authority.now(db), matched)
+        if result is None:
+            raise problem("unavailable", 503)
+        reading = result.parts[0]
+        if not isinstance(reading, ReadPart | LimitPart):
+            raise problem("unavailable", 503)
+        watch = next((p for p in result.parts if isinstance(p, WatchPart)), None)
+        offer = None
+        if (
+            intent
+            and intent.conditional_request
+            and cadence
+            and watch
+            and watch.admission == "UNRESOLVED"
+            and isinstance(reading, ReadPart)
+            and reading.result == "NO_WINDOW"
+        ):
+            offer = Terms(
+                span=Interval(start=intent.window_start, end=intent.window_end, zone=intent.zone),
+                minutes=intent.duration_minutes,
+                deadline=intent.conditional_request.publish_before,
+                cadence=cadence,
+            )
+        return result.text, Historical(reading=reading, conditional=watch, offer=offer)

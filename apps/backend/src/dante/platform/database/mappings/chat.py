@@ -94,6 +94,7 @@ class ChatTurnRow(Base):
     request_language: Mapped[str | None] = mapped_column(Text)
     expected_head: Mapped[UUID | None]
     view_zone_id: Mapped[str | None] = mapped_column(Text)
+    availability_receipt: Mapped[str | None] = mapped_column(Text)
     timeline_action: Mapped[str | None] = mapped_column(Text)
     timeline_day: Mapped[date | None]
     read_zone: Mapped[str | None] = mapped_column(Text)

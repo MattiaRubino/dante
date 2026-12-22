@@ -12,6 +12,7 @@ from dante.platform.database.mappings.chat import ChatConversationRow as Convers
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .actions import changed
+from .availability import Historical
 from .contracts import (
     ChatChange,
     ChatExchange,
@@ -147,7 +148,7 @@ async def outcome(
     """No recovery worker, dispatch, prompt reconstruction or read acknowledgement."""
     row = (
         await db.execute(
-            select(Turn.turn_ref, Turn.status, Turn.timeline_action)
+            select(Turn.turn_ref, Turn.status, Turn.timeline_action, Turn.availability_receipt)
             .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
             .where(
                 Conversation.account_ref == owner,
@@ -161,7 +162,7 @@ async def outcome(
     ).one_or_none()
     if row is None:
         raise problem("missing", 404)
-    turn, state, ticket = row
+    turn, state, ticket, raw = row
     # Historical turns have no typed clause receipts. A verified native change
     # can request a fresh read but cannot supply an inferred outcome part.
     try:
@@ -187,8 +188,13 @@ async def outcome(
         for w in watches
     ]
     sync: list[SyncHint] = ["timeline", "plan"] if state == "completed" and changed(ticket) else []
-    if parts:
+    if watches:
         sync.append("watches")
+    if raw is not None:
+        receipt = Historical.load(raw)
+        parts.insert(0, receipt.reading)
+        if receipt.conditional and not watches:
+            parts.append(receipt.conditional)
     return ChatOutcomeV1(
         version=1,
         id=q.id,
@@ -299,6 +305,7 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
                 read_zone=None,
                 timeline_day=None,
                 timeline_action=None,
+                availability_receipt=None,
                 proposal_activity_ref=None,
                 proposal_revision=None,
             )

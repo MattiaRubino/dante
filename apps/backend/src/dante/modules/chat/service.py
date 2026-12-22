@@ -28,7 +28,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
-from . import actions, origin, preferences
+from . import actions, availability, origin, preferences
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .context import context, unchanged
@@ -90,6 +90,7 @@ async def admit(
     idle: int,
     *,
     identity: DanteContext | None = None,
+    watch_cadence: int | None = None,
 ) -> tuple[ChatReceipt, Job | None]:
     account = principal.account_ref
     now = datetime.now(UTC)
@@ -374,7 +375,13 @@ async def admit(
         and q.parent == q.head
         else None
     )
-    if limited:
+    historical = None
+    if route == "availability" and view and not q.source and not q.quote:
+        message, historical = await availability.answer(
+            db, view, idle, turn, replace(intake, branch=c.chat_ref), cadence=watch_cadence
+        )
+        reply = Reply(message)
+    elif limited:
         reply = Reply(
             "Con questi dati non posso eseguire la richiesta."
             if q.language == "it"
@@ -434,6 +441,7 @@ async def admit(
         expected_head=q.head,
         view_zone_id=q.view_zone_id,
         read_zone=view.effective_zone_id if view and reply else None,
+        availability_receipt=historical.model_dump_json() if historical else None,
         timeline_day=resolved_day,
         timeline_action=ticket.model_dump_json() if ticket else None,
         proposal_activity_ref=reply.proposed if reply else None,

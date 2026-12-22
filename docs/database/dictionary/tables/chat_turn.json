@@ -375,6 +375,18 @@
         "meaning": "Typed internal proposal or applied Timeline receipt. Never returned as model history. Erased with the conversation.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "availability_receipt",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Versioned personal availability observation, conditional terms and initial disposition. Erased on conversation deletion. No independent authority or calendar entries.",
+        "semantic_type": null,
+        "value_contract": "Validated by the Home projection. Null for historical or unrelated turns. Added at 20261222_212."
       }
     ],
     "primary_key": {
@@ -661,7 +673,8 @@
           "read_zone",
           "proposal_activity_ref",
           "proposal_revision",
-          "timeline_action"
+          "timeline_action",
+          "availability_receipt"
         ],
         "grant_option": false
       }

@@ -1,4 +1,4 @@
-"""C06-08. Request-local synthetic evidence only. No acquisition or admission ports."""
+"""C06-08. Request-local reconciliation and composition. No acquisition or admission ports."""
 
 import json
 from dataclasses import dataclass, field, replace
@@ -38,13 +38,19 @@ class Context:
     consumer: str = field(default="local_chat_projection", init=False)
 
 
-def plan_context(d: Decision, work: UUID, limits: ContextResourceConstraints) -> Context:
+def plan_context(
+    d: Decision, work: UUID, limits: ContextResourceConstraints, *, live: bool = False
+) -> Context:
     """One protected need per requested part, including unresolved conditions."""
     graph = d.graph
     turn = graph.intake
     if tuple(p.goal for p in graph.parts) not in (("availability",), ("availability", "watch")):
         raise ValueError("outside_profile")
-    frame = RealityScope(RealityScopeKind.SCENARIO, scenario_ref=str(work))
+    frame = (
+        RealityScope(RealityScopeKind.CANONICAL_CURRENT)
+        if live
+        else RealityScope(RealityScopeKind.SCENARIO, scenario_ref=str(work))
+    )
     needs = tuple(
         InformationNeed(
             uuid7(),
@@ -348,12 +354,12 @@ def compose(
         return Outcome(read, "ACCEPTED", "verified", state)
     if w.state is State.SUPERSEDED:
         return Outcome(read, "NOT_REQUESTED", "withdrawn")
+    if read and read.result == "WINDOW" and d.condition_known:
+        return Outcome(read, "CONDITION_FALSE", "window")
     if w.state is State.BLOCKED or (read and read.result == "DENIED"):
         return Outcome(read, "REFUSED", "access")
     if not d.condition_known:
         return Outcome(read, "UNRESOLVED", "condition")
     if not read or read.result == "UNKNOWN":
         return Outcome(read, "UNRESOLVED", "incomplete")
-    if read.result == "WINDOW":
-        return Outcome(read, "CONDITION_FALSE", "window")
     return Outcome(read, "UNRESOLVED", w.reason)

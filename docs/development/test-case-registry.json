@@ -6174,6 +6174,14 @@
       "purpose": "Prove personal Temporal availability, current authorization and checkpoint recovery under concurrent PostgreSQL writers.",
       "invariant": "A definitive continuous window requires complete coverage under the current guard. Revocation, partial checkpoints and stale snapshots cannot certify a decision.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "suite": "postgresql",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise the protected Home availability answer, private panel and durable worker across independent PostgreSQL transactions.",
+      "invariant": "Only an authorized, complete absence can start checks. A current protected window can produce at most one private card, with no agenda changes.",
+      "status": "QUALIFIED"
     }
   ]
 }
