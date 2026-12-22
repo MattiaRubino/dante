@@ -276,6 +276,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 **Limite e rientro.** Se mancano pannello, controllo indipendente o fonte idonea mantenere la sola risposta di disponibilità. Non accettare lavoro che la persona non può ritrovare e fermare.
 
+[Stato parziale B07 e verifiche](registro.md#esito-b07) · [Proprietari](produttori.md#privato-b07)
+
 <a id="b08"></a>
 
 ## B08 · Memoria personale e ritiro

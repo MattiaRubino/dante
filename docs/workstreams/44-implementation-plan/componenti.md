@@ -2,13 +2,19 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B07 · Incarico privato
+
+G04–05. La [lettura Home](../../../apps/backend/src/dante/modules/chat/availability.py) compone le clausole con la fonte corrente. La [cronologia](../../../apps/backend/src/dante/modules/chat/history.py) distingue la ricevuta storica dai riscontri aggiornati. I turni precedenti rimangono privi di ricevuta di disponibilità.
+
+G20–21, G25, G27. Il [servizio del pannello](../../../apps/backend/src/dante/modules/watches/panel.py) verifica il titolare e gestisce conferma, elenco, dettaglio, nuova lettura e controlli. La [verifica autonoma](../../../apps/backend/src/dante/modules/watches/availability.py) collega il [worker](../../../apps/backend/src/dante/modules/watches/worker.py) a Temporal. Restano da collegare trasporto, composizione operativa autorizzata e superficie dedicata. [Prove e rientro](registro.md#esito-b07).
+
 ## Aggiornamento B06 · Disponibilità personale
 
 G21. Le [fonti native](../../../apps/backend/src/dante/modules/temporal/availability_sources.py) leggono le collocazioni correnti e verificano l’espansione. La [decisione](../../../apps/backend/src/dante/modules/temporal/availability.py) distingue WINDOW, NO_WINDOW, UNKNOWN e DENIED. [Home](../../../apps/backend/src/dante/modules/chat/temporal_gateway.py) trasmette solo l’occupazione. I [controlli di applicazione](../../../apps/backend/src/dante/modules/chat/timeline_checks.py) conservano i rifiuti preesistenti e la transazione del chiamante. Il riferimento alla prova resta interno.
 
 G23. Il [confronto finito](../../../apps/backend/src/dante/modules/temporal/availability_necessity.py) considera le libertà degli altri elementi anche a X fermo. Nessun comando emesso. La verifica del metodo, del dominio generale, delle autorizzazioni e dell’adozione completa resta in B11.
 
-G24–25. [Radici](../../../apps/backend/src/dante/modules/temporal/availability_guard.py), [cicli](../../../apps/backend/src/dante/modules/temporal/availability_cycle.py), [censimento](produttori.md#scrittori-b06) ed [evidenza](registro.md#esito-b06). B07 deve ancora collegare la verifica al mandato durevole e alla pubblicazione.
+G24–25. [Radici](../../../apps/backend/src/dante/modules/temporal/availability_guard.py), [cicli](../../../apps/backend/src/dante/modules/temporal/availability_cycle.py), [censimento](produttori.md#scrittori-b06) ed [evidenza](registro.md#esito-b06). Il collegamento interno è descritto in B07.
 
 ## Aggiornamento B05 · Lavoro privato e recupero
 
