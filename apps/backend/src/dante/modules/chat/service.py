@@ -128,7 +128,7 @@ async def admit(
     # revision, expected head and ancestry checks below remain authoritative.
     candidate = None
     snapshot = None
-    if q.parent and q.head and not (reading or operation or (writing and not q.quote)):
+    if q.parent and q.head and not (reading or operation or writing or q.quote):
         snapshot = (
             await db.execute(
                 select(Conversation.chat_ref, Conversation.revision).where(
@@ -252,6 +252,11 @@ async def admit(
                 raise problem("conflict")
         elif not q.parent or await tip_for(db, c.chat_ref, q.parent) != q.parent:
             raise problem("conflict")
+    if q.quote:
+        # Re-read the selected source on the authorized path under the
+        # conversation lock, even if a native handler will answer locally.
+        candidate = await context(db, c.chat_ref, q)
+
     reply: Reply | None = None
     resolved_day = None
     ticket = None
@@ -350,8 +355,11 @@ async def admit(
             now + timedelta(seconds=55),
             extracting=True,
         )
-    elif candidate is not None and snapshot is not None:
-        if (c.chat_ref, c.revision) != (snapshot.chat_ref, snapshot.revision):
+    elif candidate is not None:
+        if snapshot is not None and (c.chat_ref, c.revision) != (
+            snapshot.chat_ref,
+            snapshot.revision,
+        ):
             raise problem("conflict")
         plan = prepare(q, candidate, account, turn, now + timedelta(seconds=55))
     else:

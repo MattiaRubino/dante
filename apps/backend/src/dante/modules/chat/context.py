@@ -180,6 +180,7 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
             or quoted.status != "completed"
             or not quoted.answer
             or q.excerpt not in quoted.answer
+            or quoted.answer.find(q.excerpt) != quoted.answer.rfind(q.excerpt)
         ):
             raise problem("quote")
     # A previous quotation may target a source outside the new retrieval set.

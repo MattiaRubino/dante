@@ -1,12 +1,13 @@
 """Closed Home contracts. All refs except the submission key are conversation-scoped."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from dante.platform.http.problem import ProblemError
+from dante.platform.time import validate_iana_timezone
 
 
 def problem(reason: str, status: int = 409) -> ProblemError:
@@ -106,3 +107,112 @@ class ChatReceipt(BaseModel):
     id: UUID
     turn: UUID | None
     state: str
+
+
+class ChatOutcomeQuery(Input):
+    id: UUID
+    request: UUID
+
+
+class _Projection(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class Interval(_Projection):
+    start: AwareDatetime
+    end: AwareDatetime
+    zone: str
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        validate_iana_timezone(self.zone)
+        if self.start >= self.end:
+            raise ValueError("Invalid availability interval")
+        return self
+
+
+class BasePart(_Projection):
+    clause: UUID
+    as_of: AwareDatetime
+
+
+class ReadPart(BasePart):
+    kind: Literal["availability"]
+    result: Literal["WINDOW", "NO_WINDOW", "UNKNOWN", "DENIED"]
+    window: Interval | None
+
+    @model_validator(mode="after")
+    def check_window(self) -> Self:
+        if (self.result == "WINDOW") != (self.window is not None):
+            raise ValueError("Inconsistent availability result")
+        return self
+
+
+class WatchView(_Projection):
+    ref: UUID
+    revision: int = Field(gt=0)
+    state: Literal["ACTIVE", "STOPPED", "EXPIRED", "FAILED", "REVOKED", "PUBLISHED"]
+    deadline: AwareDatetime
+    card_ref: UUID | None
+
+    @model_validator(mode="after")
+    def check_card(self) -> Self:
+        if self.card_ref and self.state != "PUBLISHED":
+            raise ValueError("Unpublished card")
+        return self
+
+
+class WatchPart(BasePart):
+    kind: Literal["watch"]
+    admission: Literal[
+        "NOT_REQUESTED", "CONDITION_FALSE", "UNRESOLVED", "REFUSED", "ACCEPTED", "OUTCOME_UNKNOWN"
+    ]
+    current: WatchView | None
+
+    @model_validator(mode="after")
+    def check_admission(self) -> Self:
+        if self.current and self.admission != "ACCEPTED":
+            raise ValueError("No verified admission")
+        return self
+
+
+class MovePart(BasePart):
+    kind: Literal["move"]
+    result: Literal["preview", "awaiting_confirmation", "committed", "rejected", "uncertain"]
+    evidence_ref: UUID | None
+
+
+class MemoryPart(BasePart):
+    kind: Literal["memory"]
+    result: Literal["candidate", "adopted", "corrected", "suspended", "withdrawn"]
+    controlled_ref: UUID | None
+
+
+class LimitPart(BasePart):
+    kind: Literal["limit"]
+    reason: Literal[
+        "incomplete", "unsupported", "unavailable", "needs_input", "not_permitted", "superseded"
+    ]
+
+
+OutcomePart = Annotated[
+    ReadPart | WatchPart | MovePart | MemoryPart | LimitPart, Field(discriminator="kind")
+]
+TurnState = Literal["running", "completed", "stopped", "refused", "failed", "unknown"]
+SyncHint = Literal["timeline", "plan", "watches", "memory"]
+
+
+class ChatOutcomeV1(_Projection):
+    version: Literal[1]
+    id: UUID
+    request: UUID
+    turn: UUID
+    turn_state: TurnState
+    parts: list[OutcomePart]
+    sync: list[SyncHint]
+
+    @model_validator(mode="after")
+    def unique_parts(self) -> Self:
+        if len({(p.clause, p.kind) for p in self.parts}) != len(self.parts):
+            raise ValueError("Duplicate outcome part")
+        return self

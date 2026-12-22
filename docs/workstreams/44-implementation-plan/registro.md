@@ -1092,6 +1092,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 ## Evidenze di sviluppo
 
+**Delta B02 prima del codice.** Una richiesta già salvata e uscita dalla pagina deve essere riletta per account, chat e request senza seconda ammissione. Il servizio non deve esporre testo, costi o un effetto dedotto. Provare due schede sulla stessa testa, variante, citazione ritirata, cambio identità, risposta tardiva, assenza della capacità e 422 temporale. Osservare il numero di invii nel browser e lo stato in PostgreSQL.
+
 **Criteri per il completamento locale B01.** Prima di scrivere o riservare, una sessione revocata non deve neppure raggiungere il recupero tecnico. Conferma e correzione devono riferire il lavoro verificato. Una disponibilità va calcolata senza presentare titolo o riferimenti al consumatore. Cambiando versione, fonte, destinazione o attore la decisione precedente non vale più. Provare isolamento e rifiuto anche sul router HTTP e osservare le emissioni effettive di log, tracce e metriche su successo ed errore sintetico.
 
 Le [evidenze di B00](riscontri-b00.md#r2) restano separate. Per ogni prova seguire [il protocollo](verifiche.md#ciclo) e lo [standard di progetto](../../development/testing-standard.md). Collegare il riferimento anche nelle righe interessate.

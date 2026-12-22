@@ -49,6 +49,8 @@ import type {
   AuthoredEventResponse,
   ChatChange,
   ChatLibrary,
+  ChatOutcomeQuery,
+  ChatOutcomeV1,
   ChatPage,
   ChatQuery,
   ChatReceipt,
@@ -4620,6 +4622,66 @@ export const chatLibrary = async (
     status: res.status,
     headers: res.headers,
   } as chatLibraryResponse;
+};
+
+export type chatTurnOutcomeResponse200 = {
+  data: ChatOutcomeV1;
+  status: 200;
+};
+
+export type chatTurnOutcomeResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type chatTurnOutcomeResponseSuccess = chatTurnOutcomeResponse200 & {
+  headers: Headers;
+};
+export type chatTurnOutcomeResponseError = chatTurnOutcomeResponse422 & {
+  headers: Headers;
+};
+
+export type chatTurnOutcomeResponse =
+  chatTurnOutcomeResponseSuccess | chatTurnOutcomeResponseError;
+
+export const getChatTurnOutcomeUrl = () => {
+  return `/api/v1/chat/outcome`;
+};
+
+/**
+ * @summary Read Outcome
+ */
+export const chatTurnOutcome = async (
+  chatOutcomeQuery: ChatOutcomeQuery,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<chatTurnOutcomeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getChatTurnOutcomeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(chatOutcomeQuery),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: chatTurnOutcomeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as chatTurnOutcomeResponse;
 };
 
 export type chatSendResponse200 = {

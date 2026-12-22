@@ -5122,6 +5122,113 @@
         "title": "ChatLibrary",
         "type": "object"
       },
+      "ChatOutcomeQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          }
+        },
+        "required": ["id", "request"],
+        "title": "ChatOutcomeQuery",
+        "type": "object"
+      },
+      "ChatOutcomeV1": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "availability": "#/components/schemas/ReadPart",
+                  "limit": "#/components/schemas/LimitPart",
+                  "memory": "#/components/schemas/MemoryPart",
+                  "move": "#/components/schemas/MovePart",
+                  "watch": "#/components/schemas/WatchPart"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ReadPart"
+                },
+                {
+                  "$ref": "#/components/schemas/WatchPart"
+                },
+                {
+                  "$ref": "#/components/schemas/MovePart"
+                },
+                {
+                  "$ref": "#/components/schemas/MemoryPart"
+                },
+                {
+                  "$ref": "#/components/schemas/LimitPart"
+                }
+              ]
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          },
+          "sync": {
+            "items": {
+              "enum": ["timeline", "plan", "watches", "memory"],
+              "type": "string"
+            },
+            "title": "Sync",
+            "type": "array"
+          },
+          "turn": {
+            "format": "uuid",
+            "title": "Turn",
+            "type": "string"
+          },
+          "turn_state": {
+            "enum": [
+              "running",
+              "completed",
+              "stopped",
+              "refused",
+              "failed",
+              "unknown"
+            ],
+            "title": "Turn State",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "request",
+          "turn",
+          "turn_state",
+          "parts",
+          "sync"
+        ],
+        "title": "ChatOutcomeV1",
+        "type": "object"
+      },
       "ChatPage": {
         "properties": {
           "head": {
@@ -9320,6 +9427,28 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Interval": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": ["start", "end", "zone"],
+        "title": "Interval",
+        "type": "object"
+      },
       "JsonValue": {},
       "LifeAreaAssignmentResponse": {
         "additionalProperties": false,
@@ -9488,6 +9617,41 @@
         "title": "LifeAreaResponse",
         "type": "object"
       },
+      "LimitPart": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "clause": {
+            "format": "uuid",
+            "title": "Clause",
+            "type": "string"
+          },
+          "kind": {
+            "const": "limit",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "incomplete",
+              "unsupported",
+              "unavailable",
+              "needs_input",
+              "not_permitted",
+              "superseded"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": ["clause", "as_of", "kind", "reason"],
+        "title": "LimitPart",
+        "type": "object"
+      },
       "MaterializedActivityOriginResponse": {
         "additionalProperties": false,
         "properties": {
@@ -9511,6 +9675,98 @@
         },
         "required": ["activity_ref", "occurrence_ref"],
         "title": "MaterializedActivityOriginResponse",
+        "type": "object"
+      },
+      "MemoryPart": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "clause": {
+            "format": "uuid",
+            "title": "Clause",
+            "type": "string"
+          },
+          "controlled_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controlled Ref"
+          },
+          "kind": {
+            "const": "memory",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "candidate",
+              "adopted",
+              "corrected",
+              "suspended",
+              "withdrawn"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": ["clause", "as_of", "kind", "result", "controlled_ref"],
+        "title": "MemoryPart",
+        "type": "object"
+      },
+      "MovePart": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "clause": {
+            "format": "uuid",
+            "title": "Clause",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Ref"
+          },
+          "kind": {
+            "const": "move",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "preview",
+              "awaiting_confirmation",
+              "committed",
+              "rejected",
+              "uncertain"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": ["clause", "as_of", "kind", "result", "evidence_ref"],
+        "title": "MovePart",
         "type": "object"
       },
       "MovementPolicyMutationResponse": {
@@ -14197,6 +14453,44 @@
           "frame_code"
         ],
         "title": "QuotaRecurrenceResponse",
+        "type": "object"
+      },
+      "ReadPart": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "clause": {
+            "format": "uuid",
+            "title": "Clause",
+            "type": "string"
+          },
+          "kind": {
+            "const": "availability",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "enum": ["WINDOW", "NO_WINDOW", "UNKNOWN", "DENIED"],
+            "title": "Result",
+            "type": "string"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["clause", "as_of", "kind", "result", "window"],
+        "title": "ReadPart",
         "type": "object"
       },
       "RealityPolicyCommand": {
@@ -22102,6 +22396,98 @@
         },
         "required": ["operation_id", "expected_revision", "hidden"],
         "title": "VisibilityLifeAreaRequest",
+        "type": "object"
+      },
+      "WatchPart": {
+        "additionalProperties": false,
+        "properties": {
+          "admission": {
+            "enum": [
+              "NOT_REQUESTED",
+              "CONDITION_FALSE",
+              "UNRESOLVED",
+              "REFUSED",
+              "ACCEPTED",
+              "OUTCOME_UNKNOWN"
+            ],
+            "title": "Admission",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "clause": {
+            "format": "uuid",
+            "title": "Clause",
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "watch",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": ["clause", "as_of", "kind", "admission", "current"],
+        "title": "WatchPart",
+        "type": "object"
+      },
+      "WatchView": {
+        "additionalProperties": false,
+        "properties": {
+          "card_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Ref"
+          },
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ACTIVE",
+              "STOPPED",
+              "EXPIRED",
+              "FAILED",
+              "REVOKED",
+              "PUBLISHED"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": ["ref", "revision", "state", "deadline", "card_ref"],
+        "title": "WatchView",
         "type": "object"
       },
       "dante__modules__temporal__api__AbsoluteIntervalPlacementRequest": {
@@ -33377,6 +33763,45 @@
           }
         },
         "summary": "Search Chat",
+        "tags": ["chat"]
+      }
+    },
+    "/api/v1/chat/outcome": {
+      "post": {
+        "operationId": "chatTurnOutcome",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatOutcomeQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOutcomeV1"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Outcome",
         "tags": ["chat"]
       }
     },

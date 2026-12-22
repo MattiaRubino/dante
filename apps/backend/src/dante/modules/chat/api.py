@@ -3,7 +3,7 @@
 from typing import Annotated, cast
 from uuid import uuid7
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -17,6 +17,8 @@ from .access import private_read, require_interactive
 from .contracts import (
     ChatChange,
     ChatLibrary,
+    ChatOutcomeQuery,
+    ChatOutcomeV1,
     ChatPage,
     ChatQuery,
     ChatReceipt,
@@ -25,7 +27,7 @@ from .contracts import (
     problem,
 )
 from .diagnostics import Signal, record
-from .history import change, library, window
+from .history import change, library, outcome, window
 from .ledger import recover
 from .service import admit, complete
 
@@ -47,7 +49,26 @@ async def search_chat(q: ChatQuery, request: Request, ctx: Context) -> ChatLibra
             return await library(db, ctx.principal.account_ref, q)
 
 
-@router.post("/window", operation_id="chatWindow")
+def _outcome_enabled(request: Request) -> bool:
+    return request.app.state.settings.env in {Environment.LOCAL, Environment.UAT, Environment.DEV}
+
+
+def _advertise_outcome(request: Request, response: Response) -> None:
+    if _outcome_enabled(request):
+        response.headers["X-Dante-Chat-Outcome"] = "1"
+
+
+@router.post("/outcome", operation_id="chatTurnOutcome")
+async def read_outcome(q: ChatOutcomeQuery, request: Request, ctx: Context) -> ChatOutcomeV1:
+    if not _outcome_enabled(request):
+        raise problem("missing", 404)
+    async with sessions(request).begin() as db:
+        idle = get_auth_service(request).session_idle_seconds
+        async with private_read(db, ctx, idle, uuid7(), ReadOperation.RECEIPT):
+            return await outcome(db, ctx.principal.account_ref, q)
+
+
+@router.post("/window", operation_id="chatWindow", dependencies=[Depends(_advertise_outcome)])
 async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
     async with sessions(request).begin() as db:
         idle = get_auth_service(request).session_idle_seconds

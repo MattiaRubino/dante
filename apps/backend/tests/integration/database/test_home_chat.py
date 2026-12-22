@@ -2353,3 +2353,106 @@ async def test_loss_of_read_basis_blocks_history_but_preserves_verified_stop(
             assert not await attempts(db, row)
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_turn_outcome_scopes_request_beyond_window_without_replaying(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    import httpx2
+    from fastapi import FastAPI
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import api
+    from dante.platform.config.settings import Environment
+    from dante.platform.database.mappings.chat import ChatConversationRow
+    from dante.platform.http.problem import install_problem_handlers
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    service = DanteContextService(factory)
+    owner, other = [
+        await service.resolve(
+            principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
+        )
+        for _ in range(2)
+    ]
+    app = FastAPI()
+    install_problem_handlers(app)
+    app.include_router(api.router)
+    app.state.settings = SimpleNamespace(env=Environment.UAT)
+    app.state.database_runtime = runtime
+    app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600))
+    app.dependency_overrides[require_mutating_dante_context] = lambda: owner
+    first = ChatSend(id=uuid4(), request=uuid4(), question="Agenda 2027-03-07")
+
+    async def submit(q: ChatSend) -> ChatReceipt:
+        async with factory.begin() as db:
+            receipt, job = await admit(db, owner.principal, q, 3600, identity=owner)
+            assert job is None
+            return receipt
+
+    try:
+        original = await submit(first)
+        sibling = await submit(first.model_copy(update={"id": uuid4()}))
+        head = original.turn
+        for _ in range(20):
+            head = (
+                await submit(
+                    first.model_copy(update={"parent": head, "head": head, "request": uuid4()})
+                )
+            ).turn
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="https://dante.test/api/v1/chat/"
+        ) as client:
+            response = await client.post("window", json={"id": str(first.id)})
+            assert response.headers["X-Dante-Chat-Outcome"] == "1"
+            page = response.json()
+            assert len(page["turns"]) == 20
+            assert str(original.turn) not in [row["id"] for row in page["turns"]]
+            query = {"id": str(first.id), "request": str(first.request)}
+            for receipt in (original, sibling, original):
+                result = await client.post("outcome", json={**query, "id": str(receipt.id)})
+                assert result.status_code == 200
+                assert result.json() == {
+                    "version": 1,
+                    "id": str(receipt.id),
+                    "request": str(first.request),
+                    "turn": str(receipt.turn),
+                    "turn_state": "completed",
+                    "parts": [],
+                    "sync": [],
+                }
+            assert (
+                await client.post("outcome", json={**query, "question": first.question})
+            ).status_code == 422
+            unknown = await client.post("outcome", json={**query, "request": str(uuid4())})
+            app.dependency_overrides[require_mutating_dante_context] = lambda: other
+            foreign = await client.post("outcome", json=query)
+            app.dependency_overrides[require_mutating_dante_context] = lambda: owner
+            async with factory.begin() as db:
+                c = await db.scalar(
+                    select(ChatConversationRow).where(ChatConversationRow.client_ref == first.id)
+                )
+                assert c
+                assert c.head_ref == head
+                assert c.revision == page["item"]["revision"]
+                assert c.read_ref is None
+                rows = list(await db.scalars(select(Turn).where(Turn.chat_ref == c.chat_ref)))
+                assert len(rows) == 21
+                assert all(row.charge == 0 for row in rows)
+                await change(
+                    db,
+                    owner.principal.account_ref,
+                    ChatChange(id=first.id, action="delete", revision=c.revision, turn=head),
+                )
+            deleted = await client.post("outcome", json=query)
+            for denied in (unknown, foreign, deleted):
+                assert denied.status_code == 404
+                assert denied.json()["code"] == "chat.missing"
+                assert str(original.turn) not in denied.text
+    finally:
+        await runtime.dispose()

@@ -804,3 +804,46 @@ async def test_unapproved_metadata_stops_before_transport() -> None:
                 seconds=1,
             )
     client.post.assert_not_awaited()
+
+
+def test_chat_outcome_requires_consistent_versioned_parts() -> None:
+    from dante.modules.chat.contracts import ChatOutcomeV1
+
+    common = {"clause": str(uuid7()), "as_of": "2026-03-01T10:00:00+01:00"}
+    interval = {"start": common["as_of"], "end": "2026-03-01T09:30:00Z", "zone": "Europe/Rome"}
+    view = {
+        "ref": str(uuid7()),
+        "revision": 1,
+        "state": "STOPPED",
+        "deadline": common["as_of"],
+        "card_ref": None,
+    }
+    available = {**common, "kind": "availability", "result": "WINDOW", "window": interval}
+    watch = {**common, "kind": "watch", "admission": "ACCEPTED", "current": view}
+    data = {
+        "version": 1,
+        "id": str(uuid4()),
+        "request": str(uuid4()),
+        "turn": str(uuid7()),
+        "turn_state": "completed",
+        "sync": ["watches"],
+        "parts": [available, watch],
+    }
+    parsed = ChatOutcomeV1.model_validate_json(json.dumps(data))
+    assert parsed.turn_state == "completed"
+    assert parsed.model_dump(mode="json")["parts"][1]["current"]["state"] == "STOPPED"
+    for parts in (
+        [watch, watch],
+        [{**watch, "admission": "REFUSED"}],
+        [{**watch, "current": {**view, "revision": 0}}],
+        [{**watch, "current": {**view, "card_ref": str(uuid7())}}],
+        [{**available, "result": "DENIED"}],
+        [{**available, "window": None}],
+        [{**available, "as_of": "2026-03-01T10:00:00"}],
+        [{**available, "window": {**interval, "zone": "Not/AZone"}}],
+        [{**available, "window": {**interval, "end": interval["start"]}}],
+        [{**available, "title": "private"}],
+        [{**available, "kind": "unexpected"}],
+    ):
+        with pytest.raises(ValidationError):
+            ChatOutcomeV1.model_validate_json(json.dumps({**data, "parts": parts}))

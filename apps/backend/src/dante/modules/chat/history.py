@@ -9,11 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
+from .actions import changed
 from .contracts import (
     ChatChange,
     ChatExchange,
     ChatItem,
     ChatLibrary,
+    ChatOutcomeQuery,
+    ChatOutcomeV1,
     ChatPage,
     ChatQuery,
     ChatReceipt,
@@ -132,6 +135,38 @@ async def path(
     return [records[i] for i in ids]
 
 
+async def outcome(db: AsyncSession, owner: UUID, q: ChatOutcomeQuery) -> ChatOutcomeV1:
+    """No recovery worker, dispatch, prompt reconstruction or read acknowledgement."""
+    row = (
+        await db.execute(
+            select(Turn.turn_ref, Turn.status, Turn.timeline_action)
+            .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+            .where(
+                Conversation.account_ref == owner,
+                Conversation.client_ref == q.id,
+                Conversation.deleted.is_(False),
+                Turn.request_ref == q.request,
+                Turn.status != "deleted",
+            )
+            .with_for_update(read=True, of=Conversation)
+        )
+    ).one_or_none()
+    if row is None:
+        raise problem("missing", 404)
+    turn, state, ticket = row
+    # Historical turns have no typed clause receipts. A verified native change
+    # can request a fresh read but cannot supply an inferred outcome part.
+    return ChatOutcomeV1(
+        version=1,
+        id=q.id,
+        request=q.request,
+        turn=turn,
+        turn_state=state,
+        parts=[],
+        sync=["timeline", "plan"] if state == "completed" and changed(ticket) else [],
+    )
+
+
 async def window(db: AsyncSession, owner: UUID, q: ChatWindow) -> ChatPage:
     c = await owned(db, owner, q.id)
     if not c or c.deleted or not c.head_ref:
@@ -173,7 +208,7 @@ async def window(db: AsyncSession, owner: UUID, q: ChatWindow) -> ChatPage:
                 request=r.request_ref,
                 parent=r.parent_ref,
                 question=r.question,
-                answer=r.answer,
+                answer=r.answer if r.status == "completed" else None,
                 status=r.status,
                 quote=r.quote_ref,
                 excerpt=r.quotation,
