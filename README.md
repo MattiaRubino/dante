@@ -1,8 +1,10 @@
 # DANTE — AI Research
 
-**Status** · Independent research since 2026-12-18. Product and logical architecture choices agreed on 2026-12-22. Detailed design and technical qualification remain open.  
+**Status** · Independent research since 2026-12-18. Product and logical architecture choices agreed on 2026-12-22. Paired HLD and LLD design started. Technical qualification remains open.  
 **Branch:** `docs/ai-research`, orphan root `aa32f0fdcd3ef5f9b62194cb1e86a94509cc3e02`.  
 **Project:** DANTE — LifeOS Personal Operating System.
+
+**Design entry point** · [42 · High-Level Design](42-high-level-design/README.md) · [43 · Low-Level Design and specifications](43-low-level-design/README.md) · [Study 41 · Agreed architecture](41-architettura-ai-dante.md#architettura-concordata)
 
 ## 1. Purpose and boundaries
 
@@ -77,6 +79,8 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
 | [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | [Agreed logical architecture and remaining choices](41-architettura-ai-dante.md#architettura-concordata). [Migration costs](41-architettura-ai-dante.md#scelte-strutturali). [Product directions and research filter](41-architettura-ai-dante.md#decisioni-dopo-f). Groups 1–14 and R01–R10. [Joint review F](41-architettura-ai-dante.md#rev-f) covers all 45 decision pairs, cross-cutting cases, technology options and unresolved choices across A01–A20. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
+| [42 · High-Level Design](42-high-level-design/README.md) | System scope, requirements, boundaries, design map and first work lifecycle. | In design review |
+| [43 · Low-Level Design and specifications](43-low-level-design/README.md) | Proposed contracts, state transitions and acceptance scenarios for H05. | In design review |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -92,7 +96,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**22 December 2026 · Current research checkpoint.** [41 · Agreed logical architecture](41-architettura-ai-dante.md#architettura-concordata) records the owner's confirmation of the structural choices and the rules for deletion, work beyond the conversation and learning from choices. Detailed contracts, operational limits and [three future technical comparisons](41-architettura-ai-dante.md#filtro-prove) remain open. This agreement guides design in the research branch. No changes to application code or main, no experiments.
+**22 December 2026 · Current design checkpoint.** Begin with the [shared chapter index](42-high-level-design/README.md#indice), [system requirements](42-high-level-design/01-sistema.md) and [H05](42-high-level-design/05-lavoro.md). The [companion specifications](43-low-level-design/README.md) follow one conditional calendar watch through acceptance, restart, cancellation and one private panel publication. Twenty scenarios are specified, none executed. [Source reconciliation](42-high-level-design/fonti.md#passaggio) keeps main and the AI candidate distinct. The next design dependency is H06–H07. Plan 44 follows design consolidation. No baseline replacement or application change.
+
+**22 December 2026 · Agreed architecture checkpoint.** [41 · Agreed logical architecture](41-architettura-ai-dante.md#architettura-concordata) records the owner's confirmation of the structural choices and the rules for deletion, work beyond the conversation and learning from choices. Detailed contracts, operational limits and [three future technical comparisons](41-architettura-ai-dante.md#filtro-prove) remain open. This agreement guides design in the research branch. No changes to application code or main, no experiments.
 
 **22 December 2026 · Earlier structural review.** [41 · Structural choices and migration costs](41-architettura-ai-dante.md#scelte-strutturali) cross-checks existing architecture decisions on main and the AI candidate against published migrations, product behavior and open-source projects. It distinguishes established boundaries from proposals on deletion, durable work, authorization, calendar ownership and learning. [The three initial comparisons remain unchanged](41-architettura-ai-dante.md#struttura-conseguenze). No new product decisions, experiments or application changes.
 

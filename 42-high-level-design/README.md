@@ -1,0 +1,57 @@
+# 42 · Dante AI — High-Level Design
+
+**Prima edizione di progetto · 22 dicembre 2026**  
+[Studio ed evidenze](../41-architettura-ai-dante.md#architettura-concordata) · [Sistema e requisiti](01-sistema.md) · [Identità e durata del lavoro](05-lavoro.md) · [Fonti e compatibilità](fonti.md) · [43 · Low-Level Design](../43-low-level-design/README.md)
+
+Dante aiuta la persona a confrontare possibilità, scegliere impegni sostenibili, portarli avanti e imparare dai risultati. La prima decisione progettuale è capire che cosa l’assistente deve ancora alla persona dopo aver risposto. Una domanda sul calendario, una simulazione e un monitoraggio possono iniziare dallo stesso messaggio e terminare in momenti diversi.
+
+## Come leggere la coppia 42–43
+
+Il **42** descrive responsabilità, confini, flussi, qualità richiesta e motivi delle scelte. Il **43** precisa i contratti e i comportamenti osservabili, inclusi quelli in caso di guasto. Il [41](../41-architettura-ai-dante.md) conserva ricerca e motivazioni storiche. Il piano 44 verrà scritto dopo la convergenza di progetto e tratterà dipendenze, sequenza di consegna e passaggio all’implementazione.
+
+**Autorità.** Le direzioni e le regole concordate nel 41 vincolano questa proposta. Le nuove specifiche di dettaglio in 42–43 sono in revisione. Continuano a valere le autorità dei rispettivi rami applicativi. Nessuna sostituzione della baseline è avvenuta. Vedi la [procedura di riconciliazione](fonti.md#passaggio).
+
+**Primo percorso di lettura.** Leggere il [quadro del sistema](01-sistema.md), seguire il [caso di una finestra che si libera](05-lavoro.md#caso) e confrontare il comportamento atteso con la [specifica di accettazione](../43-low-level-design/05-accettazione.md). I dati d’esempio sono sintetici.
+
+<a id="indice"></a>
+
+## Mappa di copertura
+
+Questa tabella è l’indice comune dei due documenti. Le sigle H01–H26 identificano capitoli logici. Il numero si conserva anche se cambiano i nomi dei file. Un punto trattato nel percorso H05 copre soltanto quel percorso. I rimandi al 41 indicano le evidenze da cui ripartire.
+
+| Cap. | Responsabilità e decisione da rendere verificabile | Riferimento 41 | Copertura attuale |
+|---|---|---|---|
+| H01 | Visione e perimetro. Che cosa significa completare un incarico | [Direzioni](../41-architettura-ai-dante.md#indirizzi-prodotto) | [HLD](01-sistema.md#h01) |
+| H02 | Requisiti. Cosa conta come errore e quale garanzia dichiarare | [Qualità](../41-architettura-ai-dante.md#profili-servizio) | [HLD](01-sistema.md#h02) |
+| H03 | Persone, sistemi, confini tra client, server e terzi | [R10](../41-architettura-ai-dante.md#r10-confini) | [HLD](01-sistema.md#h03) |
+| H04 | Componenti, dipendenze, proprietà dello stato | [Struttura](../41-architettura-ai-dante.md#struttura-stato) | [HLD](01-sistema.md#h04) |
+| H05 | Identità, revisione, durata e ripresa del lavoro | [Incarichi](../41-architettura-ai-dante.md#struttura-incarichi) | [HLD](05-lavoro.md) e [LLD](../43-low-level-design/05-contratti.md) in revisione su un caso circoscritto |
+| H06 | Orchestrazione P1/P2/P3, clausole e correzioni | [R05](../41-architettura-ai-dante.md#r05-percorsi) | Confine di ingresso in H05, dettaglio aperto |
+| H07 | Contratti AI, risoluzione riferimenti, validazione e presentazione | [Dialogo](../41-architettura-ai-dante.md#b7a) | Da definire con H06 |
+| H08 | Composizione del contesto, scopo, ordine e budget | [Contesto](../41-architettura-ai-dante.md#contesto) | Da definire |
+| H09 | Ammissione, consolidamento, rettifica e ritiro dei ricordi | [Memoria](../41-architettura-ai-dante.md#struttura-memoria) | Ritiro considerato in H05, dettaglio aperto |
+| H10 | Ricerca, prove, indici, allegati e copertura | [R06](../41-architettura-ai-dante.md#r06) | Da definire, [file condizionali](../41-architettura-ai-dante.md#perimetro-file) |
+| H11 | Apprendimento, osservazioni e stime E0–E2 | [R07](../41-architettura-ai-dante.md#r07-adattamento) | Da definire |
+| H12 | Criteri di decisione, alternative, costo opportunità e risultati | [R04](../41-architettura-ai-dante.md#r04-criteri) | Da definire |
+| H13 | Programmi, metodi, solver, ripianificazione e verifica | [R08](../41-architettura-ai-dante.md#r08) | Da definire |
+| H14 | Proattività, attenzione, pannello, avvisi e superfici | [Canali](../41-architettura-ai-dante.md#iniziativa-canali) | Una pubblicazione nel pannello in H05 |
+| H15 | Autorizzazioni, conferme puntuali, deleghe ed effetti | [R02](../41-architettura-ai-dante.md#r02) | Solo lettura e mandato di segnalazione in H05 |
+| H16 | Esecuzione durevole, worker, outbox, interruzione e recupero | [R09](../41-architettura-ai-dante.md#r09-runtime) | Protocollo iniziale in [LLD](../43-low-level-design/05-esecuzione.md) |
+| H17 | Servizi Dante, connettori, sincronizzazione e riconciliazione | [Integrazioni](../41-architettura-ai-dante.md#b11b) | Fonte temporale interna in H05 |
+| H18 | Modelli, strumenti, gateway, scelta e qualificazione dei percorsi | [Routing](../41-architettura-ai-dante.md#r10-routing) | Da definire |
+| H19 | Dati, proprietari, versioni, cache e migrazioni | [Costo del cambiamento](../41-architettura-ai-dante.md#costo-cambiamento) | Vincoli logici H05, modello fisico aperto |
+| H20 | Sicurezza, separazione dei soggetti, trasferimenti e revoche | [Contenimento](../41-architettura-ai-dante.md#b12a) | Verifiche ai confini H05, analisi complessiva aperta |
+| H21 | Distribuzione, server, carico, isolamento e concorrenza | [Capacità](../41-architettura-ai-dante.md#r10-locale) | Topologia logica in H03 |
+| H22 | Costi, quote e profili indipendenti dalle autorizzazioni | [Economia](../41-architettura-ai-dante.md#b13c) | Da definire |
+| H23 | Diagnosi, spiegazioni, correlazione e minimizzazione | [Diagnosi](../41-architettura-ai-dante.md#b14a) | Segnali H05, dettaglio aperto |
+| H24 | Guasti, continuità, recupero, servizio ridotto | [Ripresa](../41-architettura-ai-dante.md#r09-stato) | Guasti H05, piano generale aperto |
+| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [Casi H05](../43-low-level-design/05-accettazione.md), valutazione globale aperta |
+| H26 | Evoluzione, incompatibilità e sostituzione delle tecnologie | [Alternative](../41-architettura-ai-dante.md#alternative-condizionate) | [Confini iniziali](fonti.md#passaggio) |
+
+## Come cresce il disegno
+
+Per ogni capacità si parte da un lavoro completo della persona. Si identifica chi decide, si verifica il codice su entrambi i riferimenti, si confrontano evidenze pertinenti e si motivano le alternative scartate. Si sviluppano poi HLD, contratti, stati, dati e scenari di accettazione nella stessa revisione. Una modifica che cambia gli assunti di un altro capitolo riapre anche quel capitolo.
+
+Il primo punto di ripresa è **H06–H07**. Si deve produrre, a partire da richieste libere, la distinzione tra lettura e mandato che H05 assume già risolta. Vanno trattati negazioni, correzioni, citazioni, riferimenti alla versione mostrata e risposte parziali. La prova discriminante è se si conserva il divieto di spostare oggetti anche quando si chiede contemporaneamente un avviso.
+
+Non duplicare la tabella delle decisioni del 41. Una nuova scelta sostanziale viene motivata nel capitolo responsabile, collegata alla specifica tecnica e ai casi che la smentirebbero. I numeri dei capitoli indicano dipendenze di lettura, senza imporre un ordine di implementazione.
