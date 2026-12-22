@@ -8,6 +8,8 @@ Per H08 consultare [studi sulla qualità, prodotti, codice pubblico e basi Dante
 
 Per H09 consultare [prodotti, studi e innesti sulla base applicativa](09-evidenze.md) e la [matrice AI-03B e AI-03C](../43-low-level-design/09-accettazione.md#invarianti).
 
+Per H10–14 consultare [alternative, studi e codice verificato](10-14-evidenze.md) e [revisione H01–H14](../43-low-level-design/10-14-revisione.md).
+
 ## Quale fonte risponde a quale domanda
 
 Riferimenti riletti il 22 dicembre 2026. Gli URL GitHub bloccano le revisioni osservate. Una fonte esistente può cambiare dopo questo controllo. L’analisi del codice è statica.

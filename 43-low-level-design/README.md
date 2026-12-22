@@ -13,6 +13,8 @@ Il terzo percorso specifica il contesto da cui dipendono interpretazione, lettur
 
 Il quarto percorso riguarda la memoria personale. Distingue ciò che può essere riconosciuto automaticamente, le regole adottate, i fatti del dominio e le condizioni per cambiare o ritirare un’informazione.
 
+Il quinto percorso segue una proposta di attività dalla ricerca alla rivalutazione sul server. L'[esempio delle due ore](10-14-revisione.md#percorso) specifica anche dove fermarsi. Tutti i capitoli aggiunti restano in revisione.
+
 | Lettura | Contenuto |
 |---|---|
 | [H05 · Comportamento](../42-high-level-design/05-lavoro.md) | Cosa si impegna a fare Dante e cosa deve vedere la persona. |
@@ -33,6 +35,14 @@ Il quarto percorso riguarda la memoria personale. Distingue ciò che può essere
 | [09 · Consolidamento](09-consolidamento.md) | C09-09–12. Provenienza, scritture, ripresa, uso e passaggio a H11. |
 | [09 · Controllo](09-controllo.md) | C09-13–17. Ispezione, oblio, esclusioni, migrazioni e recupero. |
 | [09 · Accettazione](09-accettazione.md) | 52 scenari, revisione H01–H09 e corrispondenza con AI-03B e AI-03C. |
+| [10 · Prove](10-prove.md) | C10-01–07. Fonti, copertura, riscritture, fusioni, indici, localizzatori e diagnosi. |
+| [11 · Stime](11-stime.md) | C11-01–06. Osservazioni, alternative esposte, stime, spareggio, rettifiche e scoperta. |
+| [12 · Criteri](12-criteri.md) | C12-01–06. Misure, esiti, lacune decisive, ordinamento, sensibilità e revisione. |
+| [13 · Piani](13-piani.md) | C13-01–07. Vincoli, tempo, programma, solver, necessità, verifica e confronto. |
+| [14 · Contatto](14-contatto.md) | C14-01–07. Osservazione, novità, scadenze, frequenza, pubblicazione e riscontri. |
+| [10–14 · Evidenze](../42-high-level-design/10-14-evidenze.md) | Ricerche, codice pubblico e confini dei due rami applicativi. |
+| [10–14 · Accettazione](10-14-accettazione.md) | 100 scenari ulteriori, venti per capitolo, con riferimento ai contratti. |
+| [Revisione H01–H14](10-14-revisione.md) | Percorso integrato, invalidazione, tracciabilità e limiti. |
 
 **Convenzioni.** H05 rinvia al capitolo logico del 42. AI-REQ identifica un requisito trasversale. C05 identifica un contratto proposto e AC05 uno scenario. I numeri non rinominano le fasi AI già esistenti, gli ADR o le revisioni R01–R10. Le denominazioni nuove del 43 sono nomi di progetto. I simboli già presenti nel repository sono collegati alle loro definizioni.
 
@@ -40,12 +50,12 @@ Il quarto percorso riguarda la memoria personale. Distingue ciò che può essere
 
 <a id="dipendenze"></a>
 
-## Dipendenze tecniche aperte per H05–H09
+## Dipendenze tecniche aperte per H05–H14
 
 | Ambito e responsabile logico | Informazione richiesta prima di sviluppare il relativo percorso | Comportamento in mancanza |
 |---|---|---|
-| H10 · Fonti e ricerca | Verifica delle riscritture, garanzia di copertura, invalidazione degli indici e ricostruzione senza materiale ritirato. | Sospendere la conclusione interessata o riferire il perimetro effettivamente verificato. |
-| H11–15 · Adattamento, scelta e autorità | Valore delle osservazioni indipendenti, criteri di spareggio, iniziative e facoltà di adozione per famiglia. | Preservare i vincoli e usare un ordine neutro. Nessun effetto privo di mandato. |
+| H10, H17, H19 · Fonti e ricerca | Tradurre [C10](10-prove.md) nei lettori reali, certificare versioni, copertura, invalidazione e ricostruzione per fonte. | Sospendere la conclusione interessata o riferire il perimetro effettivamente verificato. |
+| H11–15, H25 · Adattamento, scelta e autorità | Qualificare soglie per famiglie, confrontabilità, politiche di interruzione e facoltà di adozione. | Preservare i vincoli e usare un ordine neutro. Nessun effetto privo di mandato. |
 | H19–20, H24 · Memoria e recupero | Proprietari fisici, versioni, tempi di conservazione per famiglia, ritiro selettivo e riconciliazione dopo ripristino. | Nessuna nuova persistenza o riapertura di una famiglia senza percorso di correzione e ritiro. |
 | H19–20 · Viste e autorità | Identità e durata della vista presentata, riscontro di superficie, basi di accesso e controllo delle versioni fra dispositivi. | Ripresentare alternative ammesse. Nessuna conferma su base superata. |
 | H18, H21–22 · Modelli e risorse | Configurazioni qualificate, vincoli effettivamente tradotti, decodifica, limiti di input e output, ripetizioni, tempo e costo. | Tenere indisponibile la configurazione per il profilo. Usare solo alternative già ammesse. |
@@ -59,6 +69,6 @@ Queste dipendenze descrivono lavoro di progettazione successivo. Non sono richie
 
 ## Stato della tracciabilità
 
-I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La [revisione H09](09-accettazione.md#insieme) estende il controllo alla memoria e alle dipendenze degli altri capitoli. La copertura operativa completa degli altri cinque percorsi resta aperta. Per ogni ulteriore capitolo aggiornare la riga nell’indice del 42 e aggiungere i collegamenti a contratti, accettazione, codice esistente e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
+I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La [revisione H09](09-accettazione.md#insieme) estende il controllo alla memoria e alle dipendenze degli altri capitoli. La [revisione H01–H14](10-14-revisione.md#insieme) collega i dieci requisiti e le sei famiglie ai nuovi contratti. La copertura operativa end-to-end resta aperta. Per ogni ulteriore capitolo aggiornare la riga nell’indice del 42 e aggiungere i collegamenti a contratti, accettazione, codice esistente e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
 
 L’[ordine di sostituzione delle fonti](../42-high-level-design/fonti.md#passaggio) rimane distinto dall’ordine di implementazione. In questo ramo si progetta. Nessuna specifica qui equivale a prova eseguita, modifica della baseline o autorizzazione a rilasciare.

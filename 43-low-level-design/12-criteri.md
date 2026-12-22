@@ -1,0 +1,84 @@
+# H12 · Decisioni, criteri e risultati · Specifiche
+
+[Mappa 42](../42-high-level-design/README.md#indice) · [Studio 41](../41-architettura-ai-dante.md#r04) · [Architettura](../42-high-level-design/12-decisioni.md) · [Fonti e codice](../42-high-level-design/10-14-evidenze.md#h12) · [Scenari](../43-low-level-design/10-14-accettazione.md#ac12) · [Revisione](../43-low-level-design/10-14-revisione.md)
+
+**22 dicembre 2026 · Contratti logici proposti in revisione.** Le misure sono richieste tipizzate al proprietario. La struttura interna per una decisione può contenere risultati incompleti con limiti espliciti. La scrittura di un obiettivo e l’accettazione dell’esito hanno contratti propri.
+
+<a id="c12-01"></a>
+
+## C12-01 · Identità del criterio e base di calcolo
+
+`EvaluationSpec` vincola univocamente criterio e revisione, soggetto, popolazione eleggibile, finestra e fuso civile, granularità, misura, unità e conversione, aggregatore, comparatore ed estremi inclusi o esclusi, trattamento dei mancanti, evidenza sufficiente, autorità di accettazione e politica di revisione. Risolvere anche il momento della conoscenza. Per «come sto rispetto al piano originale» preservare la base originaria. Per «quanto resta oggi» utilizzare il piano corrente e la corrispondenza tra occorrenze sostituite. Se la corrispondenza manca, mantenere separati i risultati.
+
+`Contribution` collega l’unità eleggibile al dato validato, con revisione, eventuale sostituzione, qualità, intervallo e quota attribuibile. L'identità deve consentire al proprietario di riconoscere una sessione importata due volte. Un evento può contribuire legittimamente a due obiettivi distinti, ma il totale di tempo occupato della persona deve contarlo una sola volta. Usare aritmetica esatta per confrontare soglie in unità canoniche. Arrotondare per la presentazione solo dopo la decisione.
+
+<a id="c12-02"></a>
+
+## C12-02 · Risultati per famiglia
+
+| Forma | Calcolo | Presidio |
+|---|---|---|
+| Traguardo | Verifica dello stato o attestazione necessaria entro data. | Dichiarazione, validazione e accettazione esterna distinte. |
+| Quantità | Somma di incrementi identificati. Per letture cumulative usare differenze con regole esplicite su azzeramenti e rettifiche. | Nessun totale da unità incompatibili. Non sommare istantanee successive. |
+| Frequenza | Conteggio per finestra della corretta unità e successivo allineamento alle finestre richieste. | Sei sedute in una settimana non soddisfano «tre a settimana» per due settimane. |
+| Mantenimento | Durata documentata entro limiti o esiti per finestra secondo definizione. | Nessuna interpolazione fra osservazioni sparse se non prevista. |
+| Prerequisiti | Valutazione delle congiunzioni e alternative ammesse. | Un passo indispensabile non può essere compensato da più opzionali. Ciclo irrisolto blocca il piano dipendente. |
+| Qualitativo | Confrontare scala, rubrica, livello e autorità della valutazione. | Se la scala non è ordinabile restituire evidenza descrittiva senza percentuale artificiale. |
+
+Separare `measure_status` (completa, delimitata, parziale, incompatibile), `criterion_status` (soddisfatto, non soddisfatto, indeterminato, non applicabile), `window_status` (in corso, conclusa, rettificata) e `acceptance_status` del proprietario. Un criterio oggi non raggiunto in una finestra aperta non equivale a fallimento finale. La soglia raggiunta in anticipo resta suscettibile di rettifica. Per intervalli con massimo, lavoro aggiuntivo può persino rendere falso un criterio attualmente soddisfatto.
+
+<a id="c12-03"></a>
+
+## C12-03 · Informazione mancante e domanda minima
+
+Con valori ammissibili inclusi in un insieme S, attestare il predicato se vero per ogni valore possibile, negarlo se falso per tutti. Altrimenti cercare la prova discriminante. Con limiti conservativi [L,U] e soglia inclusiva t, almeno t è certo se L ≥ t e impossibile se U < t. Per al massimo t invertire i controlli. Per valore fra a e b verificare inclusione completa o disgiunzione. L’intersezione dei soli intervalli non dimostra l’esistenza di una soluzione discreta. Non inventare U quando un mancante non ha limite noto.
+
+**R04 riesaminato.** Dieci incontri originari, otto vigenti, sei svolti, uno non svolto e uno da verificare. Sotto ipotesi di occasioni equivalenti con contributo binario, L = 6 e U = 7. La copertura degli esiti è 7/8, il completamento accertato 6/8. Per almeno sei rispondere sì. Per almeno sette chiedere o rileggere il singolo esito se la fonte può attestarlo. Per otto l'esito mancante non cambierebbe la conclusione. Nessun recupero invasivo per rendere bella una percentuale. Se la settimana è ancora aperta e sono ammesse sostituzioni future, il limite sul consuntivo attuale non costituisce un limite sul piano futuro.
+
+Per minuti attivi con obiettivo minimo T e progresso non negativo tra L e U, il residuo è compreso fra `max(0,T−U)` e `max(0,T−L)`. Un piano robusto sul residuo massimo è ammissibile solo se l’eccesso di lavoro non viola un altro limite e la persona ha chiesto quel margine. Per un obiettivo esatto non aggiungere un margine arbitrario.
+
+<a id="c12-04"></a>
+
+## C12-04 · Passaggio al pianificatore e ritorno
+
+La compilazione invia a H13 il problema prima dell’ordinamento. L'analisi dei piani ritorna a H12 dopo il verificatore. Si evita così che il generatore giudichi da solo la validità dei propri candidati. Esempio ridotto della parte negoziabile del problema, dopo aver fissato le 120 unità aggiuntive.
+
+```json
+{
+  "v": 1,
+  "problem": "eng-week@4",
+  "basis": ["method@3","calendar@8","intent@2"],
+  "goal": {"kind":"active_minutes","operator":"eq","target":120},
+  "hard": ["no_existing_moves","method@3","calendar@8"],
+  "ordered": [
+    {"min":"evenings_used","definition":"local_18_or_later"},
+    {"min":"preparation_minutes"}
+  ],
+  "show_tradeoff": "free_weekend",
+  "allowed_effects": []
+}
+```
+
+Il secondo criterio è illustrativo e va giustificato dalla politica mostrata o dalla persona. Una serata è una data civile distinta con occupazione positiva nella fascia serale, preparazione inclusa nel caso. Definire la gestione oltre mezzanotte prima del calcolo. Il campo `allowed_effects` vuoto è una restrizione. Un eventuale elenco positivo sarebbe comunque subordinato al servizio di autorità. Il mandato separato per un avviso non viene compilato in facoltà di spostamento.
+
+Il ritorno include `problem_rev, verified_candidates, rejected_reasons, unresolved, searched_scope, proof_limits, objective_bounds, valid_until, recheck_keys`. Una revisione diversa impedisce la composizione. Una proposta incompleta deve esplicitare il residuo. Se H12 richiede una variante, emettere un nuovo problema con differenza esplicita, scopo invariato e quota residua. Fermarsi senza novità informativa o se il costo della variante non è ammesso.
+
+<a id="c12-05"></a>
+
+## C12-05 · Ordinamento e sensibilità
+
+1. Separare le alternative per stesso obiettivo coperto, metodo equivalente e stato di verifica. Un candidato condizionato non elimina un candidato verificato. Inserire l'opzione di mantenere il piano attuale o rinviare quando ammissibile. Esplicitarne il costo, anche le scadenze perse.
+2. Orientare i criteri nello stesso verso logico. A domina B se non peggiora alcun criterio applicabile e ne migliora almeno uno. Con intervalli per costi è sufficiente che il massimo di A non superi il minimo di B su ogni dimensione, con una strettamente migliore. Se manca un criterio decisivo, conservare l'incomparabilità. Eliminare duplicati solo se le conseguenze per la persona coincidono.
+3. Applicare priorità lessicografiche concordate. Se esistono fasce di equivalenza, definirle mediante classi stabili di dominio. Evitare «vicino all’elemento precedente» come relazione di equivalenza, perché può non essere transitiva. Per pesi espliciti normalizzare rispetto ad ancore indipendenti dai candidati e controllare che costo e beneficio non siano duplicati.
+4. Distinguere preferenza stimata, indicazione corrente e criterio rigido. Consentire E2 solo sulle classi residue definite. A parità usare ordine neutro stabile e identificatore riproducibile, registrare il criterio di esposizione disponibile a C11-02. Non presentare quel dettaglio tecnico come motivo personale.
+5. Richiedere, se utile, almeno una soluzione con diversa conseguenza prioritaria. Se il generatore restituisce tre slittamenti dello stesso piano, una narrativa differente non crea nuove alternative. Il sistema può mostrare una scelta sola e dichiarare il limite.
+
+**Sensibilità del caso guida.** Su A e B ipotizzare un costo aggiuntivo p, espresso in minuti equivalenti per serata occupata, e nessun altro criterio. I costi diventano 140 + p e 150. B vince per p > 10. Questa soglia aiuta a formulare «ti conviene tenere libera la sera anche se richiede una preparazione in più?». Non attribuire p alla persona. Se il weekend è prezioso il confronto deve includerlo esplicitamente. Una priorità assoluta della sera evita del tutto la conversione.
+
+<a id="c12-06"></a>
+
+## C12-06 · Pubblicazione e revisione dell’esito
+
+Ogni opzione presentata porta identità della vista, versione del problema, conseguenze osservabili, differenze dal piano adottato, basi decisive, costo opportunità, limiti e validità. H07 può dire «tra quelle verificate» se lo spazio non è chiuso. L’affermazione «migliore in assoluto» richiede obiettivo, ordine, universo e prova coerenti. Per «la seconda, ma venerdì» ripartire dalla vista originale H08, applicare la modifica e verificare di nuovo, senza usare il secondo elemento di una graduatoria aggiornata.
+
+Dopo una rettifica distinguere proposta decaduta, piano adottato ancora esistente, esecuzione reale e risultato valutato. Se il cambiamento rende la raccomandazione precedente peggiore, aggiornare la vista o produrre un’occasione ammessa H14. Nessuna riscrittura tacita del piano. Le ragioni tecniche interne e i dati di terzi non passano nella spiegazione all’utente.

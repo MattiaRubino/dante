@@ -30,11 +30,11 @@ Questa tabella è l’indice comune dei due documenti. Le sigle H01–H26 identi
 | H07 | Contratti AI, risoluzione riferimenti, validazione e presentazione | [Dialogo](../41-architettura-ai-dante.md#b7a) | [HLD](07-comunicazione.md), [profilo H05](../43-low-level-design/07-contratti.md) e [controlli](../43-low-level-design/07-esecuzione.md) in revisione |
 | H08 | Composizione del contesto, scopo, ordine e budget | [Contesto](../41-architettura-ai-dante.md#contesto) | [HLD](08-contesto.md), [evidenze](08-evidenze.md) e [LLD](../43-low-level-design/08-contratti.md) in revisione |
 | H09 | Ammissione, consolidamento, rettifica e ritiro dei ricordi | [Memoria](../41-architettura-ai-dante.md#struttura-memoria) | [HLD](09-memoria.md), [ricerca](09-evidenze.md) e [LLD](../43-low-level-design/09-ammissione.md) in revisione |
-| H10 | Ricerca, prove, indici, allegati e copertura | [R06](../41-architettura-ai-dante.md#r06) | Da definire, [file condizionali](../41-architettura-ai-dante.md#perimetro-file) |
-| H11 | Apprendimento, osservazioni e stime E0–E2 | [R07](../41-architettura-ai-dante.md#r07-adattamento) | Da definire |
-| H12 | Criteri di decisione, alternative, costo opportunità e risultati | [R04](../41-architettura-ai-dante.md#r04-criteri) | Da definire |
-| H13 | Programmi, metodi, solver, ripianificazione e verifica | [R08](../41-architettura-ai-dante.md#r08) | Da definire |
-| H14 | Proattività, attenzione, pannello, avvisi e superfici | [Canali](../41-architettura-ai-dante.md#iniziativa-canali) | Una pubblicazione nel pannello in H05 |
+| H10 | Ricerca, prove, indici, allegati e copertura | [R06](../41-architettura-ai-dante.md#r06) | [HLD](10-ricerca.md), [LLD](../43-low-level-design/10-prove.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac10) in revisione, [file condizionali](../41-architettura-ai-dante.md#perimetro-file) |
+| H11 | Apprendimento, osservazioni e stime E0–E2 | [R07](../41-architettura-ai-dante.md#r07-adattamento) | [HLD](11-apprendimento.md), [LLD](../43-low-level-design/11-stime.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac11) in revisione |
+| H12 | Criteri di decisione, alternative, costo opportunità e risultati | [R04](../41-architettura-ai-dante.md#r04-criteri) | [HLD](12-decisioni.md), [LLD](../43-low-level-design/12-criteri.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac12) in revisione |
+| H13 | Programmi, metodi, solver, ripianificazione e verifica | [R08](../41-architettura-ai-dante.md#r08) | [HLD](13-pianificazione.md), [LLD](../43-low-level-design/13-piani.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac13) in revisione |
+| H14 | Proattività, attenzione, pannello, avvisi e superfici | [Canali](../41-architettura-ai-dante.md#iniziativa-canali) | [HLD](14-proattivita.md), [LLD](../43-low-level-design/14-contatto.md) e [scenari](../43-low-level-design/10-14-accettazione.md#ac14) in revisione |
 | H15 | Autorizzazioni, conferme puntuali, deleghe ed effetti | [R02](../41-architettura-ai-dante.md#r02) | Solo lettura e mandato di segnalazione in H05 |
 | H16 | Esecuzione durevole, worker, outbox, interruzione e recupero | [R09](../41-architettura-ai-dante.md#r09-runtime) | Protocollo iniziale in [LLD](../43-low-level-design/05-esecuzione.md) |
 | H17 | Servizi Dante, connettori, sincronizzazione e riconciliazione | [Integrazioni](../41-architettura-ai-dante.md#b11b) | Fonte temporale interna in H05 |
@@ -45,7 +45,7 @@ Questa tabella è l’indice comune dei due documenti. Le sigle H01–H26 identi
 | H22 | Costi, quote e profili indipendenti dalle autorizzazioni | [Economia](../41-architettura-ai-dante.md#b13c) | Da definire |
 | H23 | Diagnosi, spiegazioni, correlazione e minimizzazione | [Diagnosi](../41-architettura-ai-dante.md#b14a) | Segnali H05, dettaglio aperto |
 | H24 | Guasti, continuità, recupero, servizio ridotto | [Ripresa](../41-architettura-ai-dante.md#r09-stato) | Guasti H05, piano generale aperto |
-| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [H05](../43-low-level-design/05-accettazione.md), [H06–07](../43-low-level-design/06-07-accettazione.md), [H08](../43-low-level-design/08-accettazione.md) e [H09](../43-low-level-design/09-accettazione.md), valutazione globale aperta |
+| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [H05](../43-low-level-design/05-accettazione.md), [H06–07](../43-low-level-design/06-07-accettazione.md), [H08](../43-low-level-design/08-accettazione.md), [H09](../43-low-level-design/09-accettazione.md) e [H10–14](../43-low-level-design/10-14-accettazione.md), valutazione globale aperta |
 | H26 | Evoluzione, incompatibilità e sostituzione delle tecnologie | [Alternative](../41-architettura-ai-dante.md#alternative-condizionate) | [Confini iniziali](fonti.md#passaggio) |
 
 ## Come cresce il disegno
@@ -58,6 +58,8 @@ Per ogni capacità si parte da un lavoro completo della persona. Si identifica c
 
 **Quarto percorso.** Seguire [la frase mista](09-memoria.md#caso) e [il riuso automatico fra chat](09-memoria.md#automatico). Approfondire [regole ed eccezioni](../43-low-level-design/09-regole.md), [consolidamento](../43-low-level-design/09-consolidamento.md) e [oblio](../43-low-level-design/09-controllo.md). La [revisione di insieme](../43-low-level-design/09-accettazione.md#insieme) collega i capitoli H01–H09 e distingue i requisiti ancora da qualificare.
 
-Il prossimo punto di ripresa è **H10 · Ricerca, prove, indici e copertura**. Partire da [C08-03](../43-low-level-design/08-contratti.md#c08-03), [C09-12](../43-low-level-design/09-consolidamento.md#c09-12) e [R06](../41-architettura-ai-dante.md#r06-prova). Precisare come si trova e rilegge una prova, come si distingue assenza da ricerca incompleta e come si ricostruisce un indice dopo una rettifica. Gli allegati restano condizionati al perimetro concordato.
+**Quinto percorso.** [Programma e disponibilità](10-ricerca.md#caso) → [apprendimento dalle scelte](11-apprendimento.md) → [decisione e alternative](12-decisioni.md) → [ripianificazione](13-pianificazione.md) → [occasione di contatto](14-proattivita.md). Consultare [ricerca e codice](10-14-evidenze.md), [100 scenari](../43-low-level-design/10-14-accettazione.md) e [revisione H01–H14](../43-low-level-design/10-14-revisione.md#insieme).
+
+Il prossimo punto di ripresa è **H15–H17 · Autorità, esecuzione e integrazioni**. Partire da [proposta verificata](../43-low-level-design/13-piani.md#c13-06), [pubblicazione](../43-low-level-design/14-contatto.md#c14-06), [autorità](../41-architettura-ai-dante.md#r02), [esecuzione](../41-architettura-ai-dante.md#r09-runtime) e [connettori](../41-architettura-ai-dante.md#b11b).
 
 Non duplicare la tabella delle decisioni del 41. Una nuova scelta sostanziale viene motivata nel capitolo responsabile, collegata alla specifica tecnica e ai casi che la smentirebbero. I numeri dei capitoli indicano dipendenze di lettura, senza imporre un ordine di implementazione.
