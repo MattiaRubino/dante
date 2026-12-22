@@ -60,9 +60,9 @@ async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
 async def update_chat(q: ChatChange, request: Request, ctx: Context) -> ChatReceipt:
     async with sessions(request).begin() as db:
         idle = get_auth_service(request).session_idle_seconds
-        await require_interactive(db, ctx, idle)
+        await require_interactive(db, ctx, idle, stop=q.action == "stop")
         receipt = await change(db, ctx.principal.account_ref, q)
-        await require_interactive(db, ctx, idle, lock=True)
+        await require_interactive(db, ctx, idle, lock=True, stop=q.action == "stop")
         return receipt
 
 

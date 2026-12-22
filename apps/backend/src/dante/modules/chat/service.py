@@ -291,7 +291,12 @@ async def admit(
                 )
                 reply = Reply(answer)
         else:
-            if writing or requested in {Operation.CONTROL, Operation.PREFERENCE, Operation.SAVE}:
+            if writing or requested in {
+                Operation.CONTROL,
+                Operation.PREFERENCE,
+                Operation.CORRECT,
+                Operation.SAVE,
+            }:
                 await require_interactive(db, view, idle, lock=True)
             action = await actions.handle(
                 db, view, q, parent, now, c.revision + int(c.head_ref is not None), turn, basis

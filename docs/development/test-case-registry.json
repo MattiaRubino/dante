@@ -3,6 +3,7 @@
   "baseline_commit": "181c58049c95d4914987a9c22f1d2cd6bc3c2f17",
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
+    "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
     "AI-PRIVATE-READ": "docs/architecture/ai/43-low-level-design/20-accesso.md",
     "AI-DIALOGUE": "docs/architecture/dante-ai-implementation-baseline-final.md",
     "T01": "docs/development/temporal-regression-testing.md",
@@ -527,7 +528,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
+      "purpose": "Exercise Home HTTP isolation, scoped stop, denied recovery, minimal availability, approval and correction lineage, late receipts and exported diagnostic projections. Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
@@ -535,7 +536,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check bilingual week horizons, deadlines, repetitions, rest, optional rank and unsupported qualifiers. Check sensitive and compound IT/EN commands, incomplete input, literal scheduling requests, rejected ambiguous inputs and clock changes. Check daily native IT/EN reads, daylight saving gaps, temporary preference expiry and non-authorizing input. Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references, short topics, user-supplied lists, ordinal and JSON schema disambiguation, sorted answers, synthetic retrieval comparisons including position and evidence-only controls, native boundaries, effect claims, separate routes and unary requests offline.",
+      "purpose": "Reject foreign transport headers and isolate ambient trace and baggage context. Check bilingual week horizons, deadlines, repetitions, rest, optional rank and unsupported qualifiers. Check sensitive and compound IT/EN commands, incomplete input, literal scheduling requests, rejected ambiguous inputs and clock changes. Check daily native IT/EN reads, daylight saving gaps, temporary preference expiry and non-authorizing input. Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references, short topics, user-supplied lists, ordinal and JSON schema disambiguation, sorted answers, synthetic retrieval comparisons including position and evidence-only controls, native boundaries, effect claims, separate routes and unary requests offline.",
       "invariant": "The user cannot add capabilities. Never repeat an uncertain generation or record prompt text in logs.",
       "status": "QUALIFIED"
     },
@@ -2247,12 +2248,10 @@
     {
       "path": "apps/backend/tests/test_observability_middleware.py",
       "suite": "backend-contract-or-unit",
-      "contract_id": "P-PLATFORM",
-      "candidate_behavior": "observability middleware py",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "contract_id": "HTTP-OBSERVABILITY",
+      "purpose": "Inspect recorded HTTP spans and metric inputs for route templates, health probes, cancellation, duplicate trace context and valid parent IDs with private vendor state.",
+      "invariant": "HTTP telemetry retains bounded route and status information without private paths, baggage or vendor values. Cancellation balances active requests without marking a server failure.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/test_observability_runtime.py",
@@ -2722,7 +2721,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_private_read_policy.py",
       "suite": "backend-unit",
       "contract_id": "AI-PRIVATE-READ",
-      "purpose": "Exercise private Home read decisions against changes to the subject, session, recipient, operation, purpose, validity and policy version.",
+      "purpose": "Verify separate aggregate authorization and source restrictions. Exercise private Home read decisions against changes to the subject, session, recipient, operation, purpose, validity and policy version.",
       "invariant": "Publication requires both a matching admission and current authority. No read permits model egress or an effect.",
       "status": "QUALIFIED"
     },

@@ -1982,6 +1982,55 @@ async def test_proposal_continuation_replay_and_new_gesture_keep_distinct_author
             assert denied.origin is Origin.UNRESOLVED
             assert not denied.permits(Operation.ACCEPT, parent)
             assert not latest().permits(Operation.ACCEPT, parent)
+
+        # A correction to the same pending preference must replace the preview,
+        # without approving it or starting an unrelated command.
+        preference_key = uuid4()
+        draft = await send(
+            ChatSend(
+                id=preference_key, request=uuid4(), question="Per Inglese preferisco 30 minuti"
+            )
+        )
+        assert latest().operation is Operation.PREFERENCE
+        corrected = await send(
+            ChatSend(
+                id=preference_key,
+                request=uuid4(),
+                parent=draft.turn,
+                head=draft.turn,
+                question="Correggi per Inglese preferisco 45 minuti",
+            )
+        )
+        assert latest().operation is Operation.CORRECT
+        assert latest().origin is Origin.CONTINUATION
+        assert latest().predecessor == draft.turn
+        assert not corrected.timeline_changed
+        from dante.platform.database.mappings.chat import ActivityPreferenceRow
+
+        async with factory.begin() as db:
+            scope = select(ActivityPreferenceRow.minutes).where(
+                ActivityPreferenceRow.account_ref == actor.account_ref
+            )
+            assert not (await db.scalars(scope)).all()
+            old = await db.get(Turn, draft.turn)
+            revised = await db.get(Turn, corrected.turn)
+            assert old
+            assert revised
+            assert old.proposal_revision != revised.proposal_revision
+            assert revised.proposal_activity_ref == old.proposal_activity_ref
+        await send(
+            ChatSend(
+                id=preference_key,
+                request=uuid4(),
+                parent=corrected.turn,
+                head=corrected.turn,
+                question="Sì",
+            )
+        )
+        assert latest().operation is Operation.SAVE
+        assert latest().predecessor == corrected.turn
+        async with factory.begin() as db:
+            assert list(await db.scalars(scope)) == [45]
     finally:
         await runtime.dispose()
 
@@ -2247,4 +2296,60 @@ async def test_home_http_scope_and_telemetry_at_success_refusal_and_failure(
     finally:
         meters.shutdown()
         traces.shutdown()
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_loss_of_read_basis_blocks_history_but_preserves_verified_stop(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Remove only the source projection. Keep the independently live session."""
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from starlette.requests import Request
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import access, api
+    from dante.modules.intelligence.application.private_read import InteractiveAccess
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    ctx = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    state = SimpleNamespace(
+        database_runtime=runtime,
+        auth_runtime=SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600)),
+    )
+    request = Request({"type": "http", "app": SimpleNamespace(state=state)})
+    q = ChatSend(id=uuid4(), request=uuid4(), question="Spiegami la fotosintesi")
+    current = access.current_access
+
+    async def lost(*args: Any, **kwargs: Any) -> InteractiveAccess:
+        actual = await current(*args, **kwargs)
+        assert actual
+        return replace(actual, sources=())
+
+    try:
+        async with factory.begin() as db:
+            receipt, job = await admit(db, actor, q, 3600, identity=ctx)
+            assert job
+        monkeypatch.setattr(access, "current_access", lost)
+        with pytest.raises(ProblemError, match=r"^chat\.session$"):
+            await api.read_chat(ChatWindow(id=q.id), request, ctx)
+        with pytest.raises(ProblemError, match=r"^chat\.session$"):
+            await api.update_chat(ChatChange(id=q.id, revision=1, action="archive"), request, ctx)
+        with pytest.raises(ProblemError, match=r"^chat\.session$"):
+            async with factory.begin() as db:
+                await admit(db, actor, q.model_copy(update={"id": uuid4()}), 3600, identity=ctx)
+        stopped = await api.update_chat(
+            ChatChange(id=q.id, turn=receipt.turn, action="stop"), request, ctx
+        )
+        assert stopped.state == "stopped"
+        async with factory.begin() as db:
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.status == "stopped"
+            assert not await attempts(db, row)
+    finally:
         await runtime.dispose()

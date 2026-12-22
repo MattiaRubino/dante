@@ -91,12 +91,13 @@ async def current_access(
 
 
 async def require_interactive(
-    db: AsyncSession, ctx: DanteContext, idle: int, *, lock: bool = False
+    db: AsyncSession, ctx: DanteContext, idle: int, *, lock: bool = False, stop: bool = False
 ) -> InteractiveAccess:
     """Check current identity before even looking up a user-supplied reference."""
     current = await current_access(db, ctx.principal, idle, publishing=lock)
     if (
         current is None
+        or (not stop and not current.sources)
         or current.person != ctx.self_person_ref
         or current.valid_until <= datetime.now(UTC)
     ):

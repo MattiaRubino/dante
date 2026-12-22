@@ -21,6 +21,7 @@ class Operation(StrEnum):
     INVERSE = "inverse"
     CONTROL = "control"
     PREFERENCE = "preference"
+    CORRECT = "correct"
     SAVE = "save"
     DIALOGUE = "dialogue"
     RECEIPT = "receipt"
@@ -102,6 +103,10 @@ def resolve(
     if q.source or q.quote:
         # A conversational variant can ask a question but cannot restart its source.
         return CommandBasis(chat, revision, turn, operation, Origin.UNRESOLVED)
-    if operation is Operation.PREFERENCE and linked and parent and parent.proposal_revision:
-        return CommandBasis(chat, revision, turn, operation, Origin.CONTINUATION, parent.turn_ref)
+    if operation is Operation.CORRECT:
+        if linked and parent and parent.proposal_revision and parent.proposal_activity_ref:
+            return CommandBasis(
+                chat, revision, turn, operation, Origin.CONTINUATION, parent.turn_ref
+            )
+        return CommandBasis(chat, revision, turn, operation, Origin.UNRESOLVED)
     return CommandBasis(chat, revision, turn, operation, Origin.USER_COMMAND)

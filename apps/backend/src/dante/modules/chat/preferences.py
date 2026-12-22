@@ -148,7 +148,11 @@ def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
     text = normalized(q.question)
     if parent and parent.proposal_revision and text in _YES | _NO:
         return Operation.SAVE if text in _YES else Operation.CONTROL
-    if declaration(q.question):
+    choice = declaration(q.question)
+    if choice:
+        previous = declaration(parent.question) if parent and parent.proposal_revision else None
+        if previous and (choice.title, choice.weekly) == (previous.title, previous.weekly):
+            return Operation.CORRECT
         return Operation.PREFERENCE
     target = _TARGET.fullmatch(text)
     action = _CONTROL.get(text)
@@ -265,6 +269,13 @@ async def preference(
                 " · solo questa settimana" if it else " · this week only"
             ) + f" ({ctx.effective_zone_id})"
         if not deciding:
+            if basis.operation is Operation.CORRECT and (
+                not basis.permits(Operation.CORRECT, parent)
+                or not parent
+                or parent.proposal_activity_ref != selected.activity_ref
+                or parent.proposal_revision != owner.memory_revision
+            ):
+                return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
             existing_rule = await db.scalar(
                 select(Rule).where(
                     *scope,
