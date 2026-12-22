@@ -2,6 +2,12 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B05 · Lavoro privato e recupero
+
+G16, G20, G25. [Comandi e revisioni](../../../apps/backend/src/dante/modules/watches/commands.py) registrano la prima verifica e il riscontro nella transazione proprietaria. [Consumo](../../../apps/backend/src/dante/modules/watches/queue.py) e [worker](../../../apps/backend/src/dante/modules/watches/worker.py) distinguono causa, occasione, generazione, controllo e pubblicazione. [Autorità](../../../apps/backend/src/dante/modules/watches/authority.py) e [verifica di avvio](../../../apps/backend/src/dante/modules/watches/recovery.py) precedono la ripresa. G04, G24. [Lettura del turno](../../../apps/backend/src/dante/modules/chat/history.py) tramite [riscontri](../../../apps/backend/src/dante/modules/watches/receipts.py). [Schema](../../database/dictionary/README.md#private-work) · [207](../../../apps/backend/migrations/versions/20261222_207_durable_work.py) · [208](../../../apps/backend/migrations/versions/20261222_208_chat_charge_proof.py).
+
+G15. [Regolazione economica](../../../apps/backend/src/dante/modules/chat/billing.py) sotto il lock Home con una sola incidenza sul saldo. G26–27. Quote locali per il seguito nativo sotto la radice. Nessun arco automatico installato, nessun invio o polling esterno. L’ammissione del vero profilo Temporal e il collegamento al pannello restano in B06–07. [Evidenza](registro.md#esito-b05).
+
 ## Aggiornamento B04 · Ammissione, spesa e capacità
 
 G08, G12–14. [Home](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) compone gli adattatori e le tariffe dietro la [selezione](../../../apps/backend/src/dante/modules/intelligence/application/gateway.py). Il planner conserva la richiesta e il perimetro di lettura. La composizione concreta duplicata G13 è ritirata. G15. Il [ledger](../../../apps/backend/src/dante/modules/chat/ledger.py) ricontrolla i vincoli alla partenza e possiede l’unica riserva UAT. La [lettura affiancata](../../../apps/backend/src/dante/modules/chat/balance.py) ricostruisce i movimenti senza invio. G26–27, G30. [Capacità](../../../apps/backend/src/dante/modules/intelligence/application/capacity.py) ed [esposizione](../../../apps/backend/src/dante/modules/intelligence/application/exposure.py) verificano localmente i limiti, compresi quelli della radice. Il passaggio durevole resta vincolato a B05. [Riscontri e limiti](registro.md#esito-b04).

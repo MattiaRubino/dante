@@ -2,6 +2,10 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+## B05 · Consumo PostgreSQL
+
+Una radice privata governa le verifiche di un solo mandato. [Regole di accesso e conservazione](../../database/dictionary/README.md#private-work). L’evento canonico del proprietario distingue una riconsegna da una causa equivalente. Il vincolo di occasione è per titolare, incarico, revisione e posizione. La pubblicazione è unica per incarico attraverso le revisioni. L’esame distinto è contato anche se rifiutato, il duplicato rilegge la decisione. Una ripresa riusa impegno e identità del controllo. La coda PostgreSQL rappresenta direttamente il seguito dovuto. Il pannello locale partecipa al commit, senza un secondo trasporto. Il profilo tra regole rimane chiuso. [Prove](registro.md#esito-b05).
+
 ## B04 · Controllo della partenza
 
 Il [gateway](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) limita il trasporto al profilo Home esistente. Per la [prova dei rami](../../../apps/backend/src/dante/modules/intelligence/application/gateway.py) la radice condivide lo stesso tentativo con persona e progetto. Il rifiuto libera i posti ottenuti localmente e non trasferisce alcuna riserva. Solo il [ledger Home](../../../apps/backend/src/dante/modules/chat/ledger.py) può autorizzare il trasporto UAT. La riconciliazione non riapre il dialogo. [Evidenza locale](registro.md#esito-b04). Nessun produttore automatico attivato.
@@ -103,11 +107,11 @@ Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccord
 | V33 | Nodo B → A dopo riavvio B03–05 | 0 nuovi nodi A. Ricevuta RULE_REENTRY. | RULE_REENTRY con antenato ricostruito e alias. Riavvio e nodi persistiti NR. |
 | V34 | A → B, C in B03 | 0 B e 1 C nel profilo sintetico ammesso, 0 entrambi nel profilo iniziale. | Decisioni pure su B e C, 0 e 1 ammesse nella fixture, 0 e 0 con il profilo chiuso. Uscite operative NR. |
 | V35 | Conferma da UI e coda → comando B02, B11 | 0 radici aggiuntive per la conferma duplicata, 1 per il nuovo comando indipendente. | NR |
-| V36 | B e C → D in PostgreSQL B05 | 1 prenotazione, 1 lavoro, 2 riferimenti allo stesso vincitore. | NR |
-| V37 | D ed E → ultimo posto o saldo B04–05 | 1 ammesso, 0 riserve orfane per ciascuna gara. | B04 · Due titolari PostgreSQL, 1 ammissione e 0 riserve orfane. Posto distribuito NR. |
-| V38 | Regia → capacità B03–05 | Massimo ammesso a parità di facoltà, 0 partenze eccedenti ogni dimensione. | Nove dimensioni al limite ammesse, nove primi eccessi respinti. Termine esclusivo. B04 · Un ramo ammesso su fixture. Rami vietati senza impegno, duplicato respinto. Partenze distribuite NR. |
-| V39 | Commit → uscita B05 | Stessa chiave dopo rollback certo, 1 uscita a commit confermato, 0 nuove nell’incertezza. | NR |
-| V40 | Gateway → contabilità B04–05 | 1 debito incerto, 1 regolamento per due ricevute uguali, 0 invii sostitutivi. | B04 · PostgreSQL con trasporto sostituito, 1 debito incerto e 1 regolamento su 2 ricevute, 0 reinvii. Ripartenza distribuita NR. |
+| V36 | B e C → D in PostgreSQL B05 | 1 prenotazione, 1 lavoro, 2 riferimenti allo stesso vincitore. | B05 · Due connessioni, 1 RESERVED, 1 LINKED, stesso controllo e riserva unica. |
+| V37 | D ed E → ultimo posto o saldo B04–05 | 1 ammesso, 0 riserve orfane per ciascuna gara. | B04 · Due titolari PostgreSQL, 1 ammissione e 0 riserve orfane. B05 · 1 riserva e 1 LIMIT sia per posto sia per unità. Tre controlli totali su tre prenotazioni. Nessun residuo orfano. |
+| V38 | Regia → capacità B03–05 | Massimo ammesso a parità di facoltà, 0 partenze eccedenti ogni dimensione. | Nove dimensioni al limite ammesse, nove primi eccessi respinti. Termine esclusivo. B04 · Un ramo ammesso su fixture. Rami vietati senza impegno, duplicato respinto. Partenze distribuite NR. B05 · Scadenze e due massimi concorrenti su PostgreSQL. Restano gli archi di B11 e le prove integrate B14. |
+| V39 | Commit → uscita B05 | Stessa chiave dopo rollback certo, 1 uscita a commit confermato, 0 nuove nell’incertezza. | B05 · Rollback prima del commit, rilettura della stessa chiave e 0 doppie pubblicazioni. Consegna esterna NR. |
+| V40 | Gateway → contabilità B04–05 | 1 debito incerto, 1 regolamento per due ricevute uguali, 0 invii sostitutivi. | B04 · PostgreSQL con trasporto sostituito, 1 debito incerto e 1 regolamento su 2 ricevute, 0 reinvii. B05 · Tentativo ignoto del giorno precedente, due sessioni e movimento finale unico. Nessuna rigenerazione. |
 | V41 | Due notifiche → fonte B13 | 1 fatto canonico, 0 radici aggiunte. | NR |
 | V42 | Versione opaca → riconciliazione B13 | 0 successi dedotti, 0 regole o tentativi autonomi. | NR |
 | V43 | Eco vecchia → risorsa B13 | 0 regressioni di versione, 0 attraversamenti verso altra connessione. | NR |
@@ -116,5 +120,5 @@ Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccord
 | V46 | Suggerimento → indice → stima B08–10 | 0 conferme, rafforzamenti o iniziative dalla copia. | NR |
 | V47 | Sorgente → ammissione B04, B12 | Copie accorpate, 1 controllo di rientro, 0 effetti del controllo. Stop disponibile. | NR |
 | V48 | Vecchio worker → riscontro e diagnosi B05 | Solo fatto ammesso, 0 discendenti, contatti o rinnovi. | NR |
-| V49 | Ripristino incompleto → riapertura B05, B14 | 0 radici e nessuna ricostruzione arbitraria di capienza. Percorso isolato. | NR |
+| V49 | Ripristino incompleto → riapertura B05, B14 | 0 radici e nessuna ricostruzione arbitraria di capienza. Percorso isolato. | B05 · Copia anteriore a stop e pubblicazione isolata, 0 prese e 0 pubblicazioni. Contatori incoerenti bloccano l’avvio. Ritiro dello storico distribuito NR. |
 | V50 | Cambio di versione → e1 ed e2 B11, B14 | Conservare e1, completare e2 una volta se ammesso e dovuto, 0 uscite e2 se revocato, 0 nuove espansioni. | NR |

@@ -162,7 +162,7 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B04 · Gateway, costo e capacità
 
-[Esito locale, prove e limiti](registro.md#esito-b04) · [Passaggio a B05](b00.md#handoff)
+[Esito locale, prove e limiti](registro.md#esito-b04) · [Blocco successivo](#b05)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Prenotare entro i limiti condivisi prima di invocare un modello. Un ramo negato non deve consumare una chiamata.
 
@@ -192,6 +192,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 <a id="b05"></a>
 
 ## B05 · Persistenza, esecutore e recupero
+
+[Esito locale, prove e limiti](registro.md#esito-b05) · [Passaggio a B06](b00.md#handoff)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Prima del primo produttore automatico dimostrare la [transazione di consumo](../../architecture/ai/43-low-level-design/cicli-automazioni.md#transazioni), la concorrenza sull’ultimo posto e la ripresa senza riaddebito.
 
