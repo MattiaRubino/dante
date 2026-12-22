@@ -1,10 +1,12 @@
 # Dante AI — Studio architetturale integrato
 
+**Stato corrente · [Architettura logica concordata, tre regole confermate e scelte residue](#architettura-concordata)** · 22 dicembre 2026
+
 **22 dicembre 2026 · [Scelte strutturali e costi di migrazione](#scelte-strutturali)** · [Stato](#struttura-stato) · [Memoria](#struttura-memoria) · [Incarichi](#struttura-incarichi) · [Effetti](#struttura-effetti) · [Programmi](#struttura-programmi) · [Apprendimento](#struttura-apprendimento) · [Conseguenze](#struttura-conseguenze)
 
 **22 dicembre 2026 · [Decisioni dopo F](#decisioni-dopo-f)** · [Sette indirizzi di prodotto](#indirizzi-prodotto) · [Conferme](#conferme-memoria) · [Proattività](#iniziativa-canali) · [Profili di servizio](#profili-servizio) · [Confronti residui](#filtro-prove) · [File](#perimetro-file) · [Costo dei cambiamenti](#costo-cambiamento) · [Alternative con asterisco](#alternative-condizionate)
 
-Il server di Dante ospiterà il servizio in produzione. Il PC attuale è destinato allo sviluppo. Per le scelte di prodotto prevalgono le indicazioni del 22 dicembre. La selezione delle tecnologie rimane una proposta di ricerca.
+Il server di Dante ospiterà il servizio in produzione. Il PC attuale è destinato allo sviluppo. Per le scelte di prodotto e di struttura prevale l’[accordo del 22 dicembre](#architettura-concordata). Sono ancora aperte le scelte tecniche indicate nel filtro delle prove.
 
 **21 dicembre 2026 · Studio integrato dei gruppi 1–14 · Approfondimenti R01–R10 e revisione congiunta F**
 
@@ -5518,7 +5520,7 @@ A, B e C sono configurazioni di confronto, non tappe obbligate. La scelta più p
 
 ## Decisioni di prodotto dopo la revisione F
 
-**22 dicembre 2026 · Stato corrente dello studio.** Le direzioni 2.1–2.7 sono state scelte dal titolare del progetto. Le modalità operative, i valori iniziali e le tecnologie indicati come proposte restano da qualificare. Questo aggiornamento riguarda la progettazione. Nessuna modifica applicativa, attivazione, prova o chiamata a pagamento. I riferimenti a “locale” nei capitoli di ricerca vanno letti nel contesto della singola fonte.
+**22 dicembre 2026 · Indirizzi di prodotto.** Le direzioni 2.1–2.7 sono state scelte dal titolare del progetto. Per i punti risolti in seguito si applicano le [decisioni strutturali confermate](#architettura-concordata). Questo aggiornamento riguarda la progettazione. Nessuna modifica applicativa, attivazione, prova o chiamata a pagamento. I riferimenti a “locale” nei capitoli di ricerca vanno letti nel contesto della singola fonte.
 
 **Ambiente di Dante.** Oggi lo sviluppo usa il PC del proprietario per contenere le spese. In produzione Dante e i lavori persistenti saranno ospitati sul server da acquistare. La continuità del servizio a client chiuso è un requisito. In produzione si distinguono dispositivo della persona, infrastruttura di Dante e fornitori esterni. Le misure sulla macchina di sviluppo non dimensionano il server. La disponibilità del server da sola non garantisce osservabilità di ogni cambio sul calendario, disponibilità della rete o lettura di un avviso.
 
@@ -5700,7 +5702,7 @@ L’asterisco segnala un’alternativa da riaprire solo se emerge il problema in
 | \* Predittore personale appreso | [R07](#r07-confronti) · Statistiche e adattamento a regole | Esiti comparabili, dati consentiti e reale possibilità di ridurre correzioni o previsioni dannose. |
 | \* Grafo dedicato | [R06](#r06-ricerca) · Relazioni esplicite nel dominio | Domande frequenti che richiedono percorsi complessi fra entità e risultano insufficienti col modello relazionale. |
 
-**Punto di ripresa.** Le direzioni 2.1–2.7 valgono per la progettazione successiva. I valori iniziali di memoria, autonomia e interruzione, le garanzie per i canali e i limiti dei percorsi esterni restano da precisare. I tre confronti sono candidati per la fase sperimentale, quando sarà autorizzata. La [revisione F](#rev-f) conserva lo stato precedente e la motivazione dei rami esaminati.
+**Aggiornamento.** Le direzioni 2.1–2.7 e le [decisioni strutturali concordate](#architettura-concordata) valgono per la progettazione successiva. I valori iniziali di memoria, autonomia e interruzione, le garanzie per i canali e i limiti dei percorsi esterni restano da precisare. I tre confronti sono candidati per la fase sperimentale, quando sarà autorizzata. La [revisione F](#rev-f) conserva lo stato precedente e la motivazione dei rami esaminati.
 
 <a id="scelte-strutturali"></a>
 
@@ -5708,14 +5710,14 @@ L’asterisco segnala un’alternativa da riaprire solo se emerge il problema in
 
 **22 dicembre 2026 · Analisi comparativa successiva alle [sette direzioni di prodotto](#indirizzi-prodotto).** La domanda è quali alternative costringerebbero a reinterpretare dati già accumulati, migrare lavori vivi, cambiare una promessa alla persona o ricostruire decisioni passate. Il costo è una stima relativa basata sulle dipendenze. Non sono stati eseguiti esperimenti o migrazioni. I riscontri distinguono documentazione accettata in main, meccanismi del candidato, casi pubblicati e raccomandazioni per la prossima progettazione.
 
-**Risultato.** Dei sei punti sotto, il primo ha già una decisione sulla titolarità dei dati e sul confine dei provider. Per gli altri cinque resta da specificare come applicare i principi in presenza di dati storici e lavoro differito. Le scelte di prodotto consentono di eliminare varie alternative senza costruirle. L’ibridazione è utile se i componenti svolgono compiti diversi. Quando due componenti potrebbero prendere la stessa decisione serve una regola univoca su quale prevale.
+**Esito approvato.** Il primo punto conferma i confini esistenti. Per gli altri cinque il titolare ha approvato gli indirizzi strutturali e le [tre regole di prodotto](#architettura-concordata). Le scelte di prodotto consentono di eliminare varie alternative senza costruirle. L’ibridazione è utile se i componenti svolgono compiti diversi. Quando due componenti potrebbero prendere la stessa decisione serve una regola univoca su quale prevale.
 
-| Punto | Strada raccomandata | Se si cambia tardi | Come decidere |
+| Punto | Strada concordata | Se si cambia tardi | Conseguenza per il disegno |
 |---|---|---|---|
-| [1 · Stato e componenti](#struttura-stato) | Titolarità univoca nel dominio. Applicazione modulare, esecutori e indici separabili. | Molto alto se lo stato operativo resta presso il modello o viene duplicato. | Confermare i confini esistenti. Separare fisicamente solo per cause osservabili. |
-| [2 · Memoria e ritiro](#struttura-memoria) | Combinare dati adottati autonomamente, informazioni dipendenti dalle fonti e derivati ricostruibili. | Molto alto se occorre risalire alle origini di migliaia di informazioni già fuse. | Decidere la semantica di cancellazione e uso futuro. Una misura di qualità non può sceglierla. |
-| [3 · Incarichi e ripresa](#struttura-incarichi) | Lavoro breve nella richiesta, incarico persistente per promesse e conseguenze oltre il turno. Un coordinatore per occorrenza. | Alto quando ci sono lavori sospesi e versioni da far convivere. | Definire il passaggio a incarico ora. Confrontare motori solo se ne emerge la necessità. |
-| [4 · Autorizzazione ed effetto](#struttura-effetti) | Una sola autorità applicativa per l’effetto, con conferma puntuale e delega come contratti distinti. | Molto alto se bisogna ricostruire cosa fosse stato autorizzato o già inviato. | Definire cosa sopravvive al cambio di sessione e le condizioni che fermano l’esecuzione. |
+| [1 · Stato e componenti](#struttura-stato) | Titolarità univoca nel dominio. Applicazione modulare, esecutori e indici separabili. | Molto alto se lo stato operativo resta presso il modello o viene duplicato. | Mantenere i confini esistenti. Separare fisicamente solo per cause osservabili. |
+| [2 · Memoria e ritiro](#struttura-memoria) | Combinare dati adottati autonomamente, informazioni dipendenti dalle fonti e derivati ricostruibili. | Molto alto se occorre risalire alle origini di migliaia di informazioni già fuse. | Applicare la politica concordata a ogni classe di dati, inclusi i derivati. |
+| [3 · Incarichi e ripresa](#struttura-incarichi) | Lavoro breve nella richiesta, incarico persistente per promesse e conseguenze oltre il turno. Un coordinatore per occorrenza. | Alto quando ci sono lavori sospesi e versioni da far convivere. | Specificare le transizioni tra richiesta e incarico. Confrontare motori solo se ne emerge la necessità. |
+| [4 · Autorizzazione ed effetto](#struttura-effetti) | Una sola autorità applicativa per l’effetto, con conferma puntuale e delega come contratti distinti. | Molto alto se bisogna ricostruire cosa fosse stato autorizzato o già inviato. | Verificare il mandato del lavoro fuori sessione e le condizioni che fermano l’esecuzione. |
 | [5 · Programma, calendario e fonti esterne](#struttura-programmi) | Separare metodo, piano adottato, istanze, esecuzione e stato del fornitore. Calcolo misto con verifica comune. | Molto alto se si ricostruisce il passato dagli eventi correnti o si confondono originali e copie. | Fissare identità e versioni. Misurare solo la strategia di ricerca e riparazione. |
 | [6 · Apprendimento](#struttura-apprendimento) | Registrare il minimo contesto autorizzato utile a distinguere scelta, imposizione e automazione. | Talvolta irreversibile. Le alternative mai registrate non si deducono con certezza dall’esito. | Decidere scopo e limiti prima di raccogliere. Misurare più avanti l’utilità delle stime. |
 
@@ -5729,7 +5731,7 @@ L’asterisco segnala un’alternativa da riaprire solo se emerge il problema in
 
 [Anthropic, Managed Agents](https://www.anthropic.com/research/managed-agents) racconta il passaggio da un contenitore che riuniva sessione, logica ed esecuzione a interfacce separate, dopo problemi di perdita della sessione e diagnosi dei blocchi. Adotterei la separazione fra stato del lavoro, elaborazione ed esecutore. Eviterei di copiare ogni contenuto personale in un registro permanente. [OpenAI](https://developers.openai.com/api/docs/guides/your-data) distingue persistenza applicativa, registri operativi e condizioni per funzionalità. Nel candidato [Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L198-L213) disabilita salvataggio e background su quel percorso. Questo parametro da solo non descrive ogni forma di conservazione.
 
-**Raccomandazione.** Un solo backend di dominio modulare come riferimento iniziale. I lavori onerosi possono avere processi separati sul server. Un fornitore può mantenere stato tecnico se autorizzato, con riferimenti esterni, durata e percorso di rimozione espliciti. L’incarico, la versione vista, il permesso e il riscontro devono restare intelligibili a Dante se il fornitore scompare. Cambiare provider richiederà ancora qualificazione di formati, capacità, costi e trattamento dei dati. Non dovrebbe richiedere la ricostruzione delle promesse fatte alle persone.
+**Scelta concordata.** Un solo backend di dominio modulare come riferimento iniziale. I lavori onerosi possono avere processi separati sul server. Un fornitore può mantenere stato tecnico se autorizzato, con riferimenti esterni, durata e percorso di rimozione espliciti. L’incarico, la versione vista, il permesso e il riscontro devono restare intelligibili a Dante se il fornitore scompare. Cambiare provider richiederà ancora qualificazione di formati, capacità, costi e trattamento dei dati. Non dovrebbe richiedere la ricostruzione delle promesse fatte alle persone.
 
 <a id="struttura-memoria"></a>
 
@@ -5739,7 +5741,7 @@ L’asterisco segnala un’alternativa da riaprire solo se emerge il problema in
 
 [ChatGPT](https://help.openai.com/en/articles/8590148-memory-in-chatgpt) documenta la separazione delle memorie salvate dalla cronologia e spiega che cancellare la chat originaria non rimuove automaticamente la memoria separata. [Notion, ricostruzione dell’indice lessicale](https://www.notion.com/blog/rebuilding-notions-lexical-search-reindexer) descrive ricostruzioni con permessi per documento e aggiornamento versionato per recuperare scritture concorrenti. Il primo è un comportamento di prodotto, il secondo è un meccanismo tecnico. Per Dante servono entrambi i ragionamenti. La [base AI-03B, §§15–25](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-03b-retrieval-memory-architecture.md) distingue già uso corrente, ammissione alla conservazione, correzione, oblio e soppressione della fonte.
 
-**Politica iniziale proposta da concordare.**
+**Politica iniziale concordata il 22 dicembre 2026.**
 
 | Oggetto | Se si elimina la chat di origine | Cosa rende possibile cambiare politica |
 |---|---|---|
@@ -5792,7 +5794,7 @@ La [baseline di main, §§10 e 27](https://github.com/MattiaRubino/dante/blob/95
 
 Il candidato ha già una [cronologia delle revisioni del lavoro del piano](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/database/dictionary/tables/plan_work_current_history.json) e la [traccia delle occorrenze ricorrenti sostituite](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/database/dictionary/tables/recurring_occurrence_supersession.json). Prima di aggiungere strutture, verificare quali relazioni manchino per metodo, proposta e autonomia. Questi riferimenti non provano che tale copertura sia già completa.
 
-**Raccomandazione.**
+**Scelta concordata.**
 
 1. Il dominio conserva obiettivo, metodo e sua versione, piano adottato, istanze ed esecuzioni. Una proposta alternativa resta distinta finché non viene adottata. Spostare l’istanza conserva il legame con la sua origine. Se viene sostituita, conservare la relazione di sostituzione dove prevista.
 2. Il pianificatore riceve input versionati ed esplicita vincoli rigidi, costo del cambiamento, perimetro considerato ed esito dimostrabile. Un verificatore comune riesamina il risultato prima di proporre effetti. Evitare di far dipendere la storia del programma dalle variabili interne del solver.
@@ -5815,7 +5817,7 @@ Il candidato ha già una [cronologia delle revisioni del lavoro del piano](https
 | A parità di condizioni sceglie la sera? | Informazione su disponibilità effettiva, alternative realmente visibili, preselezione, decisione manuale o automatica, eventuale correzione. | Dedurre una preferenza dalle sole sessioni accettate quando la mattina era occupata. |
 | Il suggerimento ha cambiato l’esito? | Esiti confrontabili e un disegno di valutazione appropriato. Se il metodo richiede probabilità di esposizione note, i vecchi log privi di tali dati non bastano. | Confondere l’effetto di proporre la sera per prima con il gusto della persona. |
 
-**Raccomandazione.** Definire per la prima capacità adattiva lo scopo, i dati minimi, il tempo di conservazione, il comportamento alla correzione e la forma di astensione. Ad esempio, può bastare classificare se esisteva una vera alternativa mattutina, evitando di copiare gli impegni privati di tutta la settimana. Conservare soltanto il dato consentito e sufficiente per la domanda. Dove la scelta non è osservabile, indicarla come ignota. Una futura versione più sofisticata dovrà eventualmente ripartire da nuove osservazioni. Nessun recupero inventato dal profilo corrente.
+**Scelta concordata.** Definire per la prima capacità adattiva lo scopo, i dati minimi, il tempo di conservazione, il comportamento alla correzione e la forma di astensione. Ad esempio, può bastare classificare se esisteva una vera alternativa mattutina, evitando di copiare gli impegni privati di tutta la settimana. Conservare soltanto il dato consentito e sufficiente per la domanda. Dove la scelta non è osservabile, indicarla come ignota. Una futura versione più sofisticata dovrà eventualmente ripartire da nuove osservazioni. Nessun recupero inventato dal profilo corrente.
 
 <a id="struttura-conseguenze"></a>
 
@@ -5823,11 +5825,45 @@ Il candidato ha già una [cronologia delle revisioni del lavoro del piano](https
 
 **Aspetto trasversale già previsto.** La [baseline in main, §23](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/dante-ai-implementation-baseline-final.md) distingue credito commerciale, quote esterne, capacità della piattaforma e autorizzazioni. [Stripe Entitlements](https://docs.stripe.com/billing/entitlements) associa funzionalità interne ai prodotti commerciali. Per Dante, mantenere il [profilo di servizio](#profili-servizio) distinto dai poteri dell’assistente e dalle capacità tecniche del modello. Oggi basta l’interfaccia concettuale. Una futura variazione di abbonamento deve avere una politica per incarichi già accettati. Non serve scegliere un fornitore di pagamenti.
 
-**Le scelte di prodotto più difficili da recuperare a posteriori** riguardano il destino delle informazioni e degli incarichi dopo la cancellazione di una chat, le operazioni che una delega permette di completare fuori sessione e il contesto riutilizzabile per apprendere. Le proposte sopra sono raccomandazioni da discutere. Il perimetro di scrittura su servizi esterni si definisce per connettore prima di attivarlo.
+**Le scelte di prodotto più difficili da recuperare a posteriori** riguardano il destino delle informazioni e degli incarichi dopo la cancellazione di una chat, le operazioni che una delega permette di completare fuori sessione e il contesto riutilizzabile per apprendere. Le [tre regole sono state confermate](#architettura-concordata). Il perimetro di scrittura su servizi esterni si definisce per connettore prima di attivarlo.
 
 **Confronti.** Conservare i tre confronti del [filtro precedente](#filtro-prove). Le evidenze sulla separazione dello stato e sui limiti delle fonti non giustificano un quarto confronto generalizzato tra piattaforme. Quando il disegno sarà concretizzato occorreranno verifiche di correttezza, distinte dagli esperimenti di selezione. Fra queste rientrano ritiro di una fonte durante l’attesa, conferma superata, rilascio durante un monitoraggio, timeout dopo invio e ripristino di un indice mentre cambia il calendario.
 
 **Caso che attraversa i sei punti.** «Se giovedì si libera un’ora, sposta solo la mia sessione flessibile e avvisami una volta». Il server deve distinguere l’obbligo accettato dalla chat e dalle ipotesi usate per proporlo. Se durante l’attesa si aggiorna l’applicazione, una sola versione prende in carico l’occorrenza. Se la fonte calendario perde la sincronizzazione, la mancanza di dati non dimostra lo spazio libero. Se il fornitore non può proteggere la condizione richiesta, ridurre l’effetto al percorso autorizzato concretamente sostenibile. Se dopo l’invio si perde il riscontro, verificare il tentativo prima di ripeterlo. Lo spostamento effettuato da Dante non diventa prova di una preferenza personale per il giovedì. Un’eventuale cancellazione della chat applica la politica sul mandato, senza cambiare retroattivamente ciò che è già accaduto.
+
+<a id="architettura-concordata"></a>
+
+## Architettura logica concordata · 22 dicembre 2026
+
+**Stato corrente.** Il titolare del progetto ha confermato le [sette direzioni di prodotto](#indirizzi-prodotto), le tre regole qui sotto e le scelte strutturali dell’ultimo confronto. Queste decisioni guidano il disegno successivo. Le revisioni precedenti conservano la storia della selezione. Nei punti già risolti prevale questo accordo. Il documento resta sul ramo di ricerca. Non modifica gli ADR di main, il codice del candidato o lo stato delle prove.
+
+### Tre regole di prodotto confermate
+
+| Caso | Comportamento concordato | Dove si applica |
+|---|---|---|
+| Eliminazione di una chat | Sospendere il riuso delle ipotesi che dipendono solo dalla chat, invalidare i derivati e ricalcolare le stime sulle altre fonti ammesse. Restano le regole adottate separatamente e gli oggetti operativi confermati. Rendere visibili gli elementi indipendenti e consentirne la gestione separata. Il comando di oblio esteso ha un perimetro proprio. | [Memoria e ritiro](#struttura-memoria) |
+| Attività fuori conversazione | Possono continuare incarichi espliciti ancora validi e iniziative abilitate secondo le loro regole. Se si elimina la chat, un mandato autonomo resta visibile e arrestabile. Se manca una fonte indispensabile, sospendere il passaggio dipendente. La ripresa verifica termine, permessi, dati ed eventuali effetti già partiti. | [Incarichi](#struttura-incarichi) e [autorizzazioni](#struttura-effetti) |
+| Apprendimento dalle scelte | Conservare, entro lo scopo ammesso, il minimo contesto sufficiente a distinguere scelta libera, necessità e automazione. Distinguere le alternative praticabili da quelle effettivamente offerte. Se manca questa evidenza, mantenere l’incertezza ed evitare di dedurre una preferenza dalla sola esecuzione. | [Apprendimento](#struttura-apprendimento) |
+
+### Scelte strutturali confermate
+
+| Ambito | Decisione che il disegno di dettaglio deve preservare |
+|---|---|
+| Applicazione e dati | Monolite modulare sul server, componenti ed esecutori separabili. Dante possiede lo stato operativo attraverso i propri domini. PostgreSQL è il riferimento canonico. Indici e copie derivate sono ricostruibili. Il PC attuale serve allo sviluppo. |
+| Memoria | Cicli di vita distinti per fonti, ipotesi, regole adottate e dati operativi. Provenienza, validità, correzione, revoca e propagazione ai derivati attraversano tutti i percorsi. |
+| Incarichi | Elaborazione temporanea per il lavoro concluso nella richiesta. Stato persistente di Dante per le promesse oltre il turno e gli esiti da riconciliare. Un solo responsabile dell’avanzamento per occorrenza. Worker con PostgreSQL e outbox transazionale come base iniziale per i lavori e le uscite pertinenti. |
+| Azioni | Regole comuni di autorizzazione, applicate dal servizio responsabile. Conferma della versione mostrata e delega circoscritta a un risultato sono contratti distinti. Identità dell’effetto indipendente dalla chat, con riscontro per ciascun tentativo. |
+| Programmi | Obiettivo, versione del metodo, piano adottato, istanze, esecuzione e stato del fornitore restano distinguibili. Più strategie di calcolo con verifica comune. [Le integrazioni](#struttura-programmi) conservano identità, provenienza e responsabilità di riconciliazione. |
+| Adattamento | Preferenze esplicite, statistiche e adattamento progressivo possono convivere. La scelta automatica di Dante non costituisce di per sé evidenza della preferenza della persona. |
+| Inferenza e servizio | Gateway sostituibile, modelli sul server e provider esterni secondo i dati ammessi. [Profili di servizio](#profili-servizio) e quote configurabili restano separati dai permessi e dalle garanzie dell’operazione. Le superfici proattive condividono la decisione di contatto. |
+
+### Cosa resta aperto
+
+Nel perimetro AI studiato non emerge un ulteriore bivio strutturale che richieda una decisione del titolare prima del disegno di dettaglio. Restano tre tipi di lavoro distinti.
+
+- **Progettazione di dettaglio.** Specificare contratti e schemi, stati e transizioni, durata dei dati per classe, criteri di conferma e revoca, limiti di interruzione, significato di una consegna per canale, dati inviabili a ciascun provider e garanzie di ogni integrazione. Le regole sopra delimitano questi valori. Le soglie numeriche e le singole abilitazioni restano da scegliere.
+- **Scelta tecnica sulla base di misure.** Restano i [tre confronti](#filtro-prove) su comprensione e modelli, recupero dei ricordi e ripianificazione. Il dimensionamento del futuro server dipenderà dai carichi e dai livelli di servizio. Nessuna prova è stata avviata.
+- **Opzioni subordinate a un’esigenza concreta.** Restano le [undici alternative con asterisco](#alternative-condizionate) e il [perimetro condizionale degli allegati](#perimetro-file). Avatar e possibili piani commerciali mantengono il loro punto di integrazione futuro.
 
 ## Riferimento storico
 

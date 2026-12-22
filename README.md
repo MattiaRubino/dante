@@ -1,6 +1,6 @@
 # DANTE — AI Research
 
-**Status** · Independent research since 2026-12-18. Product directions recorded on 2026-12-22. Architecture and implementation remain under study.  
+**Status** · Independent research since 2026-12-18. Product and logical architecture choices agreed on 2026-12-22. Detailed design and technical qualification remain open.  
 **Branch:** `docs/ai-research`, orphan root `aa32f0fdcd3ef5f9b62194cb1e86a94509cc3e02`.  
 **Project:** DANTE — LifeOS Personal Operating System.
 
@@ -76,7 +76,7 @@ Keep each topic in its owning document — no duplicate research dumps or cross-
 | [38-small-model-systems.md](38-small-model-systems.md) | Small models, context selection, bounded tasks and delegation | Documentary review |
 | [39-multi-model-continuity.md](39-multi-model-continuity.md) | Multi-model continuity, corrections, handoffs and voice | Documentary review |
 | [40-inference-economics.md](40-inference-economics.md) | Inference economics, caching, VRAM and serving tradeoffs | Documentary review |
-| [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | [Structural choices and migration costs](41-architettura-ai-dante.md#scelte-strutturali). [Product directions and research filter](41-architettura-ai-dante.md#decisioni-dopo-f). Groups 1–14 and R01–R10. [Joint review F](41-architettura-ai-dante.md#rev-f) covers all 45 decision pairs, cross-cutting cases, technology options and unresolved choices across A01–A20. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
+| [41-architettura-ai-dante.md](41-architettura-ai-dante.md) | [Agreed logical architecture and remaining choices](41-architettura-ai-dante.md#architettura-concordata). [Migration costs](41-architettura-ai-dante.md#scelte-strutturali). [Product directions and research filter](41-architettura-ai-dante.md#decisioni-dopo-f). Groups 1–14 and R01–R10. [Joint review F](41-architettura-ai-dante.md#rev-f) covers all 45 decision pairs, cross-cutting cases, technology options and unresolved choices across A01–A20. [Unchanged historical appendix](41-riferimento-storico.md). | Research only |
 
 The README is the research index/checkpoint, not another copy of the technical analysis. Maintain it at meaningful checkpoints.
 
@@ -92,7 +92,9 @@ The README is the research index/checkpoint, not another copy of the technical a
 
 ## 5. Working order and checkpoint
 
-**22 December 2026 · Current research checkpoint.** [41 · Structural choices and migration costs](41-architettura-ai-dante.md#scelte-strutturali) cross-checks existing architecture decisions on main and the AI candidate against published migrations, product behavior and open-source projects. It distinguishes established boundaries from proposals on deletion, durable work, authorization, calendar ownership and learning. [The three initial comparisons remain unchanged](41-architettura-ai-dante.md#struttura-conseguenze). No new product decisions, experiments or application changes.
+**22 December 2026 · Current research checkpoint.** [41 · Agreed logical architecture](41-architettura-ai-dante.md#architettura-concordata) records the owner's confirmation of the structural choices and the rules for deletion, work beyond the conversation and learning from choices. Detailed contracts, operational limits and [three future technical comparisons](41-architettura-ai-dante.md#filtro-prove) remain open. This agreement guides design in the research branch. No changes to application code or main, no experiments.
+
+**22 December 2026 · Earlier structural review.** [41 · Structural choices and migration costs](41-architettura-ai-dante.md#scelte-strutturali) cross-checks existing architecture decisions on main and the AI candidate against published migrations, product behavior and open-source projects. It distinguishes established boundaries from proposals on deletion, durable work, authorization, calendar ownership and learning. [The three initial comparisons remain unchanged](41-architettura-ai-dante.md#struttura-conseguenze). No new product decisions, experiments or application changes.
 
 **22 December 2026 · Product checkpoint.** [41 · Product directions after F](41-architettura-ai-dante.md#decisioni-dopo-f) records the owner's choices on memory, autonomy, proactive support, planning, learning, hybrid inference and configurable service levels. Production runs on a future server. The current PC is for development. See [evidence and three proposed comparisons](41-architettura-ai-dante.md#filtro-prove), [conditional file scope](41-architettura-ai-dante.md#perimetro-file), [costly changes](41-architettura-ai-dante.md#costo-cambiamento) and [eleven conditional alternatives](41-architettura-ai-dante.md#alternative-condizionate). No experiments, product changes or final technology selections.
 
