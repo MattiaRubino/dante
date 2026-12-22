@@ -253,7 +253,7 @@ def test_finite_rules_and_restriction_of_running_paths() -> None:
             extra,
             NOW,
         )
-        == "LIMIT"
+        == "LIMIT_NODES"
     )
     assert (
         assess(rules, replace(CLOSED, revision=2), chain, "B", "done", extra, NOW) == "EDGE_DENIED"
@@ -340,3 +340,72 @@ def test_followup_delta_is_instance_local_and_never_approves() -> None:
 def test_uncertain_or_mixed_scope_does_not_route_a_command_as_an_example(text: str) -> None:
     t = make(text)
     assert home_plan(t, lambda *_: pytest.fail("private matching"), quoted=False).route == "clarify"
+
+
+def test_every_limit_at_equality_and_first_excess_and_independent_sibling() -> None:
+    from dataclasses import fields
+    from typing import cast
+
+    root = uuid4()
+    initial = Node(root, uuid4(), None, "A", "command")
+    history = History(
+        root,
+        Cause.USER_COMMAND,
+        (initial,),
+        Budget(1, 0, 1, 1, 0, 0, 0, 0, 0),
+        NOW + timedelta(microseconds=1),
+        True,
+        True,
+    )
+    bound = Budget(2, 1, 2, 2, 1, 1, 1, 1, 1)
+    estimate = Budget(1, 1, 1, 1, 1, 1, 1, 1, 1)
+    profile = Rules(
+        1,
+        frozenset("ABC"),
+        (("before", "A"),),
+        frozenset({(Cause.USER_COMMAND, "A")}),
+        frozenset({("A", "done", "C")}),
+        bound,
+    )
+
+    def evaluate(current: Rules, branch: str) -> str:
+        return assess(profile, current, history, branch, "done", estimate, NOW)
+
+    assert [evaluate(profile, k) for k in "BC"] == ["EDGE_DENIED", "ELIGIBLE"]
+    assert [evaluate(replace(CLOSED, revision=2), k) for k in "BC"] == [
+        "EDGE_DENIED",
+        "EDGE_DENIED",
+    ]
+    assert (
+        evaluate(replace(profile, revision=2, aliases=(("before", "C"),)), "before")
+        == "HISTORY_UNSAFE"
+    )
+    for item in fields(bound):
+        smaller = replace(bound, **{item.name: getattr(bound, item.name) - 1})
+        assert (
+            evaluate(replace(profile, revision=2, maximum=smaller), "C")
+            == f"LIMIT_{item.name.upper()}"
+        )
+        with pytest.raises(ValueError, match="invalid_limits"):
+            replace(bound, **{item.name: -1})
+    for invalid in [float("inf"), float("nan"), True]:
+        with pytest.raises(ValueError, match="invalid_limits"):
+            replace(bound, cost=cast(int, invalid))
+    assert (
+        assess(profile, profile, replace(history, deadline=NOW), "C", "done", estimate, NOW)
+        == "DEADLINE"
+    )
+    assert (
+        assess(profile, profile, replace(history, authorized=False), "C", "done", estimate, NOW)
+        == "AUTHORITY_CHANGED"
+    )
+    assert (
+        assess(profile, profile, replace(history, paused=True), "C", "done", estimate, NOW)
+        == "SOURCE_PAUSED"
+    )
+    child = Node(root, uuid4(), initial.ref, "C", "done")
+    resumed = replace(history, chain=(initial, child), consumed=replace(bound, children=0))
+    assert (
+        assess(profile, replace(profile, revision=2), resumed, "before", "done", estimate, NOW)
+        == "RULE_REENTRY"
+    )

@@ -1,6 +1,6 @@
 """Finite, non-executing cross-rule admission. No installed automation edges."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime
 from enum import StrEnum
 from graphlib import CycleError, TopologicalSorter
@@ -33,17 +33,7 @@ class Budget:
     tokens: int
 
     def values(self) -> tuple[int, ...]:
-        return (
-            self.depth,
-            self.children,
-            self.nodes,
-            self.candidates,
-            self.effects,
-            self.inferences,
-            self.attempts,
-            self.cost,
-            self.tokens,
-        )
+        return tuple(getattr(self, f.name) for f in fields(self))
 
     def __post_init__(self) -> None:
         if any(type(n) is not int or n < 0 for n in self.values()):
@@ -65,7 +55,8 @@ class Rules:
     def __post_init__(self) -> None:
         names = dict(self.aliases)
         if (
-            self.revision < 1
+            type(self.revision) is not int
+            or self.revision < 1
             or len(names) != len(self.aliases)
             or self.rules.intersection(names)
             or any(not k.strip() for k in self.rules.union(names))
@@ -102,7 +93,11 @@ class Node:
 
 @dataclass(frozen=True, slots=True)
 class History:
-    """Owner-provided chain and cumulative root consumption, never model fields."""
+    """Owner snapshot. Depth is path-local, children count the current parent only.
+
+    Other counters are cumulative across the root. Deadline is the earliest
+    applicable expiry, including live policy. Never sourced from model fields.
+    """
 
     root: UUID
     cause: Cause
@@ -142,7 +137,9 @@ def assess(
     if (
         history.consumed.nodes < len(history.chain)
         or history.consumed.candidates < history.consumed.nodes
-        or history.consumed.children < max(len(history.chain) - 1, 0)
+        or history.consumed.children > history.consumed.nodes - len(history.chain)
+        or (not history.chain and history.consumed.children != 0)
+        or not isinstance(history.deadline, datetime)
         or not fact.strip()
         or history.deadline.utcoffset() is None
         or now.utcoffset() is None
@@ -188,7 +185,8 @@ def assess(
         or estimate.children != int(bool(history.chain))
     ):
         return "INVALID_ESTIMATE"
-    for used, extra, initial, live in zip(
+    for dimension, used, extra, initial, live in zip(
+        fields(Budget),
         history.consumed.values(),
         estimate.values(),
         pinned.maximum.values(),
@@ -196,7 +194,7 @@ def assess(
         strict=True,
     ):
         if used + extra > min(initial, live):
-            return "LIMIT"
+            return f"LIMIT_{dimension.name.upper()}"
     return "ELIGIBLE"
 
 
