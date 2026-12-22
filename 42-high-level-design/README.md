@@ -43,10 +43,10 @@ Questa tabella è l’indice comune dei due documenti. Le sigle H01–H26 identi
 | H20 | Sicurezza, separazione dei soggetti, trasferimenti e revoche | [Contenimento](../41-architettura-ai-dante.md#b12a) | [HLD](20-sicurezza.md), [LLD](../43-low-level-design/20-accesso.md) e [scenari](../43-low-level-design/19-22-accettazione.md#ac20) in revisione |
 | H21 | Distribuzione, server, carico, isolamento e concorrenza | [Capacità](../41-architettura-ai-dante.md#r10-locale) | [HLD](21-server.md), [LLD](../43-low-level-design/21-capacita.md) e [scenari](../43-low-level-design/19-22-accettazione.md#ac21) in revisione |
 | H22 | Costi, quote e profili indipendenti dalle autorizzazioni | [Economia](../41-architettura-ai-dante.md#b13c) | [HLD](22-economia.md), [LLD](../43-low-level-design/22-risorse.md) e [scenari](../43-low-level-design/19-22-accettazione.md#ac22) in revisione |
-| H23 | Diagnosi, spiegazioni, correlazione e minimizzazione | [Diagnosi](../41-architettura-ai-dante.md#b14a) | Vincoli H05 e H16–22, dettaglio aperto |
-| H24 | Guasti, continuità, recupero, servizio ridotto | [Ripresa](../41-architettura-ai-dante.md#r09-stato) | Guasti H05 e H16–22, piano generale aperto |
-| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [H05](../43-low-level-design/05-accettazione.md), [H06–07](../43-low-level-design/06-07-accettazione.md), [H08](../43-low-level-design/08-accettazione.md), [H09](../43-low-level-design/09-accettazione.md), [H10–14](../43-low-level-design/10-14-accettazione.md), [H15–18](../43-low-level-design/15-18-accettazione.md) e [H19–22](../43-low-level-design/19-22-accettazione.md), valutazione globale aperta |
-| H26 | Evoluzione, incompatibilità e sostituzione delle tecnologie | [Alternative](../41-architettura-ai-dante.md#alternative-condizionate) | [Confini iniziali](fonti.md#passaggio) |
+| H23 | Diagnosi, spiegazioni, correlazione e minimizzazione | [Diagnosi](../41-architettura-ai-dante.md#b14a) | [HLD](23-diagnosi.md), [LLD](../43-low-level-design/23-osservabilita.md) e [scenari](../43-low-level-design/23-26-accettazione.md#ac23) in revisione |
+| H24 | Guasti, continuità, recupero, servizio ridotto | [Ripresa](../41-architettura-ai-dante.md#r09-stato) | [HLD](24-continuita.md), [LLD](../43-low-level-design/24-recupero.md) e [scenari](../43-low-level-design/23-26-accettazione.md#ac24) in revisione |
+| H25 | Criteri di accettazione, valutazione AI e rilascio | [Qualificazione](../41-architettura-ai-dante.md#b14b) | [HLD](25-valutazione.md), [LLD](../43-low-level-design/25-qualificazione.md) e [scenari](../43-low-level-design/23-26-accettazione.md#ac25) in revisione |
+| H26 | Evoluzione, incompatibilità e sostituzione delle tecnologie | [Alternative](../41-architettura-ai-dante.md#alternative-condizionate) | [HLD](26-evoluzione.md), [LLD](../43-low-level-design/26-compatibilita.md) e [scenari](../43-low-level-design/23-26-accettazione.md#ac26) in revisione |
 
 ## Come cresce il disegno
 
@@ -64,6 +64,8 @@ Per ogni capacità si parte da un lavoro completo della persona. Si identifica c
 
 **Settimo percorso.** [Stato e proprietari](19-dati.md#caso) → [facoltà e trasferimenti](20-sicurezza.md) → [capacità sul server](21-server.md) → [risorse e servizio](22-economia.md). Consultare [fonti e codice](19-22-evidenze.md), [80 scenari](../43-low-level-design/19-22-accettazione.md) e [revisione H01–H22](../43-low-level-design/19-22-revisione.md#insieme).
 
-Il prossimo punto di ripresa è **H23–H26 · Diagnosi, continuità, valutazione ed evoluzione**. Ripartire dai [casi trasversali](../43-low-level-design/19-22-revisione.md#percorso) e dalle [dipendenze aperte](../43-low-level-design/README.md#dipendenze). Il piano 44 resta successivo alla convergenza del disegno.
+**Ottavo percorso.** [Diagnosi di una doppia card](23-diagnosi.md#caso) → [continuità e ripristino](24-continuita.md) → [valutazione](25-valutazione.md) → [compatibilità e alternative](26-evoluzione.md). Consultare [fonti e codice](23-26-evidenze.md), [80 scenari](../43-low-level-design/23-26-accettazione.md), [catalogo dei 484 scenari](../43-low-level-design/25-qualificazione.md#c25-01) e [revisione H01–H26](../43-low-level-design/23-26-revisione.md#insieme).
+
+La prima stesura dei 26 capitoli è in revisione. Il prossimo punto di ripresa è la **verifica di convergenza di 41, 42 e 43** sulle [dipendenze aperte](../43-low-level-design/README.md#dipendenze), sulle responsabilità e sulla base destinataria. Il piano 44 resta successivo alla convergenza del disegno.
 
 Non duplicare la tabella delle decisioni del 41. Una nuova scelta sostanziale viene motivata nel capitolo responsabile, collegata alla specifica tecnica e ai casi che la smentirebbero. I numeri dei capitoli indicano dipendenze di lettura, senza imporre un ordine di implementazione.

@@ -99,3 +99,5 @@ Le [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) restano contr
 | H26 · Evoluzione | Quali sostituzioni sono interne e quali richiedono migrazione, riautorizzazione o nuova qualifica? | Compatibilità fra versioni, limiti al ritorno indietro e criteri di passaggio verso il piano 44. |
 
 Non emergono nuove scelte di prodotto necessarie per proseguire il disegno. Restano da qualificare valori di conservazione, concessioni reali, livelli di servizio, carichi, hardware e profili economici. Le scelte di dettaglio qui proposte restano rivedibili prima dell’implementazione.
+
+**Seguito della revisione.** Le domande su H23–H26 confluiscono nel [percorso integrato](23-26-revisione.md#percorso) e nella [verifica delle dipendenze H01–H26](23-26-revisione.md#insieme). Restano distinti disegno ed evidenze future di esercizio.

@@ -17,7 +17,9 @@ Il quinto percorso segue una proposta di attività dalla ricerca alla rivalutazi
 
 Il sesto percorso segue [una singola lezione](15-18-revisione.md#percorso) dalla simulazione alla decisione, fino al recupero dell’avviso dopo un’interruzione. Comprende la variante esterna con esito incerto e il ruolo dei modelli.
 
-Il settimo percorso riprende [la lezione dopo la cancellazione della chat](19-22-revisione.md#percorso) e una frase con più intenzioni. Introduce 34 contratti su dati, accesso, server e risorse. Gli 80 scenari aggiuntivi portano il totale a **404 scenari proposti**.
+Il settimo percorso riprende [la lezione dopo la cancellazione della chat](19-22-revisione.md#percorso) e una frase con più intenzioni. Introduce 34 contratti su dati, accesso, server e risorse. Gli 80 scenari aggiuntivi portano il totale a 404 scenari proposti.
+
+L’ottavo percorso segue [lo stesso incarico dopo un guasto o un aggiornamento](23-26-revisione.md#percorso). Aggiunge 33 contratti e 80 scenari. Il [catalogo di 484 scenari proposti](25-qualificazione.md#c25-01) distingue gli obblighi da dimostrare dalle prove da progettare. La prima stesura H01–H26 resta in revisione.
 
 | Lettura | Contenuto |
 |---|---|
@@ -61,6 +63,12 @@ Il settimo percorso riprende [la lezione dopo la cancellazione della chat](19-22
 | [19–22 · Evidenze](../42-high-level-design/19-22-evidenze.md) | Confronti, codice e differenza fra checkpoint storico, main e candidato. |
 | [19–22 · Accettazione](19-22-accettazione.md) | 80 nuovi scenari collegati ai contratti, 20 per capitolo. |
 | [Revisione H01–H22](19-22-revisione.md) | Casi trasversali, tracciabilità e conflitti di integrazione. |
+| [23 · Osservabilità](23-osservabilita.md) | C23-01–07. Legami causali, viste, privacy, indicatori, allarmi e diagnosi. |
+| [24 · Recupero](24-recupero.md) | C24-01–09. Autorità, ripristino, ritiri, uscite incerte, limiti e riapertura. |
+| [25 · Qualificazione](25-qualificazione.md) | C25-01–09. Catalogo, criteri, tre confronti condizionati e attestazione. |
+| [26 · Compatibilità](26-compatibilita.md) | C26-01–08. Composizione, formati, migrazioni, passaggio di responsabilità e rientro. |
+| [Accettazione H23–H26](23-26-accettazione.md) | 80 scenari proposti. |
+| [Revisione H01–H26](23-26-revisione.md#insieme) | Dieci requisiti, sei famiglie e dipendenze prima della convergenza. |
 
 **Convenzioni.** H05 rinvia al capitolo logico del 42. AI-REQ identifica un requisito trasversale. C05 identifica un contratto proposto e AC05 uno scenario. I numeri non rinominano le fasi AI già esistenti, gli ADR o le revisioni R01–R10. Le denominazioni nuove del 43 sono nomi di progetto. I simboli già presenti nel repository sono collegati alle loro definizioni.
 
@@ -68,7 +76,7 @@ Il settimo percorso riprende [la lezione dopo la cancellazione della chat](19-22
 
 <a id="dipendenze"></a>
 
-## Dipendenze tecniche aperte per H05–H22
+## Dipendenze tecniche aperte per H05–H26
 
 | Ambito e responsabile logico | Informazione richiesta prima di sviluppare il relativo percorso | Comportamento in mancanza |
 |---|---|---|
@@ -84,13 +92,15 @@ Il settimo percorso riprende [la lezione dopo la cancellazione della chat](19-22
 | H20–23 · Trasferimenti | Qualificare [i sei confini](../42-high-level-design/20-sicurezza.md) per dati, ambiente e destinazione, inclusi log e copie. | Nessun invio sulla rotta non qualificata. |
 | H22 · Spesa | Prove delle unità di listino e delle ricevute, proprietà del registro e transizione da Home secondo [C22-08](22-risorse.md#c22-08). | Sospendere la nuova spesa incompatibile. Nessun doppio addebito. |
 | H21–24 · Esercizio | Dimensionare [C21](21-capacita.md) su carichi reali, decidere continuità e verificare ripartenza con copie storiche. | Rifiutare lavori che non è possibile ammettere entro termine. |
-| H25 · Qualificazione | Versioni da valutare, soglie di servizio, casi rappresentativi e copertura delle regressioni. | Nessuna dichiarazione di idoneità al rilascio. |
-| H26 · Evoluzione | Distinguere cambio interno, migrazione di stato, nuova autorizzazione e nuova qualificazione. | Nessuna sostituzione implicita di tecnologie o contratti. |
+| H23 · Diagnosi | Verificare [C23](23-osservabilita.md#c23-06) su segnali effettivi, volumi, rischi, copertura e destinatari. | Nessuna promozione motivata da silenzio telemetrico. |
+| H24 · Ripristino | Fissare protezione indipendente, limiti di perdita e tempo per famiglia. Qualificare [riapertura](24-recupero.md#c24-07) sulla versione destinataria. | Tenere isolati dati o uscite di cui manca la prova. |
+| H25 · Qualificazione | Individuare composizioni, soglie, casi riservati e asserzioni esistenti secondo [C25](25-qualificazione.md#c25-01). | Nessuna dichiarazione di idoneità al rilascio. |
+| H26 · Evoluzione | Inventariare lettori reali, mandati, versioni supportate e limiti di rientro secondo [C26](26-compatibilita.md#c26-08). | Nessuna sostituzione implicita di tecnologie o contratti. |
 
 Queste dipendenze descrivono lavoro di progettazione successivo. Non sono richieste di autorizzazione, decisioni già prese dal proprietario o obblighi di installare tecnologie candidate.
 
 ## Stato della tracciabilità
 
-I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La [revisione H09](09-accettazione.md#insieme) estende il controllo alla memoria e alle dipendenze degli altri capitoli. La [revisione H01–H14](10-14-revisione.md#insieme) collega i dieci requisiti e le sei famiglie ai nuovi contratti. La [revisione H01–H18](15-18-revisione.md#insieme) estende il controllo a conferme, riprese, connettori e gateway. La [revisione H01–H22](19-22-revisione.md#insieme) include persistenza, autorità di servizio, concorrenza, ripristino e spesa. La copertura operativa end-to-end resta aperta. Per ogni ulteriore capitolo aggiornare la riga nell’indice del 42 e aggiungere i collegamenti a contratti, accettazione, codice esistente e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
+I requisiti AI-REQ-01–10 hanno almeno un esempio nel percorso H05. H08 li collega alle [sei famiglie](../42-high-level-design/08-contesto.md#famiglie) per la sola dimensione del contesto. La [revisione H09](09-accettazione.md#insieme) estende il controllo alla memoria e alle dipendenze degli altri capitoli. La [revisione H01–H14](10-14-revisione.md#insieme) collega i dieci requisiti e le sei famiglie ai nuovi contratti. La [revisione H01–H18](15-18-revisione.md#insieme) estende il controllo a conferme, riprese, connettori e gateway. La [revisione H01–H22](19-22-revisione.md#insieme) include persistenza, autorità di servizio, concorrenza, ripristino e spesa. La [revisione H01–H26](23-26-revisione.md#insieme) integra diagnosi, ripristino, qualifica e cambio di versione. La copertura operativa end-to-end resta aperta. Per ogni revisione mantenere coerenti indice del 42, contratti, accettazione, codice applicabile e questioni residue. Se un campo cambia significato, aggiornare contestualmente esempi, versioni e lettori dello stato precedente.
 
 L’[ordine di sostituzione delle fonti](../42-high-level-design/fonti.md#passaggio) rimane distinto dall’ordine di implementazione. In questo ramo si progetta. Nessuna specifica qui equivale a prova eseguita, modifica della baseline o autorizzazione a rilasciare.

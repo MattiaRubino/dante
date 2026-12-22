@@ -14,6 +14,8 @@ Per H15–18 consultare [fonti primarie e confronti con il codice](15-18-evidenz
 
 Per H19–22 consultare [ricerca e riconciliazione dei riferimenti di database](19-22-evidenze.md), [scenari](../43-low-level-design/19-22-accettazione.md) e [revisione H01–H22](../43-low-level-design/19-22-revisione.md#insieme).
 
+Per H23–26 consultare [fonti primarie e codice](23-26-evidenze.md), [scenari](../43-low-level-design/23-26-accettazione.md), [catalogo completo](../43-low-level-design/25-qualificazione.md#c25-01) e [revisione H01–H26](../43-low-level-design/23-26-revisione.md#insieme). Le prove storiche di ripristino e valutazione conservano il perimetro delle revisioni citate.
+
 ## Quale fonte risponde a quale domanda
 
 Riferimenti riletti il 22 dicembre 2026. Gli URL GitHub bloccano le revisioni osservate. Una fonte esistente può cambiare dopo questo controllo. L’analisi del codice è statica.
