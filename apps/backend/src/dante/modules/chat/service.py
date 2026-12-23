@@ -22,6 +22,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan
+from dante.modules.memory import period_choices
 from dante.modules.memory.admission import Pair, direct, paired
 from dante.modules.memory.owner import MemoryConflictError, register_declaration
 from dante.platform.database.mappings.application_context import (
@@ -47,6 +48,7 @@ from . import (
 )
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
+from .change_basis import Bundle
 from .clarification import ListQuestion
 from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
@@ -778,7 +780,31 @@ async def admit(
         )
         if pending and pending >= 2:
             raise problem("busy", 429)
+    period_review = None
+    if (
+        owner
+        and position is not None
+        and q.presentation_ref
+        and parent
+        and parent.timeline_action
+        and isinstance(ticket, Bundle)
+        and ticket.state == "applied"
+        and ticket.applied_turn == turn
+        and ticket.steps
+    ):
+        offered = actions.saved_action(parent.timeline_action)
+        step = ticket.steps[0]
+        if (
+            isinstance(offered, week.Proposal)
+            and offered.equivalent
+            and step.change.kind == "move"
+            and step.subject
+            and await period_choices.enabled(db, owner)
+        ):
+            period_review = step.subject
     display = presentation.Record(
+        period_review=period_review,
+        inference=reply.inference if reply else None,
         reply_to=q.presentation_ref,
         summary_key=summary_key,
         summary_excluded=summary_excluded,
@@ -799,6 +825,7 @@ async def admit(
         presentation_state=(
             display.model_dump_json()
             if display.reply_to
+            or display.inference
             or display.lists
             or display.summary_key
             or display.deferred_agenda

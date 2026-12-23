@@ -19,6 +19,10 @@ export const shell = {
     knowledge: 'Personal knowledge',
     statements: 'Statements',
     deductions: 'Inferences',
+    planChoices: 'Choices between equivalent plans in the last 90 days',
+    adoptPeriod: 'Use as preference',
+    adoptScope:
+      'Save this time as the default across chats? It replaces no preferences and stays if you delete the chat.',
     restrictions: 'Restrictions',
     office: 'Lunch at the office',
     home: 'Lunch at home',

@@ -106,6 +106,7 @@ class MemoryChange(BaseModel):
     ]
     control: DeclarationControl | None = None
     release: Band | None = None
+    inference: UUID | None = None
     confirm_erasure: bool = Field(default=False, strict=True)
     target: UUID | None = None
     changes: tuple[FieldChange, ...] = Field(default=(), max_length=4)
@@ -118,6 +119,14 @@ class MemoryChange(BaseModel):
     def validate_scope(self) -> MemoryChange:
         if (self.action == "DECLARATION") != (self.control is not None):
             raise ValueError("invalid_control")
+        if self.inference is not None and (
+            self.action != "EDIT"
+            or len(self.changes) != 1
+            or self.changes[0].weekly
+            or self.changes[0].period is None
+            or self.effective_from is not None
+        ):
+            raise ValueError("invalid_inference")
         erases = (
             (
                 self.control is not None

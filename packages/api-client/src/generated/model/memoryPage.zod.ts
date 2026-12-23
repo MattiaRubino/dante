@@ -62,6 +62,17 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
       /*#__PURE__*/ zod.null(),
     ]),
   ),
+  deductions: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.array(
+      /*#__PURE__*/ zod.object({
+        basis: /*#__PURE__*/ zod.uuid(),
+        count: /*#__PURE__*/ zod.int(),
+        name: /*#__PURE__*/ zod.string(),
+        period: /*#__PURE__*/ zod.enum(['morning', 'afternoon', 'evening']),
+        target: /*#__PURE__*/ zod.uuid(),
+      }),
+    ),
+  ),
   entries: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
       exclusions: /*#__PURE__*/ zod.optional(

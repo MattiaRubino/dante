@@ -1,5 +1,6 @@
 """Private owner. All mutations serialize on the same account context as Home."""
 
+import json
 from collections.abc import Sequence
 from datetime import datetime
 from hashlib import sha256
@@ -32,7 +33,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
-from . import bands, declarations, habits
+from . import bands, declarations, habits, period_choices
 from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, paired, period_revision
 from .rules import Band, MemoryChange, exclusions, expiry, layers
 
@@ -146,6 +147,7 @@ async def _verify_proposal(
                 Turn.created_at,
                 Turn.request_language,
                 Turn.parent_ref,
+                Turn.presentation_state,
             )
             .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
             .where(
@@ -171,6 +173,11 @@ async def _verify_proposal(
     ).one_or_none()
     if not original or original.request_language not in {"it", "en"}:
         raise MemoryConflictError
+    inferred = json.loads(original.presentation_state or "{}").get("inference")
+    if command.inference is not None or inferred is not None:
+        if not command.inference or inferred != str(command.inference):
+            raise MemoryConflictError
+        return
     pair = paired(original.question, original.created_at, command.zone)
     source = prepare(
         pair.memory if pair else original.question,
@@ -381,6 +388,13 @@ async def apply(
         denied = exclusions(await selected_rules(db, owner, [target], now), now, now)
         if any(c.period in denied for c in command.changes):
             raise MemoryConflictError
+    if command.inference is not None:
+        options = await period_choices.suggestions(db, owner, now, command.zone)
+        if not any(
+            x.target == target and x.basis == command.inference and (x.change(),) == command.changes
+            for x in options
+        ):
+            raise MemoryConflictError
     if proposal is not None:
         await _verify_proposal(db, owner, proposal, command, now)
     result = None
@@ -436,6 +450,12 @@ async def apply(
         owner.chat_summaries = command.action == "SUMMARIES_ON"
     if command.action in {"PAUSE", "RESUME"}:
         owner.memory_paused = command.action == "PAUSE"
+    if (
+        (command.control and command.control.operation in {"REJECT_PERIODS", "BLOCK_PERIODS"})
+        or command.action in {"FORGET", "FORGET_ALL"}
+        or any(c.dimension == "period" and not c.weekly for c in command.changes)
+    ):
+        await period_choices.clear(db, owner, target)
     if command.control and command.control.operation == "BLOCK_PERIODS":
         # Delete every revision and both layers. The FK removes their support,
         # without touching durations or the independent exclude_* dimensions.

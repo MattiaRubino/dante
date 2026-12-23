@@ -136,6 +136,8 @@ Userei tre momenti diversi. Il comando esplicito, la rettifica, la pausa e il di
 | Categoria sensibile, terzo, ambito ambiguo o effetto rilevante | Escludere l’ammissione automatica generica. Usare il percorso specifico se esiste ed è autorizzato. | Domanda puntuale solo quando può cambiare legittimamente la decisione. |
 | Informazione occasionale senza utilità futura identificata | Conservare esclusivamente quanto serve al compito ammesso. | Nessun pannello di conferma e nessuna nuova voce permanente. |
 
+**Preferenze di fascia ricavate da scelte volontarie.** Una serie di impegni al mattino può riflettere un vincolo. Dante considera solo la scelta tra due piani equivalenti presentati insieme e ancora disponibili al momento della conferma. La [regola di proposta](../43-low-level-design/09-consolidamento.md#c09-11) richiede almeno sei scelte concordi in tre settimane distinte negli ultimi novanta giorni e la stessa preferenza a posizioni invertite. La persona può adottarla sia dalla chat su richiesta sia da Profilo → Conoscenza personale → Deduzioni. Fino alla conferma non modifica il calendario, le preferenze o l’ordine delle alternative.
+
 L’obiettivo è ridurre le conferme ripetitive conservando controllo effettivo. Il consenso generale alla memoria non equivale a una delega per modificare l’agenda. «Ricordati che corro prima di pranzo» non autorizza a prenotare la fascia, attivare notifiche o comunicare il fatto ad altri. Se la persona chiede espressamente anche una modifica dell’agenda, Dante espone gli esiti separati nella stessa risposta. L’autorizzazione, il rifiuto o l’impossibilità di una parte non determinano l’esito dell’altra.
 
 <a id="scelte"></a>

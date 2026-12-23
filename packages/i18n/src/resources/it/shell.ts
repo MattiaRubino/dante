@@ -17,6 +17,10 @@ export const shell = {
     knowledge: 'Conoscenza personale',
     statements: 'Dichiarazioni',
     deductions: 'Deduzioni',
+    planChoices: 'Scelte tra piani equivalenti negli ultimi 90 giorni',
+    adoptPeriod: 'Usa come preferenza',
+    adoptScope:
+      'Salvo questa fascia come preferenza di base per tutte le chat? Non sostituisce altre preferenze. Resterà anche se elimini la chat.',
     restrictions: 'Divieti',
     office: 'Pranzo in ufficio',
     home: 'Pranzo a casa',

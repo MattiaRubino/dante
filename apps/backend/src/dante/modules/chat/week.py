@@ -78,6 +78,7 @@ class Proposal(BaseModel):
     choices: tuple[Choice, ...]
     original: UUID | None = None
     origin_schedule: UUID | None = None
+    equivalent: bool = False
 
 
 @dataclass(frozen=True)
@@ -422,6 +423,38 @@ def option_ref(session: UUID, stamp: str, revision: int, starts: tuple[int | Non
     return uuid5(session, repr((stamp, revision, starts)))
 
 
+def equivalent_pair(snap: Snapshot, first: ws.Option) -> tuple[ws.Option, ...]:
+    """The only other destination with equal displacement is the mirror slot."""
+    if snap.request.protected_move is not None or snap.request.simulate or first.moves != 1:
+        return (first,)
+    for i, job in enumerate(snap.week.jobs):
+        start = first.starts[i]
+        if job.original is None or start is None or job.original == start:
+            continue
+        alternate = 2 * job.original - start
+        if alternate // ws.DAY != start // ws.DAY:
+            break
+        bounds = (start % ws.DAY, alternate % ws.DAY)
+        if min(bounds) < 360 or bounds[0] // 360 == bounds[1] // 360:
+            break
+        starts = (*first.starts[:i], alternate, *first.starts[i + 1 :])
+        try:
+            second = ws.audit(snap.week, starts)
+        except ValueError:
+            break
+        # Compare every metric, including the longest remaining free block.
+        if replace(second, starts=first.starts) == first:
+            # Stable, independent of the chosen time and of any past preference.
+            return tuple(
+                sorted(
+                    (first, second),
+                    key=lambda o: sha256(repr((snap.request.first, o.starts)).encode()).digest(),
+                )
+            )
+        break
+    return (first,)
+
+
 def verified_options(
     snap: Snapshot, options: tuple[ws.Option, ...], session: UUID, revision: int
 ) -> tuple[ws.Option, ...]:
@@ -628,7 +661,16 @@ async def preview(
     )
     choices = []
     prompts = []
-    options = verified_options(snap, result.options, run.ctx.principal.auth_session_ref, revision)
+    options = result.options
+    equivalent = False
+    if (
+        len(options) == 1
+        and result.compared
+        and (original is None or (reviewing and reviewing[0].equivalent))
+    ):
+        options = equivalent_pair(snap, options[0])
+        equivalent = len(options) == 2
+    options = verified_options(snap, options, run.ctx.principal.auth_session_ref, revision)
     if reviewing:
         previous, index = reviewing
         # Do not silently substitute a fresh solver order for an earlier list.
@@ -706,7 +748,11 @@ async def preview(
         )
     )
     return "\n\n".join(parts), Proposal(
-        stamp=snap.stamp, choices=tuple(choices), original=original, origin_schedule=snap.release
+        stamp=snap.stamp,
+        choices=tuple(choices),
+        original=original,
+        origin_schedule=snap.release,
+        equivalent=equivalent,
     )
 
 
@@ -764,6 +810,13 @@ async def confirm(
     await protect_conditional_space(run, snap)
     # Verify the exact selected slots. A fresh optimization could silently replace them.
     option = ws.audit(snap.week, choice.starts)
+    if proposal.equivalent:
+        # Reprove both alternatives under the same root lock as the write.
+        pair = equivalent_pair(snap, option)
+        require(
+            len(pair) == 2
+            and tuple(p.starts for p in pair) == tuple(c.starts for c in proposal.choices)
+        )
     selected = commands(snap, option)
     require(len(selected) == len(bundle.steps))
     for command, step in zip(selected, bundle.steps, strict=True):

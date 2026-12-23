@@ -10275,6 +10275,18 @@
             ],
             "title": "Expected"
           },
+          "inference": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inference"
+          },
           "release": {
             "anyOf": [
               {
@@ -10470,6 +10482,13 @@
                 "type": "null"
               }
             ]
+          },
+          "deductions": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodSuggestion"
+            },
+            "title": "Deductions",
+            "type": "array"
           },
           "entries": {
             "items": {
@@ -13403,6 +13422,35 @@
       "Period": {
         "enum": ["morning", "afternoon", "evening"],
         "type": "string"
+      },
+      "PeriodSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "format": "uuid",
+            "title": "Basis",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "target": {
+            "format": "uuid",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": ["basis", "target", "name", "period", "count"],
+        "title": "PeriodSuggestion",
+        "type": "object"
       },
       "PersonReferentResponse": {
         "additionalProperties": false,

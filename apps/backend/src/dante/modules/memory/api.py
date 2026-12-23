@@ -17,6 +17,7 @@ from dante.modules.chat.access import require_interactive
 from dante.platform.http.problem import ProblemError
 
 from . import declarations as personal
+from . import period_choices
 from .evidence import explanations
 from .owner import MemoryConflictError, MemoryResult, apply, inventory, locked, selected_rules
 from .rules import Band, MemoryChange, exclusions, expiry, layers, resolve
@@ -89,6 +90,7 @@ class MemoryPage(BaseModel):
     paused: bool
     chat_summaries: bool = False
     declarations: personal.DeclarationPage | None = None
+    deductions: list[period_choices.PeriodSuggestion] = Field(default_factory=list)
     zone: str
     week_end: datetime
     entries: list[MemoryEntry]
@@ -184,6 +186,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
     )
     return MemoryPage(
         declarations=await personal.inventory(db, owner),
+        deductions=[] if after else await period_choices.suggestions(db, owner, now, zone),
         revision=owner.memory_revision,
         generation=owner.memory_generation,
         paused=owner.memory_paused is True,

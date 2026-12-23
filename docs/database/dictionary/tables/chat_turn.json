@@ -396,7 +396,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Opaque view receipts, optional reply reference, a flag to recheck a requested calendar preview after an independent preference decision, exclusion of paused turns from future summaries, content-free version binding for a revocable topic summary or pair of source turn references for a list clarification. The pair stores no list text and must be resolved again on the active branch. Erased with the conversation. Neither reading nor consent.",
+        "meaning": "Opaque view receipts, optional reply reference, optional activity eligibility reference for a witnessed choice between equivalent plans, an opaque inference proposal reference, a flag to recheck a requested calendar preview after an independent preference decision, exclusion of paused turns from future summaries, content-free version binding for a revocable topic summary or pair of source turn references for a list clarification. The pair stores no list text and must be resolved again on the active branch. Erased with the conversation. Neither reading nor consent.",
         "semantic_type": null,
         "value_contract": "Closed versioned Home projection. Null for historical or unrelated turns. Added at 20261223_221."
       }

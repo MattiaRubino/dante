@@ -129,6 +129,94 @@ it('opens personal knowledge only from Profile and returns to a separate chat me
   }
 });
 
+it('requires a separate decision on the exact activity inference', async () => {
+  await i18n.changeLanguage('it');
+  const revision = crypto.randomUUID();
+  const next = crypto.randomUUID();
+  const target = crypto.randomUUID();
+  const basis = crypto.randomUUID();
+  const page = {
+    revision,
+    generation: 2,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2027-01-17T23:00:00Z',
+    more: null,
+    entries: [],
+    declarations: {
+      purchases: false,
+      blocked: false,
+      restrictions: [],
+      periods_blocked: false,
+      periods_rejected: false,
+      habits_blocked: false,
+      rejected: false,
+      common_minute: null,
+      items: [],
+    },
+    deductions: [
+      { target, basis, name: 'Inglese', period: 'morning', count: 6 },
+    ],
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(page))
+    .mockResolvedValueOnce(
+      Response.json({ applied: next, current: next, replay: false }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ ...page, generation: 3, revision: next, deductions: [] }),
+    );
+  vi.stubGlobal('fetch', fetcher);
+  const onSaved = vi.fn();
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'synthetic',
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemorySettings
+        scope="personal"
+        session={session}
+        onSaved={onSaved}
+        onBusy={vi.fn()}
+        onDirty={vi.fn()}
+        cancel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+
+  const review = { name: 'Usa come preferenza · Inglese' };
+  fireEvent.click(await screen.findByRole('button', review));
+  expect(screen.getByText(/Non sostituisce/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', review));
+  fireEvent.click(screen.getByRole('button', { name: 'Conferma' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  const body = fetcher.mock.calls[1]?.[1]?.body;
+  if (typeof body !== 'string') throw new Error('Expected JSON body');
+  expect(JSON.parse(body)).toMatchObject({
+    action: 'EDIT',
+    expected: revision,
+    target,
+    inference: basis,
+    changes: [
+      {
+        weekly: false,
+        dimension: 'period',
+        operation: 'SET',
+        period: 'morning',
+      },
+    ],
+  });
+  expect(screen.queryByRole('button', review)).toBeNull();
+});
+
 it('removes only the selected activity restriction after review', async () => {
   await i18n.changeLanguage('it');
   const revision = crypto.randomUUID();

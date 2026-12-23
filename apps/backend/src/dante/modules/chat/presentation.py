@@ -31,6 +31,8 @@ class Record(BaseModel):
     summary_key: str | None = None
     summary_excluded: bool = False
     deferred_agenda: bool = False
+    period_review: UUID | None = None
+    inference: UUID | None = None
     declaration_revision: UUID | None = None
     daily_generation: int | None = None
     # Branch-local evidence only, never raw text or instructions.

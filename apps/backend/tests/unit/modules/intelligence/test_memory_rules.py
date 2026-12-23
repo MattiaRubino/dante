@@ -101,6 +101,36 @@ def test_unsupported_scope_is_never_silently_removed_from_a_claim(text: str) -> 
     assert ActivityClaim.from_source(source(text)) is None
 
 
+def test_inferred_band_requires_independent_dates_weeks_and_reversed_exposure() -> None:
+    from dante.modules.memory.period_choices import Decision, review
+
+    key = uuid7()
+    facts = [
+        Decision(
+            uuid7(),
+            (START + n * DAY).date(),
+            START - (n * 4 + 1) * DAY,
+            "morning",
+            "evening",
+            n % 2,
+        )
+        for n in range(6)
+    ]
+    accepted = review(key, "Inglese", facts, START, "Europe/Rome")
+    assert accepted
+    assert accepted == review(key, "Inglese", [*reversed(facts), facts[0]], START, "Europe/Rome")
+    for excluded in (
+        facts[:5],
+        [replace(x, position=0) for x in facts],
+        [replace(x, at=START - DAY) for x in facts],
+        [*facts[:5], replace(facts[5], day=facts[0].day)],
+        [*facts[:5], replace(facts[5], period="evening", other="morning")],
+        [*facts[:5], replace(facts[5], at=START - 90 * DAY)],
+        [*facts[:5], replace(facts[5], at=START + DAY)],
+    ):
+        assert review(key, "Inglese", excluded, START, "Europe/Rome") is None
+
+
 def test_calendar_memory_pair_is_grounded_in_two_independent_directives() -> None:
     agenda = "Move English tomorrow at 14"
     memory = "Remember that for English I prefer 45 minutes"

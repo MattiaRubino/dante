@@ -20,11 +20,19 @@ type Props = {
 };
 type Action = Pick<
   MemoryChange,
-  'action' | 'changes' | 'target' | 'confirm_erasure' | 'control' | 'release'
+  | 'action'
+  | 'changes'
+  | 'target'
+  | 'confirm_erasure'
+  | 'control'
+  | 'release'
+  | 'inference'
 >;
 type Decision = NonNullable<MemoryChange['control']>;
 type Statement = NonNullable<MemoryPage['declarations']>['items'][number];
+type Deduction = NonNullable<MemoryPage['deductions']>[number];
 type Draft =
+  | { kind: 'adopt'; offer: Deduction }
   | {
       kind: 'release';
       entry: MemoryEntry;
@@ -195,6 +203,47 @@ export function MemorySettings({
       .join(':');
   function decide(control: Decision, confirm = false) {
     void save({ action: 'DECLARATION', control, confirm_erasure: confirm });
+  }
+  if (draft?.kind === 'adopt') {
+    const { offer } = draft;
+    const current =
+      page.deductions?.some((d) => d.basis === offer.basis) &&
+      basis?.revision === page.revision;
+    return (
+      <form
+        className="settings-edit memory-review"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (current)
+            void save({
+              action: 'EDIT',
+              target: offer.target,
+              inference: offer.basis,
+              changes: [
+                {
+                  weekly: false,
+                  dimension: 'period',
+                  operation: 'SET',
+                  period: offer.period,
+                },
+              ],
+            });
+        }}
+      >
+        <strong>
+          {offer.name} · {l[offer.period]}
+        </strong>
+        <p>{current ? l.adoptScope : l.conflict}</p>
+        <footer>
+          <button type="button" disabled={busy} onClick={() => choose()}>
+            {labels.cancel}
+          </button>
+          <button type="submit" disabled={busy || !current}>
+            {l.confirmChoice}
+          </button>
+        </footer>
+      </form>
+    );
   }
   if (draft?.kind === 'decision') {
     const { operation, item, group } = draft;
@@ -442,6 +491,25 @@ export function MemorySettings({
           </section>
           <section>
             <h3>{l.deductions}</h3>
+            {page.deductions?.map((offer) => (
+              <div key={offer.basis} className="memory-field">
+                <strong>
+                  {offer.name} · {l[offer.period]}
+                </strong>
+                <span>
+                  {l.planChoices} · {offer.count}
+                </span>
+                <button
+                  type="button"
+                  className="settings-manage"
+                  disabled={busy}
+                  aria-label={l.adoptPeriod + ' · ' + offer.name}
+                  onClick={() => choose({ kind: 'adopt', offer })}
+                >
+                  {l.adoptPeriod}
+                </button>
+              </div>
+            ))}
             {declarations.common_minute != null ? (
               <p>
                 {l.common} · {time(declarations.common_minute)}

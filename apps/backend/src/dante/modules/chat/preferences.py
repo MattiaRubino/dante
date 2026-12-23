@@ -10,8 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.turn_graph import Intake
-from dante.modules.memory import bands, declarations
+from dante.modules.intelligence.application.turn_graph import Intake, Mode
+from dante.modules.memory import bands, declarations, period_choices
 from dante.modules.memory.admission import (
     TARGET,
     YES,
@@ -79,6 +79,7 @@ class Reply:
     text: str
     proposed: UUID | None = None
     revision: UUID | None = None
+    inference: UUID | None = None
 
 
 def literal(title: str) -> str:
@@ -251,6 +252,45 @@ async def preference(
             if forgetting:
                 return say("Cancellazione annullata.", "Deletion cancelled.")
             return say("Preferenza non salvata.", "Preference not saved.")
+        await db.refresh(parent, ["presentation_state"])
+        from .presentation import stored
+
+        inference = stored(parent.presentation_state).inference
+        if inference:
+            if parent.read_zone != ctx.effective_zone_id:
+                return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
+            offers = await period_choices.suggestions(db, owner, now, ctx.effective_zone_id)
+            offer = next(
+                (
+                    x
+                    for x in offers
+                    if x.basis == inference and x.target == parent.proposal_activity_ref
+                ),
+                None,
+            )
+            if not offer:
+                return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
+            await apply(
+                db,
+                ctx,
+                MemoryChange(
+                    request=basis.turn,
+                    expected=parent.proposal_revision,
+                    action="EDIT",
+                    target=offer.target,
+                    zone=ctx.effective_zone_id,
+                    changes=(offer.change(),),
+                    inference=inference,
+                ),
+                now,
+                proposal=ChatApproval(intake, basis.turn, parent.turn_ref, actor),
+            )
+            return Reply(
+                ("Preferenza salvata. " if it else "Preference saved. ")
+                + literal(offer.name)
+                + " · "
+                + describe(None, offer.period, it)
+            )
         pair = paired(parent.question, parent.created_at, ctx.effective_zone_id)
         choice = declaration(pair.memory if pair else parent.question)
         if (
@@ -534,6 +574,35 @@ async def preference(
             "Non conserverò preferenze per questa attività. La cronologia resta invariata.",
             "No preferences retained for this activity. History is unchanged.",
         )
+    if (
+        selected
+        and target
+        and not inspecting
+        and len(intake.segments) == 1
+        and intake.segments[0].mode is Mode.DIRECT
+        and q.parent == q.head
+        and not q.excerpt
+        and basis.operation is Operation.READ
+        and target[1].startswith(
+            (
+                "quando preferisco fare",
+                "quale preferenza vale per",
+                "preferenze per",
+                "preferences for",
+            )
+        )
+    ):
+        offers = await period_choices.suggestions(db, owner, now, ctx.effective_zone_id)
+        offer = next((x for x in offers if x.target == selected.activity_ref), None)
+        if offer:
+            owner.memory_revision = uuid7()
+            label = literal(offer.name) + " · " + describe(None, offer.period, it)
+            note = (
+                f"Deduzione da {offer.count} scelte. Salvo questa fascia come preferenza di base per tutte le chat? Non sostituisce altre preferenze. Resterà anche se elimini la chat."
+                if it
+                else f"Inferred from {offer.count} choices. Save this time as the default across chats? It replaces no preferences and stays if you delete the chat."
+            )
+            return Reply(label + "\n\n" + note, offer.target, owner.memory_revision, offer.basis)
     targets = await inventory(
         db, owner, now, target=selected.activity_ref if selected else None, limit=101
     )

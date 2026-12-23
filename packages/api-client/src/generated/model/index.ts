@@ -333,6 +333,7 @@ export * from './passwordRecoveryRequest.zod';
 export * from './passwordRecoveryValidationRequest.zod';
 export * from './passwordResetRequest.zod';
 export * from './period.zod';
+export * from './periodSuggestion.zod';
 export * from './personReferentResponse.zod';
 export * from './placePlannedRow.zod';
 export * from './placePlanningTrayItemRequest.zod';

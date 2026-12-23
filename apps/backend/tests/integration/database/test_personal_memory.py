@@ -1563,6 +1563,141 @@ async def test_namesake_blocks_both_proposal_and_adoption_without_creating_an_ac
         ).fetchone() == (2,)
 
 
+async def test_equivalent_period_requires_a_witnessed_committed_choice(scene: Scenario) -> None:
+    from dante.modules.chat import presentation
+    from dante.modules.memory import period_choices
+
+    s = scene
+    chat, surface = uuid7(), uuid7()
+    head: UUID | None = None
+
+    async def send(message: str, event: UUID | None = None) -> str:
+        nonlocal head
+        command = ChatSend(
+            id=chat,
+            request=uuid7(),
+            head=head,
+            parent=head,
+            question=message,
+            presentation_ref=event,
+        )
+        async with s.factory.begin() as db:
+            result, job = await admit(
+                db, s.ctx.principal, command, 3600, identity=s.ctx, surface=surface
+            )
+            assert job is None
+            assert result.turn
+            head = result.turn
+            row = await db.get(Turn, head)
+            assert row
+            return row.answer or ""
+
+    await send("Crea attività Inglese il 2090-03-07 alle 12 per 60 minuti")
+    assert "Timeline aggiornata" in await send("Confermo")
+    plan = "Organizza il {day} dalle 10 alle 15: Palestra 60 minuti solo 12-13, sposta Inglese del {day}"
+    now = datetime.now(UTC)
+    for i in range(6):
+        day = f"2090-03-{7 + i:02d}"
+        if i:
+            await send(f"Sposta Inglese dal 2090-03-{6 + i:02d} al {day} alle 12")
+            assert "Timeline aggiornata" in await send("Confermo")
+        preview = await send(plan.format(day=day))
+        assert "Confermo piano 2" in preview
+        async with s.factory.begin() as db:
+            page = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=chat),
+                ctx=s.ctx,
+                session=s.ctx.principal.auth_session_ref,
+                surface=surface,
+            )
+            event = page.presentation
+            assert event
+            assert len(event.ordered_options) == 2
+            await presentation.acknowledge(db, s.ctx, 3600, event)
+        assert not (await view(s, at=datetime.now(UTC))).deductions
+        position = 1 if "11:00-12:00" in preview.split("**Piano 2**")[0] else 2
+        assert "Timeline aggiornata" in await send(f"Confermo piano {position}", event.event_ref)
+        async with s.factory.begin() as db:
+            committed = await db.get(Turn, head)
+            assert committed
+            await db.refresh(committed, ["presentation_state"])
+            proof = presentation.stored(committed.presentation_state)
+            assert proof.period_review
+            assert proof.reply_to == event.event_ref
+        # Six genuine plans. Move the decision timestamps in the disposable
+        # fixture only, so the three-week window does not require a live wait.
+        with s.admin() as admin:
+            admin.execute(
+                "UPDATE dante.chat_turn SET created_at=%s, finished_at=%s WHERE turn_ref IN (%s,%s)",
+                (now - (18 - 3 * i) * DAY, now - (18 - 3 * i) * DAY, event.turn, head),
+            )
+    state = await view(s, at=datetime.now(UTC))
+    (offer,) = state.deductions
+    assert offer.period == "morning"
+    assert offer.count == 6
+    assert not state.entries
+    assert not (await view(s, MemoryQuery(scope="chat"))).deductions
+    command = MemoryChange(
+        request=uuid7(),
+        expected=state.revision,
+        action="EDIT",
+        target=offer.target,
+        zone=ZONE,
+        changes=(offer.change(),),
+        inference=offer.basis,
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, command.model_copy(update={"inference": uuid7()}), datetime.now(UTC))
+    async with s.factory.begin() as db:
+        assert not (await apply(db, s.ctx, command, datetime.now(UTC))).replay
+        assert (await apply(db, s.ctx, command, datetime.now(UTC))).replay
+        assert not await period_choices.suggestions(
+            db, await locked(db, s.ctx), datetime.now(UTC), ZONE
+        )
+        await db.rollback()
+    # Losing a display receipt invalidates the previously observed proposal
+    # even with the exact same owner revision and calendar.
+    async with s.factory.begin() as db:
+        assert event
+        source = await db.get(Turn, event.turn)
+        assert source
+        source.presentation_state = None
+        await db.flush()
+        assert not await period_choices.suggestions(
+            db, await locked(db, s.ctx), datetime.now(UTC), ZONE
+        )
+        with pytest.raises(MemoryConflictError):
+            await apply(db, s.ctx, command, datetime.now(UTC))
+        await db.rollback()
+    assert not (await view(s, at=now + 90 * DAY)).deductions
+    assert "Deduzione da 6 scelte" in await send("Quando preferisco fare Inglese?")
+    assert "non salvata" in await send("No")
+    assert not (await view(s)).entries
+    assert "Deduzione da 6 scelte" in await send("Quando preferisco fare Inglese?")
+    assert "Preferenza salvata" in await send("Confermo")
+    after = await view(s, at=datetime.now(UTC))
+    assert not after.deductions
+    assert after.entries[0].fields[0].period == "morning"
+    with pytest.raises(MemoryConflictError):
+        await issue(s, command, datetime.now(UTC))
+    # No circular re-suggestion after manual removal, even though chat
+    # history and the actual calendar actions are independently retained.
+    await issue(
+        s,
+        edit(
+            offer.target,
+            after.revision,
+            FieldChange(weekly=False, dimension="period", operation="RETIRE_BASE"),
+        ),
+        datetime.now(UTC),
+    )
+    cleared = await view(s, at=datetime.now(UTC))
+    assert not cleared.entries
+    assert not cleared.deductions
+
+
 async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
     scene: Scenario,
 ) -> None:

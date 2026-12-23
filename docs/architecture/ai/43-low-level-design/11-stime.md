@@ -70,6 +70,8 @@ Il chiamante consegna un gruppo di equivalenza definito esplicitamente da H12, l
 
 Per ogni episodio indipendente con entrambe le opzioni esposte, distinguere scelta A, scelta B, rinuncia, automatismo e ignoto. Escludere precompilazioni confermate senza vera scelta, decisioni già obbligate e ripetizioni. Conservare rinunce ed esclusioni come diagnostica se ammesso. Un cambio prima dell’adozione sostituisce la selezione nell’episodio. La rettifica successiva è collegata e può invalidare la sua interpretazione.
 
+La [proposta di fascia da confermare](09-consolidamento.md#c09-11) usa le scelte volontarie per mostrare un’ipotesi. La sua soglia non abilita lo spareggio E2 né il riordino di un piano.
+
 **Specifica conservativa.** La politica per famiglia indica intervallo massimo di osservazione, minimo di episodi e periodi indipendenti, dimensione minima del vantaggio e fattori di confondimento da verificare. Senza politica qualificata E2 rimane neutro. Confrontare la direzione del vantaggio per periodo e per posizione di esposizione quando rilevante. Se una sola posizione rende impossibile distinguere scelta e ordine, oppure la direzione si ribalta rimuovendo un periodo dominante, astenersi. Richiedere margine anche rispetto all'influenza di un singolo episodio.
 
 Una variante regolarizzata valutabile è `d = (a − b) / (a + b + 2λ)`, con λ positivo e conteggi indipendenti delle scelte A e B. L’indice tende a zero su pochi dati. Con 3 contro 1 e λ illustrativo pari a 2 si ottiene 0,25. Non è una probabilità di preferenza e non risolve la selezione distorta. Non applicarlo per decidere se violare un limite o informare spontaneamente. Il confronto con la regola semplice richiede un problema osservato, senza introdurre un quarto esperimento prioritario.
