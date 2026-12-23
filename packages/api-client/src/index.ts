@@ -3,6 +3,9 @@ export * from './runtime/client';
 export {
   memoryList,
   memoryApply,
+  suggestionVisit,
+  suggestionTopicChange,
+  suggestionRespond,
   notificationBadge,
   notificationOpen,
   notificationMoveOpen,

@@ -4,6 +4,7 @@
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
+    "AI-ATTENTION": "docs/architecture/ai/43-low-level-design/14-contatto.md",
     "AI-PLANNING": "docs/architecture/ai/43-low-level-design/13-piani.md",
     "AI-ADAPTATION": "docs/architecture/ai/43-low-level-design/11-stime.md",
     "AI-CRITERIA": "docs/architecture/ai/43-low-level-design/12-criteri.md",
@@ -6220,6 +6221,14 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
+      "suite": "postgresql",
+      "contract_id": "AI-ATTENTION",
+      "purpose": "Run concurrent owner-scoped reservations, visit projections and topic controls against disposable PostgreSQL with real calendar reads.",
+      "invariant": "Concurrent stop, changed sources and stale revisions cannot expose obsolete proposals. Unknown delivery keeps the same occasion consumed.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
       "suite": "postgresql",
       "contract_id": "AI-RETRIEVAL",
@@ -6257,6 +6266,14 @@
       "contract_id": "AI-PLANNING",
       "purpose": "Reconstruct course occupancy independently and verify fixed-target necessity against a legal alternative, time limits and incomplete search space.",
       "invariant": "Preparation and exact dose are mandatory. A lower-ranked witness disproves necessity, and an incomplete negative result never authorizes a move.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_attention_arbitration.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-ATTENTION",
+      "purpose": "Exercise cause, opportunity identity, deadline margins, quotas, quiet hours and backlog arbitration.",
+      "invariant": "Only independently eligible and still useful opportunities compete for optional attention. Uncertain timing cannot authorize an interruption.",
       "status": "QUALIFIED"
     },
     {

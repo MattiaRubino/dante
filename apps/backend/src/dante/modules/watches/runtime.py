@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .authority import Fence, Owner, WorkError
 from .availability import Calendar, Policy, Profile
+from .suggestions import Suggestions
 from .worker import Worker
 
 
@@ -22,7 +23,15 @@ class WatchRuntime:
 
     policy: Policy
     grants: tuple[Fence, ...]
+    suggestions: Suggestions | None = None
     _ready: set[Fence] = field(default_factory=set, init=False)
+
+    async def source_changed(
+        self, factory: async_sessionmaker[AsyncSession], fence: Fence, source: UUID
+    ) -> None:
+        """Trusted owner callback. Not a new watch and never triggered by publication."""
+        if self.suggestions is not None and fence in self._ready:
+            await self.suggestions.review(factory, self, fence, source)
 
     def current(self, owner: Owner, epoch: int) -> Fence | None:
         return self.policy.current(owner, epoch)
@@ -80,3 +89,5 @@ class WatchRuntime:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             self._ready.clear()
+            if self.suggestions is not None:
+                self.suggestions.clear()

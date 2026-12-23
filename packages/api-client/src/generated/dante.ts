@@ -290,6 +290,9 @@ import type {
   StopWatch,
   StructuralExclusionRequest,
   StructuralExclusionResponse,
+  SuggestionPage,
+  SuggestionResponse,
+  SuggestionTopic,
   TagOperationRequest,
   TemporalConstraintEvaluationResponse,
   TemporalConstraintListResponse,
@@ -5400,6 +5403,168 @@ export const notificationStop = async (
     status: res.status,
     headers: res.headers,
   } as notificationStopResponse;
+};
+
+export type suggestionVisitResponse200 = {
+  data: SuggestionPage;
+  status: 200;
+};
+
+export type suggestionVisitResponseSuccess = suggestionVisitResponse200 & {
+  headers: Headers;
+};
+export type suggestionVisitResponse = suggestionVisitResponseSuccess;
+
+export const getSuggestionVisitUrl = () => {
+  return `/api/v1/notifications/suggestions`;
+};
+
+/**
+ * @summary Suggestion Visit
+ */
+export const suggestionVisit = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<suggestionVisitResponse> => {
+  const res = await (fetchFn ?? fetch)(getSuggestionVisitUrl(), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: suggestionVisitResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as suggestionVisitResponse;
+};
+
+export type suggestionRespondResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type suggestionRespondResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type suggestionRespondResponseSuccess = suggestionRespondResponse204 & {
+  headers: Headers;
+};
+export type suggestionRespondResponseError = suggestionRespondResponse422 & {
+  headers: Headers;
+};
+
+export type suggestionRespondResponse =
+  suggestionRespondResponseSuccess | suggestionRespondResponseError;
+
+export const getSuggestionRespondUrl = () => {
+  return `/api/v1/notifications/suggestions/respond`;
+};
+
+/**
+ * @summary Suggestion Respond
+ */
+export const suggestionRespond = async (
+  suggestionResponse: SuggestionResponse,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<suggestionRespondResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getSuggestionRespondUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(suggestionResponse),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: suggestionRespondResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as suggestionRespondResponse;
+};
+
+export type suggestionTopicChangeResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type suggestionTopicChangeResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type suggestionTopicChangeResponseSuccess =
+  suggestionTopicChangeResponse204 & {
+    headers: Headers;
+  };
+export type suggestionTopicChangeResponseError =
+  suggestionTopicChangeResponse422 & {
+    headers: Headers;
+  };
+
+export type suggestionTopicChangeResponse =
+  suggestionTopicChangeResponseSuccess | suggestionTopicChangeResponseError;
+
+export const getSuggestionTopicChangeUrl = () => {
+  return `/api/v1/notifications/suggestions/topic`;
+};
+
+/**
+ * @summary Suggestion Topic
+ */
+export const suggestionTopicChange = async (
+  suggestionTopic: SuggestionTopic,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<suggestionTopicChangeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getSuggestionTopicChangeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(suggestionTopic),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: suggestionTopicChangeResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as suggestionTopicChangeResponse;
 };
 
 export type createActivityApiV1TemporalActivitiesPostResponse201 = {

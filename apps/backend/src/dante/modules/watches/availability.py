@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.attention import Route, panel_decision
 from dante.modules.temporal.availability import (
     AvailabilityEvidence,
     Question,
@@ -144,10 +145,19 @@ class Calendar:
             return "SOURCE_REMOVED"
         if current != p or evidence is None:
             return Observation("UNKNOWN", await authority.now(db))
-        if evidence.status == Status.WINDOW and not (
-            current.publish is True and current.expose is True and current.controls is True
-        ):
-            return Observation("UNKNOWN", evidence.observed)
+        if evidence.status == Status.WINDOW:
+            decision = panel_decision(
+                authorized=current.revoked is False,
+                current=current == p,
+                available=current.publish is True
+                and current.expose is True
+                and current.controls is True,
+                now=await authority.now(db),
+                limit=claim.until,
+                one_shot=True,
+            )
+            if decision.route is not Route.PANEL:
+                return Observation("UNKNOWN", evidence.observed)
         return _sample(evidence)
 
 

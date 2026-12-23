@@ -14,6 +14,7 @@ from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
 from dante.modules.chat import move_receipt
 from dante.modules.chat.contracts import ChatOutcomeQuery
+from dante.modules.intelligence.application.attention import Origin as SuggestionOrigin
 from dante.platform.config.settings import Environment
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import resolve_local_time
@@ -22,6 +23,7 @@ from .authority import WorkError
 from .commands import Control, Receipt
 from .panel import CheckResult, Item, Offer, Panel
 from .runtime import WatchRuntime
+from .suggestions import SuggestionPage, Suggestions
 
 router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
 Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
@@ -214,3 +216,44 @@ async def opened(q: OpenNotification, service: OwnerPanel) -> NotificationBadge:
     with _boundary():
         await service.opened(q.ref, q.card)
         return await _badge(service)
+
+
+class SuggestionTopic(NotificationInput):
+    version: UUID | None
+    policy_ref: UUID | None
+    origins: list[SuggestionOrigin] = Field(max_length=3)
+
+
+class SuggestionResponse(NotificationInput):
+    ref: UUID
+    version: UUID
+    action: Literal["dismiss", "later"]
+    local_until: str | None = Field(
+        default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"
+    )
+
+
+def _suggestions(panel: Panel) -> Suggestions:
+    runtime = panel.policy
+    if not isinstance(runtime, WatchRuntime) or runtime.suggestions is None:
+        raise _problem("unavailable", 503)
+    return runtime.suggestions
+
+
+@router.post("/suggestions", operation_id="suggestionVisit")
+async def suggestion_visit(service: OwnerPanel) -> SuggestionPage:
+    # Only the explicit visit can present cards. Badge and watch listing never call it.
+    with _boundary():
+        return await _suggestions(service).visit(service)
+
+
+@router.post("/suggestions/topic", operation_id="suggestionTopicChange", status_code=204)
+async def suggestion_topic(q: SuggestionTopic, service: OwnerPanel) -> None:
+    with _boundary():
+        await _suggestions(service).switch(service, q.version, frozenset(q.origins), q.policy_ref)
+
+
+@router.post("/suggestions/respond", operation_id="suggestionRespond", status_code=204)
+async def suggestion_respond(q: SuggestionResponse, service: OwnerPanel) -> None:
+    with _boundary():
+        await _suggestions(service).respond(service, q.ref, q.version, q.action, q.local_until)

@@ -1,0 +1,384 @@
+"""Private panel, disposable PostgreSQL and real Temporal locks. Only catalog and clock are synthetic."""
+
+import asyncio
+from dataclasses import dataclass, replace
+from uuid import UUID, uuid7
+
+import pytest
+import pytest_asyncio
+from pydantic import ValidationError
+from tests.integration.database.watch_support import BASE, MIN, Scenario
+from tests.integration.database.watch_support import scene as scene
+from tests.integration.temporal.support.life_area import ensure_test_life_area
+
+from dante.modules.intelligence.application.attention import Limits, Origin, Route
+from dante.modules.intelligence.application.automation import Cause
+from dante.modules.temporal import availability
+from dante.modules.temporal.activity import TemporalActivityApplication
+from dante.modules.temporal.availability import Window
+from dante.modules.temporal.course_plan import Problem, Witness
+from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+from dante.modules.watches import api
+from dante.modules.watches.attention_budget import Permission, get, reconcile, reserve
+from dante.modules.watches.authority import Fence, Owner, WorkError
+from dante.modules.watches.availability import Calendar, Profile
+from dante.modules.watches.opportunities import (
+    COURSES,
+    Catalog,
+    Coordinator,
+    Course,
+    Signal,
+    Snapshot,
+)
+from dante.modules.watches.panel import Panel
+from dante.modules.watches.runtime import WatchRuntime
+from dante.modules.watches.suggestions import Suggestions
+from dante.modules.watches.worker import finish
+from dante.platform.http.problem import ProblemError
+
+pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
+
+
+@dataclass
+class Source:
+    scene: Scenario
+    course: Course
+    policy: Catalog
+    pages: dict[UUID, Snapshot]
+    enabled: bool = True
+
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        return self.scene.current(owner, epoch)
+
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        assert self.scene.fence == fence
+        return Profile(
+            15, 24, controls=True, check=True, publish=True, expose=self.enabled, source="AVAILABLE"
+        )
+
+    @property
+    def panel(self) -> Panel:
+        return Panel(self.scene.factory, self, self.scene.ctx, 100_000_000)
+
+    def service(self) -> Suggestions:
+        return Suggestions(
+            Coordinator(
+                lambda f: self.policy if f == self.scene.fence else None,
+                lambda f, k, allowed: self.pages.get(k) if f == self.scene.fence else None,
+            )
+        )
+
+
+@pytest_asyncio.fixture
+async def source(scene: Scenario, monkeypatch: pytest.MonkeyPatch) -> Source:
+    with scene.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
+            (BASE + 500 * 1440 * MIN, scene.ctx.principal.auth_session_ref),
+        )
+    monkeypatch.setattr(availability, "_now", scene.clock)
+    slots = tuple(Window(BASE + m * MIN, BASE + (m + 70) * MIN) for m in (1680, 2760))
+    p = Problem(
+        uuid7(),
+        scene.ctx.self_person_ref,
+        uuid7(),
+        uuid7(),
+        "Europe/Rome",
+        slots,
+        120,
+        30,
+        60,
+        10,
+        2,
+        complete=True,
+    )
+    row = Course(
+        uuid7(), uuid7(), p, BASE + 90 * MIN, Origin.DISCOVERY, Cause.EXTERNAL_CHANGE, uuid7()
+    )
+    a, b = uuid7(), uuid7()
+    return Source(
+        scene,
+        row,
+        Catalog(uuid7(), BASE + 180 * MIN, frozenset((a, b)), frozenset(Origin), 2, 4, 1),
+        {a: Snapshot(a, (row,) * 200), b: Snapshot(b, (replace(row, cause_ref=uuid7()),))},
+    )
+
+
+async def test_visit_reuses_one_silent_card_and_respects_controls_across_devices(
+    source: Source,
+) -> None:
+    svc = source.service()
+    panel = source.panel
+    assert not (await svc.visit(panel)).origins
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    result = await svc.visit(panel)
+    (card,) = result.cards
+    assert card.windows == source.course.problem.slots
+    assert (await svc.visit(panel)) == result
+    assert svc.source.counts[Signal.PUBLISHED] == 1
+    assert svc.source.counts[Signal.DUPLICATE] >= 199
+    assert await panel.unread() == 0
+    peer = source.service()
+    with pytest.raises(WorkError, match="invalid_deadline"):
+        await peer.respond(panel, card.ref, card.version, "later", "2027-01-14T13:30")
+    await peer.respond(panel, card.ref, card.version, "later", "2027-01-14T12:15")
+    assert not (await svc.visit(panel)).cards
+    source.scene.at += 15 * MIN
+    (again,) = (await svc.visit(panel)).cards
+    assert again.ref == card.ref
+    assert again.version != card.version
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await svc.respond(panel, card.ref, card.version, "dismiss")
+    await peer.respond(panel, again.ref, again.version, "dismiss")
+    await svc.switch(panel, result.version, frozenset(), None)
+    disabled = await peer.visit(panel)
+    assert not disabled.origins
+    await peer.switch(panel, disabled.version, frozenset(Origin), source.policy.revision)
+    assert not (await svc.visit(panel)).cards
+    assert not svc.source.counts[Signal.DISMISSED]
+    assert peer.source.counts[Signal.DISMISSED] == 1
+
+
+async def test_anticipation_cannot_publish_or_survive_a_new_calendar_blocker(
+    source: Source,
+) -> None:
+    s = source.scene
+    svc = source.service()
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    assert not svc.source.counts[Signal.PUBLISHED]
+    (card,) = (await svc.visit(source.panel)).cards
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    slot = card.windows[1]
+    await TemporalActivityApplication(s.factory).create_activity_with_schedule(
+        self_person_ref=s.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(s.db, s.ctx.self_person_ref),
+        operation_id=f"panel:{uuid7()}",
+        title="Block",
+        placement=AbsoluteIntervalPlacement(slot.start, slot.end),
+    )
+    assert not (await svc.visit(source.panel)).cards
+    assert svc.source.counts[Signal.RECHECK] == 1
+    assert svc.source.counts[Signal.PUBLISHED] == 1
+
+
+@pytest.mark.parametrize("change", ["stop", "channel", "deadline", "generation"])
+async def test_final_barrier_after_inference_rejects_lost_authority(
+    source: Source, change: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    svc = source.service()
+    s = source.scene
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, s.fence.owner, "TOPIC", COURSES)
+        assert topic
+        version = topic.version_ref
+    started, done = asyncio.Event(), asyncio.Event()
+    real = Coordinator.compute
+
+    async def pause(
+        self: Coordinator, owner: Owner, rows: tuple[Course, ...], policy: Catalog
+    ) -> tuple[tuple[Course, Witness], ...]:
+        results = await real(self, owner, rows, policy)
+        started.set()
+        await done.wait()
+        return results
+
+    monkeypatch.setattr(Coordinator, "compute", pause)
+    task = asyncio.create_task(svc.visit(source.panel))
+    await asyncio.wait_for(started.wait(), 5)
+    try:
+        if change == "stop":
+            await asyncio.wait_for(
+                source.service().switch(source.panel, version, frozenset(), None), 3
+            )
+        elif change == "channel":
+            source.enabled = False
+        elif change == "generation":
+            s.trusted = False
+        else:
+            s.at = source.course.until
+    finally:
+        done.set()
+    if change == "generation":
+        with pytest.raises(WorkError, match="missing"):
+            await task
+    else:
+        assert not (await task).cards
+    async with s.factory.begin() as db:
+        assert await get(db, s.fence.owner, "PANEL", source.course.opportunity.key) is None
+
+
+async def test_burst_isolated_from_visit_and_late_visit_has_no_backlog(source: Source) -> None:
+    a, b = source.pages
+    source.pages[a] = Snapshot(a, tuple(replace(source.course, target=uuid7()) for _ in range(3)))
+    row = replace(source.course, origin=Origin.VISIT, cause=Cause.USER_COMMAND)
+    source.pages[b] = Snapshot(b, (row, replace(row, cause=Cause.DERIVED)))
+    svc = source.service()
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    assert len((await svc.visit(source.panel)).cards) == 1
+    assert svc.source.counts[Signal.ISOLATED]
+    assert svc.source.counts[Signal.BLOCKED]
+    source.scene.at = row.until
+    assert not (await svc.visit(source.panel)).cards
+
+
+async def test_last_slot_serializes_unknown_receipt_and_does_not_consume_panel_quota(
+    source: Source,
+) -> None:
+    svc = source.service()
+    s = source.scene
+    panel = source.panel
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, panel.owner, "TOPIC", COURSES)
+        assert topic
+        version = topic.version_ref
+    limits = Limits(uuid7(), COURSES, 60 * MIN, MIN, 1, 1)
+    items = [replace(source.course.opportunity, target=uuid7()) for _ in range(2)]
+    grants = [Permission(limits, version, item, True) for item in items]
+
+    async def attempt(i: int) -> Route:
+        return (await reserve(panel, items[i], lambda: grants[i])).route
+
+    results = await asyncio.gather(attempt(0), attempt(1))
+    assert sorted(results) == [Route.DEFER, Route.INTERRUPT]
+    winner = results.index(Route.INTERRUPT)
+    key = items[winner].key
+    async with s.factory.begin() as db:
+        slot = await get(db, panel.owner, "SLOT", key)
+        assert slot
+        assert await get(db, Owner(uuid7(), panel.owner.person), "SLOT", key) is None
+        revision = slot.version_ref
+    await reconcile(panel, key, revision, "UNKNOWN")
+    assert await attempt(winner) is Route.DROP
+    assert await attempt(1 - winner) is Route.DEFER
+    # Owner commands and a real H05 verification never compete for the last slot.
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    claim = await s.acquire()
+    assert claim
+    calendar = Calendar(s.factory, source)
+    sample = await calendar.observe(claim)
+    assert await finish(s.factory, source, claim, sample, calendar) == "PUBLISHED"
+    assert len((await svc.visit(panel)).cards) == 1
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await reconcile(panel, key, revision, "RELEASED")
+    s.at += 60 * MIN
+    assert await attempt(winner) is Route.DROP
+    assert await attempt(1 - winner) is Route.INTERRUPT
+
+
+async def test_visit_only_blocks_advance_and_discovery_before_source_access(source: Source) -> None:
+    svc = source.service()
+    s = source.scene
+    runtime = WatchRuntime(source, (s.fence,), svc)
+    panel = replace(source.panel, policy=runtime)
+    with pytest.raises(ProblemError):
+        await api.suggestion_visit(replace(panel, policy=WatchRuntime(source, (s.fence,))))
+    with pytest.raises(ValidationError):
+        api.SuggestionTopic.model_validate(
+            {"version": None, "policy_ref": None, "origins": ["visit"], "account_ref": str(uuid7())}
+        )
+    initial = await api.suggestion_visit(panel)
+    assert not initial.origins
+    assert initial.policy_ref == source.policy.revision
+    with pytest.raises(ProblemError):
+        await api.suggestion_topic(
+            api.SuggestionTopic(version=None, policy_ref=uuid7(), origins=[Origin.VISIT]), panel
+        )
+    await api.suggestion_topic(
+        api.SuggestionTopic(version=None, policy_ref=initial.policy_ref, origins=[Origin.VISIT]),
+        panel,
+    )
+    calls = []
+    read = svc.source.read
+
+    def track(f: Fence, k: UUID, origins: frozenset[Origin]) -> Snapshot | None:
+        calls.append(origins)
+        return read(f, k, origins)
+
+    svc.source.read = track
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    assert not calls
+    assert not (await api.suggestion_visit(panel)).cards
+    assert set(calls) == {frozenset({Origin.VISIT})}
+    source.policy = replace(source.policy, revision=uuid7())
+    calls.clear()
+    changed = await api.suggestion_visit(panel)
+    assert not changed.origins
+    assert not calls
+    await api.suggestion_topic(
+        api.SuggestionTopic(
+            version=changed.version, policy_ref=changed.policy_ref, origins=[Origin.DISCOVERY]
+        ),
+        panel,
+    )
+    (card,) = (await api.suggestion_visit(panel)).cards
+    assert card.origin is Origin.DISCOVERY
+    await api.suggestion_respond(
+        api.SuggestionResponse(ref=card.ref, version=card.version, action="dismiss"), panel
+    )
+    assert not (await api.suggestion_visit(panel)).cards
+
+
+async def test_short_slot_becoming_useful_and_two_concurrent_visits_share_one_publication(
+    source: Source,
+) -> None:
+    svc = source.service()
+    panel = source.panel
+    await svc.switch(panel, None, frozenset({Origin.REVIEW}), source.policy.revision)
+    first, second = source.course.problem.slots
+
+    def provide(length: int) -> None:
+        slots = (first, Window(second.start, second.start + length * MIN))
+        row = replace(
+            source.course, problem=replace(source.course.problem, slots=slots), origin=Origin.REVIEW
+        )
+        for k in source.pages:
+            source.pages[k] = Snapshot(k, (row,))
+
+    provide(50)
+    assert not (await svc.visit(panel)).cards
+    provide(70)
+    other = source.service()
+    a, b = await asyncio.gather(svc.visit(panel), other.visit(panel))
+    assert a == b
+    assert len(a.cards) == 1
+    assert a.cards[0].windows == (first, second)
+    assert svc.source.counts[Signal.PUBLISHED] + other.source.counts[Signal.PUBLISHED] == 1
+    provide(50)
+    assert not (await other.visit(panel)).cards
+
+
+async def test_proven_non_dispatch_releases_capacity_but_topic_stop_wins_before_retry(
+    source: Source,
+) -> None:
+    svc = source.service()
+    s = source.scene
+    panel = source.panel
+    await svc.switch(panel, None, frozenset({Origin.VISIT}), source.policy.revision)
+    page = await svc.visit(panel)
+    assert page.version
+    item = source.course.opportunity
+    limits = Limits(uuid7(), COURSES, 60 * MIN, MIN, 1, 1)
+    denied = Permission(limits, page.version, item, True)
+    assert (await reserve(panel, item, lambda: denied)).route == Route.DROP
+    await svc.switch(panel, page.version, frozenset({Origin.DISCOVERY}), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, panel.owner, "TOPIC", COURSES)
+        assert topic
+        version = topic.version_ref
+    grant = Permission(limits, version, item, True)
+    assert (await reserve(panel, item, lambda: grant)).route == Route.INTERRUPT
+    async with s.factory.begin() as db:
+        slot = await get(db, panel.owner, "SLOT", item.key)
+        assert slot
+        revision = slot.version_ref
+    await reconcile(panel, item.key, revision, "RELEASED")
+    another = replace(item, target=uuid7())
+    next_grant = replace(grant, item=another)
+    assert (await reserve(panel, another, lambda: next_grant)).route == Route.INTERRUPT
+    await svc.switch(panel, version, frozenset(), None)
+    assert (await reserve(panel, item, lambda: grant)).route == Route.DROP

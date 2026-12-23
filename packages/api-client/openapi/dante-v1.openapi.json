@@ -6026,6 +6026,42 @@
         "title": "ConstraintFindingResponse",
         "type": "object"
       },
+      "CourseSuggestion": {
+        "properties": {
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "version": {
+            "format": "uuid",
+            "title": "Version",
+            "type": "string"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "title": "Windows",
+            "type": "array"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": ["ref", "version", "zone", "deadline", "windows", "origin"],
+        "title": "CourseSuggestion",
+        "type": "object"
+      },
       "CreateActivityRequest": {
         "additionalProperties": false,
         "description": "Minimum B01 CreateActivity command; placement is not an Activity field.",
@@ -12588,6 +12624,11 @@
         "required": ["life_area_ref", "expected_revision"],
         "title": "OrderEntry",
         "type": "object"
+      },
+      "Origin": {
+        "enum": ["visit", "review", "discovery"],
+        "title": "Origin",
+        "type": "string"
       },
       "OutcomeCommand": {
         "additionalProperties": false,
@@ -21071,6 +21112,134 @@
           "replayed"
         ],
         "title": "StructuralExclusionResponse",
+        "type": "object"
+      },
+      "SuggestionPage": {
+        "properties": {
+          "available": {
+            "items": {
+              "$ref": "#/components/schemas/Origin"
+            },
+            "title": "Available",
+            "type": "array"
+          },
+          "cards": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CourseSuggestion"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/Origin"
+            },
+            "title": "Origins",
+            "type": "array"
+          },
+          "policy_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Ref"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": ["version", "policy_ref", "available", "origins"],
+        "title": "SuggestionPage",
+        "type": "object"
+      },
+      "SuggestionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": ["dismiss", "later"],
+            "title": "Action",
+            "type": "string"
+          },
+          "local_until": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Until"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "version": {
+            "format": "uuid",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": ["ref", "version", "action"],
+        "title": "SuggestionResponse",
+        "type": "object"
+      },
+      "SuggestionTopic": {
+        "additionalProperties": false,
+        "properties": {
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/Origin"
+            },
+            "maxItems": 3,
+            "title": "Origins",
+            "type": "array"
+          },
+          "policy_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Ref"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": ["version", "policy_ref", "origins"],
+        "title": "SuggestionTopic",
         "type": "object"
       },
       "TagOperationRequest": {
@@ -35158,6 +35327,89 @@
           }
         },
         "summary": "Stop",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/suggestions": {
+      "post": {
+        "operationId": "suggestionVisit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Suggestion Visit",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/suggestions/respond": {
+      "post": {
+        "operationId": "suggestionRespond",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionResponse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggestion Respond",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/suggestions/topic": {
+      "post": {
+        "operationId": "suggestionTopicChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionTopic"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggestion Topic",
         "tags": ["notifications"]
       }
     },

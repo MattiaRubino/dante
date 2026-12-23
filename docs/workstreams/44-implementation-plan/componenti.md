@@ -2,6 +2,11 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B12 · Proattività e attenzione
+
+- G03 e G28. [Arbitro](../../../apps/backend/src/dante/modules/intelligence/application/attention.py) per titolare, destinatario, causa indipendente, occasione canonica, utilità, quiete e budget. [Origini](../../../apps/backend/src/dante/modules/watches/opportunities.py) distinte per visita, riesame anticipato e scoperta. Lettori locali abilitati dall’host, nessun fornitore configurato per impostazione iniziale.
+- G20, G26 e G27. [Visita e controlli](../../../apps/backend/src/dante/modules/watches/suggestions.py) con rilettura Temporal protetta. [Posti](../../../apps/backend/src/dante/modules/watches/attention_budget.py) riservati sulla stessa persona fra processi. [Schema 218](../../database/dictionary/tables/attention_entry.json) separato da H05 e B11. [Interfaccia server](../../../apps/backend/src/dante/modules/watches/api.py) e [client](../../../packages/api-client/src/index.ts). [Condizioni di esercizio e arresto](produttori.md#attenzione-b12).
+
 ## Aggiornamento B11 · Piano e comandi di dominio
 
 - G03, G07 e G19. [Interpretazione](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) ricostruisce le clausole. [Home](../../../apps/backend/src/dante/modules/chat/actions.py) verifica la decisione sul turno. [Settimana](../../../apps/backend/src/dante/modules/chat/week.py) lega versione del metodo e revisione del calendario agli orari verificati. La conferma numerata dei piani resta distinta dai due pulsanti della singola occorrenza.
