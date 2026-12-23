@@ -2320,6 +2320,8 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
     from dante.context.dependencies import require_mutating_dante_context
     from dante.context.service import DanteContextService
     from dante.modules.chat import api, presentation
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
     from dante.platform.config.settings import Environment
     from dante.platform.http.problem import install_problem_handlers
 
@@ -2442,6 +2444,75 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                 assert ("Hai indicato il piano 2" in reply) == acknowledged
                 assert ("Non posso verificare" in reply) != acknowledged
                 assert (await client.post("presented", json=view, headers=phone)).status_code == 409
+
+            author = TemporalAuthoringApplication(runtime.session_factory)
+            for day, hour, title in [
+                (9, 9, "Corso musica"),
+                (9, 15, "Laboratorio pittura"),
+                (10, 9, "Corso musica"),
+                (10, 15, "Laboratorio pittura"),
+            ]:
+                start = datetime(2090, 3, day, hour, tzinfo=UTC).replace(tzinfo=None)
+                await author.create_event(
+                    self_person_ref=owner.self_person_ref,
+                    operation_id=f"course-{day}-{hour}",
+                    title=title,
+                    placement=NamedZoneLocalIntervalPlacement(
+                        start, start + timedelta(hours=1), "Europe/Rome"
+                    ),
+                )
+            lookup = {"id": str(uuid4())}
+            head: str | None = None
+
+            async def course(
+                question: str, device: dict[str, str], quote: str | None = None
+            ) -> dict[str, Any]:
+                nonlocal head
+                payload = {
+                    **lookup,
+                    "head": head,
+                    "parent": head,
+                    "request": str(uuid4()),
+                    "question": question,
+                    "quote": quote,
+                    "excerpt": "Laboratorio pittura" if quote else None,
+                }
+                result = await client.post("send", json=payload, headers=device)
+                assert result.status_code == 200 and not result.json()["timeline_changed"]
+                head = result.json()["turn"]
+                page: dict[str, Any] = (
+                    await client.post("window", json=lookup, headers=device)
+                ).json()
+                assert page["head"] == head
+                return page
+
+            for day in ("09", "10"):
+                original = await course(f"Quali corsi ho il 2090-03-{day}?", phone)
+                event = original["presentation"]
+                assert (
+                    await client.post("presented", json=event, headers=phone)
+                ).status_code == 204
+                inverse = await course(
+                    f"Quali corsi ho il 2090-03-{day} in ordine inverso?", browser
+                )
+                assert (
+                    await client.post("presented", json=inverse["presentation"], headers=browser)
+                ).status_code == 204
+                assert (
+                    "A quale elenco"
+                    in (await course("La seconda, ma venerdì", phone))["turns"][-1]["answer"]
+                )
+                unproven = await course("La seconda, ma venerdì", browser, event["turn"])
+                assert "verificare l’ordine" in unproven["turns"][-1]["answer"]
+                response = await course("La seconda, ma venerdì", phone, event["turn"])
+                answer = response["turns"][-1]["answer"]
+                assert "Laboratorio pittura" in answer and "Corso musica" not in answer
+                if day == "09":
+                    assert "Non posso collegare" in answer
+                else:
+                    assert "15:00" in answer and "Nessuna prenotazione" in answer
+                    duration = await course("30 solo questa volta", phone)
+                    assert "60 minuti" in duration["turns"][-1]["answer"]
     finally:
         await runtime.dispose()
 

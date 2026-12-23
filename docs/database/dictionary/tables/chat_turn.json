@@ -372,7 +372,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Typed internal proposal, request to search again or applied Timeline receipt. A renewed plan can retain the original request and schedule references. Never returned as model history. Erased with the conversation.",
+        "meaning": "Typed internal proposal, request to search again, applied Timeline receipt or read-only course reference. Course pages bind the order to identifiers and placement versions. A review has no write authority. A renewed plan can retain the original request and schedule references. Never returned as model history. Erased with the conversation.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
       },

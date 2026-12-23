@@ -23,7 +23,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 
 from . import changes as group
-from . import move_receipt, occurrence_move, origin, week
+from . import course_types, move_receipt, occurrence_move, origin, week
 from .change_basis import Bundle, Run, require
 from .contracts import ChatSend
 from .origin import CommandBasis
@@ -116,6 +116,8 @@ Saved = (
     | Bundle
     | week.Proposal
     | week.SearchAgain
+    | course_types.CoursePage
+    | course_types.Review
     | occurrence_move.Offer
     | occurrence_move.Applied
 )

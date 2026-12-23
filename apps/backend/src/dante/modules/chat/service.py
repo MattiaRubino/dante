@@ -30,7 +30,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
-from . import actions, availability, facts, origin, preferences, presentation, week
+from . import actions, availability, courses, facts, origin, preferences, presentation, week
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .clarification import ListQuestion
@@ -150,6 +150,7 @@ async def admit(
     if not existing and (q.head or q.parent or q.source):
         raise problem("missing", 404)
     route = "dialogue"
+    course = None
     fact = None
     reading = None
     if view and not (existing and existing.replay):
@@ -170,6 +171,25 @@ async def admit(
         )
         reading = native.reading
         route = native.route
+        if not q.source and q.parent == q.head:
+            course = courses.recognize(q.question, day, linked=False)
+            if not course and existing and q.parent:
+                contextual = courses.recognize(q.question, day, linked=True)
+                if contextual:
+                    raw = await db.scalar(
+                        select(Turn.timeline_action).where(
+                            Turn.chat_ref == existing.chat_ref,
+                            Turn.turn_ref == (q.quote or q.parent),
+                            Turn.status == "completed",
+                        )
+                    )
+                    if raw and isinstance(
+                        actions.saved_action(raw), (courses.CoursePage, courses.Review)
+                    ):
+                        course = contextual
+            if course:
+                route = "courses"
+                reading = None
         if not (q.source or q.quote or q.excerpt) and q.parent == q.head and not reading:
             fact = facts.recognize(q.question, day)
             if fact:
@@ -319,7 +339,7 @@ async def admit(
         shown = await presentation.resolve(db, view, idle, c, parent, surface, None, indicated + 1)
 
     requested = Operation.DIALOGUE
-    if reading or fact:
+    if reading or fact or course:
         requested = Operation.READ
     elif operation:
         requested = Operation.SIMULATE if route == "simulate" else Operation.PROPOSE
@@ -351,7 +371,7 @@ async def admit(
                 raise problem("conflict")
         elif not q.parent or await tip_for(db, c.chat_ref, q.parent) != q.parent:
             raise problem("conflict")
-    if q.quote:
+    if q.quote and not course:
         # Re-read the selected source on the authorized path under the
         # conversation lock, even if a native handler will answer locally.
         candidate = await context(db, c.chat_ref, q, owner=account, work_id=turn)
@@ -367,7 +387,16 @@ async def admit(
         )
         if not owner:
             raise problem("session", 403)
-        if fact:
+        if course:
+            async with (
+                private_read(db, view, idle, turn, ReadOperation.HISTORY),
+                private_read(db, view, idle, turn, ReadOperation.DAY),
+            ):
+                message, ticket = await courses.answer(
+                    db, view, idle, c, q, parent, surface, course, now
+                )
+                reply = Reply(message)
+        elif fact:
             async with private_read(db, view, idle, turn, fact.operation):
                 reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
         elif reading:

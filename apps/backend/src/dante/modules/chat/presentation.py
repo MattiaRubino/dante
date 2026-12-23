@@ -1,4 +1,4 @@
-"""One unchanged Home plan page. A technical display event never grants consent."""
+"""One unchanged Home page. A technical display event never grants consent."""
 
 from datetime import UTC, datetime
 from typing import Literal
@@ -20,6 +20,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from . import week
 from .access import require_interactive
 from .contracts import PresentationV1, problem
+from .course_types import CoursePage
 
 
 class Record(BaseModel):
@@ -34,6 +35,36 @@ class Record(BaseModel):
 
 def stored(value: str | None) -> Record:
     return Record.model_validate_json(value) if value is not None else Record()
+
+
+def course_manifest(
+    conversation: Conversation, turn: Turn, ctx: DanteContext, surface: UUID, page: CoursePage
+) -> PresentationV1:
+    options = [uuid5(turn.turn_ref, str(option.subject)) for option in page.options]
+    view = uuid5(
+        conversation.chat_ref,
+        repr(
+            (
+                "course/v1",
+                turn.turn_ref,
+                surface,
+                ctx.principal.auth_session_ref,
+                page.model_dump_json(),
+                turn.answer,
+            )
+        ),
+    )
+    ref = uuid5(view, "whole-page/v1")
+    return PresentationV1(
+        id=conversation.client_ref,
+        turn=turn.turn_ref,
+        view=view,
+        revision=page.revision,
+        surface_ref=surface,
+        page_ref=ref,
+        ordered_options=options,
+        event_ref=uuid5(ref, "rendered/v1"),
+    )
 
 
 def manifest(
@@ -54,6 +85,14 @@ def manifest(
         or not turn.timeline_action
     ):
         return None
+    try:
+        page_data = CoursePage.model_validate_json(turn.timeline_action)
+    except ValueError:
+        pass
+    else:
+        if page_data.revision != conversation.revision:
+            return None
+        return course_manifest(conversation, turn, ctx, surface, page_data)
     try:
         proposal = week.Proposal.model_validate_json(turn.timeline_action)
     except ValueError:
@@ -152,7 +191,28 @@ async def resolve(
     position: int,
 ) -> int | None:
     """Page-relative ordinals only. The command owner must still verify the plan."""
+    if event_ref is not None and parent.timeline_action:
+        try:
+            week.Proposal.model_validate_json(parent.timeline_action)
+        except ValueError as exc:
+            raise problem("conflict") from exc
     expected = manifest(conversation, parent, ctx, surface)
+    return await resolve_display(
+        db, ctx, idle, conversation, parent, surface, event_ref, position, expected
+    )
+
+
+async def resolve_display(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    conversation: Conversation,
+    parent: Turn,
+    surface: UUID,
+    event_ref: UUID | None,
+    position: int,
+    expected: PresentationV1 | None,
+) -> int | None:
     # Only a non-operative reference may look up the event of the current
     # surface. A confirmation always supplies an explicit event reference.
     if not expected or (event_ref is not None and expected.event_ref != event_ref):

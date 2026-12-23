@@ -41,11 +41,11 @@ export default memo(function ResponseText({
         !element.isConnected
       )
         return;
-      // The weekly presenter emits one strong heading per numbered plan.
+      // Numbered plans and courses each have one strong heading per option.
       // Refuse a partial, filtered or reordered document. The headings can
       // veto a report but cannot create options, ids or confirmations.
       const headings = Array.from(element.querySelectorAll('strong'))
-        .map((node) => node.textContent?.match(/^(?:Piano|Plan) ([12])$/u)?.[1])
+        .map((node) => node.textContent?.match(/^(?:Piano|Plan|Corso|Course) ([12])$/u)?.[1])
         .filter(Boolean);
       if (
         headings.length !== presentation.ordered_options.length ||
