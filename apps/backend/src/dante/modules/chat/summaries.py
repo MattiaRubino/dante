@@ -163,12 +163,12 @@ async def project(
             text(r"""
         WITH RECURSIVE path AS (
           SELECT chat_ref,turn_ref,parent_ref,1 AS depth FROM dante.chat_turn
-          WHERE turn_ref=:head AND chat_ref IN (
+          WHERE turn_ref=:head AND status<>'deleted' AND chat_ref IN (
             SELECT chat_ref FROM dante.chat_conversation WHERE account_ref=:account AND head_ref=:head
               AND isolated IS NOT TRUE AND NOT archived AND NOT deleted)
           UNION ALL
           SELECT t.chat_ref,t.turn_ref,t.parent_ref,p.depth+1 FROM dante.chat_turn t
-          JOIN path p ON p.chat_ref=t.chat_ref AND p.parent_ref=t.turn_ref WHERE p.depth<64
+          JOIN path p ON p.chat_ref=t.chat_ref AND p.parent_ref=t.turn_ref WHERE p.depth<64 AND t.status<>'deleted'
         ), topics AS (
           SELECT pattern,idx FROM unnest(CAST(:patterns AS text[])) WITH ORDINALITY AS terms(pattern,idx)
         )

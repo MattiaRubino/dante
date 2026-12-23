@@ -1078,6 +1078,23 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
         assert "corsi e lezioni" not in raw.answer
         assert raw.model == "boundary"
         assert not raw.timeline_action
+    # A mixed restore may have an active header and a deleted intermediate
+    # turn. Earlier topics behind that cut are ineligible even as context.
+    await send(source, "Cosa ho il 2090-03-11?")
+    middle = heads[source]
+    await send(source, "Cosa ho il 2090-03-12?")
+    await send(dest, request)
+    assert "corsi e lezioni" in await show()
+    async with s.factory.begin() as db:
+        gap = await db.get(ChatTurnRow, middle)
+        assert gap
+        gap.status, gap.question, gap.answer = "deleted", "", None
+        await db.flush()
+        blocked = await window(
+            db, owner, ChatWindow(id=dest), session=s.ctx.principal.auth_session_ref, ctx=s.ctx
+        )
+        assert "corsi e lezioni" not in (blocked.turns[-1].answer or "")
+        await db.rollback()
     for key in (source, dest):
         await control(key, "isolate")
         assert "corsi e lezioni" not in await show()
@@ -1954,6 +1971,43 @@ async def test_recovered_search_uses_only_the_realigned_branch(scene: Scenario) 
             await manifest(db, s.ctx),
         )
         assert not await candidates(db, old, "fotocamera", 0)
+    # Seed mixed backup metadata with the fixture role. The runtime cannot
+    # rewrite immutable request fields and performs only the recovery check.
+    from psycopg import sql
+
+    for field, value in (
+        ("request_language", "en"),
+        ("request_ref", uuid7()),
+        ("expected_head", retired),
+        ("created_at", BASE - DAY),
+        ("view_zone_id", "UTC"),
+        ("proposal_activity_ref", activity(s)),
+    ):
+        column = sql.Identifier(field)
+        patch = sql.SQL("UPDATE dante.chat_turn SET {}=%s WHERE turn_ref=%s").format(column)
+        with s.admin() as admin:
+            original = admin.execute(
+                sql.SQL("SELECT {} FROM dante.chat_turn WHERE turn_ref=%s").format(column),
+                (survivor,),
+            ).fetchone()
+            assert original
+            assert original[0] != value
+            admin.execute(patch, (value, survivor))
+        try:
+            async with s.factory.begin() as db:
+                with pytest.raises(MemoryConflictError):
+                    await recover_cut(db, s.ctx, s.chat, independent=trusted)
+        finally:
+            with s.admin() as admin:
+                admin.execute(patch, (original[0], survivor))
+    async with s.factory.begin() as db:
+        restored = await db.get(ChatConversationRow, chat_ref)
+        assert restored
+        restored.title = "Wrong restored title"
+        await db.flush()
+        with pytest.raises(MemoryConflictError):
+            await recover_cut(db, s.ctx, s.chat, independent=trusted)
+        await db.rollback()
     # A partial restore of the old text keeps the latest ids and flags.
     async with s.factory.begin() as db:
         row = await db.get(ChatTurnRow, retired)

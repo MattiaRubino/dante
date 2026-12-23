@@ -51,7 +51,7 @@ Revision `20261223_223` adds a nullable [owner control](dictionary/tables/accoun
 
 ## Private memory on the candidate
 
-`20261223_215` splits each confirmed [preference](dictionary/tables/activity_preference.json) into independent duration and start-period versions. [Owner generations](dictionary/tables/account_application_context.json), [receipts](dictionary/tables/memory_receipt.json) and [source links](dictionary/tables/memory_support.json) protect use and withdrawal. Drain earlier readers, writers and pending work before upgrade. Obsolete confirmation tokens cannot approve the new field semantics. There is no downgrade to a reader that could lose a suspension. A restore requires separate reconciliation under [H24](../architecture/ai/43-low-level-design/riapertura.md#ritiri).
+`20261223_215` splits each confirmed [preference](dictionary/tables/activity_preference.json) into independent duration and start-period versions. [Owner generations](dictionary/tables/account_application_context.json), [receipts](dictionary/tables/memory_receipt.json) and [source links](dictionary/tables/memory_support.json) protect use and withdrawal. Drain earlier readers, writers and pending work before upgrade. Obsolete confirmation tokens cannot approve the new field semantics. There is no downgrade to a reader that could lose a suspension. The local restore manifest v5 binds chat identity, title digest, admission metadata, source times, proposal scope and controls. Earlier fingerprints cannot attest this version. Never issue a replacement fingerprint solely from restored data. A restore requires separate reconciliation under [H24](../architecture/ai/43-low-level-design/riapertura.md#ritiri).
 
 ## Private availability receipts
 

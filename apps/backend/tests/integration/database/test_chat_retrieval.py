@@ -57,6 +57,7 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
         psycopg.connect(**credentials, autocommit=True) as reader,
         psycopg.connect(**credentials, autocommit=True) as maintenance,
         psycopg.connect(**credentials) as writer,
+        psycopg.connect(**credentials) as barrier,
         ThreadPoolExecutor(max_workers=1) as pool,
     ):
         reader.execute("SET enable_seqscan=off")
@@ -91,8 +92,17 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
             writer.execute(
                 "UPDATE dante.chat_turn SET question='revisedterm' WHERE turn_ref=%s", (ids[1],)
             )
+            # Pin the validation horizon, never use that old view for serving.
+            barrier.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            assert barrier.execute(state).fetchone() == before
             writer.commit()
+            assert not task.done()
+            assert reader.execute(state).fetchone() == before
+            assert not reader.execute(find, ("retiredterm",)).fetchall()
+            assert not reader.execute(find, ("oldterm",)).fetchall()
+            assert reader.execute(find, ("revisedterm",)).fetchall() == [(ids[1],)]
         finally:
+            barrier.rollback()
             writer.rollback()
         task.result(timeout=30)
         after = reader.execute(state).fetchone()
@@ -191,6 +201,33 @@ async def test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_deliver
         async with runtime.session_factory.begin() as db:
             assert not await unchanged(db, chat, plan.stamps, plan.cut)
             fresh = await capture(db, owner, key, chat, ids[-1])
+            before = await context(db, chat, q, owner=owner, work_id=uuid7())
+            # The root is a neighbour of the actual match. It must not be
+            # reattached as auxiliary context after a partially applied purge.
+            assert ids[0] in before.depth
+        with psycopg.connect(**creds, autocommit=True) as admin:
+            admin.execute(
+                "UPDATE dante.chat_turn SET question='',answer=NULL,status='deleted' WHERE turn_ref=%s",
+                (ids[0],),
+            )
+            admin.execute("REINDEX INDEX dante.ix_chat_dialogue_lexical")
+        async with runtime.session_factory.begin() as db:
+            assert not await fresh.current(db, chat)
+            assert not await candidates(db, fresh, "B2-17", 24)
+            for _ in range(2):
+                with pytest.raises(ProblemError):
+                    await context(db, chat, q, owner=owner, work_id=uuid7())
+        with psycopg.connect(**creds) as admin:
+            # Reconcile the remaining branch against a verified independent
+            # root. The retired ancestor must stay outside the new scope.
+            admin.execute("UPDATE dante.chat_turn SET parent_ref=NULL WHERE turn_ref=%s", (ids[1],))
+        async with runtime.session_factory.begin() as db:
+            recovered = await context(db, chat, q, owner=owner, work_id=uuid7())
+            assert ids[0] not in recovered.depth
+            assert ids[1] in recovered.depth
+            assert not await fresh.current(db, chat)
+            fresh = await capture(db, owner, key, chat, ids[-1])
+            assert await candidates(db, fresh, "B2-17", 24) == [ids[21], ids[1]]
         with psycopg.connect(**creds) as admin:
             admin.execute(
                 "UPDATE dante.chat_conversation SET archived=true WHERE chat_ref=%s", (chat,)

@@ -65,15 +65,18 @@ _REGISTRY = SearchFamilyRegistry(
 
 # The same authorized universe is used by discovery and the two final checks.
 # xmin is only a transient MVCC comparison during this work, never a durable ID.
+# A tombstone cuts the chain. Without a verified root, neither the hit
+# nor adjacent material from the old prefix may enter a rebuilt context.
 _CHAIN = """
 WITH RECURSIVE chain AS (
  SELECT t.turn_ref,t.parent_ref,0 AS depth,t.xmin::text AS version
  FROM dante.chat_turn t JOIN dante.chat_conversation c USING(chat_ref)
  WHERE t.chat_ref=:chat AND t.turn_ref=:tip AND c.account_ref=:owner
-   AND c.client_ref=:client AND NOT c.deleted AND NOT c.archived
+   AND c.client_ref=:client AND NOT c.deleted AND NOT c.archived AND t.status<>'deleted'
  UNION ALL
  SELECT t.turn_ref,t.parent_ref,c.depth+1,t.xmin::text
  FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.parent_ref AND t.chat_ref=:chat
+ WHERE t.status<>'deleted'
 ), stamp AS (
  SELECT sha256(convert_to(string_agg(turn_ref::text || '/' || version, ',' ORDER BY depth),'UTF8')) AS value
  FROM chain HAVING bool_or(parent_ref IS NULL)

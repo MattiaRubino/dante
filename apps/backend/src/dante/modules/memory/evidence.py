@@ -175,7 +175,7 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
 
     await db.refresh(owner, ["chat_summaries", "declaration_control"])
     feed(
-        "personal-memory-v4",
+        "personal-memory-v5",
         owner.declaration_control,
         owner.chat_summaries,
         account,
@@ -189,6 +189,8 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     scopes = await db.stream(
         select(
             Conversation.chat_ref,
+            Conversation.client_ref,
+            func.encode(func.sha256(func.convert_to(Conversation.title, text("'UTF8'"))), "hex"),
             Conversation.isolated,
             Conversation.revision,
             Conversation.head_ref,
@@ -206,7 +208,9 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     turns = await db.stream(
         text("""
         SELECT t.chat_ref, t.turn_ref, t.parent_ref, t.status, t.model,
-               t.quote_ref,t.source_ref,t.proposal_revision,
+               t.quote_ref,t.source_ref,t.proposal_revision,t.proposal_activity_ref,
+               t.request_ref,t.request_language,t.expected_head,t.created_at,t.finished_at,
+               t.view_zone_id,t.timeline_day,
                sha256(convert_to(jsonb_build_array(
                    t.question,t.answer,t.quotation,t.timeline_action,
                    t.read_zone,t.availability_receipt,t.presentation_state

@@ -223,7 +223,10 @@
               "AI-ATTENTION",
               "AI-CONNECTOR",
               "AI-MEMORY-OUTCOME",
-              "AI-PRESENTATION"
+              "AI-PRESENTATION",
+              "AI-CHAT-SUMMARIES",
+              "AI-DECLARATIONS",
+              "AI-ACTIVITY-EXCLUSIONS"
             ]
           }
         },
@@ -558,7 +561,10 @@
                   "AI-ATTENTION",
                   "AI-CONNECTOR",
                   "AI-MEMORY-OUTCOME",
-                  "AI-PRESENTATION"
+                  "AI-PRESENTATION",
+                  "AI-CHAT-SUMMARIES",
+                  "AI-DECLARATIONS",
+                  "AI-ACTIVITY-EXCLUSIONS"
                 ]
               }
             }
