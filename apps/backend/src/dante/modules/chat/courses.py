@@ -16,11 +16,11 @@ from dante.context.contracts import DanteContext
 from dante.modules.memory.admission import read_scope
 from dante.modules.memory.rules import application
 from dante.modules.temporal import application as temporal
-from dante.modules.temporal import availability, personal_plan
+from dante.modules.temporal import availability, personal_plan, schedule
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
-from dante.platform.time import local_day_utc_bounds
+from dante.platform.time import local_day_utc_bounds, resolve_local_time
 
 from . import preferences, presentation
 from .contracts import ChatSend, problem
@@ -133,6 +133,67 @@ class IncompleteError(Exception):
     pass
 
 
+def _lesson_time(item: temporal.TimelineItem, zone: str) -> availability.Window:
+    """Read the actual Schedule, independently of any calendar comparison."""
+    if isinstance(item, temporal.TimelineExpectedOccurrenceItem):
+        raise IncompleteError
+    value = item.placement if isinstance(item, temporal.TimelineScheduledOccurrenceItem) else item
+    if isinstance(
+        value,
+        (
+            schedule.FloatingLocalIntervalPlacement,
+            temporal.TimelineFloatingLocalActivityItem,
+            temporal.TimelineFloatingLocalEventItem,
+        ),
+    ):
+        try:
+            return availability.Window(
+                resolve_local_time(value.starts_local_at, zone),
+                resolve_local_time(value.ends_local_at, zone),
+            )
+        except ValueError as exc:
+            raise IncompleteError from exc
+    if (
+        isinstance(
+            value,
+            (
+                schedule.NamedZoneLocalIntervalPlacement,
+                temporal.TimelineNamedZoneLocalActivityItem,
+                temporal.TimelineNamedZoneLocalEventItem,
+            ),
+        )
+        and value.resolved_start_at is not None
+        and value.resolved_end_at is not None
+    ):
+        return availability.Window(value.resolved_start_at, value.resolved_end_at)
+    if isinstance(
+        value,
+        (
+            schedule.AbsoluteIntervalPlacement,
+            temporal.TimelineAbsoluteActivityItem,
+            temporal.TimelineAbsoluteEventItem,
+        ),
+    ):
+        return availability.Window(value.starts_at, value.ends_at)
+    raise IncompleteError
+
+
+def _overlap(
+    key: Option,
+    interval: availability.Window,
+    occupied: tuple[availability.Occupation, ...],
+) -> bool:
+    # Never substitute a different revision or duration for the selected lesson.
+    matches = [x for x in occupied if x.schedule == key.schedule]
+    if len(matches) != 1 or matches[0].state != key.state_ref or matches[0].interval != interval:
+        raise IncompleteError
+    return any(
+        x.schedule != key.schedule
+        and application(interval.start, interval.end, x.interval.start, x.interval.end).overlaps
+        for x in occupied
+    )
+
+
 async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry]:
     zone = ctx.effective_zone_id
     left, right = local_day_utc_bounds(day, zone)
@@ -140,7 +201,14 @@ async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry
         raise IncompleteError
     roots = await lock_roots(db, ctx.self_person_ref)
     proof = await availability.personal_day(db, ctx, day)
-    if not proof or proof.roots != roots:
+    if (
+        not proof
+        or proof.roots != roots
+        or proof.account != ctx.principal.account_ref
+        or proof.session != ctx.principal.auth_session_ref
+        or proof.display_zone != zone
+        or proof.request != availability.Question(availability.Window(left, right), 1, zone)
+    ):
         raise IncompleteError
     entries = []
     for item in await window(db, ctx, day):
@@ -149,45 +217,35 @@ async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry
         if isinstance(item, temporal.TimelineExpectedOccurrenceItem):
             raise IncompleteError
         subject, _ = placement(item, day, ZoneInfo(zone), occupancy=True)
-        matches = [
-            x
-            for x in proof.occupied
-            if x.schedule == item.schedule_ref and x.state == item.placement_material_state_ref
-        ]
-        if len(matches) != 1:
-            raise IncompleteError
-        block = matches[0]
-        start, end = block.interval.start - left, block.interval.end - left
+        interval = _lesson_time(item, zone)
+        start, end = interval.start - left, interval.end - left
         minute = timedelta(minutes=1)
         if (
-            end <= start
-            or not application(block.interval.start, block.interval.end, left, right).fully_covered
+            not application(interval.start, interval.end, left, right).fully_covered
             or start % minute
             or end % minute
         ):
             raise IncompleteError
-        overlap = any(
-            x.schedule != block.schedule
-            and application(
-                block.interval.start, block.interval.end, x.interval.start, x.interval.end
-            ).overlaps
-            for x in proof.occupied
-        )
         series = (
             item.source_native_ref
             if isinstance(item, temporal.TimelineScheduledOccurrenceItem)
             else getattr(item, "event_ref", None)
         )
-        key = Option(subject=subject, schedule=block.schedule, state_ref=block.state, series=series)
+        key = Option(
+            subject=subject,
+            schedule=item.schedule_ref,
+            state_ref=item.placement_material_state_ref,
+            series=series,
+        )
         entries.append(
             Entry(
                 key,
                 item.title,
                 start // minute,
                 end // minute,
-                overlap,
+                _overlap(key, interval, proof.occupied),
                 getattr(item, "activity_ref", None),
-                block.interval.start,
+                interval.start,
             )
         )
     return sorted(entries, key=lambda x: (x.start, x.end, x.key.subject))

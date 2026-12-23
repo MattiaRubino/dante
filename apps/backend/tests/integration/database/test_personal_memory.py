@@ -255,6 +255,71 @@ async def test_daily_run_and_gift_remain_in_the_turn_without_operational_effects
             assert not await db.scalar(select(Rule))
 
 
+async def test_course_time_and_current_calendar_coverage_are_separate_requirements(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import courses
+    from dante.modules.chat.timeline_checks import window as timeline_window
+    from dante.modules.temporal import availability
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    s = scene
+    start = datetime(2090, 3, 17, 18, tzinfo=UTC).replace(tzinfo=None)
+    day = start.date()
+    author = TemporalAuthoringApplication(s.factory)
+    for offset, title in ((0, "Corso arte"), (45, "Altro impegno")):
+        left = start + timedelta(minutes=offset)
+        await author.create_event(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id=f"course-coverage-{offset}",
+            title=title,
+            placement=NamedZoneLocalIntervalPlacement(left, left + timedelta(hours=1), ZONE),
+        )
+
+    async with s.factory.begin() as db:
+        live = await availability.personal_day(db, s.ctx, day)
+        assert live
+        entries = await courses._entries(db, s.ctx, day)
+        assert len(entries) == 1
+        entry = entries[0]
+        assert entry.start == 18 * 60
+        assert entry.overlap
+        lesson = next(x for x in live.occupied if x.schedule == entry.key.schedule)
+        other = next(x for x in live.occupied if x.schedule != entry.key.schedule)
+        assert not courses._overlap(entry.key, lesson.interval, (lesson,))
+        # Even with identical references this would hide the real overlap.
+        shortened = replace(
+            lesson,
+            interval=availability.Window(
+                lesson.interval.start, lesson.interval.start + timedelta(minutes=30)
+            ),
+        )
+
+        for candidate in (
+            None,
+            replace(live, roots=()),
+            replace(live, account=uuid7()),
+            replace(live, session=uuid7()),
+            replace(live, display_zone="UTC"),
+            replace(live, request=replace(live.request, span=lesson.interval)),
+            replace(live, occupied=(shortened, other)),
+            replace(live, occupied=(replace(lesson, state=uuid7()), other)),
+            replace(live, occupied=(lesson, shortened, other)),
+            replace(live, occupied=(other,)),
+        ):
+            monkeypatch.setattr(availability, "personal_day", AsyncMock(return_value=candidate))
+            with pytest.raises(courses.IncompleteError):
+                await courses._entries(db, s.ctx, day)
+        # A fresh Timeline read can establish the time on its own. It cannot
+        # stand in for the missing day or authorize a new calendar comparison.
+        rows = await timeline_window(db, s.ctx, day)
+        item = next(row for row in rows if row.title == "Corso arte")
+        assert courses._lesson_time(item, ZONE) == lesson.interval
+
+
 async def test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule(
     scene: Scenario,
 ) -> None:
@@ -2248,6 +2313,79 @@ async def test_lost_ack_replays_once_and_later_receipt_cannot_hide_a_gap(scene: 
         )
         with pytest.raises(MemoryConflictError):
             await rebuild(db, s.ctx, now=BASE, independent=damaged)
+
+
+async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_search(
+    scene: Scenario,
+) -> None:
+    import psycopg
+    from psycopg import sql
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    from dante.modules.chat.retrieval import recover_cut
+    from dante.platform.database.runtime import create_database_runtime
+
+    s = scene
+    source = s.db
+    assert source.name.startswith("dante_test_")
+    target = activity(s)
+    first = await issue(s, edit(target, None, duration(45)))
+    replica = replace(source, name="dante_test_" + uuid7().hex)
+    admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
+    admin["dbname"] = "postgres"
+    async with s.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    await engine.dispose()
+    with psycopg.connect(**admin, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(replica.name), sql.Identifier(source.name)
+            )
+        )
+    try:
+        # Only the original sees the committed withdrawal. The recovery
+        # input is held by the test outside the restored database.
+        await issue(
+            s,
+            MemoryChange(
+                request=uuid7(),
+                expected=first.applied,
+                action="FORGET",
+                target=target,
+                confirm_erasure=True,
+                zone=ZONE,
+            ),
+        )
+        current = await view(s)
+        async with s.factory.begin() as db:
+            assert await db.scalar(select(Rule.minutes)) is None
+            trusted = Checkpoint(
+                s.ctx.principal.account_ref,
+                s.ctx.self_person_ref,
+                current.generation,
+                current.revision,
+                "COMMITTED",
+                await manifest(db, s.ctx),
+            )
+            assert not await rebuild(db, s.ctx, now=BASE, independent=trusted)
+            await recover_cut(db, s.ctx, s.chat, independent=trusted)
+
+        restored = create_database_runtime(replica.runtime_settings())
+        try:
+            for checkpoint in (None, replace(trusted, status="PREPARED"), trusted):
+                async with restored.session_factory.begin() as db:
+                    assert await db.scalar(select(Rule.minutes)) == 45
+                    with pytest.raises(MemoryConflictError):
+                        await rebuild(db, s.ctx, now=BASE, independent=checkpoint)
+                    with pytest.raises(MemoryConflictError):
+                        await recover_cut(db, s.ctx, s.chat, independent=checkpoint)
+                await restored.engine.dispose()
+        finally:
+            await restored.dispose()
+    finally:
+        with psycopg.connect(**admin, autocommit=True) as conn:
+            conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(replica.name)))
 
 
 async def test_mixed_restore_cannot_replace_the_latest_erasure(scene: Scenario) -> None:

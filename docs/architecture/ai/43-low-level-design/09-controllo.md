@@ -94,6 +94,8 @@ Usare la struttura di [R01](https://github.com/MattiaRubino/dante/blob/f602a8008
 
 Distinguere supporti alternativi, requisiti congiunti e dipendenze di popolazione. Per conteggi, negazioni e graduatorie conservare anche il perimetro da cui dipendono omissioni e assenze. Non usare una formula di provenienza per query positive come se risolvesse da sola giudizi, negazioni, permessi o conoscenza generata.
 
+**Perimetro Timeline.** La lettura autorizzata del singolo orario usa la collocazione corrente, risolvendo gli intervalli locali mobili nel fuso dell’agenda. Per valutare una sovrapposizione serve anche la copertura della giornata della stessa persona, sessione e zona. Identità della pianificazione, versione e intervallo devono coincidere in una sola registrazione. Se manca questa seconda prova, sospendere il confronto. Le due letture della stessa pianificazione hanno una radice comune. L’importazione del programma e la conferma autonoma del docente restano rinviate.
+
 ### Eliminare una correzione non equivale a ripristinare il vecchio valore
 
 Se un orario è stato superato e successivamente si elimina la fonte che indicava il nuovo valore, distinguere tre casi. Una sospensione a termine lascia tornare la base ancora valida alla propria scadenza. Una rettifica che aveva invalidato il vecchio significato non lo rende di nuovo vero con la sua eliminazione. Una revoca esplicita di tutte le preferenze non deve riattivare una versione precedente o una copia. Quando è lecito conservare la sola condizione di superamento, usarla per impedire il ripiego. Se manca una base affidabile per ricostruire il valore corrente, lasciare il campo ignoto e risolverlo solo quando serve.
