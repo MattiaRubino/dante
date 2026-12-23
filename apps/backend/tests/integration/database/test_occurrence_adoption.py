@@ -1,5 +1,6 @@
 """One reviewed occurrence. Use real Temporal, owner access, guards and receipts."""
 
+import asyncio
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import uuid4, uuid7
@@ -12,6 +13,7 @@ from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat import move_receipt as receipt
 from dante.modules.chat import occurrence_move as move
+from dante.modules.chat.actions import confirm_instance
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.origin import CommandBasis, Operation, resolve
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
@@ -28,6 +30,7 @@ from dante.modules.temporal.session_runtime import SessionApplication
 from dante.platform.database.mappings.chat import ChatConversationRow, ChatTurnRow
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
 from dante.platform.database.references import NativeRef
+from dante.platform.http.problem import ProblemError
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 ZONE = "Europe/Rome"
@@ -108,11 +111,17 @@ async def offer(s: Scenario, *, notify: bool = True) -> tuple[move.Offer, Comman
         return plan, resolve(chat.chat_ref, chat.revision, uuid7(), Operation.ACCEPT, q, parent)
 
 
-async def accept(s: Scenario, basis: CommandBasis) -> receipt.Evidence:
+def confirmation(s: Scenario, question: str = "Confermo") -> ChatSend:
+    return ChatSend(
+        id=s.chat, parent=s.origin.turn, head=s.origin.turn, request=uuid4(), question=question
+    )
+
+
+async def accept(s: Scenario, basis: CommandBasis, question: str = "Confermo") -> receipt.Evidence:
     async with s.factory.begin() as db:
         parent = await db.get(ChatTurnRow, s.origin.turn)
         assert parent
-        return await move.accept(db, s.ctx, basis=basis, parent=parent, idle=3600)
+        return await confirm_instance(db, s.ctx, confirmation(s, question), parent, basis, 3600)
 
 
 async def test_single_materialized_placement_and_independent_notice(scene: Scenario) -> None:
@@ -223,7 +232,7 @@ async def test_receipt_write_failure_rolls_back_even_when_caller_catches(scene: 
         parent = await db.get(ChatTurnRow, s.origin.turn)
         assert parent
         with pytest.raises(DBAPIError, match="permission denied"):
-            await move.accept(db, s.ctx, basis=basis, parent=parent, idle=3600)
+            await confirm_instance(db, s.ctx, confirmation(s), parent, basis, 3600)
         current = await personal_day(db, s.ctx, DAY)
         assert current
         assert current.occupied[0].state == plan.source.state
@@ -268,3 +277,61 @@ async def test_lost_follow_up_cannot_replay_or_compensate_placement(
     async with s.factory.begin() as db:
         assert done == await receipt.settle(db, s.ctx, 3600, result.operation)
         assert len(await receipt.cards(db, s.ctx, 3600)) == int(terminal == "PUBLISHED")
+
+
+async def test_exact_consent_and_concurrent_consumption_recover_after_chat_removal(
+    scene: Scenario,
+) -> None:
+    s = scene
+    await seed(s)
+    plan, basis = await offer(s)
+    for wrong in ("No", "Confermo piano 2", "Confermo serie", "Confermo se necessario"):
+        with pytest.raises(ProtectedPlanError):
+            await accept(s, basis, wrong)
+    left, right = await asyncio.gather(accept(s, basis), accept(s, basis))
+    assert left == right
+    assert left.notice == "PENDING"
+    with pytest.raises(ProtectedPlanError):
+        await accept(s, replace(basis, turn=uuid7()))
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.chat_turn SET timeline_action=NULL WHERE turn_ref=%s",
+            (basis.predecessor,),
+        )
+        conn.execute(
+            "UPDATE dante.chat_conversation SET deleted=true,title='' WHERE chat_ref=%s",
+            (basis.conversation,),
+        )
+    a, b = await asyncio.gather(
+        receipt.recover(s.factory, s.ctx, 3600), receipt.recover(s.factory, s.ctx, 3600)
+    )
+    (done,) = a + b
+    assert done.notice == "PUBLISHED"
+    assert done.result == left.result
+    assert not await receipt.recover(s.factory, s.ctx, 3600)
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation WHERE schedule_ref=%s",
+            (plan.source.schedule,),
+        ).fetchone() == (1,)
+
+
+async def test_logout_fences_replay_and_delivery_without_erasing_the_fact(scene: Scenario) -> None:
+    s = scene
+    await seed(s)
+    plan, basis = await offer(s)
+    result = await accept(s, basis)
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET revoked_at=clock_timestamp(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+            (s.ctx.principal.auth_session_ref,),
+        )
+    with pytest.raises(ProblemError, match="session"):
+        await accept(s, basis)
+    with pytest.raises(ProblemError, match="session"):
+        await receipt.recover(s.factory, s.ctx, 3600)
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT notice_state,result_state FROM dante.plan_move_receipt WHERE proposal_ref=%s",
+            (plan.proposal,),
+        ).fetchall() == [("PENDING", result.result)]

@@ -21,7 +21,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 
 from . import changes as group
-from . import week
+from . import move_receipt, occurrence_move, origin, week
 from .change_basis import Bundle, Run, require
 from .contracts import ChatSend
 from .origin import CommandBasis
@@ -71,6 +71,25 @@ def requested_step(text: str, parent: ChatTurnRow | None) -> HomeOperation | Non
     if parent and parent.timeline_action and answer in _CANCEL:
         return HomeOperation.CONTROL
     return None
+
+
+async def confirm_instance(
+    db: AsyncSession,
+    ctx: DanteContext,
+    q: ChatSend,
+    parent: ChatTurnRow,
+    basis: CommandBasis,
+    idle: int,
+) -> move_receipt.Evidence:
+    """Typed boundary for one reviewed instance. Never infer consent from a generic ACCEPT."""
+    require(
+        decision(q.question) in _CONFIRM
+        and basis
+        == origin.resolve(
+            basis.conversation, basis.revision, basis.turn, HomeOperation.ACCEPT, q, parent
+        )
+    )
+    return await occurrence_move.accept(db, ctx, basis=basis, parent=parent, idle=idle, client=q.id)
 
 
 class Ticket(BaseModel):

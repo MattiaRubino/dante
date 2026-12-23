@@ -17,7 +17,7 @@ from dante.modules.intelligence.application.week_intent import Request, parse
 from dante.modules.temporal import application as cal
 from dante.modules.temporal import personal_plan
 from dante.modules.temporal import week_solver as ws
-from dante.modules.temporal.availability_guard import lock_roots, read_root
+from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
 from dante.platform.time import local_day_utc_bounds
 
@@ -48,6 +48,7 @@ class Snapshot:
     week: ws.Week
     stamp: str
     release: UUID | None
+    root: Root | None = None
 
 
 def clock(n: int) -> str:
@@ -155,7 +156,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
             )
         if floor > lo:
             week = replace(week, days=(replace(days[0], window=(floor, hi)), *days[1:]))
-    return Snapshot(request, week, stamp, release)
+    return Snapshot(request, week, stamp, release, root)
 
 
 def commands(snap: Snapshot, option: ws.Option) -> tuple[Change, ...]:
@@ -275,6 +276,9 @@ async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | N
         )
 
     result = await asyncio.to_thread(calculate)
+    # A writer may have committed while search ran without a lock.
+    # Discard even a negative answer if the optimistic basis has changed.
+    require(await read_root(run.db, run.actor) == snap.root)
     if result.status == "impossible":
         needed = sum(j.minutes for j in snap.week.jobs if j.priority is None)
         available = sum(
@@ -312,6 +316,7 @@ async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | N
         choices.append(Choice(starts=opt.starts, bundle=bundle))
         if steps and not req.simulate:
             prompts.append(run.say(f"«Confermo piano {n}»", f"“Confirm plan {n}”"))
+    require(await read_root(run.db, run.actor) == snap.root)
     if monotonic() > deadline:
         return run.say(
             "Tempo di verifica esaurito. Nessuna modifica.", "Verification timed out. No changes."

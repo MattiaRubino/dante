@@ -7,6 +7,7 @@ unambiguous civil times. Durations are indivisible. A day is a half-open window.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import ulp
 from time import monotonic
 from typing import Literal
 
@@ -196,32 +197,81 @@ def solve(w: Week, *, seconds: float = 1.5) -> Result:
         empty = sum(n == d.window[1] - d.window[0] for n, d in zip(p.free, w.days, strict=True))
         return p.moves, p.shift, p.missed, max(p.loads), -empty
 
-    distinct = score(a) != score(b)
+    def days_off(p: Option) -> tuple[int, ...]:
+        return tuple(
+            i for i, day in enumerate(w.days) if p.free[i] == day.window[1] - day.window[0]
+        )
+
+    distinct = score(a) != score(b) or days_off(a) != days_off(b)
     return Result("optimal", (a, b) if distinct else (a,), True)
+
+
+@dataclass(frozen=True)
+class Counterfactual:
+    status: Literal["avoidable", "necessary", "unknown"]
+    alternative: Option | None = None
+
+
+def compare(
+    w: Week,
+    option: Option,
+    *,
+    complete: bool,
+    seconds: float,
+    target: int | None = None,
+    exact_move: bool = False,
+) -> Counterfactual:
+    """No target tests keeping the calendar fixed. With X, keep X alone fixed
+    or exclude just its proposed destination. Other authorized moves stay free.
+    """
+    if type(complete) is not bool or not 0 < seconds <= 3 or (exact_move and target is None):
+        raise ValueError("invalid comparison")
+    if target is not None and (
+        type(target) is not int or not 0 <= target < len(w.jobs) or w.jobs[target].original is None
+    ):
+        raise ValueError("invalid target")
+    deadline = monotonic() + seconds
+    if audit(w, option.starts) != option:
+        raise ValueError("invalid witness")
+    if option.moves == 0 or (
+        target is not None and option.starts[target] == w.jobs[target].original
+    ):
+        return Counterfactual("avoidable", option)
+    pins = frozenset(
+        i
+        for i, j in enumerate(w.jobs)
+        if j.original is not None and (target is None or i == target) and not exact_move
+    )
+    exclude = None
+    if exact_move and target is not None:
+        start = option.starts[target]
+        if start is None:
+            raise ValueError("invalid destination")
+        exclude = (target, start)
+    result = search(w, deadline, False, pins=pins, exclude=exclude)
+    if result.options:
+        alternative = result.options[0]
+        check(all(alternative.starts[i] == w.jobs[i].original for i in pins))
+        if exclude:
+            check(alternative.starts[exclude[0]] != exclude[1])
+        return Counterfactual("avoidable", alternative)
+    return Counterfactual("necessary" if complete and result.status == "impossible" else "unknown")
 
 
 def necessity(
     w: Week, option: Option, target: int, *, complete: bool, seconds: float
 ) -> Literal["avoidable", "necessary", "unknown"]:
-    """Fix only X. A worse but legal schedule disproves necessity.
-
-    Mandatory work defines success. Never convert optional coverage or a
-    ranking preference into a hard constraint on the alternative.
-    """
-    if not 0 <= target < len(w.jobs) or not 0 < seconds <= 3:
-        raise ValueError("invalid comparison")
-    if w.jobs[target].original is None or audit(w, option.starts) != option:
-        raise ValueError("invalid witness")
-    if option.starts[target] == w.jobs[target].original:
-        return "avoidable"
-    result = search(w, monotonic() + seconds, False, pin=target)
-    if result.options:
-        check(result.options[0].starts[target] == w.jobs[target].original)
-        return "avoidable"
-    return "necessary" if complete and result.status == "impossible" else "unknown"
+    return compare(w, option, target=target, complete=complete, seconds=seconds).status
 
 
-def search(w: Week, deadline: float, balance_first: bool, *, pin: int | None = None) -> Result:
+def search(
+    w: Week,
+    deadline: float,
+    balance_first: bool,
+    *,
+    pins: frozenset[int] = frozenset(),
+    exclude: tuple[int, int] | None = None,
+) -> Result:
     m = cp.CpModel()
     starts = []
     present = []
@@ -252,7 +302,9 @@ def search(w: Week, deadline: float, balance_first: bool, *, pin: int | None = N
             m.add_implication(active, present[j.after])
             m.add(x >= starts[j.after] + w.jobs[j.after].minutes).only_enforce_if(active)
         if j.original is not None:
-            if i == pin:
+            if exclude and exclude[0] == i:
+                m.add(x != exclude[1])
+            if i in pins:
                 m.add(x == j.original)
             delta = m.new_int_var(0, len(w.days) * DAY, "")
             m.add_abs_equality(delta, x - j.original)
@@ -336,8 +388,9 @@ def search(w: Week, deadline: float, balance_first: bool, *, pin: int | None = N
         )
     objectives.extend(flexible)
     objectives.append(sum(starts))
-    if pin is not None:
-        objectives = [starts[pin]]
+    if pins or exclude:
+        # A feasibility certificate needs no preference optimization.
+        objectives = [present[exclude[0] if exclude else min(pins)]]
     solver = cp.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0
@@ -358,7 +411,13 @@ def search(w: Week, deadline: float, balance_first: bool, *, pin: int | None = N
             return Result("impossible")
         if status != cp.OPTIMAL:
             return Result("invalid")
-        m.add(target == solver.value(target))
+        # Integral objectives are small. CP-SAT can expose a one-ULP
+        # conversion error in the reported double (e.g. 3.0000000000000004).
+        # OPTIMAL and zero configured gaps remain mandatory.
+        cost = solver.value(target)
+        if not abs(solver.best_objective_bound - cost) <= ulp(cost):
+            return Result("invalid")
+        m.add(target == cost)
     values = tuple(
         solver.value(x) if solver.value(p) else None for x, p in zip(starts, present, strict=True)
     )

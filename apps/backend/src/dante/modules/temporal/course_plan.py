@@ -5,6 +5,7 @@ This is a read-only finite model. A solver outcome never authorizes adoption.
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from math import ulp
 from time import monotonic
 from typing import Literal
 from uuid import UUID
@@ -36,7 +37,10 @@ class Problem:
     def __post_init__(self) -> None:
         zone = ZoneInfo(self.zone)
         if (
-            not 0 < len(self.slots) <= 100
+            type(self.complete) is not bool
+            or (self.exact_count is not None and type(self.exact_count) is not int)
+            or any(type(i) is not int for i in self.prohibited)
+            or not 0 < len(self.slots) <= 100
             or not 1 <= self.minimum <= self.maximum <= 1440
             or not 0 <= self.preparation <= 1440
             or not 1 <= self.total <= 144000
@@ -88,7 +92,11 @@ def verify(problem: Problem, rows: tuple[Sitting, ...]) -> Witness:
     used = set()
     active = occupied = peak = 0
     for s in rows:
-        if s.slot in problem.prohibited or not 0 <= s.slot < len(problem.slots):
+        if (
+            type(s.slot) is not int
+            or s.slot in problem.prohibited
+            or not 0 <= s.slot < len(problem.slots)
+        ):
             raise ValueError("slot outside scope")
         slot = problem.slots[s.slot]
         day = slot.start.astimezone(zone).date()
@@ -181,7 +189,7 @@ def solve(problem: Problem, *, seconds: float) -> Result:
         cost = witness.peak if label == "peak" else len(rows)
         if (
             status != cp.OPTIMAL
-            or cost != solver.best_objective_bound
+            or not abs(solver.best_objective_bound - cost) <= ulp(cost)
             or cost != solver.value(objective)
         ):
             break

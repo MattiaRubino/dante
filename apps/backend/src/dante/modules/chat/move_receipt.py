@@ -6,7 +6,7 @@ from hashlib import sha256
 from uuid import UUID, uuid7
 
 from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.personal_plan import ProtectedPlanError, Source
@@ -122,6 +122,30 @@ async def settle(
             row.notice_state = "PUBLISHED"
         await db.flush()
     return _evidence(row)
+
+
+async def recover(
+    factory: async_sessionmaker[AsyncSession], ctx: DanteContext, idle: int
+) -> tuple[Evidence, ...]:
+    """Recover committed local obligations on authenticated reentry, without reading chat.
+    A fresh transaction cannot see e1 before commit. No delivery over external channels.
+    """
+    async with factory.begin() as db:
+        await require_interactive(db, ctx, idle, lock=True)
+        operations = (
+            await db.scalars(
+                select(Row.operation_id)
+                .where(
+                    Row.account_ref == ctx.principal.account_ref,
+                    Row.self_person_ref == ctx.self_person_ref,
+                    Row.notice_state == "PENDING",
+                )
+                .order_by(Row.due_before, Row.operation_id)
+                .limit(25)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+        return tuple([await settle(db, ctx, idle, operation) for operation in operations])
 
 
 @dataclass(frozen=True, slots=True)

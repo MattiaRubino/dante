@@ -159,7 +159,13 @@ async def preview(
 
 
 async def accept(
-    db: AsyncSession, ctx: DanteContext, *, basis: CommandBasis, parent: ChatTurnRow, idle: int
+    db: AsyncSession,
+    ctx: DanteContext,
+    *,
+    basis: CommandBasis,
+    parent: ChatTurnRow,
+    idle: int,
+    client: UUID,
 ) -> move_receipt.Evidence:
     """Called under the conversation lock, after an explicit acceptance gesture."""
     require(db.in_transaction() and basis.permits(Operation.ACCEPT, parent))
@@ -187,6 +193,21 @@ async def accept(
         )
     )
     async with db.begin_nested():
+        await require_interactive(db, ctx, idle, lock=True)
+        # Serialize duplicate consumers before the first receipt read, including
+        # across processes. The public Home admission also owns this row.
+        require(
+            await db.scalar(
+                select(ChatConversationRow.chat_ref)
+                .where(
+                    ChatConversationRow.account_ref == plan.owner,
+                    ChatConversationRow.chat_ref == plan.conversation,
+                    ChatConversationRow.client_ref == client,
+                    ChatConversationRow.deleted.is_(False),
+                )
+                .with_for_update()
+            )
+        )
         await require_interactive(db, ctx, idle, lock=True)
         committed = await move_receipt.lookup(db, ctx, basis.turn, plan.model_dump_json())
         if committed:

@@ -96,3 +96,43 @@ def test_fixed_target_leaves_every_other_move_available_even_when_more_expensive
     assert week.necessity(blocked, proposal, 0, complete=True, seconds=1e-10) == "unknown"
     with pytest.raises(ValueError, match="witness"):
         week.necessity(blocked, replace(proposal, moves=0), 0, complete=True, seconds=1)
+
+
+def test_any_change_target_and_precise_transformation_have_different_proofs() -> None:
+    w = week.Week(
+        (week.Day((607, 787)),),
+        (week.Job(60, original=607), week.Job(60, original=667), week.Job(60, only=(607, 727))),
+    )
+    option = week.audit(w, (727, 667, 607))
+    assert week.compare(w, option, complete=True, seconds=1).status == "necessary"
+    alt = week.compare(w, option, target=0, complete=False, seconds=1)
+    assert alt.status == "avoidable"
+    assert alt.alternative == week.audit(w, (607, 727, 667))
+    multi = week.Week(
+        (week.Day((607, 787)),), (week.Job(60, original=607), week.Job(60, only=(607, 667)))
+    )
+    moved = week.audit(multi, (667, 607))
+    assert week.necessity(multi, moved, 0, complete=True, seconds=1) == "necessary"
+    different = week.compare(multi, moved, target=0, exact_move=True, complete=True, seconds=1)
+    assert different.alternative
+    assert different.alternative.starts[0] not in (607, 667)
+    one = replace(multi, days=(week.Day((607, 727)),))
+    with pytest.raises(ValueError, match="invalid witness"):
+        week.compare(one, moved, target=0, exact_move=True, complete=True, seconds=1)
+    assert (
+        week.compare(
+            one, week.audit(one, moved.starts), target=0, exact_move=True, complete=True, seconds=1
+        ).status
+        == "necessary"
+    )
+
+
+def test_transition_margin_and_optional_predecessor_cannot_be_ignored() -> None:
+    day = week.Day((960, 1080), ((1050, 1110),))
+    meeting = week.Job(60, only=(960, 1020))
+    assert week.solve(week.Week((day,), (meeting,), gap=25)).status == "optimal"
+    for gap in (40, 25 + 10):
+        assert week.solve(week.Week((day,), (meeting,), gap=gap)).status == "impossible"
+    optional = week.Week((day,), (week.Job(10, priority=1), week.Job(20, after=0)))
+    with pytest.raises(ValueError, match="Unverified"):
+        week.audit(optional, (None, 995))

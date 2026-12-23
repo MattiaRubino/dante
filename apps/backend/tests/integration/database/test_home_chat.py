@@ -1538,6 +1538,7 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         "result",
         "week",
         "week_stale",
+        "week_stale_outside",
         "week_move",
         "week_limits",
         "event_series",
@@ -1620,9 +1621,11 @@ async def test_calendar_edits_verify_every_receipt(
                 assert report.count("Inglese") == 1
                 assert report.count("Palestra") == 1
                 assert report.count("Call") == 1
-            if case == "week_stale":
+            if case in ("week_stale", "week_stale_outside"):
                 assert "Confermo piano 1" in await send(proposal_text)
-                start = datetime(2090, 3, 11, 19, tzinfo=UTC).replace(tzinfo=None)
+                start = datetime(
+                    2090, 3, 8 if case == "week_stale" else 11, 19, tzinfo=UTC
+                ).replace(tzinfo=None)
                 await author.create_event(
                     self_person_ref=user.self_person_ref,
                     operation_id="late",
