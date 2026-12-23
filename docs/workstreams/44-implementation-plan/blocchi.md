@@ -341,6 +341,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B10 · Stime e adattamento
 
+**[Uscite verificate sul candidato locale](registro.md#esito-b10)** · [Percorso e rientro](produttori.md#stime-b10). Verifica positiva E2 con politica sintetica. In Home rimane l’ordine neutro.
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Escludere auto-rinforzo da copie, esposizioni e suggerimenti. Verificare anche la scelta indipendente successiva.
 
 **Prerequisiti.** [B08](#b08), [B09](#b09). **Profili.** [H11](../../architecture/ai/43-low-level-design/profili-operativi.md#h11), [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12), [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25).

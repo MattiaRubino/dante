@@ -2,6 +2,20 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+<a id="stime-b10"></a>
+
+## B10 · Dalle registrazioni alla valutazione
+
+**E0.** [Home](../../../apps/backend/src/dante/modules/chat/preferences.py) usa ancora il proprietario B08 per target, data, settimana, sospensione e maschere per campo. Un’indicazione applicabile al turno prevale sul proprio campo. Un divieto esclude la fascia prima dello spareggio. Un fatto di esecuzione non scrive una preferenza.
+
+**E1.** Il chiamante interno autorizzato identifica la coorte, la finestra civile già convertita in istanti, il metodo, il regime e le occasioni. Nel profilo corrente una Activity corrisponde a un’occasione. L’istante previsto colloca le occasioni prive di esecuzione. Il primo avvio effettivo colloca una registrazione. Il [lettore Temporal](../../../apps/backend/src/dante/modules/temporal/recording_evidence.py) esige l’appartenenza di tutte le attività. La sola presenza di parti nominate non certifica la chiusura della principale. Una dichiarazione sulla principale è un solo esito, anche se propagata. Unire intervalli sulla stessa persona dopo aver separato le pause. La mediana usa le singole occasioni complete, il tempo personale totale usa l’unione. I due aggregati rispondono a domande diverse.
+
+Il [raccordo](../../../apps/backend/src/dante/modules/chat/adaptation.py) acquisisce nell’ordine il contesto dell’account e la radice Temporal. Una prova H10 completa con conteggio ammesso e insieme esatto consente di chiudere il denominatore. Per le sole registrazioni disponibili omettere il tasso. Ricontrollare nella transazione di consegna ambito, scadenza, generazione, insieme e versioni anche per un risultato vuoto. Un cambiamento impone di rileggere le finestre interessate. Nessuna cache durevole. La lettura corrente non ricostruisce da sola una proposta storica.
+
+**E2.** Il [valutatore](../../../apps/backend/src/dante/modules/intelligence/application/choices.py) riceve una decisione, le alternative praticabili alla scelta e la [vista del server](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) con il riscontro tecnico della stessa pagina. Nessun segnale implicito di attenzione. Escludere copie, precompilazioni, scelte forzate, automatismi e opportunità cambiate. Risolvere le revisioni prima del conteggio. Le radici ritirate rimangono escluse. Applicare solo uno spareggio binario per gruppo equivalente e conservare l’ordine interno. Controllare le posizioni, il margine residuo togliendo un episodio e il confronto senza ciascun periodo. Il risultato scade entro la prima scadenza dei contributi o della politica.
+
+**Rientro.** La revoca, la sospensione, la scadenza o la perdita di una prova impongono ordine neutro fra alternative tuttora autorizzate e valide. Se cambia il problema scartare anche l’anteprima. Una ripresa richiede una nuova lettura. Nessuna famiglia reale possiede qui una politica qualificata. Il [percorso settimanale](../../../apps/backend/src/dante/modules/chat/week.py) verifica di nuovo ogni alternativa e conserva l’ordine del proprietario. Non raccoglie esposizioni, non emette nuovi incarichi e non cambia un piano adottato. [Prove](registro.md#esito-b10).
+
 <a id="ricerca-b09"></a>
 
 ## B09 · Ricerca privata e ricostruzione

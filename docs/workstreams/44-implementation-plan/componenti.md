@@ -2,6 +2,12 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B10 · Stime e adattamento
+
+- G19. [Temporal](../../../apps/backend/src/dante/modules/temporal/recording_evidence.py) legge identità, versioni, tentativi e pause. [Home](../../../apps/backend/src/dante/modules/chat/adaptation.py) ricontrolla permessi, revisione personale e popolazione. [E0/E1](../../../apps/backend/src/dante/modules/intelligence/application/estimates.py) separa dichiarazioni e consuntivo. [Preferenze](../../../apps/backend/src/dante/modules/chat/preferences.py) conserva la risoluzione di B08.
+- G19. [Criteri](../../../apps/backend/src/dante/modules/intelligence/application/criteria.py), [episodi e spareggio](../../../apps/backend/src/dante/modules/intelligence/application/choices.py) e [anteprima settimanale](../../../apps/backend/src/dante/modules/chat/week.py). La verifica dei piani precede la numerazione. Solo il confronto controllato usa prove sintetiche di esposizione.
+- G30. [Confronti temporali](../../../apps/backend/src/dante/modules/intelligence/application/adaptation_review.py) per errore di durata, sottostime, astensione e confronto appaiato. [Limiti e rientro](produttori.md#stime-b10) · [Evidenza](registro.md#esito-b10).
+
 ## Aggiornamento B09 · Ricerca e contesto
 
 - G09. Il [piano di acquisizione](../../../apps/backend/src/dante/modules/chat/context.py) precede la ricerca nel ramo. Il [compositore](../../../apps/backend/src/dante/modules/chat/planner.py) conserva gruppo, limiti e ingombro per rotta. [Ledger](../../../apps/backend/src/dante/modules/chat/ledger.py) e [consegna](../../../apps/backend/src/dante/modules/chat/service.py) ricontrollano le dipendenze.
