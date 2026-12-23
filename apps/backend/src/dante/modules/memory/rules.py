@@ -1,0 +1,146 @@
+"""One field per adoption. Time of knowledge never substitutes for effective time."""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from itertools import pairwise
+from typing import Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+from dante.platform.time import local_day_utc_bounds
+
+type Dimension = Literal["minutes", "period"]
+type Period = Literal["morning", "afternoon", "evening"]
+type Change = Literal["SET", "MASK", "REMOVE_OVERRIDE", "RETIRE_BASE"]
+type Level = tuple[bool, str]
+
+
+def expiry(now: datetime, zone: str) -> datetime:
+    local = now.astimezone(ZoneInfo(zone)).date()
+    return local_day_utc_bounds(local + timedelta(days=7 - local.weekday()), zone)[0]
+
+
+class FieldChange(BaseModel):
+    """KEEP is absence in a patch. An explicit null never clears a value."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    dimension: Dimension
+    weekly: bool = Field(strict=True)
+    operation: Change
+    minutes: int | None = Field(default=None, ge=1, le=1440, strict=True)
+    period: Period | None = None
+
+    @model_validator(mode="after")
+    def validate_change(self) -> FieldChange:
+        supplied = self.model_fields_set & {"minutes", "period"}
+        if self.operation == "SET":
+            if supplied != {self.dimension} or getattr(self, self.dimension) is None:
+                raise ValueError("one_typed_value_required")
+        elif supplied or self.weekly != (self.operation != "RETIRE_BASE"):
+            raise ValueError("invalid_field_operation")
+        return self
+
+
+class MemoryChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    request: UUID
+    expected: UUID | None
+    action: Literal["EDIT", "PAUSE", "RESUME", "FORGET", "FORGET_ALL"]
+    confirm_erasure: bool = Field(default=False, strict=True)
+    target: UUID | None = None
+    changes: tuple[FieldChange, ...] = Field(default=(), max_length=4)
+    zone: str = Field(min_length=1, max_length=255)
+    # The origin week shown to the user. Revalidate it at adoption.
+    week_end: datetime | None = None
+    effective_from: datetime | None = None
+
+    @model_validator(mode="after")
+    def validate_scope(self) -> MemoryChange:
+        erases = self.action in {"FORGET", "FORGET_ALL"} or any(
+            c.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE"} for c in self.changes
+        )
+        if erases != self.confirm_erasure:
+            raise ValueError("confirm_exact_erasure")
+        if (self.action in ("EDIT", "FORGET")) != (self.target is not None):
+            raise ValueError("invalid_target")
+        if (self.action == "EDIT") != bool(self.changes):
+            raise ValueError("invalid_scope")
+        if len({(c.weekly, c.dimension) for c in self.changes}) != len(self.changes):
+            raise ValueError("duplicate_field")
+        if any(c.weekly for c in self.changes) != (self.week_end is not None):
+            raise ValueError("week_required")
+        if any(
+            t is not None and t.utcoffset() is None for t in (self.week_end, self.effective_from)
+        ):
+            raise ValueError("naive_time")
+        if self.effective_from is not None and (
+            not self.changes or any(c.weekly or c.operation != "SET" for c in self.changes)
+        ):
+            raise ValueError("base_correction_only")
+        return self
+
+
+@dataclass(frozen=True)
+class Resolution:
+    minutes: Rule | None
+    period: Rule | None
+
+    @property
+    def values(self) -> tuple[int | None, str | None]:
+        return (
+            self.minutes.minutes if self.minutes else None,
+            self.period.period if self.period else None,
+        )
+
+
+def layers(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Level, Rule]:
+    """Only for a single authorized target. An expired replacement never restores an old exception."""
+    current: dict[Level, Rule] = {}
+    for r in rows:
+        key = (r.weekly, r.dimension)
+        if (
+            r.confirmed_at <= known
+            and r.since_at <= at
+            and (key not in current or r.generation > current[key].generation)
+        ):
+            current[key] = r
+    return {k: v for k, v in current.items() if v.ends_at is None or at < v.ends_at}
+
+
+def resolve(rows: Iterable[Rule], at: datetime, known: datetime) -> Resolution:
+    available = layers(rows, at, known)
+
+    def pick(dimension: Dimension) -> Rule | None:
+        # A mask is a decision, not a missing value.
+        return available.get((True, dimension), available.get((False, dimension)))
+
+    return Resolution(pick("minutes"), pick("period"))
+
+
+def segments(
+    rows: list[Rule], start: datetime, end: datetime, known: datetime
+) -> list[tuple[datetime, datetime, Resolution]]:
+    if end <= start:
+        raise ValueError("empty_interval")
+    edges = sorted(
+        {start, end}
+        | {
+            x
+            for r in rows
+            if r.confirmed_at <= known
+            for x in (r.since_at, r.ends_at)
+            if x and start < x < end
+        }
+    )
+    result: list[tuple[datetime, datetime, Resolution]] = []
+    for left, right in pairwise(edges):
+        current = resolve(rows, left, known)
+        if result and result[-1][2] == current:
+            result[-1] = (result[-1][0], right, current)
+        else:
+            result.append((left, right, current))
+    return result

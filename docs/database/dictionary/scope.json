@@ -112,21 +112,22 @@
       "AI-1.3",
       "AI-2",
       "AI-WORK",
-      "AI-AVAILABILITY"
+      "AI-AVAILABILITY",
+      "AI-MEMORY"
     ],
     "standalone_entries": {
-      "tables": 264,
+      "tables": 266,
       "views": 5,
       "routines": 281,
-      "total": 550
+      "total": 552
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 546
+      "physical_indexes": 552
     },
     "constraints": {
-      "foreign_keys": 473,
-      "check_constraints": 666
+      "foreign_keys": 477,
+      "check_constraints": 670
     }
   },
   "technical_foundation": {

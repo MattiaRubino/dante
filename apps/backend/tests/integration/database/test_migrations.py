@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261222_214"
+_CURRENT_HEAD = "20261223_215"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -288,10 +288,81 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve private notification opening evidence"):
+    with pytest.raises(
+        RuntimeError, match="Preserve field-level memory restrictions and withdrawals"
+    ):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+def test_confirmed_preferences_split_without_new_consent(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    """Compare the real 205 reader's two levels across a DST boundary after upgrade."""
+    command.upgrade(alembic_config, "20261222_214")
+    db = provisioned_database
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    account, person, target, base, exception = (uuid7() for _ in range(5))
+    with psycopg.connect(**credentials) as conn:
+        conn.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+            (account,),
+        )
+        row = conn.execute(
+            "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+            (account, person),
+        ).fetchone()
+        assert row
+        person = row[0]
+        conn.execute("INSERT INTO dante.activity VALUES (%s)", (target,))
+        conn.execute(
+            "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,'Synthetic',now())",
+            (target, person),
+        )
+        conn.execute(
+            """INSERT INTO dante.activity_preference VALUES
+           (%s,%s,%s,false,45,'evening','Europe/Rome','2027-03-01 11:00Z',NULL,'2027-03-01 11:00Z',%s),
+           (%s,%s,%s,true,NULL,'morning','Europe/Rome','2027-03-26 11:00Z','2027-03-28 22:00Z','2027-03-26 11:00Z',%s)""",
+            (account, person, target, base, account, person, target, exception),
+        )
+        before = conn.execute(
+            """SELECT temporary,minutes,period,zone_id,since_at,until_at,confirmed_at,revision
+            FROM dante.activity_preference WHERE account_ref=%s ORDER BY temporary""",
+            (account,),
+        ).fetchall()
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**credentials) as conn:
+        assert (
+            conn.execute(
+                """SELECT weekly,max(minutes),max(period),zone_id,since_at,ends_at,confirmed_at,revision
+            FROM dante.activity_preference WHERE account_ref=%s AND target_ref=%s AND self_person_ref=%s
+            AND disposition='SET' AND origin='LEGACY' AND generation=1
+            GROUP BY weekly,zone_id,since_at,ends_at,confirmed_at,revision ORDER BY weekly""",
+                (account, target, person),
+            ).fetchall()
+            == before
+        )
+        assert conn.execute(
+            "SELECT dimension,weekly FROM dante.activity_preference ORDER BY weekly,dimension"
+        ).fetchall() == [("minutes", False), ("period", False), ("period", True)]
+        assert conn.execute(
+            "SELECT memory_paused,memory_revision,memory_generation FROM dante.account_application_context WHERE account_ref=%s",
+            (account,),
+        ).fetchone() == (None, None, 1)
+        assert conn.execute("SELECT count(*) FROM dante.memory_support").fetchone() == (0,)
+        with pytest.raises(psycopg.errors.UndefinedColumn):
+            conn.execute(
+                "DELETE FROM dante.activity_preference WHERE activity_ref=%s AND temporary",
+                (target,),
+            )
+
+
+def test_opening_still_refuses_downgrade(provisioned_database: Any, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, "20261222_214")
+    with pytest.raises(RuntimeError, match="Preserve private notification opening evidence"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261222_214"}
 
 
 def test_watch_failure_still_refuses_downgrade(

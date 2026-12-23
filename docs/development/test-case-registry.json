@@ -533,6 +533,14 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_memory_rules.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Check typed field commands, civil week boundaries, bitemporal resolution and alternative independent evidence.",
+      "invariant": "Null operations, duplicates and incompatible scopes fail closed. Masks never fall through and evidence copies are not independent.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
@@ -6173,6 +6181,14 @@
       "contract_id": "AI-DIALOGUE",
       "purpose": "Prove personal Temporal availability, current authorization and checkpoint recovery under concurrent PostgreSQL writers.",
       "invariant": "A definitive continuous window requires complete coverage under the current guard. Revocation, partial checkpoints and stale snapshots cannot certify a decision.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+      "suite": "postgresql",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise per-field adoption under the live owner lock, including stale pages, replay, source withdrawal, protected recovery and concurrent requests.",
+      "invariant": "Current permissions and receipts fence projections. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
       "status": "QUALIFIED"
     },
     {

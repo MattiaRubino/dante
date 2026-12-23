@@ -3,13 +3,26 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import cast
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.memory.owner import apply, inventory, selected_rules
+from dante.modules.memory.rules import (
+    FieldChange,
+    MemoryChange,
+    Period,
+    layers,
+    resolve,
+    segments,
+)
+from dante.modules.memory.rules import (
+    expiry as expiry,
+)
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -139,11 +152,6 @@ def describe(minutes: int | None, period: str | None, it: bool) -> str:
     return " · ".join(values)
 
 
-def expiry(now: datetime, zone: str) -> datetime:
-    local = now.astimezone(ZoneInfo(zone)).date()
-    return local_day_utc_bounds(local + timedelta(days=7 - local.weekday()), zone)[0]
-
-
 def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
     text = normalized(q.question)
     if parent and parent.proposal_revision and text in _YES | _NO:
@@ -193,6 +201,10 @@ async def preference(
                 "Nothing saved. Specify one activity and a duration in minutes or time of day.",
             )
         return None
+    if deciding and parent:
+        previous = _TARGET.fullmatch(normalized(parent.question))
+        if previous and previous[1] in ("dimentica", "forget"):
+            target = previous
     forgetting = bool(target and target[1] in ("dimentica", "forget"))
     if (deciding or forgetting or action in {"pause", "resume"}) and "?" in q.question:
         return say("Non ho effettuato modifiche.", "No changes made.")
@@ -201,23 +213,37 @@ async def preference(
             "Per gestire le preferenze scrivimi un nuovo messaggio senza citazioni.",
             "Use a new message without quotes to manage preferences.",
         )
-    if (forgetting or action in {"pause", "resume"}) and basis.operation is not Operation.CONTROL:
+    if (
+        not deciding
+        and (forgetting or action in {"pause", "resume"})
+        and basis.operation is not Operation.CONTROL
+    ):
         raise ValueError("Invalid control basis")
     if action in {"pause", "resume"}:
-        owner.memory_revision = uuid7()
-        owner.memory_paused = action == "pause"
+        await apply(
+            db,
+            ctx,
+            MemoryChange(
+                request=basis.turn,
+                expected=owner.memory_revision,
+                action="PAUSE" if action == "pause" else "RESUME",
+                zone=ctx.effective_zone_id,
+            ),
+            now,
+        )
         if owner.memory_paused:
             return say(
                 "Memoria sospesa. Le preferenze restano salvate ma non verranno usate.",
                 "Memory paused. Saved preferences won't be used.",
             )
         return say("Memoria riattivata.", "Memory resumed.")
-    if owner.memory_paused and not forgetting:
+    inspecting = action == "inspect" or bool(
+        target
+        and target[1].startswith(("cosa ricordi", "che cosa ricordi", "what do you remember"))
+    )
+    if owner.memory_paused and not forgetting and not inspecting:
         return say("La memoria è sospesa.", "Memory is paused.")
-    account = ctx.principal.account_ref
     actor = ctx.self_person_ref
-    scope = (Rule.account_ref == account, Rule.self_person_ref == actor)
-    await db.execute(delete(Rule).where(*scope, Rule.until_at <= now))
     if deciding:
         if parent is None:
             raise ValueError("Invalid local request state")
@@ -228,14 +254,21 @@ async def preference(
             or not parent.proposal_activity_ref
         ):
             return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-        owner.memory_revision = uuid7()
         if text in _NO:
+            owner.memory_revision = uuid7()
+            if forgetting:
+                return say("Cancellazione annullata.", "Deletion cancelled.")
             return say("Preferenza non salvata.", "Preference not saved.")
         choice = declaration(parent.question)
         if (
-            not choice
+            (not forgetting and not choice)
             or parent.read_zone != ctx.effective_zone_id
-            or (choice.weekly and expiry(parent.created_at, parent.read_zone) <= now)
+            or (
+                choice
+                and choice.weekly
+                and expiry(parent.created_at, parent.read_zone)
+                != expiry(now, ctx.effective_zone_id)
+            )
         ):
             return say(
                 "È cambiato il periodo o il fuso. Ripeti la preferenza.",
@@ -276,24 +309,22 @@ async def preference(
                 or parent.proposal_revision != owner.memory_revision
             ):
                 return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-            existing_rule = await db.scalar(
-                select(Rule).where(
-                    *scope,
-                    Rule.activity_ref == selected.activity_ref,
-                    Rule.temporary == choice.weekly,
-                )
+            current = layers(
+                await selected_rules(db, owner, [selected.activity_ref], now), now, now
             )
-            if existing_rule and (
-                existing_rule.minutes,
-                existing_rule.period,
-                existing_rule.until_at,
-            ) == (choice.minutes, choice.period, until):
+            if all(
+                (field := current.get((choice.weekly, dim))) is not None
+                and getattr(field, dim) == value
+                and field.ends_at == until
+                for dim, value in (("minutes", choice.minutes), ("period", choice.period))
+                if value is not None
+            ):
                 return Reply(("Preferenza già salvata. " if it else "Already saved. ") + label)
             owner.memory_revision = uuid7()
             prompt = (
-                "Salvo questa preferenza per le altre chat? Sostituirà quella dello stesso tipo per questa attività."
+                "Salvo questa preferenza per le altre chat? Cambieranno solo i campi indicati."
                 if it
-                else "Save this preference across chats? It replaces the existing preference of this type for this activity."
+                else "Save this preference across chats? Only the specified fields will change."
             )
             return Reply(label + "\n\n" + prompt, selected.activity_ref, owner.memory_revision)
         if parent is None:
@@ -303,123 +334,162 @@ async def preference(
                 "L'attività è cambiata. Non ho salvato nulla.",
                 "The activity changed. Nothing saved.",
             )
-        await db.execute(
-            delete(Rule).where(
-                *scope, Rule.activity_ref == selected.activity_ref, Rule.temporary == choice.weekly
+        updates = []
+        if choice.minutes is not None:
+            updates.append(
+                FieldChange(
+                    dimension="minutes",
+                    weekly=choice.weekly,
+                    operation="SET",
+                    minutes=choice.minutes,
+                )
             )
-        )
-        db.add(
-            Rule(
-                account_ref=account,
-                self_person_ref=actor,
-                activity_ref=selected.activity_ref,
-                temporary=choice.weekly,
-                period=choice.period,
-                minutes=choice.minutes,
-                zone_id=ctx.effective_zone_id,
-                since_at=now,
-                until_at=until,
-                confirmed_at=now,
-                revision=uuid7(),
+        if choice.period:
+            updates.append(
+                FieldChange(
+                    dimension="period",
+                    weekly=choice.weekly,
+                    operation="SET",
+                    period=cast(Period, choice.period),
+                )
             )
+        await apply(
+            db,
+            ctx,
+            MemoryChange(
+                request=basis.turn,
+                expected=parent.proposal_revision,
+                action="EDIT",
+                target=selected.activity_ref,
+                changes=tuple(updates),
+                zone=ctx.effective_zone_id,
+                week_end=until,
+            ),
+            now,
+            proposal=parent,
         )
-        await db.flush()
         return Reply(("Preferenza salvata. " if it else "Preference saved. ") + label)
     if forgetting and selected:
-        owner.memory_revision = uuid7()
-        await db.execute(delete(Rule).where(*scope, Rule.activity_ref == selected.activity_ref))
+        if not deciding:
+            if not await inventory(db, owner, now, target=selected.activity_ref):
+                return say(
+                    "Non ho preferenze salvate per questa attività.",
+                    "No saved preferences for this activity.",
+                )
+            owner.memory_revision = uuid7()
+            prompt = (
+                "Elimino tutte le preferenze di questa attività, comprese le eccezioni e le versioni precedenti? Chat, appuntamenti e monitoraggi resteranno invariati. Confermi?"
+                if it
+                else "Delete all preferences for this activity, including exceptions and previous versions? Chats, events and monitors will remain unchanged. Confirm?"
+            )
+            return Reply(
+                literal(selected.title) + "\n\n" + prompt,
+                selected.activity_ref,
+                owner.memory_revision,
+            )
+        if not parent or parent.proposal_activity_ref != selected.activity_ref:
+            return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
+        await apply(
+            db,
+            ctx,
+            MemoryChange(
+                request=basis.turn,
+                expected=owner.memory_revision,
+                action="FORGET",
+                confirm_erasure=True,
+                target=selected.activity_ref,
+                zone=ctx.effective_zone_id,
+            ),
+            now,
+            proposal=parent,
+        )
         return say(
             "Non conserverò preferenze per questa attività. La cronologia resta invariata.",
             "No preferences retained for this activity. History is unchanged.",
         )
-    query = (
-        select(Rule, Activity.title)
-        .join(Activity, Activity.activity_ref == Rule.activity_ref)
-        .where(
-            *scope,
-            Activity.self_person_ref == actor,
-            Activity.retired_at.is_(None),
-            Rule.since_at <= now,
-        )
+    targets = await inventory(
+        db, owner, now, target=selected.activity_ref if selected else None, limit=101
     )
-    if selected:
-        query = query.where(Rule.activity_ref == selected.activity_ref)
-    # Inspection lists the two independent records. An applicability question
-    # resolves each dimension once, falling back only for unspecified fields.
-    effective = bool(
-        target
-        and not target[1].startswith(("cosa ricordi", "che cosa ricordi", "what do you remember"))
-    )
-    rows = await db.execute(
-        query.order_by(Activity.title, Rule.activity_ref, Rule.temporary.desc()).limit(101)
-    )
-    material = rows.all()
-    if effective and material:
-        first, name = material[0]
-        base = material[-1][0]
-        values = describe(first.minutes or base.minutes, first.period or base.period, it)
-        suffix = ""
-        if first.until_at:
-            through = first.until_at.astimezone(ZoneInfo(first.zone_id)).date() - timedelta(days=1)
-            suffix = f" · {'fino al' if it else 'through'} {through} ({first.zone_id})"
-        return Reply(
-            ("Preferenza attuale" if it else "Current preference")
-            + f" · {literal(name)} · {values}{suffix}"
-        )
+    rows = await selected_rules(db, owner, [ref for ref, _, _ in targets], now, inspect=inspecting)
     lines = []
-    for rule, name in material:
-        details = describe(rule.minutes, rule.period, it)
-        if rule.until_at:
-            through = rule.until_at.astimezone(ZoneInfo(rule.zone_id)).date() - timedelta(days=1)
-            details += f" · {'fino al' if it else 'through'} {through} ({rule.zone_id})"
-        else:
-            details += " · base"
-        lines.append(
-            f"- {literal(name)} · {details} · {rule.confirmed_at.astimezone(ZoneInfo(rule.zone_id)):%Y-%m-%d}"
-        )
+    for ref, name, retired in targets[:100]:
+        entries = [r for r in rows if r.target_ref == ref]
+        if not inspecting and not retired:
+            result = resolve(entries, now, now)
+            fields = [r for r in (result.minutes, result.period) if r]
+            if not fields:
+                continue
+            suffix = next((_through(r, it) for r in fields if r.weekly), "")
+            masks = [_details(r, it) for r in fields if r.disposition == "MASK"]
+            values = " · ".join(filter(None, [describe(*result.values, it), *masks]))
+            return Reply(
+                ("Preferenza attuale" if it else "Current preference")
+                + f" · {literal(name)} · {values}{suffix}"
+            )
+        for rule in layers(entries, now, now).values():
+            details = _details(rule, it) + (_through(rule, it) if rule.weekly else " · base")
+            if retired:
+                details += " · " + ("ritirata" if it else "retired")
+            lines.append(
+                f"- {literal(name)} · {details} · {rule.confirmed_at.astimezone(ZoneInfo(rule.zone_id)):%Y-%m-%d}"
+            )
+    pause = ("Memoria sospesa. " if it else "Memory paused. ") if owner.memory_paused else ""
     if not lines:
-        return say(
-            "Non ho preferenze salvate per questa richiesta.",
-            "No saved preferences match this request.",
+        return Reply(
+            pause
+            + (
+                "Non ho preferenze salvate per questa richiesta."
+                if it
+                else "No saved preferences match this request."
+            )
         )
     return Reply(
-        ("Preferenze confermate in chat" if it else "Preferences confirmed in chat")
+        pause
+        + ("Preferenze confermate" if it else "Confirmed preferences")
         + "\n\n"
         + "\n".join(lines[:100])
-        + (" …" if len(lines) > 100 else "")
+        + (" …" if len(lines) > 100 or len(targets) > 100 else "")
     )
+
+
+def _through(rule: Rule, it: bool) -> str:
+    if not rule.ends_at:
+        return ""
+    through = rule.ends_at.astimezone(ZoneInfo(rule.zone_id)).date() - timedelta(days=1)
+    return f" · {'fino al' if it else 'through'} {through} ({rule.zone_id})"
+
+
+def _details(rule: Rule, it: bool) -> str:
+    if rule.disposition == "MASK":
+        if rule.dimension == "period":
+            return "fascia sospesa" if it else "time preference suspended"
+        return "durata sospesa" if it else "duration preference suspended"
+    return describe(rule.minutes, rule.period, it)
 
 
 async def applicable(
     db: AsyncSession, ctx: DanteContext, refs: set[UUID], day: date, now: datetime, it: bool
 ) -> dict[UUID, str]:
-    """Only explicit combined requests, exact visible activity identities and present or future days."""
+    """Resolve the useful day, not the instant at which the person asked."""
     if not refs:
         return {}
     start, end = local_day_utc_bounds(day, ctx.effective_zone_id)
     if end <= now:
         return {}
-    instant = max(start, now)
-    rows = await db.scalars(
-        select(Rule)
-        .join(Owner, Owner.account_ref == Rule.account_ref)
-        .join(Activity, Activity.activity_ref == Rule.activity_ref)
-        .where(
-            Owner.account_ref == ctx.principal.account_ref,
-            Owner.self_person_ref == ctx.self_person_ref,
-            Owner.memory_paused.is_not(True),
-            Rule.self_person_ref == ctx.self_person_ref,
-            Rule.activity_ref.in_(refs),
-            Activity.self_person_ref == ctx.self_person_ref,
-            Activity.retired_at.is_(None),
-            Rule.since_at <= instant,
-            Rule.confirmed_at <= now,
-            Rule.until_at.is_(None) | (Rule.until_at >= end),
-        )
-        .order_by(Rule.temporary)
-    )
-    values: dict[UUID, tuple[int | None, str | None]] = {}
-    for rule in rows:
-        minutes, period = values.get(rule.activity_ref, (None, None))
-        values[rule.activity_ref] = (rule.minutes or minutes, rule.period or period)
-    return {ref: describe(*pair, it) for ref, pair in values.items()}
+    owner = await db.get(Owner, ctx.principal.account_ref)
+    if not owner or owner.self_person_ref != ctx.self_person_ref or owner.memory_paused:
+        return {}
+    rows = await selected_rules(db, owner, list(refs), now)
+    result = {}
+    for ref in refs:
+        rules = [r for r in rows if r.target_ref == ref]
+        if not rules:
+            continue
+        periods = segments(rules, max(start, now), end, now)
+        if len(periods) > 1:
+            result[ref] = (
+                "preferenze variabili nella giornata" if it else "preferences vary during the day"
+            )
+        elif values := describe(*periods[0][2].values, it):
+            result[ref] = values
+    return result

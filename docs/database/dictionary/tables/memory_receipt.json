@@ -1,0 +1,298 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.memory_receipt",
+    "type": "table",
+    "schema": "dante",
+    "name": "memory_receipt",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Minimal replay and withdrawal witness for the lifetime of the owner context. Never reproduce removed values.",
+  "classification": {
+    "persistence_role": "memory_receipt",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/09-regole.md",
+      "docs/architecture/ai/43-low-level-design/09-controllo.md",
+      "docs/architecture/ai/43-low-level-design/dati-personali.md"
+    ],
+    "domain_concepts": [
+      "Account",
+      "Person",
+      "Activity"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-MEMORY",
+    "alembic_revision": "20261223_215",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.chat",
+      "symbol": "MemoryReceiptRow"
+    },
+    "runtime_acl_stage": "AI-MEMORY"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated owner.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Current self scope.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "request_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated logical request key.",
+        "semantic_type": null,
+        "value_contract": "Authenticated logical request key."
+      },
+      {
+        "name": "intent",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Equality digest of the normalized, request-bound command.",
+        "semantic_type": null,
+        "value_contract": "Equality digest of the normalized, request-bound command."
+      },
+      {
+        "name": "action",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Closed personal rule or control operation.",
+        "semantic_type": null,
+        "value_contract": "Closed personal rule or control operation."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Committed use generation.",
+        "semantic_type": null,
+        "value_contract": "Committed use generation."
+      },
+      {
+        "name": "revision",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Opaque revision after the command.",
+        "semantic_type": null,
+        "value_contract": "Opaque revision after the command."
+      },
+      {
+        "name": "recorded_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Server knowledge time.",
+        "semantic_type": null,
+        "value_contract": "Server knowledge time."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_memory_receipt",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "request_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_memory_receipt_owner",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_memory_receipt_generation",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "generation"
+        ],
+        "reason": "Stable database row identity.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_memory_receipt_command",
+        "expression_contract": "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW')",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_memory_receipt",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "request_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_memory_receipt_generation",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "generation"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Account and self person under context serialization.",
+    "chronology": "Generation of the canonical mutation.",
+    "immutability_policy": "No runtime update of recorded evidence."
+  },
+  "lifecycle": {
+    "retention": "Minimal replay and withdrawal witness for the lifetime of the owner context. Never reproduce removed values.",
+    "redaction": "No message content, personal value or activity title.",
+    "retirement_tombstone": null,
+    "delete_behavior": "The lifetime of the owner context bounds the replay guard. Source deletion does not erase the guard."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify field integrity, owner isolation, restricted runtime grants, replay and prevention of reuse after withdrawal."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_personal_memory.py",
+      "apps/backend/tests/integration/database/test_home_chat.py"
+    ],
+    "staged_evidence": []
+  }
+}

@@ -115,6 +115,10 @@ import type {
   LifeAreaReorderResponse,
   LifeAreaResponse,
   MaterializedActivityOriginResponse,
+  MemoryChange,
+  MemoryPage,
+  MemoryQuery,
+  MemoryResult,
   MovementPolicyMutationResponse,
   MutationRequest,
   NotificationBadge,
@@ -4807,6 +4811,126 @@ export const chatWindow = async (
     status: res.status,
     headers: res.headers,
   } as chatWindowResponse;
+};
+
+export type memoryApplyResponse200 = {
+  data: MemoryResult;
+  status: 200;
+};
+
+export type memoryApplyResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type memoryApplyResponseSuccess = memoryApplyResponse200 & {
+  headers: Headers;
+};
+export type memoryApplyResponseError = memoryApplyResponse422 & {
+  headers: Headers;
+};
+
+export type memoryApplyResponse =
+  memoryApplyResponseSuccess | memoryApplyResponseError;
+
+export const getMemoryApplyUrl = () => {
+  return `/api/v1/memory/change`;
+};
+
+/**
+ * @summary Change
+ */
+export const memoryApply = async (
+  memoryChange: MemoryChange,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<memoryApplyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getMemoryApplyUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(memoryChange),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: memoryApplyResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as memoryApplyResponse;
+};
+
+export type memoryListResponse200 = {
+  data: MemoryPage;
+  status: 200;
+};
+
+export type memoryListResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type memoryListResponseSuccess = memoryListResponse200 & {
+  headers: Headers;
+};
+export type memoryListResponseError = memoryListResponse422 & {
+  headers: Headers;
+};
+
+export type memoryListResponse =
+  memoryListResponseSuccess | memoryListResponseError;
+
+export const getMemoryListUrl = () => {
+  return `/api/v1/memory/list`;
+};
+
+/**
+ * @summary Listing
+ */
+export const memoryList = async (
+  memoryQuery: MemoryQuery,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<memoryListResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getMemoryListUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(memoryQuery),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: memoryListResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as memoryListResponse;
 };
 
 export type notificationBadgeResponse200 = {

@@ -1,0 +1,272 @@
+"""Private owner. All mutations serialize on the same account context as Home."""
+
+from collections.abc import Sequence
+from datetime import datetime
+from hashlib import sha256
+from uuid import UUID, uuid7
+
+from pydantic import BaseModel
+from sqlalchemy import delete, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.modules.temporal.availability_guard import lock_roots
+from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Owner,
+)
+from dante.platform.database.mappings.chat import (
+    ActivityPreferenceRow as Rule,
+)
+from dante.platform.database.mappings.chat import (
+    ChatConversationRow as Conversation,
+)
+from dante.platform.database.mappings.chat import (
+    ChatTurnRow as Turn,
+)
+from dante.platform.database.mappings.chat import (
+    MemoryReceiptRow as Receipt,
+)
+from dante.platform.database.mappings.chat import (
+    MemorySupportRow as Support,
+)
+
+from .rules import MemoryChange, expiry
+
+
+class MemoryConflictError(Exception):
+    """Opaque to the caller. Re-read state before a different decision."""
+
+
+class MemoryResult(BaseModel):
+    applied: UUID
+    current: UUID | None
+    replay: bool
+
+
+async def locked(db: AsyncSession, ctx: DanteContext) -> Owner:
+    owner = await db.scalar(
+        select(Owner)
+        .where(
+            Owner.account_ref == ctx.principal.account_ref,
+            Owner.self_person_ref == ctx.self_person_ref,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not owner:
+        raise MemoryConflictError
+    return owner
+
+
+def _record(
+    db: AsyncSession, owner: Owner, key: UUID, intent: str, action: str, now: datetime
+) -> UUID:
+    owner.memory_generation += 1
+    revision = uuid7()
+    owner.memory_revision = revision
+    db.add(
+        Receipt(
+            account_ref=owner.account_ref,
+            self_person_ref=owner.self_person_ref,
+            request_ref=key,
+            intent=intent,
+            action=action,
+            generation=owner.memory_generation,
+            revision=revision,
+            recorded_at=now,
+        )
+    )
+    return revision
+
+
+async def apply(
+    db: AsyncSession,
+    ctx: DanteContext,
+    command: MemoryChange,
+    now: datetime,
+    *,
+    proposal: Turn | None = None,
+) -> MemoryResult:
+    owner = await locked(db, ctx)
+    account, person = owner.account_ref, owner.self_person_ref
+    origin = "CHAT" if proposal is not None else "SETTINGS"
+    payload = command.model_dump(exclude_none=True, mode="json")
+    payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
+    digest = sha256(
+        repr((origin, proposal.turn_ref if proposal else None, payload)).encode()
+    ).hexdigest()
+    prior = await db.get(Receipt, (account, person, command.request))
+    if prior:
+        if prior.intent != digest:
+            raise MemoryConflictError
+        return MemoryResult(applied=prior.revision, current=owner.memory_revision, replay=True)
+    if command.expected != owner.memory_revision or command.zone != ctx.effective_zone_id:
+        raise MemoryConflictError
+    if command.week_end is not None and command.week_end != expiry(now, command.zone):
+        raise MemoryConflictError
+    if command.effective_from and command.effective_from > now:
+        raise MemoryConflictError
+    if owner.memory_paused and any(c.operation == "SET" for c in command.changes):
+        raise MemoryConflictError
+    target = command.target
+    scope = [Rule.account_ref == account, Rule.self_person_ref == person]
+    if target:
+        await lock_roots(db, person)
+        scope.append(Rule.target_ref == target)
+        if command.action == "FORGET" and not await db.scalar(
+            select(Rule.field_ref).where(*scope).limit(1)
+        ):
+            raise MemoryConflictError
+        if command.action == "EDIT" and not await db.scalar(
+            select(Activity.activity_ref).where(
+                Activity.activity_ref == target,
+                Activity.self_person_ref == person,
+                Activity.retired_at.is_(None),
+            )
+        ):
+            raise MemoryConflictError
+    if proposal is not None and (
+        proposal.status != "completed"
+        or proposal.proposal_revision is None
+        or proposal.proposal_revision != command.expected
+        or proposal.proposal_activity_ref != target
+        or proposal.read_zone != command.zone
+        or not await db.scalar(
+            select(Conversation.chat_ref).where(
+                Conversation.account_ref == account,
+                Conversation.chat_ref == proposal.chat_ref,
+                Conversation.head_ref == proposal.turn_ref,
+                Conversation.deleted.is_(False),
+            )
+        )
+    ):
+        raise MemoryConflictError
+    revision = _record(db, owner, command.request, digest, command.action, now)
+    if command.action in {"PAUSE", "RESUME"}:
+        owner.memory_paused = command.action == "PAUSE"
+    if command.action in {"FORGET", "FORGET_ALL"}:
+        # Physical erasure includes prior versions. Dependent supports cascade.
+        await db.execute(delete(Rule).where(*scope))
+    for op in command.changes:
+        if op.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE"}:
+            await db.execute(
+                delete(Rule).where(*scope, Rule.weekly == op.weekly, Rule.dimension == op.dimension)
+            )
+            continue
+        ref = uuid7()
+        db.add(
+            Rule(
+                account_ref=account,
+                self_person_ref=person,
+                target_ref=target,
+                weekly=op.weekly,
+                minutes=op.minutes,
+                period=op.period,
+                zone_id=command.zone,
+                since_at=command.effective_from or now,
+                ends_at=command.week_end if op.weekly else None,
+                confirmed_at=now,
+                revision=revision,
+                field_ref=ref,
+                dimension=op.dimension,
+                disposition=op.operation,
+                generation=owner.memory_generation,
+                origin=origin,
+            )
+        )
+        if proposal is not None:
+            await db.flush()
+            db.add(
+                Support(
+                    account_ref=account,
+                    self_person_ref=person,
+                    field_ref=ref,
+                    turn_ref=proposal.turn_ref,
+                    root_ref=proposal.turn_ref,
+                    purpose="EXPLAIN_ADOPTION",
+                    generation=owner.memory_generation,
+                )
+            )
+    await db.flush()
+    return MemoryResult(applied=revision, current=revision, replay=False)
+
+
+async def withdraw_chat(db: AsyncSession, account: UUID, chat: UUID, now: datetime) -> None:
+    """Remove pointers to the conversation and copies rooted in it, without removing an adoption."""
+    owner = await db.scalar(
+        select(Owner)
+        .where(Owner.account_ref == account)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not owner:
+        return
+    turns = select(Turn.turn_ref).where(Turn.chat_ref == chat)
+    await db.execute(
+        delete(Support)
+        .where(
+            Support.account_ref == account,
+            Support.self_person_ref == owner.self_person_ref,
+            or_(Support.turn_ref.in_(turns), Support.root_ref.in_(turns)),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    # Also invalidate in-flight projections which relied on absence of a source.
+    key = uuid7()
+    _record(db, owner, key, sha256(key.bytes).hexdigest(), "WITHDRAW", now)
+    await db.flush()
+
+
+async def selected_rules(
+    db: AsyncSession, owner: Owner, refs: Sequence[UUID], known: datetime, *, inspect: bool = False
+) -> list[Rule]:
+    if not refs or (owner.memory_paused and not inspect):
+        return []
+    query = (
+        select(Rule)
+        .join(Activity, Activity.activity_ref == Rule.target_ref)
+        .where(
+            Rule.account_ref == owner.account_ref,
+            Rule.self_person_ref == owner.self_person_ref,
+            Activity.self_person_ref == owner.self_person_ref,
+            Rule.target_ref.in_(refs),
+            Rule.generation <= owner.memory_generation,
+            Rule.confirmed_at <= known,
+        )
+    )
+    if not inspect:
+        query = query.where(Activity.retired_at.is_(None))
+    return list(await db.scalars(query))
+
+
+async def inventory(
+    db: AsyncSession,
+    owner: Owner,
+    now: datetime,
+    *,
+    after: UUID | None = None,
+    target: UUID | None = None,
+    limit: int = 50,
+) -> list[tuple[UUID, str, bool]]:
+    if not 1 <= limit <= 101:
+        raise ValueError("invalid_page")
+    query = select(Activity.activity_ref, Activity.title, Activity.retired_at.is_not(None)).where(
+        Activity.self_person_ref == owner.self_person_ref,
+        select(Rule.field_ref)
+        .where(
+            Rule.account_ref == owner.account_ref,
+            Rule.self_person_ref == owner.self_person_ref,
+            Rule.generation <= owner.memory_generation,
+            Rule.target_ref == Activity.activity_ref,
+            Rule.confirmed_at <= now,
+            Rule.since_at <= now,
+            or_(Rule.ends_at.is_(None), Rule.ends_at > now),
+        )
+        .exists(),
+    )
+    if target:
+        query = query.where(Activity.activity_ref == target)
+    if after:
+        query = query.where(Activity.activity_ref > after)
+    return list((await db.execute(query.order_by(Activity.activity_ref).limit(limit))).tuples())

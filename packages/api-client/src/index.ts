@@ -1,6 +1,8 @@
 export * from './generated/model';
 export * from './runtime/client';
 export {
+  memoryList,
+  memoryApply,
   notificationBadge,
   notificationOpen,
   notificationList,

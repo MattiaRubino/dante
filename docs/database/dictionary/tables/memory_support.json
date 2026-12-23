@@ -1,0 +1,346 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.memory_support",
+    "type": "table",
+    "schema": "dante",
+    "name": "memory_support",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Optional support for explaining an independently adopted field. Remove when the source, root or field is withdrawn.",
+  "classification": {
+    "persistence_role": "memory_support",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/09-regole.md",
+      "docs/architecture/ai/43-low-level-design/09-controllo.md",
+      "docs/architecture/ai/43-low-level-design/dati-personali.md"
+    ],
+    "domain_concepts": [
+      "Account",
+      "Person",
+      "Activity"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-MEMORY",
+    "alembic_revision": "20261223_215",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.chat",
+      "symbol": "MemorySupportRow"
+    },
+    "runtime_acl_stage": "AI-MEMORY"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated owner.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Current self scope.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "field_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Independent immutable field revision, UUIDv7.",
+        "semantic_type": null,
+        "value_contract": "Independent immutable field revision, UUIDv7."
+      },
+      {
+        "name": "turn_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Contributing turn in the authenticated scope.",
+        "semantic_type": null,
+        "value_contract": "Contributing turn in the authenticated scope."
+      },
+      {
+        "name": "root_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original declaration, shared by dependent copies.",
+        "semantic_type": null,
+        "value_contract": "Original declaration, shared by dependent copies."
+      },
+      {
+        "name": "purpose",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Explain adoption only. No ranking or model rights.",
+        "semantic_type": null,
+        "value_contract": "Explain adoption only. No ranking or model rights."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Owner generation at adoption, one for imported rules.",
+        "semantic_type": null,
+        "value_contract": "Owner generation at adoption, one for imported rules."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_memory_support",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "field_ref",
+        "turn_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_memory_support_field",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "field_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "activity_preference",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "field_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_memory_support_turn",
+        "columns": [
+          "turn_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_turn",
+          "columns": [
+            "turn_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_memory_support_root",
+        "columns": [
+          "root_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_turn",
+          "columns": [
+            "turn_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_memory_support_use",
+        "expression_contract": "purpose='EXPLAIN_ADOPTION' AND generation>0",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_memory_support",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "field_ref",
+          "turn_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_memory_support_root",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "root_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_memory_support_turn",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "turn_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Account and self person under context serialization.",
+    "chronology": "Generation of the canonical mutation.",
+    "immutability_policy": "No runtime update of recorded evidence."
+  },
+  "lifecycle": {
+    "retention": "Optional support for explaining an independently adopted field. Remove when the source, root or field is withdrawn.",
+    "redaction": "No message content, personal value or activity title.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Forget by owner or cascade on source deletion."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "DELETE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify field integrity, owner isolation, restricted runtime grants, replay and prevention of reuse after withdrawal."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_personal_memory.py",
+      "apps/backend/tests/integration/database/test_home_chat.py"
+    ],
+    "staged_evidence": []
+  }
+}

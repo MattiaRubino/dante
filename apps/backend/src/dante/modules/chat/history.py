@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.memory.owner import withdraw_chat
 from dante.modules.watches.authority import Authority, WorkError
 from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
@@ -290,6 +291,7 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
     elif m.action in ("pin", "unpin"):
         c.pinned = m.action == "pin"
     else:
+        await withdraw_chat(db, owner, c.chat_ref, datetime.now(UTC))
         c.deleted = True
         c.title = ""
         c.head_ref = c.read_ref = None

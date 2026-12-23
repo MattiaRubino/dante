@@ -4896,6 +4896,10 @@
         "title": "Card",
         "type": "object"
       },
+      "Change": {
+        "enum": ["SET", "MASK", "REMOVE_OVERRIDE", "RETIRE_BASE"],
+        "type": "string"
+      },
       "ChatChange": {
         "additionalProperties": false,
         "properties": {
@@ -7492,6 +7496,10 @@
         "title": "DependencyFindingResponse",
         "type": "object"
       },
+      "Dimension": {
+        "enum": ["minutes", "period"],
+        "type": "string"
+      },
       "DisplayPreferences": {
         "additionalProperties": false,
         "properties": {
@@ -9294,6 +9302,48 @@
         "title": "ExplicitExtraOccurrenceRequest",
         "type": "object"
       },
+      "FieldChange": {
+        "additionalProperties": false,
+        "description": "KEEP is absence in a patch. An explicit null never clears a value.",
+        "properties": {
+          "dimension": {
+            "$ref": "#/components/schemas/Dimension"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Change"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Period"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekly": {
+            "title": "Weekly",
+            "type": "boolean"
+          }
+        },
+        "required": ["dimension", "weekly", "operation"],
+        "title": "FieldChange",
+        "type": "object"
+      },
       "FinishedWorkItem": {
         "additionalProperties": false,
         "properties": {
@@ -9868,6 +9918,309 @@
         "title": "MaterializedActivityOriginResponse",
         "type": "object"
       },
+      "MemoryChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": ["EDIT", "PAUSE", "RESUME", "FORGET", "FORGET_ALL"],
+            "title": "Action",
+            "type": "string"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            },
+            "maxItems": 4,
+            "title": "Changes",
+            "type": "array"
+          },
+          "confirm_erasure": {
+            "default": false,
+            "title": "Confirm Erasure",
+            "type": "boolean"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "week_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week End"
+          },
+          "zone": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": ["request", "expected", "action", "zone"],
+        "title": "MemoryChange",
+        "type": "object"
+      },
+      "MemoryCursor": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "format": "uuid",
+            "title": "After",
+            "type": "string"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "week_end": {
+            "format": "date-time",
+            "title": "Week End",
+            "type": "string"
+          }
+        },
+        "required": ["after", "revision", "generation", "week_end"],
+        "title": "MemoryCursor",
+        "type": "object"
+      },
+      "MemoryEntry": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "target": {
+            "format": "uuid",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": ["target", "name", "retired", "fields"],
+        "title": "MemoryEntry",
+        "type": "object"
+      },
+      "MemoryField": {
+        "properties": {
+          "dimension": {
+            "enum": ["minutes", "period"],
+            "title": "Dimension",
+            "type": "string"
+          },
+          "effective": {
+            "title": "Effective",
+            "type": "boolean"
+          },
+          "masked": {
+            "title": "Masked",
+            "type": "boolean"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "origin": {
+            "enum": ["CHAT", "LEGACY", "SETTINGS"],
+            "title": "Origin",
+            "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "enum": ["morning", "afternoon", "evening"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "recorded": {
+            "format": "date-time",
+            "title": "Recorded",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "source_available": {
+            "title": "Source Available",
+            "type": "boolean"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "weekly": {
+            "title": "Weekly",
+            "type": "boolean"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "weekly",
+          "minutes",
+          "period",
+          "masked",
+          "zone",
+          "since",
+          "until",
+          "recorded",
+          "origin",
+          "source_available",
+          "effective"
+        ],
+        "title": "MemoryField",
+        "type": "object"
+      },
+      "MemoryPage": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
+          "more": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "week_end": {
+            "format": "date-time",
+            "title": "Week End",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "generation",
+          "paused",
+          "zone",
+          "week_end",
+          "entries",
+          "more"
+        ],
+        "title": "MemoryPage",
+        "type": "object"
+      },
       "MemoryPart": {
         "additionalProperties": false,
         "properties": {
@@ -9912,6 +10265,51 @@
         },
         "required": ["clause", "as_of", "kind", "result", "controlled_ref"],
         "title": "MemoryPart",
+        "type": "object"
+      },
+      "MemoryQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "MemoryQuery",
+        "type": "object"
+      },
+      "MemoryResult": {
+        "properties": {
+          "applied": {
+            "format": "uuid",
+            "title": "Applied",
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "replay": {
+            "title": "Replay",
+            "type": "boolean"
+          }
+        },
+        "required": ["applied", "current", "replay"],
+        "title": "MemoryResult",
         "type": "object"
       },
       "MovePart": {
@@ -12608,6 +13006,10 @@
         "required": ["password_recovery_ref", "secret", "new_password"],
         "title": "PasswordResetRequest",
         "type": "object"
+      },
+      "Period": {
+        "enum": ["morning", "afternoon", "evening"],
+        "type": "string"
       },
       "PersonReferentResponse": {
         "additionalProperties": false,
@@ -34343,6 +34745,84 @@
         },
         "summary": "Read Chat",
         "tags": ["chat"]
+      }
+    },
+    "/api/v1/memory/change": {
+      "post": {
+        "operationId": "memoryApply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change",
+        "tags": ["memory"]
+      }
+    },
+    "/api/v1/memory/list": {
+      "post": {
+        "operationId": "memoryList",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing",
+        "tags": ["memory"]
       }
     },
     "/api/v1/notifications/badge": {

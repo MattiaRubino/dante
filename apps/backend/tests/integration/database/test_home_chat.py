@@ -1209,7 +1209,11 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
         assert "sospesa" in await send(fresh, "Cosa ricordi?")
         assert "riattivata" in await send(fresh, "Riattiva la memoria")
         assert "Salvo" in await send(fresh, "Per Inglese preferisco 40 minuti")
-        assert "conserverò" in await send(key, "Dimentica Inglese")
+        assert "Confermi?" in await send(key, "Dimentica Inglese")
+        assert "annullata" in await send(key, "No")
+        assert "25 min" in await send(key, "Cosa ricordi?")
+        assert "Confermi?" in await send(key, "Dimentica Inglese")
+        assert "conserverò" in await send(key, "Confermo")
         assert "non è più valida" in await send(fresh, "Sì")
         async with factory.begin() as db:
             assert await db.scalar(select(ActivityPreferenceRow)) is None

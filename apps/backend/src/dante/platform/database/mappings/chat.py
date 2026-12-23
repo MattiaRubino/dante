@@ -161,28 +161,114 @@ class ActivityPreferenceRow(Base):
             ondelete="CASCADE",
         ),
         ForeignKeyConstraint(
-            ["activity_ref", "self_person_ref"],
+            ["target_ref", "self_person_ref"],
             ["dante.activity_intention.activity_ref", "dante.activity_intention.self_person_ref"],
             name="fk_preference_activity",
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "(minutes IS NOT NULL OR period IS NOT NULL) AND minutes BETWEEN 1 AND 1440 AND period IN ('morning','afternoon','evening')",
+            "(disposition='SET' AND ( (dimension='minutes' AND minutes IS NOT NULL AND minutes BETWEEN 1 AND 1440 AND period IS NULL) OR (dimension='period' AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening')))) OR (disposition='MASK' AND weekly AND minutes IS NULL AND period IS NULL AND dimension IN ('minutes','period'))",
             name="value",
         ),
         CheckConstraint(
-            "(temporary = (until_at IS NOT NULL)) AND (until_at IS NULL OR until_at > since_at) AND char_length(zone_id) BETWEEN 1 AND 255",
+            "(weekly = (ends_at IS NOT NULL)) AND (ends_at IS NULL OR ends_at > since_at) AND char_length(zone_id) BETWEEN 1 AND 255",
             name="window",
+        ),
+        CheckConstraint(
+            "uuid_extract_version(field_ref) IS NOT DISTINCT FROM 7 AND generation>0 AND origin IN ('LEGACY','CHAT','SETTINGS')",
+            name="lineage",
+        ),
+        Index(
+            "uq_preference_generation",
+            *["account_ref", "self_person_ref", "target_ref", "weekly", "dimension", "generation"],
+            unique=True,
         ),
     )
     account_ref: Mapped[UUID] = mapped_column(primary_key=True)
-    self_person_ref: Mapped[UUID]
-    activity_ref: Mapped[UUID] = mapped_column(primary_key=True)
-    temporary: Mapped[bool] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    target_ref: Mapped[UUID]
+    weekly: Mapped[bool]
     minutes: Mapped[int | None]
     period: Mapped[str | None] = mapped_column(Text)
     zone_id: Mapped[str] = mapped_column(Text)
     since_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    until_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revision: Mapped[UUID]
+    field_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    dimension: Mapped[str] = mapped_column(Text)
+    disposition: Mapped[str] = mapped_column(Text)
+    generation: Mapped[int] = mapped_column(BigInteger)
+    origin: Mapped[str] = mapped_column(Text)
+
+
+class MemoryReceiptRow(Base):
+    __tablename__ = "memory_receipt"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_memory_receipt_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW')",
+            name="command",
+        ),
+        UniqueConstraint(
+            *["account_ref", "self_person_ref", "generation"], name="uq_memory_receipt_generation"
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    request_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    intent: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    generation: Mapped[int] = mapped_column(BigInteger)
+    revision: Mapped[UUID]
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class MemorySupportRow(Base):
+    __tablename__ = "memory_support"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref", "field_ref"],
+            [
+                "dante.activity_preference.account_ref",
+                "dante.activity_preference.self_person_ref",
+                "dante.activity_preference.field_ref",
+            ],
+            name="fk_memory_support_field",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["turn_ref"],
+            ["dante.chat_turn.turn_ref"],
+            name="fk_memory_support_turn",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["root_ref"],
+            ["dante.chat_turn.turn_ref"],
+            name="fk_memory_support_root",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("purpose='EXPLAIN_ADOPTION' AND generation>0", name="use"),
+        Index(
+            "ix_memory_support_root", *["account_ref", "self_person_ref", "root_ref"], unique=False
+        ),
+        Index(
+            "ix_memory_support_turn", *["account_ref", "self_person_ref", "turn_ref"], unique=False
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    field_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    turn_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    root_ref: Mapped[UUID]
+    purpose: Mapped[str] = mapped_column(Text)
+    generation: Mapped[int] = mapped_column(BigInteger)
