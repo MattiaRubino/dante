@@ -1,0 +1,252 @@
+"""Only independent, simultaneous, counterbalanced comparisons may break a tie."""
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from fractions import Fraction
+from uuid import UUID, uuid7
+
+import pytest
+
+from dante.modules.intelligence.application.adaptation_review import compare
+from dante.modules.intelligence.application.choices import (
+    Cause,
+    Comparison,
+    Episode,
+    Frontier,
+    Policy,
+    Ranking,
+    independent,
+    rank_tie,
+    vote,
+)
+from dante.modules.intelligence.application.criteria import (
+    Alternative,
+    Equivalence,
+    apply_period,
+    exact,
+)
+from dante.modules.intelligence.application.estimates import Guidance, Span
+from dante.modules.intelligence.application.turn_graph import DisplayAck, PresentedView
+
+NOW = datetime(2026, 1, 15, tzinfo=UTC)
+DAY = timedelta(days=1)
+Q = Comparison(uuid7(), uuid7(), uuid7(), uuid7(), uuid7(), ("am", "pm"))
+P = Policy(
+    uuid7(), Q, Span(NOW - 10 * DAY, NOW + 10 * DAY), 12 * DAY, 4, 2, Fraction(1, 4), qualified=True
+)
+LIVE = Frontier(Q, uuid7(), P.revision, 1, True, NOW - 15 * DAY)
+SIG = Equivalence(uuid7(), Q.method, Fraction(40), "minutes", uuid7(), uuid7(), uuid7(), uuid7())
+A = Alternative(uuid7(), SIG, (exact(0), exact(40)), 1, "am")
+B = replace(A, ref=uuid7(), neutral=2, feature="pm")
+NEUTRAL = (A.ref, B.ref)
+
+
+def episode(
+    period: UUID, first: bool, chosen: Alternative = B, at: datetime = NOW - DAY
+) -> Episode:
+    decision = uuid7()
+    shown = NEUTRAL if first else NEUTRAL[::-1]
+    view = PresentedView(
+        uuid7(), uuid7(), Q.subject, uuid7(), decision, uuid7(), 3, uuid7(), at + DAY, shown
+    )
+    return Episode(
+        decision,
+        1,
+        uuid7(),
+        Q,
+        Q.subject,
+        period,
+        at,
+        at,
+        Cause.MANUAL,
+        view,
+        (DisplayAck(view, shown),),
+        view.basis,
+        uuid7(),
+        (A, B),
+        frozenset(shown),
+        chosen.ref,
+        True,
+    )
+
+
+def history() -> tuple[Episode, ...]:
+    return tuple(episode(p, first) for p in (uuid7(), uuid7(), uuid7()) for first in (True, False))
+
+
+def rank(rows: tuple[Episode, ...], live: Frontier = LIVE) -> Ranking:
+    return rank_tie((B, A), Q, NOW, P, live, lambda: rows)
+
+
+@pytest.mark.parametrize("cause", [c for c in Cause if c != Cause.MANUAL])
+def test_forced_automatic_or_suggested_choices_cannot_vote(cause: Cause) -> None:
+    rows = tuple(replace(r, cause=cause) for r in history())
+    assert not rank(rows).support
+    assert rank(rows).ordered == NEUTRAL
+
+
+def test_generated_unseen_or_infeasible_alternatives_do_not_lose() -> None:
+    r = history()[0]
+    assert vote(r)
+    for change in (
+        replace(r, acknowledgements=()),
+        replace(r, acknowledgements=(DisplayAck(r.view, (B.ref,)),)),
+        replace(r, acknowledgements=(DisplayAck(replace(r.view, page=uuid7()), NEUTRAL),)),
+        replace(r, view=replace(r.view, revision=4)),
+        replace(r, eligibility=uuid7()),
+        replace(r, actor=uuid7()),
+        replace(r, changed=True),
+        replace(r, feasible=frozenset({B.ref})),
+        replace(r, default=B.ref),
+        replace(r, independent=False),
+        replace(r, offered=(A, replace(B, costs=(exact(1), exact(40))))),
+    ):
+        assert vote(change) is None
+    blocked = tuple(replace(episode(uuid7(), True), feasible=frozenset({B.ref})) for _ in range(10))
+    assert not independent(blocked, LIVE, NOW, P.history)
+    # Both alternatives on an unrendered second page, no cross-page inference.
+    other = replace(r.view, page=uuid7(), options=(uuid7(),))
+    assert vote(replace(r, acknowledgements=(DisplayAck(other, other.options),))) is None
+
+
+def test_three_feasible_options_two_presented_only_compare_those_two() -> None:
+    row = history()[0]
+    evening = replace(B, ref=uuid7(), feature="evening")
+    expanded = replace(row, offered=(A, B, evening), feasible=row.feasible | {evening.ref})
+    assert vote(expanded) == vote(row)
+    assert vote(replace(expanded, selected=evening.ref)) is None
+
+
+def test_replica_correction_and_retraction_cannot_create_extra_episodes() -> None:
+    r = history()[0]
+    other = replace(r.view, session=uuid7())
+    copy = replace(r, view=other, acknowledgements=(DisplayAck(other, other.options),))
+    assert len(independent((r, copy, r), LIVE, NOW, P.history)) == 1
+    edit = replace(r, revision=2, selected=A.ref, received=NOW)
+    votes = independent((edit, r, copy), LIVE, NOW, P.history)
+    assert len(votes) == 1
+    assert votes[0].side == 1
+    assert independent((r, edit), LIVE, NOW - DAY, P.history)[0].side == -1
+    assert not independent((edit, r), replace(LIVE, removed=frozenset({r.root})), NOW, P.history)
+    assert not independent((r, replace(copy, selected=A.ref)), LIVE, NOW, P.history)
+    assert not independent((r, replace(edit, cause=Cause.WITHDRAWN)), LIVE, NOW, P.history)
+    repeated = replace(history()[0], root=r.root)
+    assert not independent((r, repeated), LIVE, NOW, P.history)
+    # A suggested copy is not a second choice, a later independent decision is.
+    suggestion = replace(r, cause=Cause.COPY, independent=False)
+    assert len(independent((suggestion, history()[0]), LIVE, NOW, P.history)) == 1
+
+
+def test_neutral_without_qualified_policy_or_equivalence_never_reads_history() -> None:
+    def forbidden() -> tuple[Episode, ...]:
+        pytest.fail("profile should not be read")
+
+    for policy in (None, replace(P, qualified=False), replace(P, revision=uuid7())):
+        assert rank_tie((B, A), Q, NOW, policy, LIVE, forbidden).ordered == NEUTRAL
+    for b in (
+        replace(B, signature=None),
+        replace(B, signature=replace(SIG, goal=uuid7())),
+        replace(B, costs=(exact(1), exact(40))),
+        replace(B, costs=(None, exact(40))),
+    ):
+        assert rank_tie((A, b), Q, NOW, P, LIVE, forbidden).ordered == NEUTRAL
+    third = replace(A, ref=uuid7(), feature="evening", neutral=3)
+    assert not rank_tie((A, B, third), Q, NOW, P, LIVE, forbidden).support
+    assert not rank_tie((A, B), Q, NOW, P, replace(LIVE, permitted=False), forbidden).support
+
+
+def test_order_bias_dominant_period_and_decisive_single_choice_require_abstention() -> None:
+    one_position = tuple(episode(uuid7(), False) for _ in range(8))
+    assert not rank(one_position).support
+    first_always = tuple(episode(uuid7(), True, A) for _ in range(4)) + one_position
+    assert not rank(first_always).support
+    period = uuid7()
+    dominant = (
+        *(episode(period, bool(i % 2)) for i in range(8)),
+        episode(uuid7(), True, A),
+        episode(uuid7(), False, A),
+    )
+    assert not rank(dominant).support
+    periods = (uuid7(), uuid7(), uuid7())
+    narrow = (
+        # Five vs three meets 1/4 exactly. Removing one winner leaves only 1/7.
+        *(episode(p, first) for p in periods[:2] for first in (True, False)),
+        episode(periods[2], True),
+        episode(periods[2], True, A),
+        episode(periods[0], True, A),
+        episode(periods[1], False, A),
+    )
+    assert not rank(narrow).support
+    assert not rank(history()[:2]).support
+
+
+def test_reversal_is_local_stable_and_expires_on_stop_or_regime_change() -> None:
+    rows = history()
+    result = rank(rows)
+    assert result.neutral == NEUTRAL
+    assert result.deliver(LIVE, NOW) == NEUTRAL[::-1]
+    for stale in (
+        None,
+        replace(LIVE, permitted=False),
+        replace(LIVE, revocation=2),
+        replace(LIVE, population=uuid7()),
+        replace(LIVE, comparison=replace(Q, regime=uuid7())),
+    ):
+        assert result.deliver(stale, NOW) == NEUTRAL
+    assert result.deliver(LIVE, P.valid.end) == NEUTRAL
+    assert not rank(rows, replace(LIVE, since=NOW)).support
+    reduced = replace(LIVE, removed=frozenset(r.root for r in rows[:4]))
+    assert rank(rows, reduced).ordered == NEUTRAL
+    extra = replace(B, ref=uuid7(), neutral=3)
+    assert rank_tie((extra, B, A), Q, NOW, P, LIVE, lambda: rows).ordered == (
+        B.ref,
+        extra.ref,
+        A.ref,
+    )
+
+
+def test_paired_review_excludes_forced_and_future_or_shared_evidence() -> None:
+    rows = history()
+    free = episode(uuid7(), True, at=NOW)
+    forced = replace(episode(uuid7(), False, at=NOW), cause=Cause.FORCED)
+    result = compare(rows, (free, forced), NOW, P, LIVE)
+    assert (result.eligible, result.unsupported, result.abstained) == (1, 1, 0)
+    assert (result.neutral_matches, result.adapted_matches) == (0, 1)
+    assert compare(rows, (forced,), NOW, P, LIVE).eligible == 0
+    with pytest.raises(ValueError, match="leaking"):
+        compare(rows, (replace(free, root=rows[0].root),), NOW, P, LIVE)
+    with pytest.raises(ValueError, match="future"):
+        compare((*rows, free), (forced,), NOW, P, LIVE)
+
+
+def test_current_rule_and_ban_precede_adaptation_and_do_not_consult_profile() -> None:
+    def forbidden() -> tuple[Episode, ...]:
+        pytest.fail("explicit instruction must prevail")
+
+    preferred = apply_period((A, B), Guidance(period="pm"))
+    assert rank_tie(preferred, Q, NOW, P, LIVE, forbidden).ordered == NEUTRAL[::-1]
+    banned = apply_period((A, B), Guidance(forbidden=frozenset({"pm"})))
+    assert rank_tie(banned, Q, NOW, P, LIVE, forbidden).ordered == (A.ref,)
+
+
+def test_one_informative_period_cannot_carry_otherwise_balanced_periods() -> None:
+    lead = uuid7()
+    quiet = uuid7()
+    rows = (
+        *(episode(lead, bool(n % 2)) for n in range(6)),
+        episode(quiet, True),
+        episode(quiet, False, A),
+    )
+    assert len(independent(rows, LIVE, NOW, P.history)) == 8
+    assert not rank(rows).support
+
+
+def test_revised_decisions_use_their_current_time_and_expire_even_without_new_input() -> None:
+    rows = history()
+    past = NOW - 14 * DAY
+    first = replace(rows[0], selected_at=past, received=past)
+    revised = replace(rows[0], revision=2)
+    versions = (first, revised, *rows[1:])
+    result = rank_tie((A, B), Q, NOW, replace(P, history=2 * DAY), LIVE, lambda: versions)
+    assert result.deliver(LIVE, NOW) == NEUTRAL[::-1]
+    assert result.deliver(LIVE, NOW + DAY) == NEUTRAL

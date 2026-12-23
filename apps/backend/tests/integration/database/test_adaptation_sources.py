@@ -9,7 +9,14 @@ from sqlalchemy import text
 from tests.integration.database.watch_support import Scenario
 from tests.integration.database.watch_support import scene as scene
 
-from dante.modules.chat.adaptation import Review, declared, describe_recordings, recheck
+from dante.modules.chat.adaptation import (
+    Review,
+    current_frontier,
+    declared,
+    describe_recordings,
+    recheck,
+)
+from dante.modules.intelligence.application.choices import Comparison, Frontier
 from dante.modules.intelligence.application.estimates import Cohort, Guidance, Span
 from dante.modules.memory.owner import apply, locked, selected_rules
 from dante.modules.memory.rules import FieldChange, MemoryChange, resolve
@@ -174,3 +181,48 @@ async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
             await describe_recordings(
                 db, s.ctx, replace(request, opportunities=((uuid7(), START),))
             )
+
+
+async def test_resume_cannot_revive_old_order_or_grant_an_unapproved_family(
+    scene: Scenario,
+) -> None:
+    s = scene
+    query = Comparison(s.ctx.self_person_ref, uuid7(), uuid7(), uuid7(), uuid7(), ("am", "pm"))
+    controls = Frontier(query, uuid7(), uuid7(), 1, True, START)
+    async with s.factory.begin() as db:
+        assert await current_frontier(db, s.ctx, None) is None
+        before = await current_frontier(db, s.ctx, controls)
+        assert before is not None
+    async with s.factory.begin() as db:
+        paused = await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+            ),
+            datetime.now(UTC),
+        )
+    async with s.factory.begin() as db:
+        assert await current_frontier(db, s.ctx, controls) is None
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(),
+                action="RESUME",
+                expected=paused.current,
+                zone=s.ctx.effective_zone_id,
+            ),
+            datetime.now(UTC),
+        )
+    async with s.factory.begin() as db:
+        after = await current_frontier(db, s.ctx, controls)
+        assert after is not None
+        assert after != before
+        assert await current_frontier(db, s.ctx, replace(controls, permitted=False)) is None
+        assert (
+            await current_frontier(
+                db, s.ctx, replace(controls, comparison=replace(query, subject=uuid7()))
+            )
+            is None
+        )

@@ -1,6 +1,6 @@
 """Private request projections. No background collection or inferred adoptions."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.choices import Frontier
 from dante.modules.intelligence.application.estimates import (
     Cohort,
     Estimate,
@@ -141,3 +142,23 @@ async def recheck(
     if updated.basis != prior.basis:
         return None
     return updated.result
+
+
+async def current_frontier(
+    db: AsyncSession, ctx: DanteContext, controls: Frontier | None
+) -> Frontier | None:
+    """Intersect the separate family grant with current personal memory controls.
+
+    Acquire before reading any episodes and again for delivery. A resume,
+    edit or erasure cannot validate a result computed on an earlier generation.
+    """
+    if (
+        controls is None
+        or not controls.permitted
+        or controls.comparison.subject != ctx.self_person_ref
+    ):
+        return None
+    owner = await locked(db, ctx)
+    if owner.memory_paused:
+        return None
+    return replace(controls, memory_generation=owner.memory_generation)

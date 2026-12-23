@@ -6227,6 +6227,22 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-ADAPTATION",
+      "purpose": "Replay authenticated view bindings, exposure position, independent episodes, counterfactual abstention and withdrawal with synthetic policy fixtures.",
+      "invariant": "A ranking may only vary within an explicit equivalent binary comparison. Missing visibility, biased samples, stale generations and late corrections restore the neutral order.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-CRITERIA",
+      "purpose": "Exercise exact thresholds and residuals, deterministic trade-offs among verified weekly alternatives, immutable preview costs and time-separated diagnostics.",
+      "invariant": "Unknown costs cannot prove dominance, optional alternatives cannot satisfy required work, and incomplete evidence never certifies a discrete value or acceptance.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
       "suite": "backend-unit",
       "contract_id": "AI-RETRIEVAL",

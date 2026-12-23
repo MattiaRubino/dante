@@ -120,3 +120,23 @@ def test_cold_start_and_per_field_explicit_override_do_not_need_history() -> Non
     assert current.overlay(Guidance(60, "evening")) == Guidance(40, "evening")
     ban = Guidance(forbidden=frozenset({"evening"}))
     assert ban.overlay(Guidance(60, "evening")).period is None
+
+
+def test_retired_member_invalidates_old_population_instead_of_becoming_missing() -> None:
+    a, b = row(25), row(55)
+    original = proof(a.ref, b.ref)
+    assert estimate(GROUP, NOW, (a, b), population=original).typical == 40
+    retired = replace(b, state=State.WITHDRAWN, active=(), occupied=(), revision=2)
+    for result in (
+        estimate(GROUP, NOW, (a, b, retired), population=original),
+        estimate(GROUP, NOW, (a, b), withdrawn=frozenset(b.basis), population=original),
+    ):
+        assert result.typical == 25
+        assert result.coverage is None
+        assert result.missing == 0
+    refreshed = replace(
+        proof(a.ref), sources=(replace(original.sources[0], revision=b"rechecked"),)
+    )
+    result = estimate(GROUP, NOW, (a, b, retired), population=refreshed)
+    assert result.coverage == 1
+    assert result.observed == 1

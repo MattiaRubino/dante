@@ -6,12 +6,13 @@ from datetime import timedelta
 from hashlib import sha256
 from time import monotonic
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
 
 from dante.modules.intelligence.application.change_intent import Change
+from dante.modules.intelligence.application.criteria import Alternative, exact, order
 from dante.modules.intelligence.application.week_intent import Request, parse
 from dante.modules.temporal import application as cal
 from dante.modules.temporal import personal_plan
@@ -219,6 +220,37 @@ def describe(run: Run, snap: Snapshot, option: ws.Option, index: int) -> str:
     return "\n".join(lines)
 
 
+def verified_options(
+    snap: Snapshot, options: tuple[ws.Option, ...], session: UUID, revision: int
+) -> tuple[ws.Option, ...]:
+    """Bind the owner order to this preview and verify its stated consequences.
+
+    Current solver variants trade off different costs. No equivalence or
+    display acknowledgement is inferred from a solver index or a confirmation.
+    """
+    if not options or len(options) > 2 or revision < 1:
+        raise ValueError("invalid preview")
+    by_ref = {}
+    candidates = []
+    for position, option in enumerate(options):
+        checked = ws.audit(snap.week, option.starts)
+        if checked != option or checked.covered != options[0].covered:
+            raise ValueError("inconsistent plan")
+        key = uuid5(session, repr((snap.stamp, revision, option.starts)))
+        by_ref[key] = checked
+        empty = sum(
+            n == d.window[1] - d.window[0]
+            for n, d in zip(checked.free, snap.week.days, strict=True)
+        )
+        costs = tuple(
+            exact(n)
+            for n in (checked.moves, checked.shift, checked.missed, max(checked.loads), -empty)
+        )
+        candidates.append(Alternative(key, None, costs, position))
+    menu = order(tuple(candidates))
+    return tuple(by_ref[item.ref] for item in menu.verified)
+
+
 async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | None]:
     try:
         req = parse(text, run.now.astimezone(ZoneInfo(run.zone)).date())
@@ -268,7 +300,8 @@ async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | N
     )
     choices = []
     prompts = []
-    for n, opt in enumerate(result.options, 1):
+    options = verified_options(snap, result.options, run.ctx.principal.auth_session_ref, revision)
+    for n, opt in enumerate(options, 1):
         steps = commands(snap, opt)
         parts.append(describe(run, snap, opt, n))
         release = snap.release if steps and steps[0].kind == "move" else None
@@ -280,8 +313,8 @@ async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | N
         return run.say(
             "Tempo di verifica esaurito. Nessuna modifica.", "Verification timed out. No changes."
         ), None
-    if len(result.options) == 2:
-        first, other = result.options
+    if len(options) == 2:
+        first, other = options
         if max(first.loads) != max(other.loads):
             lower = 1 if max(first.loads) < max(other.loads) else 2
             diff = abs(max(first.loads) - max(other.loads))

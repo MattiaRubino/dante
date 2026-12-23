@@ -158,14 +158,18 @@ def estimate(
     """
     now = utc(known)
     latest: dict[UUID, Observation] = {}
+    ambiguous: set[UUID] = set()
     for r in rows:
         if utc(r.received) > now:
             continue
         old = latest.get(r.ref)
         if old is not None and r.revision == old.revision and r != old:
-            raise ValueError("ambiguous revision")
+            ambiguous.add(r.ref)
         if old is None or r.revision > old.revision:
             latest[r.ref] = r
+            ambiguous.discard(r.ref)
+    if ambiguous:
+        raise ValueError("ambiguous revision")
     sample = []
     excluded = negative = missing = 0
     active: list[Span] = []
@@ -198,6 +202,9 @@ def estimate(
         if (
             size is not None
             and ids <= population.support
+            # A member we know moved, was retired or fell out of scope is not
+            # a missing observation. Its former inventory is stale.
+            and not (population.support - ids).intersection(latest)
             and not withdrawn.intersection(population.support)
         ):
             total = size
