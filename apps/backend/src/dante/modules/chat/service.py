@@ -205,6 +205,43 @@ async def admit(
                 reading = None
         if not (q.source or q.quote or q.excerpt) and q.parent == q.head and not reading:
             fact = facts.recognize(q.question, day)
+            token = q.question.strip().rstrip(".!?")
+            if (
+                existing
+                and q.parent
+                and not fact
+                and not course
+                and len(token) in (4, 10)
+                and token.replace("-", "").isdigit()
+            ):
+                # No topic search: only fill a missing date on the immediately
+                # preceding local read with an unchanged branch and time zone.
+                previous_question = await db.scalar(
+                    select(Turn.question).where(
+                        Turn.chat_ref == existing.chat_ref,
+                        Turn.turn_ref == q.parent,
+                        Turn.model == "boundary",
+                        Turn.status == "completed",
+                        Turn.read_zone == view.effective_zone_id,
+                        Turn.timeline_action.is_(None),
+                        Turn.source_ref.is_(None),
+                        Turn.quote_ref.is_(None),
+                    )
+                )
+                if previous_question:
+                    fact = facts.complete_date(previous_question, token, day)
+                    prior_course = courses.recognize(previous_question, day, linked=False)
+                    if (
+                        prior_course
+                        and prior_course.kind in ("list", "compare")
+                        and not prior_course.day
+                        and len(token) == 10
+                    ):
+                        course = courses.recognize(
+                            previous_question.rstrip(" .!?") + " " + token, day, linked=False
+                        )
+                        if course:
+                            route = "courses"
             if fact:
                 route = "fact"
         if not (q.source or q.quote) and q.parent == q.head:

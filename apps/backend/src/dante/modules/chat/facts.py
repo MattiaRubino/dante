@@ -1,8 +1,9 @@
 """Narrow factual questions. Neither memory nor generated history can establish the answer."""
 
 import re
+from contextlib import suppress
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,15 +12,39 @@ from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.modules.temporal.recorded_total import recorded_total
-from dante.platform.time import local_day_utc_bounds
+from dante.platform.time import classify_local_time, local_day_utc_bounds
 
 from .temporal_gateway import placement
 from .timeline_checks import window
 
-_IT = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
-_EN = (
-    "january february march april may june july august september october november december".split()
-)
+_IT = [
+    "gennaio",
+    "febbraio",
+    "marzo",
+    "aprile",
+    "maggio",
+    "giugno",
+    "luglio",
+    "agosto",
+    "settembre",
+    "ottobre",
+    "novembre",
+    "dicembre",
+]
+_EN = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +72,7 @@ def recognize(text: str, today: date) -> Question | None:
             historical=match[1] in {"quanto risultava allora", "how much had i recorded"},
         )
     at = re.fullmatch(
-        r"(?:a che ora (?:è|ho)|what time is) (?:(?:la|il|the) )?([\wÀ-ÿ'’ -]{1,80}?)"
+        r"(?:a che ora (?:è|ho)|what time is) (?:(?:la|il|the) )?([\wÀ-ÿ'\u2019 -]{1,80}?)"
         r"(?: (?:il |on )?(oggi|domani|today|tomorrow|\d{4}-\d\d-\d\d))?",
         value,
     )
@@ -56,15 +81,23 @@ def recognize(text: str, today: date) -> Question | None:
     token = at[2]
     day = None
     if token:
-        try:
+        with suppress(ValueError):
             day = (
                 date.fromisoformat(token)
                 if token[0].isdigit()
                 else today + timedelta(days=int(token in {"domani", "tomorrow"}))
             )
-        except ValueError:
-            pass
     return Question(ReadOperation.DAY, day if day not in (date.min, date.max) else None, at[1])
+
+
+def complete_date(previous: str, reply: str, today: date) -> Question | None:
+    original = recognize(previous, today)
+    if not original or original.day or original.historical:
+        return None
+    joined = recognize(previous.rstrip(" .!?") + " " + reply, today)
+    if not joined or joined.operation != original.operation or joined.title != original.title:
+        return None
+    return joined
 
 
 async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now: datetime) -> str:
@@ -73,7 +106,7 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
         return (
             "Non posso ricostruire il totale noto allora. Posso calcolare le registrazioni attuali del mese."
             if it
-            else "I can’t reconstruct the total known then. I can calculate the current records for that month."
+            else "I can\u2019t reconstruct the total known then. I can calculate the current records for that month."
         )
     if q.operation is ReadOperation.SESSIONS:
         if not q.day:
@@ -88,7 +121,7 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
             return (
                 "Non posso verificare tutto il periodo."
                 if it
-                else "I can’t verify the entire period."
+                else "I can\u2019t verify the entire period."
             )
         minutes, seconds = divmod(int(total.active.total_seconds()), 60)
         duration = f"{minutes} min {seconds} s"
@@ -110,9 +143,16 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
         fields = {f.name: f.value for f in record.fields}
         minute = fields.get("start")
         if fields.get("form") == "clock" and type(minute) is int:
+            local = datetime.combine(q.day, time.min) + timedelta(minutes=minute)
+            if classify_local_time(local, zone).kind != "unique":
+                return (
+                    "L'orario locale è ambiguo. Puoi indicare lo scarto da UTC?"
+                    if it
+                    else "The local time is ambiguous. Which UTC offset do you mean?"
+                )
             return f"{q.day} · {minute // 60:02d}:{minute % 60:02d} · {zone}"
     return (
-        "Non posso determinare l’orario dall’agenda."
+        "Non posso determinare l\u2019orario dall\u2019agenda."
         if it
-        else "I can’t establish the time from the calendar."
+        else "I can\u2019t establish the time from the calendar."
     )

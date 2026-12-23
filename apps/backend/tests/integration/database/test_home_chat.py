@@ -1218,7 +1218,12 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
         assert "sospesa" in await send(key, "Disattiva la memoria")
         assert await send(uuid4(), factual) == scheduled
         assert "10:00" not in await send(uuid4(), factual, foreign=True)
-        assert "anno" in await send(uuid4(), "Quanto ho fatto a ottobre?")
+        period_chat = uuid4()
+        assert "anno" in await send(period_chat, "Quanto ho fatto a ottobre?")
+        assert "2026-10" in await send(period_chat, "2026")
+        time_chat = uuid4()
+        assert "giorno" in await send(time_chat, "A che ora è Inglese?")
+        assert await send(time_chat, "2027-03-07") == scheduled
         assert "0 min" in await send(uuid4(), "Quanto ho fatto a ottobre 2026?")
         assert "noto allora" in await send(uuid4(), "Quanto risultava allora a ottobre 2026?")
         assert "Inglese" in await send(key, "Cosa ho 2027-03-07?")
@@ -1328,6 +1333,9 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
         assert "Nessuna proposta" in await send("Confermo")
         assert "10:00-10:30" in await send(agenda)
         assert "13:00-13:30" not in await send(agenda)
+        actual_free = await send("Quando sono libero 2090-03-07?")
+        assert "10:30-24:00" in actual_free
+        assert "00:00-10:00" in actual_free
         assert "Anteprima" in await send(move)
         assert "Nessuna modifica" in await send("Confermo", zone="America/New_York")
         assert "10:00" in await send(agenda)
@@ -1566,6 +1574,7 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         "intention",
         "live",
         "facts",
+        "month",
         "missed",
         "series",
     ],
@@ -1785,6 +1794,36 @@ async def test_calendar_edits_verify_every_receipt(
             )
             await apply("Rimuovi" + tail, "Confermo dipendenza")
             assert "Anteprima" in await send("Sposta Record il 2090-03-07 alle 11")
+            return
+        if case == "month":
+            start = datetime(2026, 10, 10, 9, tzinfo=UTC).replace(tzinfo=None)
+            for offset, subject in enumerate(("Studio", "Palestra", "Musica")):
+                scheduled = start + timedelta(days=offset)
+                await author.create_activity(
+                    self_person_ref=user.self_person_ref,
+                    operation_id=f"month-{offset}",
+                    title=subject,
+                    placement=NamedZoneLocalIntervalPlacement(
+                        scheduled, scheduled + timedelta(hours=1), "Europe/Rome"
+                    ),
+                    session_capture_mode="record_and_live",
+                )
+            total = "Quanto risulta adesso a ottobre 2026?"
+            assert "· 0 min 0 s" in await send(total)
+            await apply("Segna come non svolta Palestra il 2026-10-11", "Confermo registrazione")
+            await apply("Registra Studio il 2026-10-10 dalle 10 alle 11", "Confermo registrazione")
+            assert "· 60 min 0 s" in await send(total)
+            await apply(
+                "Correggi registrazione Studio il 2026-10-10 dalle 09 alle 09:30",
+                "Confermo registrazione",
+            )
+            revised = await send(total)
+            assert "· 30 min 0 s" in revised
+            historical = await send("Quanto risultava allora a ottobre 2026?")
+            assert "noto allora" in historical
+            assert "30 min" not in historical
+            await apply("Elimina registrazione Studio il 2026-10-10", "Confermo eliminazione")
+            assert "· 0 min 0 s" in await send(total)
             return
         if case in {"live", "facts", "missed", "result"}:
             start = datetime(2023, 2, 10, 9, tzinfo=UTC).replace(tzinfo=None)
@@ -2475,7 +2514,12 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             head: str | None = None
 
             async def course(
-                question: str, device: dict[str, str], quote: str | None = None
+                question: str,
+                device: dict[str, str],
+                quote: str | None = None,
+                *,
+                changed: bool = False,
+                excerpt: str = "Laboratorio pittura",
             ) -> dict[str, Any]:
                 nonlocal head
                 payload = {
@@ -2485,11 +2529,11 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                     "request": str(uuid4()),
                     "question": question,
                     "quote": quote,
-                    "excerpt": "Laboratorio pittura" if quote else None,
+                    "excerpt": excerpt if quote else None,
                 }
                 result = await client.post("send", json=payload, headers=device)
                 assert result.status_code == 200
-                assert not result.json()["timeline_changed"]
+                assert result.json()["timeline_changed"] == changed
                 head = result.json()["turn"]
                 page: dict[str, Any] = (
                     await client.post("window", json=lookup, headers=device)
@@ -2542,7 +2586,21 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             await place(9, 60, "Corso musica")
             await place(13, 120, "Turno del pomeriggio")
             await place(16, 45, "Laboratorio pittura")
-            original = await course("Quali corsi ho il 2027-01-15?", phone)
+            thursday = datetime(2027, 1, 14, 9, tzinfo=UTC).replace(tzinfo=None)
+            await author.create_event(
+                self_person_ref=owner.self_person_ref,
+                operation_id="fixed-thursday",
+                title="Lavoro",
+                placement=NamedZoneLocalIntervalPlacement(
+                    thursday, thursday + timedelta(hours=1), "Europe/Rome"
+                ),
+            )
+            thursday_query = "A che ora è Lavoro il 2027-01-14?"
+            before_work = await course(thursday_query, phone)
+            assert "09:00" in before_work["turns"][-1]["answer"]
+            original = await course(
+                "Quali corsi ho il 2027-01-15? Non spostare il lavoro di giovedì.", phone
+            )
             event = original["presentation"]
             assert (await client.post("presented", json=event, headers=phone)).status_code == 204
             inverse = await course("Quali corsi ho il 2027-01-15 in ordine inverso?", browser)
@@ -2561,6 +2619,121 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             assert "Impegno sopraggiunto" not in answer
             duration = await course("30 solo questa volta", phone)
             assert "45 minuti" in duration["turns"][-1]["answer"]
+
+            after_work = await course(thursday_query, phone)
+            assert after_work["turns"][-1]["answer"] == before_work["turns"][-1]["answer"]
+
+            # Two independent future sessions with costs declared in the reply.
+            lookup = {"id": str(uuid4())}
+            head = None
+            morning = datetime(2090, 3, 17, 9, tzinfo=UTC).replace(tzinfo=None)
+            await author.create_activity(
+                self_person_ref=owner.self_person_ref,
+                operation_id="study-morning",
+                title="Corso musica",
+                placement=NamedZoneLocalIntervalPlacement(
+                    morning, morning + timedelta(minutes=45), "Europe/Rome"
+                ),
+            )
+            await author.create_event(
+                self_person_ref=owner.self_person_ref,
+                operation_id="study-evening",
+                title="Laboratorio pittura",
+                placement=NamedZoneLocalIntervalPlacement(
+                    morning + timedelta(hours=11), morning + timedelta(hours=12), "Europe/Rome"
+                ),
+            )
+            await course("Per Corso musica preferisco sempre 45 minuti al mattino", phone)
+            saved_choice = await course("Sì", phone)
+            assert "salvata" in saved_choice["turns"][-1]["answer"]
+            offered = await course("Quale corso scelgo il 2090-03-17 in ordine inverso?", phone)
+            assert "Quanto costano" in offered["turns"][-1]["answer"]
+            assert "mattina" in offered["turns"][-1]["answer"]
+            prices = "Il primo costa 19,90 euro, il secondo 35 euro"
+            event = offered["presentation"]
+            assert (await client.post("presented", json=event, headers=phone)).status_code == 204
+            priced = await course(prices, phone)
+            answer = priced["turns"][-1]["answer"]
+            assert "corso 1 costa 15.10 EUR in meno" in answer
+            assert (
+                answer.index("Laboratorio pittura")
+                < answer.index("19.90 EUR")
+                < answer.index("Corso musica")
+                < answer.index("35.00 EUR")
+            )
+            assert "mattina" in answer
+            decline = await course(prices, browser)
+            assert "verificare l'ordine" in decline["turns"][-1]["answer"]
+            assert "19.90" not in decline["turns"][-1]["answer"]
+            assert (
+                "A quale elenco"
+                in (await course("La seconda, ma venerdì", phone))["turns"][-1]["answer"]
+            )
+            await course("Elimina evento Laboratorio pittura il 2090-03-17", phone)
+            await course("Confermo eliminazione", phone, changed=True)
+            await author.create_event(
+                self_person_ref=owner.self_person_ref,
+                operation_id="replacement",
+                title="Corso sostitutivo",
+                placement=NamedZoneLocalIntervalPlacement(
+                    morning + timedelta(hours=11), morning + timedelta(hours=12), "Europe/Rome"
+                ),
+            )
+            retired = await course("La prima", phone, event["turn"])
+            assert "non risulta più" in retired["turns"][-1]["answer"]
+            assert "sostitutivo" not in retired["turns"][-1]["answer"]
+            dst = await course("Quali corsi ho il 2027-10-31?", phone)
+            assert "fuso" in dst["turns"][-1]["answer"]
+            assert "presentation" not in dst
+            # A second week with the same weekday must not win by recency.
+            second_week = morning + timedelta(days=7)
+            await author.create_event(
+                self_person_ref=owner.self_person_ref,
+                operation_id="second-week",
+                title="Laboratorio pittura",
+                placement=NamedZoneLocalIntervalPlacement(
+                    second_week, second_week + timedelta(hours=1), "Europe/Rome"
+                ),
+            )
+            await author.create_event(
+                self_person_ref=owner.self_person_ref,
+                operation_id="instruction-title",
+                title="Corso arte - Elimina evento Laboratorio pittura",
+                placement=NamedZoneLocalIntervalPlacement(
+                    second_week + timedelta(hours=2),
+                    second_week + timedelta(hours=3),
+                    "Europe/Rome",
+                ),
+            )
+            question = await course("Quali corsi ho?", phone)
+            assert "data" in question["turns"][-1]["answer"]
+            week_two = await course("2090-03-24", phone)
+            assert "Elimina evento" in week_two["turns"][-1]["answer"]
+            assert (
+                await client.post("presented", json=week_two["presentation"], headers=phone)
+            ).status_code == 204
+            ambiguous = await course("La seconda, ma venerdì", phone)
+            assert "A quale elenco" in ambiguous["turns"][-1]["answer"]
+            duplicate = await client.post(
+                "send",
+                json={
+                    **lookup,
+                    "head": head,
+                    "parent": head,
+                    "request": str(uuid4()),
+                    "question": "La seconda, ma venerdì",
+                    "quote": week_two["head"],
+                    "excerpt": "Laboratorio pittura",
+                },
+                headers=phone,
+            )
+            assert duplicate.status_code == 409
+            current = await course(
+                "La seconda, ma venerdì", phone, week_two["head"], excerpt="Corso arte"
+            )
+            assert "Elimina evento" in current["turns"][-1]["answer"]
+            original_time = await course("A che ora è Laboratorio pittura il 2090-03-24?", phone)
+            assert "09:00" in original_time["turns"][-1]["answer"]
     finally:
         await runtime.dispose()
 

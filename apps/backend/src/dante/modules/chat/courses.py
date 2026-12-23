@@ -4,6 +4,7 @@ import re
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -37,15 +38,36 @@ class Request:
     position: int = 0
     friday: bool = False
     minutes: int = 0
+    prices: tuple[Decimal, Decimal] | None = None
 
 
 def recognize(question: str, today: date, *, linked: bool) -> Request | None:
     value = preferences.normalized(question)
+    if linked:
+        price = r"(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:euro|eur|€)"
+        amounts = re.fullmatch(
+            r"(?:il primo|the first)(?: costa| costs)? "
+            + price
+            + r",? (?:e |and )?(?:il secondo|the second)(?: costa| costs)? "
+            + price,
+            value,
+        )
+        if amounts:
+            return Request(
+                "compare",
+                prices=(
+                    Decimal(amounts[1].replace(",", ".")),
+                    Decimal(amounts[2].replace(",", ".")),
+                ),
+            )
     listing = re.fullmatch(
         r"(quali (?:corsi|lezioni|laboratori) ho|mostrami (?:i corsi|le lezioni|i laboratori)|"
         r"quale corso scelgo|show (?:my )?courses|which course should i choose)"
         r"(?: (?:il |on )?(oggi|domani|today|tomorrow|\d{4}-\d\d-\d\d))?"
-        r"(,? (?:in ordine inverso|in reverse order))?",
+        r"(,? (?:in ordine inverso|in reverse order))?"
+        # This entire path is read-only. A restriction can narrow it, never
+        # grant a move, a reservation or persistence of a new preference.
+        r"(?:[?.,!]? (?:non spostare|non modificare|do not move|do not change) [\w '\u2019\-]{1,100})?",
         value,
     )
     if listing:
@@ -240,20 +262,39 @@ async def _show(
         name = "Corso" if it else "Course"
         rule = rules.get(entry.activity) if entry.activity else None
         note = (" · preferenza salvata " if it else " · saved preference ") + rule if rule else ""
+        if request.prices:
+            note += f" · {request.prices[i - 1]:.2f} EUR"
         lines.append(f"**{name} {i}** · {entry.label(it)}{note}")
     if request.kind == "compare" and len(options) == 2:
         if options[0].start != options[1].start:
             first = 1 if options[0].start < options[1].start else 2
             lines.append(
-                f"Per iniziare prima scegli il corso {first}. Il corso {3 - first} lascia libero più tempo prima dell\u2019inizio."
+                f"Il corso {first} inizia prima del corso {3 - first}."
                 if it
-                else f"Course {first} starts earlier. Course {3 - first} leaves more time before the start."
+                else f"Course {first} starts earlier than course {3 - first}."
             )
-        lines.append(
-            "Non conosco i prezzi. Quanto costano i due corsi?"
-            if it
-            else "I don't know the prices. How much does each cost?"
-        )
+        if request.prices:
+            a, b = request.prices
+            cheaper = 1 if a < b else 2
+            if a == b:
+                lines.append(
+                    "I prezzi che mi hai indicato sono uguali."
+                    if it
+                    else "The prices you gave me are equal."
+                )
+            else:
+                delta = abs(a - b)
+                lines.append(
+                    f"Con i prezzi che mi hai indicato, il corso {cheaper} costa {delta:.2f} EUR in meno del corso {3 - cheaper}."
+                    if it
+                    else f"At the prices you gave me, course {cheaper} costs {delta:.2f} EUR less than course {3 - cheaper}."
+                )
+        else:
+            lines.append(
+                "Non conosco i prezzi. Quanto costano i due corsi?"
+                if it
+                else "I don't know the prices. How much does each cost?"
+            )
     lines.append(
         "Solo voci riconosciute dal titolo. Posti non verificati. Nessuna modifica."
         if it
@@ -314,7 +355,7 @@ async def answer(
             length = selected[0].end - selected[0].start
             if req.minutes != length:
                 return (
-                    f"La lezione in agenda dura {length} minuti. {req.minutes} minuti non coprono l\u2019intera lezione. Preferenze e appuntamenti invariati."
+                    f"La lezione in agenda dura {length} minuti. La richiesta di {req.minutes} minuti non coincide con questa durata. Preferenze e appuntamenti invariati."
                     if it
                     else f"The scheduled lesson lasts {length} minutes. {req.minutes} minutes does not match the full lesson. Preferences and appointments unchanged."
                 ), review
@@ -331,7 +372,21 @@ async def answer(
             return (
                 "Per quale data? Indicala come AAAA-MM-GG." if it else "Which date? Use YYYY-MM-DD."
             ), None
-        pages = await _pages(db, c, q)
+        # A price answer can name the two positions of the immediately
+        # preceding comparison. It cannot pick an arbitrary older page.
+        if req.prices and not q.quote:
+            if not parent or not parent.timeline_action or not parent.question:
+                return clarify
+            prior = recognize(parent.question, now.astimezone(ZoneInfo(zone)).date(), linked=True)
+            if not prior or prior.kind != "compare":
+                return clarify
+            try:
+                CoursePage.model_validate_json(parent.timeline_action)
+            except ValueError:
+                return clarify
+            pages = [parent]
+        else:
+            pages = await _pages(db, c, q)
         if len(pages) != 1:
             return clarify
         row = pages[0]
@@ -343,6 +398,24 @@ async def answer(
         if req.kind == "compare":
             if set(page.options) != {e.key for e in entries if _LABEL.search(e.title)}:
                 return withdrawn
+            if req.prices:
+                if len(page.options) != 2 or not surface:
+                    return clarify
+                expected = presentation.course_manifest(c, row, ctx, surface, page)
+                shown = await presentation.resolve_display(
+                    db, ctx, idle, c, row, surface, None, 2, expected
+                )
+                if shown != 1:
+                    message, fresh = await _show(
+                        db, ctx, day, entries, revision, Request("compare"), it, now
+                    )
+                    return (
+                        "Non posso verificare l'ordine dei prezzi. "
+                        if it
+                        else "I can't verify the order of the prices. "
+                    ) + message, fresh
+                by_key = {e.key: e for e in entries}
+                entries = [by_key[k] for k in page.options]
             return await _show(db, ctx, day, entries, revision, req, it, now)
         if req.kind == "after":
             shifts = [e for e in entries if e.title.casefold() in _SHIFT]

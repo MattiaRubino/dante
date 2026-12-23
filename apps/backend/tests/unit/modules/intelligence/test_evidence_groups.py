@@ -92,6 +92,63 @@ def test_unreadable_source_wrong_owner_and_approximate_reader_do_not_prove_absen
     assert evaluate(s.need, (empty,)).count() == 0
 
 
+def test_two_copies_share_the_same_required_correction_and_original() -> None:
+    s = scope()
+    origin = SourceSlice(
+        s.collection, b"one", Guarantee.EXACT, Guarantee.EXACT, True, allow_count=True
+    )
+    note = replace(fact(Effect.CORRECTION), recorded=NOW)
+    first = replace(fact(), requires=frozenset({note.ref}))
+    duplicate = replace(first, ref=uuid7())
+    for rows in [(first, duplicate), (first, duplicate, replace(note, recorded=NOW + DAY))]:
+        missing = evaluate(s.need, (Reading(s.need, origin, rows),))
+        assert Gap.CHALLENGE in missing.unresolved
+        assert not missing.support
+        assert missing.count() is None
+    reviewed = evaluate(s.need, (Reading(s.need, origin, (first, duplicate, note)),))
+    assert reviewed.required == {first.ref, duplicate.ref, note.ref}
+    assert reviewed.counter == {note.root}
+    assert not reviewed.complete
+    assert not reviewed.support
+    assert Gap.CONFLICT in reviewed.unresolved
+    independent = evaluate(
+        s.need,
+        (
+            Reading(
+                s.need,
+                origin,
+                (replace(first, requires=frozenset()), replace(duplicate, requires=frozenset())),
+            ),
+        ),
+    )
+    assert independent.count() == 1
+
+
+def test_individually_current_sources_do_not_imply_coherent_feasibility() -> None:
+    s = scope()
+    calendar = SourceSlice(
+        s.collection, b"calendar", Guarantee.EXACT, Guarantee.EXACT, True, allow_count=True
+    )
+    offer = replace(calendar, source=uuid7(), revision=b"offer")
+    query = replace(s.need, sources=frozenset({calendar.source, offer.source}))
+    left = Reading(query, calendar, ())
+    right = Reading(query, offer, (fact(),))
+    assert left.source.closed
+    assert right.source.closed
+    separate = evaluate(query, (left, right))
+    assert not separate.complete
+    assert not separate.support
+    assert separate.count() is None
+    assert Gap.STALE in separate.unresolved
+    failed = replace(
+        left, source=replace(calendar, gaps=frozenset({Gap.UNAVAILABLE}), exhausted=False)
+    )
+    unknown = evaluate(query, (failed, replace(right, facts=())), coherent=True)
+    assert not unknown.complete
+    assert unknown.count() is None
+    assert Gap.UNAVAILABLE in unknown.unresolved
+
+
 def test_missing_calendar_and_noncoherent_snapshots_never_close_an_aggregate() -> None:
     s = scope()
     other = uuid7()
@@ -122,7 +179,8 @@ def test_sibling_readers_share_page_and_change_budget_before_io() -> None:
     ).reading.source.closed
     second = replace(s, need=replace(s.need, ref=uuid7()))
     refused = scan(second, fetch, lambda: second, max_pages=2, max_changes=6, budget=budget)
-    assert not refused.reading.source.closed and calls == [None, "next"]
+    assert not refused.reading.source.closed
+    assert calls == [None, "next"]
 
 
 def test_empty_page_then_mixed_origins_and_out_of_order_removal() -> None:
