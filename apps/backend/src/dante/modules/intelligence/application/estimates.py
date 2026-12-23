@@ -1,0 +1,218 @@
+"""Request-local E0/E1. Observation units are owner-identified opportunities."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+from fractions import Fraction
+from statistics import median
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from .evidence import EvidenceBundle
+
+
+@dataclass(frozen=True, slots=True)
+class Guidance:
+    minutes: int | None = None
+    period: str | None = None
+    forbidden: frozenset[str] = frozenset()
+
+    def overlay(self, stored: Guidance) -> Guidance:
+        """Current values override only their field. Never turn a description into a rule."""
+        bans = self.forbidden | stored.forbidden
+        period = self.period if self.period is not None else stored.period
+        return Guidance(
+            self.minutes if self.minutes is not None else stored.minutes,
+            None if period in bans else period,
+            bans,
+        )
+
+
+class State(StrEnum):
+    COMPLETE = "complete"
+    NOT_PERFORMED = "not_performed"
+    UNVERIFIED = "unverified"
+    OPEN = "open"
+    EXCLUDED = "excluded"
+    WITHDRAWN = "withdrawn"
+
+
+def utc(t: datetime) -> datetime:
+    if t.utcoffset() is None:
+        raise ValueError("naive clock")
+    return t.astimezone(UTC)
+
+
+@dataclass(frozen=True, slots=True, order=True)
+class Span:
+    start: datetime
+    end: datetime
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "start", utc(self.start))
+        object.__setattr__(self, "end", utc(self.end))
+        if self.end < self.start:
+            raise ValueError("inverted span")
+
+
+def minutes(intervals: tuple[Span, ...]) -> Fraction:
+    """Union on the same personal resource, including overlapping parent and child."""
+    elapsed = timedelta()
+    edge = None
+    for span in sorted(intervals):
+        if edge is None or span.end > edge:
+            elapsed += span.end - (span.start if edge is None else max(span.start, edge))
+            edge = span.end
+    return Fraction(elapsed // timedelta(microseconds=1), 60_000_000)
+
+
+@dataclass(frozen=True, slots=True)
+class Cohort:
+    subject: UUID
+    family: UUID
+    method: UUID
+    regime: UUID
+    revision: UUID
+    zone: str
+    window: Span
+
+    def __post_init__(self) -> None:
+        ZoneInfo(self.zone)
+        if self.window.start == self.window.end:
+            raise ValueError("empty cohort")
+
+
+@dataclass(frozen=True, slots=True)
+class Observation:
+    # The ref identifies the same unit across imports, devices and corrections.
+    ref: UUID
+    revision: int
+    cohort: Cohort
+    event: datetime
+    received: datetime
+    state: State
+    origin: str
+    basis: tuple[UUID, ...] = field(default=(), repr=False)
+    active: tuple[Span, ...] = field(default=(), repr=False)
+    occupied: tuple[Span, ...] = field(default=(), repr=False)
+
+    def __post_init__(self) -> None:
+        if self.revision < 1 or not self.origin.strip():
+            raise ValueError("missing origin or revision")
+        utc(self.received)
+        utc(self.event)
+        if self.state == State.COMPLETE:
+            if not self.active or not self.occupied or not self.basis:
+                raise ValueError("completion needs explicit measurement")
+            if minutes(self.active + self.occupied) != minutes(self.occupied):
+                raise ValueError("active outside occupation")
+            if any(s.end > utc(self.received) for s in self.occupied + self.active):
+                raise ValueError("future observation")
+        elif self.active or self.occupied:
+            raise ValueError("partial attempt is not complete")
+
+
+@dataclass(frozen=True, slots=True)
+class Estimate:
+    cohort: Cohort
+    as_of: datetime
+    observed: int
+    missing: int
+    not_performed: int
+    excluded: int
+    expected: int | None
+    typical: Fraction | None
+    spread: tuple[Fraction, Fraction] | None
+    active: Fraction
+    occupied: Fraction
+    invalidators: tuple[tuple[UUID, int, tuple[UUID, ...]], ...] = field(repr=False)
+    question: str = "active duration per completed opportunity"
+    unit: str = "minute"
+    use_limit: str = "descriptive_only"
+
+    @property
+    def resolved(self) -> int:
+        return self.observed + self.not_performed
+
+    @property
+    def coverage(self) -> Fraction | None:
+        return Fraction(self.resolved, self.expected) if self.expected else None
+
+    @property
+    def completions(self) -> tuple[int, int | None]:
+        return self.observed, None if self.expected is None else self.expected - self.not_performed
+
+
+def estimate(
+    cohort: Cohort,
+    known: datetime,
+    rows: tuple[Observation, ...],
+    *,
+    population: EvidenceBundle | None = None,
+    withdrawn: frozenset[UUID] = frozenset(),
+) -> Estimate:
+    """Resolve corrections before filtering either window. Rights are always current.
+
+    Only a closed, countable owner inventory for this exact cohort can close
+    the denominator. The inventory includes expected units without a recording.
+    """
+    now = utc(known)
+    latest: dict[UUID, Observation] = {}
+    for r in rows:
+        if utc(r.received) > now:
+            continue
+        old = latest.get(r.ref)
+        if old is not None and r.revision == old.revision and r != old:
+            raise ValueError("ambiguous revision")
+        if old is None or r.revision > old.revision:
+            latest[r.ref] = r
+    sample = []
+    excluded = negative = missing = 0
+    active: list[Span] = []
+    occupied: list[Span] = []
+    ids: set[UUID] = set()
+    stamps = []
+    for ref, r in sorted(latest.items()):
+        if r.cohort != cohort:
+            continue
+        if not cohort.window.start <= utc(r.event) < cohort.window.end or utc(r.event) > now:
+            continue
+        if r.state == State.WITHDRAWN or ref in withdrawn or withdrawn.intersection(r.basis):
+            continue
+        stamps.append((ref, r.revision, r.basis))
+        if r.state == State.EXCLUDED:
+            excluded += 1
+            continue
+        ids.add(ref)
+        if r.state == State.COMPLETE:
+            sample.append(minutes(r.active))
+            active.extend(r.active)
+            occupied.extend(r.occupied)
+        elif r.state == State.NOT_PERFORMED:
+            negative += 1
+        else:
+            missing += 1
+    total = None
+    if population and population.need == cohort.revision and not population.counter:
+        size = population.count()
+        if (
+            size is not None
+            and ids <= population.support
+            and not withdrawn.intersection(population.support)
+        ):
+            total = size
+            missing += size - len(ids)
+    return Estimate(
+        cohort,
+        now,
+        len(sample),
+        missing,
+        negative,
+        excluded,
+        total,
+        median(sample) if sample else None,
+        (min(sample), max(sample)) if sample else None,
+        minutes(tuple(active)),
+        minutes(tuple(occupied)),
+        tuple(stamps),
+    )

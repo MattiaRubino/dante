@@ -4,6 +4,8 @@
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
+    "AI-ADAPTATION": "docs/architecture/ai/43-low-level-design/11-stime.md",
+    "AI-CRITERIA": "docs/architecture/ai/43-low-level-design/12-criteri.md",
     "AI-RETRIEVAL": "docs/architecture/ai/43-low-level-design/10-prove.md",
     "AI-PRIVATE-READ": "docs/architecture/ai/43-low-level-design/20-accesso.md",
     "AI-DIALOGUE": "docs/architecture/dante-ai-implementation-baseline-final.md",
@@ -6201,11 +6203,27 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "suite": "postgresql",
+      "contract_id": "AI-ADAPTATION",
+      "purpose": "Verify authenticated PostgreSQL recording projections before and after timing revisions, parent and child overlap, explicit non-performance and a memory stop.",
+      "invariant": "Incomplete units have no duration, cascaded absence is one decision, and stale or unauthorized projections cannot be delivered.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
       "suite": "postgresql",
       "contract_id": "AI-RETRIEVAL",
       "purpose": "Verify private lexical branch recall, canonical rereads, and withdrawal during concurrent GIN replacement on populated PostgreSQL.",
       "invariant": "Only current authorized source versions can contribute to ranking and presentation, including during rebuild and under context pressure.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-ADAPTATION",
+      "purpose": "Verify owner-defined session units, coverage and exact elapsed time including repeated civil hours, overlapping segments and retroactive corrections.",
+      "invariant": "Only complete comparable recordings contribute a duration. Unknown coverage stays unknown and withdrawal supersedes historical availability.",
       "status": "QUALIFIED"
     },
     {

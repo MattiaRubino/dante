@@ -31,6 +31,7 @@ from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.time import local_day_utc_bounds
 
+from .adaptation import declared
 from .contracts import ChatSend
 from .origin import CommandBasis, Operation
 
@@ -499,6 +500,8 @@ async def applicable(
             result[ref] = (
                 "preferenze variabili nella giornata" if it else "preferences vary during the day"
             )
-        elif values := describe(*periods[0][2].values, it):
-            result[ref] = values
+        else:
+            rule = declared(periods[0][2])
+            if values := describe(rule.minutes, rule.period, it):
+                result[ref] = values
     return result
