@@ -16,6 +16,8 @@ Per ogni attività la vista indica durata in minuti e fascia oraria, regola di b
 
 Se oggi confermi «Per Inglese preferisco 45 minuti la sera» e domani decidi di fare 30 minuti, puoi usare **Modifica** sulla durata e poi **Salva**, oppure scrivere «Per Inglese preferisco 30 minuti» e confermare la nuova proposta. In entrambi i casi la durata corrente diventa 30 e la sera rimane. Il valore precedente serve solo alla ricostruzione storica. Una conferma rimasta aperta prima della modifica non può ripristinarlo.
 
+Se scrivi «Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina», Dante mostra un solo riepilogo. La conferma salva insieme la durata, la fascia di base e l’eccezione. Quando scade la settimana, torna la sera. Se il secondo periodo contiene una condizione non risolta, Dante non salva una parte della richiesta.
+
 Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia solo la fascia fino al lunedì successivo escluso nel fuso dell’eccezione. Nel frattempo modificare la durata di base cambia anche quella ereditata. **Sospendi questa settimana** esclude il singolo campo fino al termine mostrato. Un campo sospeso resta privo di valore applicabile anche se esiste una base. Togliere l’eccezione riattiva l’eventuale base.
 
 Per escludere le preferenze da una singola lettura dell’agenda o da un confronto tra corsi, aggiungi alla domanda [«Ignora le mie preferenze per questa risposta»](../home/chat.md#preferenze-singola-risposta). Le regole salvate restano invariate.

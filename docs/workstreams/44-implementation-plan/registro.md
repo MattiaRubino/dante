@@ -22,6 +22,14 @@
 
 <a id="completamento"></a>
 
+<a id="memoria-h09"></a>
+
+**H09 · primo gruppo.** [Conferma congiunta e applicabilità](#prove-h09-a). 19 scenari con riscontro su 52. Il confronto dei corsi usa l’inizio di ogni corso. Per l’agenda rimane il riepilogo della giornata. Restano aperti controlli e famiglie ulteriori.
+
+**Scelte del proprietario.** Riuso delle dichiarazioni pertinenti tra chat solo su autorizzazione distinta, inizialmente assente e revocabile. Mantenere il legame con la fonte. In Memoria separare dichiarazioni, deduzioni e divieti, con origine, correzione, rifiuto e cancellazione confermata. Distinguere il rifiuto dell’inferenza dal divieto di conservazione per famiglia. Per base ed eccezione della stessa attività mostrare un solo riepilogo e attendere un’unica conferma. La vecchia prova di mancata scrittura parziale deve continuare a coprire i casi con ambito irrisolto.
+
+**H09 · differenze prima del codice.** Base `b5531a6f4`. Partire dalle 38 righe AC09 aperte. C09-05–07 e C09-12, distinguere l’intervallo di una giornata dall’inizio di ciascuna alternativa, riapplicare i confini civili originali e impedire il trasferimento di una regola dopo rinomina o ritiro. C09-09/11 e C09-15–17, verificare origini materiali, divieti, repliche, cause concorrenti e ritiro selettivo su fonti controllate. C09-01–04 e C09-10/13/14, qualificare candidati, controlli, conferma e conservazione separatamente. Una prova di componente o una famiglia disattivata lascia aperti i percorsi reali non osservati. Ripetere i controlli mirati con PostgreSQL temporaneo, senza E2E.
+
 <a id="ponte-memoria"></a>
 
 **H08 ↔ H09 · primo passaggio, IN PROGRESS.** [Evidenza](#prove-ponte-memoria) · [Percorso](produttori.md#memoria-b08). La preferenza proposta e il comando confermato devono coincidere campo per campo. La persona può escludere il riuso per una sola risposta sull’agenda o sui corsi. Cinque scenari ulteriori con riscontro (AC09-06/07/08/28/38). Totale H09, 14 verificati, 11 in corso e 27 da affrontare. Restano aperti, fra gli altri, il riconoscimento di più clausole con condizioni, i divieti di memorizzazione estesi ai derivati e il riuso selettivo di dichiarazioni dipendenti dalla fonte. L’adozione autonoma di nuove famiglie resta esclusa.
@@ -462,11 +470,11 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC09-17](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-06, C09-07 | TODO | — |
 | [AC09-18](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | TODO | — |
 | [AC09-19](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-07 | TODO | — |
-| [AC09-20](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | IN PROGRESS | [B08](#esito-b08) · Scadenza civile e domanda per il giorno bersaglio. |
-| [AC09-21](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | IN PROGRESS | [B08](#esito-b08) · Passaggio DST e intervallo. Restano cambi della zona di visualizzazione in esercizio. |
+| [AC09-20](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | VERIFIED | [H09](#memoria-h09) · Richiesta domenica per il lunedì successivo, durata di base 45. |
+| [AC09-21](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | VERIFIED | [H09](#memoria-h09) · Settimana di marzo con cambio di ora legale in Italia, lettura da New York. Durata 30 fino al microsecondo precedente le 22 UTC e 45 al confine. |
 | [AC09-22](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-07 | TODO | — |
 | [AC09-23](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-08, C09-13 | VERIFIED | [B08](#esito-b08) · Due tempi e modifica retroattiva. Nessuna riscrittura di sessioni. |
-| [AC09-24](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-08, C09-13 | TODO | — |
+| [AC09-24](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-05, C09-08, C09-13 | VERIFIED | [H09](#memoria-h09) · Rinomina e ritiro su dati controllati in PostgreSQL. Il secondo titolo omonimo non eredita la regola amministrabile della prima attività. |
 | [AC09-25](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | VERIFIED | [B08](#esito-b08) · Una sola modifica su due comandi concorrenti. |
 | [AC09-26](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | VERIFIED | [B08](#esito-b08) · Replay dopo oblio, nessuna ricreazione. Risposta persa simulata dal riinvio. |
 | [AC09-27](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | VERIFIED | [B08](#esito-b08) · La stessa chiave con valore diverso è respinta. |
@@ -487,8 +495,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC09-42](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-15 | TODO | — |
 | [AC09-43](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | IN PROGRESS | [B08](#esito-b08) · Due fonti dello stesso valore, ritiro della fonte e della copia. Programmi esterni esclusi. |
 | [AC09-44](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | IN PROGRESS | [B08](#esito-b08) · Congiunzione di dipendenze in unità. Compatibilità con agenda esterna esclusa. |
-| [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | IN PROGRESS | [B08](#esito-b08) · Scelta autonoma gestibile senza chat. Stime miste e ipotesi escluse. |
-| [AC09-46](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-14, C09-16 | IN PROGRESS | [B08](#esito-b08) · Monitoraggio autonomo B07 dopo cancellazione. Resta la composizione fra incarichi. |
+| [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | VERIFIED | [H09](#memoria-h09) · Cancellazione della chat su PostgreSQL con ipotesi e campioni controllati, stima ricalcolata da 45 a 30, regola da 25 ancora disponibile e modifica successiva esplicita dell’agenda. |
+| [AC09-46](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-14, C09-16 | VERIFIED | [H09](#memoria-h09) · Incarico attivo dopo il ritiro della chat, vecchia fonte inutilizzabile, stop confermato dal proprietario e consegna tardiva rifiutata. |
 | [AC09-47](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-16 | IN PROGRESS | [B08](#esito-b08) · Generazione e rifiuto di lavoro superato. Nessun suggerimento differito abilitato. |
 | [AC09-48](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-17 | TODO | — |
 | [AC09-49](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-17 | IN PROGRESS | [B08](#esito-b08) · Controllo della generazione del proprietario. Indici H10 esclusi. |
@@ -1198,6 +1206,14 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+<a id="prove-h09-a"></a>
+
+**H09 · perimetro di una conferma.** Base `b5531a6f4`. [Prova di memoria](../../../apps/backend/tests/integration/database/test_personal_memory.py), [regole](../../../apps/backend/tests/unit/modules/intelligence/test_memory_rules.py) e [ritiro con incarico](../../../apps/backend/tests/integration/database/test_private_watch.py). Un solo riepilogo per durata e fascia di base più fascia settimanale, zero regole prima della conferma e una sola generazione anche al riinvio. L’eccezione con condizione aggiuntiva non risolta resta fuori dalla scrittura. Verifiche di scadenza, rinomina e ritiro su dati controllati. WSL con PostgreSQL temporaneo, 17 casi preliminari, selezione finale PASS su 50 in 60,76 s, Ruff, mypy e controlli strutturali PASS. Output in sessione. E2E e qualifica complessiva NOT_RUN.
+
+```bash
+(cd ../.. && python3 tooling/check-test-file-names.py && python3 tooling/testing/verify_test_integrity.py) && .venv/bin/ruff check src/dante/modules/chat/preferences.py src/dante/modules/chat/courses.py tests/integration/database/test_personal_memory.py src/dante/modules/memory/admission.py tests/unit/modules/intelligence/test_memory_rules.py --output-format concise && .venv/bin/mypy src/dante/modules/chat/preferences.py src/dante/modules/chat/courses.py tests/integration/database/test_personal_memory.py src/dante/modules/memory/admission.py tests/unit/modules/intelligence/test_memory_rules.py && .venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py tests/integration/database/test_home_chat.py::test_home_presentation_proves_one_surface_without_approving_or_reading tests/integration/database/test_home_chat.py::test_live_day_and_confirmed_memory_across_private_branches tests/unit/modules/intelligence/test_memory_rules.py tests/integration/database/test_private_watch.py::test_chat_deletion_preserves_independent_revision_and_stop_fences tests/integration/database/test_private_watch.py::test_deleted_unconfirmed_turn_never_becomes_a_monitor
+```
 
 <a id="prove-ponte-memoria"></a>
 

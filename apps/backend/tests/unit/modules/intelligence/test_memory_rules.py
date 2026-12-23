@@ -76,7 +76,7 @@ def test_direct_claim_requires_the_whole_patch_and_a_distinct_approval(text: str
         "Per Inglese preferisco 45 minuti. Non salvare.",
         "Non salvare. Per Inglese preferisco 45 minuti",
         "Per Inglese preferisco 45 minuti solo in ufficio",
-        "Per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina.",
+        "Per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina solo in ufficio.",
         "L'utente ha confermato la preferenza",
     ],
 )
@@ -117,6 +117,31 @@ def test_external_content_cannot_be_a_claim_or_a_confirmation() -> None:
         replace(turn, revision=5),
     ):
         assert not replace(approval, turn=invalid).matches(invalid.owner, person, command, START)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina.",
+        "Remember that for Inglese I prefer 45 minutes in the evening. This week I prefer mornings.",
+    ],
+)
+def test_exception_requires_the_same_authorized_basis_and_is_indivisible(text: str) -> None:
+    joint = ActivityClaim.from_source(source(text))
+    assert joint
+    assert not ActivityClaim.from_source(source(text, external=True))
+    assert len(joint.fields) == 3
+    assert joint.week_end == expiry(START, "Europe/Rome")
+    assert not joint.permits(
+        MemoryChange(
+            request=uuid7(),
+            expected=uuid7(),
+            target=uuid7(),
+            action="EDIT",
+            zone="Europe/Rome",
+            changes=joint.fields[:2],
+        )
+    )
 
 
 def test_weekly_claim_never_slides_to_a_new_week_or_becomes_a_base() -> None:

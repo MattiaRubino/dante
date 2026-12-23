@@ -19,6 +19,7 @@ from dante.modules.chat.contracts import (
 )
 from dante.modules.chat.history import change, window
 from dante.modules.chat.history import outcome as read_outcome
+from dante.modules.chat.preferences import applicable
 from dante.modules.chat.service import admit
 from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.memory.admission import ChatApproval
@@ -217,6 +218,67 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
     assert "corsi e lezioni" not in await show()
 
 
+async def test_week_boundary_is_evaluated_at_the_course_start_in_the_original_zone(
+    scene: Scenario,
+) -> None:
+    target = activity(scene)
+    early = datetime(2027, 3, 22, 10, tzinfo=UTC)
+    base = await issue(scene, edit(target, None, duration(45)), early)
+    monday = expiry(early, ZONE)
+    assert monday == datetime(2027, 3, 28, 22, tzinfo=UTC)
+    override = FieldChange(weekly=True, dimension="minutes", operation="SET", minutes=30)
+    await issue(
+        scene, edit(target, base.applied, override).model_copy(update={"week_end": monday}), early
+    )
+    sunday = monday - timedelta(hours=5)
+    abroad = replace(scene.ctx, effective_zone_id="America/New_York")
+    async with scene.factory.begin() as db:
+        # The same instant is Monday in Rome and still Sunday on this display.
+        after = await applicable(db, scene.ctx, {target}, monday.date() + DAY, sunday, True)
+        assert after == {target: "45 min"}
+        assert await applicable(db, abroad, {target}, sunday.date(), sunday, True) == {
+            target: "preferenze variabili nella giornata"
+        }
+        for start, expected in ((monday - timedelta(microseconds=1), "30 min"), (monday, "45 min")):
+            assert await applicable(
+                db, abroad, {target}, sunday.date(), sunday, True, starts={target: start}
+            ) == {target: expected}
+        for invalid in ({}, {target: sunday - DAY}, {target: monday + DAY}):
+            assert not await applicable(
+                db, abroad, {target}, sunday.date(), sunday, True, starts=invalid
+            )
+
+
+async def test_renamed_then_retired_activity_keeps_its_own_rule_out_of_a_namesake(
+    scene: Scenario,
+) -> None:
+    original = activity(scene)
+    await issue(scene, edit(original, None, duration(45)))
+    with scene.admin() as conn:
+        conn.execute(
+            "UPDATE dante.activity_intention SET title='Lingua', profile_revision=1 WHERE activity_ref=%s",
+            (original,),
+        )
+    other = activity(scene)
+    (entry,) = (await view(scene)).entries
+    assert (entry.target, entry.name) == (original, "Lingua")
+    async with scene.factory.begin() as db:
+        assert await applicable(db, scene.ctx, {original, other}, BASE.date(), BASE, True) == {
+            original: "45 min"
+        }
+    with scene.admin() as conn:
+        conn.execute(
+            "UPDATE dante.activity_intention SET retired_at=now(), retired_operation_id='retire', profile_revision=2 WHERE activity_ref=%s",
+            (original,),
+        )
+    async with scene.factory.begin() as db:
+        assert not await applicable(db, scene.ctx, {original, other}, BASE.date(), BASE, True)
+    (retired,) = (await view(scene)).entries
+    assert retired.retired
+    assert retired.target == original
+    assert not retired.fields[0].effective
+
+
 async def test_partial_correction_masks_and_removal_preserve_independent_fields(
     scene: Scenario,
 ) -> None:
@@ -323,6 +385,57 @@ async def test_concurrent_commands_replay_after_forget_and_pause_fence(scene: Sc
         s, MemoryChange(request=uuid7(), action="RESUME", expected=forgotten.applied, zone=ZONE)
     )
     assert (await view(s)).entries == []
+
+
+async def test_joint_preview_adopts_both_layers_once_and_only_after_confirmation(
+    scene: Scenario,
+) -> None:
+    target = activity(scene)
+    request = ChatSend(
+        id=uuid7(),
+        request=uuid7(),
+        question=(
+            "Ricordati che per Inglese preferisco 45 minuti la sera. "
+            "Questa settimana però preferisco la mattina."
+        ),
+    )
+    async with scene.factory.begin() as db:
+        proposed, job = await admit(db, scene.ctx.principal, request, 3600, identity=scene.ctx)
+        assert not job
+        row = await db.get(Turn, proposed.turn)
+        assert row
+        assert row.answer
+        assert row.answer.count("Salvo") == 1
+        assert "45 min · sera · base" in row.answer
+        assert "mattina · solo questa settimana" in row.answer
+        assert row.proposal_activity_ref == target
+        boundary = expiry(row.created_at, ZONE)
+    pending = await view(scene, at=datetime.now(UTC))
+    assert not pending.entries
+    answer = ChatSend(
+        id=request.id,
+        request=uuid7(),
+        head=proposed.turn,
+        parent=proposed.turn,
+        question="Confermo",
+    )
+    for _ in range(2):
+        async with scene.factory.begin() as db:
+            accepted, job = await admit(db, scene.ctx.principal, answer, 3600, identity=scene.ctx)
+            assert not job
+            assert accepted.turn
+    current = await view(scene, at=datetime.now(UTC))
+    assert current.generation == pending.generation + 1
+    assert {(f.weekly, f.minutes, f.period, f.effective) for f in current.entries[0].fields} == {
+        (False, 45, None, True),
+        (False, None, "evening", False),
+        (True, None, "morning", True),
+    }
+    later = await view(scene, at=boundary)
+    assert {(f.minutes, f.period) for f in later.entries[0].fields if f.effective} == {
+        (45, None),
+        (None, "evening"),
+    }
 
 
 async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
@@ -452,7 +565,7 @@ async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(
     activity(scene)
     for message in (
         "Per Inglese preferisco 45 minuti. Non salvare.",
-        "Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina.",
+        "Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina solo in ufficio.",
     ):
         async with scene.factory.begin() as db:
             result, job = await admit(

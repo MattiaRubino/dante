@@ -208,7 +208,7 @@ async def preference(
             or parent.read_zone != ctx.effective_zone_id
             or (
                 choice
-                and choice.weekly
+                and choice.bounded
                 and expiry(parent.created_at, parent.read_zone)
                 != expiry(now, ctx.effective_zone_id)
             )
@@ -239,7 +239,11 @@ async def preference(
         selected = matches[0]
     if choice and selected:
         label = literal(selected.title) + " · " + describe(choice.minutes, choice.period, it)
-        until = expiry(now, ctx.effective_zone_id) if choice.weekly else None
+        until = expiry(now, ctx.effective_zone_id) if choice.bounded else None
+        if choice.exception:
+            label += (" · base\n\n" if it else " · default\n\n") + describe(
+                None, choice.exception, it
+            )
         if until:
             label += (
                 " · solo questa settimana" if it else " · this week only"
@@ -256,19 +260,18 @@ async def preference(
                 await selected_rules(db, owner, [selected.activity_ref], now), now, now
             )
             if all(
-                (field := current.get((choice.weekly, dim))) is not None
-                and getattr(field, dim) == value
-                and field.ends_at == until
-                for dim, value in (("minutes", choice.minutes), ("period", choice.period))
-                if value is not None
+                (field := current.get((change.weekly, change.dimension))) is not None
+                and field.disposition == change.operation
+                and (field.minutes, field.period) == (change.minutes, change.period)
+                and field.ends_at == (until if change.weekly else None)
+                for change in choice.fields()
             ):
                 return Reply(("Preferenza già salvata. " if it else "Already saved. ") + label)
             replacing = [
-                _details(old, it)
-                for dim, value in (("minutes", choice.minutes), ("period", choice.period))
-                if value is not None
-                and (old := current.get((choice.weekly, dim))) is not None
-                and getattr(old, dim) != value
+                _details(old, it) + (_through(old, it) if old.weekly else " · base")
+                for change in choice.fields()
+                if (old := current.get((change.weekly, change.dimension))) is not None
+                and (old.minutes, old.period) != (change.minutes, change.period)
             ]
             if replacing:
                 label += (" · sostituisce " if it else " · replaces ") + " · ".join(replacing)
@@ -401,13 +404,28 @@ def _details(rule: Rule, it: bool) -> str:
 
 
 async def applicable(
-    db: AsyncSession, ctx: DanteContext, refs: set[UUID], day: date, now: datetime, it: bool
+    db: AsyncSession,
+    ctx: DanteContext,
+    refs: set[UUID],
+    day: date,
+    now: datetime,
+    it: bool,
+    *,
+    starts: dict[UUID, datetime] | None = None,
 ) -> dict[UUID, str]:
-    """Resolve the useful day, not the instant at which the person asked."""
+    """Resolve on the target day, or at each verified start for a comparison."""
     if not refs:
         return {}
     start, end = local_day_utc_bounds(day, ctx.effective_zone_id)
-    if end <= now:
+    if starts is not None:
+        refs = {
+            ref
+            for ref in refs
+            if (at := starts.get(ref)) is not None
+            and at.utcoffset() is not None
+            and max(start, now) <= at < end
+        }
+    if not refs or end <= now:
         return {}
     owner = await db.get(Owner, ctx.principal.account_ref)
     if not owner or owner.self_person_ref != ctx.self_person_ref or owner.memory_paused:
@@ -418,13 +436,19 @@ async def applicable(
         rules = [r for r in rows if r.target_ref == ref]
         if not rules:
             continue
-        periods = segments(rules, max(start, now), end, now)
-        if len(periods) > 1:
-            result[ref] = (
-                "preferenze variabili nella giornata" if it else "preferences vary during the day"
-            )
+        if starts is None:
+            periods = segments(rules, max(start, now), end, now)
+            if len(periods) > 1:
+                result[ref] = (
+                    "preferenze variabili nella giornata"
+                    if it
+                    else "preferences vary during the day"
+                )
+                continue
+            decision = periods[0][2]
         else:
-            rule = declared(periods[0][2])
-            if values := describe(rule.minutes, rule.period, it):
-                result[ref] = values
+            decision = resolve(rules, starts[ref], now)
+        rule = declared(decision)
+        if values := describe(rule.minutes, rule.period, it):
+            result[ref] = values
     return result

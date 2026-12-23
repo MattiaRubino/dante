@@ -121,6 +121,7 @@ class Entry:
     end: int
     overlap: bool
     activity: UUID | None
+    starts_at: datetime
 
     def label(self, it: bool) -> str:
         suffix = (" · sovrapposizione" if it else " · overlap") if self.overlap else ""
@@ -179,6 +180,7 @@ async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry
                 end // minute,
                 overlap,
                 getattr(item, "activity_ref", None),
+                block.interval.start,
             )
         )
     return sorted(entries, key=lambda x: (x.start, x.end, x.key.subject))
@@ -260,7 +262,13 @@ async def _show(
     )
     rules = (
         await preferences.applicable(
-            db, ctx, {e.activity for e in options if e.activity}, day, now, it
+            db,
+            ctx,
+            {e.activity for e in options if e.activity},
+            day,
+            now,
+            it,
+            starts={e.activity: e.starts_at for e in options if e.activity},
         )
         if request.kind == "compare" and request.allow_preferences
         else {}

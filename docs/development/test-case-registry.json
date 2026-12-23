@@ -551,7 +551,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_memory_rules.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Verify direct activity claims, separate affirmative replies, exact field commands, civil week boundaries, bitemporal resolution and alternative independent evidence.",
+      "purpose": "Verify direct and joint weekly activity claims, separate affirmative replies, exact field commands, civil week boundaries, bitemporal resolution and alternative independent evidence.",
       "invariant": "Quoted sources, provisional claims, substituted fields, null operations, duplicates and incompatible scopes fail closed. Masks never fall through and evidence copies are not independent.",
       "status": "QUALIFIED"
     },
@@ -6201,7 +6201,7 @@
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
       "purpose": "Exercise explicit topic summary scope, bilateral isolation, pause, replay, withdrawal during projection and per-field adoption bound to the authoritative proposal and its direct confirmation under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, mixed-message rollback, post-recovery ranking and concurrent requests.",
-      "invariant": "Current permissions and receipts fence projections. Substituted commands cannot consume a live proposal. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
+      "invariant": "Civil boundaries follow the original zone at each candidate start. Retired and renamed activities never transfer preferences by title. Current permissions and receipts fence projections. Substituted commands cannot consume a live proposal. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
       "status": "QUALIFIED"
     },
     {

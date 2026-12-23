@@ -57,6 +57,11 @@ class Choice:
     minutes: int | None
     period: Period | None
     weekly: bool
+    exception: Period | None = None
+
+    @property
+    def bounded(self) -> bool:
+        return self.weekly or self.exception is not None
 
     def fields(self) -> tuple[FieldChange, ...]:
         updates = []
@@ -71,6 +76,10 @@ class Choice:
                 FieldChange(
                     dimension="period", weekly=self.weekly, operation="SET", period=self.period
                 )
+            )
+        if self.exception:
+            updates.append(
+                FieldChange(dimension="period", weekly=True, operation="SET", period=self.exception)
             )
         return tuple(updates)
 
@@ -102,7 +111,18 @@ def read_scope(question: str) -> tuple[str, bool]:
 def declaration(text: str) -> Choice | None:
     if len(text) > 350 or "\n" in text or "?" in text:
         return None
-    m = _DECLARATION.fullmatch(normalized(text))
+    first, *rest = re.split(r"[.;]\s+", normalized(text))
+    if len(rest) > 1:
+        return None
+    exception = None
+    if rest:
+        extra = re.fullmatch(
+            r"(?:questa settimana(?: però)? preferisco|this week(?: however)? i prefer) (.+)",
+            rest[0],
+        )
+        if not extra or not (exception := _PERIOD.get(extra[1])):
+            return None
+    m = _DECLARATION.fullmatch(first)
     if not m:
         return None
     week, title, duration, hour, period, last = m.groups()
@@ -115,7 +135,9 @@ def declaration(text: str) -> Choice | None:
     )
     if (minutes is None and not period) or (minutes is not None and not 1 <= minutes <= 1440):
         return None
-    return Choice(title.strip(), minutes, _PERIOD.get(period), bool(week or last))
+    if exception and (week or last):
+        return None
+    return Choice(title.strip(), minutes, _PERIOD.get(period), bool(week or last), exception)
 
 
 def direct(turn: Intake) -> bool:
@@ -160,11 +182,16 @@ class ActivityClaim:
 
     @classmethod
     def from_source(cls, source: Intake) -> ActivityClaim | None:
-        if not direct(source):
-            return None
         choice = declaration(source.text)
+        if choice and choice.exception:
+            if len(source.segments) != 2 or any(
+                s.mode is not Mode.DIRECT or s.revision != source.revision for s in source.segments
+            ):
+                return None
+        elif not direct(source):
+            return None
         if choice:
-            until = expiry(source.accepted, source.zone) if choice.weekly else None
+            until = expiry(source.accepted, source.zone) if choice.bounded else None
             return cls(choice.title, choice.fields(), until, False)
         target = TARGET.fullmatch(normalized(source.text))
         if target and target[1] in {"dimentica", "forget"}:
