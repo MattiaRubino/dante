@@ -2,6 +2,8 @@
 
 **Decisione di prodotto · 23 dicembre 2026 · H05 / B07.** Questo è il riferimento di interfaccia per il «pannello privato» di [42](../../architecture/ai/42-high-level-design/05-lavoro.md) e [43](../../architecture/ai/43-low-level-design/05-contratti.md). La [barra globale](p1-global-app-shell.md) ospita una campanella fra launcher e account. Lo stesso centro è raggiungibile da Home, Mondi e Oggi, anche senza una conversazione aperta. Escape o Chiudi restituiscono il controllo alla pagina.
 
+**Confine con la Home.** La campanella raccoglie gli avvisi richiesti e i relativi incarichi. [Per te e In evidenza](../home/suggestions.md#superfici) ospitano le iniziative facoltative. Rinvii, scarti e rotazione delle proposte lasciano invariati contatore e monitoraggi. Per regolare i temi usare [Impostazioni → Suggerimenti](../home/suggestions.md#impostazioni).
+
 | Sezione | Cosa vede e può fare il titolare |
 |---|---|
 | Notifiche | Una sola scheda per avviso pubblicato. Per la disponibilità l’apertura mostra finestra, fuso, ora della verifica e carattere storico. «Verifica ora» legge di nuovo il calendario e presenta un risultato distinto. Nessuno spazio viene prenotato. |

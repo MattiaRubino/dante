@@ -221,6 +221,8 @@ Per la disponibilità semplice utilizzare l’unione degli intervalli del domini
 
 ## H14 · Proattività
 
+**Canali assegnati.** [Home e impostazioni](../../../frontend/home/suggestions.md) per iniziativa facoltativa, [Notifiche](../../../frontend/app-shell/notifications.md) per gli avvisi richiesti. La consultazione privata delle proposte non usa il contatore H05.
+
 [HLD](../42-high-level-design/14-proattivita.md) · [contatto](14-contatto.md) · [Decisioni e dipendenze](../42-high-level-design/consolidamento.md#capitoli)
 
 La chiave dell’occasione include destinatario, causa, oggetto e cambiamento rilevante. Una nuova formulazione del testo o un tentativo non crea una nuova occasione. Per suggerimenti spontanei, il profilo iniziale è consultazione nel pannello se abilitato. In assenza di policy di interruzione il budget di interruzioni è zero. Un suggerimento invariato aggiorna la stessa voce, senza generare un altro richiamo. Un rinvio sospende fino al termine scelto, un rifiuto esplicito si applica al suo ambito. Ignorare una voce non dimostra disinteresse.

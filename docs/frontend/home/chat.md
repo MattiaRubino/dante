@@ -1,5 +1,7 @@
 # DANTE · Chat generale nella Home
 
+**Risposta e iniziativa.** La risposta diretta rimane nel turno. Le proposte e le scoperte autonome hanno [riquadri dedicati](suggestions.md#superfici) fuori dalla conversazione. Gli avvisi richiesti restano in [Notifiche](../app-shell/notifications.md).
+
 **Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
 <a id="occorrenza"></a>

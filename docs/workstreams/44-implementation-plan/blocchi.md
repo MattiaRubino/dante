@@ -401,6 +401,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B12 · Proattività e attenzione
 
+[Esito e residui](registro.md#esito-b12) · [Decisioni della Home](../../frontend/home/suggestions.md) · [Rientro](produttori.md#attenzione-b12)
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Verificare causa, novità e attenzione separatamente. Isolare sorgenti in raffica preservando stop e incarichi validi.
 
 **Prerequisiti.** [B07](#b07), [B08](#b08), [B10](#b10), [B11](#b11). **Profili.** [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14), [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15), [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21), [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23).

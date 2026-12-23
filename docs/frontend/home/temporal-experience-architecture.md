@@ -62,6 +62,8 @@ Immediate temporal orientation: what is happening now and what follows next.
 
 Not a mini-calendar.
 
+**B12 candidate.** [Current behavior, controls and permissions](suggestions.md) for the next two Home regions.
+
 ### In evidenza
 
 Material consequence/attention that deserves prominence now.

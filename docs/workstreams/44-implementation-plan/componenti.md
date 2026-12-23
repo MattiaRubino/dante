@@ -4,6 +4,8 @@
 
 ## Aggiornamento B12 · Proattività e attenzione
 
+- G28. [Contratto Home e account](../../frontend/home/suggestions.md). [Orientation](../../../apps/web/src/features/home/ui/orientation/suggestions.tsx), [impostazioni](../../../apps/web/src/features/access/ui/suggestion-settings.tsx) e [trasporto](../../../apps/web/src/platform/api/web-suggestions-remote.ts) usano `/api/v1/suggestions`. La campanella conserva le sue operazioni autonome. [Evidenza](registro.md#esito-b12).
+
 - G03 e G28. [Arbitro](../../../apps/backend/src/dante/modules/intelligence/application/attention.py) per titolare, destinatario, causa indipendente, occasione canonica, utilità, quiete e budget. [Origini](../../../apps/backend/src/dante/modules/watches/opportunities.py) distinte per visita, riesame anticipato e scoperta. Lettori locali abilitati dall’host, nessun fornitore configurato per impostazione iniziale.
 - G20, G26 e G27. [Visita e controlli](../../../apps/backend/src/dante/modules/watches/suggestions.py) con rilettura Temporal protetta. [Posti](../../../apps/backend/src/dante/modules/watches/attention_budget.py) riservati sulla stessa persona fra processi. [Schema 218](../../database/dictionary/tables/attention_entry.json) separato da H05 e B11. [Interfaccia server](../../../apps/backend/src/dante/modules/watches/api.py) e [client](../../../packages/api-client/src/index.ts). [Condizioni di esercizio e arresto](produttori.md#attenzione-b12).
 

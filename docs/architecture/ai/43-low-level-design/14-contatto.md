@@ -1,5 +1,7 @@
 # H14 · Proattività e attenzione · Specifiche
 
+**Decisione di superficie B12.** Per le iniziative facoltative la consultazione privata avviene nella [Home](../../../frontend/home/suggestions.md#superfici). «Per te» ospita le opportunità informative, «In evidenza» le proposte concrete. Le [autorizzazioni](../../../frontend/home/suggestions.md#impostazioni) sono indipendenti dagli avvisi concordati. La dicitura pannello privato per H05 conserva il significato seguente.
+
 **Profilo H05.** Il pannello privato corrisponde al [centro Notifiche globale](../../../frontend/app-shell/notifications.md). La conferma esplicita avviene in Monitoraggi. Le risposte di presa in carico presuppongono la conferma e il commit del servizio.
 
 [Mappa 42](../42-high-level-design/README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#iniziativa-canali) · [Architettura](../42-high-level-design/14-proattivita.md) · [Fonti e codice](../42-high-level-design/10-14-evidenze.md#h14) · [Scenari](10-14-accettazione.md#ac14) · [Revisione](10-14-revisione.md)

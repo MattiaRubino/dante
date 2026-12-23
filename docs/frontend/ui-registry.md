@@ -45,14 +45,20 @@ P1 implementation is frozen at `e11d6c53d2fe1361b37345bbc3f49792541bd45d`. Closu
 | `home.aiSurface.voice` | — | PROTOTYPE_ONLY | Voice affordance. |
 | `home.aiSurface.send` | — | PROTOTYPE_ONLY | Local/prototype interaction only; no production AI/backend contract implied. |
 
+## Account — initiative controls
+
+| Technical ID | Current label | Status | Current behavior / contract |
+|---|---|---|---|
+| `account.settings.suggestions` | Suggerimenti | ACTIVE | [Topic, origin and display controls](home/suggestions.md#impostazioni) on the B12 candidate. |
+
 ## Home — orientation / current situation
 
 | Technical ID | Current label | Status | Current behavior / contract |
 |---|---|---|---|
 | `home.orientation` | greeting + viewed-day context | ACTIVE | Stable orientation band tying Home composition to the viewed day. |
 | `home.orientation.nowNext` | Ora / Prossimo | WORKING | Current moment and immediate continuation; must not absorb all current-situation relevance. |
-| `home.orientation.highlight` | In evidenza | WORKING | Materially relevant attention item; not generic recommendation. |
-| `home.orientation.dynamic` | Per te | WORKING | Contextual suggestion/opportunity/discovery role; naming/content still subject to later pass. |
+| `home.orientation.highlight` | In evidenza | ACTIVE | [Concrete proposals](home/suggestions.md#superfici) on the B12 candidate. No implicit adoption. |
+| `home.orientation.dynamic` | Per te | ACTIVE | [Silent discoveries](home/suggestions.md#superfici) on the B12 candidate. Manual navigation and configurable rotation. |
 | `home.dayRibbon` | — | ACTIVE | Environmental/day ribbon synchronized to viewed-day context. P2 owns production-depth day-route/state behavior. |
 
 ## Home — central stage
