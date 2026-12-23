@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,13 +57,28 @@ class Pointer(BaseModel):
     corrected: int | None = Field(default=None, ge=0, lt=1440, strict=True)
 
 
-class Policy(BaseModel):
+class PerHabitPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
     version: Literal[3]
     rejected: bool = False
     restrictions: tuple[Habit, ...] = ()
     purchases: bool = False
     pointers: tuple[Pointer, ...] = ()
+
+
+HABITS: tuple[Habit, ...] = ("wake", "rise", "breakfast", "lunch", "dinner", "bedtime")
+
+
+class Policy(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    version: Literal[4]
+    rejected: bool = False
+    restrictions: tuple[Habit, ...] = ()
+    purchases: bool = False
+    pointers: tuple[Pointer, ...] = ()
+    periods_blocked: bool
+    periods_rejected: bool
+    periods_since: AwareDatetime | None = None
 
     @model_validator(mode="after")
     def unique(self) -> Policy:
@@ -121,6 +136,9 @@ class DeclarationView(BaseModel):
 
 
 class DeclarationPage(BaseModel):
+    periods_blocked: bool
+    periods_rejected: bool
+    habits_blocked: bool
     rejected: bool
     blocked: bool
     purchases: bool
@@ -131,11 +149,25 @@ class DeclarationPage(BaseModel):
 
 def decode(raw: str | None) -> Policy:
     if raw is None:
-        return Policy(version=3)
+        return Policy(version=4, periods_blocked=False, periods_rejected=False)
     try:
         try:
             return Policy.model_validate_json(raw)
         except ValueError:
+            try:
+                legacy = PerHabitPolicy.model_validate_json(raw)
+            except ValueError:
+                pass
+            else:
+                return Policy(
+                    version=4,
+                    periods_blocked=False,
+                    periods_rejected=False,
+                    restrictions=legacy.restrictions,
+                    rejected=legacy.rejected,
+                    purchases=legacy.purchases,
+                    pointers=legacy.pointers,
+                )
             old: PreviousPolicy | OptInPolicy
             try:
                 old = PreviousPolicy.model_validate_json(raw)
@@ -143,7 +175,9 @@ def decode(raw: str | None) -> Policy:
                 old = OptInPolicy.model_validate_json(raw)
         blocked = old.blocked or (isinstance(old, OptInPolicy) and not old.enabled)
         return Policy(
-            version=3,
+            version=4,
+            periods_blocked=False,
+            periods_rejected=False,
             restrictions=("lunch",) if blocked else (),
             rejected=old.rejected,
             purchases=old.purchases,
@@ -179,16 +213,23 @@ def change(policy: Policy, command: DeclarationControl) -> Policy:
         return policy.model_copy(update={"rejected": op == "REJECT"})
     if op in {"BLOCK_PURCHASE", "UNBLOCK_PURCHASE"}:
         return policy.model_copy(update={"purchases": op == "BLOCK_PURCHASE"})
-    habit = command.habit or "lunch"
-    if op in {"BLOCK", "UNBLOCK"}:
-        if policy.excludes(habit) == (op == "BLOCK"):
+    if op in {"REJECT_PERIODS", "ALLOW_PERIODS"}:
+        if policy.periods_rejected == (op == "REJECT_PERIODS"):
             raise InvalidDecisionError
-        restrictions = (
-            (*policy.restrictions, habit)
-            if op == "BLOCK"
-            else tuple(h for h in policy.restrictions if h != habit)
-        )
-        return policy.without(habit).model_copy(update={"restrictions": restrictions})
+        return policy.model_copy(update={"periods_rejected": op == "REJECT_PERIODS"})
+    if op in {"BLOCK_PERIODS", "UNBLOCK_PERIODS"}:
+        if policy.periods_blocked == (op == "BLOCK_PERIODS"):
+            raise InvalidDecisionError
+        return policy.model_copy(update={"periods_blocked": op == "BLOCK_PERIODS"})
+    if op == "BLOCK_HABITS":
+        if set(policy.restrictions) == set(HABITS):
+            raise InvalidDecisionError
+        return policy.model_copy(update={"restrictions": HABITS, "pointers": ()})
+    if op == "UNBLOCK_HABITS":
+        if not policy.restrictions:
+            raise InvalidDecisionError
+        return policy.model_copy(update={"restrictions": ()})
+    habit = command.habit or "lunch"
     item = next(
         (p for p in policy.pointers if p.habit == habit and p.condition == command.situation), None
     )
@@ -273,6 +314,9 @@ async def inventory(db: AsyncSession, owner: Owner) -> DeclarationPage:
         if "office" in times and times["office"] == times.get("home"):
             common = times["office"]
     return DeclarationPage(
+        periods_blocked=policy.periods_blocked,
+        periods_rejected=policy.periods_rejected,
+        habits_blocked=set(policy.restrictions) == set(HABITS),
         rejected=policy.rejected,
         blocked=policy.excludes("lunch"),
         restrictions=policy.restrictions,

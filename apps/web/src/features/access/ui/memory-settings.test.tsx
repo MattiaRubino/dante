@@ -64,6 +64,9 @@ it('opens personal knowledge only from Profile and returns to a separate chat me
           purchases: false,
           blocked: false,
           restrictions: [],
+          periods_blocked: false,
+          periods_rejected: false,
+          habits_blocked: false,
           rejected: false,
           items: [],
           common_minute: null,
@@ -290,8 +293,21 @@ it.each([
 it.each([
   ['CORRECT', 'Correggi orario', 'lunch'],
   ['REMOVE', 'Rimuovi dichiarazione', 'lunch'],
-  ['BLOCK', 'Pranzo · Non memorizzare questo tipo di informazione', 'lunch'],
-  ['BLOCK', 'Sveglia · Non memorizzare questo tipo di informazione', 'wake'],
+  [
+    'BLOCK_HABITS',
+    'Orari abituali · Non memorizzare questo tipo di informazione',
+    'lunch',
+  ],
+  [
+    'BLOCK_PERIODS',
+    'Preferenze di fascia oraria delle attività · Non memorizzare questo tipo di informazione',
+    'lunch',
+  ],
+  [
+    'REJECT_PERIODS',
+    'Preferenze di fascia oraria delle attività · Non dedurlo più',
+    'lunch',
+  ],
   ['CORRECT', 'Correggi orario', 'wake'],
   ['REMOVE', 'Rimuovi dichiarazione', 'wake'],
   ['REJECT', 'Non dedurlo più', 'lunch'],
@@ -314,6 +330,9 @@ it.each([
         purchases: false,
         blocked: false,
         restrictions: [],
+        periods_blocked: false,
+        periods_rejected: false,
+        habits_blocked: false,
         rejected: false,
         common_minute: null,
         items: [
@@ -366,7 +385,10 @@ it.each([
     if (typeof requestBody !== 'string') throw new Error('Expected JSON body');
     expect(JSON.parse(requestBody)).toMatchObject({ scope: 'personal' });
     fireEvent.click(control);
-    const erase = operation === 'REMOVE' || operation === 'BLOCK';
+    const erase =
+      operation === 'REMOVE' ||
+      operation === 'BLOCK_HABITS' ||
+      operation === 'BLOCK_PERIODS';
     expect(fetcher).toHaveBeenCalledTimes(1);
     if (operation === 'CORRECT') {
       const input = screen.getByLabelText(

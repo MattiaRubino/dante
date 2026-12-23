@@ -29,8 +29,18 @@ export const shell = {
     noCommon: 'Lunch · No common time in use.',
     REJECT: 'Stop inferring this',
     ALLOW_INFERENCE: 'Allow common time inference again',
-    BLOCK: 'Do not remember this type of information',
-    UNBLOCK: 'Allow new times of this type',
+    habitGroup: 'Usual times',
+    periodGroup: 'Activity time preferences',
+    BLOCK_HABITS: 'Do not remember this type of information',
+    UNBLOCK_HABITS: 'Remove restrictions on usual times',
+    BLOCK_PERIODS: 'Do not remember this type of information',
+    UNBLOCK_PERIODS: 'Allow new activity time preferences',
+    REJECT_PERIODS: 'Stop inferring this',
+    ALLOW_PERIODS: 'Allow activity time inferences',
+    periodBlockScope:
+      'Remove time preferences for all activities, including weekly choices, and block new ones? Durations and explicit exclusions are preserved.',
+    periodRejectScope:
+      'Stop inferring preferred times for all activities. Your own choices remain available.',
     BLOCK_PURCHASE: 'Do not remember my purchases',
     UNBLOCK_PURCHASE: 'Remove purchase restriction',
     REMOVE: 'Remove statement',
@@ -38,7 +48,7 @@ export const shell = {
     rejectScope:
       'Blocks equivalent inferences too. The individual times remain available.',
     blockScope:
-      'Remove all times of this type from memory and prevent new ones from being saved? Chats are preserved.',
+      'Remove all usual times from memory and prevent new ones from being saved? Chats are preserved.',
     removeStatement:
       'Remove this time and its source link? The chat is preserved.',
     removeBan:

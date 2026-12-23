@@ -27,8 +27,18 @@ export const shell = {
     noCommon: 'Pranzo · Nessun orario comune in uso.',
     REJECT: 'Non dedurlo più',
     ALLOW_INFERENCE: 'Riabilita la deduzione dell’orario comune',
-    BLOCK: 'Non memorizzare questo tipo di informazione',
-    UNBLOCK: 'Consenti nuovi orari di questo tipo',
+    habitGroup: 'Orari abituali',
+    periodGroup: 'Preferenze di fascia oraria delle attività',
+    BLOCK_HABITS: 'Non memorizzare questo tipo di informazione',
+    UNBLOCK_HABITS: 'Rimuovi i divieti sugli orari abituali',
+    BLOCK_PERIODS: 'Non memorizzare questo tipo di informazione',
+    UNBLOCK_PERIODS: 'Consenti nuove preferenze di fascia',
+    REJECT_PERIODS: 'Non dedurlo più',
+    ALLOW_PERIODS: 'Consenti deduzioni sulle fasce',
+    periodBlockScope:
+      'Eliminare le preferenze di fascia di tutte le attività, anche settimanali, e bloccarne di nuove? Durate e divieti espliciti restano invariati.',
+    periodRejectScope:
+      'Blocca le deduzioni sulle fasce di tutte le attività. Le scelte che indichi tu restano disponibili.',
     BLOCK_PURCHASE: 'Non memorizzare i miei acquisti',
     UNBLOCK_PURCHASE: 'Rimuovi il divieto sugli acquisti',
     REMOVE: 'Rimuovi dichiarazione',
@@ -36,7 +46,7 @@ export const shell = {
     rejectScope:
       'Blocca anche le deduzioni equivalenti. Gli orari dichiarati restano disponibili separatamente.',
     blockScope:
-      'Rimuovere tutti gli orari di questo tipo dalla memoria e impedirne nuove acquisizioni? Le chat restano disponibili.',
+      'Rimuovere tutti gli orari abituali dalla memoria e impedirne nuove acquisizioni? Le chat restano disponibili.',
     removeStatement:
       'Rimuovere questo orario e il suo collegamento? La chat resta disponibile.',
     removeBan:

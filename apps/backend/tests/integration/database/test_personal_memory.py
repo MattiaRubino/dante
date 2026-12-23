@@ -572,6 +572,128 @@ async def test_owner_refuses_combined_sleep_inference_and_historical_readmission
         assert after.declarations == original.declarations
 
 
+async def test_group_rejection_and_erasure_prevent_reinference_but_keep_explicit_constraints(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.adaptation import current_frontier
+    from dante.modules.intelligence.application.choices import Comparison, Frontier
+    from dante.modules.memory.rules import DeclarationControl
+
+    s = scene
+    target = activity(s)
+    other = activity(s, "Piano")
+    comparison = Comparison(
+        s.ctx.self_person_ref,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        ("mattina", "sera"),
+        activity=target,
+    )
+    basis = Frontier(comparison, uuid7(), uuid7(), 1, True, datetime(2020, 1, 1, tzinfo=UTC))
+
+    async def frontier(current: Frontier) -> Frontier | None:
+        async with s.factory.begin() as db:
+            return await current_frontier(db, s.ctx, current)
+
+    async def decide(op: str) -> None:
+        before = await view(s, at=datetime.now(UTC))
+        cmd = MemoryChange(
+            request=uuid7(),
+            expected=before.revision,
+            action="DECLARATION",
+            zone=ZONE,
+            control=DeclarationControl.model_validate({"operation": op}),
+            confirm_erasure=op != "REJECT_PERIODS",
+        )
+        assert not (await issue(s, cmd, datetime.now(UTC))).replay
+        assert (await issue(s, cmd, datetime.now(UTC))).replay
+
+    key = uuid7()
+    head: UUID | None = None
+
+    async def send(message: str) -> str:
+        nonlocal head
+        async with s.factory.begin() as db:
+            result, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(id=key, request=uuid7(), head=head, parent=head, question=message),
+                3600,
+                identity=s.ctx,
+            )
+            assert job is None
+            assert result.turn
+            head = result.turn
+            row = await db.get(Turn, head)
+            assert row
+            return row.answer or ""
+
+    original = await frontier(basis)
+    assert original
+    await decide("REJECT_PERIODS")
+    assert await frontier(basis) is None
+    # Another model, language, ordering, copy or incremental population
+    # cannot authorize a read. No episode collection before this gate.
+    translated = replace(comparison, method=uuid7(), features=("evening preference", "morning"))
+    for query in (translated, replace(translated, activity=other)):
+        assert await frontier(replace(basis, comparison=query, population=uuid7())) is None
+    assert "Salvo" in await send("Per Inglese preferisco 45 minuti la sera")
+    await send("Confermo")
+    assert "Fatto" in await send("Per Inglese mai la mattina")
+    current = await view(s, at=datetime.now(UTC))
+    assert {f.dimension for f in current.entries[0].fields} == {"minutes", "period"}
+    now = datetime.now(UTC)
+    await issue(
+        s,
+        edit(
+            other,
+            current.revision,
+            FieldChange(weekly=False, dimension="period", operation="SET", period="evening"),
+            FieldChange(weekly=True, dimension="period", operation="SET", period="morning"),
+        ).model_copy(update={"week_end": expiry(now, ZONE)}),
+        at=now,
+    )
+    piano = next(r for r in (await view(s, at=now)).entries if r.target == other)
+    assert {(f.weekly, f.period) for f in piano.fields} == {(False, "evening"), (True, "morning")}
+    await decide("ALLOW_PERIODS")
+    # The earlier ranking cannot regain authority while an explicit period exists.
+    assert await frontier(basis) is None
+    await decide("BLOCK_PERIODS")
+    remaining = await view(s, at=datetime.now(UTC))
+    assert [r.target for r in remaining.entries] == [target]
+    assert [f.minutes for f in remaining.entries[0].fields] == [45]
+    assert [x.band for x in remaining.entries[0].exclusions] == ["morning"]
+    assert remaining.declarations
+    assert remaining.declarations.periods_blocked
+    assert "bloccate" in await send("Per Inglese preferisco la sera")
+    with pytest.raises(MemoryConflictError):
+        await issue(
+            s,
+            edit(
+                other,
+                remaining.revision,
+                FieldChange(weekly=False, dimension="period", operation="SET", period="morning"),
+            ),
+            at=datetime.now(UTC),
+        )
+    assert await frontier(basis) is None
+    await decide("UNBLOCK_PERIODS")
+    fresh = await frontier(basis)
+    assert fresh
+    assert fresh.since > original.since
+    assert fresh.memory_generation != original.memory_generation
+    assert len((await view(s)).entries[0].fields) == 1
+    assert "Salvo" in await send("Per Inglese preferisco la sera")
+    await send("Confermo")
+    assert await frontier(basis) is None
+    assert (
+        await frontier(replace(basis, comparison=replace(comparison, activity=other))) is not None
+    )
+    assert [x.period for x in (await view(s)).entries[0].fields if x.period] == ["evening"]
+
+
 async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene: Scenario) -> None:
     s = scene
     source, dest = uuid7(), uuid7()
@@ -607,7 +729,7 @@ async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene
                 "expected": current.revision,
                 "action": "DECLARATION",
                 "zone": ZONE,
-                "control": {"operation": operation, "habit": "wake", **fields},
+                "control": {"operation": operation, **fields},
                 "confirm_erasure": operation != "CORRECT",
             }
         )
@@ -623,7 +745,7 @@ async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene
     assert "08:30" in await send(dest, "Quando mi sveglio?")
     assert "08:00" in await send(dest, "What time do I wake up at home?")
     assert "20:00" in await send(dest, "A che ora ceno in ufficio?")
-    await edit("CORRECT", situation="home", minute=465)
+    await edit("CORRECT", habit="wake", situation="home", minute=465)
     assert "07:45" in await send(dest, "A che ora mi sveglio a casa?")
     assert "12:00" in await send(dest, "A che ora pranzo a casa?")
     await send(source, "A casa mi sveglio alle 7")
@@ -632,15 +754,18 @@ async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene
     assert projection
     assert len(projection.items) == 5
     assert projection.common_minute is None
-    await edit("REMOVE", situation="usual")
+    await edit("REMOVE", habit="wake", situation="usual")
     assert "08:30" not in await send(dest, "Quando mi sveglio?")
-    await edit("BLOCK")
-    assert "divieto" in await send(source, "Mi sveglio alle 6")
-    await edit("UNBLOCK")
-    assert "06:00" not in await send(dest, "Quando mi sveglio?")
-    assert "07:00" not in await send(dest, "Quando mi sveglio a casa?")
     assert "09:00" in await send(dest, "Quando mi alzo?")
     assert "12:00" in await send(dest, "A che ora pranzo a casa?")
+    await edit("BLOCK_HABITS")
+    assert "divieto" in await send(source, "Mi sveglio alle 6")
+    assert "divieto" in await send(source, "In ufficio pranzo alle 14")
+    await edit("UNBLOCK_HABITS")
+    assert "06:00" not in await send(dest, "Quando mi sveglio?")
+    assert "07:00" not in await send(dest, "Quando mi sveglio a casa?")
+    assert "09:00" not in await send(dest, "Quando mi alzo?")
+    assert "12:00" not in await send(dest, "A che ora pranzo a casa?")
     await send(source, "I usually go to bed at 11 pm")
     assert "23:00" in await send(dest, "When do I go to bed?")
     await send(source, "Anzi, non salvare questo")
@@ -833,9 +958,9 @@ async def test_personal_knowledge_survives_chat_isolation_and_requires_live_sour
     assert "12:30" in await show()
     await decide("REMOVE", situation="office", confirm=True)
     assert "12:30" not in await show()
-    await decide("BLOCK", confirm=True)
+    await decide("BLOCK_HABITS", confirm=True)
     await send(source, "In ufficio pranzo alle 15")
-    await decide("UNBLOCK", confirm=True)
+    await decide("UNBLOCK_HABITS", confirm=True)
     await send(dest, office)
     assert "15:00" not in await show()
     await send(source, "In ufficio pranzo alle 16. Non salvare questo")

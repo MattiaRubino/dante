@@ -20,7 +20,7 @@ from dante.modules.chat.adaptation import (
 from dante.modules.intelligence.application.choices import Comparison, Frontier
 from dante.modules.intelligence.application.estimates import Cohort, Guidance, Span
 from dante.modules.memory.owner import apply, locked, selected_rules
-from dante.modules.memory.rules import FieldChange, MemoryChange, resolve
+from dante.modules.memory.rules import DeclarationControl, FieldChange, MemoryChange, resolve
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.temporal.session_runtime import SessionApplication
@@ -174,6 +174,30 @@ async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
         rule = resolve(await selected_rules(db, owner, [ref], now), now, now)
         assert declared(rule).minutes == 35
         assert declared(rule, Guidance(25)).minutes == 25
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(),
+                action="DECLARATION",
+                expected=owner.memory_revision,
+                zone=s.ctx.effective_zone_id,
+                control=DeclarationControl(operation="REJECT_PERIODS"),
+            ),
+            datetime.now(UTC),
+        )
+    async with s.factory.begin() as db:
+        comparison = Comparison(
+            actor, uuid7(), uuid7(), uuid7(), uuid7(), ("am", "pm"), activity=ref
+        )
+        assert (
+            await current_frontier(
+                db, s.ctx, Frontier(comparison, uuid7(), uuid7(), 1, True, START)
+            )
+            is None
+        )
+        assert await recheck(db, s.ctx, view, request) is None
+        assert (await describe_recordings(db, s.ctx, request)).result.not_performed == 1
         with pytest.raises(PermissionError):
             await describe_recordings(
                 db, s.ctx, replace(request, cohort=replace(request.cohort, subject=uuid7()))

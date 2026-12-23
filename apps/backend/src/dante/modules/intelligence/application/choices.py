@@ -21,6 +21,7 @@ class Comparison:
     regime: UUID
     question: UUID
     features: tuple[str, str]
+    activity: UUID | None = None
 
     def __post_init__(self) -> None:
         if len(set(self.features)) != 2 or not all(k.strip() for k in self.features):

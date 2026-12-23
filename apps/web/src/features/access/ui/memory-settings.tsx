@@ -34,7 +34,7 @@ type Draft =
       kind: 'decision';
       operation: Exclude<Decision['operation'], 'BLOCK_PURCHASE'>;
       item?: Statement;
-      habit?: Statement['habit'];
+      group?: 'habitGroup' | 'periodGroup';
     }
   | { kind: 'edit'; entry: MemoryEntry; field: MemoryField }
   | { kind: 'remove'; entry: MemoryEntry; field: MemoryField }
@@ -197,8 +197,8 @@ export function MemorySettings({
     void save({ action: 'DECLARATION', control, confirm_erasure: confirm });
   }
   if (draft?.kind === 'decision') {
-    const { operation, item, habit } = draft;
-    const topic = item?.habit ?? habit;
+    const { operation, item, group } = draft;
+    const topic = item?.habit;
     const target = topic && topic !== 'lunch' ? { habit: topic } : {};
     return (
       <form
@@ -218,11 +218,15 @@ export function MemorySettings({
             });
           } else if (operation === 'REMOVE' && item)
             decide({ operation, ...target, situation: item.condition }, true);
-          else decide({ operation, ...target }, operation !== 'REJECT');
+          else
+            decide(
+              { operation },
+              operation !== 'REJECT' && operation !== 'REJECT_PERIODS',
+            );
         }}
       >
         <h3>{l[operation]}</h3>
-        {habit && <p>{l[habit]}</p>}
+        {group && <p>{l[group]}</p>}
         {item && (
           <p>
             {statementName(item)} · {time(item.minute)} · {item.source}
@@ -242,11 +246,15 @@ export function MemorySettings({
           <p>
             {operation === 'REMOVE'
               ? l.removeStatement
-              : operation === 'BLOCK'
+              : operation === 'BLOCK_HABITS'
                 ? l.blockScope
-                : operation === 'REJECT'
-                  ? l.rejectScope
-                  : l.removeBan}
+                : operation === 'BLOCK_PERIODS'
+                  ? l.periodBlockScope
+                  : operation === 'REJECT_PERIODS'
+                    ? l.periodRejectScope
+                    : operation === 'REJECT'
+                      ? l.rejectScope
+                      : l.removeBan}
           </p>
         )}
         <footer>
@@ -256,7 +264,9 @@ export function MemorySettings({
           <button type="submit" disabled={busy}>
             {operation === 'CORRECT'
               ? t(($) => $.common.shell.account.firstProfile.save)
-              : operation === 'BLOCK' || operation === 'REMOVE'
+              : operation === 'BLOCK_HABITS' ||
+                  operation === 'BLOCK_PERIODS' ||
+                  operation === 'REMOVE'
                 ? l.confirm
                 : l.confirmChoice}
           </button>
@@ -457,42 +467,106 @@ export function MemorySettings({
           </section>
           <section>
             <h3>{l.restrictions}</h3>
-            {(
-              [
-                'lunch',
-                'wake',
-                'rise',
-                'breakfast',
-                'dinner',
-                'bedtime',
-              ] as const
-            ).map((habit) => {
-              const blocked = declarations.restrictions.includes(habit);
-              return (
-                <div className="memory-field" key={habit}>
-                  <strong>
-                    {l[habit]}
-                    {blocked && ' · ' + l.blocked}
-                  </strong>
-                  <button
-                    type="button"
-                    className="settings-manage"
-                    aria-label={
-                      l[habit] + ' · ' + (blocked ? l.UNBLOCK : l.BLOCK)
-                    }
-                    onClick={() =>
-                      choose({
-                        kind: 'decision',
-                        habit,
-                        operation: blocked ? 'UNBLOCK' : 'BLOCK',
-                      })
-                    }
-                  >
-                    {blocked ? l.UNBLOCK : l.BLOCK}
-                  </button>
-                </div>
-              );
-            })}
+            <div className="memory-field">
+              <strong>
+                {l.habitGroup}
+                {declarations.habits_blocked && ' · ' + l.blocked}
+              </strong>
+              {!declarations.habits_blocked &&
+                declarations.restrictions.length > 0 && (
+                  <span>
+                    {l.blocked} ·{' '}
+                    {declarations.restrictions.map((h) => l[h]).join(', ')}
+                  </span>
+                )}
+              {!declarations.habits_blocked && (
+                <button
+                  type="button"
+                  className="settings-manage"
+                  aria-label={l.habitGroup + ' · ' + l.BLOCK_HABITS}
+                  onClick={() =>
+                    choose({
+                      kind: 'decision',
+                      group: 'habitGroup',
+                      operation: 'BLOCK_HABITS',
+                    })
+                  }
+                >
+                  {l.BLOCK_HABITS}
+                </button>
+              )}
+              {declarations.restrictions.length > 0 && (
+                <button
+                  type="button"
+                  className="settings-manage"
+                  onClick={() =>
+                    choose({
+                      kind: 'decision',
+                      group: 'habitGroup',
+                      operation: 'UNBLOCK_HABITS',
+                    })
+                  }
+                >
+                  {l.UNBLOCK_HABITS}
+                </button>
+              )}
+            </div>
+            <div className="memory-field">
+              <strong>
+                {l.periodGroup}
+                {declarations.periods_blocked && ' · ' + l.blocked}
+              </strong>
+              <div className="memory-actions">
+                <button
+                  type="button"
+                  className="settings-manage"
+                  aria-label={
+                    l.periodGroup +
+                    ' · ' +
+                    (declarations.periods_rejected
+                      ? l.ALLOW_PERIODS
+                      : l.REJECT_PERIODS)
+                  }
+                  onClick={() =>
+                    choose({
+                      kind: 'decision',
+                      group: 'periodGroup',
+                      operation: declarations.periods_rejected
+                        ? 'ALLOW_PERIODS'
+                        : 'REJECT_PERIODS',
+                    })
+                  }
+                >
+                  {declarations.periods_rejected
+                    ? l.ALLOW_PERIODS
+                    : l.REJECT_PERIODS}
+                </button>
+                <button
+                  type="button"
+                  className="settings-manage"
+                  aria-label={
+                    l.periodGroup +
+                    ' · ' +
+                    (declarations.periods_blocked
+                      ? l.UNBLOCK_PERIODS
+                      : l.BLOCK_PERIODS)
+                  }
+                  onClick={() =>
+                    choose({
+                      kind: 'decision',
+                      group: 'periodGroup',
+                      operation: declarations.periods_blocked
+                        ? 'UNBLOCK_PERIODS'
+                        : 'BLOCK_PERIODS',
+                    })
+                  }
+                >
+                  {declarations.periods_blocked
+                    ? l.UNBLOCK_PERIODS
+                    : l.BLOCK_PERIODS}
+                </button>
+              </div>
+            </div>
             <div className="memory-field">
               <strong>
                 {l.purchases}

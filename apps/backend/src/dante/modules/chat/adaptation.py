@@ -20,8 +20,9 @@ from dante.modules.intelligence.application.estimates import (
     utc,
 )
 from dante.modules.intelligence.application.evidence import EvidenceBundle
-from dante.modules.memory.owner import locked
-from dante.modules.memory.rules import Resolution
+from dante.modules.memory import declarations
+from dante.modules.memory.owner import locked, selected_rules
+from dante.modules.memory.rules import Resolution, resolve
 from dante.modules.temporal.availability_guard import Root
 from dante.modules.temporal.recording_evidence import Recordings, recordings
 
@@ -166,4 +167,17 @@ async def current_frontier(
     owner = await locked(db, ctx)
     if owner.memory_paused:
         return None
-    return replace(controls, memory_generation=owner.memory_generation)
+    group = await declarations.load(db, owner)
+    if group.periods_blocked or group.periods_rejected:
+        return None
+    # A configured activity's explicit period always has precedence over
+    # a cached tie-break, independently of its language or model revision.
+    now = await db.scalar(select(func.clock_timestamp()))
+    if now is None:
+        return None
+    if controls.comparison.activity is not None:
+        rows = await selected_rules(db, owner, [controls.comparison.activity], now)
+        if resolve(rows, now, now).period is not None:
+            return None
+    since = max(controls.since, group.periods_since) if group.periods_since else controls.since
+    return replace(controls, memory_generation=owner.memory_generation, since=since)

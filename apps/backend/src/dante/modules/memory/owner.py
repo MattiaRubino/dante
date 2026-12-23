@@ -371,6 +371,11 @@ async def apply(
         )
     ):
         raise MemoryConflictError
+    if (
+        any(c.dimension == "period" and c.operation in {"SET", "MASK"} for c in command.changes)
+        and (await declarations.load(db, owner)).periods_blocked
+    ):
+        raise MemoryConflictError
     if target and any(c.period for c in command.changes):
         denied = exclusions(await selected_rules(db, owner, [target], now), now, now)
         if any(c.period in denied for c in command.changes):
@@ -414,6 +419,10 @@ async def apply(
                     if not pointer or not await declarations.read_item(db, owner, pointer):
                         raise MemoryConflictError
                 policy = declarations.change(policy, command.control)
+                if command.control.operation in {"UNBLOCK_PERIODS", "ALLOW_PERIODS"}:
+                    policy = policy.model_copy(
+                        update={"periods_since": max(policy.periods_since or now, now)}
+                    )
             else:
                 policy = policy.model_copy(update={"pointers": ()})
             declarations.store(owner, policy)
@@ -426,6 +435,11 @@ async def apply(
         owner.chat_summaries = command.action == "SUMMARIES_ON"
     if command.action in {"PAUSE", "RESUME"}:
         owner.memory_paused = command.action == "PAUSE"
+    if command.control and command.control.operation == "BLOCK_PERIODS":
+        # Delete every revision and both layers. The FK removes their support,
+        # without touching durations or the independent exclude_* dimensions.
+        await lock_roots(db, person)
+        await db.execute(delete(Rule).where(*scope, Rule.dimension == "period"))
     if command.action in {"FORGET", "FORGET_ALL"}:
         # Physical erasure includes prior versions. Dependent supports cascade.
         await db.execute(delete(Rule).where(*scope))

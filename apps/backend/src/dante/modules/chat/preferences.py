@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.turn_graph import Intake
-from dante.modules.memory import bands
+from dante.modules.memory import bands, declarations
 from dante.modules.memory.admission import (
     TARGET,
     YES,
@@ -261,6 +261,15 @@ async def preference(
                 "È cambiato il periodo o il fuso. Ripeti la preferenza.",
                 "The period or time zone changed. Please repeat your preference.",
             )
+    if (
+        (choice and (choice.period or choice.exception))
+        or revision
+        or (instruction and instruction.operation == "prefer")
+    ) and (await declarations.load(db, owner)).periods_blocked:
+        return say(
+            "Le preferenze di fascia oraria delle attività sono bloccate in Profilo → Conoscenza personale. Nessuna preferenza salvata.",
+            "Activity time preferences are blocked in Profile → Personal knowledge. No preference saved.",
+        )
     blocked = say(
         "Questa fascia è esclusa per l\u2019attività. Prima rimuovi il divieto.",
         "This time is excluded for this activity. Remove the restriction first.",

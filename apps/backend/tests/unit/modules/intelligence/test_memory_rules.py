@@ -259,6 +259,11 @@ def test_legacy_time_controls_preserve_denials_and_never_promote_new_topics() ->
     assert declarations.decode(upgraded.model_dump_json()) == upgraded
     assert declarations.decode('{"version":1,"enabled":false}').excludes("lunch")
     assert declarations.decode('{"version":2,"blocked":true}').excludes("lunch")
+    partial = declarations.decode('{"version":3,"restrictions":["wake"]}')
+    assert partial.excludes("wake")
+    assert not partial.excludes("rise")
+    assert not partial.periods_blocked
+    assert declarations.decode(partial.model_dump_json()) == partial
     for invalid in [
         raw.replace("home", "usual"),
         raw.replace('"home"', '"home","habit":"wake"'),

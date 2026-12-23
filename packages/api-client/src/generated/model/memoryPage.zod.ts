@@ -21,6 +21,7 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
           /*#__PURE__*/ zod.int(),
           /*#__PURE__*/ zod.null(),
         ]),
+        habits_blocked: /*#__PURE__*/ zod.boolean(),
         items: /*#__PURE__*/ zod.array(
           /*#__PURE__*/ zod.object({
             condition: /*#__PURE__*/ zod.enum([
@@ -43,6 +44,8 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
             source: /*#__PURE__*/ zod.string(),
           }),
         ),
+        periods_blocked: /*#__PURE__*/ zod.boolean(),
+        periods_rejected: /*#__PURE__*/ zod.boolean(),
         purchases: /*#__PURE__*/ zod.boolean(),
         rejected: /*#__PURE__*/ zod.boolean(),
         restrictions: /*#__PURE__*/ zod.array(

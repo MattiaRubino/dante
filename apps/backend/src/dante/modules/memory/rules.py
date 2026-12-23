@@ -63,8 +63,12 @@ class DeclarationControl(BaseModel):
         "REMOVE",
         "REJECT",
         "ALLOW_INFERENCE",
-        "BLOCK",
-        "UNBLOCK",
+        "BLOCK_HABITS",
+        "UNBLOCK_HABITS",
+        "BLOCK_PERIODS",
+        "UNBLOCK_PERIODS",
+        "REJECT_PERIODS",
+        "ALLOW_PERIODS",
         "BLOCK_PURCHASE",
         "UNBLOCK_PURCHASE",
     ]
@@ -77,8 +81,6 @@ class DeclarationControl(BaseModel):
         if self.habit is not None and self.operation not in {
             "CORRECT",
             "REMOVE",
-            "BLOCK",
-            "UNBLOCK",
         }:
             raise ValueError("invalid_habit_scope")
         if (self.operation in {"CORRECT", "REMOVE"}) != (self.situation is not None) or (
@@ -120,7 +122,16 @@ class MemoryChange(BaseModel):
             (
                 self.control is not None
                 and self.control.operation
-                in {"REMOVE", "BLOCK", "UNBLOCK", "ALLOW_INFERENCE", "UNBLOCK_PURCHASE"}
+                in {
+                    "REMOVE",
+                    "BLOCK_HABITS",
+                    "UNBLOCK_HABITS",
+                    "BLOCK_PERIODS",
+                    "UNBLOCK_PERIODS",
+                    "ALLOW_PERIODS",
+                    "ALLOW_INFERENCE",
+                    "UNBLOCK_PURCHASE",
+                }
             )
             or self.release is not None
             or self.action in {"FORGET", "FORGET_ALL"}

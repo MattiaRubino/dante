@@ -7317,8 +7317,12 @@
               "REMOVE",
               "REJECT",
               "ALLOW_INFERENCE",
-              "BLOCK",
-              "UNBLOCK",
+              "BLOCK_HABITS",
+              "UNBLOCK_HABITS",
+              "BLOCK_PERIODS",
+              "UNBLOCK_PERIODS",
+              "REJECT_PERIODS",
+              "ALLOW_PERIODS",
               "BLOCK_PURCHASE",
               "UNBLOCK_PURCHASE"
             ],
@@ -7357,12 +7361,24 @@
             ],
             "title": "Common Minute"
           },
+          "habits_blocked": {
+            "title": "Habits Blocked",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DeclarationView"
             },
             "title": "Items",
             "type": "array"
+          },
+          "periods_blocked": {
+            "title": "Periods Blocked",
+            "type": "boolean"
+          },
+          "periods_rejected": {
+            "title": "Periods Rejected",
+            "type": "boolean"
           },
           "purchases": {
             "title": "Purchases",
@@ -7381,6 +7397,9 @@
           }
         },
         "required": [
+          "periods_blocked",
+          "periods_rejected",
+          "habits_blocked",
           "rejected",
           "blocked",
           "purchases",
