@@ -191,7 +191,7 @@ async def admit(
             )
         ).one_or_none()
         if snapshot:
-            candidate = await context(db, snapshot.chat_ref, q)
+            candidate = await context(db, snapshot.chat_ref, q, owner=account)
     # Serialize accounting across all UAT owners and workers. No provider I/O in this lock.
     # All admissions for the same owner serialize even on an empty chat. A
     # potentially expensive Timeline query never holds the global budget lock.
@@ -292,7 +292,7 @@ async def admit(
     if q.quote:
         # Re-read the selected source on the authorized path under the
         # conversation lock, even if a native handler will answer locally.
-        candidate = await context(db, c.chat_ref, q)
+        candidate = await context(db, c.chat_ref, q, owner=account)
 
     reply: Reply | None = None
     resolved_day = None
@@ -413,7 +413,7 @@ async def admit(
             raise problem("conflict")
         plan = prepare(q, candidate, account, turn, now + timedelta(seconds=55))
     else:
-        history = await context(db, c.chat_ref, q)
+        history = await context(db, c.chat_ref, q, owner=account)
         plan = prepare(q, history, account, turn, now + timedelta(seconds=55))
     cost = 0
     dispatch_access = None
@@ -546,7 +546,7 @@ async def complete(factory: Factory, job: Job) -> None:
         c.revision += 1
         if (
             not await authorized(db, job)
-            or not await unchanged(db, c.chat_ref, job.plan.stamps)
+            or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
             or answer.reason in {"cancelled", "access_changed"}
         ):
             record(Signal.STOPPED)

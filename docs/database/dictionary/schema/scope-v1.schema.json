@@ -217,7 +217,8 @@
               "AI-2",
               "AI-WORK",
               "AI-AVAILABILITY",
-              "AI-MEMORY"
+              "AI-MEMORY",
+              "AI-RETRIEVAL"
             ]
           }
         },
@@ -546,7 +547,8 @@
                   "AI-2",
                   "AI-WORK",
                   "AI-AVAILABILITY",
-                  "AI-MEMORY"
+                  "AI-MEMORY",
+                  "AI-RETRIEVAL"
                 ]
               }
             }

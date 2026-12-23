@@ -113,7 +113,8 @@
       "AI-2",
       "AI-WORK",
       "AI-AVAILABILITY",
-      "AI-MEMORY"
+      "AI-MEMORY",
+      "AI-RETRIEVAL"
     ],
     "standalone_entries": {
       "tables": 266,
@@ -123,7 +124,7 @@
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 552
+      "physical_indexes": 553
     },
     "constraints": {
       "foreign_keys": 477,

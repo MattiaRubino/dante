@@ -64,6 +64,14 @@ class ChatTurnRow(Base):
             ["dante.chat_turn.chat_ref", "dante.chat_turn.turn_ref"],
             name="fk_chat_turn_parent",
         ),
+        Index(
+            "ix_chat_dialogue_lexical",
+            text("to_tsvector('simple'::regconfig, (question || ' '::text) || answer)"),
+            postgresql_using="gin",
+            postgresql_where=text(
+                "status='completed' AND model <> 'boundary' AND read_zone IS NULL AND timeline_action IS NULL"
+            ),
+        ),
         Index("ix_chat_path", "chat_ref", "parent_ref", "turn_ref"),
         Index(
             "ix_chat_running", "chat_ref", unique=True, postgresql_where=text("status = 'running'")

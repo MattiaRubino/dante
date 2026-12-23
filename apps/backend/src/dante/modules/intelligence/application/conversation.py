@@ -16,11 +16,19 @@ from dante.modules.intelligence.contracts.model_access import ConversationExchan
 RULES = {
     "restriction": r"mai|non|niente|senza|vietat[oa]|evita|escludi|esclus[oa]|solo|soltanto|massimo|minimo|limite|obbligatori[oa]|never|no|not|cannot|can.t|don.t|must|avoid|exclude|without|only|limit",
     "exception": r"(?:questa|questo|this) (?:settimana|mese|volta|week|month|time)|oggi|stasera|today|tonight|eccezione|except",
+    "transfer": r"vendut[oaie]|cedut[oaie]|regalat[oaie]|restituit[oaie]|sold|returned|gave away|no longer",
     "correction": r"anzi|rettifico|rettifica|corregg[oi]|correzione|invece|sostituisci|actually|instead|correction|replace|rather",
     "choice": r"(?:la|il|the) (?:prima|primo|seconda|secondo|terza|terzo|first|second|third)|scelgo|deciso|decidiamo|confermo|teniamo|facciamo|preferisco|preferirei|concordato|choose|chosen|decided|keep|prefer|confirmed|let.s",
     "goal": r"obiettivo|voglio|vorrei|goal|want|need|budget|vincol[oi]|constraint[s]?|remember|ricorda\w*",
     "discussion": r"discutiamone|parliamone|solo analisi|discussion only|discuss first",
 }
+# Detect challenges independently of the query terms. Generic mentions of
+# today are not an exception, and previous model output remains only data.
+CHALLENGE = (
+    "|".join(RULES[k] for k in ("restriction", "correction", "transfer", "discussion"))
+    + r"|eccezion[ei]|except|unless|tranne|salvo|a meno che"
+)
+COUNTER = re.compile(r"\b(?:" + CHALLENGE + r")\b", re.I)
 SIGNALS = {key: re.compile(r"\b(?:" + rule + r")\b", re.I) for key, rule in RULES.items()}
 FIRST = re.compile(
     r"\b(?:prim[oa] (?:domanda|messaggio|risposta)|first (?:message|question|answer)|inizio (?:della |di questa )?(?:chat|conversazione))\b",
@@ -272,6 +280,8 @@ class State:
 
     def append(self, source: Source) -> None:
         labels = frozenset(k for k, r in SIGNALS.items() if r.search(source.question))
+        if COUNTER.search(source.question):
+            labels = labels | {"challenge"}
         terms = words(source.question)
         previous = self.latest
         adjacent = bool(previous and previous.source.depth == source.depth + 1)
@@ -385,7 +395,7 @@ def select_context(
         state.append(source)
     segments = state.segments()
     notes = [n for seg in segments for n in seg.notes]
-    if (overflow and not has_quote) or (first and not any(s.root for s in sources)):
+    if overflow or (first and not any(s.root for s in sources)):
         return missing
     required: set[UUID] = set()
     exact: set[UUID] = set()
@@ -424,6 +434,10 @@ def select_context(
             score = int(bool({folded(k) for k in keys} & {folded(k) for k in note.terms}))
         if lexical and score:
             scores[s.ref] = score
+        # A partial assistant excerpt can reverse a statement by omitting a
+        # qualification. Preserve the entire exchange or abstain.
+        if COUNTER.search(s.answer) and (score or note.signals or recall or recap or s.depth < 3):
+            exact.add(s.ref)
         # Temporal mentions alone are not constraints. Keep exceptions next
         # to a decision even if the question does not repeat the same nouns.
         if note.signals - {"exception"} or (
@@ -467,6 +481,8 @@ def select_context(
 
     def compact_answer(note: Note) -> str:
         original = note.source.answer
+        if COUNTER.search(original):
+            return original
         if not summarize or len(original.encode()) <= 480:
             return original
         digest = _digest(note, keys)

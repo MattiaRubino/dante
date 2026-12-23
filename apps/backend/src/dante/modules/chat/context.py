@@ -8,11 +8,11 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.modules.intelligence.application.conversation import (
+    CHALLENGE,
     CHOICE,
     REVIEW,
     RULES,
     STANDALONE,
-    query_terms,
 )
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.intent import coverage
@@ -20,6 +20,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .contracts import ChatSend, problem
 from .history import path
+from .retrieval import BranchCut, candidates, capture
 
 RECENT = 24
 MAX_SIGNALS = 48
@@ -27,12 +28,7 @@ MAX_SIGNALS = 48
 _STATE = r"\m(?:" + "|".join(RULES.values()) + r")\M"
 # Do not let ordinary temporal expressions (e.g. "today") displace a
 # distant prohibition. More than the protected capacity requires refocusing.
-_PROTECTED = (
-    r"\m(?:mai|vietat[oa]|evita|escludi|esclus[oa]|niente|senza|never|avoid|exclude|without|must|cannot|"
-    r"non (?:fare|spostare|inviare|modificare|cancellare|cambiare)|do not|don.t|"
-    + RULES["discussion"]
-    + r")\M"
-)
+_PROTECTED = r"\m(?:" + CHALLENGE + r")\M"
 _OPTIONS = r"(\m[1-4A-D][.):]\s.*\m[2-4B-D][.):]\s|\m(option|opzione|proposta) [2-4B-D]\M)"
 
 
@@ -44,6 +40,7 @@ class Branch:
     overflow: bool
     quote: Turn | None = field(default=None, repr=False)
     dependencies: tuple[Turn, ...] = field(default=(), repr=False)
+    cut: BranchCut | None = field(default=None, repr=False)
 
 
 def fingerprint(row: Turn) -> bytes:
@@ -65,7 +62,11 @@ def fingerprint(row: Turn) -> bytes:
     ).digest()
 
 
-async def unchanged(db: AsyncSession, chat: UUID, stamps: tuple[tuple[UUID, bytes], ...]) -> bool:
+async def unchanged(
+    db: AsyncSession, chat: UUID, stamps: tuple[tuple[UUID, bytes], ...], cut: BranchCut | None
+) -> bool:
+    if cut and not await cut.current(db, chat):
+        return False
     if not stamps:
         return True
     expected = dict(stamps)
@@ -73,6 +74,7 @@ async def unchanged(db: AsyncSession, chat: UUID, stamps: tuple[tuple[UUID, byte
         select(Turn)
         .where(Turn.chat_ref == chat, Turn.turn_ref.in_(expected.keys()))
         .with_for_update(read=True)
+        .execution_options(populate_existing=True)
     )
     return {r.turn_ref: fingerprint(r) for r in rows} == expected
 
@@ -88,18 +90,15 @@ WITH RECURSIVE chain AS (
     JOIN chain c ON t.turn_ref=c.parent_ref WHERE t.chat_ref=:chat
 ), scored AS MATERIALIZED (
     SELECT c.depth,c.turn_ref,c.parent_ref,
-      CASE WHEN t.question ~* :signals THEN
-          CASE WHEN t.question ~* :protected THEN 3
-               WHEN t.question ~* :decision THEN 2 ELSE 1 END
-          ELSE 0 END AS priority,
+      CASE WHEN t.question ~* :protected THEN 3
+           WHEN t.question ~* :decision THEN 2
+           WHEN t.question ~* :signals THEN 1 ELSE 0 END AS priority,
       CASE WHEN :ordinal THEN
           t.answer ~* :options OR t.question ~* :options
           OR t.question ~ '(^|[:,;])\s*[A-D]\s+.*[:,;]\s*[A-D]\s+'
           OR t.answer ~ '(^|[:,;])\s*[A-D]\s+.*[:,;]\s*[A-D]\s+'
           ELSE false END AS choices,
-      CASE WHEN :terms='' OR (t.question || ' ' || t.answer) !~* :needle THEN 0 ELSE ts_rank(
-          to_tsvector('simple', t.question || ' ' || t.answer),
-          to_tsquery('simple',:terms)) END AS relevance
+      coalesce(13-array_position(CAST(:matches AS uuid[]),c.turn_ref),0) AS relevance
     FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
     WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary' AND t.read_zone IS NULL AND t.timeline_action IS NULL
 ), protected AS (
@@ -125,18 +124,19 @@ ORDER BY c.depth
 """)
 
 
-async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
+async def context(db: AsyncSession, chat: UUID, q: ChatSend, *, owner: UUID) -> Branch:
     local = isinstance(coverage(q.question, q.language, quoted=bool(q.quote)), Resolution)
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
         raise problem("quote")
     if not q.parent or ((local or STANDALONE.search(q.question)) and not q.quote):
         return Branch([], {}, False, False)
+    cut = await capture(db, owner, q.id, chat, q.parent)
     rows = await path(db, chat, q.parent, limit=RECENT)
     depths = {r.turn_ref: j for j, r in enumerate(rows)}
     partial = bool(rows[-1].parent_ref)
     overflow = False
     if partial and (not local or q.quote not in depths):
-        terms = " | ".join(query_terms(q.question))
+        matches = await candidates(db, cut, q.question, RECENT)
         found = await db.execute(
             _DISTANT,
             {
@@ -152,8 +152,7 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
                 "options": _OPTIONS,
                 "ordinal": bool(CHOICE.search(q.question)),
                 "review": bool(REVIEW.search(q.question)),
-                "terms": terms,
-                "needle": "|".join(query_terms(q.question)),
+                "matches": matches,
                 "marks": MAX_SIGNALS + 1,
             },
         )
@@ -237,4 +236,4 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend) -> Branch:
             or depths[origin.turn_ref] <= depths[item.turn_ref]
         ):
             raise problem("quote")
-    return Branch(rows, depths, partial, overflow, quoted, extra_sources)
+    return Branch(rows, depths, partial, overflow, quoted, extra_sources, cut)

@@ -201,7 +201,7 @@ class Ledger:
                 or c.head_ref != job.turn
                 or request.deadline <= datetime.now(UTC)
                 or not await authorized(db, job)
-                or not await unchanged(db, c.chat_ref, job.plan.stamps)
+                or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
             ):
                 record(Signal.STALE)
                 return False

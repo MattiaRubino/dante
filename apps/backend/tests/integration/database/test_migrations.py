@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261223_215"
+_CURRENT_HEAD = "20261223_216"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -288,12 +288,22 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
+    with pytest.raises(RuntimeError, match="Retire the dialogue index through a forward migration"):
+        command.downgrade(alembic_config, "-1")
+
+    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+def test_memory_head_still_refuses_downgrade(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261223_215")
     with pytest.raises(
         RuntimeError, match="Preserve field-level memory restrictions and withdrawals"
     ):
         command.downgrade(alembic_config, "-1")
 
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {"20261223_215"}
 
 
 def test_confirmed_preferences_split_without_new_consent(

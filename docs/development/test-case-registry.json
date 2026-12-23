@@ -4,6 +4,7 @@
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
+    "AI-RETRIEVAL": "docs/architecture/ai/43-low-level-design/10-prove.md",
     "AI-PRIVATE-READ": "docs/architecture/ai/43-low-level-design/20-accesso.md",
     "AI-DIALOGUE": "docs/architecture/dante-ai-implementation-baseline-final.md",
     "T01": "docs/development/temporal-regression-testing.md",
@@ -6197,6 +6198,14 @@
       "contract_id": "AI-DIALOGUE",
       "purpose": "Exercise the protected Home availability answer, private panel and durable worker across independent PostgreSQL transactions.",
       "invariant": "Only an authorized, complete absence can start checks. A current protected window can produce at most one private card, with no agenda changes.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "suite": "postgresql",
+      "contract_id": "AI-RETRIEVAL",
+      "purpose": "Verify private lexical branch recall, canonical rereads, and withdrawal during concurrent GIN replacement on populated PostgreSQL.",
+      "invariant": "Only current authorized source versions can contribute to ranking and presentation, including during rebuild and under context pressure.",
       "status": "QUALIFIED"
     }
   ]

@@ -36,6 +36,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow
 
 from .context import MAX_SIGNALS, RECENT, Branch, fingerprint
 from .contracts import ChatSend, problem
+from .retrieval import BranchCut
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +54,7 @@ class Plan:
     context: ContextPlan
     readiness: ContextReadiness
     selection: Selection
+    cut: BranchCut | None
     stamps: tuple[tuple[UUID, bytes], ...] = field(repr=False)
 
 
@@ -222,5 +224,6 @@ def prepare(
         contract,
         readiness,
         selected,
+        branch.cut if branch else None,
         stamps,
     )

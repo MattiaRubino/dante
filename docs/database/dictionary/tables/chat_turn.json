@@ -594,6 +594,21 @@
         "live": true
       },
       {
+        "name": "ix_chat_dialogue_lexical",
+        "method": "gin",
+        "unique": false,
+        "keys": [
+          "to_tsvector('simple'::regconfig, (question || ' '::text) || answer)"
+        ],
+        "predicate": "status='completed' AND model <> 'boundary' AND read_zone IS NULL AND timeline_action IS NULL",
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Find eligible conversation candidates in PostgreSQL. Recheck the authorized branch and read canonical turns before use.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
         "name": "ix_chat_path",
         "method": "btree",
         "unique": false,
@@ -686,7 +701,8 @@
     ],
     "test_refs": [
       "apps/backend/tests/integration/database/test_current_catalog.py",
-      "apps/backend/tests/integration/database/test_home_chat.py"
+      "apps/backend/tests/integration/database/test_home_chat.py",
+      "apps/backend/tests/integration/database/test_chat_retrieval.py"
     ],
     "staged_evidence": []
   }

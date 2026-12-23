@@ -2,6 +2,16 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+<a id="ricerca-b09"></a>
+
+## B09 · Ricerca privata e ricostruzione
+
+[Home](../../../apps/backend/src/dante/modules/chat/context.py) consulta il [lettore registrato](../../../apps/backend/src/dante/modules/chat/retrieval.py) per candidati del ramo autorizzato. La [216](../../../apps/backend/migrations/versions/20261223_216_chat_search.py) indicizza soltanto dialoghi completati, senza contenuti operativi. Il testo resta in `chat_turn`. PostgreSQL mantiene la proiezione GIN nella transazione di origine. La ricerca letterale della libreria conserva la semantica di sottostringa, separata dalla ricerca di contesto.
+
+**Cambio di generazione fisica.** A parità di definizione, usare `REINDEX INDEX CONCURRENTLY dante.ix_chat_dialogue_lexical` con ruolo di manutenzione fuori transazione. PostgreSQL costruisce la copia affiancata, recupera le scritture attraverso MVCC, convalida le tuple e commuta sotto lock. Verificare identità, definizione e flag `indisready`, `indisvalid` e `indislive` della nuova generazione, insieme al confronto delle revisioni visibili con la lettura canonica. Il numero di righe da solo è insufficiente. Se la costruzione fallisce conservare la fonte canonica e identificare eventuali indici invalidi prima della manutenzione. Nessun puntatore in memoria, messaggio asincrono o cache applicativa può riportare in uso un valore ritirato. Nessuna garanzia di cancellazione fisica immediata dei vecchi segmenti.
+
+Una modifica del dizionario, del predicato o della normalizzazione richiede una nuova revisione e un confronto separato. Dopo un ripristino tenere il servizio isolato finché le revoche non sono riallineate. Non abilitare percorsi esterni, credenziali o scritture dai risultati. [Prova su PostgreSQL](../../../apps/backend/tests/integration/database/test_chat_retrieval.py).
+
 <a id="memoria-b08"></a>
 
 ## B08 · Una sola decisione per campo

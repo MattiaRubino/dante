@@ -305,7 +305,7 @@ def test_history_pressure(migrated_database: Any) -> None:
                     head=newest.head,
                     question="Ricordi needle42?",
                 )
-                branch = await context(db, chat, q)
+                branch = await context(db, chat, q, owner=owner)
                 retrieved = perf_counter()
                 plan = prepare(q, branch, owner, uuid7(), datetime.now(UTC) + timedelta(seconds=55))
                 built = perf_counter()
@@ -333,7 +333,7 @@ def test_history_pressure(migrated_database: Any) -> None:
                 # No shared search terms and no labels in the assistant reply.
                 # The distant user list must survive both SQL and payload selection.
                 ordinal = q.model_copy(update={"question": "Keep the second one."})
-                proposals = await context(db, chat, ordinal)
+                proposals = await context(db, chat, ordinal, owner=owner)
                 chosen = prepare(
                     ordinal, proposals, owner, uuid7(), datetime.now(UTC) + timedelta(seconds=55)
                 )
@@ -347,7 +347,7 @@ def test_history_pressure(migrated_database: Any) -> None:
                         "question": "Translate this excerpt",
                     }
                 )
-                assert (await context(db, chat, distant)).quote is not None
+                assert (await context(db, chat, distant, owner=owner)).quote is not None
                 with pytest.raises(ProblemError, match="quote"):
                     await context(
                         db,
@@ -355,6 +355,7 @@ def test_history_pressure(migrated_database: Any) -> None:
                         distant.model_copy(
                             update={"quote": sibling, "excerpt": "sibling-forbidden"}
                         ),
+                        owner=owner,
                     )
                 print(  # noqa: T201 - bounded synthetic latency evidence
                     "C20",

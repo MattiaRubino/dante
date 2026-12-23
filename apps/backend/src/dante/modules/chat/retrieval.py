@@ -1,0 +1,226 @@
+"""Private Home reader. No cross-chat lookup, command or navigation authority."""
+
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.modules.intelligence.application.conversation import query_terms
+from dante.modules.search.application import SearchApplication, SearchFamilyRegistry
+from dante.modules.search.contracts import (
+    NativeSearchTargetRef,
+    NavigationResult,
+    SearchCurrentness,
+    SearchEligibilityEnvelope,
+    SearchExecutionRequest,
+    SearchFamilyActivationState,
+    SearchFamilyEligibility,
+    SearchFamilyId,
+    SearchFamilyRegistration,
+    SearchGuarantee,
+    SearchHit,
+    SearchPageRequest,
+    SearchPresentationRequest,
+    SearchQueryMode,
+    SearchResult,
+    SearchTemporalIntent,
+)
+from dante.modules.search.ports.query import SearchNavigationExecution, SearchQueryExecution
+
+from .contracts import problem
+
+_FAMILY = SearchFamilyId("chat.dialogue")
+_LIMIT = 12
+_REGISTRY = SearchFamilyRegistry(
+    (
+        SearchFamilyRegistration(
+            family_id=_FAMILY,
+            owning_capability="chat",
+            source_semantics="private_ancestry",
+            query_modes=frozenset({SearchQueryMode.KEYWORD}),
+            filter_fields=frozenset(),
+            safe_projection_fields=frozenset({"turn_ref", "title"}),
+            safe_facet_fields=frozenset(),
+            supports_current=True,
+            supports_history=False,
+            supports_source_reread=True,
+            maximum_guarantee=SearchGuarantee.BEST_EFFORT,
+            eligibility_requirement_codes=frozenset({"private_branch"}),
+            query_implementation_id="chat.simple.v1",
+            basis_mapping="turn_version",
+            coherence_requirement="branch_cut",
+            snapshot_requirement="owner_reread",
+            currentness_rule="live_branch",
+            publication_revalidation_requirement="before_dispatch_and_delivery",
+            activation_evidence_ref="test_chat_retrieval",
+            direct_proof_ids=("test_history_pressure",),
+            activation_state=SearchFamilyActivationState.ACTIVE,
+        ),
+    )
+)
+
+# The same authorized universe is used by discovery and the two final checks.
+# xmin is only a transient MVCC comparison during this work, never a durable ID.
+_CHAIN = """
+WITH RECURSIVE chain AS (
+ SELECT t.turn_ref,t.parent_ref,0 AS depth,t.xmin::text AS version
+ FROM dante.chat_turn t JOIN dante.chat_conversation c USING(chat_ref)
+ WHERE t.chat_ref=:chat AND t.turn_ref=:tip AND c.account_ref=:owner
+   AND c.client_ref=:client AND NOT c.deleted AND NOT c.archived
+ UNION ALL
+ SELECT t.turn_ref,t.parent_ref,c.depth+1,t.xmin::text
+ FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.parent_ref AND t.chat_ref=:chat
+)
+"""
+_SNAPSHOT = text(
+    _CHAIN  # noqa: S608 - two static SQL literals, all values are bound
+    + """
+ SELECT sha256(convert_to(string_agg(turn_ref::text || '/' || version, ',' ORDER BY depth),'UTF8'))
+ FROM chain HAVING bool_or(parent_ref IS NULL)
+"""
+)
+_LEXICAL = text(
+    _CHAIN  # noqa: S608 - two static SQL literals, all values are bound
+    + """
+ SELECT t.turn_ref
+ FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
+ WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
+   AND t.read_zone IS NULL AND t.timeline_action IS NULL
+   AND to_tsvector('pg_catalog.simple'::regconfig,t.question || ' ' || t.answer)
+      @@ to_tsquery('pg_catalog.simple'::regconfig,:terms)
+ ORDER BY ts_rank(to_tsvector('pg_catalog.simple'::regconfig,t.question || ' ' || t.answer),
+     to_tsquery('pg_catalog.simple'::regconfig,:terms)) DESC,c.depth,t.turn_ref
+ LIMIT :hits
+"""
+)
+
+
+@dataclass(frozen=True, slots=True)
+class BranchCut:
+    owner: UUID
+    client: UUID
+    chat: UUID
+    tip: UUID
+    version: bytes = field(repr=False)
+
+    @property
+    def params(self) -> dict[str, UUID]:
+        return {"owner": self.owner, "chat": self.chat, "tip": self.tip, "client": self.client}
+
+    async def current(self, db: AsyncSession, chat: UUID) -> bool:
+        return self.chat == chat and self.version == await db.scalar(_SNAPSHOT, self.params)
+
+
+async def capture(db: AsyncSession, owner: UUID, client: UUID, chat: UUID, tip: UUID) -> BranchCut:
+    version = await db.scalar(
+        _SNAPSHOT, {"owner": owner, "client": client, "chat": chat, "tip": tip}
+    )
+    if not version:
+        raise problem("conflict")
+    return BranchCut(owner, client, chat, tip, version)
+
+
+@dataclass(frozen=True)
+class _PrivateReader:
+    db: AsyncSession
+    cut: BranchCut
+    recent: int
+
+    async def resolve_navigation(self, request: SearchNavigationExecution) -> NavigationResult:
+        return NavigationResult.unavailable()
+
+    async def search(self, request: SearchQueryExecution) -> SearchResult:
+        if len(request.families) != 1:
+            raise problem("conflict")
+        scope = request.families[0]
+        if (
+            scope.family_id != _FAMILY
+            or scope.owner_scopes != {str(self.cut.owner)}
+            or scope.source_scopes != {str(self.cut.tip)}
+            or request.access.principal_binding != str(self.cut.owner)
+            or request.purpose != "dialogue"
+            or request.surface != "home-chat"
+            or request.access.recipient != "context"
+            or request.include_count
+            or scope.include_snippets
+            or scope.include_facets
+            or request.page.cursor
+        ):
+            raise problem("conflict")
+        terms = " | ".join(query_terms(request.query))
+        refs = await self.db.scalars(
+            _LEXICAL,
+            {**self.cut.params, "recent": self.recent, "terms": terms, "hits": request.page.limit},
+        )
+        hits = tuple(
+            SearchHit(
+                _FAMILY,
+                NativeSearchTargetRef(ref),
+                "dialogue",
+                rank,
+                SearchCurrentness.CURRENT,
+                basis_refs=(str(self.cut.tip),),
+            )
+            for rank, ref in enumerate(refs, 1)
+        )
+        return SearchResult(hits, (), None, None, SearchGuarantee.BEST_EFFORT)
+
+
+async def candidates(db: AsyncSession, cut: BranchCut, question: str, recent: int) -> list[UUID]:
+    if not query_terms(question):
+        return []
+    family = SearchFamilyEligibility(
+        family_id=_FAMILY,
+        owner_scopes=frozenset({str(cut.owner)}),
+        source_scopes=frozenset({str(cut.tip)}),
+        projection_fields=frozenset({"turn_ref", "title"}),
+        permitted_filter_fields=frozenset(),
+        permitted_facet_fields=frozenset(),
+        allow_current=True,
+        allow_history=False,
+        allow_navigation=False,
+        allow_snippets=False,
+        allow_facets=False,
+        allow_counts=False,
+        sensitivity_ceiling="private",
+        source_lifecycle_exclusions=frozenset({"deleted", "archived"}),
+        excluded_scopes=frozenset(),
+        revalidation_requirement="before_dispatch_and_delivery",
+    )
+    eligibility = SearchEligibilityEnvelope(
+        principal_binding=str(cut.owner),
+        represented_party_binding=None,
+        purpose="dialogue",
+        recipient="context",
+        surface="home-chat",
+        authority_basis_refs=("owner",),
+        authz_basis_refs=(str(cut.chat),),
+        visibility_basis_refs=(str(cut.tip),),
+        consent_basis_refs=(),
+        families=(family,),
+    )
+    service = SearchApplication(
+        registry=_REGISTRY, query_port=_PrivateReader(db, cut, recent), max_page_size=_LIMIT
+    )
+    result = await service.search(
+        SearchExecutionRequest(
+            query=question,
+            filters=(),
+            eligibility=eligibility,
+            requested_family_ids=(_FAMILY,),
+            temporal_intent=SearchTemporalIntent.CURRENT,
+            page=SearchPageRequest(_LIMIT),
+            requested_guarantee=SearchGuarantee.BEST_EFFORT,
+            presentation=SearchPresentationRequest(include_snippets=False),
+            purpose=eligibility.purpose,
+            surface=eligibility.surface,
+        )
+    )
+    if result.achieved_guarantee is not SearchGuarantee.BEST_EFFORT or result.limitations:
+        raise problem("conflict")
+    return [
+        hit.target.native_ref
+        for hit in result.hits
+        if isinstance(hit.target, NativeSearchTargetRef)
+    ]
