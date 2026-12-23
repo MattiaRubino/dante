@@ -15,7 +15,7 @@ from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.intelligence.application.criteria import Alternative, exact, order
 from dante.modules.intelligence.application.week_intent import Request, parse
 from dante.modules.temporal import application as cal
-from dante.modules.temporal import personal_plan
+from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal import week_solver as ws
 from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
@@ -156,7 +156,50 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
             )
         if floor > lo:
             week = replace(week, days=(replace(days[0], window=(floor, hi)), *days[1:]))
+    if request.protected_move is not None:
+        # Include the target AND the effective window (including today's cut).
+        basis = ("week/conditional-v1", request.protected_move, stamp, week, release)
+        stamp = sha256(repr(basis).encode()).hexdigest()
     return Snapshot(request, week, stamp, release, root)
+
+
+async def protect_conditional_space(run: Run, snap: Snapshot) -> None:
+    """Verify all days, including alternatives outside the selected destination.
+
+    The optimizer uses the Home projection. The protected calendar must agree
+    before its negative fixed-target result can be used to authorize a move.
+    """
+    target = snap.request.protected_move
+    if target is None:
+        return
+    job = snap.week.jobs[target]
+    if job.original is None or snap.release is None:
+        raise personal_plan.ProtectedPlanError
+    minute = timedelta(minutes=1)
+    original_seen = False
+    for offset, day in enumerate(snap.week.days):
+        date = snap.request.first + timedelta(days=offset)
+        proof = await availability.personal_day(run.db, run.ctx, date)
+        if proof is None or proof.roots != (snap.root,):
+            raise personal_plan.ProtectedPlanError
+        left, right = local_day_utc_bounds(date, run.zone)
+        occupied = []
+        for block in proof.occupied:
+            start = max(block.interval.start, left) - left
+            end = min(block.interval.end, right) - left
+            require(not start % minute and not end % minute)
+            a, b = start // minute, end // minute
+            if block.schedule == snap.release:
+                require(
+                    not original_seen
+                    and offset * ws.DAY + a == job.original
+                    and b - a == job.minutes
+                )
+                original_seen = True
+            else:
+                occupied.append((a, b))
+        require(ws.union(tuple(occupied)) == ws.union(day.occupied))
+    require(original_seen)
 
 
 def commands(snap: Snapshot, option: ws.Option) -> tuple[Change, ...]:
@@ -269,16 +312,18 @@ async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | N
     # Bound both comparisons together, including time queued for a worker.
     def calculate() -> ws.Result:
         remaining = deadline - monotonic()
-        return (
-            ws.solve(snap.week, seconds=min(1.5, remaining))
-            if remaining > 0
-            else ws.Result("timeout")
-        )
+        if remaining <= 0:
+            return ws.Result("timeout")
+        if req.protected_move is not None:
+            return ws.solve_if_needed(snap.week, req.protected_move, seconds=min(1.5, remaining))
+        return ws.solve(snap.week, seconds=min(1.5, remaining))
 
     result = await asyncio.to_thread(calculate)
     # A writer may have committed while search ran without a lock.
     # Discard even a negative answer if the optimistic basis has changed.
     require(await read_root(run.db, run.actor) == snap.root)
+    if result.status in {"optimal", "impossible"}:
+        await protect_conditional_space(run, snap)
     if result.status == "impossible":
         needed = sum(j.minutes for j in snap.week.jobs if j.priority is None)
         available = sum(
@@ -383,6 +428,32 @@ async def confirm(
     )
     req = parse(question, run.now.astimezone(ZoneInfo(run.zone)).date())
     require(not req.simulate)
+    target = req.protected_move
+    if target is not None:
+        # Never run CP-SAT under the availability lock. Reprove the condition
+        # before locking, then compare the entire protected basis below.
+        candidate = await snapshot(run, req)
+        if candidate.stamp != proposal.stamp:
+            raise RefusalError(
+                "Il calendario è cambiato. Chiedi una nuova anteprima.",
+                "The calendar changed. Request a fresh preview.",
+            )
+        witness = ws.audit(candidate.week, choice.starts)
+        if witness.starts[target] != candidate.week.jobs[target].original:
+            deadline = monotonic() + 1.5
+
+            def recheck() -> bool:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    return False
+                return (
+                    ws.necessity(
+                        candidate.week, witness, target, complete=True, seconds=remaining
+                    )
+                    == "necessary"
+                )
+
+            require(await asyncio.to_thread(recheck))
     await lock_roots(run.db, run.actor)
     snap = await snapshot(run, req)
     if proposal.stamp != snap.stamp:
@@ -390,6 +461,7 @@ async def confirm(
             "Il calendario è cambiato. Chiedi una nuova anteprima.",
             "The calendar changed. Request a fresh preview.",
         )
+    await protect_conditional_space(run, snap)
     # Verify the exact selected slots. A fresh optimization could silently replace them.
     option = ws.audit(snap.week, choice.starts)
     selected = commands(snap, option)

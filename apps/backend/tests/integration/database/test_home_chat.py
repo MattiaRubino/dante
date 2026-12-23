@@ -1540,6 +1540,9 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         "week_stale",
         "week_stale_outside",
         "week_move",
+        "week_conditional",
+        "week_conditional_stale",
+        "week_conditional_unknown",
         "week_limits",
         "event_series",
         "event",
@@ -1637,6 +1640,36 @@ async def test_calendar_edits_verify_every_receipt(
                 assert "cambiato" in await send("Confermo piano 1")
                 assert "Inglese" not in await send(day)
                 assert "Palestra" not in await send("Cosa ho il 2090-03-08?")
+            if case.startswith("week_conditional"):
+                await apply("Crea attività Inglese il 2090-03-07 alle 9 per 60 minuti")
+                base = "Organizza il 2090-03-07 dalle 9 alle 12: Palestra 60 minuti"
+                guard = ", sposta Inglese del 2090-03-07 solo se necessario"
+                assert "Invariata" in await send("Simula " + base + guard)
+                assert "Nessuna proposta" in await send("Confermo piano 1")
+                if case == "week_conditional":
+                    await apply(base + " solo 9-10" + guard, "Confermo piano 1")
+                    report = await send(day)
+                    assert report.count("Inglese") == report.count("Palestra") == 1
+                    assert "10:00-11:00" in report
+                else:
+                    await apply("Crea evento Riunione il 2090-03-07 alle 10 per 60 minuti")
+                    assert "Confermo piano 1" in await send(base + " solo 9-11" + guard)
+                    if case == "week_conditional_stale":
+                        # A different conversation frees an alternative. The proposed
+                        # destination is still free, but moving English is avoidable.
+                        previous = key, parent
+                        key, parent = uuid4(), None
+                        await apply("Elimina evento Riunione il 2090-03-07", "Confermo eliminazione")
+                        key, parent = previous
+                        assert "cambiato" in await send("Confermo piano 1")
+                    else:
+                        from dante.modules.temporal import week_solver
+
+                        monkeypatch.setattr(week_solver, "necessity", lambda *a, **kw: "unknown")
+                        assert "Nessuna modifica" in await send("Confermo piano 1")
+                    report = await send(day)
+                    assert "09:00-10:00" in report
+                    assert "Palestra" not in report
             if case == "week_move":
                 await apply("Crea attività Inglese il 2090-03-07 alle 9 per 60 minuti")
                 text = "Organizza il 2090-03-07 dalle 9 alle 11: Palestra 60 minuti solo 9-10"

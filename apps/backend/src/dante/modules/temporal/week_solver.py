@@ -6,7 +6,7 @@ unambiguous civil times. Durations are indivisible. A day is a half-open window.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import ulp
 from time import monotonic
 from typing import Literal
@@ -204,6 +204,46 @@ def solve(w: Week, *, seconds: float = 1.5) -> Result:
 
     distinct = score(a) != score(b) or days_off(a) != days_off(b)
     return Result("optimal", (a, b) if distinct else (a,), True)
+
+
+def solve_if_needed(w: Week, target: int, *, seconds: float) -> Result:
+    """Keep the original slot even at the expense of every soft objective.
+
+    Only an infeasible fixed problem opens the second search. Both searches
+    share one budget. The caller must attest coverage before using the result.
+    """
+    validate(w)
+    if not 0 < seconds <= 3 or type(target) is not int or not 0 <= target < len(w.jobs):
+        raise ValueError("Invalid conditional search")
+    job = w.jobs[target]
+    if job.original is None:
+        raise ValueError("Missing original placement")
+    d, start = divmod(job.original, DAY)
+    end = start + job.minutes
+    day = w.days[d]
+    # A destination filter that omits the original slot cannot prove that
+    # moving it is necessary. Keep this case outside the bounded profile.
+    if (
+        start < max(day.window[0], job.only[0])
+        or end > min(day.window[1], job.only[1])
+        or (job.allowed is not None and d not in job.allowed)
+    ):
+        return Result("invalid")
+    fixed = replace(job, allowed=(d,), only=(start, end))
+    pinned = replace(w, jobs=(*w.jobs[:target], fixed, *w.jobs[target + 1 :]))
+    deadline = monotonic() + seconds
+    result = solve(pinned, seconds=seconds)
+    if result.status == "impossible":
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            return Result("timeout")
+        moving = solve(w, seconds=remaining)
+        for option in moving.options:
+            check(option.starts[target] != job.original)
+        return moving
+    for option in result.options:
+        check(option.starts[target] == job.original and audit(w, option.starts) == option)
+    return result
 
 
 @dataclass(frozen=True)

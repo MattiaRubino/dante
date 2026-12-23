@@ -4,6 +4,14 @@
 
 **Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
+<a id="piano-condizionato"></a>
+
+## Pianificare conservando un orario
+
+«Organizza il 2027-01-16 dalle 9 alle 12: Palestra 60 minuti solo 9-10, sposta Inglese del 2027-01-16 solo se necessario». Se Inglese occupa le 9–10, Dante cerca prima una soluzione che lasci Inglese al suo posto. Se togli «solo 9-10» e Palestra entra dopo Inglese, l’anteprima riporta Inglese come invariata. Un’attività facoltativa o una preferenza oraria da sole non giustificano lo spostamento.
+
+Nella richiesta settimanale è ammessa una sola attività personale semplice già in agenda. Il suo intervallo originale deve rientrare nella finestra. «Simula» non lascia un piano da confermare. Per l’adozione vale la conferma del piano scelto. Se il calendario cambia o il calcolo rimane inconcludente, la conferma non modifica l’agenda. La necessità riguarda spostare l’attività, senza implicare che il nuovo orario sia l’unico possibile.
+
 <a id="occorrenza"></a>
 
 ## Spostare una sola occorrenza

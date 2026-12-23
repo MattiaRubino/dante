@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from dante.modules.intelligence.application.week_intent import parse
 from dante.modules.temporal import week_solver as week
 from dante.modules.temporal.availability import Window
 from dante.modules.temporal.course_plan import Problem, solve, verify
@@ -76,6 +77,36 @@ def test_course_extension_threshold_and_repeated_windows_on_one_date() -> None:
     )
     with pytest.raises(ValueError, match="precision"):
         replace(p, slots=(replace(last, end=last.end + timedelta(seconds=1)),))
+
+
+def test_conditional_week_keeps_target_even_at_the_cost_of_optional_work() -> None:
+    w = week.Week(
+        (week.Day((540, 660)),),
+        (week.Job(60, original=540), week.Job(60, only=(540, 600), priority=10)),
+    )
+    assert week.solve(w).options[0].starts == (600, 540)
+    result = week.solve_if_needed(w, 0, seconds=1)
+    assert result.options == (week.audit(w, (540, None)),)
+    required = replace(w, jobs=(w.jobs[0], replace(w.jobs[1], priority=None)))
+    moved = week.solve_if_needed(required, 0, seconds=1)
+    assert moved.options == (week.audit(required, (600, 540)),)
+    assert week.necessity(required, moved.options[0], 0, complete=True, seconds=1) == "necessary"
+    assert week.solve_if_needed(required, 0, seconds=1e-10).status == "timeout"
+    narrowed = replace(w, jobs=(replace(w.jobs[0], only=(600, 660)), w.jobs[1]))
+    assert week.solve_if_needed(narrowed, 0, seconds=1).status == "invalid"
+
+
+def test_conditional_move_requires_one_unambiguous_existing_target() -> None:
+    today = datetime(2090, 3, 7, tzinfo=ZoneInfo(ZONE)).date()
+    prefix = "Organizza oggi dalle 9 alle 11: Palestra 60 minuti"
+    move = ", sposta Inglese di oggi solo se necessario"
+    assert parse(prefix, today).protected_move is None
+    assert parse(prefix + move, today).protected_move == 1
+    en = "Simulate plan today from 9 to 11: move English on today only if strictly needed"
+    assert parse(en, today).protected_move == 0
+    for extra in (" solo se necessario", move * 2, move + " solo se necessario", move + " x 2"):
+        with pytest.raises(ValueError):
+            parse(prefix + extra, today)
 
 
 def test_fixed_target_leaves_every_other_move_available_even_when_more_expensive() -> None:

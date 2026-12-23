@@ -8,6 +8,8 @@ G04, G23 e G25. [Home](../../../apps/backend/src/dante/modules/chat/history.py) 
 
 G04–05 e G17. [Il proprietario della memoria](../../../apps/backend/src/dante/modules/memory/owner.py) registra l’esito storico della modifica nella medesima transazione con la [220](../../database/dictionary/tables/memory_receipt.json). Il [trasporto](../../../apps/web/src/features/home/ui/ai-surface/remote.ts) permette la rilettura di Memoria anche dopo perdita della risposta. Le modifiche in preparazione conservano la revisione scelta.
 
+G23 · [Piano settimanale](../../../apps/backend/src/dante/modules/chat/week.py). La [grammatica](../../../apps/backend/src/dante/modules/intelligence/application/week_intent.py) lega la condizione alla sola attività esistente. [Temporal](../../../apps/backend/src/dante/modules/temporal/week_solver.py) condivide il tempo di ricerca fra le due ipotesi. La conferma confronta anche i giorni non scelti e conserva gli intervalli mostrati. Restano aperti il corso distribuito del percorso E e la selezione riferita a una vista attestata.
+
 <a id="accettazione-b14"></a>
 
 ## Aggiornamento B14 · Confini della consegna

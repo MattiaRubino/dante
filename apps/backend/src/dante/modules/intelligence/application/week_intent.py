@@ -1,7 +1,7 @@
 """Closed bilingual planning grammar. A partial match is never executable."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 Span = tuple[int, int]
@@ -38,6 +38,9 @@ class Item:
     focused: bool = False
     recovery: bool = False
     due: int | None = None
+    # Keep historical week/v2 fingerprints stable. Conditional plans bind
+    # the target explicitly under their own version in the Home snapshot.
+    if_needed: bool = field(default=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,10 @@ class Request:
     limit: int = 1440
     free: int = 0
     focus: int = 10
+
+    @property
+    def protected_move(self) -> int | None:
+        return next((i for i, item in enumerate(self.items) if item.if_needed), None)
 
 
 def looks_like(text: str) -> bool:
@@ -154,6 +161,11 @@ def parse_item(
     flags: dict[str, str] = {}
     while tail:
         for key, pattern in (
+            (
+                "conditional",
+                r"(?:solo se (?:strettamente )?(?:necessario|indispensabile)"
+                r"|only if (?:strictly )?(?:necessary|needed))",
+            ),
             ("count", r"x ?([1-9]|10)"),
             ("priority", r"(?:facoltativ[ao]|optional)(?: (?:priorità|priority) (10|[1-9]))?"),
             ("prefer", rf"(?:preferibilmente|prefer) {_RANGE}"),
@@ -173,6 +185,8 @@ def parse_item(
             raise ValueError("Unrecognized condition")
     count = int(flags.get("count", "1"))
     optional = int(flags["priority"] or "1") if "priority" in flags else None
+    if "conditional" in flags and not source:
+        raise ValueError("A conditional move needs an existing target")
     if source and (count != 1 or optional is not None):
         raise ValueError("Cannot repeat or omit a move")
     after = int(flags["after"]) - 1 if "after" in flags else None
@@ -194,5 +208,6 @@ def parse_item(
             "focus" in flags,
             "recovery" in flags,
             due,
+            if_needed="conditional" in flags,
         )
     ] * count
