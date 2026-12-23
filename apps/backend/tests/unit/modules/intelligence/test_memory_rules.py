@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
 from dante.modules.memory import declarations, narrative
-from dante.modules.memory.admission import ActivityClaim, ChatApproval, anchored
+from dante.modules.memory.admission import ActivityClaim, ChatApproval, anchored, period_revision
 from dante.modules.memory.claims import Profile
 from dante.modules.memory.evidence import Evidence, surviving
 from dante.modules.memory.rules import (
@@ -152,6 +152,24 @@ def test_exception_requires_the_same_authorized_basis_and_is_indivisible(text: s
             changes=joint.fields[:2],
         )
     )
+
+
+def test_period_change_never_turns_a_prohibition_or_quotation_into_a_removal() -> None:
+    for text in (
+        "Mai la sera",
+        "Non preferisco più la sera?",
+        "«Non preferisco più la sera»",
+        "Non preferisco più la sera solo il venerdì",
+    ):
+        assert not period_revision(text)
+    clear = period_revision("Non preferisco più la sera")
+    assert clear
+    assert clear.previous == "evening"
+    assert clear.change().operation == "RETIRE_BASE"
+    update = period_revision("For English I no longer prefer evenings, I prefer mornings")
+    assert update
+    assert update.title == "english"
+    assert update.change().period == "morning"
 
 
 def test_weekday_is_a_habit_only_when_recurring() -> None:

@@ -410,6 +410,7 @@ async def admit(
             "recall": Operation.READ,
             "block_purchase": Operation.CONTROL,
             "exclude": Operation.CONTROL,
+            "retract": Operation.CONTROL,
             "declare": Operation.PREFERENCE,
         }.get(personal_request.kind, Operation.DIALOGUE)
     elif reading or fact or course or summary:

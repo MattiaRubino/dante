@@ -27,6 +27,8 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 
 ## C09-14 · Significato dei comandi
 
+**Decisione del titolare.** «Anzi, non salvare questo» riferito senza ambiguità alla dichiarazione immediatamente precedente ritira il collegamento senza conferma. Serve la stessa fonte diretta, ancora attiva, mai corretta e disponibile alla testa del ramo. Nessun recupero di dichiarazioni superate. La cancellazione di un comportamento già adottato richiede invece riepilogo e conferma.
+
 | Espressione | Perimetro da risolvere | Conseguenza |
 |---|---|---|
 | «Non memorizzare quello che sto per dirti» | Nuova acquisizione, eventuale limite alla conversazione o alla categoria. | Escludere dal profilo e dai lavori futuri di estrazione, anche se la chat resta disponibile per altri usi ammessi. |

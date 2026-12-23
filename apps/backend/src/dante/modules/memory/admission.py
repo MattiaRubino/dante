@@ -112,6 +112,8 @@ def read_scope(question: str) -> tuple[str, bool]:
 def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
     if len(text) > 350 or "\n" in text or "?" in text:
         return None
+    if period_revision(text):
+        return None
     first, *rest = re.split(r"[.;]\s+", normalized(text))
     if len(rest) > 1:
         return None
@@ -152,6 +154,46 @@ def declaration(text: str) -> Choice | None:
 def anchored(turn: Intake) -> Profile | None:
     parsed = _parse(turn.text)
     return preference_profile(turn, parsed[1], parsed[2]) if parsed else None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class PeriodRevision:
+    title: str | None
+    previous: Period
+    replacement: Period | None
+
+    def change(self) -> FieldChange:
+        if self.replacement:
+            return FieldChange(
+                weekly=False, dimension="period", operation="SET", period=self.replacement
+            )
+        return FieldChange(weekly=False, dimension="period", operation="RETIRE_BASE")
+
+
+_BAND = "(" + "|".join(_PERIOD) + ")"
+_REVISE = re.compile(
+    r"(?:(?:per|for) " + _TITLE + r"[, ]+)?"
+    r"(?:(?:non preferisco più|i no longer prefer) "
+    + _BAND
+    + r"|"
+    + _BAND
+    + r" (?:non è più la mia preferenza|is no longer my preference))"
+    r"(?:[, ]+(?:ora |adesso |now )?(?:preferisco|i prefer) " + _BAND + r")?"
+)
+
+
+def period_revision(text: str) -> PeriodRevision | None:
+    if len(text) > 350 or "?" in text or "\n" in text:
+        return None
+    match = _REVISE.fullmatch(normalized(text))
+    if not match:
+        return None
+    title, first, second, new = match.groups()
+    old = _PERIOD[first or second]
+    replacement = _PERIOD.get(new)
+    if old == replacement:
+        return None
+    return PeriodRevision(title, old, replacement)
 
 
 def direct(turn: Intake) -> bool:

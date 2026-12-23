@@ -33,7 +33,7 @@ from dante.platform.database.mappings.chat import (
 )
 
 from . import declarations
-from .admission import ActivityClaim, ChatApproval
+from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, period_revision
 from .rules import MemoryChange, expiry, layers
 
 
@@ -91,6 +91,41 @@ async def _record(
     return revision
 
 
+async def period_subject(
+    db: AsyncSession, owner: Owner, change: PeriodRevision, now: datetime
+) -> tuple[UUID, str] | None:
+    """An implicit subject is a proposal only. Require exactly one live matching base."""
+    matches: list[tuple[UUID, str]]
+    if change.title:
+        matches = list(
+            (
+                await db.execute(
+                    select(Activity.activity_ref, Activity.title)
+                    .where(
+                        Activity.self_person_ref == owner.self_person_ref,
+                        Activity.retired_at.is_(None),
+                        func.lower(Activity.title) == func.lower(change.title),
+                    )
+                    .limit(2)
+                )
+            ).tuples()
+        )
+        if len(matches) != 1:
+            return None
+    else:
+        entries = await inventory(db, owner, now, limit=101)
+        if len(entries) > 100:
+            return None
+        matches = [(ref, title) for ref, title, retired in entries if not retired]
+    rows = await selected_rules(db, owner, [ref for ref, _ in matches], now)
+    candidates = []
+    for ref, title in matches:
+        rule = layers((r for r in rows if r.target_ref == ref), now, now).get((False, "period"))
+        if rule is not None and rule.period == change.previous:
+            candidates.append((ref, title))
+    return candidates[0] if len(candidates) == 1 else None
+
+
 async def _verify_proposal(
     db: AsyncSession,
     owner: Owner,
@@ -140,6 +175,19 @@ async def _verify_proposal(
         zone=command.zone,
         locale=original.request_language,
     )
+    if revision := period_revision(source.text):
+        if not direct(source):
+            raise MemoryConflictError
+        subject = await period_subject(db, owner, revision, now)
+        if (
+            not subject
+            or command.target != subject[0]
+            or command.action != "EDIT"
+            or command.changes != (revision.change(),)
+            or command.effective_from is not None
+        ):
+            raise MemoryConflictError
+        return
     claim = ActivityClaim.from_source(source)
     if not claim or not claim.permits(command):
         raise MemoryConflictError
@@ -307,6 +355,38 @@ async def record_source(
     declarations.store(owner, policy)
     await _record(db, owner, turn, sha256(turn.bytes).hexdigest(), "SOURCE", now)
     await db.flush()
+
+
+async def retract_last_declaration(
+    db: AsyncSession, owner: Owner, chat: Conversation, parent: Turn, turn: UUID, now: datetime
+) -> bool:
+    """Only an unedited direct source on the active leaf may be taken back implicitly."""
+    if (
+        chat.account_ref != owner.account_ref
+        or chat.head_ref != parent.turn_ref
+        or parent.chat_ref != chat.chat_ref
+        or chat.deleted
+        or chat.archived
+        or chat.isolated
+    ):
+        return False
+    policy = await declarations.load(db, owner)
+    pointer = next(
+        (
+            p
+            for p in policy.pointers
+            if p.chat == chat.chat_ref and p.turn == parent.turn_ref and p.corrected is None
+        ),
+        None,
+    )
+    if not pointer or not await declarations.read_item(db, owner, pointer):
+        return False
+    receipt = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, pointer.turn))
+    if not receipt or receipt.action != "SOURCE":
+        return False
+    remaining = tuple(p for p in policy.pointers if p != pointer)
+    await record_source(db, owner, turn, policy.model_copy(update={"pointers": remaining}), now)
+    return True
 
 
 async def chat_result(

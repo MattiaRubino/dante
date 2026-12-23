@@ -24,6 +24,10 @@ La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede un
 
 ## Cambiare idea
 
+Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» rimuove automaticamente quel solo collegamento se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione dalle impostazioni impediscono il ritiro implicito.
+
+Per una preferenza adottata, «Per Inglese non preferisco più la sera, ora preferisco la mattina» mostra sera → mattina e chiede conferma. Se non indichi una nuova fascia Dante propone di rimuovere soltanto quella di base. Durata ed eccezioni restano indipendenti.
+
 Se oggi confermi «Per Inglese preferisco 45 minuti la sera» e domani decidi di fare 30 minuti, puoi usare **Modifica** sulla durata e poi **Salva**, oppure scrivere «Per Inglese preferisco 30 minuti» e confermare la nuova proposta. In entrambi i casi la durata corrente diventa 30 e la sera rimane. Il valore precedente serve solo alla ricostruzione storica. Una conferma rimasta aperta prima della modifica non può ripristinarlo.
 
 Se scrivi «Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina», Dante mostra un solo riepilogo. La conferma salva insieme la durata, la fascia di base e l’eccezione. Quando scade la settimana, torna la sera. Se il secondo periodo contiene una condizione non risolta, Dante non salva una parte della richiesta.

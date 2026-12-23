@@ -195,6 +195,137 @@ async def test_daily_run_and_gift_remain_in_the_turn_without_operational_effects
             assert not await db.scalar(select(Rule))
 
 
+async def test_base_period_correction_requires_matching_source_and_one_confirmation(
+    scene: Scenario,
+) -> None:
+    s = scene
+    target = activity(s)
+    await issue(
+        s,
+        edit(
+            target,
+            None,
+            duration(45),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="evening"),
+        ),
+        at=datetime.now(UTC),
+    )
+    head: UUID | None = None
+    key = uuid7()
+
+    async def send(message: str) -> str:
+        nonlocal head
+        async with s.factory.begin() as db:
+            q = ChatSend(id=key, head=head, parent=head, request=uuid7(), question=message)
+            out, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert out.turn
+            head = out.turn
+            raw = await db.get(Turn, head)
+            assert raw
+            assert raw.answer
+            return raw.answer
+
+    async def state() -> dict[str, object]:
+        current = await view(s, at=datetime.now(UTC))
+        return {r.dimension: r.minutes or r.period for r in current.entries[0].fields}
+
+    assert "sera → mattina" in await send(
+        "Per Inglese non preferisco più la sera, ora preferisco la mattina"
+    )
+    assert await state() == {"minutes": 45, "period": "evening"}
+    await send("No")
+    assert await state() == {"minutes": 45, "period": "evening"}
+    assert "sera → mattina" in await send(
+        "Per Inglese non preferisco più la sera, preferisco la mattina"
+    )
+    assert "Fatto" in await send("Confermo")
+    assert await state() == {"minutes": 45, "period": "morning"}
+    assert "mattina → nessuna preferenza" in await send(
+        "Per Inglese la mattina non è più la mia preferenza"
+    )
+    assert "Fatto" in await send("Confermo")
+    assert await state() == {"minutes": 45}
+
+
+async def test_immediate_retraction_only_removes_the_live_direct_declaration(
+    scene: Scenario,
+) -> None:
+    s = scene
+    key = uuid7()
+    head: UUID | None = None
+
+    async def control(op: str, **values: object) -> None:
+        current = await view(s)
+        await issue(
+            s,
+            MemoryChange.model_validate(
+                {
+                    "action": "DECLARATION",
+                    "zone": ZONE,
+                    "expected": current.revision,
+                    "request": uuid7(),
+                    "control": {"operation": op, **values},
+                }
+            ),
+        )
+
+    async def submit(question: str) -> tuple[str, ChatSend]:
+        nonlocal head
+        cmd = ChatSend(id=key, request=uuid7(), head=head, parent=head, question=question)
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, cmd, 3600, identity=s.ctx)
+            assert job is None
+            assert not result.timeline_changed
+            assert result.turn
+            head = result.turn
+            row = await db.get(Turn, head)
+            assert row
+            assert row.answer
+            assert not row.proposal_revision
+            return row.answer, cmd
+
+    await control("ENABLE")
+    await submit("A casa pranzo alle 13")
+    await submit("In ufficio pranzo alle 12")
+    before = await view(s)
+    response, undo = await submit("Anzi, non salvare questo.")
+    assert "rimoss" in response
+    assert "?" not in response
+    after = await view(s)
+    assert after.generation == before.generation + 1
+    assert after.declarations
+    assert [(x.condition, x.minute) for x in after.declarations.items] == [("home", 780)]
+    async with s.factory.begin() as db:
+        sync = await read_outcome(
+            db,
+            s.ctx.principal.account_ref,
+            ChatOutcomeQuery(id=key, request=undo.request),
+            person=s.ctx.self_person_ref,
+        )
+        assert sync.sync == ["memory"]
+        replay, job = await admit(db, s.ctx.principal, undo, 3600, identity=s.ctx)
+        assert job is None
+        assert replay.turn == head
+    assert await view(s) == after
+    await submit("Non salvare questo")
+    assert await view(s) == after
+    await submit("In ufficio pranzo alle 11")
+    await control("CORRECT", situation="office", minute=735)
+    corrected = await view(s)
+    await submit("Non salvare questo")
+    assert await view(s) == corrected
+    await submit("A che ora pranzo a casa?")
+    await submit("Non salvare questo")
+    assert await view(s) == corrected
+    await submit("In ufficio pranzo alle 13")
+    await submit("Non salvare questo?")
+    await submit("Non salvare questo")
+    current = await view(s)
+    assert current.declarations
+    assert len(current.declarations.items) == 2
+
+
 async def test_declarations_require_active_consent_and_revocable_live_sources(
     scene: Scenario,
 ) -> None:

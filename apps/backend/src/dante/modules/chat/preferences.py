@@ -19,8 +19,9 @@ from dante.modules.memory.admission import (
     declaration,
     direct,
     normalized,
+    period_revision,
 )
-from dante.modules.memory.owner import apply, inventory, selected_rules
+from dante.modules.memory.owner import apply, inventory, period_subject, selected_rules
 from dante.modules.memory.rules import (
     MemoryChange,
     layers,
@@ -93,6 +94,8 @@ def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
     text = normalized(q.question)
     if parent and parent.proposal_revision and text in YES | _NO:
         return Operation.SAVE if text in YES else Operation.CONTROL
+    if period_revision(q.question):
+        return Operation.PREFERENCE
     choice = declaration(q.question)
     if choice:
         previous = declaration(parent.question) if parent and parent.proposal_revision else None
@@ -129,7 +132,8 @@ async def preference(
     choice = declaration(q.question)
     pending = parent is not None and parent.proposal_revision is not None
     deciding = pending and text in YES | _NO
-    if not (choice or action or target or deciding):
+    revision = period_revision(parent.question if deciding and parent else q.question)
+    if not (choice or action or target or deciding or revision):
         if re.match(
             r"^(?:ricorda(?:ti)? |remember |(?:per|for) .{1,160} (?:preferisco|i prefer|i always prefer) )",
             text,
@@ -152,6 +156,8 @@ async def preference(
             "Use a new message without quotes to manage preferences.",
         )
     if deciding and text in YES and not direct(intake):
+        return say("Non ho effettuato modifiche.", "No changes made.")
+    if revision and not direct(intake):
         return say("Non ho effettuato modifiche.", "No changes made.")
     if (choice or forgetting) and not deciding and not ActivityClaim.from_source(intake):
         return say("Non ho effettuato modifiche.", "No changes made.")
@@ -204,7 +210,7 @@ async def preference(
             return say("Preferenza non salvata.", "Preference not saved.")
         choice = declaration(parent.question)
         if (
-            (not forgetting and not choice)
+            (not forgetting and not choice and not revision)
             or parent.read_zone != ctx.effective_zone_id
             or (
                 choice
@@ -217,6 +223,53 @@ async def preference(
                 "È cambiato il periodo o il fuso. Ripeti la preferenza.",
                 "The period or time zone changed. Please repeat your preference.",
             )
+    if revision:
+        subject = await period_subject(db, owner, revision, now)
+        if not subject:
+            return say(
+                "Non trovo una sola attività con questa preferenza di base. Per quale attività vuoi cambiarla?",
+                "I can't identify one activity with that default preference. Which activity do you mean?",
+            )
+        ref, name = subject
+        prior_label = describe(None, revision.previous, it)
+        new = describe(None, revision.replacement, it)
+        summary = (
+            literal(name)
+            + " · "
+            + ("fascia di base" if it else "default time of day")
+            + f" · {prior_label} → "
+            + (new or ("nessuna preferenza" if it else "no preference"))
+        )
+        if not deciding:
+            owner.memory_revision = uuid7()
+            prompt = (
+                (
+                    "Confermi la sostituzione?"
+                    if new
+                    else "Confermi la rimozione di questa sola fascia?"
+                )
+                if it
+                else ("Confirm this replacement?" if new else "Remove just this time preference?")
+            )
+            return Reply(summary + "\n\n" + prompt, ref, owner.memory_revision)
+        if not parent or parent.proposal_activity_ref != ref:
+            return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
+        await apply(
+            db,
+            ctx,
+            MemoryChange(
+                request=basis.turn,
+                expected=parent.proposal_revision,
+                action="EDIT",
+                target=ref,
+                zone=ctx.effective_zone_id,
+                changes=(revision.change(),),
+                confirm_erasure=revision.replacement is None,
+            ),
+            now,
+            proposal=ChatApproval(intake, basis.turn, parent.turn_ref, actor),
+        )
+        return Reply(("Fatto. " if it else "Done. ") + summary)
     title = choice.title if choice else target[2] if target else None
     selected = None
     if title:

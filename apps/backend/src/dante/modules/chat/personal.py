@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.context.contracts import DanteContext
 from dante.modules.memory import declarations, narrative
 from dante.modules.memory.admission import normalized
-from dante.modules.memory.owner import locked, record_source
+from dante.modules.memory.owner import locked, record_source, retract_last_declaration
 from dante.modules.memory.rules import Situation
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -24,7 +24,7 @@ from . import presentation
 
 @dataclass(frozen=True, slots=True)
 class Request:
-    kind: Literal["declare", "recall", "block_purchase", "exclude", "daily", "gift"]
+    kind: Literal["declare", "recall", "block_purchase", "exclude", "retract", "daily", "gift"]
     condition: Situation | None = None
     variable_home: bool = False
     running: bool = False
@@ -40,6 +40,15 @@ def recognize(question: str) -> Request | None:
         "do not save my purchases",
     }:
         return Request("block_purchase")
+    if (
+        "?" not in question
+        and "\n" not in question
+        and re.fullmatch(
+            r"(?:(?:anzi|actually)[, ]+)?(?:non (?:salvare|memorizzare) questo|do not save this|don't (?:save|remember) this)",
+            value,
+        )
+    ):
+        return Request("retract")
     if re.search(
         r"(?:^|[.,;] )(?:non salvare questo|non memorizzare questo|do not save this|don't remember this)(?:$|[.,;:])",
         value,
@@ -101,6 +110,16 @@ async def handle(
         )
     if not creating:
         await db.refresh(chat, ["isolated"])
+    if request.kind == "retract":
+        if parent and await retract_last_declaration(db, owner, chat, parent, turn, now):
+            return say(
+                "Ho rimosso dalla memoria la dichiarazione appena fatta. Il messaggio resta nella chat.",
+                "I removed your last statement from memory. The message stays in this chat.",
+            )
+        return say(
+            "Non ho trovato una dichiarazione appena salvata e ancora invariata. Nessuna modifica.",
+            "I couldn't identify an unchanged statement just saved. Nothing changed.",
+        )
     if request.kind in ("daily", "gift"):
         protected = (
             bool(chat.isolated or owner.memory_paused)
