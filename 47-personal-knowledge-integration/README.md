@@ -1,6 +1,12 @@
 # 47 · Conoscenza personale di DANTE · Integrazione con l’AI
 
-**Matrice iniziale da completare.** [45 · Mandato](../45-personal-knowledge-hld/README.md) · [46 · Specifiche](../46-personal-knowledge-lld/README.md) · [42 · HLD](../42-high-level-design/README.md) · [43 · LLD](../43-low-level-design/README.md) · [44 · Piano AI](../44-implementation-plan/README.md)
+**Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
+
+[01 · Fonte, codice e Dictionary](01-inventario.md) · [02 · Matrice e 52 scenari AC09](02-raccordo.md) · [03 · Decisioni e consegna al 44](03-consegna.md)
+
+Per discutere le scelte residue aprire 03. Per verificare cosa esiste già usare 01 e 02. Il registro del candidato rimane l’unico luogo dove aggiornare l’avanzamento dell’implementazione.
+
+**Riferimenti del mandato.** [45 · Mandato](../45-personal-knowledge-hld/README.md) · [46 · Specifiche](../46-personal-knowledge-lld/README.md) · [42 · HLD](../42-high-level-design/README.md) · [43 · LLD](../43-low-level-design/README.md) · [44 · Piano AI](../44-implementation-plan/README.md)
 
 Il 44 di questo ramo documenta il piano originario. Per ricostruire il lavoro successivo leggere il [registro H09 del candidato](<https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/docs/workstreams/44-implementation-plan/registro.md#L27>), la [mappa dei componenti](<https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/docs/workstreams/44-implementation-plan/componenti.md>) e i [controlli della persona](<https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/docs/frontend/app-shell/memory.md>). Confrontare anche le versioni di 42 e 43 presenti nel candidato. I conteggi degli scenari H09 coprono il perimetro censito in quella revisione.
 

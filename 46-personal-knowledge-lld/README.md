@@ -1,6 +1,12 @@
 # 46 · Conoscenza personale di DANTE · Specifiche tecniche
 
-**Traccia di lavoro.** [45 · Mandato e fonti](../45-personal-knowledge-hld/README.md) · [47 · Integrazione](../47-personal-knowledge-integration/README.md)
+**Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
+
+[01 · Contratti K01–K12](01-contratti.md) · [02 · PostgreSQL e storico](02-postgresql.md) · [03 · Casi PK01–PK33](03-accettazione.md)
+
+Le strutture aggiuntive sono proposte condizionate a un bisogno dimostrato e alle decisioni del 47. I casi sono specifiche, senza esecuzione.
+
+**Riferimenti del mandato.** [45 · Mandato e fonti](../45-personal-knowledge-hld/README.md) · [47 · Integrazione](../47-personal-knowledge-integration/README.md)
 
 Per ogni famiglia definita nel 45, descrivere un percorso completo dalla fonte alla decisione che usa l’informazione. Indicare il componente responsabile, i dati conservati e il comportamento quando le prove cambiano o vengono meno.
 

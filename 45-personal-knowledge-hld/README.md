@@ -1,6 +1,12 @@
 # 45 · Conoscenza personale di DANTE · Disegno di alto livello
 
-**Da qui inizia lo studio.** Queste pagine preparano il lavoro della prossima chat. La progettazione è aperta. Su questo ramo si lavora solo alla documentazione. L’implementazione riprenderà separatamente dopo la revisione con il proprietario.
+**Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
+
+[01 · Dominio e dieci famiglie](01-dominio.md) · [02 · Casi, validità, conflitti e oblio](02-decisioni.md) · [03 · Confronti esterni e scelte architetturali](03-riscontri.md)
+
+Per leggere un caso dall’inizio alla fine, partire dagli orari abituali in 02, seguire K02, K04 e K09 nel 46 e confrontare PK07/08/23/33 con l’inventario del 47. Nessuna decisione sulle destinazioni future dei dati è implicita.
+
+**Mandato iniziale.** L’implementazione riprenderà separatamente dopo la revisione con il proprietario.
 
 [46 · Specifiche tecniche](../46-personal-knowledge-lld/README.md) · [47 · Raccordo con l’AI e piano di integrazione](../47-personal-knowledge-integration/README.md)
 
@@ -10,7 +16,7 @@ Che cosa sa DANTE di una persona, da dove lo sa, quanto è attendibile, quando v
 
 Studiare caratteristiche personali, conoscenze e competenze, interessi, preferenze, abitudini, vincoli, condizioni temporanee, risorse e disponibilità. Gli esempi servono a verificare il modello. L’elenco delle frasi riconosciute oggi non delimita il dominio.
 
-## Primo incarico per la chat di ricerca
+## Mandato di ricerca
 
 1. **Partire dal dominio storico.** Per ogni famiglia identificare il soggetto, chi ha fornito l’informazione, quale parte di DANTE ne governa il significato e cosa rimane incerto. Distinguere le decisioni già accettate dalle questioni rinviate.
 2. **Confrontare studi e codice.** Compilare la [matrice del 47](../47-personal-knowledge-integration/README.md) già durante l’analisi. Segnalare le divergenze tra documenti e implementazione, indicando il caso concreto che cambia per la persona. Portare al proprietario le scelte di prodotto aperte.

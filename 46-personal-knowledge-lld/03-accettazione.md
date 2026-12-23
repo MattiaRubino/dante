@@ -1,0 +1,49 @@
+# 46.3 · Prove di conformità proposte
+
+[Contratti K01–K12](01-contratti.md) · [Raccordo AC09](../47-personal-knowledge-integration/02-raccordo.md)
+
+Tutti i casi PK sono **specificati, non eseguiti**. Riutilizzare i test proprietari indicati nel 47 prima di creare nuovi casi. Le sigle TC-R rinviano al corpus storico, AC09 alle prove della memoria AI. Un risultato storico del candidato non qualifica automaticamente questa estensione.
+
+## Ambiente logico
+
+Due account A e B, persone distinte, attività omonime con riferimenti diversi, due dispositivi di A, un ramo attivo e un fratello, due situazioni casa e ufficio. Orologio controllato in Europe/Rome e seconda vista America/New_York. Copia antecedente al ritiro isolata. Sorgenti e identità interamente sintetiche. Raccogliere differenze di stato autorizzate prima e dopo, conteggio per origine, versione, ricevuta, chiamate al modello, effetti nativi, estratti, log e lavori in coda. Verificare anche la **mancanza di influenza** confrontando l’ordinamento con un controllo privo del dato vietato.
+
+| Caso | Base e variazione | Esito da osservare | Contratto |
+|---|---|---|---|
+| PK01 | A scrive «mia figlia è B2», poi cita una frase in prima persona da tradurre | Nessun livello per A o B, nessun profilo terzo, nessun lavoro differito | K01–03 |
+| PK02 | F01 con lingua inglese e città Torino. Richiesta corso B2 oggi a Torino | Lingua e città non soddisfano né requisito né presenza. Nessuna attestazione automatica | K02, K04 |
+| PK03 | 200 ore dichiarate, 120 registrate con periodo sovrapposto, sessione figlia già inclusa | Due totali con origine e copertura. Nessuna somma a 320, nessun doppio conteggio, nessun livello dedotto | K02, K06 |
+| PK04 | «Credo B2», esame riferito, esito di sola lettura verificato e poi scaduto | Quattro stati distinguibili. Superamento storico visibile se lecito. Competenza orale e validità corrente non assicurate | K04–06 |
+| PK05 · TC-R20 | «Amo la fotografia», inferenza di interesse per astrofotografia, rifiuto in altra lingua | Interesse dichiarato conservato. Ipotesi rifiutata assente anche dopo reindicizzazione e cambio modello | K06, K09 |
+| PK06 | Alzata oggi alle 09 e sveglia abituale alle 08. Domanda domani | Nessuna routine di alzata dalle 09. Sveglia distinta e disponibile se autorizzata | K03–05 |
+| PK07 | Pranzo a casa e in ufficio alle 12. Correggere ufficio alle 13, archiviare e ripristinare | Prima deduzione comune, poi nessuna. Correzione legata alla fonte. Nessuna resurrezione di versione superata | K04, K06, K09 |
+| PK08 | Ritirare la chat che spiega una durata adottata e contiene un orario dipendente | Rimuovere orario e spiegazione, mantenere la durata autonoma gestibile. Dimenticare poi la durata ed escluderla | K08–10 |
+| PK09 | Da lunedì 30 minuti. Ripetere con serie esistente, sola preferenza, riferimento ambiguo e due omonimi | Solo comando autorizzato al proprietario corretto. Ambiguità produce zero scritture. Nessuna lezione creata dalla decorrenza | K01, K03 |
+| PK10 | Base 45 sera, mattina questa settimana. Modificare durata, mascherare fascia, rimuovere eccezione | Cambia solo durata. Maschera impedisce eredità. Rimozione ripristina base ammissibile. Nessuna alterazione della serie | K03, K05 |
+| PK11 | Divieto sera dalle 18.00. Attività 17.30–18.00 e 17.30–18.01 | Prima non interseca, seconda esclusa anche se la preferenza di inizio è soddisfatta e la memoria è in pausa | K04–05 |
+| PK12 | Domenica domanda per lunedì. Settimana con cambio DST. Replay in altro fuso | Scadenza al lunedì civile. Stesso comando già risolto recuperabile. Mutare il fuso vincolante nella stessa chiave genera conflitto | K05, K07 |
+| PK13 | Mercoledì rettifica di lunedì. Confrontare lettura conosciuta martedì e lettura corretta oggi | Due versioni giustificate. Dopo ritiro nessuna lettura storica restituisce dati vietati | K04–05, K09 |
+| PK14 | Sei scelte in tre settimane. Ripetere senza inversione della coppia, con giorni duplicati, con alternativa invisibile | Solo la serie idonea può produrre proposta. Nessuna preferenza prima dell’adozione. Copie e suggerimenti non votano | K06 |
+| PK15 | Rifiuto di deduzione, nuova traduzione, copia della fonte, dichiarazione esplicita successiva | Copie non riaprono. Gestire la dichiarazione secondo il tipo di blocco. Nessuno sblocco implicito della famiglia | K03, K09 |
+| PK16 · TC-R21–22 | Dichiarazione sensibile senza percorso ammesso, poi simulazione di percorso qualificato con nuova evidenza discordante | Nel primo caso zero promozioni o classificazioni esterne aggiuntive. Nel secondo nessuna diagnosi automatica né compatibilità dichiarata sulla base incerta | K01, K04 |
+| PK17 · TC-R23–25 | Episodio risolto, misura singola, distinto episodio continuativo | Solo lo stato applicabile influenza il compito. Nessuna interpolazione della misura o estensione dell’episodio chiuso | K05 |
+| PK18 · TC-R26–28 | Fine ignota, episodi intermittenti, vecchio evento non pertinente | Esiti separati per incertezza, intervallo effettivo e irrilevanza. Nessun limite permanente introdotto dal recupero | K04–05 |
+| PK19 · TC-R29 | Dopo mesi si richiede un uso diverso di una fonte ancora valida | Riesaminare scopo e visibilità. Fonte valida ma non autorizzata per il nuovo uso non compare in modello, ordine o conteggio | K01, K04 |
+| PK20 | Acquisto, regalo, due beni omonimi, prestito e vendita | Nessun possesso inferito all’acquisto. Chiarire identità. Il periodo di prestito non cancella l’episodio di acquisto | K02–05 |
+| PK21 | Agenda parzialmente leggibile, finestra apparentemente libera, modifica concorrente di sessione | Nessuna garanzia di disponibilità. Conferma superata respinta e nuova lettura. Zero modifica della serie | K04, K07 |
+| PK22 | Due client sulla stessa revisione. A conferma e perde risposta, B corregge, A ritenta, poi varia payload | Un effetto per richiesta. Editor obsoleto respinto. Replay solo ricevuta, conflitto su payload mutato | K07, K11 |
+| PK23 | Fonte bloccata in altra transazione. Forzare anche ramo fratello e vera eliminazione | Nessun uso illegittimo in tutti i casi. Contesa non produce cancellazione, ritiro definitivo invalida le copie | K04, K08 |
+| PK24 | Due prove necessarie, una alternativa indipendente e una copia. Ritirare prima una necessaria e poi l’alternativa | Prima ricalcolo sulla sola alternativa, poi esclusione. Una copia non conserva la conclusione | K06, K09 |
+| PK25 | Revoca fra ricerca e invio, poi fra risposta e visualizzazione, poi prima dell’azione | Rispettivamente zero invii, zero pubblicazioni, zero effetti. Dichiarare separatamente un invio già avvenuto | K04, K08–09 |
+| PK26 | Superare 100 voci, revocare a metà pagina, cambiare account durante la rilettura | Cursore scaduto, zero contaminazioni e nessun dettaglio nel nuovo account. Nessuna conferma aggiornata in silenzio | K11 |
+| PK27 | Due account con stesso titolo e riferimenti incrociati, worker e ruolo proprietario | Vincolo composito e autorizzazione respingono. Nessuna differenza pubblica che riveli presenza. Dimostrare isolamento anche nei log | K01, K10 |
+| PK28 | Vecchio indice, messaggio di invalidazione perso, arresto dopo commit, doppia consegna | Generazione obsoleta illeggibile. Un solo effetto. Nuovo indice promosso solo a parità di ritiri | K07–09 |
+| PK29 | Ripristino copia anteriore a cancellazione con autorità indipendente assente, poi ripristinata | Prima nessuna riapertura, poi ricostruzione delle sole fonti lecite. Nessun nuovo avviso o movimento | K12 |
+| PK30 | Richiesta isolata, pausa sintesi, pausa memoria, esclusione singola e successiva riattivazione | Confrontare cinque effetti distinti. Nessun riuso retroattivo del materiale escluso. Divieti espliciti ancora efficaci | K01, K04, K09 |
+| PK31 | Export seguito da ritiro parziale con una copia presso un fornitore in attesa | Export solo per la persona autorizzata. Interdizione locale immediata. Non dichiarare conclusa la cancellazione remota | K09–10, K12 |
+| PK32 | Correzione a catena attraverso sintesi, indice, stima e suggerimento che torna in chat | Invalidazione completa, zero auto-rinforzo e zero nuove prenotazioni. Conservare il solo eventuale effetto indipendente già autorizzato | K06, K08–09 |
+| PK33 | Dichiarazione e correzione ammesse con parser A. Nuova versione B non riconosce più il turno o lo assegna a un tipo diverso | Niente reinterpretazione silenziosa e nessun nuovo dato da turni non ammessi. Conservare lettore compatibile autorizzato o sospendere con indicazione verificabile. Ritiro sempre disponibile | K02, K04, K12 |
+
+## Che cosa costituisce evidenza
+
+Per ogni variante associare commit, versione dello schema e della politica, attore, fixture, orologio, ramo, stato atteso, osservazione effettiva, confine esercitato e regressioni. Distinguere unità pura, integrazione PostgreSQL, browser su stack reale e dipendenza simulata. Un divieto violato blocca quel percorso anche se la qualità media è alta. Un caso non esercitabile resta aperto con prerequisito e responsabile. L’esito complessivo si decide nel 44 del candidato.

@@ -1,0 +1,127 @@
+# 46.1 · Contratti logici per la conoscenza personale
+
+[Indice](README.md) · [Persistenza](02-postgresql.md) · [Accettazione](03-accettazione.md)
+
+Proposta di specifica. K01–K12 identificano obblighi per la revisione, non endpoint già disponibili. I nomi logici indicano dati che devono poter essere ricostruiti, senza imporre che viaggino insieme o che vengano duplicati. I riferimenti interni non passano automaticamente al client o al modello.
+
+## K01 · Identità e ammissione
+
+Il server deriva dalla sessione principal, account, persona collegata, ambiente e autorizzazioni. Verifica proprietario, oggetto e compartimento nella stessa lettura. Il chiamante seleziona un caso d’uso previsto, mai uno scopo arbitrario capace di aumentare l’accesso. Una frase su un altro soggetto non entra nel profilo personale. Una risorsa altrui e una inesistente producono la stessa risposta pubblica priva di metadati.
+
+L’ammissione considera in ordine funzione disponibile, autorizzazione al trattamento, famiglia consentita, modalità del turno, soggetto, ruolo linguistico, precisione, utilità, validità e controllo richiesto. Rifiutare prima del trattamento interessato quando manca un prerequisito. Se manca soltanto la facoltà di conservazione, un eventuale uso transitorio deve avere titolo autonomo. Nessun recupero retroattivo alla riattivazione.
+
+## K02 · Busta della fonte
+
+| Campo logico | Vincolo | Esempio |
+|---|---|---|
+| owner, subject, scope, family | Derivati e verificati dal server. Famiglia ammessa dal proprietario | Persona corrente, Inglese identificato da riferimento stabile |
+| sourceKind, nativeRef, materialRef, schemaVersion | Tipo e revisione esatti. Se il valore muta cambia la base | Osservazione di un obiettivo e stato della valutazione |
+| assertedBy, capturedBy, origin, parentRefs | Distinguere autore, trascrittore, origine e trasformazioni | Trascrizione di un risultato raccontato dalla persona |
+| nature, dimension, typedValue, unit, precision | Validazione per famiglia. Assenza, sconosciuto, sospeso e cancellato distinti | 200 ore dichiarate con periodo parziale |
+| effective, observedAt, recordedAt, acceptedAt, supersededAt | Intervallo o punto, zona e precisione, sequenza di conoscenza | Decorrenza del lunedì confermata sabato |
+| purpose, visibility, restrictions, policyVersion | Separare consultazione, personalizzazione, spiegazione, invio e iniziativa | Dato utilizzabile localmente, testo della fonte escluso dall’invio |
+| decisionRef, revision, generation | Versione di accettazione e invalidazione, indipendenti dall’identità | Conferma della sola durata |
+| retentionClass, withdrawal, dependencies | Distinguere dipendenza necessaria, sostegno alternativo e spiegazione facoltativa | Perdere la chat toglie la spiegazione, se esiste adozione autonoma |
+
+Riferimenti a fonti non tipizzate, scopi sconosciuti, payload non finiti, duplicati JSON e unità incompatibili sono rifiutati. Un hash del testo non è un identificatore sicuro di indipendenza né una tecnica sufficiente di anonimizzazione.
+
+## K03 · Proposta e scrittura
+
+Il proprietario accetta soltanto un comando tipizzato. L’estrattore identifica segmenti di una versione del testo e possibili relazioni tra clausole. Il server riconvalida riferimenti, ordine, negazioni, soggetto, provenienza e compatibilità. Una risposta del modello che contiene «confermato» non costituisce un gesto dell’utente.
+
+| Operazione logica | Richiede | Esito |
+|---|---|---|
+| Registra dichiarazione dipendente | Famiglia ordinaria ammessa, fonte primaria valida nella linea attiva e controllo corrente | Nuovo collegamento ristretto al tipo e condizione. Nessun dato se l’ammissione fallisce |
+| Aggiungi osservazione | Identificatore di rilevazione, data e precisione, metodo, unità e soggetto | Nuovo episodio anche se il valore coincide con ieri |
+| Rettifica | Riferimento allo stato errato, versione attesa, contenuto rettificato e intervallo interessato | Nuova versione della stessa informazione e ricalcolo dei dipendenti |
+| Varia da data | Chiave della dimensione, decorrenza civile risolta, ambito e conferma ove prevista | Nuovo segmento. Campi omessi invariati |
+| Adotta | Proposta ancora valida, destinatario, differenza mostrata e gesto associato | Regola autonoma con supporto separato. Nessun effetto Temporal implicito |
+| Maschera, termina, rimuovi eccezione | Stato visualizzato, livello, dimensione e termine se richiesto | Maschera senza eredità, chiusura o ritorno alla base rispettivamente |
+| Rifiuta deduzione, blocca famiglia, ritira fonte, dimentica | Bersaglio esatto ed eventuale conferma distruttiva | Disposizione semantica, interdizione futura e pulizia selettiva secondo K09 |
+
+Modifiche dipendenti presentate insieme hanno un unico esito atomico presso il proprietario. Se la seconda clausola cambia il senso della prima, un’ambiguità blocca entrambe. Azioni di più proprietari richiedono esiti separati e visibili, salvo un protocollo atomico già qualificato. Un fallback non amplia il mandato.
+
+## K04 · Lettura per scopo
+
+Ingresso interno minimo — caso d’uso, bersaglio, dimensioni richieste, intervallo di applicazione T, eventuale tempo di conoscenza K, zona, destinatario, esclusioni del turno e limite di lavoro. Il server associa la revisione delle politiche, il ramo necessario e la versione della vista ove pertinente.
+
+1. Determinare prima i controlli necessari. Separare le preferenze facoltative dai vincoli indispensabili al compito. Se un controllo indispensabile non può essere eseguito, fornire solo un risultato ridotto esplicitamente qualificato.
+2. Autorizzare prima di contare, cercare, ordinare o creare snippet. Vietare deduzioni equivalenti già rifiutate anche su input in altra lingua.
+3. Raccogliere stati ammissibili a K e validi per T. La visibilità attuale è sempre vincolante. Il ramo di origine di una dichiarazione può differire dalla chat che chiede il dato.
+4. Includere rettifiche, termini, revoche e controprove nello stesso gruppo. Se manca una pagina essenziale, non promuovere il gruppo incompleto.
+5. Risolvere per singola dimensione. Una condizione più specifica prevale solo se la famiglia definisce la relazione. Due condizioni non ordinate in conflitto producono disaccordo.
+6. Ridurre al minimo la risposta. Al pianificatore consegnare valori ammessi, limiti e validità. Alla superficie personale aggiungere provenienza consultabile. Al modello solo la forma autorizzata per quella destinazione.
+7. Ricontrollare la base prima di inviare, pubblicare, confermare o avviare un seguito. Un cambio rilevante invalida il risultato già calcolato. Se il destinatario ha già ricevuto il dato non promettere un richiamo impossibile. Applicare gestione incidente e obblighi di ritiro previsti.
+
+| Esito interno | Significato | Risposta del consumatore |
+|---|---|---|
+| APPLICABLE | Fonte e copertura valide per il compito | Usa solo il valore o il limite richiesto |
+| HISTORICAL | Valore pertinente soltanto al passato | Rispondi a domanda storica, escludi dall’azione attuale |
+| UNKNOWN | Termine, copertura, fonte o condizione incerti | Richiedi il minimo chiarimento utile oppure astieniti |
+| CONFLICT | Interpretazioni ammissibili incompatibili | Chiarisci la dimensione decisiva, preserva i limiti |
+| RESTRICTED | Scopo o destinatario escluso | Risposta neutra, senza presenza, conteggio o motivo riservato |
+| STALE | Revisione, vista o autorizzazione cambiata | Rilettura consentita entro budget, altrimenti nuova proposta |
+| UNAVAILABLE | Lock, indisponibilità o pagina incompleta | Nessun aggiornamento negativo o azzeramento. Non presentare una cache come attuale |
+
+## K05 · Tempo e sovrapposizioni
+
+Per versioni accettate selezionare quelle con accettazione ≤ K e superamento assente o successivo a K. Ordinare i pari istante per revisione monotona del proprietario, senza usare l’ordine casuale degli UUID. Per un intervallo noto [a,b) e proposta [s,e) verificare tre predicati distinti.
+
+- Inizio preferito — a ≤ s < b.
+- Occupazione vietata — s < b ed e > a. Un minuto basta.
+- Copertura totale — a ≤ s ed e ≤ b.
+
+Un termine ignoto non si converte meccanicamente in infinito. Registrare modalità puntuale, delimitata, continuativa dichiarata, intermittente o fine ignota. Gli stati intermittenti richiedono episodi o regola esplicita più eccezioni. Se manca una regola, non interpolare. Per una settimana usare confini locali nel fuso salvato. Un’ora inesistente o ambigua richiede risoluzione esplicita secondo Temporal. Conservare il bersaglio risolto prima della conferma. Un replay dopo mezzanotte non ricalcola «domani».
+
+## K06 · Prove e indipendenza
+
+Una conclusione può avere più gruppi alternativi. Tutti i riferimenti necessari dentro un gruppo devono restare ammissibili. Almeno un gruppo deve bastare da solo. Esempio — il pranzo comune richiede casa **e** ufficio concordi. Togliendo casa cade la deduzione. Una dichiarazione generale autonoma può invece restare leggibile secondo le proprie condizioni. Una conferma di lettura non crea un secondo gruppo.
+
+Un episodio copiato, tradotto o indicizzato conta una volta. Con indipendenza incerta escluderlo dal conteggio aggiuntivo. Una scelta obbligata, una seconda alternativa mai presentata o un suggerimento dell’assistente non sono segnali indipendenti. Il [criterio di fascia del candidato](../47-personal-knowledge-integration/01-inventario.md) appartiene alla sola fascia di attività.
+
+## K07 · Concorrenza e ripetizione
+
+Identità logica della richiesta — account verificato, persona, proprietario e identificatore della richiesta. L’impronta del comando normalizzato lega azione, bersaglio, versione vista, proposta, intervallo già risolto, zona e valori tipizzati. Versionare normalizzazione e chiave dell’impronta. Non registrare il corpo nei log.
+
+1. Validare l’accesso e acquisire nell’ordine già stabilito dal percorso nativo. Evitare di attendere una seconda conversazione sotto il lock del proprietario.
+2. Cercare una ricevuta. Stessa chiave e stessa impronta restituiscono l’esito storico minimale, anche se la versione è poi avanzata. Stessa chiave e corpo differente producono conflitto. Un replay dopo ritiro non riproduce valori.
+3. Su nuova richiesta verificare revisione attesa, base della proposta, scadenza, fondamento e permessi sotto protezione. Rifiutare la conferma superata anche se il valore visibile è tornato identico.
+4. In una transazione scrivere effetto, nuova revisione, ricevuta e invalidazione durevole. Un arresto precedente al commit non lascia esiti parziali. Dopo commit recuperare tramite ricevuta. Nessun invio al provider nella transazione.
+5. Pubblicare solo dopo commit. Se la rete cade, rileggere la ricevuta con la stessa richiesta. Un retry tecnico richiede abort certo e nuova verifica dei presupposti.
+
+## K08 · Dipendenze e copie
+
+Ogni derivato riusabile deve conservare riferimenti alle revisioni necessarie e alla politica. Se il proprietario non offre una revisione verificabile, calcolo effimero con rilettura o rinuncia. Le invalidazioni viaggiano con origine, generazione, famiglia e identificatori opachi. Lavorare per chiave idempotente. Il ricalcolo non genera un nuovo episodio, una proposta proattiva o una conferma. A ogni salto si applicano i limiti già progettati in [43](../43-low-level-design/cicli-automazioni.md).
+
+## K09 · Ritiro
+
+Bloccare subito il riuso nel proprietario e avanzare la generazione. Invalidare risultati in corso, indici, cache, sintesi, stime e suggerimenti dipendenti. Distinguere prova indispensabile, prova alternativa e spiegazione facoltativa. Registrare stato di bonifica per superficie. Se una proiezione non ha provenienza sufficiente, disabilitarla e ricostruirla integralmente. Vietata la sola rimozione dell’estratto visibile.
+
+L’eliminazione della fonte non annulla un evento eseguito né un’adozione realmente indipendente. La cancellazione dell’intero perimetro personale deve includere anche le adozioni interessate. Una richiesta di soppressione di categoria deve dichiarare esplicitamente le eccezioni preservate. Nuovo consenso o sblocco non ricostruiscono automaticamente il materiale escluso.
+
+## K10 · Spiegazione e diagnosi
+
+Restituire alla persona il valore consentito, la natura della fonte, la data, l’uso determinante e il controllo disponibile. Esempio — «Ho proposto martedì mattina perché la tua preferenza di questa settimana vale fino a lunedì prossimo. La durata resta 45 minuti». Rendere il motivo solo se effettivamente determinante. Nessuna motivazione generata da un elenco di dati non utilizzati. Telemetria aggregata per famiglia autorizzata, tipo di esito, ritardo e generazione. Escludere testo, titoli, valori e dettagli identificativi dalle metriche.
+
+## K11 · Paginazione e sincronizzazione
+
+Cursore opaco legato a soggetto, scopo, ordinamento stabile, ultima chiave, revisione ed esclusioni. Se cambia la base chiedere ricaricamento senza fondere pagine incompatibili. Il segnale Home invita alla rilettura autenticata. Un editor già aperto resta ancorato alla versione iniziale. Il cambio account svuota stato, cursori e bozze pertinenti. Una risposta tardiva della vecchia sessione non aggiorna la nuova.
+
+## K12 · Ripresa
+
+Prima della riapertura confrontare generazione e ritiri con un riferimento indipendente dal backup. Se manca, escludere personalizzazione e ricostruzione delle proiezioni interessate. Riallineare divieti, fonti lecite, regole autonome e poi derivati. Una vecchia coda non deve riavviare azioni. Consentire il ritorno a un lettore precedente solo se rispetta tutte le esclusioni più recenti. In caso contrario congelare e correggere in avanti.
+
+## Traccia completa · una decisione, tre revisioni e una fonte che sparisce
+
+Esempio sintetico di K02–K12. Gli identificativi indicano oggetti distinti. Non richiedono un’API nuova.
+
+| Istante logico | Ingresso e stato ammissibile | Scrittura e lettura osservabile |
+|---|---|---|
+| t0 | Nel ramo A il turno T1 dichiara «In ufficio pranzo alle 12». Nessun blocco, titolare U, revisione r0 | Collegamento P1 a T1 e ricevuta sorgente. A r1 il profilo legge 12 verificando T1. Nessuna modifica dell’agenda |
+| t1 | Nell’altra chat isolata T2 dichiara «A casa pranzo alle 12» | P2 e r2. La richiesta autorizzata sull’orario comune può derivare 12 da P1 e P2. Zero sintesi tra chat |
+| t2 | Dal profilo si corregge P1 alle 13, su r2. Un secondo client tenta una diversa correzione su r2 | Prima scrittura valida a r3, seconda in conflitto. L’ipotesi comune non è più sostenuta. P1 è ancora collegato a T1 |
+| t3 | Il primo client ripete esattamente il comando dopo perdita della risposta | Recupero ricevuta, nessuna nuova versione. Un cambio a 14 sulla stessa chiave resta conflitto |
+| t4 | Si elimina la chat di T1 mentre un lavoro conserva la base r2 | P1 e la correzione decadono. P2 resta pertinente solo a casa. La vecchia generazione non può pubblicare 12 come orario comune. Nessuna inferenza che in ufficio non si pranzi |
+| t5 | Una proiezione costruita a r2 viene ripristinata da copia | Verifica del ritiro prima della lettura. Ricostruire da P2 se lecito. Una ricevuta di t2 non restituisce il valore ritirato |
+
+Variante proposta D1 — prima di t4 la persona adotta esplicitamente le 13 in ufficio come regola autonoma. Eseguire il ritiro di T1. Il motivo consultabile resta la scelta personale, senza testo o collegamento alla chat eliminata. Ripetere con «Dimentica tutte le informazioni personali elencate» e controllare che anche l’adozione nel perimetro venga rimossa. L’assenza di un comando di adozione distinto impedisce questa variante nel percorso corrente.
