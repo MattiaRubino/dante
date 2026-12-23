@@ -6,6 +6,8 @@
 
 **Design entry point** · [44 · Implementation plan](44-implementation-plan/README.md) · [42 · High-Level Design](42-high-level-design/README.md) · [43 · Low-Level Design and specifications](43-low-level-design/README.md) · [Study 41 · Agreed architecture](41-architettura-ai-dante.md#architettura-concordata)
 
+**Studio aperto · Conoscenza personale** · [45 · Mandato e fonti](45-personal-knowledge-hld/README.md) · [46 · Specifiche](46-personal-knowledge-lld/README.md) · [47 · Integrazione AI](47-personal-knowledge-integration/README.md)
+
 ## 1. Purpose and boundaries
 
 Study the next Intelligence and personal-assistant phases while the separate product/infrastructure work proceeds. The purpose is to understand contemporary techniques, identify realistic alternatives and prepare a coherent, testable proposal grounded in DANTE's existing architecture — not to build an unrelated chatbot or install a collection of AI projects.

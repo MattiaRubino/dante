@@ -1,0 +1,21 @@
+# 46 · Conoscenza personale di DANTE · Specifiche tecniche
+
+**Traccia di lavoro.** [45 · Mandato e fonti](../45-personal-knowledge-hld/README.md) · [47 · Integrazione](../47-personal-knowledge-integration/README.md)
+
+Per ogni famiglia definita nel 45, descrivere un percorso completo dalla fonte alla decisione che usa l’informazione. Indicare il componente responsabile, i dati conservati e il comportamento quando le prove cambiano o vengono meno.
+
+## Contratti da progettare
+
+- Identità della persona e della fonte, ambito, stato materiale, provenienza e controlli di accesso.
+- Tempo di validità, momento di acquisizione, accettazione e superamento. Distinguere correzione di una rilevazione, nuova rilevazione e cambiamento effettivo.
+- Dichiarazioni, osservazioni, deduzioni e prove indipendenti. Spiegare come gestire disaccordo, dati mancanti e applicabilità incerta.
+- Lettura per scopo, aggiornamenti concorrenti, ripetizione della stessa richiesta, ritiro delle fonti, invalidazione e ricostruzione delle viste derivate.
+- Persistenza PostgreSQL, chiavi, vincoli, indici, migrazione e costi di lettura su uno storico pluriennale. Definire casi di accettazione e risultati attesi.
+
+## Punto di partenza tecnico
+
+Confrontare [Dictionary e migrazioni](<https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/docs/database/README.md>) con [dati personali nel 43](../43-low-level-design/dati-personali.md), [ammissione](../43-low-level-design/09-ammissione.md), [regole](../43-low-level-design/09-regole.md), [consolidamento](../43-low-level-design/09-consolidamento.md) e [controlli](../43-low-level-design/09-controllo.md).
+
+Esaminare come gli obiettivi collegano `observation`, `temporal_objective_observation`, valutazione e storico nella [migrazione 125](<https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/migrations/versions/20261008_125_b14_objective_corrections.py#L484>). Confrontare poi `account_profile`, `temporal_constraint`, `activity_preference`, `memory_support` e `account_application_context.declaration_control` con i rispettivi percorsi di lettura e scrittura.
+
+Il modello logico richiede che la vista della conoscenza sia riconducibile alle fonti tipizzate. Evitare di introdurre un archivio universale di fatti o di attribuire a una sintesi AI l’autorità della fonte. Motivare ogni eventuale estensione dello schema con un caso che le strutture esistenti non coprono.
