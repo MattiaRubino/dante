@@ -4,6 +4,7 @@
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
+    "AI-PLANNING": "docs/architecture/ai/43-low-level-design/13-piani.md",
     "AI-ADAPTATION": "docs/architecture/ai/43-low-level-design/11-stime.md",
     "AI-CRITERIA": "docs/architecture/ai/43-low-level-design/12-criteri.md",
     "AI-RETRIEVAL": "docs/architecture/ai/43-low-level-design/10-prove.md",
@@ -6240,6 +6241,14 @@
       "contract_id": "AI-CRITERIA",
       "purpose": "Exercise exact thresholds and residuals, deterministic trade-offs among verified weekly alternatives, immutable preview costs and time-separated diagnostics.",
       "invariant": "Unknown costs cannot prove dominance, optional alternatives cannot satisfy required work, and incomplete evidence never certifies a discrete value or acceptance.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_plan_verification.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-PLANNING",
+      "purpose": "Reconstruct course occupancy independently and verify fixed-target necessity against a legal alternative, time limits and incomplete search space.",
+      "invariant": "Preparation and exact dose are mandatory. A lower-ranked witness disproves necessity, and an incomplete negative result never authorizes a move.",
       "status": "QUALIFIED"
     },
     {

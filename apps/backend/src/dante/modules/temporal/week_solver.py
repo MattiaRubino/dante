@@ -133,6 +133,7 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
         if start is None:
             check(job.priority is not None)
             continue
+        check(type(start) is int)
         d, a = divmod(start, DAY)
         check(0 <= d < len(w.days))
         day = w.days[d]
@@ -199,7 +200,28 @@ def solve(w: Week, *, seconds: float = 1.5) -> Result:
     return Result("optimal", (a, b) if distinct else (a,), True)
 
 
-def search(w: Week, deadline: float, balance_first: bool) -> Result:
+def necessity(
+    w: Week, option: Option, target: int, *, complete: bool, seconds: float
+) -> Literal["avoidable", "necessary", "unknown"]:
+    """Fix only X. A worse but legal schedule disproves necessity.
+
+    Mandatory work defines success. Never convert optional coverage or a
+    ranking preference into a hard constraint on the alternative.
+    """
+    if not 0 <= target < len(w.jobs) or not 0 < seconds <= 3:
+        raise ValueError("invalid comparison")
+    if w.jobs[target].original is None or audit(w, option.starts) != option:
+        raise ValueError("invalid witness")
+    if option.starts[target] == w.jobs[target].original:
+        return "avoidable"
+    result = search(w, monotonic() + seconds, False, pin=target)
+    if result.options:
+        check(result.options[0].starts[target] == w.jobs[target].original)
+        return "avoidable"
+    return "necessary" if complete and result.status == "impossible" else "unknown"
+
+
+def search(w: Week, deadline: float, balance_first: bool, *, pin: int | None = None) -> Result:
     m = cp.CpModel()
     starts = []
     present = []
@@ -230,6 +252,8 @@ def search(w: Week, deadline: float, balance_first: bool) -> Result:
             m.add_implication(active, present[j.after])
             m.add(x >= starts[j.after] + w.jobs[j.after].minutes).only_enforce_if(active)
         if j.original is not None:
+            if i == pin:
+                m.add(x == j.original)
             delta = m.new_int_var(0, len(w.days) * DAY, "")
             m.add_abs_equality(delta, x - j.original)
             moved = m.new_bool_var("")
@@ -312,9 +336,13 @@ def search(w: Week, deadline: float, balance_first: bool) -> Result:
         )
     objectives.extend(flexible)
     objectives.append(sum(starts))
+    if pin is not None:
+        objectives = [starts[pin]]
     solver = cp.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0
+    solver.parameters.absolute_gap_limit = 0
+    solver.parameters.relative_gap_limit = 0
     for target in objectives:
         if isinstance(target, int):
             continue
