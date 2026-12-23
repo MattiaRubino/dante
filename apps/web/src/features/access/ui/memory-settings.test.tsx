@@ -63,6 +63,7 @@ it('opens personal knowledge only from Profile and returns to a separate chat me
         declarations: {
           purchases: false,
           blocked: false,
+          restrictions: [],
           rejected: false,
           items: [],
           common_minute: null,
@@ -287,13 +288,16 @@ it.each([
 );
 
 it.each([
-  ['CORRECT', 'Correggi orario'],
-  ['REMOVE', 'Rimuovi dichiarazione'],
-  ['BLOCK', 'Non memorizzare questo tipo di informazione'],
-  ['REJECT', 'Non dedurlo più'],
+  ['CORRECT', 'Correggi orario', 'lunch'],
+  ['REMOVE', 'Rimuovi dichiarazione', 'lunch'],
+  ['BLOCK', 'Pranzo · Non memorizzare questo tipo di informazione', 'lunch'],
+  ['BLOCK', 'Sveglia · Non memorizzare questo tipo di informazione', 'wake'],
+  ['CORRECT', 'Correggi orario', 'wake'],
+  ['REMOVE', 'Rimuovi dichiarazione', 'wake'],
+  ['REJECT', 'Non dedurlo più', 'lunch'],
 ] as const)(
   'reviews the exact declaration scope for %s',
-  async (operation, name) => {
+  async (operation, name, habit) => {
     await i18n.changeLanguage('it');
     const revision = crypto.randomUUID();
     const next = crypto.randomUUID();
@@ -309,11 +313,13 @@ it.each([
       declarations: {
         purchases: false,
         blocked: false,
+        restrictions: [],
         rejected: false,
         common_minute: null,
         items: [
           {
             minute: 720,
+            habit,
             condition: 'office',
             recorded: '2026-12-22T11:00:00Z',
             source: 'Agenda di dicembre',
@@ -363,7 +369,9 @@ it.each([
     const erase = operation === 'REMOVE' || operation === 'BLOCK';
     expect(fetcher).toHaveBeenCalledTimes(1);
     if (operation === 'CORRECT') {
-      const input = screen.getByLabelText('Pranzo in ufficio');
+      const input = screen.getByLabelText(
+        habit === 'wake' ? 'Sveglia · in ufficio' : 'Pranzo in ufficio',
+      );
       fireEvent.change(input, { target: { value: '13:15' } });
       fireEvent.submit(input.closest('form')!);
     } else {
@@ -385,6 +393,7 @@ it.each([
     expect(payload).toMatchObject({
       control: {
         operation,
+        ...(habit === 'wake' ? { habit } : {}),
         ...(operation === 'REMOVE' || operation === 'CORRECT'
           ? { situation: 'office' }
           : {}),

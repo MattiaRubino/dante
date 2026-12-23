@@ -22,7 +22,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan
-from dante.modules.memory.owner import MemoryConflictError
+from dante.modules.memory.owner import MemoryConflictError, register_declaration
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -164,6 +164,7 @@ async def admit(
         raise problem("missing", 404)
     route = "dialogue"
     summary = None
+    save_declaration = False
     personal_request = None
     declaration_revision = None
     daily_generation = None
@@ -477,7 +478,9 @@ async def admit(
                 q.question,
                 parent,
             )
-            if isinstance(stamp, int):
+            if stamp == "register":
+                save_declaration = True
+            elif isinstance(stamp, int):
                 daily_generation = stamp
             else:
                 declaration_revision = stamp
@@ -731,6 +734,11 @@ async def admit(
         row.answer = plan.text
         row.status = "completed"
         row.finished_at = now
+        if save_declaration and view:
+            try:
+                await register_declaration(db, view, row, now)
+            except MemoryConflictError as exc:
+                raise problem("conflict") from exc
     return ChatReceipt(
         id=q.id, turn=turn, state=row.status, timeline_changed=actions.changed(row.timeline_action)
     ), job

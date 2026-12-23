@@ -7288,6 +7288,16 @@
       "DeclarationControl": {
         "additionalProperties": false,
         "properties": {
+          "habit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Habit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "minute": {
             "anyOf": [
               {
@@ -7361,12 +7371,20 @@
           "rejected": {
             "title": "Rejected",
             "type": "boolean"
+          },
+          "restrictions": {
+            "items": {
+              "$ref": "#/components/schemas/Habit"
+            },
+            "title": "Restrictions",
+            "type": "array"
           }
         },
         "required": [
           "rejected",
           "blocked",
           "purchases",
+          "restrictions",
           "items",
           "common_minute"
         ],
@@ -7382,6 +7400,9 @@
             "title": "Corrected",
             "type": "boolean"
           },
+          "habit": {
+            "$ref": "#/components/schemas/Habit"
+          },
           "minute": {
             "title": "Minute",
             "type": "integer"
@@ -7396,7 +7417,14 @@
             "type": "string"
           }
         },
-        "required": ["condition", "minute", "source", "recorded", "corrected"],
+        "required": [
+          "habit",
+          "condition",
+          "minute",
+          "source",
+          "recorded",
+          "corrected"
+        ],
         "title": "DeclarationView",
         "type": "object"
       },
@@ -9735,6 +9763,10 @@
         },
         "title": "HTTPValidationError",
         "type": "object"
+      },
+      "Habit": {
+        "enum": ["lunch", "rise", "wake", "breakfast", "dinner", "bedtime"],
+        "type": "string"
       },
       "HomeSuggestion": {
         "properties": {
@@ -21076,7 +21108,7 @@
         "type": "object"
       },
       "Situation": {
-        "enum": ["office", "home", "friday"],
+        "enum": ["office", "home", "friday", "usual"],
         "type": "string"
       },
       "SkipOccurrenceRequest": {

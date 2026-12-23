@@ -34,6 +34,7 @@ type Draft =
       kind: 'decision';
       operation: Exclude<Decision['operation'], 'BLOCK_PURCHASE'>;
       item?: Statement;
+      habit?: Statement['habit'];
     }
   | { kind: 'edit'; entry: MemoryEntry; field: MemoryField }
   | { kind: 'remove'; entry: MemoryEntry; field: MemoryField }
@@ -184,6 +185,10 @@ export function MemorySettings({
       </fieldset>
     );
   const declarations = page.declarations;
+  const statementName = (item: Statement) =>
+    item.habit === 'lunch' && item.condition !== 'usual'
+      ? l[item.condition]
+      : l[item.habit] + ' · ' + l.conditions[item.condition];
   const time = (minute: number) =>
     [Math.floor(minute / 60), minute % 60]
       .map((n) => String(n).padStart(2, '0'))
@@ -192,7 +197,9 @@ export function MemorySettings({
     void save({ action: 'DECLARATION', control, confirm_erasure: confirm });
   }
   if (draft?.kind === 'decision') {
-    const { operation, item } = draft;
+    const { operation, item, habit } = draft;
+    const topic = item?.habit ?? habit;
+    const target = topic && topic !== 'lunch' ? { habit: topic } : {};
     return (
       <form
         className="settings-edit memory-review"
@@ -205,23 +212,25 @@ export function MemorySettings({
             if (h === undefined || m === undefined) return;
             decide({
               operation,
+              ...target,
               situation: item.condition,
               minute: h * 60 + m,
             });
           } else if (operation === 'REMOVE' && item)
-            decide({ operation, situation: item.condition }, true);
-          else decide({ operation }, operation !== 'REJECT');
+            decide({ operation, ...target, situation: item.condition }, true);
+          else decide({ operation, ...target }, operation !== 'REJECT');
         }}
       >
         <h3>{l[operation]}</h3>
+        {habit && <p>{l[habit]}</p>}
         {item && (
           <p>
-            {l[item.condition]} · {time(item.minute)} · {item.source}
+            {statementName(item)} · {time(item.minute)} · {item.source}
           </p>
         )}
         {operation === 'CORRECT' && item ? (
           <label>
-            {l[item.condition]}
+            {statementName(item)}
             <input
               required
               type="time"
@@ -384,9 +393,12 @@ export function MemorySettings({
             <h3>{l.statements}</h3>
             {!declarations.items.length && <p>{l.nothing}</p>}
             {declarations.items.map((item) => (
-              <div className="memory-field" key={item.condition}>
+              <div
+                className="memory-field"
+                key={item.habit + ':' + item.condition}
+              >
                 <strong>
-                  {l[item.condition]} · {time(item.minute)}
+                  {statementName(item)} · {time(item.minute)}
                 </strong>
                 <span>
                   {l.CHAT} · {item.source} ·{' '}
@@ -394,7 +406,7 @@ export function MemorySettings({
                 </span>
                 {item.corrected && <span>{l.corrected}</span>}
                 <div className="memory-actions">
-                  {!declarations.blocked && (
+                  {!declarations.restrictions.includes(item.habit) && (
                     <button
                       type="button"
                       className="settings-manage"
@@ -445,25 +457,42 @@ export function MemorySettings({
           </section>
           <section>
             <h3>{l.restrictions}</h3>
-            <div className="memory-field">
-              <strong>
-                {l.lunch}
-                {declarations.blocked && ' · ' + l.blocked}
-              </strong>
-              <button
-                type="button"
-                className="settings-manage"
-
-                onClick={() =>
-                  choose({
-                    kind: 'decision',
-                    operation: declarations.blocked ? 'UNBLOCK' : 'BLOCK',
-                  })
-                }
-              >
-                {declarations.blocked ? l.UNBLOCK : l.BLOCK}
-              </button>
-            </div>
+            {(
+              [
+                'lunch',
+                'wake',
+                'rise',
+                'breakfast',
+                'dinner',
+                'bedtime',
+              ] as const
+            ).map((habit) => {
+              const blocked = declarations.restrictions.includes(habit);
+              return (
+                <div className="memory-field" key={habit}>
+                  <strong>
+                    {l[habit]}
+                    {blocked && ' · ' + l.blocked}
+                  </strong>
+                  <button
+                    type="button"
+                    className="settings-manage"
+                    aria-label={
+                      l[habit] + ' · ' + (blocked ? l.UNBLOCK : l.BLOCK)
+                    }
+                    onClick={() =>
+                      choose({
+                        kind: 'decision',
+                        habit,
+                        operation: blocked ? 'UNBLOCK' : 'BLOCK',
+                      })
+                    }
+                  >
+                    {blocked ? l.UNBLOCK : l.BLOCK}
+                  </button>
+                </div>
+              );
+            })}
             <div className="memory-field">
               <strong>
                 {l.purchases}

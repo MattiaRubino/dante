@@ -77,6 +77,19 @@ export const MemoryApplyBody = /*#__PURE__*/ zod.object({
   control: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
       /*#__PURE__*/ zod.object({
+        habit: /*#__PURE__*/ zod.optional(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod.enum([
+              'lunch',
+              'rise',
+              'wake',
+              'breakfast',
+              'dinner',
+              'bedtime',
+            ]),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        ),
         minute: /*#__PURE__*/ zod.optional(
           /*#__PURE__*/ zod.union([
             /*#__PURE__*/ zod
@@ -104,7 +117,7 @@ export const MemoryApplyBody = /*#__PURE__*/ zod.object({
         ]),
         situation: /*#__PURE__*/ zod.optional(
           /*#__PURE__*/ zod.union([
-            /*#__PURE__*/ zod.enum(['office', 'home', 'friday']),
+            /*#__PURE__*/ zod.enum(['office', 'home', 'friday', 'usual']),
             /*#__PURE__*/ zod.null(),
           ]),
         ),

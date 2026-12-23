@@ -127,6 +127,14 @@ Ogni famiglia riusabile esplicita proprietario, versione del significato, valori
 
 Distinguere quattro orologi. La **validità** dice quando il significato si applica. La **freschezza** determina quando rileggere. Il **riesame** impone una verifica per continuare il riuso. La **conservazione** fissa per quanto tempo e a quale titolo il dato può restare. Un termine di riesame non prolunga la conservazione. Il semplice accesso al ricordo non rinnova nessuno dei quattro. Il giorno di scadenza si applica anche a job differiti e indici non ancora aggiornati.
 
+### Dichiarazioni di orario personale
+
+La chiave è persona nell’account, tipo di orario e condizione. La versione 3 della politica ammette sveglia, alzata, colazione, pranzo, cena e momento di coricarsi. Distingue abitudine generale, casa, ufficio e venerdì ricorrente. Un minuto civile da 0 a 1439 esprime un orario riferito dalla persona. Non stabilisce un istante, una durata osservata o una regola di esecuzione. Il lessico italiano e inglese è delimitato. Per i pasti senza condizione serve un’indicazione di abitualità. Un episodio datato, un esempio o una domanda non costituiscono una fonte stabile.
+
+Il titolare rilegge il turno appena inserito nella transazione di Home. Controlla autore, testa, ramo, origine diretta, assenza di citazioni e proposte, interpretazione completa, restrizioni e ricevuta. La chat non consegna un valore calcolato da registrare. La nuova indicazione sostituisce quella della stessa chiave. Il riuso per una domanda di orario richiede la fonte attiva, la relativa ricevuta e la revisione corrente. Se una condizione esplicita non ha fonti, chiedere l’orario. Un ritiro non riporta in uso la versione precedente.
+
+Le combinazioni ammesse si calcolano soltanto alla lettura. Confrontare venerdì e luogo per lo stesso tipo quando entrambi sono pertinenti. Per il pranzo si può ricavare l’orario comune casa e ufficio in assenza di rifiuto. Vietata ogni scrittura da una combinazione di fonti in questo percorso, compresa la deduzione di dati sensibili. Nessuna autorizzazione implicita ad altri trattamenti. Il controllo per tipo rimuove tutte e sole le condizioni di quel tipo dopo conferma. La riapertura riguarda soltanto nuove dichiarazioni.
+
 ### Ordine di decisione
 
 1. **Riconoscere il limite** su scrittura, utilizzo o fonte. Se il divieto e la richiesta di salvataggio si contraddicono sullo stesso oggetto, sospendere la scrittura e chiedere una precisazione solo se serve.

@@ -32,7 +32,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
-from . import bands, declarations
+from . import bands, declarations, habits
 from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, period_revision
 from .rules import Band, MemoryChange, exclusions, expiry, layers
 
@@ -403,7 +403,12 @@ async def apply(
             if command.control:
                 if command.control.operation == "CORRECT":
                     pointer = next(
-                        (x for x in policy.pointers if x.condition == command.control.situation),
+                        (
+                            x
+                            for x in policy.pointers
+                            if x.condition == command.control.situation
+                            and x.habit == (command.control.habit or "lunch")
+                        ),
                         None,
                     )
                     if not pointer or not await declarations.read_item(db, owner, pointer):
@@ -476,7 +481,63 @@ async def apply(
     return MemoryResult(applied=revision, current=revision, replay=False)
 
 
-async def record_source(
+async def register_declaration(
+    db: AsyncSession, ctx: DanteContext, pending: Turn, now: datetime
+) -> None:
+    """Only one newly completed, original user turn may supply a durable pointer.
+
+    No caller-supplied policy, inferred value, or composed evidence can cross
+    this boundary. Home already owns both locks and has resolved request replay.
+    """
+    if pending not in db.new:
+        raise MemoryConflictError
+    chat, turn = pending.chat_ref, pending.turn_ref
+    await db.flush()
+    owner = await locked(db, ctx)
+    source = await db.scalar(
+        select(Turn.question)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .where(
+            Conversation.account_ref == owner.account_ref,
+            Conversation.chat_ref == chat,
+            Conversation.head_ref == turn,
+            ~Conversation.archived,
+            ~Conversation.deleted,
+            Turn.turn_ref == turn,
+            Turn.created_at == now,
+            Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+            Turn.status == "completed",
+            Turn.model == "boundary",
+            Turn.source_ref.is_(None),
+            Turn.quote_ref.is_(None),
+            Turn.quotation.is_(None),
+            Turn.timeline_action.is_(None),
+            Turn.proposal_revision.is_(None),
+            Turn.proposal_activity_ref.is_(None),
+        )
+        .with_for_update(skip_locked=True)
+    )
+    if not source or not (claim := habits.statement(source)):
+        raise MemoryConflictError
+    policy = await declarations.load(db, owner)
+    prior = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, turn))
+    if policy.excludes(claim.habit) or prior is not None:
+        raise MemoryConflictError
+    pointer = declarations.Pointer(
+        habit=claim.habit, condition=claim.condition, chat=chat, turn=turn
+    )
+    if claim.variable_home:
+        policy = policy.without(claim.habit, "home")
+    await _record_source(db, owner, turn, policy.revise(pointer), now)
+
+
+async def restrict_purchases(db: AsyncSession, owner: Owner, turn: UUID, now: datetime) -> None:
+    policy = await declarations.load(db, owner)
+    if not policy.purchases:
+        await _record_source(db, owner, turn, policy.model_copy(update={"purchases": True}), now)
+
+
+async def _record_source(
     db: AsyncSession, owner: Owner, turn: UUID, policy: declarations.Policy, now: datetime
 ) -> None:
     """The unique admitted turn is replayed by Home before reaching this point."""
@@ -512,7 +573,7 @@ async def retract_last_declaration(
     if not receipt or receipt.action != "SOURCE":
         return False
     remaining = tuple(p for p in policy.pointers if p != pointer)
-    await record_source(db, owner, turn, policy.model_copy(update={"pointers": remaining}), now)
+    await _record_source(db, owner, turn, policy.model_copy(update={"pointers": remaining}), now)
     return True
 
 

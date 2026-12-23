@@ -240,6 +240,7 @@ export * from './getTimelineWindowApiV1TemporalTimelineWindowGetParams.zod';
 export * from './googleAuthenticationBegunResponse.zod';
 export * from './googleAuthenticationCompleteRequest.zod';
 export * from './hTTPValidationError.zod';
+export * from './habit.zod';
 export * from './homeSuggestion.zod';
 export * from './interval.zod';
 export * from './item.zod';

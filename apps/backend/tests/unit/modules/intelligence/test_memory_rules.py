@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
-from dante.modules.memory import bands, declarations, narrative
+from dante.modules.memory import bands, declarations, habits, narrative
 from dante.modules.memory.admission import ActivityClaim, ChatApproval, anchored, period_revision
 from dante.modules.memory.claims import Profile
 from dante.modules.memory.evidence import Evidence, surviving
@@ -205,12 +205,75 @@ def test_period_change_never_turns_a_prohibition_or_quotation_into_a_removal() -
     assert update.change().period == "morning"
 
 
+@pytest.mark.parametrize(
+    ("text", "claim"),
+    [
+        ("Mi alzo alle 9:00", habits.Statement("rise", "usual", 540)),
+        ("Di solito mi sveglio alle 7", habits.Statement("wake", "usual", 420)),
+        ("Faccio colazione sempre alle 8.15", habits.Statement("breakfast", "usual", 495)),
+        ("I normally go to bed at 12:05 am", habits.Statement("bedtime", "usual", 5)),
+        ("At home I usually eat dinner at 8 pm", habits.Statement("dinner", "home", 1200)),
+        ("I have lunch at 12 pm on Fridays", habits.Statement("lunch", "friday", 720)),
+    ],
+)
+def test_direct_habit_preserves_subject_context_and_local_time(
+    text: str, claim: habits.Statement
+) -> None:
+    assert habits.statement(text) == claim
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Oggi mi alzo alle 9",
+        "Domani ceno alle 21",
+        "Mi sveglio alle 7?",
+        "Di solito faccio colazione alle 24:00",
+        "Mi alzo alle 9:60",
+        "Mi alzo alle 9 o alle 10",
+        "Alle 9 si alza mia sorella",
+        "«Mi sveglio alle 9»",
+        "Traduci: mi alzo alle 9",
+        "Mi alzo alle 9, ma non salvare questo",
+        "Mi alzo alle 9. Ceno alle 19",
+        "I usually go to bed at 23 pm",
+        "I get up at 9",
+        "At home I have dinner at 8",
+        "Ogni mattina mi sveglio alle 2",
+        "Di solito ceno alle 20 per la terapia",
+        "Ogni mattina mi sveglio alle 18",
+        "Pranzo alle 12",
+        "A casa ceno alle 20 in ufficio",
+    ],
+)
+def test_unqualified_episode_never_becomes_a_habit(text: str) -> None:
+    assert habits.statement(text) is None
+
+
+def test_legacy_time_controls_preserve_denials_and_never_promote_new_topics() -> None:
+    raw = '{"version":2,"rejected":true,"pointers":[{"condition":"home","chat":"00000000-0000-0000-0000-000000000001","turn":"00000000-0000-0000-0000-000000000002","corrected":780}]}'
+    upgraded = declarations.decode(raw)
+    assert upgraded.rejected
+    assert upgraded.pointers[0].habit == "lunch"
+    assert upgraded.pointers[0].corrected == 780
+    assert declarations.decode(upgraded.model_dump_json()) == upgraded
+    assert declarations.decode('{"version":1,"enabled":false}').excludes("lunch")
+    assert declarations.decode('{"version":2,"blocked":true}').excludes("lunch")
+    for invalid in [
+        raw.replace("home", "usual"),
+        raw.replace('"home"', '"home","habit":"wake"'),
+        raw.replace('"version":2', '"version":4'),
+    ]:
+        with pytest.raises(declarations.InvalidDecisionError):
+            declarations.decode(invalid)
+
+
 def test_weekday_is_a_habit_only_when_recurring() -> None:
-    assert not declarations.statement("Venerdì pranzo alle 12")
-    assert not declarations.statement("Venerdì pranzo alle 12?")
-    assert declarations.statement("Il venerdì pranzo alle 12") == ("friday", 720)
-    assert not declarations.statement("Oggi in ufficio pranzo alle 13")
-    assert not declarations.statement("In ufficio pranzo alle 12. Non salvare questo")
+    assert not habits.statement("Venerdì pranzo alle 12")
+    assert not habits.statement("Venerdì pranzo alle 12?")
+    assert habits.statement("Il venerdì pranzo alle 12") == habits.Statement("lunch", "friday", 720)
+    assert not habits.statement("Oggi in ufficio pranzo alle 13")
+    assert not habits.statement("In ufficio pranzo alle 12. Non salvare questo")
 
 
 def test_daily_episode_is_separate_and_excluded_before_object_resolution(

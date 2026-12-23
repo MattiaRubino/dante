@@ -10,6 +10,19 @@ export const declarationControlMinuteOneMin = 0;
 export const declarationControlMinuteOneExclusiveMax = 1440;
 
 export const DeclarationControl = /*#__PURE__*/ zod.object({
+  habit: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.enum([
+        'lunch',
+        'rise',
+        'wake',
+        'breakfast',
+        'dinner',
+        'bedtime',
+      ]),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   minute: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
       /*#__PURE__*/ zod
@@ -31,7 +44,7 @@ export const DeclarationControl = /*#__PURE__*/ zod.object({
   ]),
   situation: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
-      /*#__PURE__*/ zod.enum(['office', 'home', 'friday']),
+      /*#__PURE__*/ zod.enum(['office', 'home', 'friday', 'usual']),
       /*#__PURE__*/ zod.null(),
     ]),
   ),

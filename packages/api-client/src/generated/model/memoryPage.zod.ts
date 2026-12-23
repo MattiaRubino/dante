@@ -23,8 +23,21 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
         ]),
         items: /*#__PURE__*/ zod.array(
           /*#__PURE__*/ zod.object({
-            condition: /*#__PURE__*/ zod.enum(['office', 'home', 'friday']),
+            condition: /*#__PURE__*/ zod.enum([
+              'office',
+              'home',
+              'friday',
+              'usual',
+            ]),
             corrected: /*#__PURE__*/ zod.boolean(),
+            habit: /*#__PURE__*/ zod.enum([
+              'lunch',
+              'rise',
+              'wake',
+              'breakfast',
+              'dinner',
+              'bedtime',
+            ]),
             minute: /*#__PURE__*/ zod.int(),
             recorded: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
             source: /*#__PURE__*/ zod.string(),
@@ -32,6 +45,16 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
         ),
         purchases: /*#__PURE__*/ zod.boolean(),
         rejected: /*#__PURE__*/ zod.boolean(),
+        restrictions: /*#__PURE__*/ zod.array(
+          /*#__PURE__*/ zod.enum([
+            'lunch',
+            'rise',
+            'wake',
+            'breakfast',
+            'dinner',
+            'bedtime',
+          ]),
+        ),
       }),
       /*#__PURE__*/ zod.null(),
     ]),

@@ -6,7 +6,12 @@
  */
 import * as zod from 'zod/mini';
 
-export const Situation = /*#__PURE__*/ zod.enum(['office', 'home', 'friday']);
+export const Situation = /*#__PURE__*/ zod.enum([
+  'office',
+  'home',
+  'friday',
+  'usual',
+]);
 
 export type Situation = zod.input<typeof Situation>;
 export type SituationOutput = zod.output<typeof Situation>;

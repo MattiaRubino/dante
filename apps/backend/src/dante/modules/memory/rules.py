@@ -52,7 +52,8 @@ class FieldChange(BaseModel):
         return self
 
 
-type Situation = Literal["office", "home", "friday"]
+type Habit = Literal["lunch", "rise", "wake", "breakfast", "dinner", "bedtime"]
+type Situation = Literal["office", "home", "friday", "usual"]
 
 
 class DeclarationControl(BaseModel):
@@ -68,10 +69,18 @@ class DeclarationControl(BaseModel):
         "UNBLOCK_PURCHASE",
     ]
     situation: Situation | None = None
+    habit: Habit | None = None
     minute: int | None = Field(default=None, ge=0, lt=1440, strict=True)
 
     @model_validator(mode="after")
     def validate_subject(self) -> DeclarationControl:
+        if self.habit is not None and self.operation not in {
+            "CORRECT",
+            "REMOVE",
+            "BLOCK",
+            "UNBLOCK",
+        }:
+            raise ValueError("invalid_habit_scope")
         if (self.operation in {"CORRECT", "REMOVE"}) != (self.situation is not None) or (
             self.operation == "CORRECT"
         ) != (self.minute is not None):

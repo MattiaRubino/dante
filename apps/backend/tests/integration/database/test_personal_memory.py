@@ -33,6 +33,7 @@ from dante.modules.memory.owner import (
     adopt_exclusion,
     apply,
     locked,
+    register_declaration,
     selected_rules,
 )
 from dante.modules.memory.rules import FieldChange, MemoryChange, expiry, resolve
@@ -41,6 +42,9 @@ from dante.platform.database.mappings.chat import (
 )
 from dante.platform.database.mappings.chat import (
     ChatTurnRow as Turn,
+)
+from dante.platform.database.mappings.chat import (
+    MemoryReceiptRow as Receipt,
 )
 from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
@@ -482,6 +486,171 @@ async def test_immediate_retraction_only_removes_the_live_direct_declaration(
     current = await view(s)
     assert current.declarations
     assert len(current.declarations.items) == 2
+
+
+async def test_owner_refuses_combined_sleep_inference_and_historical_readmission(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import declarations
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    branch = uuid7()
+    wake = "Di solito mi sveglio alle 5"
+    bedtime = "Di solito vado a letto alle 23"
+    parent = None
+    for message in (wake, bedtime):
+        async with scene.factory.begin() as db:
+            response, job = await admit(
+                db,
+                scene.ctx.principal,
+                ChatSend(id=branch, request=uuid7(), question=message, head=parent, parent=parent),
+                3600,
+                identity=scene.ctx,
+            )
+            assert job is None
+            assert response.turn
+            parent = response.turn
+
+    original = await view(scene)
+    assert original.declarations
+    assert {v.habit for v in original.declarations.items} == {"wake", "bedtime"}
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        policy = await declarations.load(db, owner)
+        assert not policy.allows_joint_read(policy.pointers)
+        assert not policy.allows_joint_read(tuple(reversed(policy.pointers)))
+        first, second = policy.pointers
+        current = await db.get(Turn, second.turn)
+        assert current
+        with pytest.raises(MemoryConflictError):
+            await register_declaration(db, scene.ctx, current, current.created_at)
+
+    # A producer tries to pass off a combined inference as a direct statement.
+    # Even well-formed personal time text with a second origin is ineligible.
+    async def combine(text: str, attempt: UUID) -> None:
+        async with scene.factory.begin() as db:
+            conversation = await db.get(ChatConversationRow, second.chat, with_for_update=True)
+            assert conversation
+            candidate = Turn(
+                chat_ref=second.chat,
+                turn_ref=attempt,
+                parent_ref=second.turn,
+                expected_head=second.turn,
+                quote_ref=first.turn,
+                quotation=wake,
+                request_ref=uuid7(),
+                question=text,
+                answer="Sintesi",
+                model="boundary",
+                request_language="it",
+                created_at=BASE,
+                finished_at=BASE,
+                status="completed",
+                reserved=0,
+                charge=0,
+            )
+            conversation.head_ref = attempt
+            conversation.revision += 1
+            db.add(candidate)
+            await register_declaration(db, scene.ctx, candidate, BASE)
+
+    for text in ("Dormo sei ore ogni notte", "Mi alzo alle 5"):
+        attempt = uuid7()
+        with pytest.raises(MemoryConflictError):
+            await combine(text, attempt)
+        async with scene.factory.begin() as db:
+            assert await db.get(Turn, attempt) is None
+            assert (
+                await db.get(
+                    Receipt, (scene.ctx.principal.account_ref, scene.ctx.self_person_ref, attempt)
+                )
+                is None
+            )
+        after = await view(scene)
+        assert after.revision == original.revision
+        assert after.generation == original.generation
+        assert after.declarations == original.declarations
+
+
+async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene: Scenario) -> None:
+    s = scene
+    source, dest = uuid7(), uuid7()
+    heads: dict[UUID, UUID] = {}
+
+    async def send(key: UUID, question: str) -> str:
+        parent = heads.get(key)
+        q = ChatSend(id=key, request=uuid7(), question=question, head=parent, parent=parent)
+        async with s.factory.begin() as db:
+            receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert receipt.turn
+            assert not receipt.timeline_changed
+            heads[key] = receipt.turn
+        async with s.factory.begin() as db:
+            replay, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert replay.turn == receipt.turn
+            assert not job
+            page = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=key),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+            )
+            return page.turns[-1].answer or ""
+
+    async def edit(operation: str, **fields: object) -> None:
+        current = await view(s)
+        command = MemoryChange.model_validate(
+            {
+                "request": uuid7(),
+                "expected": current.revision,
+                "action": "DECLARATION",
+                "zone": ZONE,
+                "control": {"operation": operation, "habit": "wake", **fields},
+                "confirm_erasure": operation != "CORRECT",
+            }
+        )
+        assert not (await issue(s, command)).replay
+        assert (await issue(s, command)).replay
+
+    await send(source, "Mi alzo alle 9:00")
+    await send(source, "Di solito mi sveglio alle 8:30")
+    await send(source, "A casa mi sveglio alle 8")
+    await send(source, "A casa pranzo alle 12")
+    await send(source, "In ufficio ceno alle 20")
+    assert "09:00" in await send(dest, "A che ora mi alzo?")
+    assert "08:30" in await send(dest, "Quando mi sveglio?")
+    assert "08:00" in await send(dest, "What time do I wake up at home?")
+    assert "20:00" in await send(dest, "A che ora ceno in ufficio?")
+    await edit("CORRECT", situation="home", minute=465)
+    assert "07:45" in await send(dest, "A che ora mi sveglio a casa?")
+    assert "12:00" in await send(dest, "A che ora pranzo a casa?")
+    await send(source, "A casa mi sveglio alle 7")
+    assert "07:00" in await send(dest, "A che ora mi sveglio a casa?")
+    projection = (await view(s)).declarations
+    assert projection
+    assert len(projection.items) == 5
+    assert projection.common_minute is None
+    await edit("REMOVE", situation="usual")
+    assert "08:30" not in await send(dest, "Quando mi sveglio?")
+    await edit("BLOCK")
+    assert "divieto" in await send(source, "Mi sveglio alle 6")
+    await edit("UNBLOCK")
+    assert "06:00" not in await send(dest, "Quando mi sveglio?")
+    assert "07:00" not in await send(dest, "Quando mi sveglio a casa?")
+    assert "09:00" in await send(dest, "Quando mi alzo?")
+    assert "12:00" in await send(dest, "A che ora pranzo a casa?")
+    await send(source, "I usually go to bed at 11 pm")
+    assert "23:00" in await send(dest, "When do I go to bed?")
+    await send(source, "Anzi, non salvare questo")
+    assert "23:00" not in await send(dest, "When do I go to bed?")
+    async with s.factory.begin() as db:
+        profile = await locked(db, s.ctx)
+        await db.refresh(profile, ["declaration_control"])
+        assert profile.declaration_control
+        assert "mi alzo" not in profile.declaration_control
+        assert "09:00" not in profile.declaration_control
 
 
 async def test_chat_settings_do_not_touch_personal_sources_or_resurrect_a_legacy_denial(

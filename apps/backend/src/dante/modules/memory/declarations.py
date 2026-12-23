@@ -1,6 +1,5 @@
-"""Revocable, current-branch lunch declarations. No transcript or model authority."""
+"""Revocable, current-branch habitual time declarations. No transcript or model authority."""
 
-import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -14,59 +13,106 @@ from dante.platform.database.mappings.application_context import (
 )
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 
-from .admission import normalized
-from .rules import DeclarationControl, Situation
+from . import habits
+from .rules import DeclarationControl, Habit, Situation
 
 
 class InvalidDecisionError(Exception):
     pass
 
 
-class Pointer(BaseModel):
+class PreviousPointer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    condition: Situation
+    condition: Literal["office", "home", "friday"]
     chat: UUID
     turn: UUID
     corrected: int | None = Field(default=None, ge=0, lt=1440, strict=True)
 
 
 class PreviousPolicy(BaseModel):
-    """Version one used a blanket opt-in. Preserve all prior denials."""
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    version: Literal[2]
+    rejected: bool = False
+    blocked: bool = False
+    purchases: bool = False
+    pointers: tuple[PreviousPointer, ...] = Field(default=(), max_length=3)
 
+
+class OptInPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
     version: Literal[1] = 1
     enabled: bool = False
     rejected: bool = False
     blocked: bool = False
     purchases: bool = False
-    pointers: tuple[Pointer, ...] = Field(default=(), max_length=3)
+    pointers: tuple[PreviousPointer, ...] = Field(default=(), max_length=3)
+
+
+class Pointer(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    habit: Habit
+    condition: Situation
+    chat: UUID
+    turn: UUID
+    corrected: int | None = Field(default=None, ge=0, lt=1440, strict=True)
 
 
 class Policy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
-    version: Literal[2]
+    version: Literal[3]
     rejected: bool = False
-    blocked: bool = False
+    restrictions: tuple[Habit, ...] = ()
     purchases: bool = False
-    pointers: tuple[Pointer, ...] = Field(default=(), max_length=3)
+    pointers: tuple[Pointer, ...] = ()
 
     @model_validator(mode="after")
     def unique(self) -> Policy:
-        if len({p.condition for p in self.pointers}) != len(self.pointers):
+        if (
+            len({(p.habit, p.condition) for p in self.pointers}) != len(self.pointers)
+            or len({p.turn for p in self.pointers}) != len(self.pointers)
+            or len(set(self.restrictions)) != len(self.restrictions)
+            or any(self.excludes(p.habit) for p in self.pointers)
+        ):
             raise ValueError("invalid_scope")
         return self
+
+    def excludes(self, habit: Habit) -> bool:
+        return habit in self.restrictions
+
+    def allows_joint_read(self, sources: tuple[Pointer, ...]) -> bool:
+        """Only compare one habit within its governed, transient purpose."""
+        if len(sources) != 2 or any(p not in self.pointers for p in sources):
+            return False
+        first, second = sources
+        if first.habit != second.habit or self.excludes(first.habit):
+            return False
+        conditions = {first.condition, second.condition}
+        if conditions == {"office", "home"}:
+            return first.habit == "lunch" and not self.rejected
+        return conditions in ({"office", "friday"}, {"home", "friday"})
 
     def forget_chat(self, chat: UUID) -> Policy:
         return self.model_copy(
             update={"pointers": tuple(p for p in self.pointers if p.chat != chat)}
         )
 
+    def without(self, habit: Habit, condition: Situation | None = None) -> Policy:
+        others = tuple(
+            p
+            for p in self.pointers
+            if p.habit != habit or (condition is not None and p.condition != condition)
+        )
+        return self.model_copy(update={"pointers": others})
+
     def revise(self, item: Pointer) -> Policy:
-        others = tuple(p for p in self.pointers if p.condition != item.condition)
+        if self.excludes(item.habit):
+            raise InvalidDecisionError
+        others = self.without(item.habit, item.condition).pointers
         return self.model_copy(update={"pointers": (*others, item)})
 
 
 class DeclarationView(BaseModel):
+    habit: Habit
     condition: Situation
     minute: int
     source: str
@@ -78,32 +124,53 @@ class DeclarationPage(BaseModel):
     rejected: bool
     blocked: bool
     purchases: bool
+    restrictions: tuple[Habit, ...]
     items: list[DeclarationView]
     common_minute: int | None
 
 
-async def load(db: AsyncSession, owner: Owner) -> Policy:
-    await db.refresh(owner, ["declaration_control"])
+def decode(raw: str | None) -> Policy:
+    if raw is None:
+        return Policy(version=3)
     try:
-        if owner.declaration_control is None:
-            return Policy(version=2)
         try:
-            return Policy.model_validate_json(owner.declaration_control)
+            return Policy.model_validate_json(raw)
         except ValueError:
-            old = PreviousPolicy.model_validate_json(owner.declaration_control)
-            return Policy(
-                version=2,
-                blocked=old.blocked or not old.enabled,
-                rejected=old.rejected,
-                purchases=old.purchases,
-                pointers=old.pointers,
-            )
+            old: PreviousPolicy | OptInPolicy
+            try:
+                old = PreviousPolicy.model_validate_json(raw)
+            except ValueError:
+                old = OptInPolicy.model_validate_json(raw)
+        blocked = old.blocked or (isinstance(old, OptInPolicy) and not old.enabled)
+        return Policy(
+            version=3,
+            restrictions=("lunch",) if blocked else (),
+            rejected=old.rejected,
+            purchases=old.purchases,
+            pointers=()
+            if blocked
+            else tuple(
+                Pointer(
+                    habit="lunch",
+                    condition=p.condition,
+                    chat=p.chat,
+                    turn=p.turn,
+                    corrected=p.corrected,
+                )
+                for p in old.pointers
+            ),
+        )
     except ValueError as exc:
         raise InvalidDecisionError from exc
 
 
+async def load(db: AsyncSession, owner: Owner) -> Policy:
+    await db.refresh(owner, ["declaration_control"])
+    return decode(owner.declaration_control)
+
+
 def store(owner: Owner, policy: Policy) -> None:
-    owner.declaration_control = policy.model_dump_json()
+    owner.declaration_control = Policy.model_validate(policy.model_dump()).model_dump_json()
 
 
 def change(policy: Policy, command: DeclarationControl) -> Policy:
@@ -112,52 +179,28 @@ def change(policy: Policy, command: DeclarationControl) -> Policy:
         return policy.model_copy(update={"rejected": op == "REJECT"})
     if op in {"BLOCK_PURCHASE", "UNBLOCK_PURCHASE"}:
         return policy.model_copy(update={"purchases": op == "BLOCK_PURCHASE"})
+    habit = command.habit or "lunch"
     if op in {"BLOCK", "UNBLOCK"}:
-        if policy.blocked == (op == "BLOCK"):
+        if policy.excludes(habit) == (op == "BLOCK"):
             raise InvalidDecisionError
-        return policy.model_copy(update={"blocked": op == "BLOCK", "pointers": ()})
-    item = next((p for p in policy.pointers if p.condition == command.situation), None)
+        restrictions = (
+            (*policy.restrictions, habit)
+            if op == "BLOCK"
+            else tuple(h for h in policy.restrictions if h != habit)
+        )
+        return policy.without(habit).model_copy(update={"restrictions": restrictions})
+    item = next(
+        (p for p in policy.pointers if p.habit == habit and p.condition == command.situation), None
+    )
     if not item:
         raise InvalidDecisionError
     if op == "REMOVE":
         return policy.model_copy(
             update={"pointers": tuple(p for p in policy.pointers if p != item)}
         )
-    if op != "CORRECT" or policy.blocked:
+    if op != "CORRECT" or policy.excludes(habit):
         raise InvalidDecisionError
     return policy.revise(item.model_copy(update={"corrected": command.minute}))
-
-
-_WHEN: dict[str, Situation] = {
-    "quando sono in ufficio": "office",
-    "nei giorni in ufficio": "office",
-    "in ufficio": "office",
-    "a casa": "home",
-    "quando sono a casa": "home",
-    "il venerdì": "friday",
-    "at the office": "office",
-    "when i'm at the office": "office",
-    "at home": "home",
-    "on fridays": "friday",
-}
-_DECLARE = re.compile(
-    r"(?:(?:da questo mese|da oggi|from now on|starting this month) )?("
-    + "|".join(re.escape(s) for s in _WHEN)
-    + r") (?:pranzo (?:sempre )?alle|i (?:always )?(?:have|eat) lunch at) ([01]?\d|2[0-3])(?:[:.]([0-5]\d))?(, a casa dipende|, at home it depends)?"
-)
-
-
-def condition(value: str | None) -> Situation | None:
-    return _WHEN.get(value) if value else None
-
-
-def statement(question: str) -> tuple[Situation, int] | None:
-    if "?" in question or "\n" in question:
-        return None
-    match = _DECLARE.fullmatch(normalized(question))
-    if not match or (match[4] and _WHEN[match[1]] != "office"):
-        return None
-    return _WHEN[match[1]], int(match[2]) * 60 + int(match[3] or 0)
 
 
 async def read_item(db: AsyncSession, owner: Owner, item: Pointer) -> DeclarationView | None:
@@ -189,19 +232,29 @@ async def read_item(db: AsyncSession, owner: Owner, item: Pointer) -> Declaratio
         SELECT t.question,t.created_at FROM dante.chat_turn t JOIN lineage USING(turn_ref)
         WHERE t.turn_ref=:turn AND t.chat_ref=:chat AND t.status='completed' AND t.model='boundary'
           AND t.source_ref IS NULL AND t.quote_ref IS NULL AND t.quotation IS NULL
-          AND t.timeline_action IS NULL AND t.proposal_revision IS NULL
+          AND t.timeline_action IS NULL AND t.proposal_revision IS NULL AND t.proposal_activity_ref IS NULL
+          AND t.parent_ref IS NOT DISTINCT FROM t.expected_head
+          AND EXISTS (SELECT 1 FROM dante.memory_receipt r WHERE r.account_ref=:account
+              AND r.self_person_ref=:person AND r.request_ref=t.turn_ref AND r.action='SOURCE')
     """),
-            {"chat": item.chat, "turn": item.turn, "head": source.head_ref},
+            {
+                "chat": item.chat,
+                "turn": item.turn,
+                "head": source.head_ref,
+                "account": owner.account_ref,
+                "person": owner.self_person_ref,
+            },
         )
     ).one_or_none()
     if not row:
         return None
-    claim = statement(row.question)
-    if not claim or claim[0] != item.condition:
+    claim = habits.statement(row.question)
+    if not claim or (claim.habit, claim.condition) != (item.habit, item.condition):
         return None
     return DeclarationView(
         condition=item.condition,
-        minute=claim[1] if item.corrected is None else item.corrected,
+        habit=claim.habit,
+        minute=claim.minute if item.corrected is None else item.corrected,
         source=source.title,
         recorded=row.created_at,
         corrected=item.corrected is not None,
@@ -212,13 +265,17 @@ async def inventory(db: AsyncSession, owner: Owner) -> DeclarationPage:
     policy = await load(db, owner)
     items = [v for item in policy.pointers if (v := await read_item(db, owner, item))]
     common = None
-    if not policy.rejected and not policy.blocked:
-        times = {v.condition: v.minute for v in items}
+    common_sources = tuple(
+        p for p in policy.pointers if p.habit == "lunch" and p.condition in {"office", "home"}
+    )
+    if policy.allows_joint_read(common_sources):
+        times = {v.condition: v.minute for v in items if v.habit == "lunch"}
         if "office" in times and times["office"] == times.get("home"):
             common = times["office"]
     return DeclarationPage(
         rejected=policy.rejected,
-        blocked=policy.blocked,
+        blocked=policy.excludes("lunch"),
+        restrictions=policy.restrictions,
         purchases=policy.purchases,
         items=items,
         common_minute=common,
