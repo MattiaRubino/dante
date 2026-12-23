@@ -22,6 +22,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan
+from dante.modules.memory.admission import Pair, direct, paired
 from dante.modules.memory.owner import MemoryConflictError, register_declaration
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -101,6 +102,40 @@ def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
     )
 
 
+async def _agenda_preview(
+    db: AsyncSession,
+    view: DanteContext,
+    q: ChatSend,
+    parent: Turn | None,
+    now: datetime,
+    c: Conversation,
+    turn: UUID,
+    pair: Pair,
+    idle: int,
+) -> actions.Result:
+    """Issue a preview only. Never reuse the memory operation's command basis."""
+    agenda = q.model_copy(update={"question": pair.agenda})
+    basis = origin.resolve(c.chat_ref, c.revision, turn, Operation.PROPOSE, agenda, parent)
+    result = await actions.handle(
+        db,
+        view,
+        agenda,
+        parent,
+        now,
+        c.revision + int(c.head_ref is not None),
+        turn,
+        basis,
+        interpreted=pair.request,
+        idle=idle,
+    )
+    if result is None or (
+        result.ticket
+        and (not isinstance(result.ticket, actions.Ticket) or result.ticket.state != "pending")
+    ):
+        raise problem("conflict")
+    return result
+
+
 async def admit(
     db: AsyncSession,
     principal: Principal,
@@ -166,6 +201,8 @@ async def admit(
     summary = None
     save_declaration = False
     personal_request = None
+    pair = None
+    deferred_agenda = False
     declaration_revision = None
     daily_generation = None
     summary_key = None
@@ -261,6 +298,10 @@ async def admit(
             if personal_request:
                 route = "personal"
                 reading = None
+            pair = paired(q.question, now, view.effective_zone_id)
+            if pair:
+                route = "mixed"
+                personal_request = summary = course = fact = reading = None
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
     conversational = route in {"discussion", "dialogue"}
@@ -406,7 +447,9 @@ async def admit(
         shown = await presentation.resolve(db, view, idle, c, parent, surface, None, indicated + 1)
 
     requested = Operation.DIALOGUE
-    if personal_request:
+    if pair:
+        requested = Operation.PREFERENCE
+    elif personal_request:
         requested = {
             "recall": Operation.READ,
             "block_purchase": Operation.CONTROL,
@@ -542,21 +585,25 @@ async def admit(
                 Operation.SAVE,
             }:
                 await require_interactive(db, view, idle, lock=True)
-            action = await actions.handle(
-                db,
-                view,
-                q,
-                parent,
-                now,
-                c.revision + int(c.head_ref is not None),
-                turn,
-                basis,
-                intake=replace(
-                    intake, branch=c.chat_ref, revision=c.revision + int(c.head_ref is not None)
-                ),
-                idle=idle,
-                notices_available=notices_available,
-                shown=shown,
+            action = (
+                None
+                if pair
+                else await actions.handle(
+                    db,
+                    view,
+                    q,
+                    parent,
+                    now,
+                    c.revision + int(c.head_ref is not None),
+                    turn,
+                    basis,
+                    intake=replace(
+                        intake, branch=c.chat_ref, revision=c.revision + int(c.head_ref is not None)
+                    ),
+                    idle=idle,
+                    notices_available=notices_available,
+                    shown=shown,
+                )
             )
             if action:
                 reply = action.reply
@@ -564,29 +611,84 @@ async def admit(
                 if ticket and requested is Operation.SIMULATE:
                     raise problem("conflict")
             else:
+                memory = q.model_copy(update={"question": pair.memory}) if pair else q
                 try:
+                    claim_source = prepare_intake(
+                        memory.question,
+                        request=q.request,
+                        owner=account,
+                        branch=c.chat_ref,
+                        revision=c.revision,
+                        accepted=now,
+                        zone=view.effective_zone_id,
+                        locale=q.language,
+                        external=bool(q.source or q.quote or q.excerpt),
+                    )
                     reply = await preference(
                         db,
                         view,
-                        q,
+                        memory,
                         parent,
                         now,
                         owner,
                         basis,
-                        prepare_intake(
-                            q.question,
-                            request=q.request,
-                            owner=account,
-                            branch=c.chat_ref,
-                            revision=c.revision,
-                            accepted=now,
-                            zone=view.effective_zone_id,
-                            locale=q.language,
-                            external=bool(q.source or q.quote or q.excerpt),
-                        ),
+                        claim_source,
                     )
                 except MemoryConflictError as exc:
                     raise problem("conflict") from exc
+                if pair:
+                    if not reply:
+                        raise problem("conflict")
+                    preview = await _agenda_preview(db, view, q, parent, now, c, turn, pair, idle)
+                    if reply.revision and isinstance(preview.ticket, actions.Ticket):
+                        # One live confirmation at a time. Discard the calendar
+                        # ticket and re-evaluate the original request afterwards.
+                        deferred_agenda = True
+                        it = q.language == "it"
+                        info = actions.describe(preview.ticket, it)
+                        note = (
+                            "L\u2019agenda è invariata. Ora decidi solo sulla preferenza. Poi ti mostrerò l\u2019anteprima per l\u2019agenda."
+                            if it
+                            else "Your calendar is unchanged. Decide only on the preference now. I\u2019ll show the calendar preview next."
+                        )
+                        reply = replace(reply, text=f"{info}\n\n{note}\n\n{reply.text}")
+                    else:
+                        ticket = preview.ticket
+                        first, second = (
+                            (preview.reply, reply) if reply.revision else (reply, preview.reply)
+                        )
+                        reply = replace(reply, text=f"{first.text}\n\n{second.text}")
+                elif (
+                    reply
+                    and parent
+                    and parent.proposal_revision
+                    and parent.read_zone == view.effective_zone_id
+                    and parent.model == "boundary"
+                    and not parent.timeline_action
+                    and not (parent.source_ref or parent.quote_ref or parent.quotation)
+                    and requested in {Operation.CONTROL, Operation.SAVE}
+                    and preferences.decision_on_proposal(q.question)
+                    and direct(claim_source)
+                    and basis.permits(requested, parent)
+                ):
+                    await db.refresh(parent, ["presentation_state"])
+                    if presentation.stored(parent.presentation_state).deferred_agenda:
+                        deferred = paired(parent.question, parent.created_at, parent.read_zone)
+                        if deferred and deferred.request.day >= day:
+                            preview = await _agenda_preview(
+                                db, view, q, parent, now, c, turn, deferred, idle
+                            )
+                            ticket = preview.ticket
+                            reply = Reply(f"{reply.text}\n\n{preview.reply.text}")
+                        else:
+                            reply = Reply(
+                                reply.text
+                                + (
+                                    "\n\nRipeti la richiesta per l\u2019agenda."
+                                    if q.language == "it"
+                                    else "\n\nRepeat the calendar request."
+                                )
+                            )
             if writing and not reply:
                 reply = Reply(
                     "Nessuna proposta attiva. Nessuna modifica."
@@ -680,6 +782,7 @@ async def admit(
         reply_to=q.presentation_ref,
         summary_key=summary_key,
         summary_excluded=summary_excluded,
+        deferred_agenda=deferred_agenda,
         declaration_revision=declaration_revision,
         daily_generation=daily_generation,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
@@ -698,6 +801,7 @@ async def admit(
             if display.reply_to
             or display.lists
             or display.summary_key
+            or display.deferred_agenda
             or display.summary_excluded
             or display.declaration_revision
             or display.daily_generation

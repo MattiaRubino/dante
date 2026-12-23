@@ -20,6 +20,7 @@ from dante.modules.memory.admission import (
     declaration,
     direct,
     normalized,
+    paired,
     period_revision,
 )
 from dante.modules.memory.owner import (
@@ -98,9 +99,13 @@ def describe(minutes: int | None, period: str | None, it: bool) -> str:
     return " · ".join(values)
 
 
+def decision_on_proposal(question: str) -> bool:
+    return normalized(question) in YES | _NO
+
+
 def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
     text = normalized(q.question)
-    if parent and parent.proposal_revision and text in YES | _NO:
+    if parent and parent.proposal_revision and decision_on_proposal(q.question):
         return Operation.SAVE if text in YES else Operation.CONTROL
     if bands.parse(q.question) or (
         parent and parent.answer in bands.QUESTION and bands.parse(parent.question)
@@ -143,7 +148,7 @@ async def preference(
     target = TARGET.fullmatch(text)
     choice = declaration(q.question)
     pending = parent is not None and parent.proposal_revision is not None
-    deciding = pending and text in YES | _NO
+    deciding = pending and decision_on_proposal(q.question)
     revision = period_revision(parent.question if deciding and parent else q.question)
     original = parent if deciding else None
     preceding = (
@@ -246,7 +251,8 @@ async def preference(
             if forgetting:
                 return say("Cancellazione annullata.", "Deletion cancelled.")
             return say("Preferenza non salvata.", "Preference not saved.")
-        choice = declaration(parent.question)
+        pair = paired(parent.question, parent.created_at, ctx.effective_zone_id)
+        choice = declaration(pair.memory if pair else parent.question)
         if (
             (not forgetting and not choice and not revision and not instruction)
             or parent.read_zone != ctx.effective_zone_id

@@ -136,7 +136,7 @@ Userei tre momenti diversi. Il comando esplicito, la rettifica, la pausa e il di
 | Categoria sensibile, terzo, ambito ambiguo o effetto rilevante | Escludere l’ammissione automatica generica. Usare il percorso specifico se esiste ed è autorizzato. | Domanda puntuale solo quando può cambiare legittimamente la decisione. |
 | Informazione occasionale senza utilità futura identificata | Conservare esclusivamente quanto serve al compito ammesso. | Nessun pannello di conferma e nessuna nuova voce permanente. |
 
-L’obiettivo è ridurre le conferme ripetitive conservando controllo effettivo. Il consenso generale alla memoria non equivale a una delega per modificare l’agenda. «Ricordati che corro prima di pranzo» non autorizza a prenotare la fascia, attivare notifiche o comunicare il fatto ad altri.
+L’obiettivo è ridurre le conferme ripetitive conservando controllo effettivo. Il consenso generale alla memoria non equivale a una delega per modificare l’agenda. «Ricordati che corro prima di pranzo» non autorizza a prenotare la fascia, attivare notifiche o comunicare il fatto ad altri. Se la persona chiede espressamente anche una modifica dell’agenda, Dante espone gli esiti separati nella stessa risposta. L’autorizzazione, il rifiuto o l’impossibilità di una parte non determinano l’esito dell’altra.
 
 <a id="scelte"></a>
 

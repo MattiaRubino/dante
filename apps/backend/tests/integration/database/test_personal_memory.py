@@ -1546,6 +1546,115 @@ async def test_namesake_blocks_both_proposal_and_adoption_without_creating_an_ac
         ).fetchone() == (2,)
 
 
+async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
+    scene: Scenario,
+) -> None:
+    s = scene
+    activity(s)
+    key = uuid7()
+    head: UUID | None = None
+
+    async def send(message: str, *, applied: bool = False) -> Turn:
+        nonlocal head
+        command = ChatSend(id=key, request=uuid7(), head=head, parent=head, question=message)
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, command, 3600, identity=s.ctx)
+            assert job is None
+            assert result.turn
+            assert result.timeline_changed is applied
+            row = await db.get(Turn, result.turn)
+            assert row
+            assert row.answer
+            head = row.turn_ref
+        async with s.factory.begin() as db:
+            retry, job = await admit(db, s.ctx.principal, command, 3600, identity=s.ctx)
+            assert retry.turn == head
+            assert not job
+        return row
+
+    remember = "Ricordati che per Inglese preferisco 45 minuti"
+    create = "Crea evento Incontro il 2090-03-07 alle 11 per 30 minuti"
+    first = await send(f"{create}. {remember}")
+    assert first.proposal_revision
+    assert not first.timeline_action
+    assert first.answer
+    assert "solo sulla preferenza" in first.answer
+    assert not (await view(s)).entries
+    second = await send("Confermo")
+    assert second.answer
+    assert "Preferenza salvata" in second.answer
+    assert "Anteprima" in second.answer
+    assert second.timeline_action
+    assert not second.proposal_revision
+    async with s.factory.begin() as db:
+        outcome = await read_outcome(
+            db,
+            s.ctx.principal.account_ref,
+            ChatOutcomeQuery(id=key, request=second.request_ref),
+            person=s.ctx.self_person_ref,
+        )
+        assert outcome.sync == ["memory"]
+        (part,) = outcome.parts
+        assert isinstance(part, MemoryPart)
+        assert part.result == "adopted"
+    assert (await view(s)).entries[0].fields[0].minutes == 45
+    await send("Confermo", applied=True)
+    # A conflict on the calendar does not revoke a separate explicit request.
+    busy = await send(f"{create.replace('Incontro', 'Call')} e {remember.replace('45', '35')}")
+    assert busy.answer
+    assert "Nessuna modifica" in busy.answer
+    assert "Salvo" in busy.answer
+    assert not busy.timeline_action
+    assert busy.proposal_revision
+    saved = await send("Confermo")
+    assert not saved.timeline_action
+    assert not saved.proposal_revision
+    assert (await view(s)).entries[0].fields[0].minutes == 35
+    # Declining the preference still permits an independently reviewed event.
+    offer = await send(f"{remember}; {create.replace('11', '13')}")
+    assert offer.proposal_revision
+    assert not offer.timeline_action
+    declined = await send("No")
+    assert declined.timeline_action
+    assert declined.answer
+    assert "non salvata" in declined.answer
+    await send("Confermo", applied=True)
+    assert (await view(s)).entries[0].fields[0].minutes == 35
+    missing = await send(f"{create.replace('11', '15')}. {remember.replace('Inglese', 'Piano')}")
+    assert missing.timeline_action
+    assert not missing.proposal_revision
+    assert missing.answer
+    assert "Non trovo" in missing.answer
+    assert "Anteprima" in missing.answer
+    await send("No")
+    assert (await view(s)).entries[0].fields[0].minutes == 35
+
+    # Another chat uses the slot before the user answers. Recompute the calendar
+    # without rolling back the authorized preference or leaving a stale ticket.
+    slot = create.replace("11", "16")
+    waiting = await send(f"{slot}. {remember}")
+    assert waiting.proposal_revision
+    original = key, head
+    key, head = uuid7(), None
+    await send(slot.replace("Incontro", "Call"))
+    await send("Confermo", applied=True)
+    key, head = original
+    late = await send("Confermo")
+    assert late.answer
+    assert "Preferenza salvata" in late.answer
+    assert "occupato" in late.answer
+    assert not late.timeline_action
+    assert (await view(s)).entries[0].fields[0].minutes == 45
+    expired = await send("Confermo")
+    assert not expired.timeline_action
+    denied = await send(f"Sposta Inglese il 2090-03-07 alle 14. {remember.replace('45', '25')}")
+    assert denied.proposal_revision
+    assert not denied.timeline_action
+    assert denied.answer
+    assert "Non trovo questa attività" in denied.answer
+    await send("No")
+
+
 async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(
     scene: Scenario,
 ) -> None:

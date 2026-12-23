@@ -30,6 +30,7 @@ class Record(BaseModel):
     reply_to: UUID | None = None
     summary_key: str | None = None
     summary_excluded: bool = False
+    deferred_agenda: bool = False
     declaration_revision: UUID | None = None
     daily_generation: int | None = None
     # Branch-local evidence only, never raw text or instructions.

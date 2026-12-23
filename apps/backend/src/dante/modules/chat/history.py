@@ -14,7 +14,7 @@ from dante.platform.database.mappings.chat import ChatConversationRow as Convers
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from . import move_receipt, occurrence_move, personal, presentation, summaries, week
-from .actions import instance_button, saved_action
+from .actions import Ticket, instance_button, saved_action
 from .availability import Historical
 from .contracts import (
     ChatChange,
@@ -305,7 +305,13 @@ async def outcome(
                     evidence_ref=None,
                 )
             )
-        elif action is None and raw is None and zone is not None:
+        elif (
+            raw is None
+            and zone is not None
+            and (action is None or (isinstance(action, Ticket) and action.state == "pending"))
+        ):
+            # A fresh calendar preview can accompany the independent memory
+            # receipt. Only the owner's committed receipt permits a sync hint.
             if target is not None and revision is not None:
                 parts.append(
                     MemoryPart(

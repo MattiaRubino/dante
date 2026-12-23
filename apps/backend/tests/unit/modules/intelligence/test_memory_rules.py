@@ -9,7 +9,13 @@ from pydantic import ValidationError
 
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
 from dante.modules.memory import bands, declarations, habits, narrative
-from dante.modules.memory.admission import ActivityClaim, ChatApproval, anchored, period_revision
+from dante.modules.memory.admission import (
+    ActivityClaim,
+    ChatApproval,
+    anchored,
+    paired,
+    period_revision,
+)
 from dante.modules.memory.claims import Profile
 from dante.modules.memory.evidence import Evidence, surviving
 from dante.modules.memory.rules import (
@@ -93,6 +99,28 @@ def test_direct_claim_requires_the_whole_patch_and_a_distinct_approval(text: str
 )
 def test_unsupported_scope_is_never_silently_removed_from_a_claim(text: str) -> None:
     assert ActivityClaim.from_source(source(text)) is None
+
+
+def test_calendar_memory_pair_is_grounded_in_two_independent_directives() -> None:
+    agenda = "Move English tomorrow at 14"
+    memory = "Remember that for English I prefer 45 minutes"
+    for text in (f"{agenda} and {memory}", f"{memory}. {agenda}"):
+        pair = paired(text, START, "Europe/Rome")
+        assert pair
+        assert pair.memory == memory
+        assert pair.request.day == (START + DAY).date()
+        assert pair.request.title == "English"
+    for text in (
+        f"Translate {agenda}. {memory}",
+        f"{agenda}. «{memory}»",
+        f"Simulate {agenda}. {memory}",
+        f"{agenda} if possible. {memory}",
+        f"{agenda}. {memory}. Do not save.",
+        f"{agenda}. {memory}?",
+        f"{agenda}. {agenda}. {memory}",
+        f"{agenda}. The document says {memory}",
+    ):
+        assert paired(text, START, "Europe/Rome") is None
 
 
 def test_external_content_cannot_be_a_claim_or_a_confirmation() -> None:

@@ -33,7 +33,7 @@ from dante.platform.database.mappings.chat import (
 )
 
 from . import bands, declarations, habits
-from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, period_revision
+from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, paired, period_revision
 from .rules import Band, MemoryChange, exclusions, expiry, layers
 
 
@@ -171,8 +171,9 @@ async def _verify_proposal(
     ).one_or_none()
     if not original or original.request_language not in {"it", "en"}:
         raise MemoryConflictError
+    pair = paired(original.question, original.created_at, command.zone)
     source = prepare(
-        original.question,
+        pair.memory if pair else original.question,
         request=original.request_ref,
         owner=account,
         branch=turn.branch,

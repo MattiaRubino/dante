@@ -2,6 +2,8 @@
 
 **Risposta e iniziativa.** La risposta diretta rimane nel turno. Le proposte e le scoperte autonome hanno [riquadri dedicati](suggestions.md#superfici) fuori dalla conversazione. Gli avvisi richiesti restano in [Notifiche](../app-shell/notifications.md).
 
+**Agenda e preferenza insieme.** Con «Crea evento Incontro domani alle 11 per 30 minuti. Ricordati che per Inglese preferisco 45 minuti» la chat distingue le due richieste. Se le 11 sono occupate, puoi comunque salvare la preferenza. Se entrambe sono possibili, decidi prima sulla preferenza. Anche se rispondi «No», Dante ricontrolla l’orario e ti mostra l’anteprima dell’agenda quando è ancora disponibile. Serve una conferma separata per cambiare l’agenda. Vedi [ammissione e risposte](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-04).
+
 **Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
 ## Una frase con più informazioni

@@ -4,7 +4,9 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
+from dante.modules.intelligence.application.timeline_intent import Request, parse
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 
 from .claims import Profile, preference_profile
@@ -149,6 +151,38 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
 def declaration(text: str) -> Choice | None:
     result = _parse(text)
     return result[0] if result else None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Pair:
+    agenda: str
+    request: Request
+    memory: str
+
+
+def paired(text: str, accepted: datetime, zone: str) -> Pair | None:
+    """Two standalone directives only. Reconstruct from the original local day on consent."""
+    if len(text) > 720 or re.search(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""", text):
+        return None
+    parts = re.split(
+        r"[.;]\s+|,?\s+(?:e|and)\s+(?=(?:ricorda(?:ti)?|remember|crea|sposta|create|move|add|schedule|aggiungi)\b)",
+        text.strip().removesuffix("."),
+        flags=re.I,
+    )
+    if len(parts) != 2:
+        return None
+    for agenda, memory in (parts, reversed(parts)):
+        if not re.match(r"(?:ricorda(?:ti)?|remember)\b", memory, re.I):
+            continue
+        choice = declaration(memory)
+        if not choice or re.search(
+            r"\b(?:se|if|non|not|solo|only|unless|tranne|except)\b", choice.title, re.I
+        ):
+            continue
+        request = parse(agenda, accepted.astimezone(ZoneInfo(zone)).date())
+        if request and not request.simulate:
+            return Pair(agenda, request, memory)
+    return None
 
 
 def anchored(turn: Intake) -> Profile | None:
