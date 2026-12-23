@@ -1,0 +1,183 @@
+"""One unchanged Home plan page. A technical display event never grants consent."""
+
+from datetime import UTC, datetime
+from typing import Literal
+from uuid import UUID, uuid5
+
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.turn_graph import (
+    DisplayAck,
+    PresentedView,
+    resolve_reference,
+)
+from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
+from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+
+from . import week
+from .access import require_interactive
+from .contracts import PresentationV1, problem
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    version: Literal[1] = 1
+    # When this turn replies to an earlier view, preserve its request identity.
+    reply_to: UUID | None = None
+    events: tuple[PresentationV1, ...] = ()
+
+
+def stored(value: str | None) -> Record:
+    return Record.model_validate_json(value) if value is not None else Record()
+
+
+def manifest(
+    conversation: Conversation,
+    turn: Turn,
+    ctx: DanteContext,
+    surface: UUID,
+) -> PresentationV1 | None:
+    """Reconstruct only from a server-owned, still actionable proposal."""
+    if (
+        conversation.account_ref != ctx.principal.account_ref
+        or conversation.deleted
+        or conversation.archived
+        or turn.chat_ref != conversation.chat_ref
+        or conversation.head_ref != turn.turn_ref
+        or turn.status != "completed"
+        or not turn.answer
+        or not turn.timeline_action
+    ):
+        return None
+    try:
+        proposal = week.Proposal.model_validate_json(turn.timeline_action)
+    except ValueError:
+        return None
+    if not 1 <= len(proposal.choices) <= 2:
+        return None
+    session = ctx.principal.auth_session_ref
+    for choice in proposal.choices:
+        bundle = choice.bundle
+        if (
+            bundle.owner != conversation.account_ref
+            or bundle.actor != ctx.self_person_ref
+            or bundle.session != session
+            or bundle.zone != ctx.effective_zone_id
+            or bundle.revision != conversation.revision
+            or bundle.state != "pending"
+        ):
+            return None
+    options = [
+        week.option_ref(session, proposal.stamp, conversation.revision, choice.starts)
+        for choice in proposal.choices
+    ]
+    if len(set(options)) != len(options):
+        return None
+    # UUIDs identify immutable versions, never authorize access. No private
+    # answer, schedule, authentication session or internal chat id is exposed.
+    view = uuid5(
+        conversation.chat_ref,
+        repr(("home-week/v1", turn.turn_ref, surface, proposal.stamp, options, turn.answer)),
+    )
+    page = uuid5(view, "whole-page/v1")
+    return PresentationV1(
+        id=conversation.client_ref,
+        turn=turn.turn_ref,
+        view=view,
+        revision=conversation.revision,
+        surface_ref=surface,
+        page_ref=page,
+        ordered_options=options,
+        event_ref=uuid5(page, "rendered/v1"),
+    )
+
+
+async def acknowledge(
+    db: AsyncSession, ctx: DanteContext, idle: int, event: PresentationV1
+) -> None:
+    # Same lock order as Home changes. A reread never fabricates this event.
+    await require_interactive(db, ctx, idle)
+    conversation = await db.scalar(
+        select(Conversation)
+        .where(
+            Conversation.account_ref == ctx.principal.account_ref,
+            Conversation.client_ref == event.id,
+            Conversation.deleted.is_(False),
+        )
+        .with_for_update()
+    )
+    if not conversation:
+        raise problem("missing", 404)
+    turn = await db.scalar(
+        select(Turn)
+        .where(Turn.chat_ref == conversation.chat_ref, Turn.turn_ref == event.turn)
+        .with_for_update()
+    )
+    if not turn:
+        raise problem("missing", 404)
+    await require_interactive(db, ctx, idle, lock=True)
+    if manifest(conversation, turn, ctx, event.surface_ref) != event:
+        raise problem("conflict")
+    await db.refresh(turn, ["presentation_state"])
+    record = stored(turn.presentation_state)
+    for previous in record.events:
+        if previous.event_ref == event.event_ref:
+            if previous != event:
+                raise problem("conflict")
+            return
+    # Bound distinct surface receipts per proposal. Repeated renders on
+    # the same surface reuse the event even after the bound is reached.
+    if len(record.events) >= 64:
+        raise problem("busy", 429)
+    turn.presentation_state = record.model_copy(
+        update={"events": (*record.events, event)}
+    ).model_dump_json()
+    await db.flush()
+    await require_interactive(db, ctx, idle, lock=True)
+
+
+async def resolve(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    conversation: Conversation,
+    parent: Turn,
+    surface: UUID,
+    event_ref: UUID,
+    position: int,
+) -> int:
+    """Page-relative ordinals only. The command owner must still verify the plan."""
+    expected = manifest(conversation, parent, ctx, surface)
+    if not expected or expected.event_ref != event_ref:
+        raise problem("conflict")
+    await db.refresh(parent, ["presentation_state"])
+    matches = [e for e in stored(parent.presentation_state).events if e.event_ref == event_ref]
+    if matches != [expected]:
+        raise problem("conflict")
+    access = await require_interactive(db, ctx, idle, lock=True)
+    view = PresentedView(
+        session=ctx.principal.auth_session_ref,
+        branch=parent.chat_ref,
+        audience=conversation.account_ref,
+        surface=surface,
+        work=parent.request_ref,
+        page=expected.page_ref,
+        revision=expected.revision,
+        basis=expected.view,
+        expires=access.valid_until,
+        options=tuple(expected.ordered_options),
+    )
+    selected = resolve_reference(
+        view,
+        (DisplayAck(view, tuple(matches[0].ordered_options)),),
+        position,
+        datetime.now(UTC),
+        permitted=frozenset(view.options),
+        explicit=(view,),
+    ).option
+    if selected is None:
+        raise problem("conflict")
+    return view.options.index(selected)

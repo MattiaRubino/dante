@@ -387,6 +387,18 @@
         "meaning": "Versioned personal availability observation, conditional terms and initial disposition. Erased on conversation deletion. No independent authority or calendar entries.",
         "semantic_type": null,
         "value_contract": "Validated by the Home projection. Null for historical or unrelated turns. Added at 20261222_212."
+      },
+      {
+        "name": "presentation_state",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Opaque view receipts for this proposal and the optional reference supplied with a reply. Erased with the conversation. Neither reading nor consent.",
+        "semantic_type": null,
+        "value_contract": "Closed versioned Home projection. Null for historical or unrelated turns. Added at 20261223_221."
       }
     ],
     "primary_key": {
@@ -689,7 +701,8 @@
           "proposal_activity_ref",
           "proposal_revision",
           "timeline_action",
-          "availability_receipt"
+          "availability_receipt",
+          "presentation_state"
         ],
         "grant_option": false
       }

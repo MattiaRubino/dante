@@ -4,10 +4,12 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from time import monotonic
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
@@ -28,7 +30,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
-from . import actions, availability, origin, preferences
+from . import actions, availability, origin, preferences, presentation, week
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .context import context, unchanged
@@ -63,6 +65,7 @@ def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
         prior.request_language,
         prior.expected_head,
         prior.view_zone_id,
+        presentation.stored(prior.presentation_state).reply_to,
     ) != (
         q.question,
         q.parent,
@@ -72,6 +75,7 @@ def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
         q.language,
         q.head,
         q.view_zone_id,
+        q.presentation_ref,
     ):
         raise problem("conflict")
     record(Signal.REPLAY)
@@ -92,6 +96,8 @@ async def admit(
     identity: DanteContext | None = None,
     watch_cadence: int | None = None,
     notices_available: bool = False,
+    surface: UUID | None = None,
+    require_display: bool = False,
 ) -> tuple[ChatReceipt, Job | None]:
     account = principal.account_ref
     now = datetime.now(UTC)
@@ -226,7 +232,9 @@ async def admit(
         None
         if creating
         else await db.scalar(
-            select(Turn).where(Turn.chat_ref == c.chat_ref, Turn.request_ref == q.request)
+            select(Turn)
+            .options(undefer(Turn.presentation_state))
+            .where(Turn.chat_ref == c.chat_ref, Turn.request_ref == q.request)
         )
     )
     if prior:
@@ -260,6 +268,30 @@ async def admit(
         if view and q.parent
         else None
     )
+
+    # Resolve before any effect and only after the replay path. The display
+    # cannot authorize a command or silently turn a quotation into consent.
+    position = week.CONFIRM.get(actions.decision(q.question))
+    if q.presentation_ref is not None or (
+        position is not None and (require_display or surface is not None)
+    ):
+        if (
+            not view
+            or not surface
+            or not q.presentation_ref
+            or not parent
+            or parent.turn_ref != c.head_ref
+            or q.source
+            or q.quote
+            or q.excerpt
+            or position is None
+        ):
+            raise problem("conflict")
+        resolved = await presentation.resolve(
+            db, view, idle, c, parent, surface, q.presentation_ref, position + 1
+        )
+        if resolved != position:
+            raise problem("conflict")
 
     requested = Operation.DIALOGUE
     if reading:
@@ -461,6 +493,11 @@ async def admit(
         availability_receipt=historical.model_dump_json() if historical else None,
         timeline_day=resolved_day,
         timeline_action=ticket.model_dump_json() if ticket else None,
+        presentation_state=(
+            presentation.Record(reply_to=q.presentation_ref).model_dump_json()
+            if q.presentation_ref
+            else None
+        ),
         proposal_activity_ref=reply.proposed if reply else None,
         proposal_revision=reply.revision if reply else None,
         chat_ref=c.chat_ref,

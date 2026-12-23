@@ -331,6 +331,7 @@ def test_disambiguate_distant_lists_and_keep_cross_language_choice() -> None:
         ("Pausa", "Ok"),
     ]
     assert isinstance(_projection("La seconda", *offers), Resolution)
+    assert isinstance(_projection("La seconda", *offers[:2]), Resolution)
     assert isinstance(_projection("Ok", *offers[:1]), Resolution)
     result = _projection("Keep the second one, inglese", *offers, language="en")
     assert isinstance(result, Plan)

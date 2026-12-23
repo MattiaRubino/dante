@@ -1,7 +1,7 @@
 """Authenticated same-origin chat API. Keep text, titles and search terms out of URLs."""
 
 from typing import Annotated, cast
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.exc import DBAPIError
@@ -15,6 +15,7 @@ from dante.modules.memory.owner import chat_result
 from dante.modules.watches.api import for_owner
 from dante.platform.config.settings import Environment
 
+from . import presentation
 from .access import private_read, require_interactive
 from .contracts import (
     ChatChange,
@@ -26,6 +27,7 @@ from .contracts import (
     ChatReceipt,
     ChatSend,
     ChatWindow,
+    PresentationV1,
     problem,
 )
 from .diagnostics import Signal, record
@@ -77,14 +79,47 @@ async def read_outcome(q: ChatOutcomeQuery, request: Request, ctx: Context) -> C
             )
 
 
-@router.post("/window", operation_id="chatWindow", dependencies=[Depends(_advertise_outcome)])
+def _surface(request: Request) -> UUID | None:
+    if not request.scope.get("headers"):
+        return None
+    raw = request.headers.get("X-Dante-Chat-Surface")
+    if not raw or not _outcome_enabled(request):
+        return None
+    try:
+        return UUID(raw)
+    except ValueError as exc:
+        raise problem("conflict") from exc
+
+
+@router.post("/presented", operation_id="chatViewPresented", status_code=204)
+async def presented(q: PresentationV1, request: Request, ctx: Context) -> Response:
+    if not _outcome_enabled(request):
+        raise problem("missing", 404)
+    if _surface(request) != q.surface_ref:
+        raise problem("conflict")
+    async with sessions(request).begin() as db:
+        await presentation.acknowledge(db, ctx, get_auth_service(request).session_idle_seconds, q)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/window",
+    operation_id="chatWindow",
+    dependencies=[Depends(_advertise_outcome)],
+    response_model_exclude_unset=True,
+)
 async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
     async with sessions(request).begin() as db:
         idle = get_auth_service(request).session_idle_seconds
         async with private_read(db, ctx, idle, uuid7(), ReadOperation.HISTORY):
             await recover(db, ctx.principal.account_ref)
             return await window(
-                db, ctx.principal.account_ref, q, session=ctx.principal.auth_session_ref
+                db,
+                ctx.principal.account_ref,
+                q,
+                session=ctx.principal.auth_session_ref,
+                ctx=ctx,
+                surface=_surface(request),
             )
 
 
@@ -118,6 +153,8 @@ async def send(
                 identity=ctx,
                 watch_cadence=cadence,
                 notices_available=notifications is not None,
+                surface=_surface(request),
+                require_display=_outcome_enabled(request),
             )
             if (
                 receipt.state == "completed"

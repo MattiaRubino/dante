@@ -2194,6 +2194,113 @@ async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
 
 
 @pytest.mark.asyncio
+async def test_home_presentation_proves_one_surface_without_approving_or_reading(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    import httpx2
+    from fastapi import FastAPI
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.context.service import DanteContextService
+    from dante.modules.chat import api, presentation
+    from dante.platform.config.settings import Environment
+    from dante.platform.http.problem import install_problem_handlers
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    service = DanteContextService(runtime.session_factory)
+    owner, other = [
+        await service.resolve(
+            principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
+        )
+        for _ in range(2)
+    ]
+    app = FastAPI()
+    install_problem_handlers(app)
+    app.include_router(api.router)
+    app.state.settings = SimpleNamespace(env=Environment.UAT)
+    app.state.database_runtime = runtime
+    app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600))
+    app.dependency_overrides[require_mutating_dante_context] = lambda: owner
+    key = str(uuid4())
+    phone = {"X-Dante-Chat-Surface": str(uuid4())}
+    browser = {"X-Dante-Chat-Surface": str(uuid4())}
+    try:
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="https://dante.test/api/v1/chat/"
+        ) as client:
+            request = {
+                "id": key,
+                "request": str(uuid4()),
+                "question": (
+                    "Organizza dal 2090-03-07 per 2 giorni dalle 9 alle 12: "
+                    "Inglese 45 minuti, Palestra 60 minuti"
+                ),
+            }
+            preview = await client.post("send", json=request, headers=phone)
+            turn = preview.json()["turn"]
+            assert not preview.json()["timeline_changed"]
+            lookup = {"id": key}
+            assert "presentation" not in (await client.post("window", json=lookup)).json()
+            first = (await client.post("window", json=lookup, headers=phone)).json()
+            second = (await client.post("window", json=lookup, headers=browser)).json()
+            event, alternative = first["presentation"], second["presentation"]
+            assert event["view"] != alternative["view"]
+            assert len(event["ordered_options"]) == 2
+            assert "Inglese" not in str(event) and str(owner.self_person_ref) not in str(event)
+            choice = {
+                "id": key,
+                "request": str(uuid4()),
+                "parent": turn,
+                "head": turn,
+                "question": "Confermo piano 2",
+                "presentation_ref": event["event_ref"],
+            }
+            assert (await client.post("send", json=choice, headers=phone)).status_code == 409
+            assert (await client.post("presented", json=event, headers=browser)).status_code == 409
+            app.dependency_overrides[require_mutating_dante_context] = lambda: other
+            assert (await client.post("presented", json=event, headers=phone)).status_code == 404
+            app.dependency_overrides[require_mutating_dante_context] = lambda: owner
+            for _ in range(2):
+                result = await client.post("presented", json=event, headers=phone)
+                assert result.status_code == 204 and not result.content
+            bad = {**event, "ordered_options": event["ordered_options"][::-1]}
+            assert (await client.post("presented", json=bad, headers=phone)).status_code == 409
+            bad["ordered_options"] = event["ordered_options"][:1] * 2
+            assert (await client.post("presented", json=bad, headers=phone)).status_code == 422
+            again = (await client.post("window", json=lookup, headers=phone)).json()
+            assert again == first
+            async with runtime.session_factory.begin() as db:
+                saved = await db.scalar(
+                    select(Turn.presentation_state).where(Turn.turn_ref == UUID(turn))
+                )
+                assert len(presentation.stored(saved).events) == 1
+            assert (await client.post("send", json=choice, headers=browser)).status_code == 409
+            result = await client.post("send", json=choice, headers=phone)
+            assert result.json()["timeline_changed"]
+            replay = await client.post("send", json=choice, headers=phone)
+            assert replay.json() == result.json()
+            changed = {**choice, "presentation_ref": alternative["event_ref"]}
+            assert (await client.post("send", json=changed, headers=browser)).status_code == 409
+            assert (await client.post("presented", json=event, headers=phone)).status_code == 409
+            latest = (await client.post("window", json=lookup, headers=phone)).json()
+            assert "presentation" not in latest
+            deletion = {
+                "id": key,
+                "turn": latest["head"],
+                "revision": latest["item"]["revision"],
+                "action": "delete",
+            }
+            assert (await client.post("change", json=deletion)).status_code == 200
+            assert (await client.post("presented", json=event, headers=phone)).status_code == 404
+            async with runtime.session_factory.begin() as db:
+                assert not await db.scalar(select(Turn).where(Turn.presentation_state.is_not(None)))
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
 async def test_home_http_scope_and_telemetry_at_success_refusal_and_failure(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261223_220"
+_CURRENT_HEAD = "20261223_221"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -212,8 +212,9 @@ def test_chat_upgrade_preserves_existing_account_and_is_replayable(
             0,
         )
         assert connection.execute(
-            "SELECT timeline_day,proposal_revision,timeline_action,availability_receipt FROM dante.chat_turn"
-        ).fetchone() == (None, None, "legacy", None)
+            "SELECT timeline_day,proposal_revision,timeline_action,availability_receipt,"
+            "presentation_state FROM dante.chat_turn"
+        ).fetchone() == (None, None, "legacy", None, None)
         assert connection.execute("SELECT count(*) FROM dante.watch_command").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM dante.private_watch").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)
@@ -288,10 +289,19 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve memory chat outcomes"):
+    with pytest.raises(RuntimeError, match="Preserve chat presentation evidence"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+def test_memory_chat_outcomes_still_refuse_downgrade(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261223_220")
+    with pytest.raises(RuntimeError, match="Preserve memory chat outcomes"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261223_220"}
 
 
 def test_connector_evidence_still_refuses_downgrade(

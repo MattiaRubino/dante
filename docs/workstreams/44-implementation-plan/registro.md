@@ -22,6 +22,21 @@
 
 <a id="completamento"></a>
 
+<a id="presentazione-home"></a>
+
+**B15.2 · H08 dopo il primo intervento.** Una delle 180 specifiche contrattuali e sei scenari di accettazione coinvolti. C08-09, AC08-01 e AC08-05 passano da TODO a IN PROGRESS. AC08-02/03/07 restano IN PROGRESS. AC08-04 resta TODO per la voce. Saldo per le 714 righe del 44 dopo il passaggio, mantenendo separati i percorsi A–I.
+
+| Gruppo | Riscontri storici | In corso | Da fare | Aperte |
+|---|---:|---:|---:|---:|
+| Contratti | 6 | 154 | 20 | 174 |
+| Scenari | 143 | 152 | 189 | 341 |
+| Varianti | 14 | 32 | 4 | 36 |
+| Totale | 163 | 338 | 213 | 551 |
+
+[API e client](componenti.md#g05) e [regola di riferimento](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) collegati per la conferma numerata della settimana Home sulla testa attiva. [Prove di riferimento](../../../apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py), [HTTP e PostgreSQL](../../../apps/backend/tests/integration/database/test_home_chat.py) e [trasporto](../../../apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts) predisposte. Nuova migrazione 221 da applicare. Test, controlli statici e browser NOT_RUN. Nessun nuovo VERIFIED. Aperta la risposta libera «la seconda, ma venerdì» con ricalcolo completo, il dialogo di chiarimento e ripresentazione, la gestione di una vecchia lista su un altro dispositivo e la voce. Nessuna autorizzazione E2 dal solo evento di presentazione.
+
+**B15.2 · H08 prima del codice.** C08-09 e AC08-01/02/03/04/05/07. Le alternative dei piani hanno un ordine lato server. Manca il riscontro di quale versione la singola superficie Home abbia presentato. Collegare manifesto, rendering, ricevuta deduplicata e risoluzione alla conferma esplicita, senza dedurre consenso né apprendimento. Verificare anche due viste, ordine inattendibile, opzione scomparsa, isolamento del ramo e perdita della risposta. Nessuna prova per il canale vocale da una vista Web. Base di conteggio 551 righe aperte su 714, con 163 riscontri storici. NOT_RUN.
+
 **Percorso E · differenza iniziale.** C13-05, AC13-15/16/18, V17. Il verificatore conosce il controfattuale ma la richiesta settimanale non lo usa. Nella stessa sessione Home richiedere prima X invariato, poi X mosso solo per incompatibilità dimostrata con X fermo. Nessun movimento per migliorare una preferenza o dopo timeout. La conferma deve rifiutare una base cambiata anche quando l'orario proposto è ancora libero.
 
 **Percorso E · istanza materializzata.** [Collegamento Home](../../../apps/backend/src/dante/modules/chat/week.py) e [regressioni PostgreSQL](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) predisposti. Singola istanza con intervallo comprensivo della preparazione, alternativa liberata nel terzo giorno, sessione concorrente, ripetizione e fallimento dopo l’aggiunta. NOT_RUN. Nessuna estensione a tutta la serie, tempi di viaggio o metodi di studio alternativi. La conferma numerata corrente rimane distinta da H08.
@@ -283,18 +298,18 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C08-06 · Unità indivisibili, selezione e ordine](../../architecture/ai/43-low-level-design/08-composizione.md#c08-06) | [G09](componenti.md#g09) | IN PROGRESS | [B09](#esito-b09) · Coppie del ramo e smentite protette insieme. |
 | [C08-07 · Verifica del budget effettivo](../../architecture/ai/43-low-level-design/08-composizione.md#c08-07) | [G09](componenti.md#g09) | IN PROGRESS | [B09](#esito-b09) · Ingombro serializzato per rotta ammessa. |
 | [C08-08 · Ultima verifica e protezione dai tagli successivi](../../architecture/ai/43-low-level-design/08-composizione.md#c08-08) | [G09](componenti.md#g09) | IN PROGRESS | [B09](#esito-b09) · Piano, revisione, gruppo e misure ricontrollati ai due confini. |
-| [C08-09 · Identificare ciò che la persona ha visto](../../architecture/ai/43-low-level-design/08-continuita.md#c08-09) | [G05](componenti.md#g05) | TODO | — |
+| [C08-09 · Identificare ciò che la persona ha visto](../../architecture/ai/43-low-level-design/08-continuita.md#c08-09) | [G05](componenti.md#g05) | IN PROGRESS | [B15.2](#presentazione-home) · Manifesto e riscontro per il piano settimanale Web. |
 | [C08-10 · Compressione e riuso](../../architecture/ai/43-low-level-design/08-continuita.md#c08-10) | [G09](componenti.md#g09) | IN PROGRESS | [B09](#esito-b09) · Estratti delle risposte senza tagliare una smentita rilevata. |
 | [C08-11 · Dal controllo d’accesso al riscontro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-11) | [G09](componenti.md#g09) | IN PROGRESS | [B02](#esito-b02) · Proiezione autorizzata del turno. Composizione del contesto in [B03](#esito-b03) e [B09](#esito-b09). |
 | [C08-12 · Revoca, rettifica ed eliminazione durante il lavoro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-12) | [G18](componenti.md#g18) | IN PROGRESS | [B02](#esito-b02) · Cancellazione fra schede e invalidazione della citazione. Estensione ai derivati in B08. |
 | [C08-13 · Osservabilità e passaggio a H09](../../architecture/ai/43-low-level-design/08-continuita.md#c08-13) | [G26](componenti.md#g26) | TODO | — |
-| [AC08-01](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
-| [AC08-02](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-04, C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` respinge viste incoerenti. Chiarimento su due dispositivi da provare. |
-| [AC08-03](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` richiede riscontro dell’ordine. Ripresentazione con filtro locale esclusa. |
+| [AC08-01](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | IN PROGRESS | [B15.2](#presentazione-home) · Riferimento esplicito alla revisione originale e invalidazione locale. Resta il caso corso fra dispositivi. |
+| [AC08-02](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-04, C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` respinge viste incoerenti. [B15.2](#presentazione-home) · Nessuna scelta automatica per recenza. Chiarimento su due dispositivi da completare. |
+| [AC08-03](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` richiede riscontro dell’ordine. [B15.2](#presentazione-home) · Scarto di un ordine alterato. Ripresentazione con filtro locale aperta. |
 | [AC08-04](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
-| [AC08-05](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-09 | TODO | — |
+| [AC08-05](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-09 | IN PROGRESS | [B15.2](#presentazione-home) · Opzione ritirata distinta da ordine ignoto nel risolutore. Resta la rilettura dell’offerta di corso. |
 | [AC08-06](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-04 | TODO | — |
-| [AC08-07](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05, C08-09, C08-12 | IN PROGRESS | [B14](#esito-b14) · Percorso A. Isolamento del ramo e cambio della base nativa provati separatamente. |
+| [AC08-07](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05, C08-09, C08-12 | IN PROGRESS | [B14](#esito-b14) · Percorso A. Isolamento del ramo e cambio della base nativa provati separatamente. [B15.2](#presentazione-home) · Riferimenti estranei esclusi. Composizione fra schede da qualificare. |
 | [AC08-08](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-05, C08-10 | TODO | — |
 | [AC08-09](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-08, C08-10 | TODO | — |
 | [AC08-10](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03 | TODO | — |

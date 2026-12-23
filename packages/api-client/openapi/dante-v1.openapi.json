@@ -5293,6 +5293,16 @@
             "title": "Older",
             "type": "boolean"
           },
+          "presentation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresentationV1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tip": {
             "format": "uuid",
             "title": "Tip",
@@ -5432,6 +5442,18 @@
               }
             ],
             "title": "Parent"
+          },
+          "presentation_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presentation Ref"
           },
           "question": {
             "maxLength": 8000,
@@ -14390,6 +14412,69 @@
           "unschedule_operation_id"
         ],
         "title": "PostponedEventResponse",
+        "type": "object"
+      },
+      "PresentationV1": {
+        "additionalProperties": false,
+        "description": "Server-issued order of one complete page of numbered alternatives.",
+        "properties": {
+          "event_ref": {
+            "format": "uuid",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ordered_options": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Ordered Options",
+            "type": "array"
+          },
+          "page_ref": {
+            "format": "uuid",
+            "title": "Page Ref",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "surface_ref": {
+            "format": "uuid",
+            "title": "Surface Ref",
+            "type": "string"
+          },
+          "turn": {
+            "format": "uuid",
+            "title": "Turn",
+            "type": "string"
+          },
+          "view": {
+            "format": "uuid",
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "turn",
+          "view",
+          "revision",
+          "surface_ref",
+          "page_ref",
+          "ordered_options",
+          "event_ref"
+        ],
+        "title": "PresentationV1",
         "type": "object"
       },
       "ProblemDetails": {
@@ -34920,6 +35005,38 @@
           }
         },
         "summary": "Read Outcome",
+        "tags": ["chat"]
+      }
+    },
+    "/api/v1/chat/presented": {
+      "post": {
+        "operationId": "chatViewPresented",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresentationV1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Presented",
         "tags": ["chat"]
       }
     },

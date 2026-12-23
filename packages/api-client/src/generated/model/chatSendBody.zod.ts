@@ -43,6 +43,12 @@ export const ChatSendBody = /*#__PURE__*/ zod.object({
       /*#__PURE__*/ zod.null(),
     ]),
   ),
+  presentation_ref: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.uuid(),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   question: /*#__PURE__*/ zod
     .string()
     .check(/*#__PURE__*/ zod.minLength(1))

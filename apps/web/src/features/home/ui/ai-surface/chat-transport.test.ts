@@ -228,6 +228,52 @@ describe('private receipt recovery', () => {
       .mockResolvedValueOnce(Response.json(body, { status }));
     return { api, fetcher, expire };
   }
+  it('separates a rendered page receipt from window reads and send retries', async () => {
+    const surface = crypto.randomUUID();
+    const event = {
+      id,
+      turn: head,
+      view: crypto.randomUUID(),
+      revision: 2,
+      surface_ref: surface,
+      page_ref: crypto.randomUUID(),
+      ordered_options: [crypto.randomUUID(), crypto.randomUUID()],
+      event_ref: crypto.randomUUID(),
+    };
+    const source = { ...fixture(), presentation: event };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(source))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        Response.json({ code: 'chat.conflict' }, { status: 409 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          ...source,
+          presentation: { ...event, surface_ref: crypto.randomUUID() },
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const api = remote(session, vi.fn(), surface);
+    const signal = new AbortController().signal;
+    expect((await api.page({ id }, signal)).presentation).toEqual(event);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await api.presented(event, signal);
+    const [url, init] = fetcher.mock.calls[1]!;
+    expect(String(url)).toMatch(/\/chat\/presented$/);
+    expect(new Headers(init?.headers).get('X-Dante-Chat-Surface')).toBe(
+      surface,
+    );
+    expect(new Headers(init?.headers).get('X-Dante-CSRF')).toBe('synthetic');
+    expect(JSON.parse(String(init?.body))).toEqual(event);
+    await expect(api.presented(event, signal)).rejects.toThrow('conflict');
+    await expect(api.page({ id }, signal)).rejects.toThrow('conflict');
+    const duplicate = { ...event, ordered_options: [head, head] };
+    await expect(api.presented(duplicate, signal)).rejects.toThrow('conflict');
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
   it('uses only the explicit memory hint on a completed send', async () => {
     const { api, fetcher } = transport({});
     for (const [state, hint, expected] of [

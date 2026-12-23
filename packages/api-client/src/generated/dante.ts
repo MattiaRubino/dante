@@ -179,6 +179,7 @@ import type {
   PlannedSessionNameResponse,
   PlanningTrayItemResponse,
   PostponedEventResponse,
+  PresentationV1,
   ProblemDetails,
   ProductTagEdgeResponse,
   ProductTagEffectResponse,
@@ -4701,6 +4702,68 @@ export const chatTurnOutcome = async (
     status: res.status,
     headers: res.headers,
   } as chatTurnOutcomeResponse;
+};
+
+export type chatViewPresentedResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type chatViewPresentedResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type chatViewPresentedResponseSuccess = chatViewPresentedResponse204 & {
+  headers: Headers;
+};
+export type chatViewPresentedResponseError = chatViewPresentedResponse422 & {
+  headers: Headers;
+};
+
+export type chatViewPresentedResponse =
+  chatViewPresentedResponseSuccess | chatViewPresentedResponseError;
+
+export const getChatViewPresentedUrl = () => {
+  return `/api/v1/chat/presented`;
+};
+
+/**
+ * @summary Presented
+ */
+export const chatViewPresented = async (
+  presentationV1: PresentationV1,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<chatViewPresentedResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getChatViewPresentedUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(presentationV1),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: chatViewPresentedResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as chatViewPresentedResponse;
 };
 
 export type chatSendResponse200 = {

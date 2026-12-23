@@ -26,6 +26,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type {
   ChatWindow,
+  PresentationV1,
   ChatExchange,
   ChatChange,
   ChatSend,
@@ -222,7 +223,34 @@ function Workspace({
     uncertain.clear();
     cache.clear();
   }, [drafts, cache, uncertain, positions, key]);
-  const api = useMemo(() => remote(session, onExpired), [session, onExpired]);
+  const [surface] = useState(() => crypto.randomUUID());
+  const api = useMemo(
+    () => remote(session, onExpired, surface),
+    [session, onExpired, surface],
+  );
+  const displayed = useRef<{ ref: string; done: Promise<boolean> } | null>(
+    null,
+  );
+  const presented = useCallback(
+    (event: PresentationV1, signal: AbortSignal) => {
+      const current = {
+        ref: event.event_ref,
+        done: api.presented(event, signal).then(
+          () => !signal.aborted,
+          () => false,
+        ),
+      };
+      displayed.current = current;
+      signal.addEventListener(
+        'abort',
+        () => {
+          if (displayed.current === current) displayed.current = null;
+        },
+        { once: true },
+      );
+    },
+    [api],
+  );
   const result = useQuery({
     queryKey: ['thread', id, branch, before, after],
     enabled: stored && !expired && !collapsed && !loc.request,
@@ -520,6 +548,25 @@ function Workspace({
     };
     let submitted = false;
     try {
+      const event = page?.presentation;
+      if (
+        event &&
+        q.request !== old?.request &&
+        !q.source &&
+        !q.quote &&
+        /^(?:confermo piano|confirm plan) [12][.!]*$/iu.test(q.question)
+      ) {
+        const proof = displayed.current;
+        if (
+          !proof ||
+          proof.ref !== event.event_ref ||
+          !(await proof.done) ||
+          displayed.current !== proof ||
+          !current()
+        )
+          throw new ChatFault('conflict');
+        q.presentation_ref = proof.ref;
+      }
       if (q.quote) {
         const source = await api.page(
           { id, branch: q.quote },
@@ -607,6 +654,7 @@ function Workspace({
   const quote = (turn: ChatExchange, text: string) =>
     field.current?.update((d) => ({ ...d, quote: turn.id, excerpt: text }));
   const ops = {
+    presented,
     edit,
     quote,
     again,

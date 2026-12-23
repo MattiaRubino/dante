@@ -212,6 +212,8 @@ Quattro POST, busta confrontata in admit, percorso a rami, limite pagina e stato
 
 ## 05 · Vista Home e trasporto · ADAPT
 
+**[B15.2 · stato](registro.md#presentazione-home).** [Home](../../frontend/home/chat.md#presentazione-piani) distingue consegna, documento reso disponibile e conferma esplicita. [Il proprietario del riscontro](../../../apps/backend/src/dante/modules/chat/presentation.py) ricava gli stessi riferimenti del calcolo, lega ordine e revisione al turno e alla superficie e rilegge l’autorizzazione. [La rotta](../../../apps/backend/src/dante/modules/chat/api.py) risponde 204 alla presentazione valida. Ripetere lo stesso evento conserva una ricevuta. La cancellazione rimuove i collegamenti. [Dizionario](../../database/dictionary/tables/chat_turn.json) alla 221. Perdita della risposta al riscontro non autorizza il reinvio del comando. Stato di lettura separato.
+
 [H03](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B02](blocchi.md#b02) · [B07](blocchi.md#b07)
 
 **Perimetro** — `W/remote.ts, conversation.tsx, ai-surface.tsx, controls.tsx, composer.tsx, thread.tsx, markdown.tsx, reading.ts, chat.css, surface-types.ts, home-page.tsx, home-shell.tsx, routes/_app.home.tsx`

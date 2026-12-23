@@ -6,6 +6,10 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatPagePresentationOneOrderedOptionsMax = 2;
+
+export const chatPagePresentationOneRevisionExclusiveMin = 0;
+
 export const chatPageTurnsItemInstanceDecisionDefault = false;
 export const ChatPage = /*#__PURE__*/ zod.object({
   head: /*#__PURE__*/ zod.uuid(),
@@ -33,6 +37,38 @@ export const ChatPage = /*#__PURE__*/ zod.object({
   }),
   newer: /*#__PURE__*/ zod.boolean(),
   older: /*#__PURE__*/ zod.boolean(),
+  presentation: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod
+        .object({
+          event_ref: /*#__PURE__*/ zod.uuid(),
+          id: /*#__PURE__*/ zod.uuid(),
+          ordered_options: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.uuid())
+            .check(/*#__PURE__*/ zod.minLength(1))
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                chatPagePresentationOneOrderedOptionsMax,
+              ),
+            ),
+          page_ref: /*#__PURE__*/ zod.uuid(),
+          revision: /*#__PURE__*/ zod
+            .int()
+            .check(
+              /*#__PURE__*/ zod.gt(chatPagePresentationOneRevisionExclusiveMin),
+            ),
+          surface_ref: /*#__PURE__*/ zod.uuid(),
+          turn: /*#__PURE__*/ zod.uuid(),
+          view: /*#__PURE__*/ zod.uuid(),
+        })
+        .check(
+          /*#__PURE__*/ zod.describe(
+            'Server-issued order of one complete page of numbered alternatives.',
+          ),
+        ),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   tip: /*#__PURE__*/ zod.uuid(),
   turns: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({

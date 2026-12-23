@@ -421,7 +421,7 @@ def select_context(
         matches = [n for n in choices if keys & n.terms]
         if len(matches) == 1:
             proposed = matches[0].source
-        elif choices and (len(choices) == 1 or choices[-1].source.depth == 0):
+        elif len(choices) == 1:
             proposed = choices[-1].source
         else:
             return missing

@@ -527,7 +527,7 @@
       "path": "apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts",
       "suite": "web-unit-component",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check literal citation ambiguity. Validate operation-specific problems, outcome shapes, memory sync on completed sends, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
+      "purpose": "Check literal citation ambiguity. Separate authenticated presentation events from window reads and sends, rejecting duplicate options and mismatched surfaces. Validate operation-specific problems, outcome shapes, memory sync on completed sends, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
       "invariant": "The web cache receives only a window for the requested conversation and path. Incomplete answers never become visible. Authentication failures expire the view without retry.",
       "status": "QUALIFIED"
     },
@@ -535,7 +535,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Prove authenticated replay and conflicting envelopes bypass interpretation. Verify distant literal quotes and reject ambiguous fragments. Check disabled outcome and regeneration after confirmed creation. Recover by owner, chat and request beyond twenty turns without replay or disclosure. Exercise Home HTTP isolation, scoped stop, denied recovery, minimal availability, approval and correction lineage, late receipts and exported diagnostic projections. Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Reject conditional moves when another chat frees an alternative or the second proof is inconclusive. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
+      "purpose": "Prove authenticated replay and conflicting envelopes bypass interpretation. Check protected plan presentation, repeated and altered acknowledgements, explicit confirmation, owner isolation, erasure and stale views through the real HTTP router. Verify distant literal quotes and reject ambiguous fragments. Check disabled outcome and regeneration after confirmed creation. Recover by owner, chat and request beyond twenty turns without replay or disclosure. Exercise Home HTTP isolation, scoped stop, denied recovery, minimal availability, approval and correction lineage, late receipts and exported diagnostic projections. Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Reject conditional moves when another chat frees an alternative or the second proof is inconclusive. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
@@ -551,7 +551,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check closed, typed Home outcomes and part invariants. Reject foreign transport headers and isolate ambient trace and baggage context. Check bilingual week horizons, deadlines, repetitions, rest, optional rank and unsupported qualifiers. Check sensitive and compound IT/EN commands, incomplete input, literal scheduling requests, rejected ambiguous inputs and clock changes. Check daily native IT/EN reads, daylight saving gaps, temporary preference expiry and non-authorizing input. Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references, short topics, user-supplied lists, ordinal and JSON schema disambiguation, sorted answers, synthetic retrieval comparisons including position and evidence-only controls, native boundaries, effect claims, separate routes and unary requests offline.",
+      "purpose": "Check closed, typed Home outcomes and part invariants. Reject foreign transport headers and isolate ambient trace and baggage context. Check bilingual week horizons, deadlines, repetitions, rest, optional rank and unsupported qualifiers. Check sensitive and compound IT/EN commands, incomplete input, literal scheduling requests, rejected ambiguous inputs and clock changes. Check daily native IT/EN reads, daylight saving gaps, temporary preference expiry and non-authorizing input. Check bounded bilingual projections, corrections, scoped exceptions, source-linked excerpts, dense histories under input pressure, preservation of exact choices through wire projection, ambiguous references even when one list is recent, short topics, user-supplied lists, ordinal and JSON schema disambiguation, sorted answers, synthetic retrieval comparisons including position and evidence-only controls, native boundaries, effect claims, separate routes and unary requests offline.",
       "invariant": "The user cannot add capabilities. Never repeat an uncertain generation or record prompt text in logs.",
       "status": "QUALIFIED"
     },
@@ -678,8 +678,8 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "current catalog py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Reconcile the pinned migration head, catalog objects, runtime grants and Dictionary including the Home presentation column.",
+      "invariant": "Table and column privileges match the declared runtime surface.",
       "status": "UNREVIEWED",
       "audit_note": "Existing UNREVIEWED qualification retained; runtime success alone does not qualify the file. Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
     },
@@ -688,8 +688,8 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "database current catalog py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Reconcile the current PostgreSQL schema, declared count source and mappings after forward upgrades.",
+      "invariant": "The pinned candidate revision and materialized catalog describe the same database.",
       "status": "UNREVIEWED",
       "audit_note": "Existing UNREVIEWED qualification retained; runtime success alone does not qualify the file. Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
     },
@@ -768,7 +768,7 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "migrations py",
-      "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head. Retain the refusal to downgrade recurring profile inventory, profile projection, Activity series deletion, connector evidence and memory dispositions.",
+      "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head. Retain the refusal to downgrade recurring profile inventory, profile projection, Activity series deletion, connector evidence, memory dispositions and chat presentation receipts. Preserve legacy turns without inventing display evidence.",
       "invariant": "Accepted historical rows survive forward convergence and a refused downgrade leaves the current revision intact.",
       "status": "UNREVIEWED",
       "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
@@ -6136,7 +6136,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Compare bilingual native routes, evidence-only examples, scoped ordinal acknowledgements, contracted groups, minimal P3 invalidation and finite rule histories.",
+      "purpose": "Compare bilingual native routes, evidence-only examples, scoped ordinal acknowledgements across conflicting views, interrupted pages, withdrawn options and parallel branches, contracted groups, minimal P3 invalidation and finite rule histories.",
       "invariant": "Only independently covered requests reach P1. Cycles, stale views, repeated attempts and incomplete ancestry never confer authority.",
       "status": "QUALIFIED"
     },

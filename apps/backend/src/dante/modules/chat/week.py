@@ -297,6 +297,12 @@ def describe(run: Run, snap: Snapshot, option: ws.Option, index: int) -> str:
     return "\n".join(lines)
 
 
+def option_ref(
+    session: UUID, stamp: str, revision: int, starts: tuple[int | None, ...]
+) -> UUID:
+    return uuid5(session, repr((stamp, revision, starts)))
+
+
 def verified_options(
     snap: Snapshot, options: tuple[ws.Option, ...], session: UUID, revision: int
 ) -> tuple[ws.Option, ...]:
@@ -313,7 +319,7 @@ def verified_options(
         checked = ws.audit(snap.week, option.starts)
         if checked != option or checked.covered != options[0].covered:
             raise ValueError("inconsistent plan")
-        key = uuid5(session, repr((snap.stamp, revision, option.starts)))
+        key = option_ref(session, snap.stamp, revision, option.starts)
         by_ref[key] = checked
         empty = sum(
             n == d.window[1] - d.window[0]

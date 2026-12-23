@@ -29,11 +29,13 @@ from dante.modules.intelligence.application.turn_graph import (
     Mode,
     Part,
     PresentedView,
+    ReferenceState,
     Relation,
     RevisionState,
     State,
     ordinal,
     prepare,
+    resolve_reference,
     revise,
     revisit,
 )
@@ -308,6 +310,29 @@ def test_followup_delta_is_instance_local_and_never_approves() -> None:
     assert selection.option == choices[1]
     assert updated.invalidated == {a.ref, b.ref}
     assert updated.graph.ordered() == ((c.ref,),)
+    # A reply to the phone's earlier page survives a newer, reversed browser
+    # order. Without a trusted reply anchor neither page wins by recency.
+    other = replace(view, surface=uuid4(), revision=2, page=uuid4(), options=choices[::-1])
+    pages = (ack, DisplayAck(other, other.options))
+    assert resolve_reference(view, pages, 2, NOW, permitted=allowed).state == ReferenceState.AMBIGUOUS
+    changed, selected = revisit(
+        plan, a.ref, 1, view, pages, 2, NOW, permitted=allowed, day=friday, explicit=(view,)
+    )
+    assert selected and selected.option == choices[1] and selected.day == friday
+    assert changed.invalidated == {a.ref, b.ref}
+    assert changed.graph.parts[2] == c
+    conflict = resolve_reference(view, pages, 2, NOW, permitted=allowed, explicit=(view, other))
+    assert conflict.state == ReferenceState.AMBIGUOUS and conflict.option is None
+    gone = resolve_reference(
+        view, pages, 2, NOW, permitted=frozenset(choices[:1]), explicit=(view,)
+    )
+    assert gone.state == ReferenceState.UNAVAILABLE and gone.option is None
+    interrupted = (DisplayAck(view, choices[:1]),)
+    partial = resolve_reference(view, interrupted, 2, NOW, permitted=allowed)
+    assert partial.state == ReferenceState.UNPROVEN and partial.option is None
+    parallel = replace(other, branch=uuid4())
+    isolated = (ack, DisplayAck(parallel, parallel.options))
+    assert ordinal(view, isolated, 2, NOW, permitted=allowed) == choices[1]
     for seen in [
         (ack, replace(ack, view=replace(view, page=uuid4()))),
         (replace(ack, displayed=choices[:1]),),

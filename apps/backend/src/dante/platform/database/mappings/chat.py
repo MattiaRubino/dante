@@ -7,6 +7,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     DateTime,
+    FetchedValue,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -46,6 +47,8 @@ class ChatConversationRow(Base):
 
 class ChatTurnRow(Base):
     __tablename__ = "chat_turn"
+    # No INSERT RETURNING of the optional presentation column on pre-221 writers.
+    __mapper_args__ = {"eager_defaults": False}
     __table_args__ = (
         CheckConstraint("uuid_extract_version(turn_ref) IS NOT DISTINCT FROM 7", name="uuidv7"),
         CheckConstraint(
@@ -104,6 +107,9 @@ class ChatTurnRow(Base):
     view_zone_id: Mapped[str | None] = mapped_column(Text)
     availability_receipt: Mapped[str | None] = mapped_column(Text)
     timeline_action: Mapped[str | None] = mapped_column(Text)
+    presentation_state: Mapped[str | None] = mapped_column(
+        Text, deferred=True, server_default=FetchedValue()
+    )
     timeline_day: Mapped[date | None]
     read_zone: Mapped[str | None] = mapped_column(Text)
     proposal_activity_ref: Mapped[UUID | None] = mapped_column(

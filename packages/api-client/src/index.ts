@@ -18,6 +18,7 @@ export {
   chatLibrary,
   chatWindow,
   chatTurnOutcome,
+  chatViewPresented,
   chatSend,
   chatChange,
 } from './generated/dante';

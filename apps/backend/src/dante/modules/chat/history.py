@@ -6,13 +6,14 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.context.contracts import DanteContext
 from dante.modules.memory.owner import chat_result, withdraw_chat
 from dante.modules.watches.authority import Authority, WorkError
 from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from . import move_receipt, occurrence_move, week
+from . import move_receipt, occurrence_move, presentation, week
 from .actions import instance_button, saved_action
 from .availability import Historical
 from .contracts import (
@@ -56,6 +57,8 @@ def item(c: Conversation, status: str) -> ChatItem:
         updated=c.updated_at,
         pending=status == "running",
         unread=status == "completed" and c.read_ref != c.head_ref,
+        match=None,
+        excerpt=None,
     )
 
 
@@ -299,7 +302,13 @@ async def outcome(
 
 
 async def window(
-    db: AsyncSession, owner: UUID, q: ChatWindow, *, session: UUID | None = None
+    db: AsyncSession,
+    owner: UUID,
+    q: ChatWindow,
+    *,
+    session: UUID | None = None,
+    ctx: DanteContext | None = None,
+    surface: UUID | None = None,
 ) -> ChatPage:
     c = await owned(db, owner, q.id)
     if not c or c.deleted or not c.head_ref:
@@ -329,7 +338,7 @@ async def window(
     head = await db.get(Turn, c.head_ref)
     if not head or head.chat_ref != c.chat_ref:
         raise problem("missing", 404)
-    return ChatPage(
+    page = ChatPage(
         item=item(c, head.status),
         head=c.head_ref,
         tip=tip,
@@ -358,6 +367,17 @@ async def window(
             for r in rows
         ],
     )
+
+    if (
+        surface is not None
+        and ctx is not None
+        and session == ctx.principal.auth_session_ref
+        and tip == c.head_ref == rows[-1].turn_ref
+    ):
+        offered = presentation.manifest(c, head, ctx, surface)
+        if offered is not None:
+            page.presentation = offered
+    return page
 
 
 async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
@@ -394,10 +414,20 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
         c.deleted = True
         c.title = ""
         c.head_ref = c.read_ref = None
+        # The 217 data-bearing upgrade also retires chats before 221 exists.
+        # Check the physical column, never infer its absence from privileges.
+        has_presentations = await db.scalar(
+            text("""SELECT EXISTS (
+                SELECT FROM pg_catalog.pg_attribute
+                WHERE attrelid='dante.chat_turn'::regclass
+                AND attname='presentation_state' AND NOT attisdropped
+            )""")
+        )
+        erase = update(Turn)
+        if has_presentations:
+            erase = erase.values(presentation_state=None)
         await db.execute(
-            update(Turn)
-            .where(Turn.chat_ref == c.chat_ref)
-            .values(
+            erase.where(Turn.chat_ref == c.chat_ref).values(
                 status="deleted",
                 question="",
                 answer=None,

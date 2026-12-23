@@ -4,6 +4,16 @@
 
 **Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
+<a id="presentazione-piani"></a>
+
+## Riferimento alla lista dei piani
+
+Quando la superficie Web supporta le alternative numerate, la risposta alla finestra della chat può includere l’ordine dei piani e la revisione della proposta attiva. Il client richiede la funzione con un identificatore opaco per la superficie. Il server ricontrolla il profilo e omette il manifesto nelle pagine storiche, sulle chat archiviate e nelle sessioni estranee alla proposta.
+
+Home rende l’intero documento Markdown, verifica nell’ordine le intestazioni dei piani e segnala la presentazione quando il documento entra nell’area visibile della scheda attiva. Il riscontro descrive la disponibilità tecnica della pagina intera. Non dimostra che la persona abbia letto ogni riga. L’apertura, il recupero del testo e la lettura della chat mantengono effetti distinti.
+
+«Confermo piano 2» richiede il riscontro della stessa superficie per quella revisione. Dopo la risoluzione della posizione il server controlla ancora il calendario e le autorizzazioni. Un errore del riscontro blocca l’uso della posizione, senza invii automatici. La cancellazione della chat elimina le ricevute di presentazione. Il [registro H08](../../workstreams/44-implementation-plan/registro.md#presentazione-home) mantiene separati i casi in linguaggio libero e vocali ancora aperti.
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

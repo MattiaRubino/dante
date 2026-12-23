@@ -346,6 +346,72 @@ class DisplayAck:
     displayed: tuple[UUID, ...]
 
 
+class ReferenceState(StrEnum):
+    RESOLVED = "resolved"
+    AMBIGUOUS = "ambiguous_target"
+    UNPROVEN = "unproven_order"
+    UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True, slots=True)
+class Reference:
+    state: ReferenceState
+    option: UUID | None = None
+
+
+def resolve_reference(
+    current: PresentedView,
+    acks: tuple[DisplayAck, ...],
+    position: int,
+    now: datetime,
+    *,
+    permitted: frozenset[UUID],
+    explicit: tuple[PresentedView, ...] = (),
+) -> Reference:
+    """Resolve identity in an authorized original view, never transfer approval.
+
+    Explicit references are server-resolved replies or citations. A different
+    ambient page cannot override them, but two conflicting explicit ones fail.
+    """
+    unknown = Reference(ReferenceState.UNPROVEN)
+    if (
+        type(position) is not int
+        or position < 1
+        or current.revision < 1
+        or now >= current.expires
+        or len(set(current.options)) != len(current.options)
+    ):
+        return unknown
+    context = (current.session, current.branch, current.audience)
+    candidates = {
+        a
+        for a in acks
+        if (a.view.session, a.view.branch, a.view.audience) == context and now < a.view.expires
+    }
+    if explicit:
+        if len(set(explicit)) != 1:
+            return Reference(ReferenceState.AMBIGUOUS)
+        if explicit[0] != current:
+            return unknown
+        candidates = {a for a in candidates if a.view == current}
+    if len({a.view for a in candidates}) > 1:
+        return Reference(ReferenceState.AMBIGUOUS)
+    if len(candidates) != 1:
+        return unknown
+    ack = candidates.pop()
+    shown = ack.displayed
+    if (
+        ack.view != current
+        or tuple(k for k in current.options if k in shown) != shown
+        or position > len(shown)
+    ):
+        return unknown
+    option = shown[position - 1]
+    if option not in permitted:
+        return Reference(ReferenceState.UNAVAILABLE)
+    return Reference(ReferenceState.RESOLVED, option)
+
+
 def ordinal(
     current: PresentedView,
     acks: tuple[DisplayAck, ...],
@@ -354,36 +420,8 @@ def ordinal(
     *,
     permitted: frozenset[UUID],
 ) -> UUID | None:
-    """Resolve a page-relative ordinal only, never confirm the referenced object."""
-    if (
-        type(position) is not int
-        or position < 1
-        or current.revision < 1
-        or now >= current.expires
-        or len(set(current.options)) != len(current.options)
-    ):
-        return None
-    # Even an exact match is insufficient when another visible page is plausible.
-    context = (current.session, current.branch, current.audience, current.surface)
-    plausible = {
-        ack
-        for ack in acks
-        if (ack.view.session, ack.view.branch, ack.view.audience, ack.view.surface) == context
-        and now < ack.view.expires
-    }
-    if len(plausible) != 1:
-        return None
-    candidates = {ack.displayed for ack in plausible if ack.view == current}
-    if len(candidates) != 1:
-        return None
-    shown = candidates.pop()
-    if (
-        tuple(k for k in current.options if k in shown) != shown
-        or position > len(shown)
-        or shown[position - 1] not in permitted
-    ):
-        return None
-    return shown[position - 1]
+    """A missing or ambiguous identity never grants authority."""
+    return resolve_reference(current, acks, position, now, permitted=permitted).option
 
 
 @dataclass(frozen=True, slots=True)
@@ -409,6 +447,7 @@ def revisit(
     permitted: frozenset[UUID],
     day: date | None = None,
     minutes: int | None = None,
+    explicit: tuple[PresentedView, ...] = (),
     uncertain: frozenset[UUID] = frozenset(),
     terminal: frozenset[UUID] = frozenset(),
 ) -> tuple[Revision, Selection | None]:
@@ -426,7 +465,9 @@ def revisit(
         or (day is not None and type(day) is not date)
     ):
         return Revision(RevisionState.NEEDS_INPUT, previous), None
-    choice = ordinal(current, acks, position, now, permitted=permitted)
+    choice = resolve_reference(
+        current, acks, position, now, permitted=permitted, explicit=explicit
+    ).option
     if choice is None:
         return Revision(RevisionState.NEEDS_INPUT, previous), None
     change = revise(

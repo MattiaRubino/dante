@@ -8,13 +8,14 @@ import {
   IconPencil,
   IconCheck,
 } from '@tabler/icons-react';
-import type { ChatExchange, ChatPage } from '@dante/api-client';
+import type { ChatExchange, ChatPage, PresentationV1 } from '@dante/api-client';
 import symbol from '../../../../../../../assets/brand/logo/master/dante-symbol-master-v0.svg?url';
 import { Icon, useLabels } from './controls';
 
 import { useReading, type Positions } from './reading';
 const Markdown = lazy(() => import('./markdown'));
 type Operations = {
+  presented: (event: PresentationV1, signal: AbortSignal) => void;
   edit: (turn: ChatExchange) => void;
   quote: (turn: ChatExchange, text: string) => void;
   again: (turn: ChatExchange) => void;
@@ -46,11 +47,13 @@ function Copy({ text }: { text: string }) {
 }
 const Exchange = memo(function Exchange({
   turn,
+  presentation,
   ops,
   locked,
   hit,
 }: {
   turn: ChatExchange;
+  presentation: ChatPage['presentation'] | undefined;
   ops: Operations;
   locked: boolean;
   hit: boolean;
@@ -126,7 +129,11 @@ const Exchange = memo(function Exchange({
         {turn.answer ? (
           <div ref={article}>
             <Suspense fallback={<p>{turn.answer}</p>}>
-              <Markdown text={turn.answer} />
+              <Markdown
+                text={turn.answer}
+                presentation={presentation}
+                presented={ops.presented}
+              />
             </Suspense>
           </div>
         ) : (
@@ -256,6 +263,11 @@ export function Thread({
             <Exchange
               key={turn.id}
               turn={turn}
+              presentation={
+                active && page.presentation?.turn === turn.id
+                  ? page.presentation
+                  : null
+              }
               ops={ops}
               locked={locked}
               hit={turn.id === hit}

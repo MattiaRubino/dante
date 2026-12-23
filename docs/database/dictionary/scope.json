@@ -118,7 +118,8 @@
       "AI-PLANNING",
       "AI-ATTENTION",
       "AI-CONNECTOR",
-      "AI-MEMORY-OUTCOME"
+      "AI-MEMORY-OUTCOME",
+      "AI-PRESENTATION"
     ],
     "standalone_entries": {
       "tables": 269,

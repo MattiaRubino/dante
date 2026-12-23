@@ -71,7 +71,27 @@ class ChatExchange(BaseModel):
     finished: datetime | None
 
 
+class PresentationV1(Input):
+    """Server-issued order of one complete page of numbered alternatives."""
+
+    id: UUID
+    turn: UUID
+    view: UUID
+    revision: int = Field(strict=True, gt=0)
+    surface_ref: UUID
+    page_ref: UUID
+    ordered_options: list[UUID] = Field(min_length=1, max_length=2)
+    event_ref: UUID
+
+    @model_validator(mode="after")
+    def unique_options(self) -> Self:
+        if len(set(self.ordered_options)) != len(self.ordered_options):
+            raise ValueError("Repeated option")
+        return self
+
+
 class ChatPage(BaseModel):
+    presentation: PresentationV1 | None = None
     item: ChatItem
     head: UUID
     tip: UUID
@@ -81,6 +101,7 @@ class ChatPage(BaseModel):
 
 
 class ChatSend(Input):
+    presentation_ref: UUID | None = None
     view_zone_id: str | None = Field(default=None, min_length=1, max_length=255)
     id: UUID
     request: UUID

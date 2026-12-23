@@ -3,6 +3,8 @@ import {
   chatSend,
   chatWindow,
   chatTurnOutcome,
+  chatViewPresented,
+  PresentationV1,
   ChatOutcomeV1,
   type ChatOutcomeQuery,
   chatLibrary,
@@ -87,7 +89,8 @@ export function nextRead(
   return age >= 0 && age < 3000 ? 400 : 1100;
 }
 
-type Operation = 'send' | 'change' | 'library' | 'window' | 'outcome';
+type Operation =
+  'send' | 'change' | 'library' | 'window' | 'outcome' | 'presented';
 function problem(operation: Operation, status: number, body: unknown) {
   const code =
     body && typeof body === 'object' && 'code' in body ? body.code : undefined;
@@ -191,6 +194,7 @@ function projection(q: ChatOutcomeQuery, raw: unknown) {
 export function remote(
   session: ChatSession | undefined,
   onExpired: () => void,
+  surface: string = crypto.randomUUID(),
 ) {
   const request = createWebFetch(globalThis.fetch);
   const transport =
@@ -205,7 +209,15 @@ export function remote(
           : deadline,
         cache: 'no-store',
         redirect: 'error',
-        headers: { ...init?.headers, 'X-Dante-CSRF': session.csrf_token },
+        headers: {
+          ...init?.headers,
+          'X-Dante-CSRF': session.csrf_token,
+          ...(operation === 'window' ||
+          operation === 'presented' ||
+          operation === 'send'
+            ? { 'X-Dante-Chat-Surface': surface }
+            : {}),
+        },
       });
       if (response.status === 401 || response.status === 403) {
         onExpired();
@@ -219,8 +231,29 @@ export function remote(
     };
   async function windowRead(q: ChatWindow, signal: AbortSignal) {
     const response = await chatWindow(q, { signal }, transport('window'));
+    const page = projectWindow(q, ChatPage.parse(response.data));
+    const event = page.presentation;
+    if (event) {
+      const last = page.turns.at(-1);
+      if (
+        event.surface_ref !== surface ||
+        event.id !== q.id ||
+        event.turn !== page.head ||
+        event.turn !== page.tip ||
+        !last ||
+        event.turn !== last.id ||
+        !last.answer ||
+        last.status !== 'completed' ||
+        page.newer ||
+        page.item.archived ||
+        page.item.pending ||
+        event.revision !== page.item.revision ||
+        new Set(event.ordered_options).size !== event.ordered_options.length
+      )
+        throw new ChatFault('conflict');
+    }
     return {
-      page: projectWindow(q, ChatPage.parse(response.data)),
+      page,
       enabled: response.headers.get('X-Dante-Chat-Outcome') === '1',
     };
   }
@@ -229,6 +262,20 @@ export function remote(
       ChatLibrary.parse(
         (await chatLibrary(q, { signal }, transport('library'))).data,
       ),
+    presented: async (event: PresentationV1, signal: AbortSignal) => {
+      const proof = PresentationV1.parse(event);
+      if (
+        proof.surface_ref !== surface ||
+        new Set(proof.ordered_options).size !== proof.ordered_options.length
+      )
+        throw new ChatFault('conflict');
+      const response = await chatViewPresented(
+        proof,
+        { signal },
+        transport('presented'),
+      );
+      if (response.status !== 204) throw new ChatFault('conflict');
+    },
     page: async (q: ChatWindow, signal: AbortSignal) =>
       (await windowRead(q, signal)).page,
     recover: async ({ id, request }: ChatOutcomeQuery, signal: AbortSignal) => {
