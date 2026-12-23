@@ -17,7 +17,13 @@ from tests.integration.database.watch_support import scene as scene
 from dante.modules.chat import move_receipt as receipt
 from dante.modules.chat import occurrence_move as move
 from dante.modules.chat.actions import confirm_instance
-from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, ChatWindow, MovePart
+from dante.modules.chat.contracts import (
+    ChatChange,
+    ChatOutcomeQuery,
+    ChatSend,
+    ChatWindow,
+    MovePart,
+)
 from dante.modules.chat.history import change, window
 from dante.modules.chat.history import outcome as read_outcome
 from dante.modules.chat.origin import CommandBasis, Operation, resolve

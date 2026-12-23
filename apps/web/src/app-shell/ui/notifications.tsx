@@ -252,8 +252,11 @@ export function NotificationCenter({ session, onOpen }: Props) {
         ],
       });
     window.addEventListener('dante:placement-committed', refresh);
-    return () =>
+    window.addEventListener('dante:watches-changed', refresh);
+    return () => {
       window.removeEventListener('dante:placement-committed', refresh);
+      window.removeEventListener('dante:watches-changed', refresh);
+    };
   }, [client, session.account_ref, session.auth_session_ref]);
   const badge = useQuery({
     queryKey: badgeKey,

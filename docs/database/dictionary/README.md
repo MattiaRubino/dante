@@ -24,6 +24,10 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
+## Memory outcomes on the candidate
+
+`20261223_220` adds the optional [chat disposition](tables/memory_receipt.json) and one consistency check. The existing table and runtime grants remain in place.
+
 ## Integration recovery on the candidate
 
 `20261223_219` adds [connector_record](tables/connector_record.json). Each private mirror commits its staging position under the account lock. A separate command key retains possible exposure and correlated proof across stops or connection replacement. Only the payload, revision and change time can be updated. No provider credentials or continuation URLs.

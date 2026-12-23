@@ -43,8 +43,16 @@ export function MemorySettings({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'conflict' | 'error'>();
   const page = query.data?.pages[0];
+  const [basis, setBasis] = useState<
+    Pick<NonNullable<typeof page>, 'revision' | 'zone' | 'week_end'>
+  >();
   function choose(next?: Draft) {
     onDirty(!!next);
+    setBasis(
+      next && page
+        ? { revision: page.revision, zone: page.zone, week_end: page.week_end }
+        : undefined,
+    );
     setDraft(next);
   }
   async function save(change: Action) {
@@ -55,10 +63,10 @@ export function MemorySettings({
       const command: MemoryChange = {
         ...change,
         request: crypto.randomUUID(),
-        expected: page.revision,
-        zone: page.zone,
+        expected: (basis ?? page).revision,
+        zone: (basis ?? page).zone,
         week_end: change.changes?.some((c) => c.weekly)
-          ? page.week_end
+          ? (basis ?? page).week_end
           : undefined,
       };
       const result = await apply(command);
@@ -74,6 +82,7 @@ export function MemorySettings({
         e instanceof Error && e.message === 'conflict' ? 'conflict' : 'error',
       );
     } finally {
+      setBasis(undefined);
       setDraft(undefined);
       onBusy(false);
       setSaving(false);

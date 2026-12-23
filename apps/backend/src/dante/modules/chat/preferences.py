@@ -231,6 +231,7 @@ async def preference(
                 zone=ctx.effective_zone_id,
             ),
             now,
+            chat_control=True,
         )
         if owner.memory_paused:
             return say(

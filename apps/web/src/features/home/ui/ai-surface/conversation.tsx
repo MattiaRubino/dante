@@ -91,6 +91,10 @@ function remember(key: string, value?: string) {
 function synchronize(sync: readonly string[]) {
   if (sync.includes('timeline')) invalidateTemporalTimelineRead();
   if (sync.includes('plan')) invalidateTemporalPlanningRead();
+  if (sync.includes('memory'))
+    window.dispatchEvent(new Event('dante:memory-changed'));
+  if (sync.includes('watches'))
+    window.dispatchEvent(new Event('dante:watches-changed'));
 }
 function watchNetwork(update: () => void) {
   window.addEventListener('online', update);
@@ -533,7 +537,9 @@ function Workspace({
       submitted = true;
       const receipt = await api.send(q);
       if (receipt.id !== id || !receipt.turn) throw new ChatFault('network');
-      return admitted(receipt.timeline_changed ? ['timeline', 'plan'] : []);
+      const sync = receipt.timeline_changed ? ['timeline', 'plan'] : [];
+      if (receipt.memoryChanged) sync.push('memory');
+      return admitted(sync);
     } catch (e) {
       if (!current()) return false;
       const code = reason(e);

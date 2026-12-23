@@ -11,6 +11,7 @@ from dante.auth.dependencies import get_auth_service
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
 from dante.modules.intelligence.application.private_read import ReadOperation
+from dante.modules.memory.owner import chat_result
 from dante.modules.watches.api import for_owner
 from dante.platform.config.settings import Environment
 
@@ -98,7 +99,9 @@ async def update_chat(q: ChatChange, request: Request, ctx: Context) -> ChatRece
 
 
 @router.post("/send", operation_id="chatSend")
-async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTasks) -> ChatReceipt:
+async def send(
+    q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTasks, response: Response
+) -> ChatReceipt:
     env = request.app.state.settings.env
     if env not in {Environment.LOCAL, Environment.UAT, Environment.DEV}:
         raise problem("disabled", 503)
@@ -116,6 +119,15 @@ async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTas
                 watch_cadence=cadence,
                 notices_available=notifications is not None,
             )
+            if (
+                receipt.state == "completed"
+                and receipt.turn is not None
+                and not receipt.timeline_changed
+                and await chat_result(
+                    db, ctx.principal.account_ref, ctx.self_person_ref, receipt.turn
+                )
+            ):
+                response.headers["X-Dante-Chat-Sync"] = "memory"
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) in {"40001", "40P01"}:
             raise problem("conflict") from exc

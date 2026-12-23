@@ -1,4 +1,5 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   memoryApi,
   type MemoryPage,
@@ -14,6 +15,20 @@ export type {
 
 export function useMemory(session: WebAuthenticatedSession) {
   const api = memoryApi(session.csrf_token);
+  const client = useQueryClient();
+  useEffect(() => {
+    const refresh = () =>
+      void client.invalidateQueries({
+        queryKey: [
+          'auth',
+          'memory',
+          session.account_ref,
+          session.auth_session_ref,
+        ],
+      });
+    window.addEventListener('dante:memory-changed', refresh);
+    return () => window.removeEventListener('dante:memory-changed', refresh);
+  }, [client, session.account_ref, session.auth_session_ref]);
   const query = useInfiniteQuery({
     queryKey: ['auth', 'memory', session.account_ref, session.auth_session_ref],
     initialPageParam: null as MemoryPage['more'],

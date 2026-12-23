@@ -226,6 +226,13 @@ class MemoryReceiptRow(Base):
             "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW')",
             name="command",
         ),
+        CheckConstraint(
+            "chat_result IS NULL OR (action = 'EDIT' AND chat_result IN ('adopted','corrected')) "
+            "OR (action = 'FORGET' AND chat_result = 'withdrawn') "
+            "OR (action = 'PAUSE' AND chat_result = 'suspended') "
+            "OR (action = 'RESUME' AND chat_result = 'resumed')",
+            name="chat_result",
+        ),
         UniqueConstraint(
             *["account_ref", "self_person_ref", "generation"], name="uq_memory_receipt_generation"
         ),
@@ -238,6 +245,7 @@ class MemoryReceiptRow(Base):
     generation: Mapped[int] = mapped_column(BigInteger)
     revision: Mapped[UUID]
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    chat_result: Mapped[str | None] = mapped_column(Text, deferred=True)
 
 
 class MemorySupportRow(Base):

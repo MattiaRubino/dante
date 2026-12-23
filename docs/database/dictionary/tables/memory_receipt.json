@@ -138,6 +138,18 @@
         "meaning": "Server knowledge time.",
         "semantic_type": null,
         "value_contract": "Server knowledge time."
+      },
+      {
+        "name": "chat_result",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Historical disposition of a chat mutation recorded by the owner at commit, from 20261223_220.",
+        "semantic_type": null,
+        "value_contract": "Null for settings, source withdrawal and legacy receipts. Never infer origin from a request UUID alone."
       }
     ],
     "primary_key": {
@@ -198,6 +210,14 @@
         "name": "ck_memory_receipt_command",
         "expression_contract": "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW')",
         "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_memory_receipt_chat_result",
+        "expression_contract": "chat_result IS NULL OR (action = 'EDIT' AND chat_result IN ('adopted','corrected')) OR (action = 'FORGET' AND chat_result = 'withdrawn') OR (action = 'PAUSE' AND chat_result = 'suspended') OR (action = 'RESUME' AND chat_result = 'resumed')",
+        "reason": "A chat result must attest exactly the kind of mutation that committed.",
         "enforced": true,
         "validated": true,
         "no_inherit": false

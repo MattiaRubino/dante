@@ -270,8 +270,16 @@ export function remote(
     },
     change: async (q: ChatChange) =>
       ChatReceipt.parse((await chatChange(q, {}, transport('change'))).data),
-    send: async (q: ChatSend) =>
-      ChatReceipt.parse((await chatSend(q, {}, transport('send'))).data),
+    send: async (q: ChatSend) => {
+      const response = await chatSend(q, {}, transport('send'));
+      const receipt = ChatReceipt.parse(response.data);
+      return {
+        ...receipt,
+        memoryChanged:
+          receipt.state === 'completed' &&
+          response.headers.get('X-Dante-Chat-Sync') === 'memory',
+      };
+    },
   };
 }
 export type Api = ReturnType<typeof remote>;

@@ -527,7 +527,7 @@
       "path": "apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts",
       "suite": "web-unit-component",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check literal citation ambiguity. Validate operation-specific problems, outcome shapes, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
+      "purpose": "Check literal citation ambiguity. Validate operation-specific problems, outcome shapes, memory sync on completed sends, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
       "invariant": "The web cache receives only a window for the requested conversation and path. Incomplete answers never become visible. Authentication failures expire the view without retry.",
       "status": "QUALIFIED"
     },
@@ -768,7 +768,7 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "migrations py",
-      "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head. Retain the refusal to downgrade recurring profile inventory, profile projection and Activity series deletion.",
+      "purpose": "Verify fresh and historical data-bearing upgrades converge to the explicitly pinned current head. Retain the refusal to downgrade recurring profile inventory, profile projection, Activity series deletion, connector evidence and memory dispositions.",
       "invariant": "Accepted historical rows survive forward convergence and a refused downgrade leaves the current revision intact.",
       "status": "UNREVIEWED",
       "audit_note": "Owner 0b1fc1444, 2026-12-13, Markdown incollato(20261213-162615).md: complete Backend including PostgreSQL PASS, 1267 cases in 1193.25s. Current 196 heads, historical schema projections, forward-only refusal and dated five-year recurrence fixtures now pass. No Backend changes in the following opener-test correction; existing qualification retained. No E2E/full-gate acceptance inferred."
@@ -6192,7 +6192,7 @@
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise per-field adoption under the live owner lock, including stale pages, replay, source withdrawal, protected recovery and concurrent requests.",
+      "purpose": "Exercise per-field adoption under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, protected recovery and concurrent requests.",
       "invariant": "Current permissions and receipts fence projections. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
       "status": "QUALIFIED"
     },

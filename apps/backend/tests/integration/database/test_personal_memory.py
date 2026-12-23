@@ -10,8 +10,15 @@ from sqlalchemy import select
 from tests.integration.database.watch_support import BASE, Scenario
 from tests.integration.database.watch_support import scene as scene
 
-from dante.modules.chat.contracts import ChatChange, ChatSend, ChatWindow
+from dante.modules.chat.contracts import (
+    ChatChange,
+    ChatOutcomeQuery,
+    ChatSend,
+    ChatWindow,
+    MemoryPart,
+)
 from dante.modules.chat.history import change, window
+from dante.modules.chat.history import outcome as read_outcome
 from dante.modules.chat.service import admit
 from dante.modules.memory.api import MemoryPage, MemoryQuery, page
 from dante.modules.memory.evidence import Checkpoint, manifest, rebuild
@@ -29,6 +36,7 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
+from dante.platform.http.problem import ProblemError
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 ZONE = "Europe/Rome"
@@ -179,6 +187,74 @@ async def test_concurrent_commands_replay_after_forget_and_pause_fence(scene: Sc
         s, MemoryChange(request=uuid7(), action="RESUME", expected=forgotten.applied, zone=ZONE)
     )
     assert (await view(s)).entries == []
+
+
+async def test_chat_outcomes_keep_historical_disposition_without_values_or_settings_aliases(
+    scene: Scenario,
+) -> None:
+    s = scene
+    activity(s)
+    owner = s.ctx.principal.account_ref
+    person = s.ctx.self_person_ref
+    chat = uuid7()
+    parent: UUID | None = None
+
+    async def send(message: str, expected: str | None, *, sync: bool) -> ChatOutcomeQuery:
+        nonlocal parent
+        q = ChatSend(id=chat, request=uuid7(), question=message, head=parent, parent=parent)
+        async with s.factory.begin() as db:
+            receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None and receipt.turn is not None
+            parent = receipt.turn
+        query = ChatOutcomeQuery(id=chat, request=q.request)
+        async with s.factory.begin() as db:
+            result = await read_outcome(db, owner, query, person=person)
+            assert result.turn == parent
+            assert result.sync == (["memory"] if sync else [])
+            if expected is None:
+                assert not result.parts
+            else:
+                (part,) = result.parts
+                assert isinstance(part, MemoryPart) and part.result == expected
+                assert part.clause == parent and part.controlled_ref is None
+        return query
+
+    await send("Per Inglese preferisco 45 minuti la sera", "candidate", sync=False)
+    saved = await send("Sì", "adopted", sync=True)
+    await send("Per Inglese preferisco 30 minuti", "candidate", sync=False)
+    await send("Confermo", "corrected", sync=True)
+    await send("Sospendi la memoria", "suspended", sync=True)
+    await send("Riattiva la memoria", None, sync=True)
+    await send("Dimentica Inglese", "candidate", sync=False)
+    await send("Confermo", "withdrawn", sync=True)
+    inspected = await send("Cosa ricordi?", None, sync=False)
+    assert parent
+    current = await view(s, at=datetime.now(UTC))
+    assert not current.entries
+    # A legitimate settings command can use an existing public turn UUID.
+    await issue(
+        s,
+        MemoryChange(request=parent, expected=current.revision, action="PAUSE", zone=ZONE),
+        datetime.now(UTC),
+    )
+    async with s.factory.begin() as db:
+        unrelated = await read_outcome(db, owner, inspected, person=person)
+        assert not unrelated.parts and not unrelated.sync
+        historical = await read_outcome(db, owner, saved, person=person)
+        (part,) = historical.parts
+        assert isinstance(part, MemoryPart) and part.result == "adopted"
+        assert "Inglese" not in historical.model_dump_json()
+        other = await read_outcome(db, owner, saved, person=uuid7())
+        assert not other.parts and not other.sync
+        before = await window(db, owner, ChatWindow(id=chat))
+        await change(
+            db,
+            owner,
+            ChatChange(id=chat, action="delete", revision=before.item.revision, turn=parent),
+        )
+    async with s.factory.begin() as db:
+        with pytest.raises(ProblemError):
+            await read_outcome(db, owner, saved, person=person)
 
 
 async def test_lost_source_drops_explanation_and_refuses_rebuild_from_previous_head(

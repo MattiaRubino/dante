@@ -221,7 +221,8 @@
               "AI-RETRIEVAL",
               "AI-PLANNING",
               "AI-ATTENTION",
-              "AI-CONNECTOR"
+              "AI-CONNECTOR",
+              "AI-MEMORY-OUTCOME"
             ]
           }
         },
@@ -554,7 +555,8 @@
                   "AI-RETRIEVAL",
                   "AI-PLANNING",
                   "AI-ATTENTION",
-                  "AI-CONNECTOR"
+                  "AI-CONNECTOR",
+                  "AI-MEMORY-OUTCOME"
                 ]
               }
             }

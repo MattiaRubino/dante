@@ -2,6 +2,10 @@
 
 [Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Esito B08](../../workstreams/44-implementation-plan/registro.md#esito-b08)
 
+## Sincronizzazione con la chat
+
+Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memory`. Al recupero di una risposta persa vale `sync` di [chatTurnOutcome](../../architecture/ai/43-low-level-design/chat-home.md). La scheda aperta rilegge le preferenze della sessione corrente. Una modifica già avviata resta legata alla revisione, al fuso e, se necessario, alla settimana mostrati all’apertura. Un aggiornamento concorrente non sposta automaticamente la conferma sulla nuova versione.
+
 ## Dove gestirla
 
 **Account → Impostazioni → Memoria** è la vista privata delle preferenze confermate per le proprie attività. Si raggiunge anche dopo aver eliminato la conversazione. La voce separata **Assistente AI** continua a mostrare le altre opzioni in anteprima. Le notifiche e i monitoraggi restano in [Notifiche](notifications.md).

@@ -117,7 +117,8 @@
       "AI-RETRIEVAL",
       "AI-PLANNING",
       "AI-ATTENTION",
-      "AI-CONNECTOR"
+      "AI-CONNECTOR",
+      "AI-MEMORY-OUTCOME"
     ],
     "standalone_entries": {
       "tables": 269,
@@ -131,7 +132,7 @@
     },
     "constraints": {
       "foreign_keys": 480,
-      "check_constraints": 680
+      "check_constraints": 681
     }
   },
   "technical_foundation": {

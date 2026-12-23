@@ -6,7 +6,7 @@ from hashlib import sha256
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -31,7 +31,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
-from .rules import MemoryChange, expiry
+from .rules import MemoryChange, expiry, layers
 
 
 class MemoryConflictError(Exception):
@@ -59,24 +59,32 @@ async def locked(db: AsyncSession, ctx: DanteContext) -> Owner:
     return owner
 
 
-def _record(
-    db: AsyncSession, owner: Owner, key: UUID, intent: str, action: str, now: datetime
+async def _record(
+    db: AsyncSession,
+    owner: Owner,
+    key: UUID,
+    intent: str,
+    action: str,
+    now: datetime,
+    chat_result: str | None = None,
 ) -> UUID:
     owner.memory_generation += 1
     revision = uuid7()
     owner.memory_revision = revision
-    db.add(
-        Receipt(
-            account_ref=owner.account_ref,
-            self_person_ref=owner.self_person_ref,
-            request_ref=key,
-            intent=intent,
-            action=action,
-            generation=owner.memory_generation,
-            revision=revision,
-            recorded_at=now,
-        )
+    entry = insert(Receipt).values(
+        account_ref=owner.account_ref,
+        self_person_ref=owner.self_person_ref,
+        request_ref=key,
+        intent=intent,
+        action=action,
+        generation=owner.memory_generation,
+        revision=revision,
+        recorded_at=now,
     )
+    # Withdrawal during a historical upgrade must not need the new column.
+    if chat_result is not None:
+        entry = entry.values(chat_result=chat_result)
+    await db.execute(entry)
     return revision
 
 
@@ -87,10 +95,13 @@ async def apply(
     now: datetime,
     *,
     proposal: Turn | None = None,
+    chat_control: bool = False,
 ) -> MemoryResult:
     owner = await locked(db, ctx)
     account, person = owner.account_ref, owner.self_person_ref
-    origin = "CHAT" if proposal is not None else "SETTINGS"
+    if chat_control and (proposal is not None or command.action not in {"PAUSE", "RESUME"}):
+        raise MemoryConflictError
+    origin = "CHAT" if proposal is not None or chat_control else "SETTINGS"
     payload = command.model_dump(exclude_none=True, mode="json")
     payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
     digest = sha256(
@@ -142,7 +153,27 @@ async def apply(
         )
     ):
         raise MemoryConflictError
-    revision = _record(db, owner, command.request, digest, command.action, now)
+    result = None
+    if chat_control:
+        result = "suspended" if command.action == "PAUSE" else "resumed"
+    elif proposal is not None:
+        if command.action == "FORGET":
+            result = "withdrawn"
+        elif command.action == "EDIT" and target:
+            current = layers(await selected_rules(db, owner, [target], now), now, now)
+            replaced = any(
+                (prior_field := current.get((field.weekly, field.dimension))) is not None
+                and (
+                    prior_field.disposition != field.operation
+                    or prior_field.minutes != field.minutes
+                    or prior_field.period != field.period
+                )
+                for field in command.changes
+            )
+            result = "corrected" if replaced else "adopted"
+        else:
+            raise MemoryConflictError
+    revision = await _record(db, owner, command.request, digest, command.action, now, result)
     if command.action in {"PAUSE", "RESUME"}:
         owner.memory_paused = command.action == "PAUSE"
     if command.action in {"FORGET", "FORGET_ALL"}:
@@ -192,6 +223,25 @@ async def apply(
     return MemoryResult(applied=revision, current=revision, replay=False)
 
 
+async def chat_result(
+    db: AsyncSession, account: UUID, person: UUID, turn: UUID
+) -> tuple[str, datetime] | None:
+    """Only explicit chat receipts. A settings request may reuse a public turn ID."""
+    row = (
+        await db.execute(
+            select(Receipt.chat_result, Receipt.recorded_at).where(
+                Receipt.account_ref == account,
+                Receipt.self_person_ref == person,
+                Receipt.request_ref == turn,
+                Receipt.chat_result.is_not(None),
+            )
+        )
+    ).one_or_none()
+    if row is None or row.chat_result is None:
+        return None
+    return row.chat_result, row.recorded_at
+
+
 async def withdraw_chat(db: AsyncSession, account: UUID, chat: UUID, now: datetime) -> None:
     """Remove pointers to the conversation and copies rooted in it, without removing an adoption."""
     owner = await db.scalar(
@@ -214,7 +264,7 @@ async def withdraw_chat(db: AsyncSession, account: UUID, chat: UUID, now: dateti
     )
     # Also invalidate in-flight projections which relied on absence of a source.
     key = uuid7()
-    _record(db, owner, key, sha256(key.bytes).hexdigest(), "WITHDRAW", now)
+    await _record(db, owner, key, sha256(key.bytes).hexdigest(), "WITHDRAW", now)
     await db.flush()
 
 

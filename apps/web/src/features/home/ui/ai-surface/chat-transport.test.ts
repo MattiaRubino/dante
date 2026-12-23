@@ -228,6 +228,52 @@ describe('private receipt recovery', () => {
       .mockResolvedValueOnce(Response.json(body, { status }));
     return { api, fetcher, expire };
   }
+  it('uses only the explicit memory hint on a completed send', async () => {
+    const { api, fetcher } = transport({});
+    for (const [state, hint, expected] of [
+      ['completed', 'memory', true],
+      ['running', 'memory', false],
+      ['completed', 'unknown', false],
+    ] as const) {
+      fetcher.mockResolvedValueOnce(
+        Response.json(
+          { id, turn, state, timeline_changed: false },
+          { headers: { 'X-Dante-Chat-Sync': hint } },
+        ),
+      );
+      const sent = await api.send({
+        id,
+        request,
+        question: 'Sì',
+        language: 'it',
+      });
+      expect(sent.memoryChanged).toBe(expected);
+    }
+  });
+  it('recovers memory sync outside the first page without resending', async () => {
+    const { api, fetcher } = offered({
+      ...outcome,
+      parts: [
+        {
+          clause: turn,
+          as_of: created,
+          kind: 'memory',
+          result: 'corrected',
+          controlled_ref: null,
+        },
+      ],
+      sync: ['memory'],
+    });
+    const anchor = fixture();
+    anchor.turns[0]!.request = request;
+    fetcher.mockResolvedValueOnce(Response.json(anchor));
+    expect(await api.recover({ id, request }, signal)).toEqual({
+      turn,
+      branch: turn,
+      sync: ['memory'],
+    });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
   it('only posts opaque references and verifies the anchored text separately', async () => {
     const { api, fetcher } = offered(outcome);
     const anchor = fixture();

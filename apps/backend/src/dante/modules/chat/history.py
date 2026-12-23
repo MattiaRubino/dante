@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from dante.modules.memory.owner import withdraw_chat
+from dante.modules.memory.owner import chat_result, withdraw_chat
 from dante.modules.watches.authority import Authority, WorkError
 from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
@@ -26,6 +26,7 @@ from .contracts import (
     ChatQuery,
     ChatReceipt,
     ChatWindow,
+    MemoryPart,
     MovePart,
     OutcomePart,
     SyncHint,
@@ -169,6 +170,9 @@ async def outcome(
                 Turn.chat_ref,
                 Turn.parent_ref,
                 Turn.finished_at,
+                Turn.proposal_activity_ref,
+                Turn.proposal_revision,
+                Turn.read_zone,
             )
             .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
             .where(
@@ -183,7 +187,7 @@ async def outcome(
     ).one_or_none()
     if row is None:
         raise problem("missing", 404)
-    turn, state, ticket, raw, conversation, parent, finished = row
+    turn, state, ticket, raw, conversation, parent, finished, target, revision, zone = row
     try:
         watches = await for_turn(db, authority, owner, turn)
     except WorkError as exc:
@@ -210,7 +214,7 @@ async def outcome(
     sync: list[SyncHint] = []
     if action is not None and action.state in {"applied", "restored"}:
         sync.extend(("timeline", "plan"))
-    if person is not None and finished is not None:
+    if state == "completed" and person is not None and finished is not None:
         if isinstance(action, occurrence_move.Offer):
             if (action.owner, action.actor, action.conversation, action.proposal) != (
                 owner,
@@ -243,6 +247,33 @@ async def outcome(
                     evidence_ref=None,
                 )
             )
+        elif action is None and raw is None and zone is not None:
+            if target is not None and revision is not None:
+                parts.append(
+                    MemoryPart(
+                        kind="memory",
+                        clause=turn,
+                        as_of=finished,
+                        result="candidate",
+                        controlled_ref=None,
+                    )
+                )
+            elif memory := await chat_result(db, owner, person, turn):
+                result, recorded = memory
+                sync.append("memory")
+                # V1 has no "resumed" result. Refresh without inventing an adoption.
+                if result != "resumed":
+                    parts.append(
+                        MemoryPart.model_validate(
+                            {
+                                "kind": "memory",
+                                "clause": turn,
+                                "as_of": recorded,
+                                "result": result,
+                                "controlled_ref": None,
+                            }
+                        )
+                    )
     if watches:
         sync.append("watches")
     if raw is not None:
