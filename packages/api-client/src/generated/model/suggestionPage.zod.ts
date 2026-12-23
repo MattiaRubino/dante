@@ -15,8 +15,16 @@ export const SuggestionPage = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.array(
       /*#__PURE__*/ zod.object({
         deadline: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+        detail: /*#__PURE__*/ zod.union([
+          /*#__PURE__*/ zod.string(),
+          /*#__PURE__*/ zod.null(),
+        ]),
         origin: /*#__PURE__*/ zod.enum(['visit', 'review', 'discovery']),
         ref: /*#__PURE__*/ zod.uuid(),
+        title: /*#__PURE__*/ zod.union([
+          /*#__PURE__*/ zod.string(),
+          /*#__PURE__*/ zod.null(),
+        ]),
         version: /*#__PURE__*/ zod.uuid(),
         windows: /*#__PURE__*/ zod.array(
           /*#__PURE__*/ zod.object({

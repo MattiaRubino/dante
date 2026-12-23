@@ -1107,3 +1107,124 @@ test('Personal memory shares one decision across chat and account settings', asy
   await button('Chiudi').click();
   await send('Cosa ricordi?', 'Non ho preferenze');
 });
+
+test.describe('Personal suggestions', () => {
+  test.use({
+    timezoneId: 'Europe/Rome',
+    contextOptions: { reducedMotion: 'reduce' },
+  });
+  test('keep discoveries, proposals and requested alerts separate', async ({
+    page,
+  }, info) => {
+    test.setTimeout(100000);
+    page.setDefaultTimeout(15000);
+    await page.setViewportSize({ width: 1440, height: 940 });
+    const index = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+    if (index < 0) throw new Error('Unassigned browser account');
+    const login = async (client: typeof page) => {
+      await client.addInitScript(() =>
+        localStorage.setItem('dante.locale', 'it'),
+      );
+      await client.goto('/');
+      await client
+        .getByLabel('Email', { exact: true })
+        .fill(`synthetic.user+e2e-${632 + index}@example.com`);
+      await client
+        .getByLabel('Password', { exact: true })
+        .fill('correct horse battery staple');
+      await client.getByRole('button', { name: 'Accedi', exact: true }).click();
+      await expect(client.locator('#dante-chat')).toBeVisible();
+    };
+    await login(page);
+
+    const panel = page.getByRole('dialog', { name: 'Impostazioni' });
+    const ideas = page.locator('[data-home-orientation="for-you"]');
+    const plans = page.locator('[data-home-orientation="highlight"]');
+    const bell = page.getByRole('button', { name: 'Notifiche', exact: true });
+    const settings = async () => {
+      await page.locator('.app-topbar-account').click();
+      await page
+        .getByRole('menuitem', { name: 'Impostazioni', exact: true })
+        .click();
+      await panel
+        .getByRole('button', { name: 'Suggerimenti', exact: true })
+        .click();
+    };
+    const close = () =>
+      panel.getByRole('button', { name: 'Chiudi', exact: true }).click();
+    await expect(ideas).toContainText('Nessuna novità');
+    await expect(plans).toContainText('Nessuna proposta');
+    await settings();
+    const discover = panel
+      .getByRole('group', { name: 'Eventi e curiosità' })
+      .getByLabel('Cerca opportunità nelle fonti consentite');
+    const visit = panel
+      .getByRole('group', { name: 'Corsi' })
+      .getByLabel('Quando apro la Home');
+    await discover.click();
+    await expect(discover).toBeChecked();
+    await visit.click();
+    await expect(visit).toBeChecked();
+    const seconds = panel.getByLabel('Intervallo in secondi');
+    await expect(seconds).toHaveValue('10');
+    await seconds.fill('2');
+    await panel.getByRole('button', { name: 'Salva', exact: true }).click();
+    await close();
+    await expect(plans).toContainText('Puoi finire il corso');
+    await expect(ideas).toContainText('Concerto in piazza');
+    const next = ideas.getByRole('button', { name: 'Suggerimento successivo' });
+    await next.focus();
+    await next.press('Enter');
+    await expect(ideas).toContainText('Mostra di fotografia');
+    await ideas
+      .getByRole('button', { name: 'Suggerimento precedente' })
+      .click();
+    await expect(ideas).toContainText('Concerto in piazza');
+    await ideas.getByRole('button', { name: /Concerto/ }).click();
+    const concert = page.getByRole('dialog', { name: 'Concerto in piazza' });
+    await concert.getByRole('button', { name: 'Scarta' }).click();
+    await expect(concert).toBeHidden();
+    await expect(ideas).toContainText('Mostra di fotografia');
+    await expect(next).toHaveCount(0);
+    await plans.getByRole('button', { name: /Puoi finire/ }).click();
+    const course = page.getByRole('dialog', { name: /Puoi finire/ });
+    await expect(course).toContainText('60 minuti');
+    await course.getByRole('button', { name: 'Più tardi' }).click();
+    await course.getByLabel(/Rimanda fino/).fill('2000-01-01T10:00');
+    await course.getByRole('button', { name: 'Salva' }).click();
+    await expect(course.getByRole('alert')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(course).toBeInViewport({ ratio: 0.99 });
+    const later = await page.evaluate(() => {
+      const now = new Date(Date.now() + 30 * 60000);
+      return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+    });
+    await course.getByLabel(/Rimanda fino/).fill(later);
+    await course.getByRole('button', { name: 'Salva' }).click();
+    await expect(course).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 940 });
+    await expect(plans).toContainText('Nessuna proposta');
+    await ideas.getByRole('button', { name: /Mostra di fotografia/ }).click();
+    await page
+      .getByRole('button', { name: 'Non suggerire questo tema' })
+      .click();
+    await expect(ideas).toContainText('Nessuna novità');
+    await settings();
+    await expect(seconds).toHaveValue('2');
+    await expect(discover).not.toBeChecked();
+    await discover.click();
+    await expect(discover).toBeChecked();
+    await close();
+    await page.reload();
+    await expect(ideas).toContainText('Mostra di fotografia');
+    await expect(ideas).not.toContainText('Concerto');
+    await expect(plans).toContainText('Nessuna proposta');
+    await expect(bell).toHaveText('');
+    await bell.click();
+    await expect(
+      page.getByRole('dialog', { name: 'Notifiche' }),
+    ).not.toContainText('Mostra di fotografia');
+  });
+});

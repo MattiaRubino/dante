@@ -291,8 +291,10 @@ import type {
   StructuralExclusionRequest,
   StructuralExclusionResponse,
   SuggestionPage,
+  SuggestionPreferencesParams,
   SuggestionResponse,
   SuggestionTopic,
+  SuggestionVisitParams,
   TagOperationRequest,
   TemporalConstraintEvaluationResponse,
   TemporalConstraintListResponse,
@@ -5405,6 +5407,71 @@ export const notificationStop = async (
   } as notificationStopResponse;
 };
 
+export type suggestionPreferencesResponse200 = {
+  data: SuggestionPage;
+  status: 200;
+};
+
+export type suggestionPreferencesResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type suggestionPreferencesResponseSuccess =
+  suggestionPreferencesResponse200 & {
+    headers: Headers;
+  };
+export type suggestionPreferencesResponseError =
+  suggestionPreferencesResponse422 & {
+    headers: Headers;
+  };
+
+export type suggestionPreferencesResponse =
+  suggestionPreferencesResponseSuccess | suggestionPreferencesResponseError;
+
+export const getSuggestionPreferencesUrl = (
+  params: SuggestionPreferencesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/suggestions/preferences?${stringifiedParams}`
+    : `/api/v1/suggestions/preferences`;
+};
+
+/**
+ * @summary Suggestion Preferences
+ */
+export const suggestionPreferences = async (
+  params: SuggestionPreferencesParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<suggestionPreferencesResponse> => {
+  const res = await (fetchFn ?? fetch)(getSuggestionPreferencesUrl(params), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: suggestionPreferencesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as suggestionPreferencesResponse;
+};
+
 export type suggestionRespondResponse204 = {
   data: void;
   status: 204;
@@ -5536,23 +5603,46 @@ export type suggestionVisitResponse200 = {
   status: 200;
 };
 
+export type suggestionVisitResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
 export type suggestionVisitResponseSuccess = suggestionVisitResponse200 & {
   headers: Headers;
 };
-export type suggestionVisitResponse = suggestionVisitResponseSuccess;
+export type suggestionVisitResponseError = suggestionVisitResponse422 & {
+  headers: Headers;
+};
 
-export const getSuggestionVisitUrl = () => {
-  return `/api/v1/suggestions/visit`;
+export type suggestionVisitResponse =
+  suggestionVisitResponseSuccess | suggestionVisitResponseError;
+
+export const getSuggestionVisitUrl = (params: SuggestionVisitParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/suggestions/visit?${stringifiedParams}`
+    : `/api/v1/suggestions/visit`;
 };
 
 /**
  * @summary Suggestion List
  */
 export const suggestionVisit = async (
+  params: SuggestionVisitParams,
   options?: RequestInit,
   fetchFn?: typeof globalThis.fetch,
 ): Promise<suggestionVisitResponse> => {
-  const res = await (fetchFn ?? fetch)(getSuggestionVisitUrl(), {
+  const res = await (fetchFn ?? fetch)(getSuggestionVisitUrl(params), {
     ...options,
     method: 'POST',
   });

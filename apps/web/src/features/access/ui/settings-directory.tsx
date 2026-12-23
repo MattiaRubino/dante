@@ -15,6 +15,7 @@ const icons = {
   notifications: 'M4 17h16l-2-4V9A6 6 0 0 0 6 9v4zM10 20q2 3 4 0',
   accessibility:
     'M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M3 8q9 3 18 0 M12 10v4l-5 8M12 14l5 8',
+  suggestions: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
   memory: 'M6 3h12v18l-6-4-6 4V3z M9 7h6 M9 11h6',
   personalization: 'M12 2q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z',
   voice: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4',
@@ -62,7 +63,18 @@ export function useDirectory() {
   const c = settingsCatalogue[i18n.resolvedLanguage === 'en' ? 'en' : 'it'];
   const p = a.firstProfile;
   const memory = t(($) => $.common.shell.memory, { returnObjects: true });
+  const suggestions = t(($) => $.common.home.suggestions, {
+    returnObjects: true,
+  });
   const entries = {
+    suggestions: {
+      title: suggestions.title,
+      terms: [
+        suggestions.interests,
+        suggestions.courses,
+        suggestions.automatic,
+      ],
+    },
     memory: {
       title: memory.title,
       terms: [memory.minutes, memory.period, memory.pause, memory.forget],
@@ -125,6 +137,7 @@ export function useDirectory() {
         'calendar',
         'personalization',
         'memory',
+        'suggestions',
         'ai',
         'voice',
         'integrations',

@@ -6026,42 +6026,6 @@
         "title": "ConstraintFindingResponse",
         "type": "object"
       },
-      "CourseSuggestion": {
-        "properties": {
-          "deadline": {
-            "format": "date-time",
-            "title": "Deadline",
-            "type": "string"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/Origin"
-          },
-          "ref": {
-            "format": "uuid",
-            "title": "Ref",
-            "type": "string"
-          },
-          "version": {
-            "format": "uuid",
-            "title": "Version",
-            "type": "string"
-          },
-          "windows": {
-            "items": {
-              "$ref": "#/components/schemas/Window"
-            },
-            "title": "Windows",
-            "type": "array"
-          },
-          "zone": {
-            "title": "Zone",
-            "type": "string"
-          }
-        },
-        "required": ["ref", "version", "zone", "deadline", "windows", "origin"],
-        "title": "CourseSuggestion",
-        "type": "object"
-      },
       "CreateActivityRequest": {
         "additionalProperties": false,
         "description": "Minimum B01 CreateActivity command; placement is not an Activity field.",
@@ -9601,6 +9565,73 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HomeSuggestion": {
+        "properties": {
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "version": {
+            "format": "uuid",
+            "title": "Version",
+            "type": "string"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "title": "Windows",
+            "type": "array"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "version",
+          "zone",
+          "deadline",
+          "windows",
+          "origin",
+          "title",
+          "detail"
+        ],
+        "title": "HomeSuggestion",
         "type": "object"
       },
       "Interval": {
@@ -21126,7 +21157,7 @@
           "cards": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/CourseSuggestion"
+              "$ref": "#/components/schemas/HomeSuggestion"
             },
             "title": "Cards",
             "type": "array"
@@ -21192,15 +21223,22 @@
             "title": "Ref",
             "type": "string"
           },
+          "topic": {
+            "$ref": "#/components/schemas/SuggestionSubject"
+          },
           "version": {
             "format": "uuid",
             "title": "Version",
             "type": "string"
           }
         },
-        "required": ["ref", "version", "action"],
+        "required": ["topic", "ref", "version", "action"],
         "title": "SuggestionResponse",
         "type": "object"
+      },
+      "SuggestionSubject": {
+        "enum": ["courses", "interests"],
+        "type": "string"
       },
       "SuggestionTopic": {
         "additionalProperties": false,
@@ -21225,6 +21263,9 @@
             ],
             "title": "Policy Ref"
           },
+          "topic": {
+            "$ref": "#/components/schemas/SuggestionSubject"
+          },
           "version": {
             "anyOf": [
               {
@@ -21238,7 +21279,7 @@
             "title": "Version"
           }
         },
-        "required": ["version", "policy_ref", "origins"],
+        "required": ["topic", "version", "policy_ref", "origins"],
         "title": "SuggestionTopic",
         "type": "object"
       },
@@ -35330,6 +35371,47 @@
         "tags": ["notifications"]
       }
     },
+    "/api/v1/suggestions/preferences": {
+      "post": {
+        "operationId": "suggestionPreferences",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "topic",
+            "required": true,
+            "schema": {
+              "enum": ["courses", "interests"],
+              "title": "Topic",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggestion Preferences",
+        "tags": ["suggestions"]
+      }
+    },
     "/api/v1/suggestions/respond": {
       "post": {
         "operationId": "suggestionRespond",
@@ -35397,6 +35479,18 @@
     "/api/v1/suggestions/visit": {
       "post": {
         "operationId": "suggestionVisit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "topic",
+            "required": true,
+            "schema": {
+              "enum": ["courses", "interests"],
+              "title": "Topic",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -35407,6 +35501,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Suggestion List",

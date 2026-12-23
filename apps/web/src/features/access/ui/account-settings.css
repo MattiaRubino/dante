@@ -746,3 +746,38 @@ body:has(.settings-window[open]) {
   min-width: 0;
   width: 45%;
 }
+
+.idea-settings fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  gap: 12px;
+  border: 0;
+}
+.idea-settings legend {
+  font-weight: 650;
+}
+.idea-settings label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.settings-window .idea-settings input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--dante-theme-shell-chrome-active);
+}
+.settings-window .idea-settings input[type='number'] {
+  width: 7em;
+}
+.idea-settings form {
+  border-top: 1px solid var(--settings-line);
+}
+.idea-settings p {
+  color: var(--settings-hint);
+}
+.idea-settings button {
+  justify-self: start;
+}

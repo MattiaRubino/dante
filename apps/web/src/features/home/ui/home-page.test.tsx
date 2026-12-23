@@ -17,6 +17,7 @@ import {
   vi,
 } from 'vitest';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { i18n } from '../../../bootstrap/i18n';
 import { subscribeTemporalTimelineInvalidation } from '../../temporal/timeline-invalidation';
 import {
@@ -176,6 +177,14 @@ describe('HomePage M1 visual materialization', () => {
     expect(screen.getByText('Ora e prossimo')).toBeTruthy();
     expect(screen.getByText('In evidenza')).toBeTruthy();
     expect(screen.getByText('Per te')).toBeTruthy();
+    expect(screen.queryByText('Uscita fotografica al tramonto')).toBeNull();
+    expect(
+      within(screen.getByRole('article', { name: 'In evidenza' })).queryByText(
+        'Revisione concept',
+      ),
+    ).toBeNull();
+    expect(screen.getByText('Nessuna novità per ora')).toBeTruthy();
+    expect(screen.getByText('Nessuna proposta per ora')).toBeTruthy();
     expect(screen.getAllByText('Corpo').length).toBeGreaterThan(0);
     expect(
       screen.getByRole('button', { name: 'Apri Cattura rapida' }),
@@ -366,7 +375,12 @@ describe('private Home session', () => {
         });
       });
     try {
-      const view = render(<HomePage chatSession={original} />);
+      const client = new QueryClient();
+      const view = render(<HomePage chatSession={original} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
       const draft = 'Domanda privata';
       const field = await screen.findByLabelText(
         'Scrivi a DANTE',

@@ -21,6 +21,7 @@ export const SuggestionResponse = /*#__PURE__*/ zod.object({
     ]),
   ),
   ref: /*#__PURE__*/ zod.uuid(),
+  topic: /*#__PURE__*/ zod.enum(['courses', 'interests']),
   version: /*#__PURE__*/ zod.uuid(),
 });
 

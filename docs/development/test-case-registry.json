@@ -557,7 +557,7 @@
       "path": "apps/web/e2e/auth/home-chat.spec.ts",
       "suite": "browser-real-stack",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise competing tabs, revoked excerpts, temporal validation and a lost receipt beyond the latest window. Exercise a two-day plan, alternative selection after reload and joint readback. Exercise confirmed creation, move, undo, resize, unschedule, restore, deletion refusal and reread across reloads. Exercise live day, follow-up, empty personal memory and authenticated chat from Home through the generated client and disposable PostgreSQL. Test the wider expanded composer independently of message width, restoration of normal width, branch edits, drafts, IME, responsive reflow, retry keys, paging, deletion across tabs and reload after a lost receipt. Separate browser fixtures inject pending snapshots and long Markdown, while stop reads the real committed state.",
+      "purpose": "Check separate Per te and In evidenza contents, opt-in and suppression, rotation settings and notification independence. Exercise competing tabs, revoked excerpts, temporal validation and a lost receipt beyond the latest window. Exercise a two-day plan, alternative selection after reload and joint readback. Exercise confirmed creation, move, undo, resize, unschedule, restore, deletion refusal and reread across reloads. Exercise live day, follow-up, empty personal memory and authenticated chat from Home through the generated client and disposable PostgreSQL. Test the wider expanded composer independently of message width, restoration of normal width, branch edits, drafts, IME, responsive reflow, retry keys, paging, deletion across tabs and reload after a lost receipt. Separate browser fixtures inject pending snapshots and long Markdown, while stop reads the real committed state.",
       "invariant": "A view change never submits a turn. Only explicit sends create replies. Reload, archive, version and delete maintain ownership.",
       "status": "QUALIFIED"
     },
@@ -6274,6 +6274,14 @@
       "contract_id": "AI-ATTENTION",
       "purpose": "Exercise cause, opportunity identity, deadline margins, quotas, quiet hours and backlog arbitration.",
       "invariant": "Only independently eligible and still useful opportunities compete for optional attention. Uncertain timing cannot authorize an interruption.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/features/home/ui/orientation/suggestions.test.tsx",
+      "suite": "web-unit-component",
+      "contract_id": "AI-ATTENTION",
+      "purpose": "Advance the Home carousel clock with deterministic authorized responses and revoke an idea between displays.",
+      "invariant": "Rotation pauses while reading or when reduced motion is requested. Manual navigation never restores withdrawn ideas.",
       "status": "QUALIFIED"
     },
     {

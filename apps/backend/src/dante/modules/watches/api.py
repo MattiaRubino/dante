@@ -221,13 +221,18 @@ async def opened(q: OpenNotification, service: OwnerPanel) -> NotificationBadge:
 suggestion_router = APIRouter(prefix="/api/v1/suggestions", tags=["suggestions"])
 
 
+type SuggestionSubject = Literal["courses", "interests"]
+
+
 class SuggestionTopic(NotificationInput):
+    topic: SuggestionSubject
     version: UUID | None
     policy_ref: UUID | None
     origins: list[SuggestionOrigin] = Field(max_length=3)
 
 
 class SuggestionResponse(NotificationInput):
+    topic: SuggestionSubject
     ref: UUID
     version: UUID
     action: Literal["dismiss", "later"]
@@ -236,38 +241,62 @@ class SuggestionResponse(NotificationInput):
     )
 
 
-def _suggestions(panel: Panel) -> Suggestions:
+def _instance(panel: Panel, topic: SuggestionSubject) -> Suggestions | None:
     runtime = panel.policy
-    if not isinstance(runtime, WatchRuntime) or runtime.suggestions is None:
+    if not isinstance(runtime, WatchRuntime) or not any(
+        f.owner == panel.owner for f in runtime.grants
+    ):
+        return None
+    return runtime.interests if topic == "interests" else runtime.suggestions
+
+
+def _suggestions(panel: Panel, topic: SuggestionSubject) -> Suggestions:
+    service = _instance(panel, topic)
+    if service is None:
         raise _problem("unavailable", 503)
-    return runtime.suggestions
+    return service
 
 
 @suggestion_router.post("/visit", operation_id="suggestionVisit")
-async def suggestion_list(request: Request, ctx: Context) -> SuggestionPage:
+async def suggestion_list(
+    request: Request, ctx: Context, topic: SuggestionSubject
+) -> SuggestionPage:
     service = for_owner(request, ctx)
-    if (
-        service is None
-        or not isinstance(service.policy, WatchRuntime)
-        or service.policy.suggestions is None
-    ):
+    if service is None or _instance(service, topic) is None:
         return SuggestionPage(None, None, (), ())
-    return await suggestion_visit(service)
+    return await suggestion_visit(service, topic)
 
 
-async def suggestion_visit(service: OwnerPanel) -> SuggestionPage:
+@suggestion_router.post("/preferences", operation_id="suggestionPreferences")
+async def suggestion_preferences(
+    request: Request, ctx: Context, topic: SuggestionSubject
+) -> SuggestionPage:
+    service = for_owner(request, ctx)
+    if service is None or _instance(service, topic) is None:
+        return SuggestionPage(None, None, (), ())
+    with _boundary():
+        return await _suggestions(service, topic).preferences(service)
+
+
+async def suggestion_visit(
+    service: OwnerPanel, topic: SuggestionSubject = "courses"
+) -> SuggestionPage:
     # Only the explicit visit can present cards. Badge and watch listing never call it.
     with _boundary():
-        return await _suggestions(service).visit(service)
+        return await _suggestions(service, topic).visit(service)
 
 
 @suggestion_router.post("/topic", operation_id="suggestionTopicChange", status_code=204)
 async def suggestion_topic(q: SuggestionTopic, service: OwnerPanel) -> None:
     with _boundary():
-        await _suggestions(service).switch(service, q.version, frozenset(q.origins), q.policy_ref)
+        await _suggestions(service, q.topic).switch(
+            service, q.version, frozenset(q.origins), q.policy_ref
+        )
 
 
 @suggestion_router.post("/respond", operation_id="suggestionRespond", status_code=204)
 async def suggestion_respond(q: SuggestionResponse, service: OwnerPanel) -> None:
     with _boundary():
-        await _suggestions(service).respond(service, q.ref, q.version, q.action, q.local_until)
+        await _suggestions(service, q.topic).respond(
+            service, q.ref, q.version, q.action, q.local_until
+        )

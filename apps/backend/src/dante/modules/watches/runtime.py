@@ -24,14 +24,16 @@ class WatchRuntime:
     policy: Policy
     grants: tuple[Fence, ...]
     suggestions: Suggestions | None = None
+    interests: Suggestions | None = None
     _ready: set[Fence] = field(default_factory=set, init=False)
 
     async def source_changed(
         self, factory: async_sessionmaker[AsyncSession], fence: Fence, source: UUID
     ) -> None:
         """Trusted owner callback. Not a new watch and never triggered by publication."""
-        if self.suggestions is not None and fence in self._ready:
-            await self.suggestions.review(factory, self, fence, source)
+        for service in (self.suggestions, self.interests):
+            if service is not None and fence in self._ready:
+                await service.review(factory, self, fence, source)
 
     def current(self, owner: Owner, epoch: int) -> Fence | None:
         return self.policy.current(owner, epoch)
@@ -91,3 +93,5 @@ class WatchRuntime:
             self._ready.clear()
             if self.suggestions is not None:
                 self.suggestions.clear()
+            if self.interests is not None:
+                self.interests.clear()

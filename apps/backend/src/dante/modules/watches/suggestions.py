@@ -15,24 +15,27 @@ from dante.modules.intelligence.application.attention import (
 )
 from dante.modules.temporal.availability import Question, Status, Window, assess
 from dante.modules.temporal.course_plan import Witness, verify
+from dante.platform.database.mappings.attention import AttentionEntryRow as Entry
 from dante.platform.time import resolve_local_time
 
 from . import authority
 from .attention_budget import entry, get
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Policy
-from .opportunities import COURSES, Catalog, Coordinator, Course, Signal
+from .opportunities import Candidate, Catalog, Coordinator, Interest, Proof, Signal
 from .panel import Panel
 
 
 @dataclass(frozen=True, slots=True)
-class CourseSuggestion:
+class HomeSuggestion:
     ref: UUID
     version: UUID
     zone: str
     deadline: datetime
     windows: tuple[Window, ...]
     origin: Origin
+    title: str | None
+    detail: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,17 +44,17 @@ class SuggestionPage:
     policy_ref: UUID | None
     available: tuple[Origin, ...]
     origins: tuple[Origin, ...]
-    cards: tuple[CourseSuggestion, ...] = ()
+    cards: tuple[HomeSuggestion, ...] = ()
 
 
 async def effective(
-    db: AsyncSession, owner: Owner, catalog: Catalog | None
+    topic_ref: UUID, db: AsyncSession, owner: Owner, catalog: Catalog | None
 ) -> tuple[SuggestionPage, Catalog | None]:
-    topic = await get(db, owner, "TOPIC", COURSES)
+    topic = await get(db, owner, "TOPIC", topic_ref)
     enabled = []
     if topic and topic.state == "ON" and catalog and topic.basis_ref == catalog.revision:
         for origin in sorted(catalog.origins):
-            grant = await get(db, owner, "TOPIC", origin_permission(COURSES, origin))
+            grant = await get(db, owner, "TOPIC", origin_permission(topic_ref, origin))
             if grant and grant.state == "ON" and grant.basis_ref == topic.version_ref:
                 enabled.append(origin)
     page = SuggestionPage(
@@ -83,7 +86,7 @@ class Prepared:
     fence: Fence
     version: UUID
     policy: Catalog
-    results: tuple[tuple[Course, Witness], ...]
+    results: tuple[tuple[Candidate, Proof], ...]
 
 
 @dataclass(slots=True)
@@ -96,7 +99,7 @@ class Suggestions:
 
     async def _snapshot(
         self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
-    ) -> tuple[Course, ...]:
+    ) -> tuple[Candidate, ...]:
         """Account lock held. A different process must observe the same isolation."""
         active = {}
         for source in sorted(catalog.sources):
@@ -139,7 +142,9 @@ class Suggestions:
             if not gate or gate.version_ref != expected or gate.state != "OFF":
                 return False
             now = await authorized(db, policy, f, root)
-            _, catalog = await effective(db, f.owner, allowed(policy, self.source, f, now))
+            _, catalog = await effective(
+                self.source.topic, db, f.owner, allowed(policy, self.source, f, now)
+            )
             if not catalog or source not in catalog.sources or now >= root.ends_at:
                 return False
             isolated: set[UUID] = set()
@@ -152,7 +157,7 @@ class Suggestions:
 
     async def _unsuppressed(
         self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime, *, advance: bool
-    ) -> tuple[Course, ...]:
+    ) -> tuple[Candidate, ...]:
         selected = []
         for row in await self._snapshot(db, f, catalog, now):
             if advance and row.origin is Origin.VISIT:
@@ -173,7 +178,9 @@ class Suggestions:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
             now = await authorized(db, policy, f, root)
-            settings, catalog = await effective(db, f.owner, allowed(policy, self.source, f, now))
+            settings, catalog = await effective(
+                self.source.topic, db, f.owner, allowed(policy, self.source, f, now)
+            )
             if (
                 not catalog
                 or source not in catalog.sources
@@ -200,7 +207,9 @@ class Suggestions:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
             now = await authorized(db, policy, f, root)
-            settings, live = await effective(db, f.owner, allowed(policy, self.source, f, now))
+            settings, live = await effective(
+                self.source.topic, db, f.owner, allowed(policy, self.source, f, now)
+            )
             if settings.version == version and now < root.ends_at and live == catalog:
                 remaining = set(await self._unsuppressed(db, f, catalog, now, advance=True))
                 valid = tuple((row, witness) for row, witness in proofs if row in remaining)
@@ -217,7 +226,7 @@ class Suggestions:
         """CAS all origin permissions together. Re-enabling requires a fresh policy."""
         async with panel.factory.begin() as db:
             f, now, until = await panel._scope(db, stop=not requested)
-            old = await get(db, panel.owner, "TOPIC", COURSES)
+            old = await get(db, panel.owner, "TOPIC", self.source.topic)
             if (old.version_ref if old else None) != version:
                 raise WorkError("revision_conflict")
             catalog = allowed(panel.policy, self.source, f, now) if requested else None
@@ -231,7 +240,15 @@ class Suggestions:
             if old is None:
                 if not catalog:
                     return
-                old = entry(panel.owner, "TOPIC", COURSES, COURSES, catalog.revision, "ON", now)
+                old = entry(
+                    panel.owner,
+                    "TOPIC",
+                    self.source.topic,
+                    self.source.topic,
+                    catalog.revision,
+                    "ON",
+                    now,
+                )
                 db.add(old)
             else:
                 old.version_ref, old.state, old.changed_at = (
@@ -242,7 +259,7 @@ class Suggestions:
                 if catalog:
                     old.basis_ref = catalog.revision
             for origin in Origin:
-                key = origin_permission(COURSES, origin)
+                key = origin_permission(self.source.topic, origin)
                 grant = await get(db, panel.owner, "TOPIC", key)
                 if grant:
                     grant.basis_ref, grant.version_ref, grant.changed_at = (
@@ -276,7 +293,7 @@ class Suggestions:
         async with panel.factory.begin() as db:
             _, now, until = await panel._scope(db, stop=action == "dismiss")
             row = await get(db, panel.owner, "PANEL", ref)
-            if not row or row.topic_ref != COURSES:
+            if not row or row.topic_ref != self.source.topic:
                 raise WorkError("missing")
             if row.version_ref != version or row.state == "DISMISSED":
                 raise WorkError("revision_conflict")
@@ -297,11 +314,20 @@ class Suggestions:
         self._ready.pop(panel.owner, None)
         self.source.counts[Signal.SNOOZED if resume else Signal.DISMISSED] += 1
 
+    async def preferences(self, panel: Panel) -> SuggestionPage:
+        """Settings never read the catalog contents or authorize publication."""
+        async with panel.factory.begin() as db:
+            f, now, _ = await panel._scope(db, stop=True)
+            page, _ = await effective(
+                self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, now)
+            )
+            return page
+
     async def visit(self, panel: Panel) -> SuggestionPage:
         async with panel.factory.begin() as db:
             f, now, until = await panel._scope(db)
             initial, catalog = await effective(
-                db, panel.owner, allowed(panel.policy, self.source, f, now)
+                self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, now)
             )
             if not catalog or not initial.version or now >= until:
                 return initial
@@ -322,21 +348,17 @@ class Suggestions:
         async with panel.factory.begin() as db:
             active, now, until = await panel._scope(db)
             settings, live = await effective(
-                db, panel.owner, allowed(panel.policy, self.source, active, now)
+                self.source.topic, db, panel.owner, allowed(panel.policy, self.source, active, now)
             )
             if active != f or settings.version != version or live != catalog or now >= until:
                 return settings
-            pending = []
+            pending: list[tuple[Candidate, Entry | None, tuple[Window, ...], datetime]] = []
             still_current = set(await self._snapshot(db, f, catalog, now))
             for row in rows:
                 if row not in still_current:
                     continue
                 proof = proofs.get(row)
-                if (
-                    not proof
-                    or proof.problem != row.problem
-                    or row.problem.zone != panel.ctx.effective_zone_id
-                ):
+                if not proof:
                     continue
                 item = row.opportunity
                 old = await get(db, panel.owner, "PANEL", item.key)
@@ -344,6 +366,16 @@ class Suggestions:
                     continue
                 limit = min(item.deadline, catalog.until)
                 if now >= limit:
+                    continue
+                if isinstance(row, Interest):
+                    if proof == row:
+                        pending.append((row, old, (), limit))
+                    continue
+                if (
+                    not isinstance(proof, Witness)
+                    or proof.problem != row.problem
+                    or row.problem.zone != panel.ctx.effective_zone_id
+                ):
                     continue
                 verified = verify(row.problem, proof.sittings)
                 windows = tuple(Window(s.start, s.end) for s in verified.sittings)
@@ -367,7 +399,7 @@ class Suggestions:
             # guards above. No solver or external I/O after this fence.
             active, now, until = await panel._scope(db)
             base = allowed(panel.policy, self.source, active, now)
-            settings, live = await effective(db, panel.owner, base)
+            settings, live = await effective(self.source.topic, db, panel.owner, base)
             if active != f or settings.version != version or live != catalog or now >= until:
                 return settings
             present = set(await self._snapshot(db, f, catalog, now))
@@ -397,7 +429,14 @@ class Suggestions:
                     continue
                 if old is None:
                     old = entry(
-                        panel.owner, "PANEL", item.key, COURSES, item.material, "SHOWN", now, limit
+                        panel.owner,
+                        "PANEL",
+                        item.key,
+                        self.source.topic,
+                        item.material,
+                        "SHOWN",
+                        now,
+                        limit,
                     )
                     db.add(old)
                     created += 1
@@ -409,8 +448,15 @@ class Suggestions:
                     old.state, old.resume_at, old.changed_at = "SHOWN", None, now
                     old.basis_ref, old.version_ref, old.use_before = item.material, uuid7(), limit
                 cards.append(
-                    CourseSuggestion(
-                        item.key, old.version_ref, row.problem.zone, limit, windows, row.origin
+                    HomeSuggestion(
+                        item.key,
+                        old.version_ref,
+                        panel.ctx.effective_zone_id,
+                        limit,
+                        windows,
+                        row.origin,
+                        row.title if isinstance(row, Interest) else None,
+                        row.detail if isinstance(row, Interest) else None,
                     )
                 )
         self.source.counts[Signal.ELIGIBLE] += len(cards)

@@ -327,7 +327,7 @@ export function HomeShell({
               onPointerCancelCapture={handleWorldFocusPointerCancelCapture}
               onClickCapture={handleWorldFocusClickCapture}
             >
-              <Orientation />
+              <Orientation session={chatSession} />
               <CentralStage />
             </div>
           </div>

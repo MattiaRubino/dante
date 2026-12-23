@@ -16,6 +16,7 @@ export const SuggestionTopic = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.uuid(),
     /*#__PURE__*/ zod.null(),
   ]),
+  topic: /*#__PURE__*/ zod.enum(['courses', 'interests']),
   version: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.uuid(),
     /*#__PURE__*/ zod.null(),

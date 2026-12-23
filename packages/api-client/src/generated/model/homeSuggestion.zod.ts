@@ -6,10 +6,18 @@
  */
 import * as zod from 'zod/mini';
 
-export const CourseSuggestion = /*#__PURE__*/ zod.object({
+export const HomeSuggestion = /*#__PURE__*/ zod.object({
   deadline: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+  detail: /*#__PURE__*/ zod.union([
+    /*#__PURE__*/ zod.string(),
+    /*#__PURE__*/ zod.null(),
+  ]),
   origin: /*#__PURE__*/ zod.enum(['visit', 'review', 'discovery']),
   ref: /*#__PURE__*/ zod.uuid(),
+  title: /*#__PURE__*/ zod.union([
+    /*#__PURE__*/ zod.string(),
+    /*#__PURE__*/ zod.null(),
+  ]),
   version: /*#__PURE__*/ zod.uuid(),
   windows: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
@@ -20,5 +28,5 @@ export const CourseSuggestion = /*#__PURE__*/ zod.object({
   zone: /*#__PURE__*/ zod.string(),
 });
 
-export type CourseSuggestion = zod.input<typeof CourseSuggestion>;
-export type CourseSuggestionOutput = zod.output<typeof CourseSuggestion>;
+export type HomeSuggestion = zod.input<typeof HomeSuggestion>;
+export type HomeSuggestionOutput = zod.output<typeof HomeSuggestion>;

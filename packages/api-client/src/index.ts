@@ -4,6 +4,7 @@ export {
   memoryList,
   memoryApply,
   suggestionVisit,
+  suggestionPreferences,
   suggestionTopicChange,
   suggestionRespond,
   notificationBadge,

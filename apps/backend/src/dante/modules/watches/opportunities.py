@@ -19,6 +19,9 @@ from .authority import Fence, Owner
 COURSES = UUID("d712fa6a-b456-4133-9bc5-31261392e36a")
 
 
+INTERESTS = UUID("c611e25a-f1d7-434f-8ae6-cbf614ae188e")
+
+
 class Signal(StrEnum):
     DUPLICATE = "duplicate"
     ISOLATED = "isolated"
@@ -99,12 +102,46 @@ class Catalog:
 
 
 @dataclass(frozen=True, slots=True)
+class Interest:
+    """Plain informational discovery certified relevant by the local owner source."""
+
+    opportunity: Opportunity
+    title: str
+    detail: str
+
+    def __post_init__(self) -> None:
+        if self.opportunity.topic != INTERESTS or any(
+            not text.strip() or len(text) > maximum or not text.isprintable()
+            for text, maximum in ((self.title, 100), (self.detail, 280))
+        ):
+            raise ValueError("invalid interest")
+
+    @property
+    def origin(self) -> Origin:
+        return self.opportunity.origin
+
+    @property
+    def until(self) -> datetime:
+        return self.opportunity.deadline
+
+
+type Candidate = Course | Interest
+type Proof = Witness | Interest
+
+
+@dataclass(frozen=True, slots=True)
 class Snapshot:
     source: UUID
-    records: tuple[Course, ...]
+    records: tuple[Candidate, ...]
 
 
-def permitted(record: Course, policy: Catalog, owner: Owner, now: datetime) -> bool:
+def permitted(record: Candidate, policy: Catalog, owner: Owner, now: datetime) -> bool:
+    if isinstance(record, Interest):
+        return (
+            now < policy.until
+            and record.origin in policy.origins
+            and record.opportunity.eligible(owner.person, now)
+        )
     p = record.problem
     return (
         now < policy.until
@@ -118,7 +155,9 @@ def permitted(record: Course, policy: Catalog, owner: Owner, now: datetime) -> b
     )
 
 
-def prepare(record: Course, seconds: float) -> Witness | None:
+def prepare(record: Candidate, seconds: float) -> Proof | None:
+    if isinstance(record, Interest):
+        return record
     result = solve(record.problem, seconds=seconds)
     if result.witness is None:
         return None
@@ -131,13 +170,14 @@ class Coordinator:
 
     policy: Callable[[Fence], Catalog | None]
     read: Callable[[Fence, UUID, frozenset[Origin]], Snapshot | None]
+    topic: UUID = COURSES
     counts: Counter[Signal] = field(default_factory=Counter, init=False)
     _running: set[Owner] = field(default_factory=set, init=False)
 
     def candidates(
         self, f: Fence, policy: Catalog, now: datetime, isolated: set[UUID]
-    ) -> tuple[Course, ...]:
-        by_key: dict[tuple[UUID, UUID], Course] = {}
+    ) -> tuple[Candidate, ...]:
+        by_key: dict[tuple[UUID, UUID], Candidate] = {}
         batch = []
         for source in sorted(policy.sources):
             try:
@@ -150,9 +190,11 @@ class Coordinator:
                 isolated.add(source)
                 self.counts[Signal.ISOLATED] += 1
                 continue
-            unique: dict[tuple[UUID, UUID], Course] = {}
+            unique: dict[tuple[UUID, UUID], Candidate] = {}
             for record in page.records:
-                if not permitted(record, policy, f.owner, now):
+                if record.opportunity.topic != self.topic or not permitted(
+                    record, policy, f.owner, now
+                ):
                     self.counts[Signal.BLOCKED] += 1
                     continue
                 item = record.opportunity
@@ -178,8 +220,8 @@ class Coordinator:
         )
 
     async def compute(
-        self, owner: Owner, rows: tuple[Course, ...], policy: Catalog
-    ) -> tuple[tuple[Course, Witness], ...]:
+        self, owner: Owner, rows: tuple[Candidate, ...], policy: Catalog
+    ) -> tuple[tuple[Candidate, Proof], ...]:
         # Never hold account/Temporal locks or a DB connection while solving.
         if not rows:
             return ()

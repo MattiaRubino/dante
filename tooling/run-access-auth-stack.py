@@ -10,10 +10,23 @@ from uuid import UUID, uuid7
 
 import psycopg
 from dante.auth.email import normalize_email
+from dante.modules.intelligence.application.attention import Opportunity, Origin
+from dante.modules.intelligence.application.automation import Cause
+from dante.modules.temporal.availability import Window
+from dante.modules.temporal.course_plan import Problem
 from dante.modules.watches.authority import Fence, Owner
 from dante.modules.watches.availability import Profile
 from dante.modules.watches.commands import Mandate, intent
+from dante.modules.watches.opportunities import (
+    INTERESTS,
+    Catalog,
+    Coordinator,
+    Course,
+    Interest,
+    Snapshot,
+)
 from dante.modules.watches.runtime import WatchRuntime
+from dante.modules.watches.suggestions import Suggestions
 from dante.platform.config.settings import Settings
 from psycopg import sql
 
@@ -47,7 +60,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 623-625: fresh Home chat accounts, one per browser. Never share with auth journeys.
 # 626-628: dedicated synthetic calendar monitoring grants, one per browser.
 # 629-631: isolated personal memory, no watch grants.
-_E2E_ACCOUNT_COUNT = 631
+# 632-634: Per te only, one isolated catalog per browser.
+_E2E_ACCOUNT_COUNT = 634
 
 
 class SyntheticAuthority:
@@ -55,6 +69,93 @@ class SyntheticAuthority:
 
     def __init__(self) -> None:
         self.grants: dict[Owner, Fence] = {}
+        self.catalogs: dict[Fence, Catalog] = {}
+        self.courses: dict[Fence, Course] = {}
+        self.interests: dict[Fence, Snapshot] = {}
+
+    def seed_course(self, f: Fence, now: datetime) -> None:
+        source = uuid7()
+        self.catalogs[f] = Catalog(
+            uuid7(), f.valid_until, frozenset({source}), frozenset(Origin), 2, 2, 1
+        )
+        slots = tuple(
+            Window(t, t + timedelta(minutes=70))
+            for t in (
+                now.replace(hour=9, minute=0, second=0, microsecond=0)
+                + timedelta(days=i)
+                for i in (1, 2)
+            )
+        )
+        problem = Problem(
+            uuid7(),
+            f.owner.person,
+            uuid7(),
+            uuid7(),
+            "Europe/Rome",
+            slots,
+            120,
+            30,
+            60,
+            10,
+            2,
+            complete=True,
+        )
+        self.interests[f] = Snapshot(
+            source,
+            tuple(
+                Interest(
+                    Opportunity(
+                        f.owner.person,
+                        f.owner.person,
+                        INTERESTS,
+                        uuid7(),
+                        uuid7(),
+                        uuid7(),
+                        Origin.DISCOVERY,
+                        Cause.EXTERNAL_CHANGE,
+                        uuid7(),
+                        slots[i].start,
+                        1,
+                    ),
+                    title,
+                    detail,
+                )
+                for i, (title, detail) in enumerate(
+                    (
+                        ("Concerto in piazza", "Musica dal vivo all’aperto."),
+                        (
+                            "Mostra di fotografia",
+                            "Un percorso tra le immagini della città.",
+                        ),
+                    )
+                )
+            ),
+        )
+        self.courses[f] = Course(
+            uuid7(),
+            uuid7(),
+            problem,
+            slots[0].start,
+            Origin.VISIT,
+            Cause.USER_COMMAND,
+            uuid7(),
+        )
+
+    def ideas(
+        self, f: Fence, source: UUID, origins: frozenset[Origin]
+    ) -> Snapshot | None:
+        snapshot = self.interests.get(f)
+        if not snapshot or snapshot.source != source:
+            return None
+        return snapshot if Origin.DISCOVERY in origins else Snapshot(source, ())
+
+    def snapshot(
+        self, f: Fence, source: UUID, origins: frozenset[Origin]
+    ) -> Snapshot | None:
+        catalog = self.catalogs.get(f)
+        if not catalog or source not in catalog.sources:
+            return None
+        return Snapshot(source, (self.courses[f],) if Origin.VISIT in origins else ())
 
     def current(self, owner: Owner, epoch: int) -> Fence | None:
         return self.grants.get(owner) if epoch == 1 else None
@@ -407,7 +508,7 @@ def _seed_account_with_e2e_accounts(
                 )
                 # Temporal scenarios start after the first Home offer. Keep the
                 # profile empty, as if the user closed the prompt without saving.
-                if 626 <= index <= 628:
+                if 626 <= index <= 628 or 632 <= index <= 634:
                     result = connection.execute(
                         "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
                         (account_ref, uuid7()),
@@ -421,9 +522,12 @@ def _seed_account_with_e2e_accounts(
                         """INSERT INTO dante.watch_epoch VALUES (%s,%s,1,%s,1,'OPEN',%s,%s,1,1)""",
                         (*owner.key, fence.history, now - timedelta(hours=1), end),
                     )
-                    _seed_due_check(connection, owner, now)
+                    if index >= 632:
+                        authority.seed_course(fence, now)
+                    else:
+                        _seed_due_check(connection, owner, now)
                     authority.grants[owner] = fence
-                if 61 <= index <= 622 or 626 <= index <= 631:
+                if 61 <= index <= 622 or 626 <= index <= 634:
                     connection.execute(
                         """
                         INSERT INTO dante.account_profile(account_ref, offered_at, revision)
@@ -462,7 +566,17 @@ def main() -> None:
 
     def create_with_watches(settings: Settings) -> object:
         return create(
-            settings, watches=WatchRuntime(authority, tuple(authority.grants.values()))
+            settings,
+            watches=WatchRuntime(
+                authority,
+                tuple(authority.grants.values()),
+                Suggestions(Coordinator(authority.catalogs.get, authority.snapshot)),
+                Suggestions(
+                    Coordinator(
+                        authority.catalogs.get, authority.ideas, topic=INTERESTS
+                    )
+                ),
+            ),
         )
 
     core.create_app = create_with_watches

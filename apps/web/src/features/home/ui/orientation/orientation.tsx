@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
-export function Orientation() {
+import { Suggestions } from './suggestions';
+import type { ChatSession } from '../ai-surface/surface-types';
+export function Orientation({ session }: { session: ChatSession | undefined }) {
   const { t } = useTranslation('common');
 
   return (
@@ -32,41 +34,7 @@ export function Orientation() {
         </footer>
       </article>
 
-      <article
-        className="home-orientation-highlight"
-        data-home-orientation="highlight"
-      >
-        <div className="home-orientation-kicker-row">
-          <span>{t(($) => $.common.home.orientation.highlight)}</span>
-          <span className="home-orientation-badge">3 aperte</span>
-        </div>
-        <strong>Revisione concept</strong>
-        <p>Tre decisioni ad alta leva stanno bloccando i prossimi passaggi.</p>
-        <footer>
-          <span>Priorità alta</span>
-          <span>aggiornato 12 min fa</span>
-        </footer>
-      </article>
-
-      <article
-        className="home-orientation-for-you"
-        data-home-orientation="for-you"
-      >
-        <div className="home-orientation-kicker-row">
-          <span>{t(($) => $.common.home.orientation.forYou)}</span>
-          <span className="home-orientation-weather" aria-hidden="true">
-            ☼
-          </span>
-        </div>
-        <strong>Uscita fotografica al tramonto</strong>
-        <p>
-          Luce migliore dalle 18:42. Hai una finestra utile dopo il debrief.
-        </p>
-        <footer>
-          <span>54 min liberi</span>
-          <span>meteo favorevole</span>
-        </footer>
-      </article>
+      <Suggestions key={session?.auth_session_ref} session={session} />
     </section>
   );
 }

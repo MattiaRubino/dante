@@ -1092,7 +1092,9 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 ## Evidenze di sviluppo
 
-**Delta B12 · separazione delle superfici.** Il proprietario destina [Per te](../../frontend/home/temporal-experience-architecture.md) ai suggerimenti. Rimuovere l’esempio fisso. Distinguere le risposte richieste in chat, le notifiche richieste e le iniziative facoltative anche nell’API. Verificare che «Più tardi», «Scarta» e la disattivazione del tema non producano nuovi avvisi né modifichino l’agenda. «In evidenza» conserva la sua funzione.
+**Delta B12 · Home prima dell’intervento.** [Decisione per Orientation](../../frontend/home/temporal-experience-architecture.md). Per te con occasioni e curiosità, rotazione iniziale 10 secondi e frecce. In evidenza con proposte concrete. Scheda con rinvio, scarto e disattivazione tema. Controlli nelle impostazioni account. Prove sul browser con autorizzazioni distinte, contenuti sintetici, tastiera, preferenza di movimento e assenza di richiamo nella campanella.
+
+**Delta B12 · separazione delle superfici.** Il proprietario destina [Per te](../../frontend/home/temporal-experience-architecture.md) ai suggerimenti informativi. Rimuovere l’esempio fisso. Distinguere le risposte richieste in chat, le notifiche richieste e le iniziative facoltative anche nell’API. Verificare che «Più tardi», «Scarta» e la disattivazione del tema non producano nuovi avvisi né modifichino l’agenda. «In evidenza» ospita le proposte concrete.
 
 **Delta B12 prima del codice.** Base locale e remota `3488514558f4461b8a8337d89528858f8f0122bd`. Separare proposta facoltativa, causa e consumo dal deposito richiesto H05 e dalla ricevuta B11. Vincolare attenzione e rifiuto alla persona, riesaminare basi e tempo dopo ogni attesa. Prove attese in `test_attention_arbitration.py` e `test_private_suggestions.py` per raffica, doppia causa, arretrato, quiete, revoca durante calcolo e concorrenza PostgreSQL. Preservare i percorsi esistenti in `test_private_watch.py`, `test_occurrence_adoption.py` e `home-chat.spec.ts`. Nessuna autorizzazione implicita a interrompere.
 

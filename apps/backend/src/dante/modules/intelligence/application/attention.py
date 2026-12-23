@@ -39,7 +39,8 @@ class Opportunity:
     @property
     def key(self) -> UUID:
         return uuid5(
-            self.owner, f"course-pair:v1:{self.recipient}:{self.topic}:{self.target}:{self.period}"
+            self.owner,
+            f"personal-opportunity:v1:{self.recipient}:{self.topic}:{self.target}:{self.period}",
         )
 
     @property

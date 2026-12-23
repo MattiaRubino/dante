@@ -16,7 +16,7 @@ from dante.modules.intelligence.application.automation import Cause
 from dante.modules.temporal import availability
 from dante.modules.temporal.activity import TemporalActivityApplication
 from dante.modules.temporal.availability import Window
-from dante.modules.temporal.course_plan import Problem, Witness
+from dante.modules.temporal.course_plan import Problem
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.watches import api
 from dante.modules.watches.attention_budget import Permission, get, reconcile, reserve
@@ -24,9 +24,13 @@ from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.modules.watches.availability import Calendar, Profile
 from dante.modules.watches.opportunities import (
     COURSES,
+    INTERESTS,
+    Candidate,
     Catalog,
     Coordinator,
     Course,
+    Interest,
+    Proof,
     Signal,
     Snapshot,
 )
@@ -178,8 +182,8 @@ async def test_final_barrier_after_inference_rejects_lost_authority(
     real = Coordinator.compute
 
     async def pause(
-        self: Coordinator, owner: Owner, rows: tuple[Course, ...], policy: Catalog
-    ) -> tuple[tuple[Course, Witness], ...]:
+        self: Coordinator, owner: Owner, rows: tuple[Candidate, ...], policy: Catalog
+    ) -> tuple[tuple[Candidate, Proof], ...]:
         results = await real(self, owner, rows, policy)
         started.set()
         await done.wait()
@@ -279,17 +283,28 @@ async def test_visit_only_blocks_advance_and_discovery_before_source_access(sour
         await api.suggestion_visit(replace(panel, policy=WatchRuntime(source, (s.fence,))))
     with pytest.raises(ValidationError):
         api.SuggestionTopic.model_validate(
-            {"version": None, "policy_ref": None, "origins": ["visit"], "account_ref": str(uuid7())}
+            {
+                "topic": "courses",
+                "version": None,
+                "policy_ref": None,
+                "origins": ["visit"],
+                "account_ref": str(uuid7()),
+            }
         )
     initial = await api.suggestion_visit(panel)
     assert not initial.origins
     assert initial.policy_ref == source.policy.revision
     with pytest.raises(ProblemError):
         await api.suggestion_topic(
-            api.SuggestionTopic(version=None, policy_ref=uuid7(), origins=[Origin.VISIT]), panel
+            api.SuggestionTopic(
+                topic="courses", version=None, policy_ref=uuid7(), origins=[Origin.VISIT]
+            ),
+            panel,
         )
     await api.suggestion_topic(
-        api.SuggestionTopic(version=None, policy_ref=initial.policy_ref, origins=[Origin.VISIT]),
+        api.SuggestionTopic(
+            topic="courses", version=None, policy_ref=initial.policy_ref, origins=[Origin.VISIT]
+        ),
         panel,
     )
     calls = []
@@ -311,14 +326,20 @@ async def test_visit_only_blocks_advance_and_discovery_before_source_access(sour
     assert not calls
     await api.suggestion_topic(
         api.SuggestionTopic(
-            version=changed.version, policy_ref=changed.policy_ref, origins=[Origin.DISCOVERY]
+            topic="courses",
+            version=changed.version,
+            policy_ref=changed.policy_ref,
+            origins=[Origin.DISCOVERY],
         ),
         panel,
     )
     (card,) = (await api.suggestion_visit(panel)).cards
     assert card.origin is Origin.DISCOVERY
     await api.suggestion_respond(
-        api.SuggestionResponse(ref=card.ref, version=card.version, action="dismiss"), panel
+        api.SuggestionResponse(
+            topic="courses", ref=card.ref, version=card.version, action="dismiss"
+        ),
+        panel,
     )
     assert not (await api.suggestion_visit(panel)).cards
 
@@ -408,3 +429,33 @@ async def test_paused_source_survives_restart_and_accepts_one_harmless_probe(
     async with s.factory.begin() as db:
         assert await get(db, owner, "PANEL", source.course.opportunity.key) is None
     assert len((await peer.visit(source.panel)).cards) == 1
+
+
+async def test_information_never_becomes_a_proposal_alert_or_permission_for_another_topic(
+    source: Source,
+) -> None:
+    course = source.service()
+    info = source.service()
+    info.source.topic = INTERESTS
+    f = source.scene.fence
+    runtime = WatchRuntime(source, (f,), course, info)
+    panel = replace(source.panel, policy=runtime)
+    idea = replace(source.course.opportunity, topic=INTERESTS)
+    concert = Interest(idea, "Concerto", "Musica in piazza")
+    for k in source.pages:
+        source.pages[k] = Snapshot(k, (source.course, concert))
+    await info.switch(panel, None, frozenset({Origin.DISCOVERY}), source.policy.revision)
+    assert not (await info.preferences(panel)).cards
+    assert not (await api.suggestion_visit(panel, "courses")).cards
+    (item,) = (await api.suggestion_visit(panel, "interests")).cards
+    assert item.title == "Concerto"
+    assert not item.windows
+    assert await panel.unread() == 0
+    with pytest.raises(WorkError, match="missing"):
+        await course.respond(panel, item.ref, item.version, "dismiss")
+    await info.respond(panel, item.ref, item.version, "dismiss")
+    assert not (await info.visit(panel)).cards
+    await course.switch(panel, None, frozenset({Origin.DISCOVERY}), source.policy.revision)
+    (pair,) = (await api.suggestion_visit(panel, "courses")).cards
+    assert pair.title is None
+    assert len(pair.windows) == 2
