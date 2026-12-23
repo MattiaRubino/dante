@@ -12,6 +12,9 @@ export const memoryChangeChangesDefault = [];
 export const memoryChangeChangesMax = 4;
 
 export const memoryChangeConfirmErasureDefault = false;
+export const memoryChangeControlOneMinuteOneMin = 0;
+export const memoryChangeControlOneMinuteOneExclusiveMax = 1440;
+
 export const memoryChangeZoneMax = 255;
 
 export const MemoryChange = /*#__PURE__*/ zod.object({
@@ -23,6 +26,7 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
     'FORGET_ALL',
     'SUMMARIES_ON',
     'SUMMARIES_OFF',
+    'DECLARATION',
   ]),
   changes: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod
@@ -67,6 +71,44 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
   confirm_erasure: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod.boolean(),
     memoryChangeConfirmErasureDefault,
+  ),
+  control: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.object({
+        minute: /*#__PURE__*/ zod.optional(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod
+              .int()
+              .check(/*#__PURE__*/ zod.gte(memoryChangeControlOneMinuteOneMin))
+              .check(
+                /*#__PURE__*/ zod.lt(
+                  memoryChangeControlOneMinuteOneExclusiveMax,
+                ),
+              ),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        ),
+        operation: /*#__PURE__*/ zod.enum([
+          'ENABLE',
+          'DISABLE',
+          'CORRECT',
+          'REMOVE',
+          'REJECT',
+          'ALLOW_INFERENCE',
+          'BLOCK',
+          'UNBLOCK',
+          'BLOCK_PURCHASE',
+          'UNBLOCK_PURCHASE',
+        ]),
+        situation: /*#__PURE__*/ zod.optional(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod.enum(['office', 'home', 'friday']),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        ),
+      }),
+      /*#__PURE__*/ zod.null(),
+    ]),
   ),
   effective_from: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([

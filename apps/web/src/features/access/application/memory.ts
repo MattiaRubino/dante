@@ -7,6 +7,7 @@ import {
 import type { WebAuthenticatedSession } from './account-settings';
 
 export type {
+  MemoryPage,
   MemoryChange,
   MemoryEntry,
   MemoryField,

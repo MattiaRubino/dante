@@ -230,7 +230,7 @@ class MemoryReceiptRow(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW','SUMMARIES_ON','SUMMARIES_OFF')",
+            "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW','SUMMARIES_ON','SUMMARIES_OFF','DECLARATION','SOURCE')",
             name="command",
         ),
         CheckConstraint(

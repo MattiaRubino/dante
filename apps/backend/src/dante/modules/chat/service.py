@@ -38,6 +38,7 @@ from . import (
     courses,
     facts,
     origin,
+    personal,
     preferences,
     presentation,
     summaries,
@@ -163,6 +164,8 @@ async def admit(
         raise problem("missing", 404)
     route = "dialogue"
     summary = None
+    personal_request = None
+    declaration_revision = None
     summary_key = None
     course = None
     fact = None
@@ -250,6 +253,11 @@ async def admit(
             summary = summaries.recognize(q.question)
             if summary:
                 route = "summary"
+                reading = None
+        if not (q.source or q.quote or q.excerpt) and q.parent == q.head and route != "discussion":
+            personal_request = personal.recognize(q.question)
+            if personal_request:
+                route = "personal"
                 reading = None
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
@@ -444,7 +452,15 @@ async def admit(
         )
         if not owner:
             raise problem("session", 403)
-        if summary:
+        if personal_request:
+            # Like an explicit preference, intake can advance the owner revision.
+            # Cross-chat reading happens only inside the protected window projection.
+            await require_interactive(db, view, idle, lock=True)
+            answer, declaration_revision = await personal.handle(
+                db, owner, c, personal_request, turn, now, q.language == "it", creating
+            )
+            reply = Reply(answer)
+        elif summary:
             async with private_read(db, view, idle, turn, ReadOperation.HISTORY):
                 message, summary_key = await summaries.prepare(
                     db, view, c, summary, q.language == "it"
@@ -634,6 +650,7 @@ async def admit(
     display = presentation.Record(
         reply_to=q.presentation_ref,
         summary_key=summary_key,
+        declaration_revision=declaration_revision,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
     )
     row = Turn(
@@ -647,7 +664,10 @@ async def admit(
         timeline_action=ticket.model_dump_json() if ticket else None,
         presentation_state=(
             display.model_dump_json()
-            if display.reply_to or display.lists or display.summary_key
+            if display.reply_to
+            or display.lists
+            or display.summary_key
+            or display.declaration_revision
             else None
         ),
         proposal_activity_ref=reply.proposed if reply else None,

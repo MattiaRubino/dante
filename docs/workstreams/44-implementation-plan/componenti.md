@@ -54,6 +54,8 @@ G23 · [Piano settimanale](../../../apps/backend/src/dante/modules/chat/week.py)
 
 ## Aggiornamento B08 · Memoria personale
 
+G17–18 e G24. [H09](registro.md#memoria-h09) aggiunge ai comandi del titolare il controllo delle dichiarazioni. [Ammissione](../../../apps/backend/src/dante/modules/chat/personal.py), [fonti](../../../apps/backend/src/dante/modules/memory/declarations.py), revisione 223 e [gestione privata](../../frontend/app-shell/memory.md).
+
 G17, G18 e G24. [Regole per campo](../../../apps/backend/src/dante/modules/memory/rules.py), [proprietario](../../../apps/backend/src/dante/modules/memory/owner.py), [provenienza e ripristino](../../../apps/backend/src/dante/modules/memory/evidence.py), [accesso privato](../../../apps/backend/src/dante/modules/memory/api.py), [revisione 215](../../../apps/backend/migrations/versions/20261223_215_personal_memory.py). Le sezioni originarie G17–18 descrivono il punto di partenza. [Percorso attuale](produttori.md#memoria-b08) e [perimetro verificato](registro.md#esito-b08).
 
 ## Aggiornamento B07 · Incarico privato

@@ -173,9 +173,10 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
         row = [v.astimezone(UTC).isoformat() if isinstance(v, datetime) else v for v in values]
         digest.update(json.dumps(row, default=str, separators=(",", ":")).encode() + b"\n")
 
-    await db.refresh(owner, ["chat_summaries"])
+    await db.refresh(owner, ["chat_summaries", "declaration_control"])
     feed(
-        "personal-memory-v3",
+        "personal-memory-v4",
+        owner.declaration_control,
         owner.chat_summaries,
         account,
         person,

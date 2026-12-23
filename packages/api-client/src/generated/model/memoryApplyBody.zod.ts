@@ -12,6 +12,9 @@ export const memoryApplyBodyChangesDefault = [];
 export const memoryApplyBodyChangesMax = 4;
 
 export const memoryApplyBodyConfirmErasureDefault = false;
+export const memoryApplyBodyControlOneMinuteOneMin = 0;
+export const memoryApplyBodyControlOneMinuteOneExclusiveMax = 1440;
+
 export const memoryApplyBodyZoneMax = 255;
 
 export const MemoryApplyBody = /*#__PURE__*/ zod.object({
@@ -23,6 +26,7 @@ export const MemoryApplyBody = /*#__PURE__*/ zod.object({
     'FORGET_ALL',
     'SUMMARIES_ON',
     'SUMMARIES_OFF',
+    'DECLARATION',
   ]),
   changes: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod
@@ -69,6 +73,46 @@ export const MemoryApplyBody = /*#__PURE__*/ zod.object({
   confirm_erasure: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod.boolean(),
     memoryApplyBodyConfirmErasureDefault,
+  ),
+  control: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.object({
+        minute: /*#__PURE__*/ zod.optional(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod
+              .int()
+              .check(
+                /*#__PURE__*/ zod.gte(memoryApplyBodyControlOneMinuteOneMin),
+              )
+              .check(
+                /*#__PURE__*/ zod.lt(
+                  memoryApplyBodyControlOneMinuteOneExclusiveMax,
+                ),
+              ),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        ),
+        operation: /*#__PURE__*/ zod.enum([
+          'ENABLE',
+          'DISABLE',
+          'CORRECT',
+          'REMOVE',
+          'REJECT',
+          'ALLOW_INFERENCE',
+          'BLOCK',
+          'UNBLOCK',
+          'BLOCK_PURCHASE',
+          'UNBLOCK_PURCHASE',
+        ]),
+        situation: /*#__PURE__*/ zod.optional(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod.enum(['office', 'home', 'friday']),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        ),
+      }),
+      /*#__PURE__*/ zod.null(),
+    ]),
   ),
   effective_from: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([

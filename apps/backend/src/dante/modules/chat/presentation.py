@@ -29,6 +29,7 @@ class Record(BaseModel):
     # When this turn replies to an earlier view, preserve its request identity.
     reply_to: UUID | None = None
     summary_key: str | None = None
+    declaration_revision: UUID | None = None
     # Branch-local evidence only, never raw text or instructions.
     lists: tuple[UUID, UUID] | None = None
     events: tuple[PresentationV1, ...] = ()

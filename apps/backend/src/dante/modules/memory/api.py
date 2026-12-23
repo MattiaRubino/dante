@@ -16,6 +16,7 @@ from dante.context.dependencies import require_mutating_dante_context
 from dante.modules.chat.access import require_interactive
 from dante.platform.http.problem import ProblemError
 
+from . import declarations as personal
 from .evidence import explanations
 from .owner import MemoryConflictError, MemoryResult, apply, inventory, locked, selected_rules
 from .rules import MemoryChange, expiry, layers, resolve
@@ -79,6 +80,7 @@ class MemoryPage(BaseModel):
     generation: int
     paused: bool
     chat_summaries: bool = False
+    declarations: personal.DeclarationPage | None = None
     zone: str
     week_end: datetime
     entries: list[MemoryEntry]
@@ -153,6 +155,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
     await db.refresh(owner, ["chat_summaries"])
     return MemoryPage(
         chat_summaries=owner.chat_summaries is True,
+        declarations=await personal.inventory(db, owner),
         revision=owner.memory_revision,
         generation=owner.memory_generation,
         paused=owner.memory_paused is True,
@@ -173,7 +176,7 @@ async def listing(q: MemoryQuery, request: Request, ctx: Context) -> MemoryPage:
             result = await page(db, ctx, q, datetime.now(UTC))
             await require_interactive(db, ctx, idle, lock=True)
             return result
-    except MemoryConflictError:
+    except MemoryConflictError, personal.InvalidDecisionError:
         raise conflict() from None
 
 

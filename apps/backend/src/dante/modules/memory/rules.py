@@ -45,13 +45,50 @@ class FieldChange(BaseModel):
         return self
 
 
+type Situation = Literal["office", "home", "friday"]
+
+
+class DeclarationControl(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    operation: Literal[
+        "ENABLE",
+        "DISABLE",
+        "CORRECT",
+        "REMOVE",
+        "REJECT",
+        "ALLOW_INFERENCE",
+        "BLOCK",
+        "UNBLOCK",
+        "BLOCK_PURCHASE",
+        "UNBLOCK_PURCHASE",
+    ]
+    situation: Situation | None = None
+    minute: int | None = Field(default=None, ge=0, lt=1440, strict=True)
+
+    @model_validator(mode="after")
+    def validate_subject(self) -> DeclarationControl:
+        if (self.operation in {"CORRECT", "REMOVE"}) != (self.situation is not None) or (
+            self.operation == "CORRECT"
+        ) != (self.minute is not None):
+            raise ValueError("invalid_declaration_control")
+        return self
+
+
 class MemoryChange(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     request: UUID
     expected: UUID | None
     action: Literal[
-        "EDIT", "PAUSE", "RESUME", "FORGET", "FORGET_ALL", "SUMMARIES_ON", "SUMMARIES_OFF"
+        "EDIT",
+        "PAUSE",
+        "RESUME",
+        "FORGET",
+        "FORGET_ALL",
+        "SUMMARIES_ON",
+        "SUMMARIES_OFF",
+        "DECLARATION",
     ]
+    control: DeclarationControl | None = None
     confirm_erasure: bool = Field(default=False, strict=True)
     target: UUID | None = None
     changes: tuple[FieldChange, ...] = Field(default=(), max_length=4)
@@ -62,8 +99,16 @@ class MemoryChange(BaseModel):
 
     @model_validator(mode="after")
     def validate_scope(self) -> MemoryChange:
-        erases = self.action in {"FORGET", "FORGET_ALL"} or any(
-            c.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE"} for c in self.changes
+        if (self.action == "DECLARATION") != (self.control is not None):
+            raise ValueError("invalid_control")
+        erases = (
+            (
+                self.control is not None
+                and self.control.operation
+                in {"REMOVE", "BLOCK", "UNBLOCK", "ALLOW_INFERENCE", "UNBLOCK_PURCHASE"}
+            )
+            or self.action in {"FORGET", "FORGET_ALL"}
+            or any(c.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE"} for c in self.changes)
         )
         if erases != self.confirm_erasure:
             raise ValueError("confirm_exact_erasure")

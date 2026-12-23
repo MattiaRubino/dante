@@ -12,6 +12,16 @@ Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memo
 
 Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della conferma ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati.
 
+## Dichiarazioni, deduzioni e divieti
+
+**Usa le mie dichiarazioni tra chat** è inizialmente disattivato. È un permesso separato da quello sulle sintesi. La prima famiglia coperta è l’orario del pranzo a casa, in ufficio o il venerdì. L'attivazione vale per i nuovi messaggi. Disattivare interrompe il riuso e le nuove acquisizioni. Le dichiarazioni già presenti restano gestibili.
+
+- **Dichiarazioni** mostra condizione, orario, chat di origine e data. Puoi correggere l’orario o rimuovere il collegamento dopo conferma. Una correzione resta vincolata alla fonte. Eliminare la fonte più recente non riattiva l'orario precedente.
+- **Deduzioni** mostra l’orario comune quando le dichiarazioni su casa e ufficio concordano. «Non dedurlo più» conserva i due orari separati e impedisce di ricavare di nuovo l’orario comune, anche cambiando lingua.
+- **Divieti** distingue gli orari del pranzo dagli acquisti. «Non memorizzare questo tipo di informazione» chiede conferma prima di eliminare gli orari e bloccare quelli successivi. La rimozione di un divieto richiede conferma e lascia fuori i dati esclusi in precedenza.
+
+La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede una fonte ancora disponibile nel ramo corrente. Una chat isolata non fornisce né riceve queste informazioni. La cronologia resta gestibile nella chat.
+
 ## Cambiare idea
 
 Se oggi confermi «Per Inglese preferisco 45 minuti la sera» e domani decidi di fare 30 minuti, puoi usare **Modifica** sulla durata e poi **Salva**, oppure scrivere «Per Inglese preferisco 30 minuti» e confermare la nuova proposta. In entrambi i casi la durata corrente diventa 30 e la sera rimane. Il valore precedente serve solo alla ricostruzione storica. Una conferma rimasta aperta prima della modifica non può ripristinarlo.
@@ -32,8 +42,8 @@ Ogni cancellazione mostra il perimetro e richiede conferma. Annullare lascia i v
 |---|---|
 | Rimuovi | Il campo scelto al livello indicato e le sue versioni precedenti. Un’eccezione autonoma resta valida se si rimuove la base. |
 | Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, comprese eccezioni, versioni superate e legami di provenienza. L’attività resta in calendario. |
-| Dimentica tutta la memoria | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate. |
+| Dimentica tutta la memoria | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e i collegamenti alle dichiarazioni con le relative correzioni. Permessi e divieti restano in vigore. |
 
 Restano separati cronologia dei messaggi, dati Temporal, monitoraggi confermati e ricevute tecniche prive dei valori. Per eliminare i messaggi occorre eliminare la chat. Eliminare soltanto la chat toglie i riferimenti alla conversazione e alle copie che ne dipendono. Una preferenza confermata autonomamente rimane gestibile.
 
-Se la memoria cambia altrove, la vista richiede una nuova lettura. In caso di esito incerto controllare lo stato corrente prima di ripetere una modifica. L’ambito B08 locale comprende le sole preferenze esplicite delle attività. Nessun apprendimento automatico da discussioni, notifiche, bozze o risposte generate.
+Se la memoria cambia altrove, la vista richiede una nuova lettura. In caso di esito incerto controllare lo stato corrente prima di ripetere una modifica. Nessun apprendimento automatico da discussioni, notifiche, bozze o risposte generate.

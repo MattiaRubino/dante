@@ -527,7 +527,7 @@
       "path": "apps/web/src/features/access/ui/memory-settings.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise the summary preference in account settings with the real generated client, session CSRF and a controlled HTTP boundary. Confirm the fresh revision after saving.",
+      "purpose": "Exercise the independent declaration and summary preferences in account settings with the real generated client, session CSRF and a controlled HTTP boundary. Confirm the fresh revision after saving.",
       "invariant": "A general pause prevents enabling summaries. Opt-out remains available. Only a fresh response can confirm the saved state.",
       "status": "QUALIFIED"
     },
@@ -686,7 +686,7 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "current catalog py",
-      "purpose": "Reconcile the pinned migration head, catalog objects, runtime grants and Dictionary including the Home presentation column.",
+      "purpose": "Reconcile the pinned migration head, catalog objects, runtime grants and Dictionary including Home presentation and the private declaration controls.",
       "invariant": "Table and column privileges match the declared runtime surface.",
       "status": "UNREVIEWED",
       "audit_note": "Existing UNREVIEWED qualification retained; runtime success alone does not qualify the file. Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
@@ -696,7 +696,7 @@
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
       "candidate_behavior": "database current catalog py",
-      "purpose": "Reconcile the current PostgreSQL schema, declared count source and mappings after forward upgrades.",
+      "purpose": "Reconcile the current PostgreSQL schema, declared count source and mappings after forward upgrades including declaration control.",
       "invariant": "The pinned candidate revision and materialized catalog describe the same database.",
       "status": "UNREVIEWED",
       "audit_note": "Existing UNREVIEWED qualification retained; runtime success alone does not qualify the file. Owner c13c35e0e, 2026-12-13, Markdown incollato(20261213-110459).md: successful ff-only pull, guarded set -e sequence; 35 targeted PostgreSQL cases including both catalogs at head 196 and 7/7 updated authenticated Chromium cases in 1.4 min PASS. Build and bundle budgets PASS. Full gate/manual visual and separate production data-bearing upgrade remain outside this evidence."
@@ -6200,7 +6200,7 @@
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise explicit topic summary scope, bilateral isolation, pause, replay, withdrawal during projection and per-field adoption bound to the authoritative proposal and its direct confirmation under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, mixed-message rollback, post-recovery ranking and concurrent requests.",
+      "purpose": "Exercise conditional declarations, independent opt-in, correction, equivalent refusal, source deletion, explicit topic summary scope, bilateral isolation, pause, replay, withdrawal during projection and per-field adoption bound to the authoritative proposal and its direct confirmation under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, mixed-message rollback, post-recovery ranking and concurrent requests.",
       "invariant": "Civil boundaries follow the original zone at each candidate start. Retired and renamed activities never transfer preferences by title. Current permissions and receipts fence projections. Substituted commands cannot consume a live proposal. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
       "status": "QUALIFIED"
     },

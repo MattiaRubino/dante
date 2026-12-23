@@ -7281,6 +7281,128 @@
         "title": "DateSpanPlacementRequest",
         "type": "object"
       },
+      "DeclarationControl": {
+        "additionalProperties": false,
+        "properties": {
+          "minute": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1440.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minute"
+          },
+          "operation": {
+            "enum": [
+              "ENABLE",
+              "DISABLE",
+              "CORRECT",
+              "REMOVE",
+              "REJECT",
+              "ALLOW_INFERENCE",
+              "BLOCK",
+              "UNBLOCK",
+              "BLOCK_PURCHASE",
+              "UNBLOCK_PURCHASE"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Situation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["operation"],
+        "title": "DeclarationControl",
+        "type": "object"
+      },
+      "DeclarationPage": {
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "common_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Minute"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeclarationView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "purchases": {
+            "title": "Purchases",
+            "type": "boolean"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "rejected",
+          "blocked",
+          "purchases",
+          "items",
+          "common_minute"
+        ],
+        "title": "DeclarationPage",
+        "type": "object"
+      },
+      "DeclarationView": {
+        "properties": {
+          "condition": {
+            "$ref": "#/components/schemas/Situation"
+          },
+          "corrected": {
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "minute": {
+            "title": "Minute",
+            "type": "integer"
+          },
+          "recorded": {
+            "format": "date-time",
+            "title": "Recorded",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": ["condition", "minute", "source", "recorded", "corrected"],
+        "title": "DeclarationView",
+        "type": "object"
+      },
       "DecompositionCommand": {
         "additionalProperties": false,
         "properties": {
@@ -10030,7 +10152,8 @@
               "FORGET",
               "FORGET_ALL",
               "SUMMARIES_ON",
-              "SUMMARIES_OFF"
+              "SUMMARIES_OFF",
+              "DECLARATION"
             ],
             "title": "Action",
             "type": "string"
@@ -10048,6 +10171,16 @@
             "default": false,
             "title": "Confirm Erasure",
             "type": "boolean"
+          },
+          "control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeclarationControl"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "effective_from": {
             "anyOf": [
@@ -10241,6 +10374,16 @@
             "default": false,
             "title": "Chat Summaries",
             "type": "boolean"
+          },
+          "declarations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeclarationPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "entries": {
             "items": {
@@ -20890,6 +21033,10 @@
         "required": ["signup_ref", "code"],
         "title": "SignupVerificationRequest",
         "type": "object"
+      },
+      "Situation": {
+        "enum": ["office", "home", "friday"],
+        "type": "string"
       },
       "SkipOccurrenceRequest": {
         "additionalProperties": false,

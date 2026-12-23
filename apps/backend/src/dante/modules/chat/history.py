@@ -13,7 +13,7 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from . import move_receipt, occurrence_move, presentation, summaries, week
+from . import move_receipt, occurrence_move, personal, presentation, summaries, week
 from .actions import instance_button, saved_action
 from .availability import Historical
 from .contracts import (
@@ -320,7 +320,7 @@ async def outcome(
                 result, recorded = memory
                 sync.append("memory")
                 # V1 has no "resumed" result. Refresh without inventing an adoption.
-                if result != "resumed":
+                if result not in {"resumed", "source"}:
                     parts.append(
                         MemoryPart.model_validate(
                             {
@@ -396,6 +396,8 @@ async def window(
         and tip == c.head_ref == rows[-1].turn_ref
     ):
         brief = await summaries.project(db, ctx, c, head)
+        if brief is None:
+            brief = await personal.project(db, ctx, c, head)
     page = ChatPage(
         item=item(c, head.status),
         head=c.head_ref,

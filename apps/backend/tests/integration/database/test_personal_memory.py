@@ -87,6 +87,150 @@ async def view(s: Scenario, q: MemoryQuery | None = None, at: datetime = BASE) -
         return await page(db, s.ctx, q or MemoryQuery(), at)
 
 
+async def test_declarations_require_active_consent_and_revocable_live_sources(
+    scene: Scenario,
+) -> None:
+    s = scene
+    owner = s.ctx.principal.account_ref
+    source, dest = uuid7(), uuid7()
+    heads: dict[UUID, UUID] = {}
+
+    async def send(key: UUID, question: str) -> None:
+        parent = heads.get(key)
+        async with s.factory.begin() as db:
+            q = ChatSend(id=key, request=uuid7(), question=question, head=parent, parent=parent)
+            receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert receipt.turn
+            assert not receipt.timeline_changed
+            heads[key] = receipt.turn
+
+    async def show() -> str:
+        async with s.factory.begin() as db:
+            page = await window(
+                db, owner, ChatWindow(id=dest), session=s.ctx.principal.auth_session_ref, ctx=s.ctx
+            )
+            return page.turns[-1].answer or ""
+
+    async def control(key: UUID, action: str) -> None:
+        async with s.factory.begin() as db:
+            page = await window(db, owner, ChatWindow(id=key))
+            await change(
+                db,
+                owner,
+                ChatChange.model_validate(
+                    {"id": key, "action": action, "turn": page.head, "revision": page.item.revision}
+                ),
+            )
+
+    async def setting(action: str) -> None:
+        prior = await view(s)
+        command = MemoryChange.model_validate(
+            {"request": uuid7(), "expected": prior.revision, "action": action, "zone": ZONE}
+        )
+        result = await issue(s, command)
+        assert not result.replay
+        assert (await issue(s, command)).replay
+
+    async def decide(operation: str, *, confirm: bool = False, **options: object) -> None:
+        current = await view(s)
+        command = MemoryChange.model_validate(
+            {
+                "request": uuid7(),
+                "expected": current.revision,
+                "action": "DECLARATION",
+                "zone": ZONE,
+                "control": {"operation": operation, **options},
+                "confirm_erasure": confirm,
+            }
+        )
+        applied = await issue(s, command)
+        assert not applied.replay
+        assert (await issue(s, command)).replay
+
+    initial = (await view(s)).declarations
+    assert initial
+    assert not initial.enabled
+    await setting("SUMMARIES_ON")
+    await send(source, "In ufficio pranzo alle 11")
+    await decide("ENABLE")
+    office = "A che ora pranzo in ufficio?"
+    await send(dest, office)
+    assert "11:00" not in await show()
+    await send(source, "Quando sono in ufficio pranzo sempre alle 12, a casa dipende")
+    await send(dest, "Domani sarò in ufficio. Trovami un posto per la corsa prima di pranzo")
+    assert "12:00" in await show()
+    async with s.factory.begin() as db:
+        raw = await db.get(Turn, heads[dest])
+        assert raw
+        assert "12:00" not in (raw.answer or "")
+    await control(source, "isolate")
+    assert "12:00" not in await show()
+    await send(source, "In ufficio pranzo alle 10")
+    await control(source, "unisolate")
+    await send(dest, office)
+    assert "12:00" in await show()
+    await control(dest, "isolate")
+    assert "12:00" not in await show()
+    await control(dest, "unisolate")
+    await send(dest, "A che ora pranzo a casa?")
+    assert "12:00" not in await show()
+    await send(dest, "A che ora pranzo?")
+    assert "12:00" not in await show()
+    updated = uuid7()
+    await send(updated, "Da questo mese in ufficio pranzo alle 13")
+    await send(dest, office)
+    assert "13:00" in await show()
+    await control(updated, "delete")
+    assert "13:00" not in await show()
+    await send(dest, office)
+    assert "12:00" not in await show()
+    await setting("PAUSE")
+    await send(source, "In ufficio pranzo alle 14")
+    await setting("RESUME")
+    await send(dest, office)
+    assert "14:00" not in await show()
+    await send(source, "In ufficio pranzo alle 12")
+    await decide("CORRECT", situation="office", minute=750)
+    await send(dest, office)
+    assert "12:30" in await show()
+    await send(source, "A casa pranzo alle 12:30")
+    await send(dest, "A che ora pranzo?")
+    assert "12:30" in await show()
+    await send(source, "Il venerdì pranzo alle 13")
+    friday = "A che ora pranzo venerdì in ufficio?"
+    await send(dest, friday)
+    assert "Quale orario" in await show()
+    await send(source, "Il venerdì pranzo alle 12:30")
+    await send(dest, friday)
+    assert "12:30" in await show()
+    await send(dest, "A che ora pranzo?")
+    await decide("REJECT")
+    assert "12:30" not in await show()
+    await send(source, "At home I have lunch at 12:30")
+    await send(dest, "When do I have lunch?")
+    assert "12:30" not in await show()
+    await send(dest, office)
+    assert "12:30" in await show()
+    await decide("REMOVE", situation="office", confirm=True)
+    assert "12:30" not in await show()
+    await decide("BLOCK", confirm=True)
+    await send(source, "In ufficio pranzo alle 15")
+    await decide("UNBLOCK", confirm=True)
+    await send(dest, office)
+    assert "15:00" not in await show()
+    await send(source, "In ufficio pranzo alle 16. Non salvare questo")
+    await decide("DISABLE")
+    await decide("ENABLE")
+    await send(dest, office)
+    assert "16:00" not in await show()
+    await send(source, "Ricordati di non salvare i miei acquisti")
+    controls = (await view(s)).declarations
+    assert controls
+    assert controls.purchases
+    assert not controls.items
+
+
 async def test_topic_summary_requires_bilateral_access_and_live_source(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:

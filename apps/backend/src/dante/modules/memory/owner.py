@@ -6,7 +6,7 @@ from hashlib import sha256
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
-from sqlalchemy import delete, func, insert, or_, select
+from sqlalchemy import delete, func, insert, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -32,6 +32,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
+from . import declarations
 from .admission import ActivityClaim, ChatApproval
 from .rules import MemoryChange, expiry, layers
 
@@ -228,6 +229,23 @@ async def apply(
             result = "corrected" if replaced else "adopted"
         else:
             raise MemoryConflictError
+    if command.control or command.action == "FORGET_ALL":
+        try:
+            policy = await declarations.load(db, owner)
+            if command.control:
+                if command.control.operation == "CORRECT":
+                    pointer = next(
+                        (x for x in policy.pointers if x.condition == command.control.situation),
+                        None,
+                    )
+                    if not pointer or not await declarations.read_item(db, owner, pointer):
+                        raise MemoryConflictError
+                policy = declarations.change(policy, command.control, owner.memory_paused is True)
+            else:
+                policy = policy.model_copy(update={"pointers": ()})
+            declarations.store(owner, policy)
+        except declarations.InvalidDecisionError as exc:
+            raise MemoryConflictError from exc
     revision = await _record(db, owner, command.request, digest, command.action, now, result)
     if command.action in {"SUMMARIES_ON", "SUMMARIES_OFF"}:
         if command.action == "SUMMARIES_ON" and owner.memory_paused:
@@ -282,20 +300,31 @@ async def apply(
     return MemoryResult(applied=revision, current=revision, replay=False)
 
 
+async def record_source(
+    db: AsyncSession, owner: Owner, turn: UUID, policy: declarations.Policy, now: datetime
+) -> None:
+    """The unique admitted turn is replayed by Home before reaching this point."""
+    declarations.store(owner, policy)
+    await _record(db, owner, turn, sha256(turn.bytes).hexdigest(), "SOURCE", now)
+    await db.flush()
+
+
 async def chat_result(
     db: AsyncSession, account: UUID, person: UUID, turn: UUID
 ) -> tuple[str, datetime] | None:
     """Only explicit chat receipts. A settings request may reuse a public turn ID."""
     row = (
         await db.execute(
-            select(Receipt.chat_result, Receipt.recorded_at).where(
+            select(Receipt.chat_result, Receipt.recorded_at, Receipt.action).where(
                 Receipt.account_ref == account,
                 Receipt.self_person_ref == person,
                 Receipt.request_ref == turn,
-                Receipt.chat_result.is_not(None),
+                or_(Receipt.chat_result.is_not(None), Receipt.action == "SOURCE"),
             )
         )
     ).one_or_none()
+    if row is not None and row.action == "SOURCE":
+        return "source", row.recorded_at
     if row is None or row.chat_result is None:
         return None
     return row.chat_result, row.recorded_at
@@ -311,6 +340,16 @@ async def withdraw_chat(db: AsyncSession, account: UUID, chat: UUID, now: dateti
     )
     if not owner:
         return
+    # The upgrade fixture also exercises chat deletion before this column exists.
+    if await db.scalar(
+        text("""SELECT EXISTS (SELECT FROM pg_catalog.pg_attribute
+        WHERE attrelid='dante.account_application_context'::regclass
+        AND attname='declaration_control' AND NOT attisdropped)""")
+    ):
+        policy = await declarations.load(db, owner)
+        updated = policy.forget_chat(chat)
+        if updated != policy:
+            declarations.store(owner, updated)
     turns = select(Turn.turn_ref).where(Turn.chat_ref == chat)
     await db.execute(
         delete(Support)

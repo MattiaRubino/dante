@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   MemoryChange,
+  MemoryPage,
   MemoryEntry,
   MemoryField,
   FieldChange,
@@ -18,9 +19,19 @@ type Props = {
 };
 type Action = Pick<
   MemoryChange,
-  'action' | 'changes' | 'target' | 'confirm_erasure'
+  'action' | 'changes' | 'target' | 'confirm_erasure' | 'control'
 >;
+type Decision = NonNullable<MemoryChange['control']>;
+type Statement = NonNullable<MemoryPage['declarations']>['items'][number];
 type Draft =
+  | {
+      kind: 'decision';
+      operation: Exclude<
+        Decision['operation'],
+        'ENABLE' | 'DISABLE' | 'BLOCK_PURCHASE'
+      >;
+      item?: Statement;
+    }
   | { kind: 'edit'; entry: MemoryEntry; field: MemoryField }
   | { kind: 'remove'; entry: MemoryEntry; field: MemoryField }
   | { kind: 'forget'; entry: MemoryEntry }
@@ -132,6 +143,78 @@ export function MemorySettings({
         change.operation,
       ),
     });
+  }
+  const declarations = page.declarations;
+  const time = (minute: number) =>
+    [Math.floor(minute / 60), minute % 60]
+      .map((n) => String(n).padStart(2, '0'))
+      .join(':');
+  function decide(control: Decision, confirm = false) {
+    void save({ action: 'DECLARATION', control, confirm_erasure: confirm });
+  }
+  if (draft?.kind === 'decision') {
+    const { operation, item } = draft;
+    return (
+      <form
+        className="settings-edit memory-review"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (operation === 'CORRECT' && item) {
+            const value = new FormData(event.currentTarget).get('time');
+            if (typeof value !== 'string' || !/^\d\d:\d\d$/.test(value)) return;
+            const [h, m] = value.split(':').map(Number);
+            if (h === undefined || m === undefined) return;
+            decide({
+              operation,
+              situation: item.condition,
+              minute: h * 60 + m,
+            });
+          } else if (operation === 'REMOVE' && item)
+            decide({ operation, situation: item.condition }, true);
+          else decide({ operation }, operation !== 'REJECT');
+        }}
+      >
+        <h3>{l[operation]}</h3>
+        {item && (
+          <p>
+            {l[item.condition]} · {time(item.minute)} · {item.source}
+          </p>
+        )}
+        {operation === 'CORRECT' && item ? (
+          <label>
+            {l[item.condition]}
+            <input
+              required
+              type="time"
+              name="time"
+              defaultValue={time(item.minute)}
+            />
+          </label>
+        ) : (
+          <p>
+            {operation === 'REMOVE'
+              ? l.removeStatement
+              : operation === 'BLOCK'
+                ? l.blockScope
+                : operation === 'REJECT'
+                  ? l.rejectScope
+                  : l.removeBan}
+          </p>
+        )}
+        <footer>
+          <button type="button" disabled={busy} onClick={() => choose()}>
+            {labels.cancel}
+          </button>
+          <button type="submit" disabled={busy}>
+            {operation === 'CORRECT'
+              ? t(($) => $.common.shell.account.firstProfile.save)
+              : operation === 'BLOCK' || operation === 'REMOVE'
+                ? l.confirm
+                : l.confirmChoice}
+          </button>
+        </footer>
+      </form>
+    );
   }
   if (draft) {
     const f = 'field' in draft ? draft.field : undefined;
@@ -257,6 +340,131 @@ export function MemorySettings({
         {l.summaries}
       </label>
       <p>{l.summaryScope}</p>
+      {declarations && (
+        <>
+          <label>
+            <input
+              type="checkbox"
+              checked={declarations.enabled}
+              disabled={page.paused && !declarations.enabled}
+              onChange={(event) =>
+                decide({
+                  operation: event.target.checked ? 'ENABLE' : 'DISABLE',
+                })
+              }
+            />
+            {l.reuse}
+          </label>
+          <p>{l.reuseScope}</p>
+          <section>
+            <h3>{l.statements}</h3>
+            {!declarations.items.length && <p>{l.nothing}</p>}
+            {declarations.items.map((item) => (
+              <div className="memory-field" key={item.condition}>
+                <strong>
+                  {l[item.condition]} · {time(item.minute)}
+                </strong>
+                <span>
+                  {l.CHAT} · {item.source} ·{' '}
+                  {showDate(item.recorded, page.zone)}
+                </span>
+                {item.corrected && <span>{l.corrected}</span>}
+                <div className="memory-actions">
+                  {declarations.enabled && !page.paused && (
+                    <button
+                      type="button"
+                      className="settings-manage"
+                      onClick={() =>
+                        choose({ kind: 'decision', operation: 'CORRECT', item })
+                      }
+                    >
+                      {l.CORRECT}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="settings-manage"
+                    onClick={() =>
+                      choose({ kind: 'decision', operation: 'REMOVE', item })
+                    }
+                  >
+                    {l.REMOVE}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </section>
+          <section>
+            <h3>{l.deductions}</h3>
+            {declarations.common_minute != null ? (
+              <p>
+                {l.common} · {time(declarations.common_minute)}
+              </p>
+            ) : (
+              <p>{l.noCommon}</p>
+            )}
+            <button
+              type="button"
+              className="settings-manage"
+              disabled={page.paused && declarations.rejected}
+              onClick={() =>
+                choose({
+                  kind: 'decision',
+                  operation: declarations.rejected
+                    ? 'ALLOW_INFERENCE'
+                    : 'REJECT',
+                })
+              }
+            >
+              {declarations.rejected ? l.ALLOW_INFERENCE : l.REJECT}
+            </button>
+          </section>
+          <section>
+            <h3>{l.restrictions}</h3>
+            <div className="memory-field">
+              <strong>
+                {l.lunch}
+                {declarations.blocked && ' · ' + l.blocked}
+              </strong>
+              <button
+                type="button"
+                className="settings-manage"
+                disabled={page.paused && declarations.blocked}
+                onClick={() =>
+                  choose({
+                    kind: 'decision',
+                    operation: declarations.blocked ? 'UNBLOCK' : 'BLOCK',
+                  })
+                }
+              >
+                {declarations.blocked ? l.UNBLOCK : l.BLOCK}
+              </button>
+            </div>
+            <div className="memory-field">
+              <strong>
+                {l.purchases}
+                {declarations.purchases && ' · ' + l.blocked}
+              </strong>
+              <button
+                type="button"
+                className="settings-manage"
+                disabled={page.paused && declarations.purchases}
+                onClick={() =>
+                  declarations.purchases
+                    ? choose({
+                        kind: 'decision',
+                        operation: 'UNBLOCK_PURCHASE',
+                      })
+                    : decide({ operation: 'BLOCK_PURCHASE' })
+                }
+              >
+                {declarations.purchases ? l.UNBLOCK_PURCHASE : l.BLOCK_PURCHASE}
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+
       <div className="memory-actions">
         <button
           type="button"
@@ -267,7 +475,7 @@ export function MemorySettings({
         >
           {page.paused ? l.resume : l.pause}
         </button>
-        {!!entries.length && (
+        {(!!entries.length || !!declarations?.items.length) && (
           <button
             type="button"
             className="settings-manage"

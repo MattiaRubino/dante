@@ -12,6 +12,30 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.boolean(),
     memoryPageChatSummariesDefault,
   ),
+  declarations: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.object({
+        blocked: /*#__PURE__*/ zod.boolean(),
+        common_minute: /*#__PURE__*/ zod.union([
+          /*#__PURE__*/ zod.int(),
+          /*#__PURE__*/ zod.null(),
+        ]),
+        enabled: /*#__PURE__*/ zod.boolean(),
+        items: /*#__PURE__*/ zod.array(
+          /*#__PURE__*/ zod.object({
+            condition: /*#__PURE__*/ zod.enum(['office', 'home', 'friday']),
+            corrected: /*#__PURE__*/ zod.boolean(),
+            minute: /*#__PURE__*/ zod.int(),
+            recorded: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+            source: /*#__PURE__*/ zod.string(),
+          }),
+        ),
+        purchases: /*#__PURE__*/ zod.boolean(),
+        rejected: /*#__PURE__*/ zod.boolean(),
+      }),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   entries: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
       fields: /*#__PURE__*/ zod.array(
