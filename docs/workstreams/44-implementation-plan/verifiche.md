@@ -2,7 +2,7 @@
 
 [Indice 44](README.md) · [Schede](blocchi.md) · [Matrice](copertura.md) · [Standard di test del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/development/testing-standard.md) · [Regole operative](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/AGENTS.md)
 
-Le attività qui descritte sono istruzioni per la futura fase applicativa. Nella revisione documentale non sono stati eseguiti test applicativi, migrazioni, confronti di modelli o invii reali.
+Il piano originario è documentale. Per le prove eseguite sul ramo vedere il [registro](registro.md#evidenze) e i [riscontri B14](#percorsi-b14).
 
 <a id="ciclo"></a>
 
@@ -45,6 +45,24 @@ Le attività qui descritte sono istruzioni per la futura fase applicativa. Nella
 
 Per i casi temporali ripetere dove pertinente in fusi diversi e ai confini DST. Per i casi conversazionali verificare le forme IT/EN con citazione, rettifica e frase riportata. Una sessione simulata non dimostra l’esito su database reale. Le prove esterne su provider, UAT, ripristino o hardware richiedono il rispettivo ambiente autorizzato.
 
+<a id="percorsi-b14"></a>
+
+### B14 · Riscontri sulla revisione precedente `4728a8d87`
+
+Le lettere corrispondono alla tabella precedente. L’esecuzione browser è stata interrotta. La tabella riassume i casi osservati e le asserzioni disponibili. La revisione successiva `28a39ae87` resta da validare alla fine, su richiesta esplicita del proprietario. Ogni riga rinvia all’asserzione proprietaria. [Revisione e comandi](registro.md#esito-b14) · [Decisione per profilo](copertura.md#limiti-b14).
+
+| Percorso | Osservazione e limite |
+|---|---|
+| A · Conversazione | [Home](../../../apps/web/e2e/auth/home-chat.spec.ts) e [chat privata](../../../apps/backend/tests/integration/database/test_home_chat.py) verificano ramo, continuità e ritiro. [Ricerca](../../../apps/backend/tests/integration/database/test_chat_retrieval.py) controlla la perdita della fonte. Resta la sequenza unica con ritiro concorrente da un’altra scheda durante la citazione, verificando insieme spesa e pubblicazione. |
+| B · Ricevuta persa | [Due schede](../../../apps/web/e2e/auth/home-chat.spec.ts) e [turn_outcome_scopes_request_beyond_window_without_replaying](../../../apps/backend/tests/integration/database/test_home_chat.py) coprono risposta persa, turno oltre finestra, riscontro per richiesta, conflitto e ritiro. La sonda IT/EN sul fuso è separata. Manca il cambio di zona nella stessa sequenza browser. |
+| C · Avviso unico | [Monitoraggio privato](../../../apps/backend/tests/integration/database/test_private_watch.py) e [presa e pubblicazione](../../../apps/backend/tests/integration/database/test_durable_work.py) coprono sette posizioni con un buco, stop prima del deposito, stop successivo, revisione del termine, scadenza, due osservatori e ricontrollo. Con inserimento concorrente 0 card, poi 1 col nuovo titolare. Gli ordini sono forzati in casi distinti. |
+| D · Memoria | [Regole e sostegni](../../../apps/backend/tests/integration/database/test_personal_memory.py), [fonti](../../../apps/backend/tests/integration/database/test_adaptation_sources.py) e [indice](../../../apps/backend/tests/integration/database/test_chat_retrieval.py) verificano correzione per campo, scadenza, ritiro e indipendenza delle conferme. Resta la ricostruzione congiunta di indice e sostegni nella stessa storia dopo l’eccezione. |
+| E · Piano | [Occorrenza](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) blocca la base superata e preserva la singola decisione. [Controfattuale](../../../apps/backend/tests/unit/modules/intelligence/test_plan_verification.py) distingue soluzione a X fisso, necessità e ricerca incompleta su settimana sintetica. Esclusa la composizione fra richiesta condizionale, piano reale, alternativa liberata e sessione cambiata. |
+| F · Costo | [worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correction](../../../apps/backend/tests/integration/database/test_durable_work.py) usa due transazioni e un solo tentativo anche con turno eliminato. Da 10 si passa a 3 confermati e 7 esposti, due finali identici danno 6, una rettifica porta a 11, un incremento a 13 anche dopo replay. Generazione superata respinta, 0 nuovi incarichi o card. [Saldo affiancato](../../../apps/backend/tests/integration/database/test_home_chat.py) verifica l’assenza di reinvio. Ricevute sintetiche. |
+| G · Recupero | [Copia PostgreSQL](../../../apps/backend/tests/integration/database/test_durable_work.py) anteriore a stop e pubblicazione isolata, vecchia generazione e lettore incompatibile respinti. [Ritiro](../../../apps/backend/tests/integration/database/test_personal_memory.py) e [riconciliazione](../../../apps/backend/tests/integration/database/test_connector_recovery.py) hanno controlli propri. Mancano recupero fisico da WAL e attestazione indipendente dopo perdita dell’host. |
+| H · Dati e destinatario | [Due account e revoca](../../../apps/backend/tests/integration/database/test_home_chat.py) verifica titoli identici, log e ricontrolli prima di esposizione e pubblicazione. [Accesso](../../../apps/backend/tests/unit/modules/intelligence/test_private_read_policy.py) e [ricerca](../../../apps/backend/tests/integration/database/test_chat_retrieval.py) limitano i risultati. Restano cache distribuite e cambi di destinatario reale durante l’inferenza. |
+| I · Qualità e risorse | [Rotte](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py), [capacità](../../../apps/backend/tests/unit/modules/intelligence/test_capacity.py), [laboratorio](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py) e [invio](../../../apps/backend/tests/unit/modules/intelligence/test_model_access_runtime.py) coprono quote, rifiuto e tentativi su sostituti. [Stop](../../../apps/backend/tests/integration/database/test_private_watch.py) resta indipendente dal modello. Mancano confronto su compito reale, hardware e profili economici misurati. |
+
 ## 4. Comandi di riferimento per la fase di sviluppo
 
 Usare le versioni e gli ambienti previsti dal ramo destinatario. Questi esempi si riferiscono agli script verificati sul candidato. Eseguire solo i gruppi pertinenti nella fase mirata, conservando la procedura integrale per l’accettazione. La generazione del client modifica artefatti e va usata solo quando cambia la fonte del contratto.
@@ -80,10 +98,10 @@ pnpm --filter @dante/web exec vitest run src/features/home/ui/ai-surface/chat-tr
 pnpm --filter @dante/web exec playwright test --config playwright.auth.config.ts e2e/auth/home-chat.spec.ts --project=chromium --workers=1
 ```
 
-La [configurazione principale](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/web/playwright.config.ts) esclude auth. Usare la [configurazione autenticata](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/web/playwright.auth.config.ts) che nel candidato dichiara chromium con un worker. Ricontrollare le configurazioni sul ramo effettivo. Per accettazione integrale seguire lo [standard vigente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/development/testing-standard.md#L80-L107) e tutti i gruppi della procedura completa sulla stessa revisione e impronta del worktree.
+La [configurazione principale](../../../apps/web/playwright.config.ts) esclude auth. La [configurazione autenticata](../../../apps/web/playwright.auth.config.ts) dichiara Chromium, Firefox e WebKit con un worker per istanza. L’esempio mirato seleziona Chromium. Per l’accettazione integrale usare lo [standard vigente](../../development/testing-standard.md) sulla stessa revisione e impronta, indicando il ramo candidato. Vedi [comando parallelo eseguito](registro.md#esito-b14).
 
 ```bash
-bash tooling/verify-all-current-tests-local.sh
+DANTE_GATE_BRANCH=codex/phase-2-ai python3 tooling/testing/run_complete_gate.py
 ```
 
 ## 5. Consegna a una sessione successiva

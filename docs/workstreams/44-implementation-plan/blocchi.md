@@ -460,6 +460,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B14 · Accettazione, migrazione e passaggio di consegne
 
+[Esito locale](registro.md#esito-b14) · [Riscontri A–I](verifiche.md#percorsi-b14) · [V31–V50](produttori.md#conteggi) · [Interdizioni e rientro](transizione.md#uscita-b14)
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Raccogliere gli esiti di V31–V50 e verificare [arresto, migrazione e rientro](cicli-automazioni.md#rilascio) sulla revisione effettiva.
 
 **Prerequisiti.** [B07](#b07), [B08](#b08), [B09](#b09), [B10](#b10), [B11](#b11), [B12](#b12), [B13](#b13). **Profili.** [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21), [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22), [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23), [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24), [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25), [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26).

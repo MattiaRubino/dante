@@ -6,6 +6,8 @@
 
 [Blocchi](#blocchi) · [Requisiti](#requisiti) · [Famiglie](#famiglie) · [Componenti](#componenti) · [Profili, contratti e scenari](#profili) · [Varianti](#varianti) · [Percorsi integrati](#percorsi) · [Evidenze](#evidenze)
 
+**B14 · IMPLEMENTED.** Implementazione e documentazione chiuse. Revisione del codice `28a39ae87`. Validazione finale NOT_RUN su questa revisione. Le righe VERIFIED precedenti conservano soltanto le evidenze delle versioni indicate. Ogni loro dipendenza modificata richiede nuova verifica. [Decisione e limiti](#esito-b14).
+
 ## Come aggiornare il registro
 
 1. Ripartire dal primo blocco aperto. Leggere la scheda, il raccordo con i cicli e le specifiche complete delle righe coinvolte. Prima del codice registrare la differenza osservabile e la prova che la deve rilevare. La scheda [B01](blocchi.md#piano-b01) dettaglia il primo intervento.
@@ -36,7 +38,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B11 · Piano e comandi di dominio](blocchi.md#b11) | VERIFIED | [B11](#esito-b11) · Uscite locali, inclusi pulsanti Home, ricevuta singola e ripresa del solo seguito richiesto. |
 | [B12 · Proattività e attenzione](blocchi.md#b12) | VERIFIED | [B12](#esito-b12) · Uscite locali, due riquadri Home e controlli account su fonti sintetiche. |
 | [B13 · Confine delle integrazioni](blocchi.md#b13) | VERIFIED | [B13](#esito-b13) · Uscite del confine locale. Sostituto senza rete, servizi esterni esclusi. |
-| [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | IN PROGRESS | Riconciliare contratti, scenari, varianti, migrazioni, rientro e ritiro sulla composizione esatta. |
+| [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | IMPLEMENTED | [B14](#esito-b14) · Implementazione e documentazione chiuse. Validazione finale NOT_RUN. [Esclusioni](copertura.md#limiti-b14). |
 
 <a id="requisiti"></a>
 
@@ -48,7 +50,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | AI-REQ-02 | Verificare scopo, titolare, soggetto, attore, destinatario e autorità al confine pertinente. | IN PROGRESS | [B01](#esito-b01) · Ambito Home personale. Restano delega, esecuzione autonoma e altri destinatari nei blocchi proprietari. |
 | AI-REQ-03 | Legare ogni conclusione alla copertura reale delle fonti e alle dipendenze correnti. | IN PROGRESS | [B01](#esito-b01) · Disponibilità ridotta prima del consumo. Composizione dei derivati in B08–10. |
 | AI-REQ-04 | Dichiarare un incarico accettato soltanto quando il server ne può ricostruire obblighi e termine. | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
-| AI-REQ-05 | Separare identità dell’effetto, tentativi e riscontro. | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Qualifica in B14. |
+| AI-REQ-05 | Separare identità dell’effetto, tentativi e riscontro. | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
 | AI-REQ-06 | Applicare correzioni, revoche e limiti di riuso alle dipendenze. | IN PROGRESS | [B05](#esito-b05) · Stop, modifica e revoca delle prese. Restano altri mandati e canali in B11–13. |
 | AI-REQ-07 | Rispettare il termine utile e il canale ammesso. | IN PROGRESS | [B04](#esito-b04) · Composizione Home, proiezione e vincoli prima della partenza. [B13](#esito-b13) separa il connettore simulato. Protocolli effettivi esclusi. |
 | AI-REQ-08 | Tenere distinta l’azione scelta dalla persona da quella obbligata o automatizzata. | IN PROGRESS | [B01](#esito-b01) · Proposta, preferenza e rifiuto di un campo di portata aggiuntivo. [B03](#esito-b03) copre clausole e anteprima sintetiche. [B10](#esito-b10) distingue esposizione, scelta libera e necessità. [B11](#esito-b11) integra la singola istanza. Restano gli altri profili. |
@@ -68,16 +70,16 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | F05 Contesto | H08, H10, H18 | [Composizione, provenienza e riuso](../../architecture/ai/43-low-level-design/regia-modelli.md#contesto) | IN PROGRESS | [B04](#esito-b04) · Ingombro JSON e coppie del dialogo verificati. [B09](#esito-b09) verifica rettifiche e budget per rotta. |
 | F06 Memoria | H09, H19, H24 | [Campi, origine e ritiro](../../architecture/ai/43-low-level-design/dati-personali.md#memoria) | IN PROGRESS | [B08](#esito-b08) · Preferenze esplicite locali. Altre famiglie escluse finché prive di politica e ritiro. |
 | F07 Ricerca | H08, H10, H17 | [Interrogazione e invalidazione](../../architecture/ai/43-low-level-design/dati-personali.md#ricerca) | IN PROGRESS | [B09](#esito-b09) · Ramo privato e indice 216. [H17](#esito-b13) resta senza rete. |
-| F08 Apprendimento | H11, H12, H25 | [Coorti e neutralità](../../architecture/ai/43-low-level-design/dati-personali.md#scelta) | IN PROGRESS | [B10](#esito-b10) · Descrizione corrente e spareggio locale. Nessuna raccolta, qualificazione estesa B14. |
+| F08 Apprendimento | H11, H12, H25 | [Coorti e neutralità](../../architecture/ai/43-low-level-design/dati-personali.md#scelta) | IN PROGRESS | [B10](#esito-b10) · Descrizione corrente e spareggio locale. Nessuna raccolta o qualificazione estesa. |
 | F09 Piani | H12, H13, H19 | [Decisione e controfattuale](../../architecture/ai/43-low-level-design/operazioni.md#piano) | IN PROGRESS | [B11](#esito-b11) · [Disponibilità B06](#esito-b06), piano settimanale e adozione individuale. Nessuna estensione a serie intere. |
-| F10 Proattività | H05, H14, H16 | [Griglia, occasioni e silenzio](../../architecture/ai/43-low-level-design/operazioni.md#contatto) | IN PROGRESS | [B12](#esito-b12) · Avvisi B07 e suggerimenti B12 composti localmente. Canali effettivi e ripristino in B14. |
+| F10 Proattività | H05, H14, H16 | [Griglia, occasioni e silenzio](../../architecture/ai/43-low-level-design/operazioni.md#contatto) | IN PROGRESS | [B12](#esito-b12) · Avvisi B07 e suggerimenti B12 composti localmente. Canali esterni e ripristino operativo esclusi. |
 | F11 Strumenti | H15–18 | [Registro operazioni e conferma](../../architecture/ai/43-low-level-design/operazioni.md#strumenti) | IN PROGRESS | [B13](#esito-b13) · Profili tipizzati e operazioni locali. Nessun catalogo remoto attivo. |
-| F12 Inferenza | H18, H21, H22 | [Scelta, tempo e costo](../../architecture/ai/43-low-level-design/regia-modelli.md#rotte) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Qualifica in B14. |
+| F12 Inferenza | H18, H21, H22 | [Scelta, tempo e costo](../../architecture/ai/43-low-level-design/regia-modelli.md#rotte) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
 | F13 Database | H16, H19, H24, H26 | [Vincoli, proprietà e migrazione](../../architecture/ai/43-low-level-design/dati-personali.md#schema) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
 | F14 Sicurezza | H03, H15, H20 | [Confini e rifiuti verificabili](../../architecture/ai/43-low-level-design/regia-modelli.md#confini) | IN PROGRESS | [B01](#esito-b01) · Ambito personale del servizio. Restano delega, esecuzione autonoma e altri destinatari nei blocchi proprietari. |
 | F15 Esperienza utente | H01, H07, H08, H23 | [Composizione e interazione](../../architecture/ai/43-low-level-design/chat-home.md#vista) | IN PROGRESS | [B02](#esito-b02) · Posizione e separazione della bozza. Esito iniziale in chat e gestione in [Notifiche](#centro-notifiche). Restano gli altri profili. |
-| F16 Esercizio | H21–26 | [Indicatori, diagnosi e rientro](../../architecture/ai/43-low-level-design/operazioni.md#esercizio) | IN PROGRESS | [B01](#esito-b01) · Canali locali osservati. Restano indicatori autonomi ed esercizio in B05, B12 e B14. |
-| F17 Compatibilità | Tutti | [Ordine e responsabilità di consegna](README.md) e [tracciabilità](copertura.md) | IN PROGRESS | [B02](#esito-b02) · R2 invariato e R3 locale. Commutazione e rientro complessivi da verificare in B14. |
+| F16 Esercizio | H21–26 | [Indicatori, diagnosi e rientro](../../architecture/ai/43-low-level-design/operazioni.md#esercizio) | IN PROGRESS | [B01](#esito-b01) · Canali locali osservati. Indicatori in esercizio esclusi. |
+| F17 Compatibilità | Tutti | [Ordine e responsabilità di consegna](README.md) e [tracciabilità](copertura.md) | IN PROGRESS | [B02](#esito-b02) · R2 invariato e R3 locale. Vedi [rientro e interdizioni](transizione.md#uscita-b14). |
 
 <a id="componenti"></a>
 
@@ -99,7 +101,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [12 · Gateway e adattatori](componenti.md#g12) | REFACTOR | B04, B13 | IN PROGRESS | [B04](#esito-b04) · Composizione Home, proiezione e vincoli prima della partenza. [B13](#esito-b13) separa il connettore simulato. Protocolli effettivi esclusi. |
 | [13 · Composizione concreta duplicata nella chat](componenti.md#g13) | REMOVE | B04 | VERIFIED | [B04](#esito-b04) · Ritirate le factory concrete da Chat. Gateway Home unico, parità locale e divieto di invio alternativo. |
 | [14 · Configurazione e destinazioni](componenti.md#g14) | ADAPT | B01, B04 | IN PROGRESS | [B04](#esito-b04) · Composizione Home, proiezione e vincoli prima della partenza. [B13](#esito-b13) separa il connettore simulato. Protocolli effettivi esclusi. |
-| [15 · Autorità contabile per turno](componenti.md#g15) | REPLACE | B04, B05 | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Qualifica in B14. |
+| [15 · Autorità contabile per turno](componenti.md#g15) | REPLACE | B04, B05 | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
 | [16 · Esecuzione breve e recupero](componenti.md#g16) | REFACTOR | B05 | VERIFIED | [B05](#esito-b05) · Percorso breve distinto, nessuna conversione di pending, recupero contabile separato dalla coda privata. Prova di passaggio di generazione. |
 | [17 · Preferenze esplicite](componenti.md#g17) | REFACTOR | B08 | VERIFIED | [B08](#esito-b08) · Sostituzione per campo, pausa, maschera, scadenza, confronto 205 e blocco vecchio formato. |
 | [18 · Memoria B+C e ritiro](componenti.md#g18) | NEW | B08 | IN PROGRESS | [B08](#esito-b08) · Sostegni di adozione, ritiro e ripristino locale. Restano le famiglie escluse e la custodia indipendente. |
@@ -108,13 +110,13 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [21 · Disponibilità e scrittori equivalenti](componenti.md#g21) | REFACTOR | B06 | VERIFIED | [B06](#esito-b06) · Lettura protetta sul calendario personale, revisione di insieme e blocco dei cicli aperti. Prove locali. |
 | [22 · Nucleo CP-SAT e verifica del sottoinsieme](componenti.md#g22) | KEEP | B11 | VERIFIED | [B11](#esito-b11) · Nucleo CP-SAT del sottoinsieme, verifica indipendente e controfattuale. Confronti estesi in G30. |
 | [23 · Piani e comandi di dominio](componenti.md#g23) | REFACTOR | B06, B11 | IN PROGRESS | [B11](#esito-b11) · Home personale e singola occorrenza. Catalogo esteso, protocolli pendenti con seguito e ulteriori risorse fuori dal profilo attivo. |
-| [24 · Storia PostgreSQL e mappature](componenti.md#g24) | KEEP | B02, B05, B08 | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
-| [25 · Ricevute autonome, epoche e barriera](componenti.md#g25) | NEW | B01, B05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [26 · Capacità, diagnosi e infrastruttura](componenti.md#g26) | REFACTOR | B01, B04, B05, B14 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
-| [27 · Registro operazioni e controllo dei cicli](componenti.md#g27) | NEW | B01, B03, B04, B05, B11 | IN PROGRESS | [B11](#esito-b11) · Contesa per conferma e ripresa locale del seguito senza nuova pianificazione. Restano combinazioni di versione e riapertura in B14. |
-| [28 · Iniziativa e attenzione](componenti.md#g28) | NEW | B12 | IN PROGRESS | [B12](#esito-b12) · Profilo locale composto. Restano qualifiche B14 e ingressi esterni disabilitati. |
+| [24 · Storia PostgreSQL e mappature](componenti.md#g24) | KEEP | B02, B05, B08 | IN PROGRESS | [B14](#esito-b14) · Upgrade con dati da 217 a 219 ripetuto. Commutazione su ambienti persistenti esclusa. |
+| [25 · Ricevute autonome, epoche e barriera](componenti.md#g25) | NEW | B01, B05 | IN PROGRESS | [B14](#esito-b14) · V49–50. Isolamento e recupero locale. Mancano attestazioni indipendenti fuori host. |
+| [26 · Capacità, diagnosi e infrastruttura](componenti.md#g26) | REFACTOR | B01, B04, B05, B14 | IN PROGRESS | [B14](#esito-b14) · Limiti e segnali locali. Nessuna distribuzione progressiva o dismissione autorizzata. |
+| [27 · Registro operazioni e controllo dei cicli](componenti.md#g27) | NEW | B01, B03, B04, B05, B11 | IN PROGRESS | [B14](#esito-b14) · V32 e V50. Esclusi bus esterno e coesistenza di binari. |
+| [28 · Iniziativa e attenzione](componenti.md#g28) | NEW | B12 | IN PROGRESS | [B14](#esito-b14) · V46. Copie sintetiche, nessun ingresso da fonte esterna. |
 | [29 · Connettori e integrazioni](componenti.md#g29) | NEW | B09, B13 | IN PROGRESS | [B13](#esito-b13) · [G29](componenti.md#integrazioni-b13) qualificato localmente. Restano escluse le operazioni su fornitori reali. |
-| [30 · Qualificazione e laboratorio](componenti.md#g30) | ADAPT | B04, B10, B14 | IN PROGRESS | [B04](#esito-b04) · Coorti sintetiche separate per famiglia e configurazione. [B10](#esito-b10) aggiunge il confronto temporale. Qualificazione B14. |
+| [30 · Qualificazione e laboratorio](componenti.md#g30) | ADAPT | B04, B10, B14 | IN PROGRESS | [B14](#esito-b14) · Regressioni e accettazione locale. Comparazione di modelli, hardware ed esercizio esclusi. |
 
 <a id="profili"></a>
 
@@ -124,10 +126,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Profilo e dettaglio | Blocchi coinvolti | Stato | Evidenza o residuo |
 |---|---|---|---|
-| [H01 · Perimetro](../../architecture/ai/43-low-level-design/profili-operativi.md#h01) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
-| [H02 · Qualità](../../architecture/ai/43-low-level-design/profili-operativi.md#h02) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
-| [H03 · Distribuzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
-| [H04 · Responsabilità](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [analisi](b00.md) | [B00](blocchi.md#b00) | TODO | — |
+| [H01 · Perimetro](../../architecture/ai/43-low-level-design/profili-operativi.md#h01) · [analisi](b00.md) | [B00](blocchi.md#b00), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Prova circoscritta a Home privata locale. Altre platee escluse. |
+| [H02 · Qualità](../../architecture/ai/43-low-level-design/profili-operativi.md#h02) · [analisi](b00.md) | [B00](blocchi.md#b00), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Controlli ingegneristici separati da qualità percepita e costi effettivi. |
+| [H03 · Distribuzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [analisi](b00.md) | [B00](blocchi.md#b00), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Stack locale con servizi di prova. Nessuna distribuzione in produzione. |
+| [H04 · Responsabilità](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [analisi](b00.md) | [B00](blocchi.md#b00), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Confini e primi punti incompatibili in [transizione](transizione.md#uscita-b14). Ritiro operativo sospeso. |
 | [H05 · Incarico](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [dettaglio](#h05) | [B02](blocchi.md#b02), [B07](blocchi.md#b07) | IN PROGRESS | [B07](#centro-notifiche) · Home, controllo e pubblicazione in Notifiche sul profilo locale. Limiti ed esercizio nella matrice. |
 | [H06 · Regia](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [dettaglio](#h06) | [B03](blocchi.md#b03) | IN PROGRESS | [B03](#esito-b03) · Regia locale e confronto P1. Stato durevole e prove operative in B05–07 e B11. |
 | [H07 · Interpretazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [dettaglio](#h07) | [B02](blocchi.md#b02), [B03](blocchi.md#b03) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
@@ -142,14 +144,14 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [H16 · Esecuzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [dettaglio](#h16) | [B05](blocchi.md#b05), [B07](blocchi.md#b07), [B11](blocchi.md#b11) | IN PROGRESS | [B11](#esito-b11) · Commit e recupero interattivo oltre la chat. [Monitoraggi](#centro-notifiche) separati. Restano effetti esterni e prove integrate. |
 | [H17 · Integrazioni](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [dettaglio](#h17) | [B09](blocchi.md#b09), [B13](blocchi.md#b13) | IN PROGRESS | [B13](#esito-b13) · [G29](componenti.md#integrazioni-b13) qualificato localmente. Restano escluse le operazioni su fornitori reali. |
 | [H18 · Modelli](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [dettaglio](#h18) | [B04](blocchi.md#b04), [B13](blocchi.md#b13) | IN PROGRESS | [B04](#esito-b04) · Composizione Home, proiezione e vincoli prima della partenza. [B13](#esito-b13) separa il connettore simulato. Protocolli effettivi esclusi. |
-| [H19 · Persistenza](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [dettaglio](#h19) | [B05](blocchi.md#b05), [B06](blocchi.md#b06) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni, operatori esterni e qualifica in B14. |
+| [H19 · Persistenza](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [dettaglio](#h19) | [B05](blocchi.md#b05), [B06](blocchi.md#b06) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. |
 | [H20 · Accesso](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [dettaglio](#h20) | [B01](blocchi.md#b01), [B08](blocchi.md#b08), [B13](blocchi.md#b13) | IN PROGRESS | [B01](#esito-b01) · Intersezione delle fonti e rifiuto di versioni o rotte diverse. [B13](#esito-b13) verifica il destinatario sintetico. Restano escluse le destinazioni esterne. |
-| [H21 · Capacità](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [dettaglio](#h21) | [B04](blocchi.md#b04), [B12](blocchi.md#b12), [B14](blocchi.md#b14) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
-| [H22 · Risorse](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [dettaglio](#h22) | [B04](blocchi.md#b04), [B14](blocchi.md#b14) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
-| [H23 · Diagnosi](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [dettaglio](#h23) | [B01](blocchi.md#b01), [B02](blocchi.md#b02), [B07](blocchi.md#b07), [B12](blocchi.md#b12), [B14](blocchi.md#b14) | IN PROGRESS | [B01](#esito-b01) · Canali locali osservati. [B02](#esito-b02) verifica il contenuto minimo della ricevuta. Restano indicatori autonomi ed esercizio in B05, B12 e B14. |
-| [H24 · Continuità](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [dettaglio](#h24) | [B05](blocchi.md#b05), [B08](blocchi.md#b08), [B13](blocchi.md#b13), [B14](blocchi.md#b14) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [H25 · Qualificazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [dettaglio](#h25) | [B10](blocchi.md#b10), [B14](blocchi.md#b14) | IN PROGRESS | [B10](#esito-b10) · Diagnostica sintetica e separazione per tempo ed episodio. Qualificazione complessiva B14. |
-| [H26 · Evoluzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [dettaglio](#h26) | [B05](blocchi.md#b05), [B14](blocchi.md#b14) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
+| [H21 · Capacità](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [dettaglio](#h21) | [B04](blocchi.md#b04), [B12](blocchi.md#b12), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Concorrenza PostgreSQL, quote e arresto locali. Nessuna soglia di carico in esercizio. |
+| [H22 · Risorse](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [dettaglio](#h22) | [B04](blocchi.md#b04), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Un solo tentativo dopo ritiro e rettifica tardiva. Esclusa fatturazione di terzi. |
+| [H23 · Diagnosi](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [dettaglio](#h23) | [B01](blocchi.md#b01), [B02](blocchi.md#b02), [B07](blocchi.md#b07), [B12](blocchi.md#b12), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Controlli statici e telemetria di prova. Mancano copertura e allarmi in esercizio. |
+| [H24 · Continuità](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [dettaglio](#h24) | [B05](blocchi.md#b05), [B08](blocchi.md#b08), [B13](blocchi.md#b13), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Copia PostgreSQL isolata e rientro del seguito. Ripristino su altro host escluso. |
+| [H25 · Qualificazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [dettaglio](#h25) | [B10](blocchi.md#b10), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Matrice, regressioni e suite locale interrotta. Nessuna qualifica di modelli o giudici reali. |
+| [H26 · Evoluzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [dettaglio](#h26) | [B05](blocchi.md#b05), [B14](blocchi.md#b14) | IN PROGRESS | [B14](#esito-b14) · Migrazione locale con lavoro in corso. Versioni miste ed eliminazione dei lettori escluse. |
 
 <a id="h05"></a>
 
@@ -199,13 +201,13 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C06-03 · Copertura e scelta del percorso](../../architecture/ai/43-low-level-design/06-regia.md#c06-03) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Regia locale e confronto P1. Stato durevole e prove operative in B05–07 e B11. |
 | [C06-04 · P3 e correzioni concorrenti](../../architecture/ai/43-low-level-design/06-regia.md#c06-04) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
 | [C06-05 · Passaggio al dominio e al turno successivo](../../architecture/ai/43-low-level-design/06-regia.md#c06-05) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
-| [AC06-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | IN PROGRESS | [B03](#esito-b03) · Separazione da P1 e provenienza. Risposta H05 in [B07](#centro-notifiche). Resta il confronto integrato B14. |
-| [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Separazione da P1 e provenienza. Risposta H05 in [B07](#centro-notifiche). Resta il confronto integrato B14. |
-| [AC06-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [AC06-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [AC06-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
+| [AC06-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | IN PROGRESS | [B03](#esito-b03) · Separazione da P1 e provenienza. Risposta H05 in [B07](#centro-notifiche). Confronto esteso escluso. |
+| [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Separazione da P1 e provenienza. Risposta H05 in [B07](#centro-notifiche). Confronto esteso escluso. |
+| [AC06-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC06-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC06-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
 | [AC06-08](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02, C06-03 | VERIFIED | [B03](#esito-b03) · Normalizzazione IT/EN con divieto mantenuto, consultazione sintetica. |
 | [AC06-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
 | [AC06-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | VERIFIED | [B03](#esito-b03) · Due viste plausibili e seconda opzione mai mostrata impediscono la selezione automatica. |
@@ -229,8 +231,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C07-03 · Vincoli semantici oltre lo schema](../../architecture/ai/43-low-level-design/07-contratti.md#c07-03) | [G07](componenti.md#g07) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | [C07-04 · Costruzione della richiesta interna](../../architecture/ai/43-low-level-design/07-contratti.md#c07-04) | [G07](componenti.md#g07) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | [C07-05 · Adattatore e controlli in ordine](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-05) | [G08](componenti.md#g08) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
-| [C07-06 · Richieste di strumento e risultati fuori ordine](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-06) | [G27](componenti.md#g27) | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [C07-07 · Comporre la risposta](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-07) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
+| [C07-06 · Richieste di strumento e risultati fuori ordine](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-06) | [G27](componenti.md#g27) | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [C07-07 · Comporre la risposta](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-07) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
 | [C07-08 · Diagnosi minima e dipendenze da H08](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-08) | [G26](componenti.md#g26) | IN PROGRESS | [B03](#esito-b03) · Motivi finiti e dipendenze locali. Misure di costo e telemetria di produzione in B04 e B13–14. |
 | [AC07-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-02, C07-03 | VERIFIED | [B03](#esito-b03) · Array invertito, stessa decisione e stessi vincoli. |
 | [AC07-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-03, C07-04 | VERIFIED | [B03](#esito-b03) · Divieto recuperato dal testo con portata certa. |
@@ -243,10 +245,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC07-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-03 | IN PROGRESS | [B03](#esito-b03) · Testo esterno solo informativo. Trasporto di terzi escluso in [B13](#esito-b13). |
 | [AC07-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06 | VERIFIED | [B03](#esito-b03) · Due letture, ordine inverso, doppioni, risultato estraneo e conflitto. |
 | [AC07-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | VERIFIED | [B03](#esito-b03) · Copertura incompleta distinta da assenza, con e senza avviso. |
-| [AC07-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07 | IN PROGRESS | [B03](#esito-b03) · [B02](#esito-b02) · Recupero del turno e forma ACCEPTED con STOPPED. Replay del mandato locale in [B07](#centro-notifiche). Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [AC07-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07, C07-08 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| [AC07-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-04 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
+| [AC07-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07 | IN PROGRESS | [B03](#esito-b03) · [B02](#esito-b02) · Recupero del turno e forma ACCEPTED con STOPPED. Replay del mandato locale in [B07](#centro-notifiche). Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC07-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07, C07-08 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC07-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-04 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
 | [AC07-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-04, C07-08 | IN PROGRESS | [B03](#esito-b03) · Replay senza interprete e conflitto su contenuto cambiato. Ripetizione oltre il giorno sul mandato in B07. |
 
 <a id="h08"></a>
@@ -271,12 +273,12 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C08-12 · Revoca, rettifica ed eliminazione durante il lavoro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-12) | [G18](componenti.md#g18) | IN PROGRESS | [B02](#esito-b02) · Cancellazione fra schede e invalidazione della citazione. Estensione ai derivati in B08. |
 | [C08-13 · Osservabilità e passaggio a H09](../../architecture/ai/43-low-level-design/08-continuita.md#c08-13) | [G26](componenti.md#g26) | TODO | — |
 | [AC08-01](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
-| [AC08-02](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-04, C08-09 | TODO | — |
-| [AC08-03](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
+| [AC08-02](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-04, C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` respinge viste incoerenti. Chiarimento su due dispositivi da provare. |
+| [AC08-03](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` richiede riscontro dell’ordine. Ripresentazione con filtro locale esclusa. |
 | [AC08-04](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
 | [AC08-05](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-09 | TODO | — |
 | [AC08-06](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-04 | TODO | — |
-| [AC08-07](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05, C08-09, C08-12 | TODO | — |
+| [AC08-07](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05, C08-09, C08-12 | IN PROGRESS | [B14](#esito-b14) · Percorso A. Isolamento del ramo e cambio della base nativa provati separatamente. |
 | [AC08-08](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-05, C08-10 | TODO | — |
 | [AC08-09](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-08, C08-10 | TODO | — |
 | [AC08-10](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03 | TODO | — |
@@ -286,10 +288,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC08-14](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02 | TODO | — |
 | [AC08-15](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-04 | TODO | — |
 | [AC08-16](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-04 | TODO | — |
-| [AC08-17](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03, C08-04 | TODO | — |
-| [AC08-18](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-12 | TODO | — |
-| [AC08-19](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03 | TODO | — |
-| [AC08-20](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-04 | TODO | — |
+| [AC08-17](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03, C08-04 | IN PROGRESS | [B14](#esito-b14) · `test_evidence_groups` non chiude l’aggregato con calendario mancante. Resta il caso integrato di ammissione. |
+| [AC08-18](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-12 | IN PROGRESS | [B14](#esito-b14) · `test_private_watch` ricontrolla la finestra dopo inserimento concorrente e blocca il deposito superato. |
+| [AC08-19](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03 | IN PROGRESS | [B14](#esito-b14) · `test_evidence_groups` copre origine ripetuta, nota mancante e revisioni discordanti in casi distinti. |
+| [AC08-20](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-04 | IN PROGRESS | [B14](#esito-b14) · `test_evidence_groups` esige coerenza tra sorgenti. Offerta più agenda reale da ricomporre. |
 | [AC08-21](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | TODO | — |
 | [AC08-22](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | TODO | — |
 | [AC08-23](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07 | TODO | — |
@@ -300,15 +302,15 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC08-28](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07, C08-11 | TODO | — |
 | [AC08-29](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | TODO | — |
 | [AC08-30](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | TODO | — |
-| [AC08-31](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
+| [AC08-31](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | IN PROGRESS | [B14](#esito-b14) · `test_context_contracts` separa i ruoli. Testo ostile, conteggio uscite e privilegi congiunti da provare. |
 | [AC08-32](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
 | [AC08-33](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
 | [AC08-34](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
-| [AC08-35](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11, C08-12 | TODO | — |
-| [AC08-36](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | TODO | — |
+| [AC08-35](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11, C08-12 | IN PROGRESS | [B14](#esito-b14) · `test_egress_contracts` distingue mancato invio da timeout. Revoca e coda reale da unire. |
+| [AC08-36](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | IN PROGRESS | [B14](#esito-b14) · `test_chat_retrieval` ricontrolla il ritiro durante la reindicizzazione. Sintesi concorrente esclusa. |
 | [AC08-37](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | TODO | — |
-| [AC08-38](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-12, C08-13 | TODO | — |
-| [AC08-39](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | TODO | — |
+| [AC08-38](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-12, C08-13 | IN PROGRESS | [B14](#esito-b14) · Percorsi C e D. Regola e incarico sopravvivono separatamente. Manca la stima mista nella stessa storia. |
+| [AC08-39](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` esclude cause forzate e automatiche. Manca il passaggio fra le due nella stessa scelta. |
 | [AC08-40](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | TODO | — |
 
 <a id="h09"></a>
@@ -369,7 +371,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC09-31](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09, C09-12 | TODO | — |
 | [AC09-32](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-11, C09-12 | TODO | — |
 | [AC09-33](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-11 | TODO | — |
-| [AC09-34](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09, C09-12 | IN PROGRESS | [B08](#esito-b08) · Copie e radici tipizzate. Sintesi di un secondo modello esclusa. |
+| [AC09-34](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09, C09-12 | IN PROGRESS | [B14](#esito-b14) · V46 su derivati simulati. Mancano indicizzatore e sintesi effettivi del suggerimento. |
 | [AC09-35](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10, C09-11, C09-17 | TODO | — |
 | [AC09-36](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-11 | TODO | — |
 | [AC09-37](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-14 | TODO | — |
@@ -403,7 +405,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C10-04 · Asserzioni e passaggio a H08](../../architecture/ai/43-low-level-design/10-prove.md#c10-04) | [G11](componenti.md#g11) | IN PROGRESS | [B09](#esito-b09) · Gruppi conservati nel dialogo. Fatti tipizzati sotto simulazione. |
 | [C10-05 · Ciclo di vita dell’indice](../../architecture/ai/43-low-level-design/10-prove.md#c10-05) | [G11](componenti.md#g11) | IN PROGRESS | [B09](#esito-b09) · Ritiro e cambio di indice PostgreSQL a definizione invariata. |
 | [C10-06 · Fonti documentali condizionali](../../architecture/ai/43-low-level-design/10-prove.md#c10-06) | [G11](componenti.md#g11) | TODO | — |
-| [C10-07 · Diagnosi per il confronto già previsto](../../architecture/ai/43-low-level-design/10-prove.md#c10-07) | [G11](componenti.md#g11) | IN PROGRESS | [B09](#esito-b09) · Distinti rifiuto della lettura e mancato spazio. Confronto generale in B14. |
+| [C10-07 · Diagnosi per il confronto già previsto](../../architecture/ai/43-low-level-design/10-prove.md#c10-07) | [G11](componenti.md#g11) | IN PROGRESS | [B09](#esito-b09) · Distinti rifiuto della lettura e mancato spazio. Confronto reale escluso. |
 | [AC10-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-01 | IN PROGRESS | [B09](#esito-b09) · Omonimi fra rami e titolari. Non provata la selezione di un programma per giorno. |
 | [AC10-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-01 | TODO | — |
 | [AC10-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | IN PROGRESS | [B09](#esito-b09) · Fonte mancante e pagina parziale simulate impediscono la chiusura. |
@@ -582,7 +584,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C15-05 · Verifica finale e scelta di percorso](../../architecture/ai/43-low-level-design/15-mandati.md#c15-05) | [G03](componenti.md#g03) | IN PROGRESS | [B11](#esito-b11) · Lettura della ricevuta sotto autorità corrente, revisione e verifica finale. Rami senza servizio componibile esclusi. |
 | [C15-06 · Quando una condizione è realmente garantibile](../../architecture/ai/43-low-level-design/15-mandati.md#c15-06) | [G23](componenti.md#g23) | TODO | — |
 | [C15-07 · Stop, correzione e operazioni inverse](../../architecture/ai/43-low-level-design/15-mandati.md#c15-07) | [G23](componenti.md#g23) | TODO | — |
-| [AC15-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | IN PROGRESS | [B01](#esito-b01) · Confronto HTTP tra estraneo e inesistente. [B02](#esito-b02) copre il cambio di identità sul client. Restano operatore, lavoro autonomo e qualifica in B05 e B14. |
+| [AC15-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | IN PROGRESS | [B01](#esito-b01) · Confronto HTTP tra estraneo e inesistente. [B02](#esito-b02) copre il cambio di identità sul client. Resta la verifica con operatore e incarico in esercizio. |
 | [AC15-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | VERIFIED | [B11](#esito-b11) · Sola anteprima nella Home reale senza biglietto eseguibile o pulsanti di adozione. |
 | [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | VERIFIED | [B11](#esito-b11) · [B03](#esito-b03) e prova operativa di 70 minuti. Il verificatore del corso respinge la preparazione soppressa. |
 | [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | IN PROGRESS | [B01](#esito-b01) · Proposta, preferenza e rifiuto di un campo di portata aggiuntivo. [B03](#esito-b03) copre clausole e anteprima sintetiche. [B10](#esito-b10) distingue esposizione, scelta libera e necessità. [B11](#esito-b11) integra la singola istanza. Restano gli altri profili. |
@@ -617,7 +619,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C16-04 · Transazione della modifica e seguito](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-04) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · e1 ed eventuale obbligo e2 in un unico commit. [B07](#centro-notifiche) resta distinto. Nessuna promessa composta per proposte accettabili altrove. |
 | [C16-05 · Uscite, consumatori e ordine](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-05) | [G20](componenti.md#g20) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [C16-06 · Recupero per punto di interruzione](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-06) | [G16](componenti.md#g16) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
-| [C16-07 · Cambio di versione, ripristino e diagnosi](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-07) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
+| [C16-07 · Cambio di versione, ripristino e diagnosi](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-07) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
 | [AC16-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | VERIFIED | [B05](#esito-b05) · Stessa chiave e durata diversa, conflitto. |
 | [AC16-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [AC16-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | TODO | — |
@@ -632,11 +634,11 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC16-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | TODO | — |
 | [AC16-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | IN PROGRESS | [B11](#esito-b11) · Concorrenza su proposta Home e conferma nativa governata separata. Nessun seguito promesso sul ramo pendente accettabile altrove. |
 | [AC16-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-05 | VERIFIED | [B05](#esito-b05) · Una card e un solo riscontro anche dopo nuova lettura e vecchia conclusione. |
-| [AC16-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-05 | TODO | — |
+| [AC16-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-05 | IN PROGRESS | [B14](#esito-b14) · [B13](#esito-b13) · V43 mantiene la revisione indipendente contro l’eco più vecchia, con connettore simulato. |
 | [AC16-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-05 | TODO | — |
-| [AC16-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-06 | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Qualifica in B14. |
+| [AC16-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-06 | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
 | [AC16-18](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-06 | TODO | — |
-| [AC16-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-07 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
+| [AC16-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-07 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
 | [AC16-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-07 | TODO | — |
 
 <a id="h17"></a>
@@ -725,8 +727,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C19-01 · Identità, revisioni e unità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-01) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
 | [C19-02 · Relazioni minime e integrità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
 | [C19-03 · Unità di lavoro e ripetizione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
-| [C19-04 · Protezione della disponibilità e della necessità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) | [G21](componenti.md#g21) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni, operatori esterni e qualifica in B14. |
-| [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni, operatori esterni e qualifica in B14. |
+| [C19-04 · Protezione della disponibilità e della necessità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) | [G21](componenti.md#g21) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. |
+| [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. |
 | [C19-06 · Letture, indici e cache](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-06) | [G10](componenti.md#g10) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
 | [C19-07 · Proiezioni e ricostruzione verificabile](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-07) | [G11](componenti.md#g11) | TODO | — |
 | [C19-08 · Durata e ritiro per famiglia](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-08) | [G18](componenti.md#g18) | TODO | — |
@@ -744,13 +746,13 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC19-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Trigger disabilitato su Schedule, esito UNKNOWN. Nessun uso della lettura incompleta. |
 | [AC19-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Due richieste inverse su coppia di radici e trasferimento SQL sotto rollback. Entrambe le revisioni cambiano. |
 | [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B06](#esito-b06) · Conflitto rilevato sullo snapshot fisso. Ripetizione limitata agli aborti certi. [B11](#esito-b11) rivalida la proposta originale. |
-| [AC19-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
+| [AC19-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
 | [AC19-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
 | [AC19-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
 | [AC19-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-07 | TODO | — |
 | [AC19-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-07 | TODO | — |
 | [AC19-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-08 | TODO | — |
-| [AC19-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-09 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
+| [AC19-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-09 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
 
 <a id="h20"></a>
 
@@ -769,8 +771,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C20-07 · Superfici, cache e pubblicazione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-07) | [G05](componenti.md#g05) | IN PROGRESS | [B01](#esito-b01) · Uscita del servizio. [B02](#esito-b02) copre la rilettura. Presentazione locale in [B07](#centro-notifiche). Resta la qualificazione integrata. |
 | [C20-08 · Ruoli PostgreSQL, gestione operativa e prova di isolamento](../../architecture/ai/43-low-level-design/20-accesso.md#c20-08) | [G24](componenti.md#g24) | TODO | — |
 | [AC20-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | VERIFIED | [B01](#esito-b01) · Payload con persona estranea respinto e contesto alterato rifiutato dal servizio. |
-| [AC20-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | IN PROGRESS | [B01](#esito-b01) · Confronto HTTP tra estraneo e inesistente. [B02](#esito-b02) copre il cambio di identità sul client. Restano operatore, lavoro autonomo e qualifica in B05 e B14. |
-| [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici in B14. |
+| [AC20-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | IN PROGRESS | [B01](#esito-b01) · Confronto HTTP tra estraneo e inesistente. [B02](#esito-b02) copre il cambio di identità sul client. Resta la verifica con operatore e incarico in esercizio. |
+| [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici escluse. |
 | [AC20-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | IN PROGRESS | [B01](#esito-b01) · Perdita della base di lettura con stop verificato. Cache distribuita con B04–05. |
 | [AC20-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | TODO | — |
 | [AC20-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | TODO | — |
@@ -786,7 +788,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC20-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | IN PROGRESS | [B01](#esito-b01) · Risposta tardiva registrata senza pubblicazione. Mancano callback autonome e vecchie generazioni di B05–07. |
 | [AC20-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | TODO | — |
 | [AC20-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | TODO | — |
-| [AC20-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni con B04 e B14. |
+| [AC20-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
 | [AC20-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-08 | TODO | — |
 
 <a id="h21"></a>
@@ -804,7 +806,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C21-05 · Backpressure, ritentativi e arretrato](../../architecture/ai/43-low-level-design/21-capacita.md#c21-05) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [C21-06 · Dimensionamento del modello residente](../../architecture/ai/43-low-level-design/21-capacita.md#c21-06) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [C21-07 · Avvio, arresto e rilascio](../../architecture/ai/43-low-level-design/21-capacita.md#c21-07) | [G26](componenti.md#g26) | TODO | — |
-| [C21-08 · Criteri per scegliere il server](../../architecture/ai/43-low-level-design/21-capacita.md#c21-08) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Coorti sintetiche separate per famiglia e configurazione. [B10](#esito-b10) aggiunge il confronto temporale. Qualificazione B14. |
+| [C21-08 · Criteri per scegliere il server](../../architecture/ai/43-low-level-design/21-capacita.md#c21-08) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Coorti sintetiche separate per famiglia e configurazione. [B10](#esito-b10) aggiunge il confronto temporale. Vedi [consegna locale](#esito-b14). |
 | [AC21-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-01 | TODO | — |
 | [AC21-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-01 | TODO | — |
 | [AC21-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-02 | VERIFIED | [B04](#esito-b04) · Picco 90 su 80 respinto. |
@@ -838,11 +840,11 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C22-02 · Dimensioni, granularità e finestre](../../architecture/ai/43-low-level-design/22-risorse.md#c22-02) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
 | [C22-03 · Contratto tariffario e normalizzazione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-03) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
 | [C22-04 · Riscontro quantitativo sul candidato](../../architecture/ai/43-low-level-design/22-risorse.md#c22-04) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
-| [C22-05 · Riserva atomica su più limiti](../../architecture/ai/43-low-level-design/22-risorse.md#c22-05) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Qualifica in B14. |
-| [C22-06 · Esito incerto e rettifiche](../../architecture/ai/43-low-level-design/22-risorse.md#c22-06) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Qualifica in B14. |
+| [C22-05 · Riserva atomica su più limiti](../../architecture/ai/43-low-level-design/22-risorse.md#c22-05) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
+| [C22-06 · Esito incerto e rettifiche](../../architecture/ai/43-low-level-design/22-risorse.md#c22-06) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
 | [C22-07 · Lavori lunghi, limiti e cambio di profilo](../../architecture/ai/43-low-level-design/22-risorse.md#c22-07) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
-| [C22-08 · Migrazione del registro e riconciliazione aggregata](../../architecture/ai/43-low-level-design/22-risorse.md#c22-08) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Qualifica in B14. |
-| [C22-09 · Misurazione e criteri di revisione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-09) | [G30](componenti.md#g30) | IN PROGRESS | [B04](#esito-b04) · Coorti sintetiche separate per famiglia e configurazione. [B10](#esito-b10) aggiunge il confronto temporale. Qualificazione B14. |
+| [C22-08 · Migrazione del registro e riconciliazione aggregata](../../architecture/ai/43-low-level-design/22-risorse.md#c22-08) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
+| [C22-09 · Misurazione e criteri di revisione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-09) | [G30](componenti.md#g30) | IN PROGRESS | [B04](#esito-b04) · Coorti sintetiche separate per famiglia e configurazione. [B10](#esito-b10) aggiunge il confronto temporale. Vedi [consegna locale](#esito-b14). |
 | [AC22-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-01 | TODO | — |
 | [AC22-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-01 | TODO | — |
 | [AC22-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-02 | VERIFIED | [B04](#esito-b04) · Quota token esaurita senza consumo di chiamate. |
@@ -874,25 +876,25 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 |---|---|---|---|
 | [C23-01 · Identità e legami causali](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-01) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Turno, proposta, ricevuta e tentativo distinti. Accettazione durevole e generazioni in B05. |
 | [C23-02 · Vista della decisione e spiegazione](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-02) | [G26](componenti.md#g26) | TODO | — |
-| [C23-03 · Proiezione diagnostica a elenco chiuso](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-03) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Canali locali osservati. Restano indicatori autonomi ed esercizio in B05, B12 e B14. |
-| [C23-04 · Contratto delle fasi](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-04) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni con B04 e B14. |
+| [C23-03 · Proiezione diagnostica a elenco chiuso](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-03) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Canali locali osservati. Indicatori in esercizio esclusi. |
+| [C23-04 · Contratto delle fasi](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-04) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
 | [C23-05 · Indicatori e denominatori](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-05) | [G26](componenti.md#g26) | TODO | — |
 | [C23-06 · Indicatori di servizio, allarmi e silenzio tecnico](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-06) | [G26](componenti.md#g26) | IN PROGRESS | [B12](#esito-b12) · Copertura e contatori locali. Allarmi operativi e canale diagnostico da qualificare. |
 | [C23-07 · Campionamento, guasti e diagnosi ripetibile](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-07) | [G26](componenti.md#g26) | TODO | — |
 | [AC23-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | TODO | — |
-| [AC23-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | TODO | — |
-| [AC23-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | IN PROGRESS | [B01](#esito-b01) · Confronto HTTP tra estraneo e inesistente. [B02](#esito-b02) copre il cambio di identità sul client. Restano operatore, lavoro autonomo e qualifica in B05 e B14. |
+| [AC23-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | IN PROGRESS | [B14](#esito-b14) · V45. Presa superata respinta e una sola pubblicazione. Trace distinti da verificare. |
+| [AC23-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | IN PROGRESS | [B14](#esito-b14) · `test_private_watch` protegge gli identificativi fra account. Filtraggio end-to-end da verificare. |
 | [AC23-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
-| [AC23-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
+| [AC23-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | IN PROGRESS | [B14](#esito-b14) · V50. Risultato nativo e card leggibili dopo ritiro della chat senza ripristino del testo. Resta la verifica visiva dopo upgrade. |
 | [AC23-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
 | [AC23-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
-| [AC23-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni con B04 e B14. |
-| [AC23-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni con B04 e B14. |
+| [AC23-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
+| [AC23-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
 | [AC23-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | VERIFIED | [B01](#esito-b01) · Trasporto simulato. Contesto tecnico isolato e intestazioni non ammesse respinte prima della rete. |
 | [AC23-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-04 | TODO | — |
 | [AC23-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-04 | TODO | — |
 | [AC23-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | TODO | — |
-| [AC23-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni con B04 e B14. |
+| [AC23-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
 | [AC23-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | VERIFIED | [B12](#esito-b12) · 93 puntuali, 2 tardive, 3 mancate, 2 ignote. Intervallo 93–95 %. |
 | [AC23-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | TODO | — |
 | [AC23-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | TODO | — |
@@ -908,28 +910,28 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C24-01 · Classificazione e perimetro del guasto](../../architecture/ai/43-low-level-design/24-recupero.md#c24-01) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [C24-02 · Controllo dell’autorità e isolamento](../../architecture/ai/43-low-level-design/24-recupero.md#c24-02) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [C24-03 · Ricostruzione verificabile](../../architecture/ai/43-low-level-design/24-recupero.md#c24-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [C24-04 · Barriera per ritiri, revoche e dati derivati](../../architecture/ai/43-low-level-design/24-recupero.md#c24-04) | [G18](componenti.md#g18) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [C24-05 · Uscite e debito economico oltre il punto di recupero](../../architecture/ai/43-low-level-design/24-recupero.md#c24-05) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [C24-06 · Fonti esterne, client e cache](../../architecture/ai/43-low-level-design/24-recupero.md#c24-06) | [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Storia indipendente verificata a ogni transazione. Ripristino effettivo in B14. |
-| [C24-07 · Ordine di riapertura e pressione sull’arretrato](../../architecture/ai/43-low-level-design/24-recupero.md#c24-07) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
+| [C24-01 · Classificazione e perimetro del guasto](../../architecture/ai/43-low-level-design/24-recupero.md#c24-01) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| [C24-02 · Controllo dell’autorità e isolamento](../../architecture/ai/43-low-level-design/24-recupero.md#c24-02) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| [C24-03 · Ricostruzione verificabile](../../architecture/ai/43-low-level-design/24-recupero.md#c24-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| [C24-04 · Barriera per ritiri, revoche e dati derivati](../../architecture/ai/43-low-level-design/24-recupero.md#c24-04) | [G18](componenti.md#g18) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| [C24-05 · Uscite e debito economico oltre il punto di recupero](../../architecture/ai/43-low-level-design/24-recupero.md#c24-05) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| [C24-06 · Fonti esterne, client e cache](../../architecture/ai/43-low-level-design/24-recupero.md#c24-06) | [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Storia indipendente verificata a ogni transazione. Ripristino operativo escluso in [B14](#esito-b14). |
+| [C24-07 · Ordine di riapertura e pressione sull’arretrato](../../architecture/ai/43-low-level-design/24-recupero.md#c24-07) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
 | [C24-08 · Matrice della lezione oc16](../../architecture/ai/43-low-level-design/24-recupero.md#c24-08) | [G23](componenti.md#g23) | TODO | — |
 | [C24-09 · Chiusura, responsabilità e misura](../../architecture/ai/43-low-level-design/24-recupero.md#c24-09) | [G26](componenti.md#g26) | TODO | — |
 | [AC24-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-01 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
-| [AC24-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-01 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [AC24-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-02 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| [AC24-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-02 | TODO | — |
+| [AC24-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-01 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| [AC24-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-02 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| [AC24-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-02 | IN PROGRESS | [B14](#esito-b14) · V48. Prova economica sintetica acquisita senza nuova azione. Autenticazione esterna esclusa. |
 | [AC24-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-03 | TODO | — |
 | [AC24-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-03 | TODO | — |
-| [AC24-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
+| [AC24-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
 | [AC24-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | TODO | — |
 | [AC24-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | TODO | — |
 | [AC24-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-04 | TODO | — |
-| [AC24-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
+| [AC24-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
 | [AC24-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | TODO | — |
-| [AC24-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | VERIFIED | [B05](#esito-b05) · Prova definitiva duplicata e due tipi di rettifica senza riaprire il turno. |
+| [AC24-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-05 | VERIFIED | [B14](#esito-b14) · Percorso F con e senza ritiro, doppio riscontro e rettifica sullo stesso tentativo. |
 | [AC24-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-06 | TODO | — |
 | [AC24-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-06 | TODO | — |
 | [AC24-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-07 | TODO | — |
@@ -946,18 +948,18 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C25-01 · Inventario e riduzione delle duplicazioni](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-01) | [G30](componenti.md#g30) | TODO | — |
-| [C25-02 · Caso riproducibile, esecuzione e riscontro](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-02) | [G30](componenti.md#g30) | TODO | — |
+| [C25-01 · Inventario e riduzione delle duplicazioni](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-01) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · Inventario riconciliato. Riduzione statistica dei duplicati esclusa. |
+| [C25-02 · Caso riproducibile, esecuzione e riscontro](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-02) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · V50 separa seguito dovuto e revocato con asserzioni opposte. Nessuna nuova valutazione di risposte registrate. |
 | [C25-03 · Gerarchia dei criteri](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-03) | [G30](componenti.md#g30) | TODO | — |
 | [C25-04 · Campionamento, ripetizioni e decisione statistica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-04) | [G30](componenti.md#g30) | IN PROGRESS | [B10](#esito-b10) · Separazione per episodio e istante, tasso di astensione ed errore. Nessuna promozione o inferenza causale. |
 | [C25-05 · Protocollo A, comprensione e revisore](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-05) | [G30](componenti.md#g30) | TODO | — |
-| [C25-06 · Protocollo B, ricerca e rettifica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) | [G30](componenti.md#g30) | TODO | — |
-| [C25-07 · Protocollo C, stabilità del piano](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) | [G30](componenti.md#g30) | TODO | — |
-| [C25-08 · Verdetti separati e rilascio](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) | [G30](componenti.md#g30) | TODO | — |
-| [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | TODO | — |
+| [C25-06 · Protocollo B, ricerca e rettifica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · Revoca prima del trasferimento locale. Confronti estesi esclusi. |
+| [C25-07 · Protocollo C, stabilità del piano](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · Percorso E su settimana sintetica. Nessun verdetto sul piano completo. |
+| [C25-08 · Verdetti separati e rilascio](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · Decisione d’uso limitata al candidato locale. Nessuna promozione provider. |
+| [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · Attestazione locale per revisione. Risoluzione in esercizio e scadenza automatica escluse. |
 | [AC25-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | TODO | — |
-| [AC25-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | TODO | — |
-| [AC25-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-02 | TODO | — |
+| [AC25-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | IN PROGRESS | [B14](#esito-b14) · `test_durable_work` separa rollback e rilettura dopo commit. Verifica sui dati, senza confronto visivo. |
+| [AC25-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-02 | IN PROGRESS | [B14](#esito-b14) · V50 fallisce se il seguito richiesto e ancora ammesso manca dopo il recupero, oppure se quello ritirato appare. |
 | [AC25-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-02 | TODO | — |
 | [AC25-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-03 | TODO | — |
 | [AC25-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-03 | TODO | — |
@@ -968,12 +970,12 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC25-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-05 | TODO | — |
 | [AC25-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-05 | TODO | — |
 | [AC25-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-06 | TODO | — |
-| [AC25-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-06 | TODO | — |
-| [AC25-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-07 | TODO | — |
-| [AC25-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-07 | TODO | — |
-| [AC25-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-08 | TODO | — |
+| [AC25-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-06 | IN PROGRESS | [B14](#esito-b14) · `test_home_chat` ricontrolla la fonte prima di esposizione e pubblicazione. Trasferimento simulato. |
+| [AC25-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-07 | IN PROGRESS | [B14](#esito-b14) · `test_plan_verification` smentisce la necessità con X fermo. Confronto con riparazione locale da completare. |
+| [AC25-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-07 | IN PROGRESS | [B14](#esito-b14) · `test_plan_verification` non deduce impossibilità da ricerca incompleta. Separazione da MODEL_INVALID da verificare. |
+| [AC25-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-08 | IN PROGRESS | [B14](#esito-b14) · Adattatore offline escluso da esercizio ed emergenza. Nessuna prova del passaggio reale P3–P5. |
 | [AC25-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-08 | TODO | — |
-| [AC25-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | TODO | — |
+| [AC25-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | IN PROGRESS | [B14](#esito-b14) · `test_openai_sdk_transport` respinge tentativi nascosti. Rinnovo della qualifica su SDK cambiato escluso. |
 | [AC25-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | TODO | — |
 
 <a id="h26"></a>
@@ -984,34 +986,34 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C26-01 · Manifesto della composizione effettiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-01) | [G30](componenti.md#g30) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
-| [C26-02 · Matrice produttore, consumatore e significato](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
-| [C26-03 · Incidenza della modifica sui lavori avviati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
-| [C26-04 · Evoluzione dei dati e rientro](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-04) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
-| [C26-05 · Proiezioni, memoria e modelli derivati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-05) | [G11](componenti.md#g11) | TODO | — |
-| [C26-06 · Versioni esterne e destinatari](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-06) | [G14](componenti.md#g14) · [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Profilo e versione esatti. Nessun passaggio automatico di destinatario. Compatibilità fra distribuzioni in B14. |
+| [C26-01 · Manifesto della composizione effettiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-01) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · `test_route_config` e sonda sui quattro documenti. Attestazione della composizione distribuita esclusa. |
+| [C26-02 · Matrice produttore, consumatore e significato](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
+| [C26-03 · Incidenza della modifica sui lavori avviati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · V48 e V50. Nessun nuovo effetto per cambio generazione o schema. Sostituzione del binario esclusa. |
+| [C26-04 · Evoluzione dei dati e rientro](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-04) | [G24](componenti.md#g24) | IN PROGRESS | [B14](#esito-b14) · 217 → 219 con dati, stesso titolare e ritiro. Nessun ritorno a binari precedenti autorizzato. |
+| [C26-05 · Proiezioni, memoria e modelli derivati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-05) | [G11](componenti.md#g11) | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` e reindicizzazione privata. Generazioni distribuite escluse. |
+| [C26-06 · Versioni esterne e destinatari](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-06) | [G14](componenti.md#g14) · [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Profilo e versione esatti. Nessun passaggio automatico di destinatario. Compatibilità fra distribuzioni esclusa in [B14](#esito-b14). |
 | [C26-07 · Distribuzione progressiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-07) | [G26](componenti.md#g26) | TODO | — |
-| [C26-08 · Dismissione verificabile](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-08) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
-| [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | TODO | — |
+| [C26-08 · Dismissione verificabile](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-08) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · [Registro di uscita](transizione.md#uscita-b14). Nessuna dismissione senza censimento operativo. |
+| [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | IN PROGRESS | [B14](#esito-b14) · `test_route_config` rifiuta chiavi duplicate. Sonda B14 rifiuta entrambe le versioni booleane per ogni documento. |
 | [AC26-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | TODO | — |
 | [AC26-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | TODO | — |
-| [AC26-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
+| [AC26-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
 | [AC26-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | TODO | — |
-| [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
+| [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | IN PROGRESS | [B14](#esito-b14) · V50 riprende solo il seguito dovuto senza richiedere nuova conferma. Due esecutori di versioni diverse esclusi. |
 | [AC26-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
-| [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
+| [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
 | [AC26-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
 | [AC26-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | TODO | — |
 | [AC26-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | TODO | — |
-| [AC26-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione in B14. |
-| [AC26-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | TODO | — |
-| [AC26-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | TODO | — |
+| [AC26-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
+| [AC26-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | IN PROGRESS | [B14](#esito-b14) · `test_chat_retrieval` copre il ritiro durante la ricostruzione. Nessuna commutazione fra indici distribuiti. |
+| [AC26-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` esclude ogni causa non manuale, inclusa FORCED. Migrazione reale delle quote esclusa. |
 | [AC26-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | TODO | — |
 | [AC26-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | TODO | — |
 | [AC26-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-07 | TODO | — |
 | [AC26-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-07 | TODO | — |
 | [AC26-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-08 | TODO | — |
-| [AC26-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-08 | TODO | — |
+| [AC26-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-08 | IN PROGRESS | [B14](#esito-b14) · V50 e percorso F su prove distinte. Vecchio client, nuovo indice e fatturazione nello stesso scenario esclusi. |
 
 <a id="varianti"></a>
 
@@ -1024,15 +1026,15 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V01 | [AC05-03](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B02, B03, B05, B07 | VERIFIED | [B02](#esito-b02) · Stessa request in due chat dello stesso titolare, due turni distinti e nessuna nuova ammissione. |
 | V02 | [AC05-03](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B02, B03, B05, B07 | IN PROGRESS | [B05](#esito-b05) · Epoca chiusa ed emissione offline respinte. Ritiro fisico delle chiavi da qualificare. |
 | V03 | [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B02, B03, B05, B07 | VERIFIED | [B07](#centro-notifiche) · Consultazione e stop in Notifiche dopo rimozione della chat nei tre browser. |
-| V04 | [AC07-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B02, B03, B05, B07 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
-| V05 | [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | B02, B03, B05, B07 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Resta la ricomposizione B14. |
+| V04 | [AC07-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B02, B03, B05, B07 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| V05 | [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | B02, B03, B05, B07 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
 | V06 | [AC07-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B03, B11 | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | V07 | [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | V08 | [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | VERIFIED | [B11](#esito-b11) · [B03](#esito-b03) e oc16 con preparazione inclusa e destinazione rivalidata. |
 | V09 | [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [B08](#esito-b08) · Pausa e revoca. [B10](#esito-b10) invalida stime e ordinamento. Estrazione esclusa. |
 | V10 | [AC09-13](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [B08](#esito-b08) · Eredità e modifica per campo. [B10](#esito-b10) verifica il valore del turno e il divieto. |
 | V11 | [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [B08](#esito-b08) · La regola resta dopo la cancellazione. [B10](#esito-b10) legge le registrazioni separatamente, senza stime persistenti. |
-| V12 | [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | B01, B08–B10 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici in B14. |
+| V12 | [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | B01, B08–B10 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici escluse. |
 | V13 | [AC11-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | B01, B08–B10 | VERIFIED | [B10](#esito-b10) · Prima posizione non separabile dalla scelta, spareggio neutro. |
 | V14 | [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | B06, B09, B11, B13 | IN PROGRESS | [B06](#esito-b06) · Ora ripetuta e zone distinte verificate nel dominio personale. Restano altre fonti e profili. |
 | V15 | [AC17-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B09, B11, B13 | VERIFIED | [B13](#esito-b13) · Istanza spostata fra due giorni e ritorno, una posizione e due invalidazioni. |
@@ -1045,14 +1047,14 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V22 | [AC22-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05 | TODO | — |
 | V23 | [AC22-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05 | IN PROGRESS | [B05](#esito-b05) · Duplicato e rettifica in PostgreSQL. Ingressi webhook e polling reali esclusi. |
 | V24 | [AC22-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05 | VERIFIED | [B05](#esito-b05) · Totali 10, 10, 6, 11. Superamento di 1 e sospensione della via. Rettifica incrementale successiva a 13. |
-| V25 | [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B07, B12, B14 | IN PROGRESS | [B07](#esito-b07) · Griglia con salto e ripresa. Indicatori trasversali in B12 e B14. |
+| V25 | [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B07, B12, B14 | IN PROGRESS | [B07](#esito-b07) · Griglia con salto e ripresa. Indicatori in esercizio esclusi. |
 | V26 | [AC23-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | B07, B12, B14 | VERIFIED | [B12](#esito-b12) · 93 % provato, massimo compatibile 95 %, 2 ignoti. |
 | V27 | [AC14-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | B07, B12, B14 | VERIFIED | [B12](#esito-b12) · Margine residuo 210 secondi, passo di 300 respinto. |
 | V28 | [AC21-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | B05, B13, B14 | TODO | — |
 | V29 | [AC24-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | B05, B13, B14 | TODO | — |
 | V30 | [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B05, B13, B14 | TODO | — |
 | V31 | [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01–B03, B05, B11 | IN PROGRESS | [B03](#esito-b03) · Identità, catena, limiti e decisioni pure. Persistenza e uscite di dominio in B05 e B11. |
-| V32 | [AC16-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | IN PROGRESS | [B03](#esito-b03) · Identità, catena, limiti e decisioni pure. Persistenza e uscite di dominio in B05 e B11. |
+| V32 | [AC16-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | IN PROGRESS | [B14](produttori.md#conteggi) · Regola `watch` v1 senza archi opzionali, origine comando. Su una card reale con storia sintetica `RULE_REENTRY`, variazione 0 per tentativi, controlli, consumi, pubblicazioni e incarichi. Rientro da bus reale NR. |
 | V33 | [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01–B03, B05, B11 | IN PROGRESS | [B03](#esito-b03) · Identità, catena, limiti e decisioni pure. Persistenza e uscite di dominio in B05 e B11. |
 | V34 | [AC16-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | IN PROGRESS | [B03](#esito-b03) · Identità, catena, limiti e decisioni pure. Persistenza e uscite di dominio in B05 e B11. |
 | V35 | [AC16-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | IN PROGRESS | [B11](#esito-b11) · Due conferme concorrenti, una revisione nativa. Restano altri produttori e code. |
@@ -1060,17 +1062,17 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V37 | [AC22-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05, B14 | IN PROGRESS | [B05](#esito-b05) · Convergenza e contesa sotto lock per radice privata. [B11](#esito-b11) non riattiva il piano. Restano archi automatici ulteriori. |
 | V38 | [AC21-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | B04, B05, B14 | IN PROGRESS | [B05](#esito-b05) · Convergenza e contesa sotto lock per radice privata. [B11](#esito-b11) non riattiva il piano. Restano archi automatici ulteriori. |
 | V39 | [AC16-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B04, B05, B14 | IN PROGRESS | [B05](#esito-b05) · Chiave stabile prima e dopo commit. Non attivi i seguiti esterni. |
-| V40 | [AC22-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05, B14 | IN PROGRESS | [B05](#esito-b05) · Tentativo di un giorno precedente e due sessioni PostgreSQL. Worker distribuiti in B14. |
+| V40 | [AC22-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | B04, B05, B14 | IN PROGRESS | [B05](#esito-b05) · Tentativo di un giorno precedente e due sessioni PostgreSQL. Worker distribuiti esclusi. |
 | V41 | [AC17-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | VERIFIED | [B13](#esito-b13) · Un’operazione correlata. Due canali, un solo cambiamento incerto e nessuna radice nuova. |
 | V42 | [AC17-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | IN PROGRESS | [B13](#esito-b13) · Stato coincidente, nessun successo inferito né reinvio dopo scadenza. Ritiro fisico dello storico escluso. |
 | V43 | [AC16-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B06, B13 | VERIFIED | [B13](#esito-b13) · Versione indipendente mantenuta contro eco vecchia. Identificativo uguale su nuovo collegamento respinto. |
 | V44 | [AC17-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) | B06, B13 | VERIFIED | [B13](#esito-b13) · Una sola modifica indipendente fra eco, duplicato e origine mista. Segnale durante il ciclo e rilettura senza duplicati. |
 | V45 | [AC05-06](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | B06, B07, B12 | VERIFIED | [B07](#centro-notifiche) · Due osservatori con generazioni diverse e unica pubblicazione, zero a stop o termine vincente. Scheda unica in Notifiche su due sessioni. |
-| V46 | [AC09-34](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B08–B10, B12 | IN PROGRESS | [B08](#esito-b08) · La copia non diventa conferma. Nessuna catena automatica abilitata. |
+| V46 | [AC09-34](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B08–B10, B12 | IN PROGRESS | [B14](produttori.md#conteggi) · 1 suggerimento, 2 derivati sintetici respinti. 0 preferenze, sostegni, ricevute o monitoraggi, 1 sola voce originaria. Indicizzazione e riassunto effettivi NR. |
 | V47 | [AC21-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | B01, B05, B11–B14 | VERIFIED | [B12](#esito-b12) · 200 copie, raffica distinta isolata, altro ambito servito, una sonda senza effetti su due tentativi. |
-| V48 | [AC24-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | B01, B05, B11–B14 | IN PROGRESS | [B01](#esito-b01) · Risposta tardiva registrata senza pubblicazione. Mancano callback autonome e vecchie generazioni di B05–07. |
-| V49 | [AC16-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01, B05, B11–B14 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative in B14. |
-| V50 | [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01, B05, B11–B14 | IN PROGRESS | [B11](#esito-b11) · Ripresa dopo perdita della chat e della pubblicazione, ritiro e termine. Cambio di versione integrato in B14. |
+| V48 | [AC24-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | B01, B05, B11–B14 | IN PROGRESS | [B14](produttori.md#conteggi) · Una sola imputazione per riscontro, nessuna nuova presa, 0 incarichi e 0 pubblicazioni dopo cambio di generazione e ritiro. Reingresso da diagnostica NR. |
+| V49 | [AC16-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01, B05, B11–B14 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
+| V50 | [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01, B05, B11–B14 | IN PROGRESS | [B14](produttori.md#conteggi) · 217 → 219 ripetuta, chat eliminata, recupero concorrente e ulteriore ripresa. 1 revisione e1. Per e2, 1 card se dovuta e 0 se ritirata. 0 tentativi, incarichi o voci di attenzione. Archi opzionali assenti. Spegnimento dinamico e due binari NR. |
 
 <a id="percorsi"></a>
 
@@ -1078,15 +1080,15 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | [Percorso](verifiche.md) | Stato | Composizione, evidenza o residuo |
 |---|---|---|
-| A · Conversazione | IN PROGRESS | [B09](#esito-b09) · Ramo, citazioni, cronologia e ritiro in Home. Ricomporre in B14. |
-| B · Ricevuta persa | IN PROGRESS | [B13](#esito-b13) · Riscontro del sostituto dopo timeout. Ricomporre il percorso B in B14. |
-| C · Avviso unico | IN PROGRESS | [B07](#centro-notifiche) · Servizio e browser locali. Ricomporre sul candidato B14. |
-| D · Memoria | IN PROGRESS | [B08](#esito-b08) · Uscite locali per campo, provenienza e controllo. Ricomporre in B14. |
-| E · Piano | TODO | — |
-| F · Costo | TODO | — |
-| G · Recupero | TODO | — |
-| H · Dati e destinatario | IN PROGRESS | [B01](#esito-b01) · Isolamento, revoca e proiezioni nel servizio. Percorso integrato in B14. |
-| I · Qualità e risorse | TODO | — |
+| A · Conversazione | IN PROGRESS | [B14 · A](verifiche.md#percorsi-b14) · Ramo e ritiro. Manca la sequenza integrale fra schede. |
+| B · Ricevuta persa | IN PROGRESS | [B14 · B](verifiche.md#percorsi-b14) · Cambio di fuso provato separatamente dal browser. |
+| C · Avviso unico | IMPLEMENTED | [B14 · C](verifiche.md#percorsi-b14) · Monitoraggio privato PostgreSQL con orologio controllato e ordini distinti. |
+| D · Memoria | IN PROGRESS | [B14 · D](verifiche.md#percorsi-b14) · Ritiro e ricostruzione da unire sui sostegni misti. |
+| E · Piano | IN PROGRESS | [B14 · E](verifiche.md#percorsi-b14) · Necessità sintetica distinta dalla conferma nativa. |
+| F · Costo | IMPLEMENTED | [B14 · F](verifiche.md#percorsi-b14) · Importi sintetici, transazioni PostgreSQL e turno ritirato. |
+| G · Recupero | IN PROGRESS | [B14 · G](verifiche.md#percorsi-b14) · Isolamento della copia locale. Ripristino fisico escluso. |
+| H · Dati e destinatario | IN PROGRESS | [B14 · H](verifiche.md#percorsi-b14) · Isolamento e ricontrollo. Cache distribuite escluse. |
+| I · Qualità e risorse | IN PROGRESS | [B14 · I](verifiche.md#percorsi-b14) · Sostituti senza rete. Confronti reali esclusi. |
 
 <a id="evidenze"></a>
 
@@ -1149,6 +1151,7 @@ Le [evidenze di B00](riscontri-b00.md#r2) restano separate. Per ogni prova segui
 | [Chiusura · B11](#esito-b11) | H12, H13, H15, H16 · 217 | `1158ff8d9` | Matrice sotto | PostgreSQL isolato, CP-SAT e tre browser | PASS locale · conferma e seguito |
 | [Chiusura · B12](#esito-b12) | H14, H15, H21, H23 · 218 | `a6ab7e2a5` | Matrice sotto | PostgreSQL isolato, fonti sintetiche, tre browser | PASS locale · suggerimenti e iniziativa |
 | [Chiusura · B13](#esito-b13) | H17, H18, H20, H24 · 219 | `fd8bb2c6d` | Matrice sotto | PostgreSQL isolato, adattatore senza rete | PASS locale · confine delle integrazioni |
+| [Chiusura · B14](#esito-b14) | f602a8008 · H01–26 · A–I · V31–50 | `28a39ae87` | [Matrice](verifiche.md#percorsi-b14) | Prove precedenti su `4728a8d87` | NOT_RUN sul codice consegnato · [limiti](copertura.md#limiti-b14) |
 
 <a id="letture-b01"></a>
 
@@ -1633,4 +1636,54 @@ Rapporto browser locale `temp/dante-realstack-2026-12-23_11-01-35+0100-mpbj2i9t/
 
 **Diagnosi precedente.** Corretti il riferimento al mapping della copia, le segnalazioni di Ruff e l’inferenza del tipo nelle prove di recupero. Le serie intermedie restano distinte dal controllo finale.
 
-**Limiti.** NOT_RUN per fornitori e credenziali reali, traduzione HTTP di token e URL, rinnovo remoto, inviti, creazione o annullamento esterno, ripristino operativo, carico distribuito e accettazione globale. Nessun collegamento attivo su Home, chat, suggerimenti, avvisi o login. I casi composti ancora aperti sono indicati nelle rispettive righe. [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) da iniziare.
+**Limiti.** NOT_RUN per fornitori e credenziali reali, traduzione HTTP di token e URL, rinnovo remoto, inviti, creazione o annullamento esterno, ripristino operativo, carico distribuito e accettazione globale. Nessun collegamento attivo su Home, chat, suggerimenti, avvisi o login. I casi composti ancora aperti sono indicati nelle rispettive righe. [Seguito B14](#esito-b14).
+
+<a id="esito-b14"></a>
+
+## B14 · Consegna e validazione differita · 23 dicembre 2026
+
+**Decisione.** IMPLEMENTED sul [codice consegnato](https://github.com/MattiaRubino/dante/commit/28a39ae877da7a95e3722a035d0de5fbda3d396a). Per decisione del proprietario, la validazione resta alla fine del lavoro e attende un suo via esplicito. NOT_RUN sulla revisione consegnata. I risultati precedenti si riferiscono alla [revisione 4728a8d87](https://github.com/MattiaRubino/dante/commit/4728a8d87f862b13f4a39d798446cca19fa6a986). Nessuna attivazione aggiuntiva. Vedere [responsabilità](componenti.md#accettazione-b14), [riscontri A–I](verifiche.md#percorsi-b14), [conteggi V31–50](produttori.md#conteggi) e [rientro](transizione.md#uscita-b14). Ogni voce aperta resta fuori dal perimetro di attivazione, comprese le dipendenze aperte di un caso verificato.
+
+**Identità.** Base documentale del 44 `f602a8008`, specifiche del 42/43 con aggiornamenti del ramo provato. Partenza da `05134888d35395d776ed442bbbcbaf190d37fd3c` su `codex/phase-2-ai`. Main remoto osservato `950384e7c899c0054c5eb50641e62151610f2fac`. Candidato con schema `20261223_219`, nessuna nuova migrazione in B14. HEAD della prova `4728a8d87f862b13f4a39d798446cca19fa6a986`, albero pulito prima e dopo, SHA-256 di `git diff HEAD --binary` pari a `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. Il commit successivo `28a39ae87` modifica sorgenti e prove. Le evidenze seguenti non si trasferiscono al codice aggiornato.
+
+**Riconciliazione.** Confrontati gli identificativi distinti delle intestazioni C, delle righe AC del 43, di `raccordi-casi.md` e dei nove percorsi con le chiavi del registro. Nessuna mancanza, eccedenza o duplicazione di chiavi. La colonna VERIFIED raccoglie solo evidenze pregresse, ciascuna nel perimetro documentato. Le righe IMPLEMENTED attendono validazione. I conteggi per profilo sono nella [matrice](copertura.md#limiti-b14).
+
+| Inventario | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO |
+|---|---:|---:|---:|---:|---:|
+| Contratti C | 180 | 6 | 0 | 153 | 21 |
+| Scenari AC | 484 | 143 | 0 | 150 | 191 |
+| Varianti V | 50 | 14 | 0 | 32 | 4 |
+| Percorsi integrati | 9 | 0 | 2 | 7 | 0 |
+
+**Interventi consegnati dopo l’interruzione.** Nessun test eseguito su queste modifiche. I casi da riprendere alla validazione sono i seguenti.
+
+| Segnale osservato su `4728a8d87` | Intervento su `28a39ae87` e risultato da richiedere |
+|---|---|
+| Due errori di creazione ricorrente in Chromium. Il log PostgreSQL mostra un deadlock fra `create_self_routine` e `begin_self_routine_occurrence_checkpoint`. | [Ordine dei lock](componenti.md#accettazione-b14). [Prova di concorrenza](../../../apps/backend/tests/integration/database/test_protected_availability.py) per Routine nativa, Routine ricorrente ed Evento. Verificare che il writer in attesa lasci libera la persona, che il commit sia unico e che il replay conservi la base. Conservare il percorso di migrazione storico che precede la guardia. |
+| Modifica della sola occorrenza di un Evento, HTTP 503 in Chromium. La causa SQL precisa non risulta dalla traccia. | Serializzare l’accesso alla radice dopo il lock di sorgente. [Regressione](../../../apps/backend/tests/integration/temporal/test_recurring_event_create.py) con errore SQL `40001` provocato dopo la scrittura degli obiettivi. Richiedere una sola revisione, replay stabile e istanza adiacente intatta. Riprendere anche V2-P2-E01 in browser. |
+| Impostazioni in tre motori, 28 voci presenti e 27 attese. Firefox perde il cookie dopo la risposta del profilo in ritardo. | [Access](../../../apps/web/e2e/auth/access-auth.spec.ts) conta 28 voci e richiede esplicitamente Memoria e Suggerimenti. Attende la conclusione della richiesta iniziale del profilo prima della riautenticazione. Rimangono obbligatori rotazione, stessa sessione e reload. La sovrapposizione di richieste reali resta da valutare. |
+| Riavvio dopo arresto forzato oltre i 30 secondi su Chromium. | Il [controllo del database isolato](../../../tooling/access-auth-e2e-control.py) concede fino a 60 secondi al recupero entro il budget del chiamante. Restano obbligatori il rifiuto durante il guasto e la risposta SQL al ripristino. Nessun nuovo obiettivo prestazionale del prodotto. |
+| Inspector di una ricorrenza assente su Chromium e WebKit durante la riconciliazione. | [DV-REAL-05](../../../apps/web/e2e/auth/draft-vault-real-lifecycle.spec.ts) attende il checkpoint completo e la nuova finestra canonica prima di controllare l’assenza di uno spostamento autonomo in Bozze. L’interazione sulla vista provvisoria resta fuori da questa prova. |
+
+**Prima revisione `4728a8d87`.** Sulla base B13 i cinque errori mypy nella risposta Gemini e i due accessi UI al client generato impedivano l’accettazione. Corretti contratto della risposta di prova e direzione delle dipendenze, senza cambiare la UI. L’esecuzione storica su `f3b89cb18` includeva interruzione e mancata lettura immediata del cookie Firefox. Ora la prova attende un valore nuovo e non vuoto, controlla la stessa sessione e il ricaricamento. Esiti conservati separatamente.
+
+**Controlli mirati precedenti.** Prima del commit `4728a8d87`, base `05134888d` con il delta poi salvato in `4728a8d87`. Dalla radice per browser e da `apps/backend` per pytest. Log locali ignorati da Git.
+
+```bash
+.venv/bin/python -m pytest -q --no-cov --tb=short tests/integration/database/test_{durable_work,occurrence_adoption,private_suggestions,private_watch}.py -k 'upgrade_preserves_move or two_observers_recheck or worker_and_day_change or indexed_suggestion'
+python3 tooling/testing/run_real_stack_playwright.py --workers 3 --grep 'reauthenticates in the browser|Personal suggestions'
+```
+
+- PASS · 6 prove PostgreSQL mirate, 63 escluse dal filtro mirato. `temp/acceptance-handoff.log`. PASS · 6 prove browser, due per motore. `temp/acceptance-reauth.log`.
+- PASS · sonda separata, da `apps/backend` con `.venv/bin/python -` sulla revisione provata. Sorgente ed esito in `temp/acceptance-4728-probe.log`. Per i quattro JSON in `config/intelligence/revisions` lettura degli schemi 1–3 e rifiuto di entrambi i booleani al posto di `schema_version`. Il [test del caricatore](../../../apps/backend/tests/unit/modules/intelligence/test_route_config.py) verifica anche chiavi duplicate. Per IT ed EN, `_replay` sul turno in memoria restituisce lo stesso riferimento con Europe/Rome e solleva `chat.conflict` sostituendo America/New_York.
+
+**Procedura precedente interrotta su `4728a8d87`.** WSL Ubuntu 24.04, Docker 29.8.2, PostgreSQL 18.6 isolato, Node 24.19.0, pnpm 11.22.0. Dalla radice con ambiente di progetto predisposto. [Standard](../../development/testing-standard.md) e [runner](../../../tooling/testing/run_parallel_gate.py).
+
+```bash
+export DANTE_GATE_BRANCH=codex/phase-2-ai
+python3 tooling/testing/run_parallel_gate.py --group-workers 5 --postgres-workers 3 --postgres-jobs-per-worker 3 --nonauth-workers 3 --realstack-workers 3
+```
+
+**Risultato precedente.** FAIL complessivo su `4728a8d87`. 26 gruppi con uscita 0, `WEB_BROWSER_REAL_STACK` interrotto su richiesta con uscita 2. Revisione stabile. `temp/dante-parallel-gate.ov1xl5_j/` contiene `CONSOLE.log`, un log per gruppo e `FULL_GATE_SUMMARY.md`. I file grezzi restano locali. 584 nomi, 586 file registrati e scoperti, 478 UNREVIEWED preesistenti. Generazione deterministica su 682 file. PASS per formattazione, analisi statica, tipi, architettura, build, bundle mobile, strumenti e contratti. 1.272 casi backend senza PostgreSQL, 660 PostgreSQL in nove partizioni, 11 client API, 1.771 Vitest web, 4 browser su fixture, 159 senza autenticazione. Il proxy Vite senza backend ha segnalato `ECONNREFUSED` sulla sessione nel gruppo non autenticato. I registri Playwright su 633 casi autenticati riportano 374 superati, 10 falliti, 3 interrotti e 246 non eseguiti. Il contatore aggregato includeva le tre interruzioni tra i 13 esiti negativi. I dettagli sono in `WEB_BROWSER_REAL_STACK_SHARDS/{chromium,firefox,webkit}/progress.jsonl`. Nessuna ripresa automatica.
+
+**Limiti.** NOT_RUN per inferenza e servizi di terzi reali, collaudo DEV/UAT 2.6, dispositivo del proprietario, misure prestazionali e di costo per compito, recupero distruttivo e ripristino da WAL, continuità fra installazioni, allarmi e obiettivi RTO/RPO in esercizio. Nessuna modifica ad ambienti persistenti o a main. Per il riesame partire dal [passaggio di consegne](b00.md).

@@ -33,6 +33,41 @@ Questa matrice assegna il riesame delle specifiche ai blocchi interessati. Per o
 | [H25 · Qualificazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) | C25 · [01](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-01) [02](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-02) [03](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-03) [04](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-04) [05](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-05) [06](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) [07](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) [08](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) [09](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [AC25-01–AC25-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | [B10](blocchi.md#b10), [B14](blocchi.md#b14) |
 | [H26 · Evoluzione](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) | C26 · [01](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-01) [02](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) [03](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) [04](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-04) [05](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-05) [06](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-06) [07](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-07) [08](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-08) | [AC26-01–AC26-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | [B05](blocchi.md#b05), [B14](blocchi.md#b14) |
 
+<a id="limiti-b14"></a>
+
+## B14 · Perimetro consegnato e primo limite per profilo
+
+Fotografia del [registro alla consegna](registro.md#esito-b14). Le evidenze disponibili riguardano revisioni precedenti. Nessuna prova sulla nuova revisione `28a39ae87`. Le colonne C e AC riportano **con evidenza VERIFIED pregressa / censiti**, secondo le singole righe del registro. Un test può sostenere più obblighi e una stessa prova può coprire solo una parte di un contratto. Nessuna percentuale di qualità deriva da questi numeri. Il [percorso A–I](verifiche.md#percorsi-b14) identifica il confine effettivamente esercitato.
+
+**Decisione.** Per H01–04 resta in sospeso il riesame della composizione personale. I test attendono una richiesta esplicita del proprietario. Sono esclusi da attivazione tutti gli obblighi con stato diverso da VERIFIED, incluse le varianti e le parti non esercitate delle righe parziali. Anche un riscontro VERIFIED conserva i limiti di dati, canale e ambiente dichiarati. Se un percorso richiede una dipendenza esclusa, resta sospeso per intero. I dieci requisiti trasversali restano aperti per gli altri profili. Nessuna estensione implicita da un sostituto a un sistema reale.
+
+| Registro | C | AC | Confine e prima esclusione da riesaminare |
+|---|---:|---:|---|
+| [H05](registro.md#h05) | 1 / 6 | 15 / 20 | Incarico privato. Manca esercizio con autorità indipendente e controllo di altre platee. |
+| [H06](registro.md#h06) | 0 / 5 | 2 / 16 | Regia locale. Restano sospesi i passaggi tra regole e l’orchestrazione distribuita. |
+| [H07](registro.md#h07) | 0 / 8 | 10 / 16 | Interpretazione con contratti sintetici. Nessuna qualifica linguistica di un modello reale. |
+| [H08](registro.md#h08) | 0 / 13 | 0 / 40 | Contesto privato. Resta la prova della stessa vista versionata su due dispositivi, inclusi ordine e revoca. |
+| [H09](registro.md#h09) | 0 / 17 | 9 / 52 | Preferenze per campo. Manca la ricostruzione congiunta di tutti i sostegni dopo ritiro. |
+| [H10](registro.md#h10) | 0 / 7 | 4 / 20 | Ricerca privata. Nessuna commutazione a un indice esterno o ripristinato. |
+| [H11](registro.md#h11) | 4 / 6 | 17 / 20 | Scelte e sessioni. Nessun addestramento o aggiornamento autonomo di una preferenza. |
+| [H12](registro.md#h12) | 0 / 6 | 7 / 20 | Criteri su insiemi limitati. Confronti estesi e personalizzazione in esercizio esclusi. |
+| [H13](registro.md#h13) | 1 / 7 | 8 / 20 | Singolo spostamento. Necessità condizionale e piano completo da integrare nel percorso E. |
+| [H14](registro.md#h14) | 0 / 7 | 5 / 20 | Occasioni e proposte locali con adesione. Esclusi segnali di terzi e misure sul disturbo reale. |
+| [H15](registro.md#h15) | 0 / 7 | 3 / 20 | Mandato personale. Delega, più soggetti e riuso su altri canali esclusi. |
+| [H16](registro.md#h16) | 0 / 7 | 6 / 20 | Operazioni native. Nessuna estensione a effetti esterni o catene facoltative. |
+| [H17](registro.md#h17) | 0 / 8 | 18 / 20 | Connettore senza rete. Nessuna credenziale, sincronizzazione o operazione su servizi reali. |
+| [H18](registro.md#h18) | 0 / 9 | 6 / 20 | Trasporti simulati. Nessun giudizio su qualità, prezzi o disponibilità effettiva del modello. |
+| [H19](registro.md#h19) | 0 / 9 | 6 / 20 | PostgreSQL isolato. Nessuna migrazione di installazioni persistenti né ritiro di lettori. |
+| [H20](registro.md#h20) | 0 / 8 | 1 / 20 | Account privati. Esclusi delegati, cache e perimetri condivisi o esterni. |
+| [H21](registro.md#h21) | 0 / 8 | 8 / 20 | Limiti con concorrenza locale. Nessuna previsione di capacità, latenza o smaltimento su carico reale. |
+| [H22](registro.md#h22) | 0 / 9 | 15 / 20 | Movimenti sintetici. Mancano saldi del fornitore e confronto di costo per compito. |
+| [H23](registro.md#h23) | 0 / 7 | 2 / 20 | Telemetria locale. Copertura dei denominatori, soglie misurate e risposta operativa agli allarmi escluse. |
+| [H24](registro.md#h24) | 0 / 9 | 1 / 20 | Copia isolata. Nessun ripristino fisico, misura RTO/RPO o riapertura di un sito. |
+| [H25](registro.md#h25) | 0 / 9 | 0 / 20 | Regressioni e contatori. Esclusi giudici, campioni riservati, confronti reali e promozione. |
+| [H26](registro.md#h26) | 0 / 8 | 0 / 20 | Upgrade con seguito pendente. Nessuna flotta mista, dismissione, sostituzione di binari o canary. |
+
+Riprendere dal requisito, dalla sua asserzione e dal proprietario indicato nel registro. Riaprire la parte coinvolta a ogni cambio di codice, prova, politica, schema, destinazione, modello o ambiente. Prima di ampliare il perimetro servono una prova ripetibile del caso mancante e la [verifica di rientro](transizione.md#uscita-b14). La decisione di prodotto rimane al proprietario.
+
 ## Attribuzione delle prove
 
 - B00, B01 e B14 applicano anche H01–H04 a tutta la composizione. B14 ricontrolla ogni blocco incluso nella consegna.

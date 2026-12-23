@@ -2,6 +2,15 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+<a id="accettazione-b14"></a>
+
+## Aggiornamento B14 · Confini della consegna
+
+- G12–15, G30. La [risposta HTTP simulata di Gemini](../../../apps/backend/tests/unit/modules/intelligence/test_gemini_http_transport.py) restituisce anche i byte del contenuto. Nessun cambiamento a rotte, tentativi o trasporto reale.
+- Access e Home. Le [impostazioni](../../../apps/web/src/features/access/ui/suggestion-settings.tsx) usano il [modulo applicativo](../../../apps/web/src/features/access/application/suggestions.ts) e l’[adattatore](../../../apps/web/src/platform/api/web-suggestions-remote.ts). I tipi del client rimangono al confine. La [prova di riautenticazione](../../../apps/web/e2e/auth/access-auth.spec.ts) attende la rotazione del cookie nella stessa sessione e verifica il ricaricamento senza esporre il valore.
+- G23–25. [Creazione ricorrente](../../../apps/backend/src/dante/modules/temporal/recurring_authoring.py) e [Routine](../../../apps/backend/src/dante/modules/temporal/routine.py) acquisiscono la [radice di disponibilità](../../../apps/backend/src/dante/modules/temporal/availability_guard.py) prima dei lock nativi. Per la [modifica locale di un Evento](../../../apps/backend/src/dante/modules/temporal/occurrence_api.py) si acquisisce prima il lock della sorgente, poi la radice. Dopo `40001` o `40P01` si riesegue la transazione con la stessa richiesta e nuovi controlli, fino a tre tentativi totali. Le modifiche successive alla prova interrotta restano [da validare](registro.md#esito-b14).
+- G24–27. La [scena PostgreSQL](../../../apps/backend/tests/integration/database/watch_support.py) permette la creazione di uno stato reale prima dell’upgrade. [V32, V46, V48 e V50](produttori.md#conteggi) distinguono dati osservati e ingressi simulati. Nessun nuovo formato, endpoint, client generato o processo di produzione. [Limiti per proprietario](copertura.md#limiti-b14).
+
 <a id="integrazioni-b13"></a>
 
 ## Aggiornamento B13 · Confine delle integrazioni
