@@ -104,6 +104,10 @@ def test_conditional_move_requires_one_unambiguous_existing_target() -> None:
     assert parse(prefix + move, today).protected_move == 1
     en = "Simulate plan today from 9 to 11: move English on today only if strictly needed"
     assert parse(en, today).protected_move == 0
+    assert not parse(en, today).items[0].single_instance
+    assert parse(en.replace("move ", "move only "), today).items[0].single_instance
+    with pytest.raises(ValueError):
+        parse(prefix + ", sposta solo Inglese di oggi", today)
     for extra in (" solo se necessario", move * 2, move + " solo se necessario", move + " x 2"):
         with pytest.raises(ValueError):
             parse(prefix + extra, today)

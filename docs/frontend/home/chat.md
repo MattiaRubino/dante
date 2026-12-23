@@ -10,7 +10,9 @@
 
 «Organizza il 2027-01-16 dalle 9 alle 12: Palestra 60 minuti solo 9-10, sposta Inglese del 2027-01-16 solo se necessario». Se Inglese occupa le 9–10, Dante cerca prima una soluzione che lasci Inglese al suo posto. Se togli «solo 9-10» e Palestra entra dopo Inglese, l’anteprima riporta Inglese come invariata. Un’attività facoltativa o una preferenza oraria da sole non giustificano lo spostamento.
 
-Nella richiesta settimanale è ammessa una sola attività personale semplice già in agenda. Il suo intervallo originale deve rientrare nella finestra. «Simula» non lascia un piano da confermare. Per l’adozione vale la conferma del piano scelto. Se il calendario cambia o il calcolo rimane inconcludente, la conferma non modifica l’agenda. La necessità riguarda spostare l’attività, senza implicare che il nuovo orario sia l’unico possibile.
+Per una lezione di routine già presente in agenda, indica esplicitamente la singola data. «Organizza dal 2027-01-16 per 3 giorni dalle 10 alle 12:40: Palestra 90 minuti solo 10-11:30, sposta solo Inglese del 2027-01-16 solo se necessario». Se Palestra trova posto in un altro giorno, Inglese resta dov’è. Se occorre spostare la lezione, il piano conserva nello stesso giorno l’intero intervallo, compresa la preparazione già inclusa. La regola della serie e le altre lezioni restano intatte. La conferma del piano comprende anche le nuove attività. Il risultato arriva in chat.
+
+È ammesso un solo elemento da spostare, un’attività personale semplice oppure la singola istanza indicata sopra. Il suo intervallo originale deve rientrare nella finestra. «Simula» non lascia un piano da confermare. Per l’adozione vale la conferma del piano scelto. Se il calendario cambia o il calcolo rimane inconcludente, la conferma non modifica l’agenda. La necessità riguarda spostare l’attività, senza implicare che il nuovo orario sia l’unico possibile.
 
 <a id="occorrenza"></a>
 

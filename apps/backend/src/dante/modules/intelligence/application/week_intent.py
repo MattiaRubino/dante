@@ -21,7 +21,9 @@ _TASK = re.compile(
     rf"(?:(evento|event|attività|activity) )?({_TITLE}?) (?:per |for )?(\d{{1,4}}) {_MIN}(.*)", re.I
 )
 _MOVE = re.compile(
-    rf"(?:sposta|move) (?:attività |activity )?({_TITLE}) (?:del|di|on) ({_DATE})(.*)", re.I
+    rf"(?:sposta|move) (?:(solo|only) )?(?:attività |activity )?({_TITLE}) "
+    rf"(?:del|di|on) ({_DATE})(.*)",
+    re.I,
 )
 
 
@@ -41,6 +43,7 @@ class Item:
     # Keep historical week/v2 fingerprints stable. Conditional plans bind
     # the target explicitly under their own version in the Home snapshot.
     if_needed: bool = field(default=False, repr=False)
+    single_instance: bool = field(default=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -136,8 +139,10 @@ def parse_item(
     clause: str, first: date, days: int, today: date, previous: list[Item]
 ) -> list[Item]:
     source = None
+    single = False
     if move := _MOVE.fullmatch(clause):
-        title, start, tail = move.groups()
+        scope, title, start, tail = move.groups()
+        single = scope is not None
         source = when(start.lower(), today)
         if not 0 <= (source - first).days < days:
             raise ValueError("Outside scope")
@@ -187,6 +192,8 @@ def parse_item(
     optional = int(flags["priority"] or "1") if "priority" in flags else None
     if "conditional" in flags and not source:
         raise ValueError("A conditional move needs an existing target")
+    if single and ("conditional" not in flags or "due" in flags):
+        raise ValueError("A single instance needs an explicit same-day conditional move")
     if source and (count != 1 or optional is not None):
         raise ValueError("Cannot repeat or omit a move")
     after = int(flags["after"]) - 1 if "after" in flags else None
@@ -209,5 +216,6 @@ def parse_item(
             "recovery" in flags,
             due,
             if_needed="conditional" in flags,
+            single_instance=single,
         )
     ] * count

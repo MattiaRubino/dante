@@ -239,6 +239,44 @@ async def accept(
     if not parent.timeline_action:
         raise personal_plan.ProtectedPlanError
     plan = Offer.model_validate_json(parent.timeline_action)
+    return await apply_reviewed(
+        db, ctx, plan, basis=basis, parent=parent, idle=idle, client=client
+    )
+
+
+async def apply_reviewed(
+    db: AsyncSession,
+    ctx: DanteContext,
+    plan: Offer,
+    *,
+    basis: CommandBasis,
+    parent: ChatTurnRow,
+    idle: int,
+    client: UUID,
+    choice_index: int | None = None,
+) -> move_receipt.Evidence:
+    """Consume only a server offer selected by the single or joint command owner."""
+    require(db.in_transaction() and basis.permits(Operation.ACCEPT, parent))
+    if not parent.timeline_action:
+        raise personal_plan.ProtectedPlanError
+    # Joint commands bind the immutable set of reviewed choices as well as
+    # the selected movement. Their replay belongs to the whole Home turn.
+    intent = plan.model_dump_json()
+    if choice_index is not None:
+        # Import here because a weekly choice embeds this module's Offer.
+        from .week import Proposal
+
+        proposal = Proposal.model_validate_json(parent.timeline_action)
+        require(
+            type(choice_index) is int
+            and 0 <= choice_index < len(proposal.choices)
+            and proposal.choices[choice_index].instance == plan
+            and not plan.notify
+        )
+        digest = sha256(parent.timeline_action.encode()).hexdigest()
+        intent = f"{digest}:{choice_index}:{intent}"
+    else:
+        require(Offer.model_validate_json(parent.timeline_action) == plan)
     require(
         (
             plan.owner,
@@ -276,8 +314,9 @@ async def accept(
             )
         )
         await require_interactive(db, ctx, idle, lock=True)
-        committed = await move_receipt.lookup(db, ctx, basis.turn, plan.model_dump_json())
+        committed = await move_receipt.lookup(db, ctx, basis.turn, intent)
         if committed:
+            require(choice_index is None)
             return committed
         require(
             await db.scalar(
@@ -331,7 +370,7 @@ async def accept(
             ctx,
             basis.turn,
             plan.proposal,
-            plan.model_dump_json(),
+            intent,
             plan.source,
             result,
             plan.notify,

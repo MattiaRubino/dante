@@ -2,7 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from hashlib import sha256
 from time import monotonic
 from typing import Literal
@@ -19,10 +19,13 @@ from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal import week_solver as ws
 from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
+from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.time import local_day_utc_bounds
 
-from . import changes
-from .change_basis import Bundle, Run, require, unique
+from . import changes, occurrence_move
+from .access import require_interactive
+from .change_basis import Bundle, Run, Step, require, unique
+from .origin import CommandBasis, Operation
 from .preferences import literal
 from .timeline_checks import RefusalError, busy, validate_clock, window
 
@@ -33,6 +36,7 @@ class Choice(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     starts: tuple[int | None, ...]
     bundle: Bundle
+    instance: occurrence_move.Offer | None = None
 
 
 class Proposal(BaseModel):
@@ -49,6 +53,7 @@ class Snapshot:
     stamp: str
     release: UUID | None
     root: Root | None = None
+    instance: personal_plan.Source | None = None
 
 
 def clock(n: int) -> str:
@@ -63,6 +68,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
     evidence = []
     release = None
     origin = None
+    instance = None
     duration = 0
     for d in range(request.days):
         day = request.first + timedelta(days=d)
@@ -100,9 +106,15 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
                 getattr(row, "zone_id", run.zone) == run.zone
                 and not getattr(row, "end_zone_id", None)
             )
-            source = await personal_plan.inspect_source(
-                run.db, run.ctx, row.activity_ref, row.title
-            )
+            if item.single_instance:
+                require(item.if_needed and row.title == item.title)
+                source = instance = await personal_plan.inspect_materialized_source(
+                    run.db, run.ctx, row.activity_ref, row.title
+                )
+            else:
+                source = await personal_plan.inspect_source(
+                    run.db, run.ctx, row.activity_ref, row.title
+                )
             require(
                 source.schedule == row.schedule_ref
                 and source.state == row.placement_material_state_ref
@@ -130,7 +142,11 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
             after=item.after,
             focused=item.focused,
             recovery=item.title.casefold() if item.recovery else "",
-            allowed=tuple(range(item.due + 1)) if item.due is not None else None,
+            allowed=(
+                ((item.source - request.first).days,)
+                if item.single_instance and item.source
+                else tuple(range(item.due + 1)) if item.due is not None else None
+            ),
         )
         for item in request.items
     ]
@@ -158,9 +174,10 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
             week = replace(week, days=(replace(days[0], window=(floor, hi)), *days[1:]))
     if request.protected_move is not None:
         # Include the target AND the effective window (including today's cut).
-        basis = ("week/conditional-v1", request.protected_move, stamp, week, release)
+        conditional = ("week/conditional-v1", request.protected_move, stamp, week, release)
+        basis = ("week/instance-v1", conditional, instance) if instance else conditional
         stamp = sha256(repr(basis).encode()).hexdigest()
-    return Snapshot(request, week, stamp, release, root)
+    return Snapshot(request, week, stamp, release, root, instance)
 
 
 async def protect_conditional_space(run: Run, snap: Snapshot) -> None:
@@ -195,6 +212,14 @@ async def protect_conditional_space(run: Run, snap: Snapshot) -> None:
                     and offset * ws.DAY + a == job.original
                     and b - a == job.minutes
                 )
+                if snap.instance:
+                    require(
+                        block.occurrence == snap.instance.occurrence
+                        and block.state == snap.instance.state
+                        and block.origin == block.destination == run.zone
+                    )
+                else:
+                    require(block.occurrence is None)
                 original_seen = True
             else:
                 occupied.append((a, b))
@@ -253,6 +278,11 @@ def describe(run: Run, snap: Snapshot, option: ws.Option, index: int) -> str:
                 if start == job.original
                 else say("Sposta da ", "Move from ") + f"{item.source} {clock(previous)}"
             )
+            if item.single_instance and start != job.original:
+                verb = (
+                    say("Sposta solo da ", "Move only from ")
+                    + f"{item.source} {clock(previous)}-{clock(previous + job.minutes)}"
+                )
         lines.append(
             f"- {first + timedelta(days=d)} · {clock(minute)}-{clock(minute + job.minutes)} · {verb} {title}"
         )
@@ -298,7 +328,45 @@ def verified_options(
     return tuple(by_ref[item.ref] for item in menu.verified)
 
 
-async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | None]:
+async def instance_step(
+    run: Run,
+    snap: Snapshot,
+    change: Change,
+    conversation: UUID,
+    proposal: UUID,
+    revision: int,
+) -> tuple[occurrence_move.Offer, Step]:
+    source = snap.instance
+    if not source or change.minute is None or change.target != source.start.date():
+        raise personal_plan.ProtectedPlanError
+    start = datetime.combine(source.start.date(), time.min) + timedelta(minutes=change.minute)
+    plan = await occurrence_move.preview(
+        run.db,
+        run.ctx,
+        title=change.title,
+        start=start,
+        now=run.now,
+        conversation=conversation,
+        proposal=proposal,
+        revision=revision,
+        notify=False,
+    )
+    require(plan.source == source and plan.end - start == source.end - source.start)
+    step = run.check(
+        change,
+        source.activity,
+        (snap.stamp, plan.proof),
+        f"{literal(plan.title)} · {plan.start.date()} · {plan.start:%H:%M}-{plan.end:%H:%M}",
+        (start, plan.end),
+        source.schedule,
+        (source.start, source.end),
+    )
+    return plan, step
+
+
+async def preview(
+    run: Run, text: str, revision: int, *, conversation: UUID, turn: UUID
+) -> tuple[str, Proposal | None]:
     try:
         req = parse(text, run.now.astimezone(ZoneInfo(run.zone)).date())
     except ValueError:
@@ -357,8 +425,18 @@ async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | N
         steps = commands(snap, opt)
         parts.append(describe(run, snap, opt, n))
         release = snap.release if steps and steps[0].kind == "move" else None
-        bundle = await changes.preview(replace(run, releasing=release), steps, revision)
-        choices.append(Choice(starts=opt.starts, bundle=bundle))
+        instance = None
+        reviewed = None
+        remaining = steps
+        if release is not None and snap.instance is not None:
+            instance, reviewed = await instance_step(
+                run, snap, steps[0], conversation, turn, revision
+            )
+            remaining = steps[1:]
+        bundle = await changes.preview(
+            replace(run, releasing=release), remaining, revision, reviewed_move=reviewed
+        )
+        choices.append(Choice(starts=opt.starts, bundle=bundle, instance=instance))
         if steps and not req.simulate:
             prompts.append(run.say(f"«Confermo piano {n}»", f"“Confirm plan {n}”"))
     require(await read_root(run.db, run.actor) == snap.root)
@@ -412,8 +490,25 @@ async def preview(run: Run, text: str, revision: int) -> tuple[str, Proposal | N
 
 
 async def confirm(
-    run: Run, proposal: Proposal, question: str, index: int, revision: int, turn: UUID
-) -> tuple[str, Bundle]:
+    run: Run,
+    proposal: Proposal,
+    parent: ChatTurnRow,
+    index: int,
+    revision: int,
+    basis: CommandBasis,
+    idle: int,
+    client: UUID,
+) -> tuple[str, Bundle | occurrence_move.Applied]:
+    require(basis.permits(Operation.ACCEPT, parent))
+    if (
+        not parent.timeline_action
+        or Proposal.model_validate_json(parent.timeline_action) != proposal
+    ):
+        raise personal_plan.ProtectedPlanError
+    turn = basis.turn
+    question = parent.question
+    if not question:
+        raise personal_plan.ProtectedPlanError
     require(0 <= index < len(proposal.choices))
     choice = proposal.choices[index]
     bundle = choice.bundle
@@ -454,6 +549,7 @@ async def confirm(
                 )
 
             require(await asyncio.to_thread(recheck))
+    await require_interactive(run.db, run.ctx, idle, lock=True)
     await lock_roots(run.db, run.actor)
     snap = await snapshot(run, req)
     if proposal.stamp != snap.stamp:
@@ -471,6 +567,40 @@ async def confirm(
             command.title.casefold() == step.change.title.casefold()
             and command.model_copy(update={"title": step.change.title}) == step.change
         )
+    if snap.instance is not None and selected[0].kind == "move":
+        plan, expected = await instance_step(
+            run, snap, selected[0], parent.chat_ref, parent.turn_ref, bundle.revision
+        )
+        require(
+            plan == choice.instance
+            and expected == bundle.steps[0]
+            and len(selected) > 1
+            and all(c.kind == "create" for c in selected[1:])
+        )
+        # The enclosing Home savepoint includes the receipt and every creation.
+        # The generic editor must never execute the reviewed occurrence step.
+        accepted = await occurrence_move.apply_reviewed(
+            run.db,
+            run.ctx,
+            plan,
+            basis=basis,
+            parent=parent,
+            idle=idle,
+            client=client,
+            choice_index=index,
+        )
+        tail = bundle.model_copy(update={"steps": bundle.steps[1:]})
+        await changes.commit(run, tail, turn)
+        await require_interactive(run.db, run.ctx, idle, lock=True)
+        return (
+            run.say(
+                f"Timeline aggiornata · Piano {index + 1}", f"Timeline updated · Plan {index + 1}"
+            )
+            + "\n\n"
+            + changes.details(bundle),
+            occurrence_move.Applied(placement=accepted.result, operation=accepted.operation),
+        )
+    require(choice.instance is None)
     result = await changes.commit(run, bundle, turn)
     return run.say(
         f"Timeline aggiornata · Piano {index + 1}", f"Timeline updated · Plan {index + 1}"

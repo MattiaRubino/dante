@@ -70,6 +70,22 @@ AND NOT EXISTS (SELECT 1 FROM dante.temporal_constraint c JOIN dante.scoped_curr
 """)
 
 
+async def inspect_materialized_source(
+    db: AsyncSession, ctx: DanteContext, activity: UUID, title: str
+) -> Source:
+    """Identify a candidate without holding a calendar lock during optimization.
+
+    The occurrence owner must verify the rule and policy before adoption.
+    """
+    occurrence = await db.scalar(
+        text("SELECT dante.get_self_materialized_activity_occurrence(:actor,:activity)"),
+        {"actor": ctx.self_person_ref, "activity": activity},
+    )
+    if occurrence is None:
+        raise ProtectedPlanError
+    return await inspect_source(db, ctx, activity, title, occurrence=occurrence)
+
+
 async def inspect_source(
     db: AsyncSession,
     ctx: DanteContext,

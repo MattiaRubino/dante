@@ -73,8 +73,19 @@ async def process(run: Run, c: Change) -> Step:
     return await entry(run, c)
 
 
-async def preview(run: Run, items: tuple[Change, ...], revision: int) -> Bundle:
+async def preview(
+    run: Run, items: tuple[Change, ...], revision: int, *, reviewed_move: Step | None = None
+) -> Bundle:
     steps: list[Step] = []
+    if reviewed_move is not None:
+        require(
+            run.releasing is not None
+            and reviewed_move.change.kind == "move"
+            and reviewed_move.schedule == run.releasing
+            and reviewed_move.slot is not None
+            and bool(items)
+        )
+        steps.append(reviewed_move)
     for item in items:
         if run.releasing is not None and steps:
             require(

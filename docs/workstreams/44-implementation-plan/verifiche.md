@@ -4,6 +4,8 @@
 
 Il piano originario è documentale. Per le prove eseguite sul ramo vedere il [registro](registro.md#evidenze) e i [riscontri B14](#percorsi-b14).
 
+**Dopo B14 · E.** Il [caso integrato](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) prepara due lezioni consecutive di 70 minuti e un impegno il terzo giorno. Verificare che liberare quel giorno renda possibile tenere ferma la prima lezione e invalidi il piano precedente anche con destinazione ancora disponibile. A parte, avviare una sessione sulla lezione o provocare il fallimento dell’ultima creazione. Confrontare orari, identità delle due istanze, ricevuta e ripetizione dello stesso turno. [Stato corrente](registro.md#completamento). Le evidenze B14 sotto restano storiche.
+
 <a id="ciclo"></a>
 
 ## 1. Ciclo di ogni blocco

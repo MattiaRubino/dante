@@ -14,6 +14,7 @@ from sqlalchemy.exc import DBAPIError
 from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
+from dante.modules.chat import changes, week
 from dante.modules.chat import move_receipt as receipt
 from dante.modules.chat import occurrence_move as move
 from dante.modules.chat.actions import confirm_instance
@@ -234,6 +235,126 @@ async def test_proof_cannot_survive_a_changed_basis(scene: Scenario, reason: str
         current = await personal_day(db, s.ctx, DAY)
         assert current
         assert any(p.state == plan.source.state for p in current.occupied)
+
+
+@pytest.mark.parametrize("case", ["commit", "alternative", "session", "rollback"])
+async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
+    scene: Scenario, case: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    await seed(s)
+    third = NEXT + timedelta(days=1)
+    start = datetime.combine(third, time(10))
+    await TemporalAuthoringApplication(s.factory).create_event(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="study:third",
+        title="Riunione",
+        placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(hours=1), ZONE),
+    )
+    text = (
+        f"Organizza dal {DAY} per 3 giorni dalle 10 alle 12:40: Palestra 90 minuti solo 10-11:30, "
+        f"sposta solo Inglese del {DAY} solo se necessario"
+    )
+
+    async def send(msg: ChatSend, changed: bool = False) -> ChatTurnRow:
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx)
+            assert result.turn and job is None
+        async with s.factory.begin() as db:
+            assert await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx) == (result, None)
+            row = await db.get(ChatTurnRow, result.turn)
+            assert row and row.answer and result.timeline_changed == changed
+            db.expunge(row)
+            return row
+
+    proposal = ChatSend(
+        id=s.chat, request=uuid4(), head=s.origin.turn, parent=s.origin.turn, question=text
+    )
+    offered = await send(proposal)
+    assert offered.timeline_action and offered.answer and "11:30-12:40" in offered.answer
+    ticket = week.Proposal.model_validate_json(offered.timeline_action)
+    plan = ticket.choices[0].instance
+    assert plan and plan.start == TARGET and plan.end - plan.start == timedelta(minutes=70)
+    account = s.ctx.principal.account_ref
+    actor = s.ctx.self_person_ref
+    async with s.factory.begin() as db:
+        initial = await personal_day(db, s.ctx, DAY)
+        following = await personal_day(db, s.ctx, NEXT)
+        assert initial and following
+        prior = await read_outcome(
+            db, account, ChatOutcomeQuery(id=s.chat, request=proposal.request), person=actor
+        )
+        (part,) = prior.parts
+        assert isinstance(part, MovePart) and part.result == "awaiting_confirmation"
+
+    if case == "alternative":
+        other = uuid4()
+        removal = await send(
+            ChatSend(id=other, request=uuid4(), question=f"Elimina evento Riunione il {third}")
+        )
+        await send(
+            ChatSend(
+                id=other,
+                request=uuid4(),
+                head=removal.turn_ref,
+                parent=removal.turn_ref,
+                question="Confermo eliminazione",
+            ),
+            changed=True,
+        )
+    elif case == "session":
+        await SessionApplication(s.factory).start(
+            self_person_ref=actor,
+            subject_kind="activity",
+            subject_native_ref=NativeRef(plan.source.activity),
+            operation_id="study:live",
+        )
+    elif case == "rollback":
+        commit = changes.commit
+
+        async def fail_after_creation(*args: Any, **kwargs: Any) -> None:
+            await commit(*args, **kwargs)
+            raise ProtectedPlanError
+
+        monkeypatch.setattr(changes, "commit", fail_after_creation)
+
+    choice = ChatSend(
+        id=s.chat,
+        request=uuid4(),
+        parent=offered.turn_ref,
+        head=offered.turn_ref,
+        question="Confermo piano 1",
+    )
+    result = await send(choice, changed=case == "commit")
+    async with s.factory.begin() as db:
+        current = await personal_day(db, s.ctx, DAY)
+        other_day = await personal_day(db, s.ctx, NEXT)
+        assert current and other_day and other_day.occupied == following.occupied
+        row = await db.scalar(select(PlanMoveReceiptRow))
+        if case == "commit":
+            assert row and row.notice_state == "NONE" and row.proposal_ref == offered.turn_ref
+            assert len(current.occupied) == 2
+            (moved,) = [p for p in current.occupied if p.schedule == plan.source.schedule]
+            assert moved.occurrence == plan.source.occurrence
+            assert (moved.interval.start, moved.interval.end) == (row.starts_at, row.ends_at)
+            outcome = await read_outcome(
+                db, account, ChatOutcomeQuery(id=s.chat, request=choice.request), person=actor
+            )
+            (completed,) = outcome.parts
+            assert isinstance(completed, MovePart) and completed.result == "committed"
+        else:
+            assert row is None and current.occupied == initial.occupied
+            assert result.answer and "Nessuna modifica" in result.answer
+    if case == "alternative":
+        new = await send(
+            proposal.model_copy(
+                update={"request": uuid4(), "head": result.turn_ref, "parent": result.turn_ref}
+            )
+        )
+        assert new.answer and "Invariata" in new.answer and str(third) in new.answer
+        assert new.timeline_action
+        revised = week.Proposal.model_validate_json(new.timeline_action)
+        assert all(c.instance is None for c in revised.choices)
 
 
 async def test_receipt_write_failure_rolls_back_even_when_caller_catches(scene: Scenario) -> None:

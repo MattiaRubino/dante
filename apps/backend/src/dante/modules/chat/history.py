@@ -12,7 +12,7 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from . import move_receipt, occurrence_move
+from . import move_receipt, occurrence_move, week
 from .actions import instance_button, saved_action
 from .availability import Historical
 from .contracts import (
@@ -215,14 +215,20 @@ async def outcome(
     if action is not None and action.state in {"applied", "restored"}:
         sync.extend(("timeline", "plan"))
     if state == "completed" and person is not None and finished is not None:
+        offers: tuple[occurrence_move.Offer, ...] = ()
         if isinstance(action, occurrence_move.Offer):
-            if (action.owner, action.actor, action.conversation, action.proposal) != (
-                owner,
-                person,
-                conversation,
-                turn,
-            ):
-                raise problem("conflict")
+            offers = (action,)
+        elif isinstance(action, week.Proposal):
+            offers = tuple(c.instance for c in action.choices if c.instance is not None)
+        if offers:
+            for offer in offers:
+                if (offer.owner, offer.actor, offer.conversation, offer.proposal) != (
+                    owner,
+                    person,
+                    conversation,
+                    turn,
+                ):
+                    raise problem("conflict")
             parts.append(
                 MovePart(
                     kind="move",

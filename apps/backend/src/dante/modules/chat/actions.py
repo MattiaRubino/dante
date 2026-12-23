@@ -439,7 +439,9 @@ async def handle(
         try:
             async with db.begin_nested():
                 if planning:
-                    message, offer = await week.preview(run, q.question, revision)
+                    message, offer = await week.preview(
+                        run, q.question, revision, conversation=basis.conversation, turn=turn
+                    )
                     return Result(Reply(message), offer)
                 if not isinstance(pending, week.Proposal) or not parent:
                     return say(
@@ -456,8 +458,12 @@ async def handle(
                         "Confirm a specific plan. Request a fresh preview. No changes.",
                     )
                 require(basis.permits(HomeOperation.ACCEPT, parent))
+                if idle is None or basis != origin.resolve(
+                    basis.conversation, basis.revision, turn, HomeOperation.ACCEPT, q, parent
+                ):
+                    raise personal_plan.ProtectedPlanError
                 message, applied_week = await week.confirm(
-                    run, pending, parent.question, week.CONFIRM[answer], revision, turn
+                    run, pending, parent, week.CONFIRM[answer], revision, basis, idle, q.id
                 )
                 return Result(Reply(message), applied_week)
         except RefusalError as exc:

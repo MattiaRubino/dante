@@ -6216,7 +6216,7 @@
       "path": "apps/backend/tests/integration/database/test_occurrence_adoption.py",
       "suite": "postgresql",
       "contract_id": "AI-PLANNING",
-      "purpose": "Exercise guarded materialized occurrence moves and their delayed private receipts with native PostgreSQL services.",
+      "purpose": "Exercise guarded materialized occurrence moves and their delayed private receipts with native PostgreSQL services. Bind a conditional weekly plan to one 70-minute instance, protect other days and session changes and roll back the move and receipt if a later creation fails.",
       "invariant": "Only the reviewed instance changes. Readback requires matching placement evidence. Concurrent publication before any browser read, replay after upgrade and recovery release only the authorized follow-up once. Stale proofs, branch changes and open sessions prevent adoption.",
       "status": "QUALIFIED"
     },
