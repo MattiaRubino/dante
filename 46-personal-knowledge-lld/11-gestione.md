@@ -1,0 +1,49 @@
+# 46.11 · Contratto di consultazione, modifica e ritiro
+
+[HLD](../45-personal-knowledge-hld/10-gestione.md) · [K07–12](01-contratti.md) · [PK110–119](../47-personal-knowledge-integration/06-prove.md)
+
+## K39 · Separare inventario, dettaglio e spiegazione
+
+[memory/api.py](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/memory/api.py#L117-L216) espone le operazioni memoryList e memoryApply. Il lettore delle attività richiede 26 elementi per mostrarne fino a 25 e sapere se esiste un seguito. Il limite di 100 campi del riepilogo in chat è un’altra unità. Non riciclare il conteggio della chat per selezionare voci da rimuovere. Conservare il contratto esistente per i client correnti. Per la copertura estesa specificare prima le seguenti proiezioni logiche, senza imporre nuovi endpoint.
+
+| Proiezione | Ingresso minimo | Risposta e limiti |
+|---|---|---|
+| Elenco | Ambito autorizzato, testo facoltativo, famiglia, stato, uso, fonte, periodo con asse esplicito, ordine e cursore | ID opaco, revisione, tipo, titolo e sintesi leciti, stato, validità, controlli consentiti, seguito e copertura. Totale esatto solo se disponibile |
+| Dettaglio | ID, revisione nota, data di interesse | Valore sottostante ed effettivo, storia ammessa, dipendenze pertinenti, comandi consentiti e ragioni visibili |
+| Spiegazione | Riferimento autorizzato alla decisione e impiego | Elementi realmente usati distinguibili da quelli disponibili oggi. Se la prova non è disponibile non mostrare estratti obsoleti |
+| Anteprima | Operazione, bersagli espliciti o selezione fissata, ambito, revisioni | Effetti separati per dominio, dipendenze da invalidare, elementi conservati e conferma legata all’insieme |
+| Modifica | Operazione, base attesa, scelta e chiave di ripetizione | Ricevuta minimale, stato verificato, nuova revisione e indicazione di rilettura. La ricevuta non concede accessi ulteriori |
+
+Il server ricava account, persona e autorizzazioni dalla sessione verificata. Un controllo visibile indica una possibilità al momento della lettura. Ogni comando rivalida il diritto e lo stato. Consentire il diritto di rimozione dove previsto anche se l’uso personalizzato è sospeso.
+
+## K40 · Ricerca, ordinamento e scala
+
+Per la vista estesa proporre ordinamento stabile per ultima modifica decrescente e ID stabile crescente a parità. Dopo (m,i) cercare modifica minore di m oppure uguale con ID maggiore di i. Mantenere l’ordine nativo delle attività sul percorso esistente. Legare il cursore a vista, soggetto, filtro normalizzato, ordinamento, revisione, generazione dei diritti, fuso e confini temporali pertinenti. Scadenza di una regola durante la lettura rende obsoleta una pagina filtrata per stato anche senza scritture. Ricaricare dalla prima pagina e conservare i filtri ancora leciti.
+
+Autorizzare prima di generare frammenti, conteggi, suggerimenti, faccette e nomi di fonti. Evitare query personali in URL, telemetria e cache condivise. Ricerca esatta su chiavi e campi autorizzati prima degli alias. Applicare K28 anche ai risultati di ricerca. Per la lista tenere il dettaglio delle prove fuori dal caricamento iniziale e recuperare i riferimenti in gruppi. Indici candidati per soggetto, ambito e chiave di scorrimento, per fonte e per relazione inversa di invalidazione. Scegliere ulteriori indici solo misurando selettività, costo di aggiornamento, latenza e dimensione alle cardinalità reali. Se un indice secondario è arretrato, non attestare completezza né consentire «tutti i risultati» su quella base.
+
+## K41 · Modifica singola e operazioni estese
+
+1. Come in [memory-settings](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/web/src/features/access/ui/memory-settings.tsx#L74-L105) legare l’editor alla base d’apertura. Una rilettura concorrente lascia la bozza distinta e richiede confronto prima di applicare. Per «questa settimana» mostrare confini e fuso originali. Se superati, richiedere nuova scelta.
+2. Una selezione indica ID espliciti oppure insieme fissato dal server, con revisioni, scadenza e perimetro. Il cambio di filtri non estende la selezione. Se non è possibile fermare l’insieme consentire solo ID espliciti. Nessun ciclo client sulla lista viva per cancellare tutto.
+3. Alla conferma ricontrollare insieme, influenze, generazioni e accessi. Se mutati, nessun effetto nuovo prima della riapprovazione. Ripetere una richiesta smarrita con la stessa chiave. Non riusare la chiave per un corpo diverso.
+4. Per ritiro esteso garantire prima il blocco di lettura e riuso dell’intero insieme nel perimetro controllato. Pulizia per lotti ripetibili con progresso e riconciliazione K09/K12. Se domini esterni richiedono comandi indipendenti, esplicitarli separatamente. Non promettere atomicità distribuita. Distinguere «Uso interrotto», «Pulizia in corso», «Serve un intervento» e «Completato».
+5. Annullamento mediante nuovo comando solo per modifica reversibile con base ancora valida. Nessun recupero di contenuto cancellato per realizzare un pulsante «Annulla». Un’eventuale esportazione richiede nuovo controllo sia alla preparazione sia alla consegna, perimetro visibile, unità, fuso, versione e provenienza lecita. Invalidare il pacchetto in attesa dopo una revoca.
+
+## K42 · Stati dell’interfaccia e accessibilità
+
+Distinguere caricamento iniziale, lista vuota, filtri senza risultati, aggiornamento in corso, parzialità, sessione scaduta, conflitto e indisponibilità. Una risposta tardiva deve corrispondere a sessione, vista e richiesta correnti. Dopo cambio account svuotare dati, selezione, bozze, messaggi, cronologia locale del pannello e richieste sospese. Dopo un segnale di sincronizzazione dalla chat rileggere, senza trattare il segnale come contenuto.
+
+Su schermo stretto aprire il dettaglio a pagina intera con ritorno all’elemento e ai filtri. Su schermo largo mantenere lo stesso ordine logico. Preferire «Carica altre» accessibile alla virtualizzazione precoce. Esporre stato e quantità aggiunta anche senza colore. Un aggiornamento ordinario viene annunciato senza spostare il focus. Una conferma distruttiva riceve nome accessibile, riepilogo leggibile, focus iniziale sicuro, navigazione confinata, uscita da tastiera prima dell’invio e ritorno al controllo originario o alla riga successiva disponibile. Chiudere una finestra dopo l’invio non annulla un comando già accettato. Rendere ritrovabile lo stato della richiesta senza ripeterla.
+
+### Errori e ripresa visibili alla persona
+
+| Condizione interna | Comportamento del client | Ripresa sicura |
+|---|---|---|
+| Cursore scaduto o generazione diversa | «L’elenco è cambiato. Aggiorno i risultati» | Ripartire dall’inizio una volta. Se cambia di continuo, offrire aggiornamento manuale |
+| Fonte non disponibile | «Non posso aprire questa fonte» senza titolo ricostruito | Mantenere i soli comandi di gestione ancora ammessi |
+| Versione modificata in un altro dispositivo | «Questa voce è cambiata mentre la modificavi» | Affiancare le sole differenze leggibili. Nessuna sovrascrittura automatica |
+| Conferma arrivata al server, esito di rete incerto | «Sto verificando se la modifica è stata salvata» | Consultare l’esito legato alla chiave originale prima di consentire un altro invio |
+| Anteprima scaduta o effetti diversi | «Ricontrolla cosa verrà modificato» | Invalidare la conferma precedente. Generare un nuovo riepilogo con gli effetti effettivi |
+| Pulizia parziale | «L’uso è bloccato. La rimozione non è ancora completa» soltanto a blocco verificato | Mostrare stato per dominio e riprendere le sole operazioni pendenti |
+| Perdita di sessione | Chiudere il dettaglio e rimuovere i dati personali dalla vista | Richiedere una nuova lettura autenticata senza conservare il contenuto dell’editor in una cache comune |

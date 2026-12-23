@@ -4,6 +4,8 @@
 
 Questa guida prepara l’implementazione successiva e integra la [consegna precedente](03-consegna.md). Nessuna attività esecutiva avviata. Mantenere un solo piano di avanzamento nel 44 del candidato. La proposta non autorizza il passaggio dal ramo di ricerca al codice.
 
+Leggere anche il [complemento sui cinque approfondimenti](05-guida-integrata.md) e i [casi trasversali PK70–119](06-prove.md). Il caso del §4 prosegue in 47.5 §3.
+
 ## 1. Contratto iniziale
 
 Quando il proprietario darà il via, leggere il commit indicato dei gruppi 45–47, poi riesaminare sul branch operativo AGENTS.md, standard delle prove, registro, documenti di dominio e Dictionary. Verificare sempre la differenza dal riferimento **e03d12949**. Il ramo di studio è orfano. Trasferire solo la documentazione accettata con i rimandi aggiornati. Non unire le due storie Git.

@@ -65,3 +65,17 @@ La sezione **Account → Impostazioni → Memoria** resta dedicata alle sintesi 
 ## Il limite dei tre ingressi
 
 Mondi, chat e Timeline contribuiscono alla conoscenza personale. Configurare una metrica, compilare una lista o scrivere una frase non equivale a rendere tutto il contenuto disponibile a qualsiasi uso. Questo studio descrive l’ingresso e il governo delle informazioni. L’eventuale accesso di uno strumento ai dati di altri ambiti richiederebbe una decisione distinta.
+
+## Una fotocamera raccontata nel tempo
+
+Immagina di creare una raccolta chiamata «Fotografia» e di aggiungere una fotocamera. Dante può ritrovarla nella lista. Se la lista raccoglie idee regalo, inserirla non significa averla comprata. Se la scheda contiene «in prestito fino al 15», Dante sa qualcosa di più, ma prima di consigliarti di portarla in viaggio deve sapere per quali giorni è disponibile e se può usare quel dato.
+
+In chat scrivi «ieri ho usato la Canon di Luca». Potrebbero esserci due Canon uguali o due persone chiamate Luca. Per rispondere a «quanto tempo ho dedicato a fotografia?» può bastare la registrazione di una sessione. Chiederti il cognome di Luca sarebbe inutile. Per restituire l’oggetto giusto, invece, distinguere i due esemplari conta.
+
+Il 12 scopri che il prestito era terminato il 10. Correggi la data nella scheda. Se un suggerimento per il 14 dipendeva dal prestito, Dante deve riesaminarlo. L’uscita fotografica già fissata rimane in calendario. Prima di modificarla serve una decisione sull’appuntamento.
+
+Dopo alcune settimane vedi «Hai praticato soprattutto la sera». Può essere vero anche se preferisci la mattina. Se quasi tutte le sere erano imposte dal corso, Dante non ha visto una vera scelta. Se invece hai scelto più volte liberamente fra orari equivalenti, potresti trovare una proposta nel profilo e decidere se adottarla.
+
+Aprendo la voce puoi distinguere i fatti registrati, quello che Dante ti sta proponendo e quello che hai già deciso. Puoi risalire alla fonte quando è disponibile, correggere la data, togliere una preferenza o interrompere una deduzione. Prima di un’azione ampia devi vedere anche quello che resterà. Togliere una preferenza di orario non dovrebbe cancellare i tuoi mesi di pratica.
+
+[Come rappresentare i dati](06-rappresentazione.md) · [Riconoscere gli oggetti](07-identita.md) · [Seguire i cambiamenti](08-tempo.md) · [Imparare dalle scelte](09-apprendimento.md) · [Controllare il profilo](10-gestione.md)

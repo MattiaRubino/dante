@@ -1,0 +1,46 @@
+# 46.10 · Contratti delle evidenze e criteri per l’adattamento
+
+[HLD](../45-personal-knowledge-hld/09-apprendimento.md) · [Specifiche AI del candidato](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/docs/architecture/ai/43-low-level-design/11-stime.md) · [PK100–109](../47-personal-knowledge-integration/06-prove.md)
+
+## K35 · Preparazione della popolazione
+
+Dichiarare domanda, unità (tentativo, occasione o scelta), criterio di comparabilità, dimensione, periodo, fuso, revisione di fonte, radice causale, limite temporale, impiego e regole per mancanti e rettifiche. Creare insiemi diversi per durata, esito e preferenza. Prima risolvere ultima revisione visibile per riferimento e ritiro. Poi filtrare coorte e finestra, come in [estimates](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/estimates.py#L146-L196). Due versioni incompatibili a parità di revisione invalidano il calcolo.
+
+Per 8 occasioni ammesse con 5 durate complete (20, 25, 30, 45, 80), una non svolta, una interrotta e una non verificata, mediana delle complete 30, estremi 20 e 80. Se l’interruzione è esito finale noto e non è completamento, gli esiti definiti sono 7 su 8. Completamenti possibili da 5 a 6. La pratica parziale attendibile può entrare nel tempo svolto senza diventare una durata completa. Una sessione iniziata e ancora aperta non prova una durata finale breve. Senza inventario chiuso non esporre 5/8 come tasso generale.
+
+## K36 · Riprodurre il caso verticale delle fasce
+
+Comportamento letto in [period_choices](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/memory/period_choices.py#L54-L204). Queste condizioni appartengono alla proposta di fascia del candidato.
+
+1. Verificare pausa, blocchi, rifiuto e limite di ripresa. Considerare ramo vivo delle conversazioni disponibili e non archiviate, turni completati, coppia di spostamenti equivalenti presentata, applicazione coerente con proprietario, attore, sessione, passi e fuso. Escludere copie, citazioni e ripristini secondo il lettore nativo.
+2. Per attività attiva e medesima data di collocazione delle due alternative richiedere fasce riconosciute e diverse. Finestra di decisione aperta a sinistra e chiusa a destra negli ultimi 90 giorni, ulteriormente limitata dalla ripresa. Ultima decisione per data di collocazione in ordine di istante e riferimento del lettore.
+3. Almeno sei date distinte, **tutte** le scelte residue concordi, almeno tre settimane ISO distinte nel fuso locale della decisione. Contare le settimane dell’atto di scelta. Sei date future pianificate in una sola seduta non bastano.
+4. Entrambe le posizioni osservate e almeno una medesima coppia in entrambi gli ordini. Mattina prima rispetto a sera e mattina seconda rispetto a pomeriggio non bastano. Sopprimere se esiste livello di fascia attuale o impostazione futura pertinente oppure fascia esclusa.
+5. Mostrare ipotesi legata alla base verificabile. Alla conferma ricostruire la base e validare il riepilogo. Se mutata, non applicare quella proposta. Adozione della sola fascia base. Il rifiuto attuale copre tutte le attività. La granularità alternativa rimane D3.
+
+## K37 · Tenere separato il confronto E2
+
+[choices](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/choices.py#L115-L245) verifica attore e destinatario, vista e riscontro, opzioni effettivamente esposte, selezione manuale, fattibilità, indipendenza, firma di comparabilità e assenza di preselezione. Rifiutare voti derivati da automazioni, trascinamenti obbligati o risposte senza prova di esposizione. Un ritiro invalida la base. Non convertire il conteggio K36 in voti E2.
+
+Per la direzione binaria contare A e B indipendenti. Con n voti e vantaggio assoluto v, richiedere minimi qualificati di episodi e periodi, segno non nullo, v ≥ n × margine, e v−1 ≥ (n−1) × margine. Verificare vantaggio positivo in ciascuna posizione, assenza di periodo contrario e margine conservato togliendo ciascun periodo. Con 5 contro 1 tutti esposti nello stesso ordine restare neutrali. Riesaminare autorizzazione e base alla consegna. Per più opzioni applicare il criterio già definito in C11-04, senza ordinare coppie potenzialmente cicliche.
+
+## K38 · Qualificazione per famiglia
+
+Separare per tempo di ricezione la storia dall’insieme successivo, senza radici comuni. Riprodurre ciò che era noto alla previsione. Una correzione tardiva può cambiare l’esito valutato e non le informazioni disponibili in anticipo. Usare [adaptation_review](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/adaptation_review.py#L30-L95) come riferimento per il confronto appaiato. L’accordo osservato con la scelta non dimostra l’effetto causale della posizione.
+
+| Lettura | Misure da riportare insieme | Condizione di arresto |
+|---|---|---|
+| Durata | Numero previsto, astensioni, errore assoluto medio sulle previsioni, frequenza ed entità delle sottostime, confronto a copertura comune | Guadagno ottenuto solo scartando casi difficili o peggioramento materiale delle sottostime |
+| Proposta | Ammissibili, mostrate, ignorate, accettate, rettificate, rifiutate, ripresentazioni dopo veto | Anche una ripresentazione vietata o un’autopromozione |
+| E2 | Stesso insieme binario, accordi neutri e adattati, vantaggi e perdite discordanti, non supportati, astensioni, strati per periodo e posizione | Nessuna politica approvata, vantaggio instabile o alterazione dei vincoli |
+| Integrità | Ritiri rispettati, duplicati, radici contaminate, azioni fuori scopo | Violazione confermata. Spegnere l’uso dipendente e ricostruire |
+
+Prima di qualsiasi prova successiva fissare popolazione, riferimento, copertura minima, differenza utile, tolleranza alle regressioni e regola di ritorno. In assenza di tali condizioni nessuna promozione. Analisi per unità indipendenti, mantenendo separate le ripetizioni dello stesso individuo dalle evidenze di generalità. Nessuna raccolta supplementare implicita per produrre queste misure.
+
+### Esempio minimo per smascherare una falsa preferenza
+
+Sei decisioni ammesse su sei giorni di collocazione, due per settimana di scelta. M indica mattina e S sera. Nella variante positiva le coppie esposte in successione sono M/S, S/M, M/S, S/M, M/S, S/M e viene sempre selezionata M. A parità di tutti i controlli K36 lascia mostrare una proposta M. Non salva una preferenza. Se la seconda settimana conteneva soltanto ripetizioni delle date della prima, rimangono quattro date e la proposta cade.
+
+Per un esperimento E2 distinto, immaginare 100 coppie ammissibili. Il neutro concorda con 60 scelte. La variante corregge 12 discordanti ma perde 10 concordanti, quindi concorda con 62. Se le due concordanze in più dipendono da un solo periodo, il vantaggio aggregato di due punti non dimostra stabilità. Riportare anche quante volte la variante ha mantenuto il neutro per mancanza di base. Questi numeri esemplificano il calcolo e non sono risultati osservati.
+
+Per ogni nuova famiglia documentare separatamente criterio di interruzione, evento che riapre la valutazione, epoca di ripresa e trattamento delle osservazioni antecedenti. Una riattivazione non riabilita episodi esclusi. Una correzione di provenienza può ridurre il campione sotto soglia e impone di ritirare le proposte dipendenti. Una preferenza già adottata segue il suo specifico contratto di autonomia.

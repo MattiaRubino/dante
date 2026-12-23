@@ -1,0 +1,35 @@
+# 46.8 · Risoluzione dei riferimenti e rettifica
+
+[HLD](../45-personal-knowledge-hld/07-identita.md) · [Radici e aggregazione](04-acquisizione.md) · [PK80–89](../47-personal-knowledge-integration/06-prove.md)
+
+## K27 · Chiavi e stati
+
+Preservare separatamente riferimento nativo (proprietario, ambito, produttore, tipo, ID stabile ed eventuale incarnazione), versione del record, menzione (atto e sua parte), radice del contributo K14 e decisione di risoluzione. Un ID riutilizzabile senza incarnazione o garanzia di continuità non è una chiave forte. Il nome mostrato non entra nelle chiavi.
+
+La richiesta interna dichiara soggetto, ruolo cercato, tipi ammessi, istante e uso. Il server determina il perimetro. La risposta interna indica esito, riferimento autorizzato se risolto, base minima, revisione e impieghi ammessi. Esiti distinti — diretto, riconciliato, scelta limitata al turno, ambiguo, sconosciuto, incompatibile. Per un chiamante privo di diritto rendere indistinguibili assenza e inaccessibilità. Non creare identità al solo passaggio di una menzione.
+
+## K28 · Generare e giudicare candidati
+
+1. Limitare prima per proprietario, autorizzazioni attuali, tipo compatibile, ambito e intervallo ricercabile. Se manca un legame tra gli ambiti, fermarsi. Non trasferire dati di terzi a servizi di riconciliazione.
+2. Verificare chiave nativa e risoluzioni accettate ancora valide. Una contraddizione strutturale sospende l’associazione anche a fronte di una chiave nota. Un nome cambiato da solo non è una contraddizione.
+3. Per fallback, recuperare per alias autorizzato, forma Unicode normalizzata e contesto esplicito, poi eventualmente similarità. Preservare la forma originale nella fonte. Usare ordinamento stabile per classe di evidenza, riscontri indipendenti e chiave opaca. Limite di ricerca raggiunto significa insieme incompleto. Anche un unico candidato testuale rimane una proposta.
+4. Vietare equivalenza se esiste un veto, se le classi non coincidono o se la grana è diversa. Un’assegnazione puntuale vincola soltanto la menzione. Per l’aggregazione ricontrollare separatamente le radici K19.
+5. Se la parte irrisolta è obbligatoria, restituire la minima richiesta di chiarimento utile. Se è facoltativa, omettere il legame senza produrre valori inventati. Un rinvio non incrementa alcuna confidenza.
+
+## K29 · Accettazione consistente
+
+Relazione logica con ID decisione, estremi originari, ambito, tipo, base, validità, autore autorizzato, momento di registrazione, revisione attesa, stato e decisione eventualmente rettificata. Vincolo di unicità per coppia ordinata e decisione attiva nello stesso perimetro e intervallo. Tenere distinti i ruoli nelle relazioni asimmetriche. Prevedere accesso per entrambi gli estremi e per fonte da ritirare.
+
+Nella stessa unità atomica verificare idempotenza e versioni, serializzare gli insiemi coinvolti in ordine stabile, rileggere i membri e applicare i veti tra **tutti** i membri. Se l’insieme cambia, ripetere da una nuova lettura. Bloccare A=B e B=C quando A e C sono distinti. Una conferma non supera un veto senza revoca esplicita. Per collegamenti estesi mostrare le conseguenze prima della conferma. Se il perimetro non è verificabile per intero, rinviare la riconciliazione. Registrare decisione e invalidazione insieme. Una rappresentazione canonica è una proiezione ricostruibile, mai il solo indirizzo di scrittura.
+
+## K30 · Separazione e propagazione
+
+Revocare il legame, chiudere la generazione di lettura interessata e ricostruire le componenti dalle sole decisioni superstiti ammesse. Se rimane un percorso alternativo, spiegare che scollegare una coppia non basta e richiedere la partizione voluta. Non recidere altri legami in silenzio. Riassegnare automaticamente solo record con bersaglio originario univoco. Quelli introdotti sulla vista comune senza base sufficiente restano in attesa. Non clonarli in entrambi i gruppi.
+
+Ricalcolare attribuzioni, conteggi, proposte, ricerche, spiegazioni e lavori dipendenti. Durante il ricalcolo servire il nativo autorizzato o astenersi. Invalidare anche le decisioni sostenute solo da una prova ritirata. Un riferimento esplicito ancora valido conserva il proprio significato. Verificare con casi etichettati per omonimia, alfabeti e copie la copertura dei candidati, separatamente dalla precisione delle associazioni accettate e dalla percentuale di rettifiche recuperabili.
+
+### Dove fissare i vincoli fisici se emerge una necessità di persistenza
+
+Usare la chiave U di [46.5](05-persistenza-ingressi.md) su entrambi gli estremi. Per un primo collegamento tra una riga di strumento e una sessione introdurre la relazione presso il proprietario dell’associazione con i due riferimenti verificabili. Per una riconciliazione tra due identità dello stesso tipo usare riferimenti di quel tipo e proibire il collegamento a sé. Non creare una tabella di coppie di stringhe con destinazioni arbitrarie. Unicità dell’arco e assenza di ciclo non garantiscono da sole la compatibilità transitiva dei gruppi.
+
+Per un primo archivio personale piccolo la scelta più semplice è serializzare la riconciliazione sulla revisione del perimetro di risoluzione di U e tipo. La scrittura condizionale su quella revisione deve fallire se è cambiata dalla lettura dei membri. Questo copre anche il caso di due gruppi ancora privi di relazioni. Non basta bloccare gli archi già esistenti. Se si misura contesa rilevante, passare al blocco delle singole componenti con ordine stabile, rilettura e nuova verifica dei collegamenti incrociati. Conservare il caso PK86 come vincolo di equivalenza tra i due metodi.

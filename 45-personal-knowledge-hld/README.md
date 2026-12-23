@@ -2,6 +2,18 @@
 
 **Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
 
+## Cinque approfondimenti collegati
+
+1. [06 · Quali contenuti possono entrare](06-rappresentazione.md) — dati configurabili, tipi, significato e limiti di riuso.
+2. [07 · A chi e a cosa si riferiscono](07-identita.md) — omonimi, relazioni, doppioni e separazione.
+3. [08 · Quando valgono](08-tempo.md) — cambiamenti, rettifiche, prove disponibili e conflitti.
+4. [09 · Che cosa può imparare Dante](09-apprendimento.md) — osservazioni, deduzioni e adattamento.
+5. [10 · Come la persona conserva il controllo](10-gestione.md) — trovare, capire, correggere e ritirare.
+
+[Un esempio attraverso tutti e cinque i passaggi](../47-personal-knowledge-integration/05-guida-integrata.md)
+
+## Letture di base
+
 **Per iniziare** · [Come Dante conosce la persona](00-come-funziona.md). Esempi di corsa, libri, studio e correzioni raccontati dal punto di vista della persona.
 
 **Tre ingressi** · [04 · Architettura di acquisizione](04-tre-ingressi.md) · [05 · Confronto tra prodotti, studi e progetti aperti](05-confronto.md)

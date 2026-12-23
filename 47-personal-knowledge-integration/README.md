@@ -2,6 +2,8 @@
 
 **Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
 
+**Integrazione dei cinque approfondimenti** · [05 · Dipendenze, caso completo di Inglese e istruzioni per Codex](05-guida-integrata.md) · [06 · PK70–119, criteri di accettazione](06-prove.md)
+
 **Consegna** · [04 · Guida per Codex, mappa di codice e test, primo percorso verticale](04-guida-codex.md)
 
 La guida estende la sequenza del 03 con i produttori dei tre ingressi. Mantiene separati i percorsi disponibili nel candidato e l’ingresso futuro dagli strumenti dei Mondi. Nessun aggiornamento dello stato delle prove viene fatto su questo ramo.

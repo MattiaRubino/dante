@@ -2,9 +2,13 @@
 
 **Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
 
+**Specifiche aggiuntive** · [K23–26 · Schemi e calcoli](07-schema.md) · [K27–30 · Identità](08-identita.md) · [K31–34 · Tempo](09-tempo.md) · [K35–38 · Apprendimento](10-apprendimento.md) · [K39–42 · Controlli e interfaccia](11-gestione.md)
+
+[PK70–119 · Scenari trasversali e risultati attesi](../47-personal-knowledge-integration/06-prove.md) · [Tracciabilità e criteri di integrazione](../47-personal-knowledge-integration/05-guida-integrata.md)
+
 **Acquisizione** · [04 · K13–K22, ingressi e riconciliazione](04-acquisizione.md) · [05 · Persistenza, lettori e ripresa](05-persistenza-ingressi.md) · [06 · Casi PK34–69](06-casi-ingressi.md)
 
-La specifica complessiva comprende 22 contratti e 69 casi proposti. Leggere K01–12 come base comune. K13–22 specializzano il comportamento per i tre ingressi. I casi riferiti ai Mondi sono requisiti per uno strumento futuro.
+La specifica complessiva comprende 42 contratti e 119 casi proposti. Leggere K01–12 come base comune. K13–22 specializzano il comportamento per i tre ingressi. I casi riferiti ai Mondi sono requisiti per uno strumento futuro.
 
 [01 · Contratti K01–K12](01-contratti.md) · [02 · PostgreSQL e storico](02-postgresql.md) · [03 · Casi PK01–PK33](03-accettazione.md)
 
