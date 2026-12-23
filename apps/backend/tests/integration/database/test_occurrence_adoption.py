@@ -17,8 +17,9 @@ from tests.integration.database.watch_support import scene as scene
 from dante.modules.chat import move_receipt as receipt
 from dante.modules.chat import occurrence_move as move
 from dante.modules.chat.actions import confirm_instance
-from dante.modules.chat.contracts import ChatChange, ChatSend, ChatWindow
+from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, ChatWindow, MovePart
 from dante.modules.chat.history import change, window
+from dante.modules.chat.history import outcome as read_outcome
 from dante.modules.chat.origin import CommandBasis, Operation, resolve
 from dante.modules.chat.service import admit
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
@@ -382,6 +383,23 @@ async def test_real_home_confirmation_control_and_optional_receipt(
             assert latest.id == head
             assert outcome.timeline_changed == changed, latest.answer
             assert not any(t.instance_decision for t in page.turns[:-1])
+            query = ChatOutcomeQuery(id=s.chat, request=msg.request)
+            account = s.ctx.principal.account_ref
+            result = await read_outcome(db, account, query, person=s.ctx.self_person_ref)
+            assert result.turn == head
+            if changed or latest.instance_decision:
+                (part,) = result.parts
+                assert isinstance(part, MovePart) and part.clause == head
+                assert part.result == ("committed" if changed else "awaiting_confirmation")
+                assert part.evidence_ref is None
+                assert result.sync == (["timeline", "plan"] if changed else [])
+                if changed:
+                    other = await read_outcome(db, account, query, person=uuid4())
+                    (unproved,) = other.parts
+                    assert isinstance(unproved, MovePart) and unproved.result == "uncertain"
+                    assert await receipt.unread(db, s.ctx, 3600) == 0
+            else:
+                assert not result.parts
             return latest.answer or "", latest.instance_decision
 
     command = f"Sposta solo Inglese del {DAY} alle 11:30"
@@ -402,6 +420,28 @@ async def test_real_home_confirmation_control_and_optional_receipt(
     assert len(await receipt.recover(s.factory, s.ctx, 3600)) == int(notify)
     async with s.factory.begin() as db:
         assert await receipt.unread(db, s.ctx, 3600) == int(notify)
+
+
+async def test_post_commit_notice_targets_only_the_requested_turn_without_browser(
+    scene: Scenario,
+) -> None:
+    s = scene
+    await seed(s)
+    _, basis = await offer(s)
+    committed = await accept(s, basis)
+    assert committed.notice == "PENDING"
+    await receipt.publish_requested(s.factory, s.ctx, 3600, uuid4())
+    async with s.factory.begin() as db:
+        assert await receipt.unread(db, s.ctx, 3600) == 0
+    await asyncio.gather(
+        receipt.publish_requested(s.factory, s.ctx, 3600, basis.turn),
+        receipt.publish_requested(s.factory, s.ctx, 3600, basis.turn),
+    )
+    async with s.factory.begin() as db:
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+        (card,) = await receipt.cards(db, s.ctx, 3600)
+        assert not card.opened
+    assert not await receipt.recover(s.factory, s.ctx, 3600)
 
 
 @pytest.mark.parametrize("withdraw", [False, True])

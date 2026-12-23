@@ -1,16 +1,20 @@
 """One e1 receipt, one optional e2. All entry points run in caller-owned transactions."""
 
+import asyncio
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
 from uuid import UUID, uuid7
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.personal_plan import ProtectedPlanError, Source
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow as Row
+from dante.platform.http.problem import ProblemError
 from dante.platform.time import resolve_local_time
 
 from .access import require_interactive
@@ -48,6 +52,26 @@ async def lookup(db: AsyncSession, ctx: DanteContext, turn: UUID, intent: str) -
     if row.intent_fingerprint != _digest(intent):
         raise ProtectedPlanError
     return _evidence(row)
+
+
+async def committed_at(
+    db: AsyncSession,
+    owner: UUID,
+    person: UUID,
+    turn: UUID,
+    proposal: UUID,
+    placement: UUID,
+) -> datetime | None:
+    """Read e1 only. A later placement or notice cannot change this historical fact."""
+    return await db.scalar(
+        select(Row.committed_at).where(
+            Row.account_ref == owner,
+            Row.self_person_ref == person,
+            Row.operation_id == f"chat:{turn}",
+            Row.proposal_ref == proposal,
+            Row.result_state == placement,
+        )
+    )
 
 
 async def record(
@@ -122,6 +146,31 @@ async def settle(
             row.notice_state = "PUBLISHED"
         await db.flush()
     return _evidence(row)
+
+
+async def publish_requested(
+    factory: async_sessionmaker[AsyncSession], ctx: DanteContext, idle: int, turn: UUID
+) -> None:
+    """Attempt just this turn's e2 after e1 commits, before returning the HTTP receipt.
+
+    The durable obligation remains recoverable if this transaction is interrupted.
+    Never surface a failure of e2 as a failed move or retry the native command.
+    """
+    try:
+        async with asyncio.timeout(2), factory.begin() as db:
+            await require_interactive(db, ctx, idle, lock=True)
+            operation = await db.scalar(
+                select(Row.operation_id).where(
+                    Row.account_ref == ctx.principal.account_ref,
+                    Row.self_person_ref == ctx.self_person_ref,
+                    Row.operation_id == f"chat:{turn}",
+                    Row.notice_state == "PENDING",
+                )
+            )
+            if operation:
+                await settle(db, ctx, idle, operation)
+    except (TimeoutError, SQLAlchemyError, ProblemError, ProtectedPlanError):
+        logging.getLogger(__name__).warning("chat.move.notice.deferred")
 
 
 async def recover(

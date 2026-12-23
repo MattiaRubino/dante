@@ -6217,7 +6217,7 @@
       "suite": "postgresql",
       "contract_id": "AI-PLANNING",
       "purpose": "Exercise guarded materialized occurrence moves and their delayed private receipts with native PostgreSQL services.",
-      "invariant": "Only the reviewed instance changes. Replays, stale proofs, branch changes, open sessions and publication faults cannot move it again. Upgrade preserves the change and releases only the still-authorized follow-up once.",
+      "invariant": "Only the reviewed instance changes. Readback requires matching placement evidence. Concurrent publication before any browser read, replay after upgrade and recovery release only the authorized follow-up once. Stale proofs, branch changes and open sessions prevent adoption.",
       "status": "QUALIFIED"
     },
     {

@@ -2,6 +2,10 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Completamento integrato · [stato e prove](registro.md#completamento)
+
+G04, G23 e G25. [Home](../../../apps/backend/src/dante/modules/chat/history.py) distingue la proposta storica dalla conferma della singola occorrenza. La ricevuta del titolare deve coincidere per turno, proposta e stato materiale. Una discordanza dà `uncertain`. Il riscontro non conferma, non pubblica e non segna la scheda come letta. [Invio](../../../apps/backend/src/dante/modules/chat/api.py) e [recupero](produttori.md#piano-b11) condividono la decisione di pubblicazione.
+
 <a id="accettazione-b14"></a>
 
 ## Aggiornamento B14 · Confini della consegna

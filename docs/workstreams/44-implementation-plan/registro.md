@@ -20,6 +20,12 @@
 
 ## Blocchi e prossima consegna
 
+<a id="completamento"></a>
+
+**Completamento integrato · IN PROGRESS.** Base `3ed5ddf2b`. Gli esiti B00–B14 sotto sono storici e circoscritti. Il completamento del 42/43 comprende anche i collegamenti al prodotto delle capacità già provate in isolamento. Riesaminare i 180 contratti, 484 scenari, 50 varianti e A–I a partire dalle righe esistenti, senza promuovere gli stati storici. Validazione differita per decisione del proprietario.
+
+**Prima differenza da correggere · G04–05, G17, G23, G25.** La rilettura fuori pagina omette memoria e spostamento. L'avviso e2 dipende da una visita successiva. Richiedere alla prova PostgreSQL il riscontro della proposta, la corrispondenza con la ricevuta nativa, l'assenza di effetti al recupero e il deposito della sola notifica richiesta senza lettura del pannello. Verificare anche la perdita della risposta, la sessione scaduta, la cancellazione e il replay. Percorsi B, D ed E ancora aperti. NOT_RUN.
+
 Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [transizione e rientro](transizione.md). L’ultima colonna indica il risultato da osservare o il residuo aperto.
 
 | Blocco | Stato | Consegna o residuo |

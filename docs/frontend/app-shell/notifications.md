@@ -14,7 +14,7 @@
 
 ## Spostamento confermato
 
-**Decisione del proprietario · 23 dicembre 2026.** Per una [singola occorrenza](../home/chat.md#occorrenza) l’esito ordinario è «Fatto» in chat. Anche «avvisami quando hai fatto» resta in chat. Solo la richiesta esplicita di una notifica o di un alert aggiunge una ricevuta privata dopo la conferma. Il servizio locale riprende l’obbligo alle richieste autenticate del contatore o dell’elenco, fino al nuovo inizio escluso. L’anteprima segnala il termine. Una mancata pubblicazione non annulla lo spostamento.
+**Decisione del proprietario · 23 dicembre 2026.** Per una [singola occorrenza](../home/chat.md#occorrenza) l’esito ordinario è «Fatto» in chat. Anche «avvisami quando hai fatto» resta in chat. Solo la richiesta esplicita di una notifica o di un alert aggiunge una ricevuta privata dopo la conferma. Dopo lo spostamento il server tenta subito di depositare la ricevuta, anche senza aprire la campanella. Se il deposito rimane in sospeso, il contatore o l’elenco lo riprendono con una sessione valida fino al nuovo inizio escluso. L’anteprima segnala il termine. Una mancata pubblicazione non annulla lo spostamento.
 
 La scheda **Spostamento confermato** mostra all’apertura data, orario confermato e fuso, senza il titolo privato. Attesta l’operazione già riuscita. Non avvia controlli periodici. Segue la stessa regola di conteggio e prima apertura degli altri avvisi. [Verifiche](../../workstreams/44-implementation-plan/registro.md#esito-b11).
 

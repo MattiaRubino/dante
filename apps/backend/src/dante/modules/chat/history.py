@@ -12,7 +12,8 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from .actions import changed, instance_button
+from . import move_receipt, occurrence_move
+from .actions import instance_button, saved_action
 from .availability import Historical
 from .contracts import (
     ChatChange,
@@ -25,6 +26,7 @@ from .contracts import (
     ChatQuery,
     ChatReceipt,
     ChatWindow,
+    MovePart,
     OutcomePart,
     SyncHint,
     WatchPart,
@@ -149,12 +151,25 @@ async def path(
 
 
 async def outcome(
-    db: AsyncSession, owner: UUID, q: ChatOutcomeQuery, *, authority: Authority | None = None
+    db: AsyncSession,
+    owner: UUID,
+    q: ChatOutcomeQuery,
+    *,
+    person: UUID | None = None,
+    authority: Authority | None = None,
 ) -> ChatOutcomeV1:
     """No recovery worker, dispatch, prompt reconstruction or read acknowledgement."""
     row = (
         await db.execute(
-            select(Turn.turn_ref, Turn.status, Turn.timeline_action, Turn.availability_receipt)
+            select(
+                Turn.turn_ref,
+                Turn.status,
+                Turn.timeline_action,
+                Turn.availability_receipt,
+                Turn.chat_ref,
+                Turn.parent_ref,
+                Turn.finished_at,
+            )
             .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
             .where(
                 Conversation.account_ref == owner,
@@ -168,9 +183,7 @@ async def outcome(
     ).one_or_none()
     if row is None:
         raise problem("missing", 404)
-    turn, state, ticket, raw = row
-    # Historical turns have no typed clause receipts. A verified native change
-    # can request a fresh read but cannot supply an inferred outcome part.
+    turn, state, ticket, raw, conversation, parent, finished = row
     try:
         watches = await for_turn(db, authority, owner, turn)
     except WorkError as exc:
@@ -193,7 +206,43 @@ async def outcome(
         )
         for w in watches
     ]
-    sync: list[SyncHint] = ["timeline", "plan"] if state == "completed" and changed(ticket) else []
+    action = saved_action(ticket) if state == "completed" else None
+    sync: list[SyncHint] = []
+    if action is not None and action.state in {"applied", "restored"}:
+        sync.extend(("timeline", "plan"))
+    if person is not None and finished is not None:
+        if isinstance(action, occurrence_move.Offer):
+            if (action.owner, action.actor, action.conversation, action.proposal) != (
+                owner,
+                person,
+                conversation,
+                turn,
+            ):
+                raise problem("conflict")
+            parts.append(
+                MovePart(
+                    kind="move",
+                    clause=turn,
+                    as_of=finished,
+                    result="awaiting_confirmation",
+                    evidence_ref=None,
+                )
+            )
+        elif isinstance(action, occurrence_move.Applied):
+            committed = None
+            if parent and action.operation == f"chat:{turn}":
+                committed = await move_receipt.committed_at(
+                    db, owner, person, turn, parent, action.placement
+                )
+            parts.append(
+                MovePart(
+                    kind="move",
+                    clause=turn,
+                    as_of=committed or finished,
+                    result="committed" if committed else "uncertain",
+                    evidence_ref=None,
+                )
+            )
     if watches:
         sync.append("watches")
     if raw is not None:

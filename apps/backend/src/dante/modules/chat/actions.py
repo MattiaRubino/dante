@@ -138,8 +138,13 @@ class Result:
 _saved: TypeAdapter[Saved] = TypeAdapter(Saved)
 
 
+def saved_action(data: str | None) -> Saved | None:
+    return _saved.validate_json(data) if data else None
+
+
 def changed(data: str | None) -> bool:
-    return bool(data and _saved.validate_json(data).state in {"applied", "restored"})
+    action = saved_action(data)
+    return action is not None and action.state in {"applied", "restored"}
 
 
 async def propose(

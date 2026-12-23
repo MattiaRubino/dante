@@ -30,6 +30,7 @@ from .contracts import (
 from .diagnostics import Signal, record
 from .history import change, library, outcome, window
 from .ledger import recover
+from .move_receipt import publish_requested
 from .service import admit, complete
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
@@ -70,6 +71,7 @@ async def read_outcome(q: ChatOutcomeQuery, request: Request, ctx: Context) -> C
                 db,
                 ctx.principal.account_ref,
                 q,
+                person=ctx.self_person_ref,
                 authority=getattr(request.app.state, "watch_authority", None),
             )
 
@@ -120,6 +122,8 @@ async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTas
         raise
     if receipt.timeline_changed:
         record(Signal.CHANGE_RECEIPT)
+        if notifications is not None and receipt.turn is not None:
+            await publish_requested(factory, ctx, notifications.idle, receipt.turn)
     if job:
         tasks.add_task(complete, factory, job)
     return receipt
