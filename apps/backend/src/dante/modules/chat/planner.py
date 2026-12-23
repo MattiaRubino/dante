@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
 from dante.modules.intelligence import home_gateway as gateway
+from dante.modules.intelligence.application.context_composition import Composition, compose_dialogue
 from dante.modules.intelligence.application.conversation import (
     CHOICE,
     FIRST,
@@ -28,8 +29,6 @@ from dante.modules.intelligence.contracts.context import (
     ContextReadiness,
     ContextReadinessState,
     InformationGuarantee,
-    InformationNeedStatus,
-    NeedReadiness,
 )
 from dante.modules.intelligence.contracts.model_access import (
     ConversationExchange,
@@ -58,6 +57,7 @@ class Plan:
     language: str
     quoted: bool
     context: ContextPlan
+    composition: Composition = field(repr=False)
     readiness: ContextReadiness
     retrieval: RetrievalPlan
     bundle: EvidenceBundle
@@ -77,7 +77,15 @@ class Plan:
         ):
             return False
         return (
-            self.retrieval.work_id == self.turn.work.work_id
+            self.composition.faithful()
+            and self.composition.plan == self.context
+            and self.composition.retrieval == self.retrieval
+            and self.composition.readiness == self.readiness
+            and self.composition.selection == self.selection
+            and self.composition.stamps == self.stamps
+            and self.composition.turn == self.turn
+            and self.readiness.state == self.selection.readiness
+            and self.retrieval.work_id == self.turn.work.work_id
             and self.retrieval.context_plan_id == self.context.plan_id
             and self.retrieval.context_plan_revision == self.context.revision
             and self.retrieval.work_id == self.context.work_id
@@ -212,22 +220,6 @@ def prepare(
         )
     if len(selected.refs) > retrieval.max_candidates:
         raise problem("length", 422)
-    readiness = ContextReadiness(
-        uuid7(),
-        contract.plan_id,
-        contract.revision,
-        selected.readiness,
-        (
-            NeedReadiness(
-                needs[0],
-                InformationNeedStatus.PARTIAL
-                if selected.trimmed
-                else InformationNeedStatus.SATISFIED,
-            ),
-        ),
-        datetime.now(UTC),
-        ("bounded_branch",) if selected.trimmed else (),
-    )
     history = selected.pairs
     turn = Turn(
         scope,
@@ -304,6 +296,9 @@ def prepare(
         size > retrieval.budget_units for _, size in wire
     ):
         raise problem("length", 422)
+    composition = compose_dialogue(contract, retrieval, turn, selected, stamps, datetime.now(UTC))
+    if composition.readiness.state != selected.readiness:
+        raise problem("conflict")
     return Plan(
         turn,
         history,
@@ -316,7 +311,8 @@ def prepare(
         q.language,
         bool(q.quote),
         contract,
-        readiness,
+        composition,
+        composition.readiness,
         retrieval,
         bundle,
         wire,

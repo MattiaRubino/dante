@@ -30,7 +30,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
-from . import actions, availability, origin, preferences, presentation, week
+from . import actions, availability, facts, origin, preferences, presentation, week
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .clarification import ListQuestion
@@ -150,6 +150,7 @@ async def admit(
     if not existing and (q.head or q.parent or q.source):
         raise problem("missing", 404)
     route = "dialogue"
+    fact = None
     reading = None
     if view and not (existing and existing.replay):
         intake = prepare_intake(
@@ -169,6 +170,10 @@ async def admit(
         )
         reading = native.reading
         route = native.route
+        if not (q.source or q.quote or q.excerpt) and q.parent == q.head and not reading:
+            fact = facts.recognize(q.question, day)
+            if fact:
+                route = "fact"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
     conversational = route in {"discussion", "dialogue"}
@@ -314,7 +319,7 @@ async def admit(
         shown = await presentation.resolve(db, view, idle, c, parent, surface, None, indicated + 1)
 
     requested = Operation.DIALOGUE
-    if reading:
+    if reading or fact:
         requested = Operation.READ
     elif operation:
         requested = Operation.SIMULATE if route == "simulate" else Operation.PROPOSE
@@ -362,7 +367,10 @@ async def admit(
         )
         if not owner:
             raise problem("session", 403)
-        if reading:
+        if fact:
+            async with private_read(db, view, idle, turn, fact.operation):
+                reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
+        elif reading:
             if parent and parent.timeline_day:
                 kind = reading.kind
                 if kind == "follow":
@@ -641,6 +649,7 @@ async def complete(factory: Factory, job: Job) -> None:
             and entries
             and entries[-1].outcome == "completed"
             and entries[-1].attempt_ref == answer.attempt
+            and ledger.publishable(answer.attempt)
             and row.finished_at < job.plan.access.expires
         ):
             row.status = "completed"

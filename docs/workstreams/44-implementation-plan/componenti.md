@@ -288,6 +288,8 @@ Prompt generale nell’adattatore, regole di forma per compiti specifici, valida
 
 ## 09 · Composizione del contesto · REFACTOR
 
+**H08 sul candidato.** [Contesto](../../../apps/backend/src/dante/modules/intelligence/application/context_composition.py) lega lavoro, bisogni, strategie, proiezione e manifesto alle classi di `contracts/context.py`. [Ledger](../../../apps/backend/src/dante/modules/chat/ledger.py) mantiene l’associazione con i tentativi durante il lavoro. Una risposta richiede anche il riscontro del tentativo selezionato. Resta distinto il registro persistente di addebito. Nessuna copia aggiuntiva del prompt nel database. [Letture fattuali](../../../apps/backend/src/dante/modules/chat/facts.py) e [sessioni](../../../apps/backend/src/dante/modules/temporal/recorded_total.py) interrogano Temporal senza passare dal profilo di memoria. [Stato](registro.md#presentazione-home).
+
 [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H10](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B03](blocchi.md#b03) · [B09](blocchi.md#b09)
 
 **Perimetro** — `C/context.py, planner.py, I/application/conversation.py, I/contracts/context.py`

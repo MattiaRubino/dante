@@ -85,6 +85,15 @@ def test_forced_automatic_or_suggested_choices_cannot_vote(cause: Cause) -> None
     assert rank(rows).ordered == NEUTRAL
 
 
+def test_automatic_offer_followed_by_forced_choice_still_has_no_vote() -> None:
+    automatic = replace(history()[0], cause=Cause.AUTOMATIC)
+    forced = replace(
+        automatic, revision=2, cause=Cause.FORCED, received=NOW, feasible=frozenset({B.ref})
+    )
+    assert not independent((automatic, forced, automatic), LIVE, NOW, P.history)
+    assert not vote(forced)
+
+
 def test_generated_unseen_or_infeasible_alternatives_do_not_lose() -> None:
     r = history()[0]
     assert vote(r)

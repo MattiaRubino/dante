@@ -49,7 +49,7 @@ class Acquisition:
 
 
 def acquisition(q: ChatSend, owner: UUID, work_id: UUID) -> Acquisition:
-    needs = (uuid7(),)
+    needs = (uuid7(), uuid7())
     contract = ContextPlan(
         uuid7(),
         1,
@@ -61,10 +61,11 @@ def acquisition(q: ChatSend, owner: UUID, work_id: UUID) -> Acquisition:
         RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION),
         str(q.id),
         ContextResourceConstraints(
-            RECENT + 3 * MAX_SIGNALS + 64, LIMITS.input_bytes, LIMITS.input_bytes, 1
+            2 * (RECENT + 3 * MAX_SIGNALS + 64) + 1, LIMITS.input_bytes, LIMITS.input_bytes, 1
         ),
         needs,
-        protected_need_ids=needs,
+        protected_need_ids=needs[:1],
+        actor_binding=str(owner),
     )
     retrieval = plan_for_dialogue(contract)
     return Acquisition(contract, retrieval)
@@ -294,6 +295,6 @@ async def context(
             or depths[origin.turn_ref] <= depths[item.turn_ref]
         ):
             raise problem("quote")
-    if len(rows) + len(extra_sources) > intent.retrieval.max_candidates:
+    if 2 * (len(rows) + len(extra_sources)) + 1 > intent.retrieval.max_candidates:
         overflow = True
     return Branch(rows, depths, partial, overflow, quoted, extra_sources, cut, intent, lists)

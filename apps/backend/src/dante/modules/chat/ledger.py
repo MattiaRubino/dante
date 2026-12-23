@@ -17,9 +17,11 @@ from dante.context.contracts import DanteContext
 from dante.modules.intelligence import home_gateway as gateway
 from dante.modules.intelligence.application.attempts import Receipt, nano_usd
 from dante.modules.intelligence.application.capacity import Schedule
+from dante.modules.intelligence.application.context_composition import Projection
 from dante.modules.intelligence.application.dialogue import Access
 from dante.modules.intelligence.application.private_read import InteractiveAccess
 from dante.modules.intelligence.application.timeline_intent import Frame
+from dante.modules.intelligence.contracts.context import ContextManifest, ExposureState
 from dante.modules.intelligence.contracts.model_access import (
     ProviderAcceptanceCertainty,
     ProviderAttemptOutcome,
@@ -160,6 +162,21 @@ class Ledger:
         self.factory = factory
         self.job = job
         self.claimed: list[UUID] = []
+        self.projections: dict[UUID, Projection] = {}
+        self.manifests: dict[UUID, ContextManifest] = {}
+
+    def publishable(self, attempt: UUID | None) -> bool:
+        if not attempt or attempt not in self.manifests:
+            return False
+        view = self.projections[attempt]
+        receipt = self.manifests[attempt]
+        return (
+            view.composition == self.job.plan.composition
+            and view.context.context_id == receipt.consumer_context_id
+            and view.context.consumer_id == receipt.consumer_binding
+            and receipt.exposure_state is ExposureState.ESTABLISHED
+            and view.context.fragment_ids == receipt.exposed_fragment_ids
+        )
 
     async def claim(self, request: ProviderInvocationRequest) -> bool:
         """Only one worker can cross the dispatch boundary per ordinal."""
@@ -174,9 +191,11 @@ class Ledger:
         # The same remaining time bounds pool, monetary lock and row acquisition.
         try:
             async with asyncio.timeout(remaining):
-                return await self._claim(request)
+                accepted = await self._claim(request)
         except TimeoutError:
-            return False
+            accepted = False
+        record(Signal.POSSIBLE if accepted else Signal.UNDISPATCHED)
+        return accepted
 
     async def _claim(self, request: ProviderInvocationRequest) -> bool:
         job = self.job
@@ -215,6 +234,14 @@ class Ledger:
                 spent=row.charge if entries else 0,
             )
             if profile is None or not gateway.enabled():
+                return False
+            projection = job.plan.composition.project(
+                profile,
+                gateway.route_size(profile.model, request.rendered_input, request.history),
+                datetime.now(UTC),
+            )
+            if projection is None:
+                record(Signal.STALE)
                 return False
             # A disputed or over-ceiling charge isolates only this composition.
             if await db.scalar(
@@ -267,7 +294,15 @@ class Ledger:
                     created_at=datetime.now(UTC),
                 )
             )
-        self.claimed.append(request.provider_attempt_id)
+        # A committed handoff may have reached the transport even if its
+        # response is lost. A refusal by a provider is not proof of no send.
+        attempt = request.provider_attempt_id
+        record(Signal.REDUCED if self.job.plan.selection.trimmed else Signal.FULL)
+        self.projections[attempt] = projection
+        self.manifests[attempt] = projection.receipt(
+            attempt, ExposureState.POSSIBLE, datetime.now(UTC)
+        )
+        self.claimed.append(attempt)
         return True
 
     async def settle(self, receipt: Receipt, outcome: ProviderAttemptOutcome) -> None:
@@ -370,6 +405,15 @@ class Ledger:
                     entry.reasoning_tokens = usage.reasoning_tokens or 0
                     entry.write_tokens = usage.cache_write_tokens or 0
             aggregate(row, entries)
+            if (
+                not receipt.conflict
+                and receipt.acceptance is ProviderAcceptanceCertainty.ESTABLISHED
+                and entry.outcome not in {"conflict", "unknown"}
+            ):
+                record(Signal.ESTABLISHED)
+                self.manifests[receipt.attempt] = self.projections[receipt.attempt].receipt(
+                    receipt.attempt, ExposureState.ESTABLISHED, datetime.now(UTC)
+                )
 
 
 async def recover(db: AsyncSession, owner: UUID | None = None) -> None:

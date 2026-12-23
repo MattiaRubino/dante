@@ -106,6 +106,25 @@ def test_missing_calendar_and_noncoherent_snapshots_never_close_an_aggregate() -
     assert closed.count() is None
 
 
+def test_sibling_readers_share_page_and_change_budget_before_io() -> None:
+    from dante.modules.intelligence.application.context_composition import AcquisitionBudget
+
+    s = scope()
+    calls: list[str | None] = []
+    budget = AcquisitionBudget(pages=3, items=10, deadline=datetime.now(UTC) + DAY)
+
+    def fetch(cursor: str | None) -> Page:
+        calls.append(cursor)
+        return Page(s, cursor, "next" if cursor is None else None, ())
+
+    assert scan(
+        s, fetch, lambda: s, max_pages=2, max_changes=6, budget=budget
+    ).reading.source.closed
+    second = replace(s, need=replace(s.need, ref=uuid7()))
+    refused = scan(second, fetch, lambda: second, max_pages=2, max_changes=6, budget=budget)
+    assert not refused.reading.source.closed and calls == [None, "next"]
+
+
 def test_empty_page_then_mixed_origins_and_out_of_order_removal() -> None:
     s = scope()
     new = Change(fact(), Origin.INDEPENDENT, 1)

@@ -1211,7 +1211,15 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
         assert "60 min" not in await send(fresh, "Cosa ricordi?")
         assert "25 min" not in await send(fresh, "Cosa ho ieri con le mie preferenze?")
         key = uuid4()
+        factual = "A che ora è Inglese il 2027-03-07?"
+        scheduled = await send(uuid4(), factual)
+        assert "10:00" in scheduled
         assert "sospesa" in await send(key, "Disattiva la memoria")
+        assert await send(uuid4(), factual) == scheduled
+        assert "10:00" not in await send(uuid4(), factual, foreign=True)
+        assert "anno" in await send(uuid4(), "Quanto ho fatto a ottobre?")
+        assert "0 min" in await send(uuid4(), "Quanto ho fatto a ottobre 2026?")
+        assert "noto allora" in await send(uuid4(), "Quanto risultava allora a ottobre 2026?")
         assert "Inglese" in await send(key, "Cosa ho 2027-03-07?")
         assert "sospesa" in await send(fresh, "Cosa ricordi?")
         assert "riattivata" in await send(fresh, "Riattiva la memoria")
@@ -2883,6 +2891,11 @@ async def test_shadow_balance_reconciles_legacy_and_late_receipt_without_resendi
             assert before[job.turn].balance == Balance(reserved=32640000)
         owner = ledger.Ledger(factory, job)
         await execute(owner)
+        from dante.modules.intelligence.contracts.context import ExposureState
+
+        (manifest,) = owner.manifests.values()
+        assert manifest.exposure_state is ExposureState.POSSIBLE
+        assert manifest.exposed_fragment_ids and not owner.publishable(owner.claimed[0])
         async with factory.begin() as db:
             row = await db.get(Turn, job.turn)
             assert row

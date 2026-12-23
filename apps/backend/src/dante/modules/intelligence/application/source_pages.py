@@ -2,11 +2,13 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import UUID
 
 from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
 
+from .context_composition import AcquisitionBudget
 from .evidence import Fact, Gap, Need, Reading, SourceSlice
 
 
@@ -60,6 +62,7 @@ def scan(
     *,
     max_pages: int,
     max_changes: int,
+    budget: AcquisitionBudget | None = None,
 ) -> Snapshot:
     """Stage a single source. Publish only after terminal page and live validation.
 
@@ -94,11 +97,24 @@ def scan(
             return blocked(Gap.STALE)
         if cursor in visited:
             return blocked(Gap.CYCLE)
+        # Reserve the full bounded result once and a page on each read.
+        # Sibling readers cannot spend the same headroom while I/O is pending.
+        if budget and not budget.reserve(
+            scope.need.ref,
+            scope.collection,
+            scope.snapshot,
+            cursor,
+            items=max_changes if cursor is None else 0,
+            now=datetime.now(UTC),
+        ):
+            return blocked(Gap.BUDGET)
         visited.add(cursor)
         try:
             page = fetch(cursor)
         except TimeoutError, ConnectionError:
             return blocked(Gap.UNAVAILABLE)
+        if budget and not budget.live(datetime.now(UTC)):
+            return blocked(Gap.BUDGET)
         if page is None or page.partial:
             return blocked(Gap.INCOMPLETE)
         if page.scope != scope or page.cursor != cursor:

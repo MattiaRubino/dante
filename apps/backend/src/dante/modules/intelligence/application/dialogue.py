@@ -524,7 +524,7 @@ class Dialogue:
         limits = replace(bounds, output_tokens=min(bounds.output_tokens, harness.max_output_tokens))
         window = project(turn, history, limits, self.instructions, 32 if self.home else 4)
         mark("context")
-        if window is None:
+        if window is None or (self.home and window.pairs != history):
             return Answer("missing_context", timings_ns=tuple(intervals))
         basis = BasisManifest(
             uuid7(),

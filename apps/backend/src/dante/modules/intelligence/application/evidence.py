@@ -82,7 +82,7 @@ def plan_for_dialogue(context: ContextPlan) -> RetrievalPlan:
         context_plan_id=context.plan_id,
         context_plan_revision=context.revision,
         information_need_ids=context.information_need_ids,
-        strategy_ids=(uuid7(),),
+        strategy_ids=tuple(uuid7() for _ in context.information_need_ids),
         purpose=context.purpose,
         reality_scope=context.reality_scope,
         reference_requirement=ReferenceBindingRequirement.UNIQUE_IN_SCOPE,

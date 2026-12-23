@@ -378,6 +378,8 @@ def resolve_reference(
         type(position) is not int
         or position < 1
         or current.revision < 1
+        or now.utcoffset() is None
+        or current.expires.utcoffset() is None
         or now >= current.expires
         or len(set(current.options)) != len(current.options)
     ):
@@ -386,7 +388,9 @@ def resolve_reference(
     candidates = {
         a
         for a in acks
-        if (a.view.session, a.view.branch, a.view.audience) == context and now < a.view.expires
+        if (a.view.session, a.view.branch, a.view.audience) == context
+        and a.view.expires.utcoffset() is not None
+        and now < a.view.expires
     }
     if explicit:
         if len(set(explicit)) != 1:

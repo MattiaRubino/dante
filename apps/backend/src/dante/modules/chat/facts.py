@@ -1,0 +1,118 @@
+"""Narrow factual questions. Neither memory nor generated history can establish the answer."""
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.private_read import ReadOperation
+from dante.modules.temporal.availability_guard import lock_roots
+from dante.modules.temporal.recorded_total import recorded_total
+from dante.platform.time import local_day_utc_bounds
+
+from .temporal_gateway import placement
+from .timeline_checks import window
+
+_IT = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
+_EN = (
+    "january february march april may june july august september october november december".split()
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Question:
+    operation: ReadOperation
+    day: date | None
+    title: str = ""
+    historical: bool = False
+
+
+def recognize(text: str, today: date) -> Question | None:
+    value = " ".join(text.casefold().split()).rstrip("?.!")
+    match = re.fullmatch(
+        r"(quanto ho fatto|quanto risulta adesso|quanto risultava allora|quanto tempo ho registrato|"
+        r"how much time did i record|how much had i recorded) (?:a |ad |in |per |nel )?"
+        r"([a-z]+)(?: (?:del )?(\d{4}))?",
+        value,
+    )
+    if match and match[2] in _IT + _EN:
+        month = (_IT + _EN).index(match[2]) % 12 + 1
+        year = int(match[3] or 0)
+        return Question(
+            ReadOperation.SESSIONS,
+            date(year, month, 1) if 1 < year < 9999 else None,
+            historical=match[1] in {"quanto risultava allora", "how much had i recorded"},
+        )
+    at = re.fullmatch(
+        r"(?:a che ora (?:è|ho)|what time is) (?:(?:la|il|the) )?([\wÀ-ÿ'’ -]{1,80}?)"
+        r"(?: (?:il |on )?(oggi|domani|today|tomorrow|\d{4}-\d\d-\d\d))?",
+        value,
+    )
+    if not at:
+        return None
+    token = at[2]
+    day = None
+    if token:
+        try:
+            day = (
+                date.fromisoformat(token)
+                if token[0].isdigit()
+                else today + timedelta(days=int(token in {"domani", "tomorrow"}))
+            )
+        except ValueError:
+            pass
+    return Question(ReadOperation.DAY, day if day not in (date.min, date.max) else None, at[1])
+
+
+async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now: datetime) -> str:
+    zone = ctx.effective_zone_id
+    if q.historical:
+        return (
+            "Non posso ricostruire il totale noto allora. Posso calcolare le registrazioni attuali del mese."
+            if it
+            else "I can’t reconstruct the total known then. I can calculate the current records for that month."
+        )
+    if q.operation is ReadOperation.SESSIONS:
+        if not q.day:
+            return "Di quale anno?" if it else "Which year?"
+        following = (q.day.replace(day=28) + timedelta(days=4)).replace(day=1)
+        left, _ = local_day_utc_bounds(q.day, zone)
+        right, _ = local_day_utc_bounds(following, zone)
+        if left >= now:
+            return "Il periodo non è ancora iniziato." if it else "That period has not started."
+        total = await recorded_total(db, ctx, left, min(right, now))
+        if total is None:
+            return (
+                "Non posso verificare tutto il periodo."
+                if it
+                else "I can’t verify the entire period."
+            )
+        minutes, seconds = divmod(int(total.active.total_seconds()), 60)
+        duration = f"{minutes} min {seconds} s"
+        return (
+            f"{q.day:%Y-%m} · {zone} · {duration} di attività registrata nelle {total.completed} sessioni concluse, al netto delle pause. "
+            f"Sessioni aperte escluse {total.open_count}. Le attività solo pianificate, non svolte o da verificare non aggiungono tempo."
+            if it
+            else f"{q.day:%Y-%m} · {zone} · {duration} recorded across {total.completed} completed sessions, excluding pauses. "
+            f"Open sessions excluded {total.open_count}. Planned, skipped or unverified activities add no time."
+        )
+    if not q.day:
+        return "Per quale giorno?" if it else "Which day?"
+    await lock_roots(db, ctx.self_person_ref)
+    matching = [item for item in await window(db, ctx, q.day) if item.title.casefold() == q.title]
+    if len(matching) > 1:
+        return "Quale appuntamento intendi?" if it else "Which appointment do you mean?"
+    if matching:
+        _, record = placement(matching[0], q.day, ZoneInfo(zone), occupancy=True)
+        fields = {f.name: f.value for f in record.fields}
+        minute = fields.get("start")
+        if fields.get("form") == "clock" and type(minute) is int:
+            return f"{q.day} · {minute // 60:02d}:{minute % 60:02d} · {zone}"
+    return (
+        "Non posso determinare l’orario dall’agenda."
+        if it
+        else "I can’t establish the time from the calendar."
+    )

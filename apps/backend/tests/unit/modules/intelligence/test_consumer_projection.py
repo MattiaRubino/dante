@@ -1,0 +1,150 @@
+"""Context boundaries with synthetic sources and a local transport envelope."""
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4, uuid7
+
+import pytest
+
+from dante.modules.chat.contracts import ChatSend
+from dante.modules.chat.planner import Plan, prepare
+from dante.modules.intelligence.application.context_composition import (
+    AcquisitionBudget,
+    Volume,
+    evaluate_states,
+)
+from dante.modules.intelligence.contracts import context as c
+from dante.modules.temporal.execution_window import SessionPanelPauseRange, SessionPanelVisual
+from dante.modules.temporal.recorded_total import aggregate
+from dante.platform.database.mappings.chat import ChatTurnRow
+
+
+def dialogue() -> Plan:
+    result = prepare(
+        ChatSend(id=uuid4(), request=uuid4(), question='Riassumi "perché" 🕰️'),
+        [
+            ChatTurnRow(
+                turn_ref=uuid7(),
+                model="fixture",
+                status="completed",
+                question="Mai spostare il lavoro",
+                answer="Testo della fonte",
+            )
+        ],
+        uuid7(),
+        uuid7(),
+        datetime.now(UTC) + timedelta(seconds=50),
+    )
+    assert isinstance(result, Plan)
+    return result
+
+
+def test_roles_revisions_and_recipients_must_survive_serialization() -> None:
+    plan = dialogue()
+    frozen = plan.composition
+    profile = plan.admission.profiles[0]
+    now = datetime.now(UTC)
+    size = dict(plan.wire_bytes)[profile.digest]
+    view = frozen.project(profile, size, now)
+    other = frozen.project(profile, size, now)
+    assert view and other
+    assert view.context.context_id != other.context.context_id
+    assert view.readiness.readiness_id != other.readiness.readiness_id
+    assert view.volume.octets == size > len(plan.turn.text.encode())
+    assert view.context.fragment_ids == tuple(f.fragment_id for f in frozen.fragments)
+    first, second, current = frozen.fragments
+    assert current.instruction_provenance is c.InstructionProvenance.CURRENT_USER_INSTRUCTION
+    for changed in (
+        replace(frozen, fragments=(second, current)),
+        replace(frozen, fragments=(second, first, current)),
+        replace(
+            frozen,
+            fragments=(
+                replace(
+                    first, instruction_provenance=c.InstructionProvenance.TRUSTED_SYSTEM_INSTRUCTION
+                ),
+                second,
+                current,
+            ),
+        ),
+        replace(frozen, audience=replace(frozen.audience, compartment="shared")),
+        replace(frozen, readiness=replace(frozen.readiness, plan_revision=2)),
+    ):
+        assert changed.project(profile, size, now) is None
+    assert frozen.project(replace(profile, tokenizer="remote"), size, now) is None
+    assert frozen.project(profile, profile.input_bytes + 1, now) is None
+    denied = view.receipt(uuid7(), c.ExposureState.NOT_SENT, now)
+    assert not denied.exposed_fragment_ids and not denied.source_bindings
+    possible = view.receipt(uuid7(), c.ExposureState.POSSIBLE, now)
+    assert possible.exposed_fragment_ids == view.context.fragment_ids
+    assert "Mai spostare" not in repr(possible)
+    assert "internal_processing_unobserved" in possible.limitations
+
+
+def test_combination_and_required_coverage_are_checked_after_reduction() -> None:
+    plan = dialogue()
+    now = datetime.now(UTC)
+    view = plan.composition
+    a, b = (
+        replace(f, sensitivity=s)
+        for f, s in zip(view.fragments[:2], ("place", "person"), strict=True)
+    )
+    audience = replace(
+        view.audience,
+        classes=frozenset({"place", "person"}),
+        forbidden_sets=(frozenset({"place", "person"}),),
+    )
+    assert audience.admits(plan.context, (a,), now)
+    assert audience.admits(plan.context, (b,), now)
+    assert not audience.admits(plan.context, (a, b), now)
+    required, optional = plan.readiness.need_states
+    with pytest.raises(ValueError, match="partition"):
+        evaluate_states(plan.context, (optional,), now=now)
+    partial = replace(required, status=c.InformationNeedStatus.PARTIAL)
+    assert (
+        evaluate_states(plan.context, (partial, optional), now=now, limitations=("gap",)).state
+        is c.ContextReadinessState.INSUFFICIENT
+    )
+    blocked = replace(optional, status=c.InformationNeedStatus.POLICY_BLOCKED)
+    assert (
+        evaluate_states(plan.context, (partial, blocked), now=now).state
+        is c.ContextReadinessState.POLICY_BLOCKED
+    )
+
+
+def test_joint_budget_includes_output_margin_and_distinct_pages() -> None:
+    limits = c.ContextResourceConstraints(5, 5000, 4096, 1)
+    assert Volume(4, 3200, 2650).fits(limits, 4096, 768, 256)
+    assert not Volume(5, 3680, 3130).fits(limits, 4096, 768, 256)
+    assert not Volume(4, 5001, 2650).fits(limits, 4096, 768, 256)
+    now = datetime.now(UTC)
+    budget = AcquisitionBudget(pages=3, items=10, deadline=now + timedelta(seconds=30))
+    source, need = uuid7(), uuid7()
+    assert budget.reserve(need, source, b"v", None, items=6, now=now)
+    assert not budget.reserve(need, source, b"v", None, items=0, now=now)
+    assert not budget.reserve(uuid7(), source, b"v", None, items=6, now=now)
+    assert budget.reserve(need, source, b"v", "next", items=4, now=now)
+    assert not budget.reserve(need, source, b"v", "last", items=0, now=now + timedelta(seconds=30))
+
+
+def test_month_uses_only_completed_active_time_clipped_once() -> None:
+    start = datetime(2026, 10, 1, tzinfo=UTC)
+    end = start + timedelta(days=31)
+    row = SessionPanelVisual(
+        activity_ref=uuid7(),
+        session_ref=uuid7(),
+        planned_schedule_ref=uuid7(),
+        started_at=start - timedelta(hours=1),
+        ended_at=start + timedelta(hours=1),
+        pause_ranges=[
+            SessionPanelPauseRange(
+                started_at=start - timedelta(minutes=2), ended_at=start + timedelta(minutes=15)
+            )
+        ],
+    )
+    running = row.model_copy(update={"ended_at": None, "session_ref": uuid7()})
+    result = aggregate((row, row, running), start, end)
+    assert result.active == timedelta(minutes=45)
+    assert result.open_count == result.completed == 1
+    with pytest.raises(ValueError, match="conflicting"):
+        aggregate((row, row.model_copy(update={"ended_at": None})), start, end)

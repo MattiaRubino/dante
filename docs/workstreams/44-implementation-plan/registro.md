@@ -24,6 +24,10 @@
 
 <a id="presentazione-home"></a>
 
+**H08 · terzo intervento.** [Composizione per destinatario](componenti.md#g09) e [regressioni](../../../apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py). Distinti bisogno obbligatorio e continuità facoltativa, blocco di riduzioni successive, rivalutazione per destinatario e tentativo, manifesti senza testo conservati durante il lavoro. [Home](../../../apps/backend/tests/integration/database/test_home_chat.py) distingue orario, tempo registrato e indisponibilità della base storica. [Pagine](../../../apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py) con risorsa condivisa e [scelta automatica poi forzata](../../../apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py). In H08 i tredici contratti e trentuno scenari sono in corso. Otto scenari ancora TODO e AC08-04 sospeso dal proprietario. Nessun nuovo VERIFIED. Test e controlli NOT_RUN.
+
+**H08 · differenza prima del terzo intervento.** Base `92950f549`. Riesame C08-01–13 e AC08-01–40. Il piano Home verifica dimensioni e selezione ma non ricostruisce univocamente i legami fra bisogni, proiezione finale, tentativo e riscontro. Il caso del laboratorio richiede ancora l’offerta corrente distinta dalla lista storica. Le prove devono discriminare posizione e riproduzione effettiva, rami concorrenti, correzioni locali, aggregati con due orologi, progresso e consumi cumulativi, errore della fonte, revoca durante la consegna, ripristino, ruolo e costo della vista finale, autorizzazione di ogni destinatario, esposizione e scelta. Verifiche differite dal proprietario, NOT_RUN.
+
 **B15.2 · H08 dopo il secondo intervento.** [Chiarimento in chat](../../frontend/home/chat.md#presentazione-piani) su due temi riconoscibili e ripresa della voce storica sul ramo attivo. Per i piani della settimana, ordine incerto, preferenza con riscontro, revisione superata e sovrapposizione accertata producono esiti distinti. Una nuova ricerca richiede risposta esplicita e genera al massimo un’anteprima. [Percorso tecnico](componenti.md#g05) e regressioni [dialogo](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py) e [Home](../../../apps/backend/tests/integration/database/test_home_chat.py) predisposti. AC08-02/03/05/07 ancora IN PROGRESS. Mancano le versioni concorrenti dell’offerta di corso, il filtro locale, l’offerta ritirata e la composizione fra dispositivi. Nessun cambio di stato nelle 714 righe. Migrazione 221 da applicare. Test e controlli NOT_RUN.
 
 **B15.2 · chiarimenti prima del codice.** Dopo `e668ab970`, AC08-02/03/05/07. Decisione del proprietario di chiarire in chat senza nuovi controlli. Con due liste plausibili distinguere i temi visibili, senza scegliere per recenza. Una risposta al chiarimento non dà consenso. Distinguere orario effettivamente occupato da revisione superata o ordine non dimostrato. Consentire una nuova ricerca solo dopo richiesta esplicita, senza riutilizzare l’approvazione. Verificare anche replay, ramo e indisponibilità senza spesa. NOT_RUN.
@@ -306,47 +310,47 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C08-10 · Compressione e riuso](../../architecture/ai/43-low-level-design/08-continuita.md#c08-10) | [G09](componenti.md#g09) | IN PROGRESS | [B09](#esito-b09) · Estratti delle risposte senza tagliare una smentita rilevata. |
 | [C08-11 · Dal controllo d’accesso al riscontro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-11) | [G09](componenti.md#g09) | IN PROGRESS | [B02](#esito-b02) · Proiezione autorizzata del turno. Composizione del contesto in [B03](#esito-b03) e [B09](#esito-b09). |
 | [C08-12 · Revoca, rettifica ed eliminazione durante il lavoro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-12) | [G18](componenti.md#g18) | IN PROGRESS | [B02](#esito-b02) · Cancellazione fra schede e invalidazione della citazione. Estensione ai derivati in B08. |
-| [C08-13 · Osservabilità e passaggio a H09](../../architecture/ai/43-low-level-design/08-continuita.md#c08-13) | [G26](componenti.md#g26) | TODO | — |
+| [C08-13 · Osservabilità e passaggio a H09](../../architecture/ai/43-low-level-design/08-continuita.md#c08-13) | [G26](componenti.md#g26) | IN PROGRESS | [H08](#presentazione-home) · Misure di proiezione e passaggio per tentativo in memoria, segnali finiti e nessun voto da scelta forzata. Resta il collegamento completo H09. |
 | [AC08-01](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | IN PROGRESS | [B15.2](#presentazione-home) · Riferimento esplicito alla revisione originale e invalidazione locale. Resta il caso corso fra dispositivi. |
 | [AC08-02](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-04, C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` respinge viste incoerenti. [B15.2](#presentazione-home) · Chiarimento fra due elenchi testuali e ripresa del tema sul ramo attivo. Versioni concorrenti fra dispositivi aperte. |
 | [AC08-03](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | IN PROGRESS | [B14](#esito-b14) · `test_turn_orchestration` richiede riscontro dell’ordine. [B15.2](#presentazione-home) · Scarto di un ordine alterato e nuova anteprima se manca il riscontro della scheda. Resta il filtro locale. |
-| [AC08-04](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | TODO | — |
+| [AC08-04](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | BLOCKED | [H08](#presentazione-home) · Canale vocale sospeso dal proprietario per discussione. Nessuna prova ricavata dalla presentazione Web. |
 | [AC08-05](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-09 | IN PROGRESS | [B15.2](#presentazione-home) · Conflitto accertato distinto da revisione superata. Nuova ricerca su richiesta. Resta la rilettura dell’offerta di corso ritirata. |
 | [AC08-06](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-04 | TODO | — |
 | [AC08-07](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05, C08-09, C08-12 | IN PROGRESS | [B14](#esito-b14) · Percorso A. Isolamento del ramo e cambio della base nativa provati separatamente. [B15.2](#presentazione-home) · Ripresa su antenati e nuovo controllo delle occupazioni. Composizione fra schede da qualificare. |
 | [AC08-08](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-05, C08-10 | TODO | — |
 | [AC08-09](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-08, C08-10 | TODO | — |
 | [AC08-10](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03 | TODO | — |
-| [AC08-11](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01 | TODO | — |
+| [AC08-11](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01 | IN PROGRESS | [H08](#presentazione-home) · Lettura per titolo e giorno dal calendario personale. Preparata regressione con pausa memoria e account estraneo. |
 | [AC08-12](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01 | TODO | — |
-| [AC08-13](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-02 | TODO | — |
-| [AC08-14](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02 | TODO | — |
+| [AC08-13](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-01, C08-02 | IN PROGRESS | [H08](#presentazione-home) · Somma mensile delle sessioni concluse con pause, limiti e orologi civili. Nessun recupero delle durate pianificate. |
+| [AC08-14](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02 | IN PROGRESS | [H08](#presentazione-home) · Totale corrente distinto da ricostruzione storica non disponibile sulla fonte delle sessioni. Resta il confronto con rettifica reale. |
 | [AC08-15](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-04 | TODO | — |
 | [AC08-16](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-04 | TODO | — |
 | [AC08-17](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-02, C08-03, C08-04 | IN PROGRESS | [B14](#esito-b14) · `test_evidence_groups` non chiude l’aggregato con calendario mancante. Resta il caso integrato di ammissione. |
 | [AC08-18](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-12 | IN PROGRESS | [B14](#esito-b14) · `test_private_watch` ricontrolla la finestra dopo inserimento concorrente e blocca il deposito superato. |
 | [AC08-19](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03 | IN PROGRESS | [B14](#esito-b14) · `test_evidence_groups` copre origine ripetuta, nota mancante e revisioni discordanti in casi distinti. |
 | [AC08-20](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-03, C08-04 | IN PROGRESS | [B14](#esito-b14) · `test_evidence_groups` esige coerenza tra sorgenti. Offerta più agenda reale da ricomporre. |
-| [AC08-21](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | TODO | — |
-| [AC08-22](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | TODO | — |
-| [AC08-23](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07 | TODO | — |
-| [AC08-24](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-08 | TODO | — |
-| [AC08-25](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07, C08-08 | TODO | — |
-| [AC08-26](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-10 | TODO | — |
-| [AC08-27](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-08, C08-11 | TODO | — |
-| [AC08-28](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07, C08-11 | TODO | — |
-| [AC08-29](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | TODO | — |
-| [AC08-30](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | TODO | — |
+| [AC08-21](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | IN PROGRESS | [H08](#presentazione-home) · Selezione dei gruppi, misura sul formato finale e limite con riserva di uscita. |
+| [AC08-22](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-07 | IN PROGRESS | [H08](#presentazione-home) · Protezione del gruppo e arresto prima del secondo taglio. Caso da 3.130 contro 3.072 predisposto. |
+| [AC08-23](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07 | IN PROGRESS | [H08](#presentazione-home) · Stima UTF-8 e ricontrollo della codifica di trasporto per ogni rotta. |
+| [AC08-24](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-08 | IN PROGRESS | [H08](#presentazione-home) · Confronto fra frammenti, ruoli e selezione originale prima dell’invio e della pubblicazione. |
+| [AC08-25](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07, C08-08 | IN PROGRESS | [H08](#presentazione-home) · Conto della busta integrale e blocco di schema e strumenti nel profilo testuale Home. |
+| [AC08-26](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-06, C08-10 | IN PROGRESS | [H08](#presentazione-home) · Home esclude strumenti. Restano le coppie chiamata e risultato nei profili abilitati. |
+| [AC08-27](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-08, C08-11 | IN PROGRESS | [H08](#presentazione-home) · Ogni tentativo richiede una nuova vista e una nuova valutazione. Vietata la perdita del gruppo obbligatorio. |
+| [AC08-28](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-07, C08-11 | IN PROGRESS | [H08](#presentazione-home) · Solo limite locale del contatore ammesso. Rifiuto del profilo incompatibile. |
+| [AC08-29](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | IN PROGRESS | [H08](#presentazione-home) · Cursor e revisione controllati prima della lettura. Una pagina successiva della stessa fotografia è distinta. |
+| [AC08-30](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-05 | IN PROGRESS | [H08](#presentazione-home) · Riserva cumulativa sincronizzata fra lettori della stessa operazione. Prova di concorrenza da eseguire. |
 | [AC08-31](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | IN PROGRESS | [B14](#esito-b14) · `test_context_contracts` separa i ruoli. Testo ostile, conteggio uscite e privilegi congiunti da provare. |
-| [AC08-32](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
-| [AC08-33](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
-| [AC08-34](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | TODO | — |
+| [AC08-32](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | IN PROGRESS | [H08](#presentazione-home) · Controllo del profilo testuale, delle capacità qualificate e dell’assenza di schema estraneo. |
+| [AC08-33](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | IN PROGRESS | [H08](#presentazione-home) · Vincoli sull’insieme delle classi esposte. Restano le politiche di combinazione specifiche delle sorgenti. |
+| [AC08-34](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11 | IN PROGRESS | [H08](#presentazione-home) · La vista privata non passa a un compartimento diverso. Nessuna attivazione di chat condivise. |
 | [AC08-35](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-11, C08-12 | IN PROGRESS | [B14](#esito-b14) · `test_egress_contracts` distingue mancato invio da timeout. Revoca e coda reale da unire. |
 | [AC08-36](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | IN PROGRESS | [B14](#esito-b14) · `test_chat_retrieval` ricontrolla il ritiro durante la reindicizzazione. Sintesi concorrente esclusa. |
 | [AC08-37](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | TODO | — |
 | [AC08-38](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-12, C08-13 | IN PROGRESS | [B14](#esito-b14) · Percorsi C e D. Regola e incarico sopravvivono separatamente. Manca la stima mista nella stessa storia. |
-| [AC08-39](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` esclude cause forzate e automatiche. Manca il passaggio fra le due nella stessa scelta. |
-| [AC08-40](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | TODO | — |
+| [AC08-39](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | IN PROGRESS | [H08](#presentazione-home) · Sequenza automatica e poi forzata della stessa decisione in test_choice_evidence. Nessun voto da una presentazione. |
+| [AC08-40](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | IN PROGRESS | [H08](#presentazione-home) · Manifesto per tentativo Home distinto dalla base locale. Resta la qualificazione completa del percorso H05. |
 
 <a id="h09"></a>
 

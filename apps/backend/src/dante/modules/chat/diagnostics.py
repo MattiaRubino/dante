@@ -22,6 +22,11 @@ class Signal(Enum):
     UNRESOLVED = ("admission", "unresolved")
     CHANGE_RECEIPT = ("receipt", "timeline_changed")
     STALE = ("dispatch", "denied")
+    UNDISPATCHED = ("dispatch", "not_sent")
+    POSSIBLE = ("dispatch", "possible")
+    ESTABLISHED = ("dispatch", "established")
+    REDUCED = ("context", "bounded")
+    FULL = ("context", "complete_view")
     STOPPED = ("publication", "stopped")
 
 

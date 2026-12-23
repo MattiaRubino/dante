@@ -23,6 +23,10 @@ Home rende l’intero documento Markdown, verifica nell’ordine le intestazioni
 
 Il chiarimento usa i messaggi della chat. Nessuna nuova azione grafica, notifica o modifica automatica.
 
+### Orario e tempo registrato
+
+Per «A che ora è Inglese il 2027-03-07?» la lettura usa l’agenda personale per il giorno richiesto e richiede un solo titolo corrispondente. Non consulta le preferenze. Per «Quanto ho fatto a ottobre 2026?» usa le registrazioni attuali delle sessioni concluse nel mese civile del fuso richiesto. Il totale somma i tempi attivi delle singole sessioni, anche quando si sovrappongono, sottrae le pause e delimita ogni contributo ai confini del mese. Conta separatamente le sessioni aperte. Non ricava minuti dal tempo pianificato. Se una lettura raggiunge il tetto della fonte, non presenta il campione come totale. Una domanda sullo stato noto allora richiede la ricostruzione storica, non disponibile in questa lettura.
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario
