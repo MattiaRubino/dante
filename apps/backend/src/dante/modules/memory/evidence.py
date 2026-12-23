@@ -13,7 +13,7 @@ from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -175,7 +175,7 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
 
     await db.refresh(owner, ["chat_summaries"])
     feed(
-        "personal-memory-v2",
+        "personal-memory-v3",
         owner.chat_summaries,
         account,
         person,
@@ -189,6 +189,8 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
         select(
             Conversation.chat_ref,
             Conversation.isolated,
+            Conversation.revision,
+            Conversation.head_ref,
             Conversation.deleted,
             Conversation.archived,
         )
@@ -197,6 +199,26 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     )
     async for scope in scopes:
         feed("chat_scope", *scope)
+    # A mixed backup can roll back just one message while preserving its
+    # status, ids and the conversation header. Only consume digests computed
+    # by PostgreSQL. No text, per-turn hashes or MVCC ids in the checkpoint.
+    turns = await db.stream(
+        text("""
+        SELECT t.chat_ref, t.turn_ref, t.parent_ref, t.status, t.model,
+               t.quote_ref,t.source_ref,t.proposal_revision,
+               sha256(convert_to(jsonb_build_array(
+                   t.question,t.answer,t.quotation,t.timeline_action,
+                   t.read_zone,t.availability_receipt,t.presentation_state
+               )::text,'UTF8'))
+        FROM dante.chat_turn t
+        JOIN dante.chat_conversation c USING(chat_ref)
+        WHERE c.account_ref=:owner
+        ORDER BY t.chat_ref,t.turn_ref
+        """),
+        {"owner": account},
+    )
+    async for row in turns:
+        feed("chat_turn", *row[:-1], bytes(row[-1]).hex())
     for model, order in (
         (Rule, (Rule.field_ref,)),
         (Support, (Support.field_ref, Support.turn_ref)),

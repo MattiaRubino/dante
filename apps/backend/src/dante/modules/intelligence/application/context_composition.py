@@ -1,5 +1,6 @@
 """One projection per destination. No raw material in exposure receipts."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from threading import Lock
@@ -157,6 +158,57 @@ class Audience:
                 and item.currentness not in {c.SourceCurrentness.STALE, c.SourceCurrentness.UNKNOWN}
                 for item in fragments
             )
+        )
+
+    def rebuild_record(
+        self,
+        plan: c.ContextPlan,
+        fields: frozenset[str],
+        at: datetime,
+        read: Callable[[c.ContextPlan, frozenset[str]], c.ContextFragment | None],
+    ) -> c.RecordContextRepresentation | None:
+        """Reacquire one canonical record under the destination's own grant.
+
+        Neither the previous answer nor its ranking or evidence is an input.
+        The authorized reader must implement the new principal's field scope.
+        A record is data for local composition, never permission to publish.
+        """
+        if (
+            not fields
+            or not self.admits(plan, (), at)
+            or len(plan.known_targets) != 1
+            or plan.actor_binding != self.principal
+            or plan.represented_party_binding is not None
+            or plan.reality_scope.kind is not c.RealityScopeKind.CANONICAL_CURRENT
+            or plan.exclusions
+            or plan.unresolved_reference_need_ids
+        ):
+            return None
+        row = read(plan, fields)
+        if (
+            not row
+            or not self.admits(plan, (row,), at)
+            or row.source_binding != plan.known_targets[0]
+            or row.reality_scope != plan.reality_scope
+            or row.reference_binding is not c.ReferenceBindingState.EXACT
+            or row.need_ids != plan.information_need_ids
+            or row.source_class is not c.SourceRealityClass.CANONICAL_CURRENT
+            or row.instruction_provenance is not c.InstructionProvenance.DATA
+            or row.currentness is not c.SourceCurrentness.CURRENT
+            or row.retrieved_at != at
+            or not row.source_version_ref
+            or row.transformation_lineage
+            or row.provenance_refs
+            or row.derived_sensitivity
+            or row.contradiction_group_ref
+            or row.interpretation_frame
+            or row.purpose_restrictions != (self.purpose,)
+            or not isinstance(row.representation, c.RecordContextRepresentation)
+            or {f.name for f in row.representation.fields} != fields
+        ):
+            return None
+        return c.RecordContextRepresentation(
+            tuple(sorted(row.representation.fields, key=lambda field: field.name))
         )
 
 

@@ -505,6 +505,77 @@ async def test_pagination_refuses_stale_cursor_and_owner_rollback(scene: Scenari
         assert await db.scalar(select(Rule)) is None
 
 
+async def test_recovered_search_uses_only_the_realigned_branch(scene: Scenario) -> None:
+    from dante.modules.chat.retrieval import candidates, capture, recover_cut
+    from dante.platform.database.mappings.chat import ChatConversationRow, ChatTurnRow
+
+    s = scene
+    owner = s.ctx.principal.account_ref
+    old_text = "fotocamera fotocamera fotocamera"
+    retired, survivor = uuid7(), uuid7()
+    async with s.factory.begin() as db:
+        chat = (
+            await db.scalars(
+                select(ChatConversationRow).where(
+                    ChatConversationRow.account_ref == owner,
+                    ChatConversationRow.client_ref == s.chat,
+                )
+            )
+        ).one()
+        chat_ref = chat.chat_ref
+        for ref, message in ((retired, old_text), (survivor, "fotocamera disponibile")):
+            db.add(
+                ChatTurnRow(
+                    turn_ref=ref,
+                    chat_ref=chat_ref,
+                    request_ref=uuid7(),
+                    parent_ref=chat.head_ref,
+                    model="fixture",
+                    status="completed",
+                    question=message,
+                    answer="ok",
+                    reserved=0,
+                    charge=0,
+                    created_at=BASE,
+                    finished_at=BASE,
+                )
+            )
+            chat.head_ref = ref
+            chat.revision += 1
+            await db.flush()
+    async with s.factory.begin() as db:
+        old = await capture(db, owner, s.chat, chat_ref, survivor)
+        assert await candidates(db, old, "fotocamera", 0) == [retired, survivor]
+        row = await db.get(ChatTurnRow, retired)
+        assert row
+        row.question = "testo corretto"
+
+    inventory = await view(s)
+    async with s.factory.begin() as db:
+        trusted = Checkpoint(
+            owner,
+            s.ctx.self_person_ref,
+            inventory.generation,
+            inventory.revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        assert not await candidates(db, old, "fotocamera", 0)
+    # A partial restore of the old text keeps the latest ids and flags.
+    async with s.factory.begin() as db:
+        row = await db.get(ChatTurnRow, retired)
+        assert row
+        row.question = old_text
+        await db.flush()
+        for checkpoint in (None, trusted):
+            with pytest.raises(MemoryConflictError):
+                await recover_cut(db, s.ctx, s.chat, independent=checkpoint)
+        await db.rollback()
+    async with s.factory.begin() as db:
+        fresh = await recover_cut(db, s.ctx, s.chat, independent=trusted)
+        assert await candidates(db, fresh, "fotocamera", 0) == [survivor]
+
+
 async def test_mixed_restore_cannot_replace_the_latest_erasure(scene: Scenario) -> None:
     s = scene
     target = activity(s)

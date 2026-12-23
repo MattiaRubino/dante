@@ -6200,7 +6200,7 @@
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise explicit topic summary scope, bilateral isolation, pause, replay, withdrawal during projection and per-field adoption under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, protected recovery and concurrent requests.",
+      "purpose": "Exercise explicit topic summary scope, bilateral isolation, pause, replay, withdrawal during projection and per-field adoption under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, mixed-message rollback, post-recovery ranking and concurrent requests.",
       "invariant": "Current permissions and receipts fence projections. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
       "status": "QUALIFIED"
     },
@@ -6312,7 +6312,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
       "suite": "backend-unit",
       "contract_id": "AI-RETRIEVAL",
-      "purpose": "Exercise actual parallel reservations, mandatory versus optional byte boundaries, multilingual wire cost, contradictory schema and tool controls, profile changes and rejected tool output. Exercise constraint placement across 121 exchanges, coverage refusal, ordered per-attempt projections, coverage, aggregate disclosure, budget and active time from typed recording intervals.",
+      "purpose": "Exercise a new audience with only independently read canonical fields, actual parallel reservations, mandatory versus optional byte boundaries, multilingual wire cost, contradictory schema and tool controls, profile changes and rejected tool output. Exercise constraint placement across 121 exchanges, coverage refusal, ordered per-attempt projections, coverage, aggregate disclosure, budget and active time from typed recording intervals.",
       "invariant": "A changed role, omitted condition, unknown counter or combined disclosure cannot grant authority. Duplicate recordings count once.",
       "status": "QUALIFIED"
     },

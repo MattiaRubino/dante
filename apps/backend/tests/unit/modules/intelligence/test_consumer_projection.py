@@ -125,6 +125,79 @@ def test_roles_revisions_and_recipients_must_survive_serialization() -> None:
     assert "internal_processing_unobserved" in possible.limitations
 
 
+def test_shared_destination_rebuilds_only_from_its_own_authorized_record() -> None:
+    from dante.modules.intelligence.contracts.references import NativeRefBinding
+
+    private = dialogue().composition
+    target = NativeRefBinding(uuid7())
+    now = datetime.now(UTC)
+    shared = replace(private.audience, compartment="shared", classes=frozenset({"published"}))
+    fields = frozenset({"hour"})
+    plan = c.ContextPlan(
+        uuid7(),
+        1,
+        uuid7(),
+        1,
+        "published_hour",
+        shared.purpose,
+        shared.principal,
+        c.RealityScope(c.RealityScopeKind.CANONICAL_CURRENT),
+        shared.compartment,
+        c.ContextResourceConstraints(1, 200, 200, 0),
+        (uuid7(),),
+        known_targets=(target,),
+        actor_binding=shared.principal,
+    )
+    assert (
+        shared.rebuild_record(private.plan, fields, now, lambda *_: pytest.fail("private plan"))
+        is None
+    )
+
+    allowed = c.RecordContextRepresentation((c.ContextField("hour", "16:00"),))
+    record = c.ContextFragment(
+        uuid7(),
+        plan.information_need_ids,
+        target,
+        c.SourceRealityClass.CANONICAL_CURRENT,
+        plan.reality_scope,
+        c.ReferenceBindingState.EXACT,
+        "schedule",
+        "published",
+        c.InstructionProvenance.DATA,
+        now,
+        c.SourceCurrentness.CURRENT,
+        allowed,
+        source_version_ref="schedule/v2",
+        purpose_restrictions=(shared.purpose,),
+    )
+
+    def reread(destination: c.ContextPlan, columns: frozenset[str]) -> c.ContextFragment:
+        assert destination == plan
+        assert columns == fields
+        return record
+
+    result = shared.rebuild_record(plan, fields, now, reread)
+    assert result == allowed
+    assert "Mai spostare" not in repr(result)
+    rejected = (
+        *private.fragments,
+        replace(record, sensitivity="private"),
+        replace(record, derived_sensitivity="private"),
+        replace(record, source_binding=NativeRefBinding(uuid7())),
+        replace(record, transformation_lineage=("personal_ranking",)),
+        replace(record, provenance_refs=("private-source",)),
+        replace(record, source_class=c.SourceRealityClass.DERIVED_PROJECTION),
+        replace(
+            record,
+            representation=c.RecordContextRepresentation(
+                (*allowed.fields, c.ContextField("reason", "private preference"))
+            ),
+        ),
+    )
+    for refused in rejected:
+        assert shared.rebuild_record(plan, fields, now, lambda *_, value=refused: value) is None
+
+
 def test_combination_and_required_coverage_are_checked_after_reduction() -> None:
     plan = dialogue()
     now = datetime.now(UTC)

@@ -6,7 +6,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.conversation import identifiers, query_terms
+from dante.modules.memory.evidence import Checkpoint, rebuild
+from dante.modules.memory.owner import MemoryConflictError
 from dante.modules.search.application import SearchApplication, SearchFamilyRegistry
 from dante.modules.search.contracts import (
     NativeSearchTargetRef,
@@ -71,15 +74,14 @@ WITH RECURSIVE chain AS (
  UNION ALL
  SELECT t.turn_ref,t.parent_ref,c.depth+1,t.xmin::text
  FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.parent_ref AND t.chat_ref=:chat
-)
-"""
-_SNAPSHOT = text(
-    _CHAIN  # noqa: S608 - two static SQL literals, all values are bound
-    + """
- SELECT sha256(convert_to(string_agg(turn_ref::text || '/' || version, ',' ORDER BY depth),'UTF8'))
+), stamp AS (
+ SELECT sha256(convert_to(string_agg(turn_ref::text || '/' || version, ',' ORDER BY depth),'UTF8')) AS value
  FROM chain HAVING bool_or(parent_ref IS NULL)
-"""
 )
+"""
+# Compare in the ranking statement's own snapshot. No second ancestry walk
+# or stale prefix from a prior attempt can supply the top candidates.
+_SNAPSHOT = text(_CHAIN + " SELECT value FROM stamp")  # noqa: S608 - static SQL only
 _CODES = text(
     _CHAIN  # noqa: S608 - static SQL only, values are bound
     + """
@@ -87,6 +89,7 @@ _CODES = text(
    ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
  WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
    AND t.read_zone IS NULL AND t.timeline_action IS NULL
+   AND (SELECT value FROM stamp) = :expected
    AND regexp_split_to_array(lower(t.question || ' ' || t.answer),'[^a-z0-9_-]+') @> CAST(:codes AS text[])
  ORDER BY c.depth,t.turn_ref LIMIT :hits
 """
@@ -98,6 +101,7 @@ _LEXICAL = text(
  FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
  WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
    AND t.read_zone IS NULL AND t.timeline_action IS NULL
+   AND (SELECT value FROM stamp) = :expected
    AND to_tsvector('pg_catalog.simple'::regconfig,t.question || ' ' || t.answer)
       @@ to_tsquery('pg_catalog.simple'::regconfig,:terms)
  ORDER BY ts_rank(to_tsvector('pg_catalog.simple'::regconfig,t.question || ' ' || t.answer),
@@ -132,6 +136,37 @@ async def capture(db: AsyncSession, owner: UUID, client: UUID, chat: UUID, tip: 
     return BranchCut(owner, client, chat, tip, version)
 
 
+async def recover_cut(
+    db: AsyncSession,
+    ctx: DanteContext,
+    client: UUID,
+    *,
+    independent: Checkpoint | None,
+) -> BranchCut:
+    """Reopen only the current leaf in a quarantined restore transaction.
+
+    The recovery owner supplies the latest independently held checkpoint.
+    No imported index, prefix, ranking score or old MVCC version is accepted.
+    """
+    owner = ctx.principal.account_ref
+    chat = (
+        await db.execute(
+            text("""
+        SELECT chat_ref,head_ref FROM dante.chat_conversation
+        WHERE account_ref=:owner AND client_ref=:client
+          AND NOT archived AND NOT deleted AND isolated IS NOT TRUE
+          AND head_ref IS NOT NULL FOR UPDATE
+        """),
+            {"owner": owner, "client": client},
+        )
+    ).one_or_none()
+    if not chat:
+        raise MemoryConflictError
+    now = (await db.execute(text("SELECT clock_timestamp()"))).scalar_one()
+    await rebuild(db, ctx, now=now, independent=independent)
+    return await capture(db, owner, client, chat.chat_ref, chat.head_ref)
+
+
 @dataclass(frozen=True)
 class _PrivateReader:
     db: AsyncSession
@@ -163,7 +198,12 @@ class _PrivateReader:
         if len(codes) > 10:
             raise problem("length", 422)
         terms = " | ".join(query_terms(request.query))
-        args = {**self.cut.params, "recent": self.recent, "hits": request.page.limit}
+        args = {
+            **self.cut.params,
+            "expected": self.cut.version,
+            "recent": self.recent,
+            "hits": request.page.limit,
+        }
         refs = await self.db.scalars(
             _CODES if codes else _LEXICAL, {**args, "codes": sorted(codes), "terms": terms}
         )
