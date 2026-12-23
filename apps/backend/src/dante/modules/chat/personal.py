@@ -156,13 +156,8 @@ async def handle(
             "Non aggiungo questa precisazione alla memoria.",
             "I won't add this clarification to memory.",
         )
-    if chat.isolated:
-        if request.kind == "recall":
-            return unknown(it), None
-        return say(
-            "Questa chat è isolata. Puoi gestire la memoria nelle impostazioni.",
-            "This chat is isolated. You can manage memory in settings.",
-        )
+    # Chat isolation fences conversational material and summaries. Personal
+    # declarations have their own account consent and live-source checks.
     policy = await declarations.load(db, owner)
     if request.kind == "block_purchase":
         if not policy.purchases:
@@ -199,7 +194,6 @@ async def project(
     if (
         dest.deleted
         or dest.archived
-        or dest.isolated
         or dest.account_ref != ctx.principal.account_ref
         or head.status != "completed"
         or head.model != "boundary"

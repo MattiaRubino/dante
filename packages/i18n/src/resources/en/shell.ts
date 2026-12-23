@@ -18,7 +18,7 @@ export const shell = {
   memory: {
     reuse: 'Use my statements across chats',
     reuseScope:
-      'Applies to usual lunch times you share from now on. The source chat must remain available. Isolated chats are excluded.',
+      'Applies to usual lunch times you share from now on. The source chat must remain available. This includes isolated chats without sharing their messages.',
     statements: 'Statements',
     deductions: 'Inferences',
     restrictions: 'Restrictions',
@@ -56,7 +56,7 @@ export const shell = {
     intro:
       'Confirmed preferences apply across chats. Exceptions override only the selected field until they expire.',
     paused:
-      'Memory is paused. You can review or remove preferences. DANTE will use them again when you resume memory.',
+      'Memory is paused. You can review or remove preferences. Time restrictions remain active in weekly plans.',
     pause: 'Pause memory',
     resume: 'Resume memory',
     empty: 'No saved preferences.',

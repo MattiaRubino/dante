@@ -471,7 +471,6 @@ async def retract_last_declaration(
         or parent.chat_ref != chat.chat_ref
         or chat.deleted
         or chat.archived
-        or chat.isolated
     ):
         return False
     policy = await declarations.load(db, owner)

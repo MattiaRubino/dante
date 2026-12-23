@@ -220,8 +220,8 @@ async def preference(
         )
         if owner.memory_paused:
             return say(
-                "Memoria sospesa. Le preferenze restano salvate ma non verranno usate.",
-                "Memory paused. Saved preferences won't be used.",
+                "Memoria sospesa. Le preferenze restano salvate ma non verranno usate. I divieti orari restano attivi nei piani settimanali.",
+                "Memory paused. Saved preferences won't be used. Time restrictions still apply to weekly plans.",
             )
         return say("Memoria riattivata.", "Memory resumed.")
     inspecting = action == "inspect" or bool(

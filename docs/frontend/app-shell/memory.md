@@ -20,7 +20,7 @@ Per ogni attività la vista indica durata in minuti e fascia oraria, regola di b
 - **Deduzioni** mostra l’orario comune quando le dichiarazioni su casa e ufficio concordano. «Non dedurlo più» conserva i due orari separati e impedisce di ricavare di nuovo l’orario comune, anche cambiando lingua.
 - **Divieti** distingue gli orari del pranzo dagli acquisti. «Non memorizzare questo tipo di informazione» chiede conferma prima di eliminare gli orari e bloccare quelli successivi. La rimozione di un divieto richiede conferma e lascia fuori i dati esclusi in precedenza.
 
-La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede una fonte ancora disponibile nel ramo corrente. Una chat isolata non fornisce né riceve queste informazioni. La cronologia resta gestibile nella chat.
+La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede una fonte ancora disponibile nel ramo corrente. «Isola chat» impedisce lo scambio di sintesi. La memoria personale resta disponibile anche fra due chat isolate. Ad esempio, se hai autorizzato il riuso e scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la dichiarazione di origine e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
 
 ## Fasce escluse per attività
 
@@ -40,7 +40,7 @@ Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia sol
 
 Per escludere le preferenze da una singola lettura dell’agenda o da un confronto tra corsi, aggiungi alla domanda [«Ignora le mie preferenze per questa risposta»](../home/chat.md#preferenze-singola-risposta). Le regole salvate restano invariate.
 
-**Metti in pausa** impedisce l’uso delle preferenze e il salvataggio di nuovi valori. Permette ancora di consultarli e cancellarli. **Riattiva memoria** rende nuovamente applicabili le scelte rimaste valide. La pausa non importa conversazioni precedenti.
+**Metti in pausa** impedisce l’uso delle preferenze e il salvataggio di nuovi valori. I piani settimanali continuano a rispettare i divieti orari espliciti. Permette ancora di consultarli e cancellarli. **Riattiva memoria** rende nuovamente applicabili le scelte rimaste valide. La pausa non importa conversazioni precedenti.
 
 ## Eliminare
 

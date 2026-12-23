@@ -157,7 +157,6 @@ async def read_item(db: AsyncSession, owner: Owner, item: Pointer) -> Declaratio
             .where(
                 Conversation.chat_ref == item.chat,
                 Conversation.account_ref == owner.account_ref,
-                Conversation.isolated.is_not(True),
                 ~Conversation.deleted,
                 ~Conversation.archived,
             )

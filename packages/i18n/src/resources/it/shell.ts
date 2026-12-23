@@ -16,7 +16,7 @@ export const shell = {
   memory: {
     reuse: 'Usa le mie dichiarazioni tra chat',
     reuseScope:
-      'Vale per gli orari abituali di pranzo indicati da ora in poi. La chat di origine deve restare accessibile. Le chat isolate sono escluse.',
+      'Vale per gli orari abituali di pranzo indicati da ora in poi. La chat di origine deve restare accessibile. Vale anche nelle chat isolate, senza condividerne i messaggi.',
     statements: 'Dichiarazioni',
     deductions: 'Deduzioni',
     restrictions: 'Divieti',
@@ -54,7 +54,7 @@ export const shell = {
     intro:
       'Le preferenze confermate valgono in tutte le chat. Le eccezioni sostituiscono solo il campo indicato fino alla scadenza.',
     paused:
-      'La memoria è in pausa. Puoi consultare o rimuovere le preferenze. DANTE riprenderà a usarle quando riattivi la memoria.',
+      'La memoria è in pausa. Puoi consultare o rimuovere le preferenze. I divieti orari restano attivi nei piani settimanali.',
     pause: 'Metti in pausa',
     resume: 'Riattiva memoria',
     empty: 'Nessuna preferenza salvata.',
