@@ -459,3 +459,27 @@ async def test_information_never_becomes_a_proposal_alert_or_permission_for_anot
     (pair,) = (await api.suggestion_visit(panel, "courses")).cards
     assert pair.title is None
     assert len(pair.windows) == 2
+
+
+async def test_indexed_suggestion_and_summary_cannot_become_independent_support(
+    source: Source,
+) -> None:
+    from dante.modules.memory.evidence import Evidence, surviving
+
+    svc = source.service()
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    (card,) = (await svc.visit(source.panel)).cards
+    copies = frozenset({uuid7(), uuid7()})
+    assert not surviving([Evidence(ref, card.ref) for ref in copies], copies)
+    for k, ref in zip(source.pages, copies, strict=True):
+        candidate = replace(source.course, target=uuid7(), cause=Cause.DERIVED, cause_ref=ref)
+        source.pages[k] = Snapshot(k, (candidate,))
+    again = source.service()
+    assert not (await again.visit(source.panel)).cards
+    assert again.source.counts[Signal.BLOCKED]
+    assert not again.source.counts[Signal.PUBLISHED]
+    with source.scene.admin() as conn:
+        assert conn.execute("""SELECT (SELECT count(*) FROM dante.activity_preference),
+            (SELECT count(*) FROM dante.memory_support),(SELECT count(*) FROM dante.memory_receipt),
+            (SELECT count(*) FROM dante.attention_entry WHERE kind='PANEL'),
+            (SELECT count(*) FROM dante.private_watch)""").fetchone() == (0, 0, 0, 1, 0)

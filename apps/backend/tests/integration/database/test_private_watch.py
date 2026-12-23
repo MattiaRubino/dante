@@ -239,6 +239,46 @@ async def test_two_observers_recheck_concurrent_insertion_then_publish_one_histo
     first, second = await asyncio.gather(panel.read(a.watch), panel.read(a.watch))
     assert first.card
     assert first.card == second.card
+    from dante.modules.intelligence.application.automation import (
+        Budget,
+        Cause,
+        History,
+        Node,
+        Rules,
+        assess,
+    )
+
+    bound = Budget(2, 1, 2, 2, 2, 2, 2, 2, 2)
+    rules = Rules(
+        1, frozenset({"watch"}), (), frozenset({(Cause.USER_COMMAND, "watch")}), frozenset(), bound
+    )
+    path = History(
+        a.watch,
+        Cause.USER_COMMAND,
+        (Node(a.watch, first.card.ref, None, "watch", "published"),),
+        Budget(1, 0, 1, 1, 1, 0, 1, 0, 0),
+        s.at + MIN,
+        True,
+        True,
+    )
+    with s.admin() as conn:
+
+        def totals() -> tuple[int, ...]:
+            row = conn.execute("""SELECT (SELECT count(*) FROM dante.chat_attempt),
+                (SELECT count(*) FROM dante.watch_check),(SELECT count(*) FROM dante.watch_consumption),
+                (SELECT count(*) FROM dante.watch_publication),(SELECT count(*) FROM dante.private_watch)""").fetchone()
+            assert row
+            return tuple(int(value) for value in row)
+
+        before_reentry = totals()
+        assert (
+            assess(
+                rules, rules, path, "watch", "published", Budget(1, 1, 1, 1, 1, 1, 1, 1, 1), s.at
+            )
+            == "RULE_REENTRY"
+        )
+        assert await panel.read(a.watch) == first
+        assert totals() == before_reentry
     assert first.card.observed == BASE + 31 * MIN
     assert first.card.window.start == SPEC.starts + 30 * MIN
     assert first.card.window.end == SPEC.starts + 75 * MIN

@@ -10,6 +10,8 @@ import {
 } from '@dante/api-client';
 import { createWebFetch } from './web-fetch';
 
+export type { SuggestionSubject };
+
 export type SuggestionAction = SuggestionTopic | SuggestionResponse;
 
 export function suggestionsApi(csrf: string) {

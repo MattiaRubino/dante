@@ -2,6 +2,7 @@
 
 import secrets
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -84,7 +85,13 @@ class Scenario:
 @pytest_asyncio.fixture
 async def scene(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Scenario]:
     """Only clock and the future Temporal and independent authority ports are synthetic."""
-    database = migrated_database
+    async with owner_scene(migrated_database, monkeypatch) as sc:
+        yield sc
+
+
+@asynccontextmanager
+async def owner_scene(database: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Scenario]:
+    """Allow a real owner to commit work at an explicit pre-upgrade revision."""
     runtime = create_database_runtime(database.runtime_settings())
     try:
         now = datetime.now(UTC)

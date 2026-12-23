@@ -3,19 +3,22 @@
 import asyncio
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 from uuid import uuid4, uuid7
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
-from tests.integration.database.watch_support import Scenario
+from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat import move_receipt as receipt
 from dante.modules.chat import occurrence_move as move
 from dante.modules.chat.actions import confirm_instance
-from dante.modules.chat.contracts import ChatSend, ChatWindow
-from dante.modules.chat.history import window
+from dante.modules.chat.contracts import ChatChange, ChatSend, ChatWindow
+from dante.modules.chat.history import change, window
 from dante.modules.chat.origin import CommandBasis, Operation, resolve
 from dante.modules.chat.service import admit
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
@@ -399,3 +402,55 @@ async def test_real_home_confirmation_control_and_optional_receipt(
     assert len(await receipt.recover(s.factory, s.ctx, 3600)) == int(notify)
     async with s.factory.begin() as db:
         assert await receipt.unread(db, s.ctx, 3600) == int(notify)
+
+
+@pytest.mark.parametrize("withdraw", [False, True])
+async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up(
+    provisioned_database: Any,
+    alembic_config: Config,
+    monkeypatch: pytest.MonkeyPatch,
+    withdraw: bool,
+) -> None:
+    await asyncio.to_thread(command.upgrade, alembic_config, "20261223_217")
+    async with owner_scene(provisioned_database, monkeypatch) as s:
+        await seed(s)
+        plan, basis = await offer(s)
+        committed = await accept(s, basis)
+        assert committed.notice == "PENDING"
+        async with s.factory.begin() as db:
+            await change(
+                db,
+                s.ctx.principal.account_ref,
+                ChatChange(id=s.chat, action="delete", revision=basis.revision, turn=s.origin.turn),
+            )
+            if withdraw:
+                stopped = await receipt.settle(db, s.ctx, 3600, committed.operation, withdraw=True)
+                assert stopped.notice == "WITHDRAWN"
+        await asyncio.to_thread(command.upgrade, alembic_config, "head")
+        await asyncio.to_thread(command.upgrade, alembic_config, "head")
+        a, b = await asyncio.gather(
+            receipt.recover(s.factory, s.ctx, 3600), receipt.recover(s.factory, s.ctx, 3600)
+        )
+        assert len(a + b) == int(not withdraw)
+        assert not await receipt.recover(s.factory, s.ctx, 3600)
+        async with s.factory.begin() as db:
+            result = await receipt.settle(db, s.ctx, 3600, committed.operation)
+            assert result.notice == ("WITHDRAWN" if withdraw else "PUBLISHED")
+            assert result.result == committed.result
+            assert len(await receipt.cards(db, s.ctx, 3600)) == int(not withdraw)
+            retired = await db.get(ChatTurnRow, s.origin.turn)
+            assert retired
+            assert (retired.status, retired.question, retired.answer, retired.timeline_action) == (
+                "deleted",
+                "",
+                None,
+                None,
+            )
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_revision_operation WHERE schedule_ref=%s",
+                (plan.source.schedule,),
+            ).fetchone() == (1,)
+            assert conn.execute(
+                "SELECT (SELECT count(*) FROM dante.chat_attempt),(SELECT count(*) FROM dante.private_watch),(SELECT count(*) FROM dante.attention_entry)"
+            ).fetchone() == (0, 0, 0)

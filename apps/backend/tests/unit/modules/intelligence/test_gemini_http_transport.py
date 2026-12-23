@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 
 import pytest
@@ -29,11 +30,11 @@ class _Response:
         headers: Mapping[str, str] | None = None,
     ) -> None:
         self.status_code = status_code
-        self._payload = payload
-        self.headers = headers or {}
+        self.content = json.dumps(payload).encode()
+        self.headers: Mapping[str, str] = headers or {}
 
     def json(self) -> object:
-        return self._payload
+        return json.loads(self.content)
 
 
 class _Client:

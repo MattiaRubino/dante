@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { SuggestionSubject } from '@dante/api-client';
 import {
   changeInterval,
   intervalSeconds,
-  suggestionKey,
-  suggestionsApi,
+  useSuggestionPreferences,
+  type SuggestionSubject,
   type SuggestionSession,
-} from '../../../platform/api/web-suggestions-remote';
+} from '../application/suggestions';
 
 type Props = {
   session: SuggestionSession;
@@ -28,15 +26,7 @@ function Topic({
   onSaved,
 }: { topic: SuggestionSubject } & Props) {
   const l = useLabels();
-  const api = suggestionsApi(session.csrf_token);
-  const key = suggestionKey(session, topic);
-  const client = useQueryClient();
-  const query = useQuery({
-    queryKey: [...key, 'preferences'],
-    queryFn: ({ signal }) => api.read(topic, 'preferences', signal),
-    retry: false,
-    gcTime: 0,
-  });
+  const { query, change, refresh } = useSuggestionPreferences(session, topic);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const data = query.data;
@@ -54,7 +44,7 @@ function Topic({
       const origins = data.origins.includes(origin)
         ? data.origins.filter((o) => o !== origin)
         : [...data.origins, origin];
-      await api.change({
+      await change({
         topic,
         version: data.version,
         policy_ref: data.policy_ref,
@@ -64,7 +54,7 @@ function Topic({
     } catch {
       setFailed(true);
     } finally {
-      await client.invalidateQueries({ queryKey: key });
+      await refresh();
       setBusy(false);
       onBusy(false);
     }

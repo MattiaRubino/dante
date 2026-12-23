@@ -462,8 +462,10 @@ async def test_worker_starts_only_after_reconciling_the_obligation_and_rechecks_
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("retire", [False, True])
 async def test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correction(
     scene: Scenario,
+    retire: bool,
 ) -> None:
     from dante.modules.chat.balance import compare
     from dante.modules.chat.billing import reconcile
@@ -493,6 +495,19 @@ async def test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correct
 
     partial = Proof("owner", str(account), "one", attempt, Kind.PARTIAL, 3)
     assert await deliver(partial) == 10
+    if retire:
+        # Retire the source and transfer the worker generation before late settlement.
+        from dante.modules.chat.contracts import ChatChange
+        from dante.modules.chat.history import change
+
+        async with s.factory.begin() as db:
+            await change(
+                db, account, ChatChange(id=s.chat, action="delete", revision=1, turn=s.origin.turn)
+            )
+        with s.admin() as conn:
+            conn.execute("UPDATE dante.watch_epoch SET generation=generation+1")
+        with pytest.raises(WorkError, match="stale_generation"):
+            await s.acquire()
     async with s.factory.begin() as db:
         (line,) = [row async for row in compare(db)]
         assert line.balance == Balance(confirmed=3, exposed=7)
@@ -520,7 +535,13 @@ async def test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correct
         ]
         row = await db.get(Turn, s.origin.turn)
         assert row
-        assert (row.status, row.answer, row.charge) == ("unknown", None, 11)
+        if retire:
+            assert (row.status, row.question, row.answer, row.charge) == ("deleted", "", None, 11)
+        else:
+            assert (row.status, row.answer, row.charge) == ("unknown", None, 11)
+        assert await db.scalar(select(func.count()).select_from(Attempt)) == 1
+        assert await db.scalar(select(func.count()).select_from(Watch)) == 0
+        assert await db.scalar(select(func.count()).select_from(Publication)) == 0
         assert await db.scalar(select(Attempt.outcome)) == "conflict"
     increment = replace(correction, kind=Kind.INCREMENT, ref="four", previous="three", nano=2)
     assert await deliver(increment) == 13

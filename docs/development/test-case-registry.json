@@ -4,6 +4,7 @@
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
+    "AI-MODEL-TRANSPORT": "docs/architecture/ai/43-low-level-design/18-gateway.md",
     "AI-CONNECTOR": "docs/architecture/ai/43-low-level-design/17-connettori.md",
     "AI-ATTENTION": "docs/architecture/ai/43-low-level-design/14-contatto.md",
     "AI-PLANNING": "docs/architecture/ai/43-low-level-design/13-piani.md",
@@ -2620,12 +2621,10 @@
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_gemini_http_transport.py",
       "suite": "backend-unit",
-      "contract_id": "P-OTHER",
-      "candidate_behavior": "gemini http transport py",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "contract_id": "AI-MODEL-TRANSPORT",
+      "purpose": "Verify stateless Gemini request serialization, response metadata, terminal states and provider error handling through the private HTTP port.",
+      "invariant": "A unary request disables storage and tool use. Responses tolerate missing identifiers without exposing upstream error messages.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_gemini_interactions_adapter.py",
@@ -2995,7 +2994,7 @@
       "contract_id": "P-AUTH",
       "candidate_behavior": "access auth",
       "purpose": "Exercise real sign-in, signup, Home, account settings, logout and session lifecycle. Exercise the settings directory and export.",
-      "invariant": "The profile offer is claimed once. Later profile and preference edits persist across reload, including optional details. Dismissing a discard prompt retains the draft. Account and security use the authenticated session. Session activity and provider management open from the directory. A download contains profile and preferences only. Searching by reminder finds the notification preview.",
+      "invariant": "The profile offer is claimed once. Later profile and preference edits persist across reload, including optional details. Dismissing a discard prompt retains the draft. Account and security use the authenticated session. Session activity and provider management open from the directory. A download contains profile and preferences only. Searching by reminder finds the notification preview. Reauthentication rotates the browser credential on the same session.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -6178,7 +6177,7 @@
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
       "purpose": "Prove private work ownership, bounded consumption, lease fencing and historical receipt recovery on isolated PostgreSQL.",
-      "invariant": "Only authorized current generations may advance. Replay and competing deliveries cannot duplicate a reservation or publication.",
+      "invariant": "Only authorized current generations may advance. Replay and competing deliveries cannot duplicate a reservation or publication. A late monetary proof after retirement cannot reactivate work.",
       "status": "QUALIFIED"
     },
     {
@@ -6202,7 +6201,7 @@
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
       "purpose": "Exercise the protected Home availability answer, private panel and durable worker across independent PostgreSQL transactions.",
-      "invariant": "Only an authorized, complete absence can start checks. A current protected window can produce at most one private card, with no agenda changes.",
+      "invariant": "Only an authorized, complete absence can start checks. A current protected window can produce at most one private card, with no agenda changes or recursive work from its publication.",
       "status": "QUALIFIED"
     },
     {
@@ -6218,7 +6217,7 @@
       "suite": "postgresql",
       "contract_id": "AI-PLANNING",
       "purpose": "Exercise guarded materialized occurrence moves and their delayed private receipts with native PostgreSQL services.",
-      "invariant": "Only the reviewed instance changes. Replays, stale proofs, branch changes, open sessions and publication faults cannot move it again.",
+      "invariant": "Only the reviewed instance changes. Replays, stale proofs, branch changes, open sessions and publication faults cannot move it again. Upgrade preserves the change and releases only the still-authorized follow-up once.",
       "status": "QUALIFIED"
     },
     {
@@ -6226,7 +6225,7 @@
       "suite": "postgresql",
       "contract_id": "AI-ATTENTION",
       "purpose": "Run concurrent owner-scoped reservations, visit projections and topic controls against disposable PostgreSQL with real calendar reads.",
-      "invariant": "Concurrent stop, changed sources and stale revisions cannot expose obsolete proposals. Unknown delivery keeps the same occasion consumed.",
+      "invariant": "Concurrent stop, changed sources and stale revisions cannot expose obsolete proposals. Derived copies create no independent evidence, memory or new proposal. Unknown delivery keeps the same occasion consumed.",
       "status": "QUALIFIED"
     },
     {

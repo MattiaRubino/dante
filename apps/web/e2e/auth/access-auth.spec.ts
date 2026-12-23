@@ -903,9 +903,16 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
     expect(result.payload.authenticated).toBe(true);
     expect(result.payload.auth_session_ref).toBe(session.auth_session_ref);
 
-    const afterCookie = await sessionCookie(context);
-    expect(afterCookie?.value).toBeTruthy();
-    expect(afterCookie?.value).not.toBe(beforeCookie?.value);
+    // The browser cookie store may still be applying Set-Cookie after fetch resolves.
+    // Wait for the rotation without including either bearer in assertion output.
+    await expect
+      .poll(async () => {
+        const afterCookie = await sessionCookie(context);
+        return Boolean(
+          afterCookie?.value && afterCookie.value !== beforeCookie?.value,
+        );
+      })
+      .toBe(true);
 
     await page.reload();
     await expectAuthenticated(page);

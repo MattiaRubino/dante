@@ -36,7 +36,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B11 · Piano e comandi di dominio](blocchi.md#b11) | VERIFIED | [B11](#esito-b11) · Uscite locali, inclusi pulsanti Home, ricevuta singola e ripresa del solo seguito richiesto. |
 | [B12 · Proattività e attenzione](blocchi.md#b12) | VERIFIED | [B12](#esito-b12) · Uscite locali, due riquadri Home e controlli account su fonti sintetiche. |
 | [B13 · Confine delle integrazioni](blocchi.md#b13) | VERIFIED | [B13](#esito-b13) · Uscite del confine locale. Sostituto senza rete, servizi esterni esclusi. |
-| [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | TODO | Riconciliare contratti, scenari, varianti, migrazioni, rientro e ritiro sulla composizione esatta. |
+| [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | IN PROGRESS | Riconciliare contratti, scenari, varianti, migrazioni, rientro e ritiro sulla composizione esatta. |
 
 <a id="requisiti"></a>
 
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B14 prima del codice.** Base `05134888d35395d776ed442bbbcbaf190d37fd3c`. Riconciliare A–I e V31–V50 sul candidato completo. Prima della verifica integrale, mypy rileva cinque incompatibilità della risposta sintetica Gemini con `HttpResponse` e il controllo architetturale due dipendenze illegittime di Impostazioni dai tipi generati. Il precedente archivio browser `f3b89cb18` segnala inoltre una lettura Firefox senza cookie subito dopo la riautenticazione. Verificare la rotazione effettiva nella stessa sessione senza stampare il segreto. Verificare anche la mancata riattivazione da card, copia, prova tardiva o cambio di versione. Nessuna promozione, destinazione esterna o migrazione di un ambiente persistente.
 
 **Delta B13 prima del codice.** Base `e8f1294422ad71f6be683a4f9b920ac764882392`. [G29](componenti.md#g29) richiede profili per verbo e versione, controllo del destinatario, ripresa durevole, rientri misti e prove separate per effetto. Il lettore B09 termina nella singola chiamata. Le porte modello e login restano separate. Verificare [AC17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) con sostituti senza rete e PostgreSQL isolato, senza abilitare fornitori.
 
