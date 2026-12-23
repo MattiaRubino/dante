@@ -14,6 +14,15 @@ Home rende l’intero documento Markdown, verifica nell’ordine le intestazioni
 
 «Confermo piano 2» richiede il riscontro della stessa superficie per quella revisione. Dopo la risoluzione della posizione il server controlla ancora il calendario e le autorizzazioni. Un errore del riscontro blocca l’uso della posizione, senza invii automatici. La cancellazione della chat elimina le ricevute di presentazione. Il [registro H08](../../workstreams/44-implementation-plan/registro.md#presentazione-home) mantiene separati i casi in linguaggio libero e vocali ancora aperti.
 
+### Chiarimenti nella conversazione
+
+- Se «Preferisco la seconda» può riferirsi a due elenchi testuali, Dante chiede quale dei due intendi. Per esempio, «Intendi la seconda proposta per il corso o quella per la palestra?». I temi devono essere distinti e riconoscibili nelle tue domande. Altrimenti Dante chiede una citazione.
+- Se rispondi subito «Quella del corso», Dante cerca i due elenchi nello stesso ramo. Può riportare la voce come citazione storica quando trova un solo elenco numerato completo e breve. In caso di dubbio chiede di citare la proposta. La risposta lascia invariata l’agenda.
+- Per un piano settimanale attivo, «Preferisco la seconda» indica una preferenza. Dante controlla l’ordine presentato nella scheda, il calendario e i vincoli. Se l’ordine è incerto ripresenta le opzioni verificabili senza attribuire una scelta. Per applicare il piano serve la conferma numerata sulla nuova anteprima.
+- Se un impegno occupa davvero uno degli intervalli scelti, Dante chiede se cercare un’alternativa simile. «Sì» richiede una nuova ricerca con i vincoli originali, «No» chiude la domanda. Una revisione superata senza sovrapposizione accertata richiede una nuova anteprima senza dichiarare occupato l’orario. Un riferimento relativo che ha cambiato giorno richiede una nuova richiesta.
+
+Il chiarimento usa i messaggi della chat. Nessuna nuova azione grafica, notifica o modifica automatica.
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

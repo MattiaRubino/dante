@@ -27,6 +27,7 @@ from dante.modules.intelligence.contracts.retrieval import RetrievalPlan
 from dante.modules.intelligence.home_gateway import LIMITS
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
+from . import clarification, presentation
 from .contracts import ChatSend, problem
 from .history import path
 from .retrieval import BranchCut, candidates, capture
@@ -79,6 +80,7 @@ class Branch:
     dependencies: tuple[Turn, ...] = field(default=(), repr=False)
     cut: BranchCut | None = field(default=None, repr=False)
     acquisition: Acquisition | None = None
+    lists: tuple[UUID, UUID] | None = field(default=None, repr=False)
 
 
 def fingerprint(row: Turn) -> bytes:
@@ -157,13 +159,14 @@ WITH RECURSIVE chain AS (
 )
 SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE priority=3) AS markers
 FROM chain c WHERE c.parent_ref IS NULL OR c.turn_ref=CAST(:quote AS uuid)
+ OR c.turn_ref=ANY(CAST(:lists AS uuid[]))
  OR c.depth IN (SELECT depth FROM selected)
 ORDER BY c.depth
 """)
 
 
 async def context(
-    db: AsyncSession, chat: UUID, q: ChatSend, *, owner: UUID, work_id: UUID
+    db: AsyncSession, chat: UUID, q: ChatSend, *, owner: UUID, work_id: UUID, resume: bool = False
 ) -> Branch:
     local = isinstance(coverage(q.question, q.language, quoted=bool(q.quote)), Resolution)
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
@@ -174,6 +177,19 @@ async def context(
     cut = await capture(db, owner, q.id, chat, q.parent)
     rows = await path(db, chat, q.parent, limit=RECENT)
     depths = {r.turn_ref: j for j, r in enumerate(rows)}
+    # An immediate answer can name just the topic. Recover its two sources
+    # inside the same ancestor query even if neither is still recent.
+    lists = None
+    if (
+        resume
+        and not (q.source or q.quote or q.excerpt)
+        and rows[0].turn_ref == q.parent == q.head
+        and rows[0].model == "boundary"
+        and not rows[0].timeline_action
+        and clarification.reply_topic(q.question, q.language == "it")
+    ):
+        await db.refresh(rows[0], ["presentation_state"])
+        lists = presentation.stored(rows[0].presentation_state).lists
     partial = bool(rows[-1].parent_ref)
     overflow = False
     if partial and (not local or q.quote not in depths):
@@ -194,6 +210,7 @@ async def context(
                 "ordinal": bool(CHOICE.search(q.question)),
                 "review": bool(REVIEW.search(q.question)),
                 "matches": matches,
+                "lists": list(lists or ()),
                 "marks": MAX_SIGNALS + 1,
             },
         )
@@ -279,4 +296,4 @@ async def context(
             raise problem("quote")
     if len(rows) + len(extra_sources) > intent.retrieval.max_candidates:
         overflow = True
-    return Branch(rows, depths, partial, overflow, quoted, extra_sources, cut, intent)
+    return Branch(rows, depths, partial, overflow, quoted, extra_sources, cut, intent, lists)

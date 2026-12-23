@@ -111,7 +111,14 @@ class Ticket(BaseModel):
     after: personal_plan.Source | None = None
 
 
-Saved = Ticket | Bundle | week.Proposal | occurrence_move.Offer | occurrence_move.Applied
+Saved = (
+    Ticket
+    | Bundle
+    | week.Proposal
+    | week.SearchAgain
+    | occurrence_move.Offer
+    | occurrence_move.Applied
+)
 
 
 def instance_button(row: ChatTurnRow, session: UUID | None, revision: int) -> bool:
@@ -327,6 +334,7 @@ async def handle(
     intake: Intake | None = None,
     idle: int | None = None,
     notices_available: bool = False,
+    shown: int | None = None,
 ) -> Result | None:
     it = q.language == "it"
 
@@ -415,12 +423,26 @@ async def handle(
                 "No changes. Check the occurrence in Timeline and request a fresh preview.",
             )
     planning = interpreted is None and looks_like(q.question)
+    indicated = week.preference(answer) if isinstance(pending, week.Proposal) else None
+    retry = isinstance(pending, week.SearchAgain) and answer in _CANCEL | {
+        "sì",
+        "si",
+        "sì grazie",
+        "si grazie",
+        "sì, grazie",
+        "si, grazie",
+        "yes",
+        "yes please",
+        "yes, please",
+    }
     if req and not (q.source or q.quote):
         expected = HomeOperation.SIMULATE if req.simulate else HomeOperation.PROPOSE
         if basis.operation is not expected:
             raise ValueError("Mismatched preview operation")
     if (
         planning
+        or retry
+        or indicated is not None
         or answer in week.CONFIRM
         or (isinstance(pending, week.Proposal) and answer in _CONFIRM | _SPECIFIC | _CANCEL)
     ):
@@ -443,6 +465,33 @@ async def handle(
                         run, q.question, revision, conversation=basis.conversation, turn=turn
                     )
                     return Result(Reply(message), offer)
+                if retry and isinstance(pending, week.SearchAgain) and parent:
+                    if answer in _CANCEL:
+                        return say("Va bene, nessuna modifica.", "Okay, no changes.")
+                    require(
+                        pending.revision == revision - 1
+                        and pending.proposal == parent.parent_ref
+                        and basis.operation is HomeOperation.DIALOGUE
+                    )
+                    previous = await db.get(ChatTurnRow, pending.proposal)
+                    if (
+                        not previous
+                        or previous.chat_ref != parent.chat_ref
+                        or previous.status != "completed"
+                        or not previous.timeline_action
+                    ):
+                        raise personal_plan.ProtectedPlanError
+                    prior = week.Proposal.model_validate_json(previous.timeline_action)
+                    original, question = await week.original_request(run, previous, prior)
+                    message, offer = await week.preview(
+                        run,
+                        question,
+                        revision,
+                        conversation=basis.conversation,
+                        turn=turn,
+                        original=original,
+                    )
+                    return Result(Reply(message), offer)
                 if not isinstance(pending, week.Proposal) or not parent:
                     return say(
                         "Nessuna proposta valida. Nessuna modifica.",
@@ -452,6 +501,29 @@ async def handle(
                     return say(
                         "Proposta scartata. Nessuna modifica.", "Proposal discarded. No changes."
                     )
+                if indicated is not None:
+                    require(basis.operation is HomeOperation.DIALOGUE)
+                    original, question = await week.original_request(run, parent, pending)
+                    known = indicated == shown and indicated < len(pending.choices)
+                    message, offer = await week.preview(
+                        run,
+                        question,
+                        revision,
+                        conversation=basis.conversation,
+                        turn=turn,
+                        original=original,
+                        reviewing=(pending, indicated) if known else None,
+                    )
+                    if not known:
+                        message = (
+                            run.say(
+                                "Non posso verificare quale proposta intendi. Ricontrollo le opzioni.",
+                                "I can’t verify which option you mean. I’ll check the options again.",
+                            )
+                            + "\n\n"
+                            + message
+                        )
+                    return Result(Reply(message), offer)
                 if answer not in week.CONFIRM:
                     return say(
                         "Serve la conferma del piano scelto. Chiedi una nuova anteprima. Nessuna modifica.",
@@ -466,6 +538,20 @@ async def handle(
                     run, pending, parent, week.CONFIRM[answer], revision, basis, idle, q.id
                 )
                 return Result(Reply(message), applied_week)
+        except week.OccupiedError:
+            index = indicated if indicated is not None else week.CONFIRM[answer]
+            label = ("prima", "seconda")[index] if it else ("first", "second")[index]
+            message = run.say(
+                f"Il calendario è cambiato e la {label} proposta non è più disponibile. "
+                "Non ho modificato l’agenda. Vuoi che cerchi un’alternativa simile?",
+                f"The calendar changed and the {label} option is no longer available. "
+                "I haven’t changed your calendar. Would you like me to find a similar option?",
+            )
+            if not parent:
+                raise personal_plan.ProtectedPlanError
+            return Result(
+                Reply(message), week.SearchAgain(proposal=parent.turn_ref, revision=revision)
+            )
         except RefusalError as exc:
             return say(exc.it + " Nessuna modifica.", exc.en + " No changes.")
         except ValueError, RuntimeError, LookupError, OverflowError, SQLAlchemyError, ProblemError:

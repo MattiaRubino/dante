@@ -33,6 +33,7 @@ from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 from . import actions, availability, origin, preferences, presentation, week
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
+from .clarification import ListQuestion
 from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
 from .diagnostics import Signal, record
@@ -201,7 +202,12 @@ async def admit(
         if snapshot:
             candidate_work = new_native_ref()
             candidate = await context(
-                db, snapshot.chat_ref, q, owner=account, work_id=candidate_work
+                db,
+                snapshot.chat_ref,
+                q,
+                owner=account,
+                work_id=candidate_work,
+                resume=view is not None,
             )
     # Serialize accounting across all UAT owners and workers. No provider I/O in this lock.
     # All admissions for the same owner serialize even on an empty chat. A
@@ -292,6 +298,20 @@ async def admit(
         )
         if resolved != position:
             raise problem("conflict")
+
+    indicated = week.preference(actions.decision(q.question))
+    shown = None
+    if (
+        indicated is not None
+        and view
+        and surface
+        and parent
+        and parent.timeline_action
+        and parent.turn_ref == c.head_ref
+        and route == "dialogue"
+        and not (q.source or q.quote or q.excerpt)
+    ):
+        shown = await presentation.resolve(db, view, idle, c, parent, surface, None, indicated + 1)
 
     requested = Operation.DIALOGUE
     if reading:
@@ -391,6 +411,7 @@ async def admit(
                 ),
                 idle=idle,
                 notices_available=notices_available,
+                shown=shown,
             )
             if action:
                 reply = action.reply
@@ -461,6 +482,10 @@ async def admit(
         ):
             raise problem("conflict")
         plan = prepare(q, candidate, account, turn, now + timedelta(seconds=55))
+        if view and (candidate.lists or isinstance(plan, ListQuestion)):
+            async with private_read(db, view, idle, turn, ReadOperation.HISTORY):
+                if not await unchanged(db, c.chat_ref, (), candidate.cut):
+                    raise problem("conflict")
     else:
         history = await context(db, c.chat_ref, q, owner=account, work_id=turn)
         plan = prepare(q, history, account, turn, now + timedelta(seconds=55))
@@ -484,6 +509,10 @@ async def admit(
         )
         if pending and pending >= 2:
             raise problem("busy", 429)
+    display = presentation.Record(
+        reply_to=q.presentation_ref,
+        lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
+    )
     row = Turn(
         turn_ref=turn,
         request_language=q.language,
@@ -494,9 +523,7 @@ async def admit(
         timeline_day=resolved_day,
         timeline_action=ticket.model_dump_json() if ticket else None,
         presentation_state=(
-            presentation.Record(reply_to=q.presentation_ref).model_dump_json()
-            if q.presentation_ref
-            else None
+            display.model_dump_json() if display.reply_to or display.lists else None
         ),
         proposal_activity_ref=reply.proposed if reply else None,
         proposal_revision=reply.revision if reply else None,

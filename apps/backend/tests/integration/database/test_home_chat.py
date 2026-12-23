@@ -1539,6 +1539,8 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         "week",
         "week_stale",
         "week_stale_outside",
+        "week_replan",
+        "week_decline",
         "week_move",
         "week_conditional",
         "week_conditional_stale",
@@ -1637,9 +1639,33 @@ async def test_calendar_edits_verify_every_receipt(
                         start, start + timedelta(hours=1), "Europe/Rome"
                     ),
                 )
-                assert "cambiato" in await send("Confermo piano 1")
+                stale = await send("Confermo piano 1")
+                assert "cambiato" in stale and "Vuoi che cerchi" not in stale
                 assert "Inglese" not in await send(day)
                 assert "Palestra" not in await send("Cosa ho il 2090-03-08?")
+            if case in {"week_replan", "week_decline"}:
+                offered = "Organizza il 2090-03-07 dalle 9 alle 12: Palestra 60 minuti"
+                assert "09:00-10:00" in await send(offered)
+                start = datetime(2090, 3, 7, 9, tzinfo=UTC).replace(tzinfo=None)
+                await author.create_event(
+                    self_person_ref=user.self_person_ref,
+                    operation_id="late:occupied",
+                    title="Call",
+                    placement=NamedZoneLocalIntervalPlacement(
+                        start, start + timedelta(hours=1), "Europe/Rome"
+                    ),
+                )
+                result = await send("Confermo piano 1")
+                assert "prima proposta non è più disponibile" in result
+                assert "Vuoi che cerchi" in result
+                if case == "week_replan":
+                    next_plan = await send("Sì")
+                    assert "Anteprima" in next_plan and "10:00-11:00" in next_plan
+                    await send("Confermo piano 1", changed=True)
+                    assert (await send(day)).count("Palestra") == 1
+                else:
+                    assert "nessuna modifica" in await send("No")
+                    assert "Palestra" not in await send(day)
             if case.startswith("week_conditional"):
                 await apply("Crea attività Inglese il 2090-03-07 alle 9 per 60 minuti")
                 base = "Organizza il 2090-03-07 dalle 9 alle 12: Palestra 60 minuti"
@@ -1659,7 +1685,9 @@ async def test_calendar_edits_verify_every_receipt(
                         # destination is still free, but moving English is avoidable.
                         previous = key, parent
                         key, parent = uuid4(), None
-                        await apply("Elimina evento Riunione il 2090-03-07", "Confermo eliminazione")
+                        await apply(
+                            "Elimina evento Riunione il 2090-03-07", "Confermo eliminazione"
+                        )
                         key, parent = previous
                         assert "cambiato" in await send("Confermo piano 1")
                     else:
@@ -2194,6 +2222,85 @@ async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
 
 
 @pytest.mark.asyncio
+async def test_home_clarification_resumes_only_the_two_active_branch_lists(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.context.service import DanteContextService
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    user = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    key, chat, root, first, gym = uuid4(), uuid7(), uuid7(), uuid7(), uuid7()
+    tail = [gym, *(uuid7() for _ in range(25))]
+    head = tail[-1]
+    now = datetime.now(UTC)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    try:
+        async with factory.begin() as db:
+            db.add(
+                ChatConversationRow(
+                    chat_ref=chat,
+                    account_ref=actor.account_ref,
+                    client_ref=key,
+                    title="Alternative",
+                    pinned=False,
+                    archived=False,
+                    deleted=False,
+                    revision=3 + len(tail),
+                    head_ref=head,
+                    updated_at=now,
+                )
+            )
+            await db.flush()
+            for ref, parent, question, answer in (
+                (root, None, "Iniziamo", "Va bene"),
+                (first, root, "Alternative per il corso?", "1. Individuale\n2. Laboratorio"),
+                (uuid7(), first, "Idee per il viaggio?", "1. Londra\n2. Berlino"),
+                (gym, first, "Proposte per la palestra?", "1. Mattino\n2. Sera"),
+                *(
+                    (child, previous, "Pausa", "OK")
+                    for previous, child in zip(tail[:-1], tail[1:], strict=True)
+                ),
+            ):
+                db.add(
+                    Turn(
+                        chat_ref=chat,
+                        turn_ref=ref,
+                        request_ref=uuid4(),
+                        parent_ref=parent,
+                        question=question,
+                        answer=answer,
+                        status="completed",
+                        model="fixture",
+                        reserved=0,
+                        charge=0,
+                        created_at=now,
+                        finished_at=now,
+                    )
+                )
+                await db.flush()
+        for message, expected in (
+            ("Preferisco la seconda", "la seconda proposta per il corso o quella per la palestra?"),
+            ("Quella del corso", "Laboratorio"),
+        ):
+            cmd = ChatSend(id=key, request=uuid4(), parent=head, head=head, question=message)
+            async with factory.begin() as db:
+                receipt, job = await admit(db, actor, cmd, 3600, identity=user)
+                assert job is None and receipt.turn and not receipt.timeline_changed
+                head = receipt.turn
+            async with factory.begin() as db:
+                assert await admit(db, actor, cmd, 3600, identity=user) == (receipt, None)
+                row = await db.get(Turn, head)
+                assert row and row.charge == 0 and not row.timeline_action
+                assert row.answer and expected in row.answer
+                assert "Berlino" not in row.answer and "Sera" not in row.answer
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
 async def test_home_presentation_proves_one_surface_without_approving_or_reading(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2296,6 +2403,37 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             assert (await client.post("presented", json=event, headers=phone)).status_code == 404
             async with runtime.session_factory.begin() as db:
                 assert not await db.scalar(select(Turn).where(Turn.presentation_state.is_not(None)))
+            # A preference reviews a plan. The same words without a display
+            # acknowledgement on this surface must not identify an option.
+            for acknowledged in (False, True):
+                lookup = {"id": str(uuid4())}
+                offer = {
+                    **request,
+                    **lookup,
+                    "request": str(uuid4()),
+                    "question": str(request["question"]).replace("2090-03-07", "2090-03-14"),
+                }
+                parent = (await client.post("send", json=offer, headers=phone)).json()["turn"]
+                page = (await client.post("window", json=lookup, headers=phone)).json()
+                view = page["presentation"]
+                assert (await client.post("presented", json=view, headers=phone)).status_code == 204
+                surface = phone if acknowledged else browser
+                prefer = {
+                    **lookup,
+                    "request": str(uuid4()),
+                    "parent": parent,
+                    "head": parent,
+                    "question": "Preferisco la seconda",
+                }
+                reviewed = (await client.post("send", json=prefer, headers=surface)).json()
+                assert not reviewed["timeline_changed"]
+                assert (await client.post("send", json=prefer, headers=surface)).json() == reviewed
+                fresh = (await client.post("window", json=lookup, headers=surface)).json()
+                assert fresh["presentation"]["event_ref"] != view["event_ref"]
+                reply = next(t["answer"] for t in fresh["turns"] if t["id"] == reviewed["turn"])
+                assert ("Hai indicato il piano 2" in reply) == acknowledged
+                assert ("Non posso verificare" in reply) != acknowledged
+                assert (await client.post("presented", json=view, headers=phone)).status_code == 409
     finally:
         await runtime.dispose()
 

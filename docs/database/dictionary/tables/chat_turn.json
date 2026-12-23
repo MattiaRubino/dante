@@ -372,7 +372,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Typed internal proposal or applied Timeline receipt. Never returned as model history. Erased with the conversation.",
+        "meaning": "Typed internal proposal, request to search again or applied Timeline receipt. A renewed plan can retain the original request and schedule references. Never returned as model history. Erased with the conversation.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
       },
@@ -396,7 +396,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Opaque view receipts for this proposal and the optional reference supplied with a reply. Erased with the conversation. Neither reading nor consent.",
+        "meaning": "Opaque view receipts, optional reply reference or pair of source turn references for a list clarification. The pair stores no list text and must be resolved again on the active branch. Erased with the conversation. Neither reading nor consent.",
         "semantic_type": null,
         "value_contract": "Closed versioned Home projection. Null for historical or unrelated turns. Added at 20261223_221."
       }

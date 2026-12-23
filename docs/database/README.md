@@ -15,7 +15,7 @@
 
 ## Home plan presentation on the candidate
 
-`20261223_221` adds nullable `chat_turn.presentation_state` and grants runtime updates on that column. The application stores opaque display events on the originating turn and the optional reply reference on a later turn. It serializes competing acknowledgements under the conversation lock, bounds distinct surface receipts to 64 per proposal and clears them with the chat. The proposal and its native receipt retain their own lifecycle. Historical turns remain null. Apply before enabling the new API. No new tables, indexes or constraints. [Dictionary](dictionary/tables/chat_turn.json) · [Implementation status](../workstreams/44-implementation-plan/registro.md#presentazione-home).
+`20261223_221` adds nullable `chat_turn.presentation_state` and grants runtime updates on that column. The application stores opaque display events on the originating turn and the optional reply reference on a later turn. A clarification can reference two source turns in the same conversation. Only a fresh read of the active branch can supply their content. A request to search again belongs to `timeline_action` and grants no approval. It serializes competing acknowledgements under the conversation lock, bounds distinct surface receipts to 64 per proposal and clears them with the chat. The proposal and its native receipt retain their own lifecycle. Historical turns remain null. Apply before enabling the new API. No new tables, indexes or constraints. [Dictionary](dictionary/tables/chat_turn.json) · [Implementation status](../workstreams/44-implementation-plan/registro.md#presentazione-home).
 
 ## Memory outcomes on the candidate
 

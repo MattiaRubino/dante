@@ -324,6 +324,39 @@ def test_correction_exception_and_original_are_ordered_even_after_context_pressu
     assert not any(str(ref) in plan.turn.text for ref in plan.selection.refs)
 
 
+def test_clarify_topics_without_repeating_private_list_contents() -> None:
+    course = ("Preferisco alternative per il corso SECRET", "1. Individuale\n2. Laboratorio")
+    gym = ("Alternative per la palestra?", "1. Mattino\n2. Sera")
+    question = _projection("Preferisco la seconda", course, gym)
+    assert isinstance(question, Resolution)
+    assert question.text == "Intendi la seconda proposta per il corso o quella per la palestra?"
+    english = _projection("The second one", gym, course, language="en")
+    assert isinstance(english, Resolution)
+    assert english.text == "Do you mean the second option for the gym or the one for the course?"
+    for other in (course, ("Corso e palestra SECRET", gym[1]), ("SECRET", gym[1])):
+        uncertain = _projection("La seconda", course, other)
+        assert isinstance(uncertain, Resolution)
+        assert uncertain.text and "citare" in uncertain.text and "SECRET" not in uncertain.text
+
+
+def test_clarification_requires_one_complete_list_and_a_plain_topic() -> None:
+    from dante.modules.chat.clarification import follow_up
+    from dante.modules.intelligence.application.conversation import Source
+
+    first, other = uuid7(), uuid7()
+    gym = Source(other, 1, "Gym", "1. AM\n2. PM")
+    for body in ("1. A\n2. B\n1. X\n2. Y", "1. A\n3. B", "1. A\n2. B\nMore text"):
+        course = Source(first, 2, "Course", body)
+        reply = follow_up("the course", "The second", (course, gym), (first, other), False)
+        assert reply and reply.text and "quote" in reply.text
+    pair = (Source(first, 2, "Course", "1. A\n2. B"), gym)
+    assert follow_up("the gym, confirm", "The second", pair, (first, other), False) is None
+    missing = follow_up("the gym", "The second", pair[:1], (first, other), False)
+    assert missing and missing.text and "quote" in missing.text
+    chosen = follow_up("the gym", "The second", pair, (first, other), False)
+    assert chosen and chosen.text and "PM" in chosen.text and "AM" not in chosen.text
+
+
 def test_disambiguate_distant_lists_and_keep_cross_language_choice() -> None:
     offers = [
         ("Corso inglese", "1. Rosso\n2. Blu"),

@@ -1,11 +1,12 @@
 """Week requests belong to the authenticated chat. Temporal owns schedule validity."""
 
 import asyncio
+import re
 from dataclasses import dataclass, replace
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from hashlib import sha256
 from time import monotonic
-from typing import Literal
+from typing import Literal, Never
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
@@ -20,7 +21,7 @@ from dante.modules.temporal import week_solver as ws
 from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
 from dante.platform.database.mappings.chat import ChatTurnRow
-from dante.platform.time import local_day_utc_bounds
+from dante.platform.time import local_day_utc_bounds, resolve_local_time
 
 from . import changes, occurrence_move
 from .access import require_interactive
@@ -30,6 +31,30 @@ from .preferences import literal
 from .timeline_checks import RefusalError, busy, validate_clock, window
 
 CONFIRM = {"confermo piano 1": 0, "confirm plan 1": 0, "confermo piano 2": 1, "confirm plan 2": 1}
+
+
+def preference(text: str) -> int | None:
+    match = re.fullmatch(
+        r"(?:(?:preferisco|preferirei|scelgo|direi|i prefer|i choose|keep) )?"
+        r"(?:la|il|the) (prim[oa]|second[ao]|first|second)(?: proposta| piano| one| option)?",
+        text,
+    )
+    if not match:
+        return None
+    return int(match[1].startswith("second"))
+
+
+class SearchAgain(BaseModel):
+    """One pending question about a new search, never a command to commit."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    state: Literal["search_again"] = "search_again"
+    proposal: UUID
+    revision: int
+
+
+class OccupiedError(Exception):
+    """A protected live occupation now intersects the selected slot."""
 
 
 class Choice(BaseModel):
@@ -44,6 +69,8 @@ class Proposal(BaseModel):
     state: Literal["pending"] = "pending"
     stamp: str
     choices: tuple[Choice, ...]
+    original: UUID | None = None
+    origin_schedule: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -145,7 +172,9 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
             allowed=(
                 ((item.source - request.first).days,)
                 if item.single_instance and item.source
-                else tuple(range(item.due + 1)) if item.due is not None else None
+                else tuple(range(item.due + 1))
+                if item.due is not None
+                else None
             ),
         )
         for item in request.items
@@ -297,9 +326,7 @@ def describe(run: Run, snap: Snapshot, option: ws.Option, index: int) -> str:
     return "\n".join(lines)
 
 
-def option_ref(
-    session: UUID, stamp: str, revision: int, starts: tuple[int | None, ...]
-) -> UUID:
+def option_ref(session: UUID, stamp: str, revision: int, starts: tuple[int | None, ...]) -> UUID:
     return uuid5(session, repr((stamp, revision, starts)))
 
 
@@ -370,8 +397,80 @@ async def instance_step(
     return plan, step
 
 
+async def original_request(run: Run, parent: ChatTurnRow, proposal: Proposal) -> tuple[UUID, str]:
+    """Never reinterpret yesterday's 'tomorrow' relative to a later reply."""
+    source = parent
+    if proposal.original:
+        original = await run.db.get(ChatTurnRow, proposal.original)
+        if (
+            not original
+            or original.chat_ref != parent.chat_ref
+            or original.status != "completed"
+            or not original.timeline_action
+        ):
+            raise personal_plan.ProtectedPlanError
+        source = original
+    if not source.timeline_action or not source.question:
+        raise personal_plan.ProtectedPlanError
+    first = Proposal.model_validate_json(source.timeline_action)
+    require(first.original is None and bool(first.choices))
+    verify_owner(run, first.choices[0].bundle)
+    zone = ZoneInfo(run.zone)
+    then = parse(source.question, source.created_at.astimezone(zone).date())
+    now = parse(source.question, run.now.astimezone(zone).date())
+    require(then == now and not now.simulate)
+    return source.turn_ref, source.question
+
+
+def verify_owner(run: Run, bundle: Bundle) -> None:
+    require(
+        bundle.owner == run.ctx.principal.account_ref
+        and bundle.actor == run.actor
+        and bundle.session == run.ctx.principal.auth_session_ref
+        and bundle.zone == run.zone
+        and bundle.state == "pending"
+    )
+
+
+async def _reject_changed(run: Run, choice: Choice, root: Root) -> Never:
+    # A revision change alone cannot establish unavailability. Check the
+    # actual selected intervals, excluding only the reviewed release.
+    first = choice.bundle.steps[0] if choice.bundle.steps else None
+    release = first.schedule if first and first.change.kind == "move" else None
+    days: dict[date, availability.Basis | None] = {}
+    for step in choice.bundle.steps:
+        if not step.slot:
+            continue
+        start, end = step.slot
+        day = start.date()
+        if day not in days:
+            days[day] = await availability.personal_day(run.db, run.ctx, day)
+        proof = days[day]
+        if proof is None or proof.roots != (root,):
+            continue
+        left = resolve_local_time(start, run.zone)
+        right = resolve_local_time(end, run.zone)
+        if any(
+            block.schedule != release and left < block.interval.end and right > block.interval.start
+            for block in proof.occupied
+        ):
+            require(await read_root(run.db, run.actor) == root)
+            raise OccupiedError
+    raise RefusalError(
+        "Il calendario è cambiato. Chiedi una nuova anteprima.",
+        "The calendar changed. Request a fresh preview.",
+    )
+
+
 async def preview(
-    run: Run, text: str, revision: int, *, conversation: UUID, turn: UUID
+    run: Run,
+    text: str,
+    revision: int,
+    *,
+    conversation: UUID,
+    turn: UUID,
+    original: UUID | None = None,
+    reviewing: tuple[Proposal, int] | None = None,
 ) -> tuple[str, Proposal | None]:
     try:
         req = parse(text, run.now.astimezone(ZoneInfo(run.zone)).date())
@@ -382,6 +481,17 @@ async def preview(
         ), None
     deadline = monotonic() + 8
     snap = await snapshot(run, req)
+    if original is not None:
+        source = await run.db.get(ChatTurnRow, original)
+        if not source or source.chat_ref != conversation or not source.timeline_action:
+            raise personal_plan.ProtectedPlanError
+        original_plan = Proposal.model_validate_json(source.timeline_action)
+        # Re-resolving a title must never substitute a different activity.
+        require(original_plan.origin_schedule == snap.release)
+    if reviewing:
+        previous, index = reviewing
+        if previous.stamp != snap.stamp:
+            await _reject_changed(run, previous.choices[index], snap.root)
 
     # Bound both comparisons together, including time queued for a worker.
     def calculate() -> ws.Result:
@@ -427,6 +537,17 @@ async def preview(
     choices = []
     prompts = []
     options = verified_options(snap, result.options, run.ctx.principal.auth_session_ref, revision)
+    if reviewing:
+        previous, index = reviewing
+        # Do not silently substitute a fresh solver order for an earlier list.
+        require(tuple(o.starts for o in options) == tuple(c.starts for c in previous.choices))
+        parts.insert(
+            0,
+            run.say(
+                f"Hai indicato il piano {index + 1}. Non ho modificato l’agenda.",
+                f"You indicated plan {index + 1}. I haven’t changed your calendar.",
+            ),
+        )
     for n, opt in enumerate(options, 1):
         steps = commands(snap, opt)
         parts.append(describe(run, snap, opt, n))
@@ -492,7 +613,9 @@ async def preview(
             + " to apply the entire selected plan. “No” discards the proposal.",
         )
     )
-    return "\n\n".join(parts), Proposal(stamp=snap.stamp, choices=tuple(choices))
+    return "\n\n".join(parts), Proposal(
+        stamp=snap.stamp, choices=tuple(choices), original=original, origin_schedule=snap.release
+    )
 
 
 async def confirm(
@@ -512,21 +635,12 @@ async def confirm(
     ):
         raise personal_plan.ProtectedPlanError
     turn = basis.turn
-    question = parent.question
-    if not question:
-        raise personal_plan.ProtectedPlanError
+    _, question = await original_request(run, parent, proposal)
     require(0 <= index < len(proposal.choices))
     choice = proposal.choices[index]
     bundle = choice.bundle
-    require(
-        bool(bundle.steps)
-        and bundle.owner == run.ctx.principal.account_ref
-        and bundle.actor == run.actor
-        and bundle.session == run.ctx.principal.auth_session_ref
-        and bundle.zone == run.zone
-        and bundle.revision == revision - 1
-        and bundle.state == "pending"
-    )
+    verify_owner(run, bundle)
+    require(bool(bundle.steps) and bundle.revision == revision - 1)
     req = parse(question, run.now.astimezone(ZoneInfo(run.zone)).date())
     require(not req.simulate)
     target = req.protected_move
@@ -535,10 +649,7 @@ async def confirm(
         # before locking, then compare the entire protected basis below.
         candidate = await snapshot(run, req)
         if candidate.stamp != proposal.stamp:
-            raise RefusalError(
-                "Il calendario è cambiato. Chiedi una nuova anteprima.",
-                "The calendar changed. Request a fresh preview.",
-            )
+            await _reject_changed(run, choice, candidate.root)
         witness = ws.audit(candidate.week, choice.starts)
         if witness.starts[target] != candidate.week.jobs[target].original:
             deadline = monotonic() + 1.5
@@ -548,9 +659,7 @@ async def confirm(
                 if remaining <= 0:
                     return False
                 return (
-                    ws.necessity(
-                        candidate.week, witness, target, complete=True, seconds=remaining
-                    )
+                    ws.necessity(candidate.week, witness, target, complete=True, seconds=remaining)
                     == "necessary"
                 )
 
@@ -559,10 +668,7 @@ async def confirm(
     await lock_roots(run.db, run.actor)
     snap = await snapshot(run, req)
     if proposal.stamp != snap.stamp:
-        raise RefusalError(
-            "Il calendario è cambiato. Chiedi una nuova anteprima.",
-            "The calendar changed. Request a fresh preview.",
-        )
+        await _reject_changed(run, choice, snap.root)
     await protect_conditional_space(run, snap)
     # Verify the exact selected slots. A fresh optimization could silently replace them.
     option = ws.audit(snap.week, choice.starts)

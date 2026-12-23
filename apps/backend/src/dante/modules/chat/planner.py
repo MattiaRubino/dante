@@ -6,6 +6,7 @@ from uuid import UUID, uuid7
 
 from dante.modules.intelligence import home_gateway as gateway
 from dante.modules.intelligence.application.conversation import (
+    CHOICE,
     FIRST,
     Selection,
     Source,
@@ -38,6 +39,7 @@ from dante.modules.intelligence.contracts.work import WorkContract
 from dante.modules.intelligence.home_gateway import LIMITS as LIMITS
 from dante.platform.database.mappings.chat import ChatTurnRow
 
+from . import clarification
 from .context import Branch, acquisition, fingerprint
 from .contracts import ChatSend, problem
 from .retrieval import BranchCut
@@ -166,6 +168,22 @@ def prepare(
         and row.answer
         and row.status == "completed"
     )
+    if (
+        branch
+        and branch.lists
+        and records
+        and records[0].turn_ref == q.parent == q.head
+        and not (q.quote or q.source or q.excerpt)
+    ):
+        resumed = clarification.follow_up(
+            q.question,
+            records[0].question,
+            () if branch.overflow else sources,
+            branch.lists,
+            q.language == "it",
+        )
+        if resumed:
+            return resumed
     current = quoted(q.question, q.excerpt)
     try:
         selected = select_context(
@@ -182,6 +200,10 @@ def prepare(
     except ValueError as exc:
         raise problem("length", 422) from exc
     if selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION:
+        if CHOICE.search(q.question) and not (q.quote or q.source or q.excerpt or first):
+            return clarification.ask(
+                q.question, sources, selected.ambiguous_lists, q.language == "it"
+            )
         return Resolution(
             "native",
             "A quale passaggio ti riferisci? Citalo o riportalo qui, così posso riprendere il filo."

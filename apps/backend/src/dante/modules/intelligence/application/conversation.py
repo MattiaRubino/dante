@@ -57,6 +57,16 @@ def _labels(text: str) -> set[str]:
     return labels | set(_INLINE.findall(text))
 
 
+def choice_position(question: str) -> int | None:
+    positions = [
+        index
+        for match in CHOICE.finditer(question)
+        for index, terms in enumerate(_ORDINALS, 1)
+        if match[1].casefold() in terms
+    ]
+    return positions[0] if len(positions) == 1 else None
+
+
 def _covers_choices(question: str, text: str) -> bool:
     # Count distinct markers. A repeated "option 1" does not establish a second item.
     labels = _labels(text)
@@ -360,6 +370,7 @@ class Selection:
     upper_bound: int = 0
     required: frozenset[UUID] = frozenset()
     counters: frozenset[UUID] = frozenset()
+    ambiguous_lists: tuple[UUID, ...] = ()
 
 
 def _digest(note: Note, keys: frozenset[str]) -> str:
@@ -418,13 +429,37 @@ def select_context(
     if first:
         exact.update(s.ref for s in sources if s.root)
     if ordinal:
-        matches = [n for n in choices if keys & n.terms]
+        # A preference verb or ordinal shared with an older prompt cannot
+        # disambiguate two lists. Rank only by the remaining terms.
+        topic_keys = keys.difference(
+            {
+                "preferisco",
+                "preferirei",
+                "scelgo",
+                "direi",
+                "prefer",
+                "choose",
+                "one",
+                "primo",
+                "secondo",
+                "terzo",
+                "quarto",
+                "quarta",
+                "fourth",
+                "proposta",
+                "piano",
+            }
+        )
+        matches = [n for n in choices if topic_keys & n.terms]
         if len(matches) == 1:
             proposed = matches[0].source
         elif len(choices) == 1:
             proposed = choices[-1].source
         else:
-            return missing
+            return Selection(
+                ContextReadinessState.NEEDS_CLARIFICATION,
+                ambiguous_lists=tuple(n.source.ref for n in (matches or choices)),
+            )
         if not any(
             _covers_choices(question, side) for side in (proposed.question, proposed.answer)
         ):

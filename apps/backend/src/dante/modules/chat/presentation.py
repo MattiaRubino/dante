@@ -27,6 +27,8 @@ class Record(BaseModel):
     version: Literal[1] = 1
     # When this turn replies to an earlier view, preserve its request identity.
     reply_to: UUID | None = None
+    # Branch-local evidence only, never raw text or instructions.
+    lists: tuple[UUID, UUID] | None = None
     events: tuple[PresentationV1, ...] = ()
 
 
@@ -146,16 +148,24 @@ async def resolve(
     conversation: Conversation,
     parent: Turn,
     surface: UUID,
-    event_ref: UUID,
+    event_ref: UUID | None,
     position: int,
-) -> int:
+) -> int | None:
     """Page-relative ordinals only. The command owner must still verify the plan."""
     expected = manifest(conversation, parent, ctx, surface)
-    if not expected or expected.event_ref != event_ref:
+    # Only a non-operative reference may look up the event of the current
+    # surface. A confirmation always supplies an explicit event reference.
+    if not expected or (event_ref is not None and expected.event_ref != event_ref):
+        if event_ref is None:
+            return None
         raise problem("conflict")
     await db.refresh(parent, ["presentation_state"])
-    matches = [e for e in stored(parent.presentation_state).events if e.event_ref == event_ref]
+    matches = [
+        e for e in stored(parent.presentation_state).events if e.event_ref == expected.event_ref
+    ]
     if matches != [expected]:
+        if event_ref is None:
+            return None
         raise problem("conflict")
     access = await require_interactive(db, ctx, idle, lock=True)
     view = PresentedView(
@@ -179,5 +189,7 @@ async def resolve(
         explicit=(view,),
     ).option
     if selected is None:
+        if event_ref is None:
+            return None
         raise problem("conflict")
     return view.options.index(selected)
