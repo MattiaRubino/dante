@@ -47,6 +47,54 @@ async def owned(db: AsyncSession, owner: UUID, key: UUID) -> Conversation | None
     ).one_or_none()
 
 
+async def withdrawn_basis(
+    db: AsyncSession,
+    ctx: DanteContext,
+    key: UUID,
+    dependencies: frozenset[UUID],
+) -> frozenset[UUID]:
+    """Fence chat contributions before local recomputation in this transaction.
+
+    The caller supplies only the chat roots of an already authorized derivation.
+    A surviving root never grants access to text, another chat or a new purpose.
+    Independent measurements and adopted rules keep their own owner gates.
+    """
+    if not dependencies:
+        return frozenset()
+    # Read scalar columns directly. A previous ORM identity in the transaction
+    # must not conceal a committed withdrawal. Keep the lock through publication.
+    scope = (
+        await db.execute(
+            select(Conversation.chat_ref, Conversation.head_ref)
+            .where(
+                Conversation.account_ref == ctx.principal.account_ref,
+                Conversation.client_ref == key,
+                Conversation.deleted.is_(False),
+                Conversation.archived.is_(False),
+                Conversation.isolated.is_not(True),
+            )
+            .with_for_update()
+        )
+    ).one_or_none()
+    if not scope or not scope.head_ref:
+        return dependencies
+    live = await db.scalars(
+        text("""
+        WITH RECURSIVE lineage AS (
+          SELECT turn_ref,parent_ref,status FROM dante.chat_turn
+          WHERE chat_ref=:chat AND turn_ref=:head
+          UNION
+          SELECT t.turn_ref,t.parent_ref,t.status FROM dante.chat_turn t
+          JOIN lineage l ON t.turn_ref=l.parent_ref WHERE t.chat_ref=:chat
+        )
+        SELECT turn_ref FROM lineage WHERE status='completed'
+          AND turn_ref=ANY(CAST(:dependencies AS uuid[]))
+        """),
+        {"chat": scope.chat_ref, "head": scope.head_ref, "dependencies": list(dependencies)},
+    )
+    return dependencies.difference(live)
+
+
 def item(c: Conversation, status: str) -> ChatItem:
     return ChatItem(
         id=c.client_ref,

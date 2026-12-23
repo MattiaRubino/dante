@@ -2202,7 +2202,9 @@ async def test_proposal_continuation_replay_and_new_gesture_keep_distinct_author
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("change_kind", ["version", "route", "revoked", "late"])
+@pytest.mark.parametrize(
+    "change_kind", ["version", "route", "revoked", "queued", "late", "timeout"]
+)
 async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch, change_kind: str
 ) -> None:
@@ -2231,6 +2233,8 @@ async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
         nonlocal calls
         calls += 1
         await revoke()
+        if change_kind == "timeout":
+            raise TimeoutError
         return ChatResponse(
             "Risposta privata sintetica",
             "stop",
@@ -2239,6 +2243,21 @@ async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
             ),
         )
 
+    from dante.modules.chat.diagnostics import Signal
+    from dante.modules.intelligence.contracts.context import ExposureState
+
+    signals: list[Signal] = []
+    workers: list[ledger.Ledger] = []
+    claim = ledger.Ledger.claim
+
+    async def at_dispatch(worker: ledger.Ledger, request: Any) -> bool:
+        workers.append(worker)
+        if change_kind == "queued":
+            await revoke()
+        return await claim(worker, request)
+
+    monkeypatch.setattr(ledger, "record", signals.append)
+    monkeypatch.setattr(ledger.Ledger, "claim", at_dispatch)
     monkeypatch.setattr(home, "exchange", transport)
     try:
         q = ChatSend(id=uuid4(), request=uuid4(), question="Spiegami la fotosintesi")
@@ -2263,9 +2282,24 @@ async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
             assert row.answer is None
             assert row.timeline_action is None
             entries = await attempts(db, row)
-            assert len(entries) == calls == int(change_kind == "late")
+            assert len(entries) == calls == int(change_kind in {"late", "timeout"})
+            if change_kind == "queued":
+                assert len(workers) == 1
+                assert not workers[0].manifests
+                assert Signal.UNDISPATCHED in signals
+                assert Signal.POSSIBLE not in signals
+            if change_kind == "timeout":
+                assert len(workers) == 1
+                (manifest,) = workers[0].manifests.values()
+                assert manifest.exposure_state is ExposureState.POSSIBLE
+                assert not workers[0].publishable(entries[0].attempt_ref)
+                assert Signal.POSSIBLE in signals
+                assert Signal.UNDISPATCHED not in signals
+                assert Signal.ESTABLISHED not in signals
             if entries:
-                assert entries[0].outcome == "completed"
+                assert entries[0].outcome == (
+                    "unknown" if change_kind == "timeout" else "completed"
+                )
                 assert row.charge > 0
             else:
                 assert row.charge == 0
@@ -2611,8 +2645,62 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             assert "0 min" in october["turns"][-1]["answer"]
             indirect = await course("Quella dopo il turno del pomeriggio", phone, event["turn"])
             assert "16:00" in indirect["turns"][-1]["answer"]
+            # Edit the original list into a separate variant, then resume
+            # the untouched leaf. Only the new domain overlap crosses branches.
+            sibling = await client.post(
+                "send",
+                headers=phone,
+                json={
+                    **lookup,
+                    "request": str(uuid4()),
+                    "head": head,
+                    "parent": before_work["head"],
+                    "source": original["head"],
+                    "question": "Quali corsi ho il 2027-01-15 in ordine inverso?",
+                },
+            )
+            assert sibling.status_code == 200
+            assert not sibling.json()["timeline_changed"]
+            head = sibling.json()["turn"]
+            alternate = (await client.post("window", json=lookup, headers=phone)).json()
+            sibling_view = alternate["presentation"]
+            assert sibling_view["turn"] == head
+            assert (
+                await client.post("presented", json=sibling_view, headers=phone)
+            ).status_code == 204
+            resume = {
+                **lookup,
+                "head": head,
+                "parent": indirect["head"],
+                "question": "La seconda, ma venerdì",
+                "excerpt": "Laboratorio pittura",
+            }
+            forbidden = await client.post(
+                "send",
+                headers=phone,
+                json={
+                    **resume,
+                    "request": str(uuid4()),
+                    "quote": head,
+                },
+            )
+            assert forbidden.status_code == 409
             await place(16, 20, "Impegno sopraggiunto")
-            response = await course("La seconda, ma venerdì", phone, event["turn"])
+            resumed = await client.post(
+                "send",
+                headers=phone,
+                json={
+                    **resume,
+                    "request": str(uuid4()),
+                    "quote": event["turn"],
+                },
+            )
+            assert resumed.status_code == 200
+            assert not resumed.json()["timeline_changed"]
+            head = resumed.json()["turn"]
+            response = (await client.post("window", json=lookup, headers=phone)).json()
+            assert response["head"] == head
+            assert sibling_view["turn"] not in [row["id"] for row in response["turns"]]
             answer = response["turns"][-1]["answer"]
             assert "Laboratorio pittura" in answer
             assert "sovrapposizione" in answer

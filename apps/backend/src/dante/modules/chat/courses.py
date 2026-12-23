@@ -317,9 +317,12 @@ async def answer(
     it = q.language == "it"
     zone = ctx.effective_zone_id
     revision = c.revision + int(c.head_ref is not None)
+    # Admission has checked the global head for optimistic concurrency and
+    # the selected parent for ancestry. A sibling can never supply a quote,
+    # an implicit price order or an instruction to this read-only operation.
     if (
-        q.source
-        or q.head != q.parent
+        (q.source and (req.kind != "list" or not req.day))
+        or (q.head != q.parent and q.parent is not None and parent is None)
         or (q.quote and (req.kind == "duration" or req.day or req.kind == "list"))
     ):
         raise problem("quote" if q.quote else "conflict")

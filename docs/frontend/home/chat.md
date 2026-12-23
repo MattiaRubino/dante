@@ -27,6 +27,8 @@ Il chiarimento usa i messaggi della chat. Nessuna nuova azione grafica, notifica
 
 «Quali corsi ho il 2027-01-15?» cerca voci riconoscibili dal titolo come corsi, lezioni o laboratori. La lista numerata ammette una o due voci con orari verificabili. «In ordine inverso» produce una vista distinta. Se esistono due liste, cita una voce della risposta che intendi. Una citazione della lista sul telefono conserva il suo ordine anche quando sul browser ne hai aperta un’altra. Se manca il riscontro, Dante mostra di nuovo le voci disponibili.
 
+Modificare la domanda per ottenere una lista datata in una variante crea un elenco distinto. Se riprendi il ramo precedente, puoi citare soltanto le liste di quel percorso. I cambiamenti reali in agenda restano visibili da entrambi i rami.
+
 Il riferimento serve solo al confronto. Dante ricontrolla la Timeline, indica eventuali sovrapposizioni e chiede i dati mancanti. Una lezione omonima in un’altra data richiede un legame verificabile. «30 solo questa volta» confronta i minuti con la durata attuale. Le preferenze, gli appuntamenti e le prenotazioni restano invariati. La Timeline non dimostra posti liberi o prezzi.
 
 «Quale corso scelgo il 2090-03-17?» confronta gli orari, riporta le preferenze applicabili e chiede i prezzi mancanti. Puoi rispondere, per esempio, «Il primo costa 19,90 euro, il secondo 35 euro». Dante associa gli importi all’ordine confermato dalla superficie, verifica che le voci siano ancora attuali e indica il risparmio. Se non può verificare l’ordine, ripresenta il confronto senza attribuire gli importi. I prezzi dichiarati restano nella conversazione e non diventano dati del catalogo.

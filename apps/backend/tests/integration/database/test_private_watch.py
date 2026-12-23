@@ -4,6 +4,7 @@ import asyncio
 import secrets
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
+from fractions import Fraction
 from typing import Any
 from uuid import UUID, uuid4, uuid7
 
@@ -340,6 +341,33 @@ async def test_chat_deletion_preserves_independent_revision_and_stop_fences(home
     panel = access.panel
     q, clause = await offer(s)
     a = await panel.confirm(q, clause)
+
+    from dante.modules.chat.history import withdrawn_basis
+    from dante.modules.intelligence.application.estimates import (
+        Cohort,
+        Observation,
+        Span,
+        State,
+        estimate,
+    )
+    from dante.modules.memory.api import MemoryQuery, page
+    from dante.modules.memory.evidence import Evidence, surviving
+    from dante.modules.memory.owner import apply
+    from dante.modules.memory.rules import FieldChange, MemoryChange
+
+    target = middle.activity.activity_ref
+    async with s.factory.begin() as db:
+        settings = await page(db, s.ctx, MemoryQuery(), BASE)
+        preference = MemoryChange(
+            request=uuid7(),
+            expected=settings.revision,
+            target=target,
+            action="EDIT",
+            zone=s.ctx.effective_zone_id,
+            changes=(FieldChange(weekly=False, dimension="minutes", operation="SET", minutes=25),),
+        )
+        await apply(db, s.ctx, preference, BASE)
+
     async with s.factory.begin() as db:
         result = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
         read, live = result.parts
@@ -347,12 +375,56 @@ async def test_chat_deletion_preserves_independent_revision_and_stop_fences(home
         assert live.current
         assert live.current.ref == a.watch
         assert isinstance(read, ReadPart)
+        # AC08-R. Controlled observations, never a duration inferred from
+        # the availability request. Only the first needs the chat as support.
+        start = BASE - 180 * MIN
+        cohort = Cohort(
+            s.ctx.self_person_ref,
+            target,
+            uuid7(),
+            uuid7(),
+            uuid7(),
+            s.ctx.effective_zone_id,
+            Span(start, BASE),
+        )
+        roots = frozenset({result.turn})
+        hypothesis = Evidence(result.turn, result.turn)
+
+        def sample_row(at: datetime, minutes: int, basis: tuple[UUID, ...]) -> Observation:
+            spans = (Span(at, at + minutes * MIN),)
+            return Observation(
+                uuid7(), 1, cohort, at, BASE, State.COMPLETE, "owner", basis, spans, spans
+            )
+
+        dependent = sample_row(start, 60, (uuid7(), result.turn))
+        independent = sample_row(start + 90 * MIN, 30, (uuid7(),))
+        rows = (dependent, independent)
+        missing = await withdrawn_basis(db, s.ctx, q.id, roots)
+        assert not missing
+        assert surviving([hypothesis], roots - missing) == roots
+        mixed = estimate(cohort, BASE, rows, withdrawn=missing)
+        assert (mixed.observed, mixed.typical, mixed.active) == (2, Fraction(45), Fraction(90))
         await change(
             db,
             s.ctx.principal.account_ref,
             ChatChange(id=q.id, action="delete", revision=1, turn=result.turn),
         )
     async with s.factory.begin() as db:
+        missing = await withdrawn_basis(db, s.ctx, q.id, roots)
+        assert missing == roots
+        assert not surviving([hypothesis], roots - missing)
+        rebuilt = estimate(cohort, BASE, rows, withdrawn=missing)
+        assert (rebuilt.observed, rebuilt.typical, rebuilt.active) == (
+            1,
+            Fraction(30),
+            Fraction(30),
+        )
+        assert rebuilt.invalidators == ((independent.ref, 1, independent.basis),)
+        after = await page(db, s.ctx, MemoryQuery(), BASE)
+        (saved,) = after.entries
+        assert saved.target == target
+        assert saved.fields[0].minutes == 25
+        assert saved.fields[0].effective
         retired = await db.get(Turn, result.turn)
         assert retired
         assert (retired.question, retired.answer, retired.availability_receipt) == ("", None, None)

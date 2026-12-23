@@ -81,7 +81,9 @@ async def view(s: Scenario, q: MemoryQuery | None = None, at: datetime = BASE) -
         return await page(db, s.ctx, q or MemoryQuery(), at)
 
 
-async def test_topic_summary_requires_bilateral_access_and_live_source(scene: Scenario) -> None:
+async def test_topic_summary_requires_bilateral_access_and_live_source(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
     s = scene
     owner = s.ctx.principal.account_ref
     source, dest = uuid7(), uuid7()
@@ -182,7 +184,31 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(scene: Sc
     await control(source, "restore")
     await send(dest, request)
     assert "corsi e lezioni" in await show()
-    await control(source, "delete")
+    # Retire the source in a second transaction while projection already
+    # holds its destination and the previously prepared version binding.
+    from typing import Any
+
+    from dante.modules.chat import summaries
+
+    original_key = summaries.source_key
+    entered = asyncio.Event()
+    proceed = asyncio.Event()
+
+    async def gated_key(*args: Any) -> tuple[UUID, str] | None:
+        entered.set()
+        await proceed.wait()
+        return await original_key(*args)
+
+    with monkeypatch.context() as gate:
+        gate.setattr(summaries, "source_key", gated_key)
+        async with asyncio.timeout(10), asyncio.TaskGroup() as group:
+            pending = group.create_task(show())
+            await entered.wait()
+            await control(source, "delete")
+            proceed.set()
+        assert "corsi e lezioni" not in pending.result()
+    assert "corsi e lezioni" not in await show()
+    await send(dest, request)
     assert "corsi e lezioni" not in await show()
 
 

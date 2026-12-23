@@ -184,25 +184,26 @@ async def admit(
         )
         reading = native.reading
         route = native.route
-        if not q.source and q.parent == q.head:
-            course = courses.recognize(q.question, day, linked=False)
-            if not course and existing and q.parent:
-                contextual = courses.recognize(q.question, day, linked=True)
-                if contextual:
-                    raw = await db.scalar(
-                        select(Turn.timeline_action).where(
-                            Turn.chat_ref == existing.chat_ref,
-                            Turn.turn_ref == (q.quote or q.parent),
-                            Turn.status == "completed",
-                        )
+        # A fresh dated list can start a variant. A continuation must
+        # resolve against its own leaf, verified under the chat lock below.
+        course = courses.recognize(q.question, day, linked=False)
+        if not course and not q.source and existing and q.parent:
+            contextual = courses.recognize(q.question, day, linked=True)
+            if contextual:
+                raw = await db.scalar(
+                    select(Turn.timeline_action).where(
+                        Turn.chat_ref == existing.chat_ref,
+                        Turn.turn_ref == (q.quote or q.parent),
+                        Turn.status == "completed",
                     )
-                    if raw and isinstance(
-                        actions.saved_action(raw), (course_types.CoursePage, course_types.Review)
-                    ):
-                        course = contextual
-            if course:
-                route = "courses"
-                reading = None
+                )
+                if raw and isinstance(
+                    actions.saved_action(raw), (course_types.CoursePage, course_types.Review)
+                ):
+                    course = contextual
+        if course:
+            route = "courses"
+            reading = None
         if not (q.source or q.quote or q.excerpt) and q.parent == q.head and not reading:
             fact = facts.recognize(q.question, day)
             token = q.question.strip().rstrip(".!?")
