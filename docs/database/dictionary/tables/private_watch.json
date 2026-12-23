@@ -519,7 +519,8 @@
     ],
     "test_refs": [
       "apps/backend/tests/integration/database/test_current_catalog.py",
-      "apps/backend/tests/integration/database/test_durable_work.py"
+      "apps/backend/tests/integration/database/test_durable_work.py",
+      "apps/backend/tests/integration/database/test_private_watch.py"
     ],
     "staged_evidence": []
   }

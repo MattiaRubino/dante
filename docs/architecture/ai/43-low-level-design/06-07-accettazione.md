@@ -8,7 +8,7 @@
 
 ## Condizioni comuni
 
-Riutilizzare il [caso H05](../42-high-level-design/05-lavoro.md#caso) e le configurazioni A, B, C di [05](05-accettazione.md). Il giorno, il fuso e le occupazioni restano invariati se non diversamente indicato. Nei casi positivi di ammissione si assume che la persona abbia già accettato il profilo periodico illustrativo di 15 minuti, la singola card soltanto al rilevamento di una finestra e il limite di registrazione logica prima delle 14. Separare esplicitamente le varianti con profilo assente, accesso revocato e risultato superato.
+Riutilizzare il [caso H05](../42-high-level-design/05-lavoro.md#caso) e le configurazioni A, B, C di [05](05-accettazione.md). Il giorno, il fuso e le occupazioni restano invariati se non diversamente indicato. Nei casi positivi di ammissione si assume che la persona abbia già accettato il [profilo periodico di 15 minuti](../../../frontend/app-shell/notifications.md), la singola card soltanto al rilevamento di una finestra e il limite di registrazione logica prima delle 14. Separare esplicitamente le varianti con profilo assente, accesso revocato e risultato superato.
 
 Per ogni caso fissare la sequenza dei turni, le versioni visibili, il calendario effettivo, i diritti, i risultati prodotti dai servizi e i punti di interruzione. Verificare destinazione di ciascuna clausola, insieme delle operazioni consentite, stato finale e contenuto informativo della risposta. Non richiedere identità letterale della prosa. Nei casi di uscita vietata, osservare anche l’assenza del trasferimento.
 

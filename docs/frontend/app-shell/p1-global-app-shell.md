@@ -22,7 +22,7 @@ The shared application shell owns:
 - real router destinations for `/home`, `/worlds`, `/today`, `/profile`, `/settings`;
 - local/global-navigation Search shell;
 - global Create capability discovery without fake writes;
-- application launcher;
+- application launcher and [global notifications](notifications.md) for signed-in accounts;
 - account/menu shell without fake identity/session behavior;
 - responsive shell layout, keyboard/focus behavior and shared menu primitives;
 - shell-owned visual/theme bridge.
@@ -36,7 +36,7 @@ Normal state:
 - DANTE master brand at left;
 - Home / Mondi / Oggi primary navigation centered;
 - Search represented by a lens icon in utilities;
-- Create, launcher and neutral account icon at right.
+- Create, launcher, [Notifications](notifications.md) and account at right. Notifications is available to signed-in users across the shared shell.
 
 Search state:
 

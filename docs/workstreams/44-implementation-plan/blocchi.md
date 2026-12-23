@@ -259,14 +259,14 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 **Obiettivo.** Collegare la domanda di disponibilità H05 al solo monitoraggio condizionale e alla singola pubblicazione privata.
 
-**Punti di intervento.** Servizio incarichi e worker, porta Temporal, compositore Home e proprietario pannello. La via server non dipende dalla presenza del browser.
+**Punti di intervento.** Servizio incarichi e worker, porta Temporal, compositore Home e [Notifiche della barra globale](../../frontend/app-shell/notifications.md). La via server non dipende dalla presenza del browser.
 
 **Sequenza di lavoro**
 
 1. Eseguire prima la sola lettura.
-2. Poi ammissione NO_WINDOW, presa con scadenza, verifica, stop e cambio termine, infine pubblicazione e riscontro nello stesso commit.
+2. Dopo NO_WINDOW e conferma esplicita in Monitoraggi, verificare di nuovo l’assenza prima dell’ammissione. Seguire presa con scadenza, verifica, stop e cambio termine, infine pubblicazione e riscontro nello stesso commit.
 3. Completare lettore per esiti, lista degli incarichi e protezione dopo cancellazione della chat.
-4. Usare solo una superficie autorizzata.
+4. Verificare che soltanto l’apertura della singola scheda aggiorni il contatore del titolare.
 
 **Specifica operativa.** [05-esecuzione · concorrenza](../../architecture/ai/43-low-level-design/05-esecuzione.md#concorrenza) · [incarichi-ricevute · comandi](../../architecture/ai/43-low-level-design/incarichi-ricevute.md#comandi) · [operazioni · contatto](../../architecture/ai/43-low-level-design/operazioni.md#contatto)
 
@@ -276,7 +276,7 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 **Limite e rientro.** Se mancano pannello, controllo indipendente o fonte idonea mantenere la sola risposta di disponibilità. Non accettare lavoro che la persona non può ritrovare e fermare.
 
-[Stato parziale B07 e verifiche](registro.md#esito-b07) · [Proprietari](produttori.md#privato-b07)
+[Esito locale B07 e verifiche](registro.md#centro-notifiche) · [Proprietari](produttori.md#privato-b07)
 
 <a id="b08"></a>
 

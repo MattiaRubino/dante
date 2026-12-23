@@ -1,5 +1,7 @@
 # H05 · Dalla richiesta all’incarico sul server
 
+**Profilo H05.** Il pannello privato corrisponde al [centro Notifiche globale](../../../frontend/app-shell/notifications.md). La conferma esplicita avviene in Monitoraggi. Le risposte di presa in carico presuppongono la conferma e il commit del servizio.
+
 [Indice 42](README.md) · [Requisiti](01-sistema.md#h02) · [Contratti](../43-low-level-design/05-contratti.md) · [Esecuzione](../43-low-level-design/05-esecuzione.md) · [Accettazione](../43-low-level-design/05-accettazione.md)
 
 **Perimetro.** Primo disegno trasversale. Applica la [distinzione concordata fra consultazione e incarico](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#struttura-incarichi). Il contratto circoscritto riguarda una disponibilità nel calendario personale di Dante e una sola segnalazione privata nel pannello. Sono esclusi messaggi a terzi, push, risorse esterne, modifiche del calendario e monitoraggio di ogni transizione.
@@ -8,12 +10,12 @@
 
 ## Caso guida
 
-Scenario sintetico. Giovedì 14 gennaio 2027, alle 12 locali, una persona chiede «Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio pannello prima delle 14. Non spostare niente». Il fuso scelto per l’esempio è Europe/Rome. L’osservazione è periodica e riguarda le fasce libere al momento dei controlli. La frequenza e la copertura ammesse devono essere comunicate prima dell’accettazione. Nel caso guida il termine governa l’istante di registrazione logica della card in una transazione poi confermata. Non si può garantire quando la persona la leggerà. Se occorre che sia già visibile entro le 14, applicare il limite di [C05-06](../43-low-level-design/05-esecuzione.md#concorrenza) prima di accettare.
+Scenario sintetico. Giovedì 14 gennaio 2027, alle 12 locali, una persona chiede «Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso in Notifiche prima delle 14. Non spostare niente». Il fuso scelto per l’esempio è Europe/Rome. L’osservazione è periodica e riguarda le fasce libere al momento dei controlli. La frequenza e la copertura ammesse devono essere comunicate prima dell’accettazione. Nel caso guida il termine governa l’istante di registrazione logica della card in una transazione poi confermata. Non si può garantire quando la persona la leggerà. Se occorre che sia già visibile entro le 14, applicare il limite di [C05-06](../43-low-level-design/05-esecuzione.md#concorrenza) prima di accettare.
 
 | Esito del controllo iniziale | Cosa deve dire Dante | Conseguenza |
 |---|---|---|
 | Finestra valida | «Hai 45 minuti dalle 16 alle 16.45. Non ho attivato il monitoraggio.» | Il lavoro si chiude. |
-| Nessuna finestra, dato completo, mandato e risorse sufficienti | «Ora non ci sono 45 minuti consecutivi. Ho attivato i controlli fino alle 14. Ti segnalerò nel pannello la prima finestra che rilevo.» | Mostrare frequenza prevista e comando per fermare l’incarico. Soltanto dopo il commit. |
+| Nessuna finestra, dato completo, mandato e risorse sufficienti | «Ora non ci sono 45 minuti consecutivi. Ho attivato i controlli fino alle 14. Ti segnalerò in Notifiche la prima finestra che rilevo.» | Mostrare frequenza prevista e comando per fermare l’incarico. Soltanto dopo il commit. |
 | Copertura insufficiente | «Non riesco a verificare tutta la fascia. Il monitoraggio non è attivo.» | Nessuna deduzione di assenza. Chiarire la fonte mancante se divulgabile. |
 | Calendario verificato, seconda parte non ammessa | «Ora non ci sono 45 minuti consecutivi. Non ho potuto attivare i controlli.» | Conservare il risultato della consultazione. Nessuna promessa futura. |
 | Riscontro di attivazione perduto | La UI segnala che l’attivazione è da verificare. | Cercare l’esito originario prima di consentire un nuovo invio equivalente. |

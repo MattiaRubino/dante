@@ -99,7 +99,7 @@ PresentationV1 = {id: UUID, turn: UUID, view: UUID, revision: positive,
 
 ### Comandi autonomi H05
 
-Gli URI brevi di [incarichi e ricevute](incarichi-ricevute.md#comandi) si leggono nel namespace proposto `/api/v1` dell’adattatore incarichi. Confermare la convenzione sulla base di consegna. L’ammissione dalla chat chiama la stessa porta applicativa nella transazione corretta, senza loop HTTP né secondo invio dal browser. In questo profilo `POST /watches` è il confine logico per altri ingressi già qualificati. Non esporlo al client Home per ricostruire una decisione dall’output del modello.
+Le operazioni di [incarichi e ricevute](incarichi-ricevute.md#comandi) descrivono porte logiche. Per H05 l’unico adattatore utente è [Notifiche](../../../frontend/app-shell/notifications.md). La chat registra la lettura e l’eventuale proposta. Il centro usa POST autenticati sotto `/api/v1/notifications`. `list` distingue notifiche, monitoraggi e cronologia. `confirm` indica conversazione, richiesta e clausola al servizio, che risolve i termini e ammette l’incarico in T1 solo dopo conferma esplicita. `stop` e `revise` trasmettono la revisione attesa nel campo `revision`. `badge` conta le schede visibili ancora da aprire. `open` registra la prima apertura di una singola scheda e `refresh` produce una nuova lettura. I riferimenti del modello e il rendering del turno non creano un incarico.
 
 | Operazione | Dati obbligatori | Esito |
 |---|---|---|

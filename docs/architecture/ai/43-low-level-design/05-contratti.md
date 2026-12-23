@@ -1,5 +1,7 @@
 # H05 · Contratti fra interpretazione, agenda e incarico
 
+**Profilo H05.** Il pannello privato corrisponde al [centro Notifiche globale](../../../frontend/app-shell/notifications.md). La conferma esplicita avviene in Monitoraggi. Le risposte di presa in carico presuppongono la conferma e il commit del servizio.
+
 [Quadro HLD](../42-high-level-design/05-lavoro.md) · [Dipendenze](README.md#dipendenze) · [Esecuzione](05-esecuzione.md) · [Casi](05-accettazione.md#casi)
 
 **Perimetro iniziale.** Una persona consulta il proprio calendario Dante. Se è dimostrato che manca una finestra continua, può chiedere controlli periodici fino a un termine con una sola card privata. Primo caso limitato all’intervallo futuro dello stesso giorno con fine dei controlli precedente o uguale all’inizio della fascia. Questi limiti servono a isolare la prima specifica. Non sono limiti definitivi dell’assistente.

@@ -1,5 +1,7 @@
 # H14 · Proattività e attenzione · Specifiche
 
+**Profilo H05.** Il pannello privato corrisponde al [centro Notifiche globale](../../../frontend/app-shell/notifications.md). La conferma esplicita avviene in Monitoraggi. Le risposte di presa in carico presuppongono la conferma e il commit del servizio.
+
 [Mappa 42](../42-high-level-design/README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#iniziativa-canali) · [Architettura](../42-high-level-design/14-proattivita.md) · [Fonti e codice](../42-high-level-design/10-14-evidenze.md#h14) · [Scenari](10-14-accettazione.md#ac14) · [Revisione](10-14-revisione.md)
 
 **22 dicembre 2026 · Contratti logici.** Queste specifiche estendono la progettazione oltre il caso [C05-01](05-contratti.md#c05-01). Il canale H05 resta il pannello privato. Invii esterni, finestre ricorrenti e notifiche spontanee sono profili distinti da qualificare.

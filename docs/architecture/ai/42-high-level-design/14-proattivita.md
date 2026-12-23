@@ -1,5 +1,7 @@
 # H14 · Proattività e attenzione
 
+**Profilo H05.** Il pannello privato corrisponde al [centro Notifiche globale](../../../frontend/app-shell/notifications.md). La conferma esplicita avviene in Monitoraggi. Le risposte di presa in carico presuppongono la conferma e il commit del servizio.
+
 [Mappa 42](README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#iniziativa-canali) · [Contratti](../43-low-level-design/14-contatto.md) · [Fonti e codice](10-14-evidenze.md#h14) · [Scenari](../43-low-level-design/10-14-accettazione.md#ac14) · [Revisione](../43-low-level-design/10-14-revisione.md)
 
 **22 dicembre 2026 · Architettura.** Principio di prodotto concordato in 2.3. Dante può prepararsi prima della richiesta, scoprire opportunità e avvisare quando serve. La capacità di trovare qualcosa di utile e la facoltà di interrompere la persona hanno condizioni diverse. Il sistema può lavorare bene anche rimanendo in silenzio.

@@ -6,7 +6,7 @@
 
 ## Base sintetica riproducibile
 
-Usare la [richiesta del caso guida](../42-high-level-design/05-lavoro.md#caso). Fuso Europe/Rome, 14 gennaio 2027, ammissione alle 12.00, controlli illustrativi ogni 15 minuti e termine esclusivo alle 14.00. Cadenza solo per questi esempi. Un mandato valido indica il solo pannello della persona. Il calendario è completo e la fonte è accessibile salvo variazioni dichiarate.
+Usare la [richiesta del caso guida](../42-high-level-design/05-lavoro.md#caso). Fuso Europe/Rome, 14 gennaio 2027, ammissione alle 12.00, controlli ogni 15 minuti dopo [conferma esplicita](../../../frontend/app-shell/notifications.md) e termine esclusivo alle 14.00. Un mandato valido indica il solo pannello della persona. Il calendario è completo e la fonte è accessibile salvo variazioni dichiarate.
 
 | Configurazione | Occupazioni in ora locale | Spazi utili nella fascia 15.00–18.00 |
 |---|---|---|

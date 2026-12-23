@@ -9,11 +9,12 @@
 | Ingresso | Decisione e potere | Effetto osservabile |
 |---|---|---|
 | USER_COMMAND nella Home | Solo lettura. Il servizio separa finestre, assenza, diniego e copertura incompleta. | Ricevuta del turno, cancellabile. Nessun movimento, chiamata esterna o attivazione per effetto del testo. |
-| Conferma distinta nel servizio | T1 richiede termini risolti, ultima testa, profilo, autorità e nuova assenza protetta. | Una sola presa in carico per clausola. Un replay legge la decisione già assunta. |
+| Conferma in [Notifiche → Monitoraggi](../../frontend/app-shell/notifications.md) | T1 richiede termini risolti, ultima testa, profilo, autorità e nuova assenza protetta. | Una sola presa in carico per clausola. Un replay legge la decisione già assunta. |
 | CONTINUATION sullo slot | T2 assegna una presa. T3 ricontrolla identità, generazione, diritti, fonte, scadenza e fascia completa. | Una card storica al massimo, registrata insieme al riscontro. La verifica manuale successiva non la riscrive. |
 | Controllo del titolare | T4 verifica revisione e usa solo il riferimento opaco della richiesta iniziale. | Nuovo termine sulla stessa griglia oppure stop. La rimozione della chat cancella la proiezione della lettura e lascia accessibile il mandato separato. |
+| Apertura della singola scheda | Verifica titolare ed esposizione. Registra solo la prima apertura nella revisione 214. | Ricalcola il contatore. Elenco, cronologia e nuova verifica lasciano invariata la lettura. Nessuna nuova pubblicazione. |
 
-[Prove di servizio](../../../apps/backend/tests/integration/database/test_private_watch.py) · [Stato](registro.md#esito-b07). Il profilo sintetico non apre canali di produzione. Nessuna regola viene risvegliata da una card.
+[Prove di servizio](../../../apps/backend/tests/integration/database/test_private_watch.py) · [Stato](registro.md#centro-notifiche). Il profilo sintetico non apre canali di produzione. Nessuna regola viene risvegliata da una card.
 
 <a id="scrittori-b06"></a>
 
@@ -176,7 +177,7 @@ Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccord
 | V42 | Versione opaca → riconciliazione B13 | 0 successi dedotti, 0 regole o tentativi autonomi. | NR |
 | V43 | Eco vecchia → risorsa B13 | 0 regressioni di versione, 0 attraversamenti verso altra connessione. | NR |
 | V44 | Pagina mista → cursore B13 | Al massimo 1 radice per fatto indipendente separabile, 0 per versione indivisibile incerta. Preservare la rilettura. | NR |
-| V45 | Modifica → due osservatori B06–07 | 1 card valida, 0 con stop vincente o al termine, 0 nuovi incarichi. | [B07 · servizio](registro.md#esito-b07), superficie da verificare |
+| V45 | Modifica → due osservatori B06–07 | 1 card valida, 0 con stop vincente o al termine, 0 nuovi incarichi. | [B07 · servizio e superficie](registro.md#centro-notifiche) |
 | V46 | Suggerimento → indice → stima B08–10 | 0 conferme, rafforzamenti o iniziative dalla copia. | NR |
 | V47 | Sorgente → ammissione B04, B12 | Copie accorpate, 1 controllo di rientro, 0 effetti del controllo. Stop disponibile. | NR |
 | V48 | Vecchio worker → riscontro e diagnosi B05 | Solo fatto ammesso, 0 discendenti, contatti o rinnovi. | NR |

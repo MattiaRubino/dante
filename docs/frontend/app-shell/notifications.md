@@ -1,0 +1,24 @@
+# Notifiche globali
+
+**Decisione di prodotto · 23 dicembre 2026 · H05 / B07.** Questo è il riferimento di interfaccia per il «pannello privato» di [42](../../architecture/ai/42-high-level-design/05-lavoro.md) e [43](../../architecture/ai/43-low-level-design/05-contratti.md). La [barra globale](p1-global-app-shell.md) ospita una campanella fra launcher e account. Lo stesso centro è raggiungibile da Home, Mondi e Oggi, anche senza una conversazione aperta. Escape o Chiudi restituiscono il controllo alla pagina.
+
+| Sezione | Cosa vede e può fare il titolare |
+|---|---|
+| Notifiche | Una sola scheda per avviso pubblicato. L’apertura mostra finestra, fuso, ora della verifica e carattere storico. «Verifica ora» legge di nuovo il calendario e presenta un risultato distinto. Nessuno spazio viene prenotato. |
+| Monitoraggi | Proposte da confermare e incarichi attivi. Per ogni incarico mostra condizioni, termine, ultima verifica valida, prossima verifica se prevista, controlli saltati o inconcludenti ed eventuali difficoltà. Permette di cambiare il termine o interrompere. |
+| Cronologia | Esiti conclusi, inclusa l’avvenuta pubblicazione. L’avviso rimane in Notifiche in un solo esemplare. |
+
+## Dalla domanda al controllo
+
+1. La [chat Home](../home/chat.md) risponde alla domanda sulla disponibilità continua nel calendario DANTE personale. Se c’è già spazio, l’incarico condizionale non parte. Un dato incompleto non dimostra l’assenza di spazio.
+2. Dopo un’assenza verificata, il titolare apre **Notifiche → Monitoraggi**. Prima della conferma legge fascia, durata continua, zona, frequenza di **15 minuti**, termine esclusivo e impegno a pubblicare qui al massimo un avviso al primo riscontro utile. La frequenza riguarda i monitoraggi del calendario. La pubblicazione e la lettura entro il termine non sono garantite.
+3. Solo **Conferma monitoraggio** autorizza il servizio a rivalutare condizione, proposta corrente, diritti, capacità e tempo residuo. Aprire il centro o ricaricare il turno non dà consenso. La proposta decade se il turno perde la posizione corrente o la conversazione è ritirata. Un incarico accettato è indipendente dalla chat. Per fermarlo usare Monitoraggi anche dopo aver eliminato la conversazione.
+4. La prima verifica è a 15 minuti dall’ammissione. Alle 12 con termine alle 14 sono ammessi sette controlli, dalle 12.15 alle 13.45. Una modifica del termine usa la zona dell’incarico e conserva la griglia. Un’ora ambigua o inesistente richiede correzione. La scadenza blocca nuove pubblicazioni. Un arresto non cancella una pubblicazione già conclusa.
+
+## Conteggio e confini
+
+La campanella conta le schede visibili senza prima apertura. **Solo aprire la singola scheda la segna come letta.** Consultare l’elenco, la cronologia o il contatore lascia invariato il dato. Le sessioni dello stesso titolare rileggono lo stesso stato dal server. Aperture ripetute conservano il primo istante. Il dato attesta l’apertura, senza inferire comprensione, preferenze o disinteresse.
+
+Le richieste usano il [client generato](../../../packages/api-client/src/index.ts), sessione, CSRF e riferimenti opachi. I dati della vista restano in memoria per identità e sessione. In caso di risposta incerta si rilegge lo stato. Il [servizio](../../../apps/backend/src/dante/modules/watches/api.py) valida il titolare e la revisione. Il [worker](../../../apps/backend/src/dante/modules/watches/runtime.py) richiede autorità indipendente fornita dall’host. Senza i prerequisiti il server non promette nuovi controlli. Nessun invio esterno, iniziativa spontanea o modifica del calendario.
+
+[Stato di verifica e limiti del candidato](../../workstreams/44-implementation-plan/registro.md#centro-notifiche) · [Implementazione della barra](../../../apps/web/src/app-shell/ui/notifications.tsx)
