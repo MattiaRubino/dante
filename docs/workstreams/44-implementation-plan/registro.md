@@ -33,7 +33,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B08 · Memoria personale e ritiro](blocchi.md#b08) | VERIFIED | [B08](#esito-b08) · Uscite locali R6, G17–18 e G24 per preferenze confermate. Esclusioni e prove residue nella matrice. |
 | [B09 · Ricerca e contesto integrati](blocchi.md#b09) | VERIFIED | [B09](#esito-b09) · Uscite locali G09–11 e simulazione in sola lettura G29. Limiti nella matrice. |
 | [B10 · Stime e adattamento](blocchi.md#b10) | VERIFIED | [B10](#esito-b10) · Uscite locali G19 e confronto sintetico G30. Nessuna politica reale abilitata. |
-| [B11 · Piano e comandi di dominio](blocchi.md#b11) | TODO | Provare necessità, versione vista, validità al commit e seguito obbligatorio per i comandi inclusi. |
+| [B11 · Piano e comandi di dominio](blocchi.md#b11) | IN PROGRESS | Provare necessità, versione vista, validità al commit e seguito obbligatorio per i comandi inclusi. |
 | [B12 · Proattività e attenzione](blocchi.md#b12) | TODO | Distinguere iniziativa e obbligo, rispettare attenzione, silenzio e occasioni già consumate. |
 | [B13 · Confine delle integrazioni](blocchi.md#b13) | TODO | Qualificare per operazione e versione. Tenere escluse le operazioni esterne prive di prova. |
 | [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | TODO | Riconciliare contratti, scenari, varianti, migrazioni, rientro e ritiro sulla composizione esatta. |
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B11 · superfici, prima della modifica.** Scelta del proprietario. Per la singola occorrenza collegare l’anteprima a due pulsanti in chat, «Confermo» e «No», con invio sospeso durante il salvataggio. «Fatto» è un esito in chat e richiede il commit. «Avvisami quando hai fatto» resta in chat. Solo una richiesta esplicita di notifica o alert attiva e2 nella campanella. Aggiornare regia, proiezione della cronologia, API e client generato, Home, Notifiche, traduzioni e prove PostgreSQL e browser. Provare ramo attivo, simulazione, rifiuto, messaggio finale, lettura individuale e separazione dal monitoraggio.
 
 **Delta B11 prima del codice.** Base locale e remota pulita `4019a98114d8aba95baebfd23b5fcff0f0b90a2f`, branch `codex/phase-2-ai`. Aggiungere `temporal/course_plan.py` e `test_plan_verification.py`, estendere il verificatore settimanale e il controfattuale. Collegare l’adozione di una singola attività materializzata al comando Temporal componibile, con riscontro autonomo e seguito differito. Aggiornare lettori, guardie, Dictionary, mapping, migrazione in avanti, registro, `test_occurrence_adoption.py`, prove di regressione e documentazione del candidato. Verificare oc16, preparazione, ramo, versione, X fermo, modifica fuori fascia, sessioni, ritiro, atomicità ed e2 senza ripetere e1. Nessuna autorizzazione alla serie, integrazione remota o migrazione su dati reali. Estensioni delle superfici subordinate alla scelta del proprietario.
 

@@ -54,10 +54,30 @@ export const NotificationPage = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.uuid(),
     /*#__PURE__*/ zod.null(),
   ]),
+  more_moves: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.uuid(),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   more_offers: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.uuid(),
     /*#__PURE__*/ zod.null(),
   ]),
+  moves: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.array(
+      /*#__PURE__*/ zod.object({
+        ends: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+        opened: /*#__PURE__*/ zod.union([
+          /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+          /*#__PURE__*/ zod.null(),
+        ]),
+        ref: /*#__PURE__*/ zod.uuid(),
+        starts: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+        zone: /*#__PURE__*/ zod.string(),
+      }),
+    ),
+  ),
   offers: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
       clause: /*#__PURE__*/ zod.uuid(),

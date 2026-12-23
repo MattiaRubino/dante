@@ -14,8 +14,10 @@ from tests.integration.database.watch_support import scene as scene
 from dante.modules.chat import move_receipt as receipt
 from dante.modules.chat import occurrence_move as move
 from dante.modules.chat.actions import confirm_instance
-from dante.modules.chat.contracts import ChatSend
+from dante.modules.chat.contracts import ChatSend, ChatWindow
+from dante.modules.chat.history import window
 from dante.modules.chat.origin import CommandBasis, Operation, resolve
+from dante.modules.chat.service import admit
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.availability import personal_day
 from dante.modules.temporal.personal_plan import ProtectedPlanError
@@ -34,7 +36,9 @@ from dante.platform.http.problem import ProblemError
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 ZONE = "Europe/Rome"
-DAY = date(2027, 1, 16)
+# Preserve the reference date while it is future, then use the next January.
+TODAY = datetime.now(UTC).date()
+DAY = date(max(2027, TODAY.year + int((TODAY.month, TODAY.day) >= (1, 15))), 1, 16)
 NEXT = DAY + timedelta(days=1)
 TARGET = datetime.combine(DAY, time(11, 30))
 
@@ -213,7 +217,7 @@ async def test_proof_cannot_survive_a_changed_basis(scene: Scenario, reason: str
         basis = replace(basis, predecessor=uuid7())
     else:
         basis = replace(basis, revision=basis.revision + 1)
-    with pytest.raises(ProtectedPlanError):
+    with pytest.raises(move.ActiveSessionError if reason == "session" else ProtectedPlanError):
         await accept(s, basis)
     async with s.factory.begin() as db:
         assert await db.scalar(select(PlanMoveReceiptRow)) is None
@@ -335,3 +339,63 @@ async def test_logout_fences_replay_and_delivery_without_erasing_the_fact(scene:
             "SELECT notice_state,result_state FROM dante.plan_move_receipt WHERE proposal_ref=%s",
             (plan.proposal,),
         ).fetchall() == [("PENDING", result.result)]
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "",
+        ". Avvisami quando hai fatto",
+        ", mandami una notifica",
+        ". Crea un alert",
+        ". Poi avvisami qui nel pannello. Non toccare la serie.",
+    ],
+)
+async def test_real_home_confirmation_control_and_optional_receipt(
+    scene: Scenario, suffix: str
+) -> None:
+    s = scene
+    await seed(s)
+    head = s.origin.turn
+
+    async def send(question: str, *, changed: bool = False) -> tuple[str, bool]:
+        nonlocal head
+        msg = ChatSend(id=s.chat, parent=head, head=head, request=uuid4(), question=question)
+        async with s.factory.begin() as db:
+            outcome, job = await admit(
+                db, s.ctx.principal, msg, 3600, identity=s.ctx, notices_available=True
+            )
+            assert job is None
+            assert outcome.turn
+            head = outcome.turn
+        async with s.factory.begin() as db:
+            page = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=s.chat),
+                session=s.ctx.principal.auth_session_ref,
+            )
+            latest = page.turns[-1]
+            assert latest.id == head
+            assert outcome.timeline_changed == changed, latest.answer
+            assert not any(t.instance_decision for t in page.turns[:-1])
+            return latest.answer or "", latest.instance_decision
+
+    command = f"Sposta solo Inglese del {DAY} alle 11:30"
+    simulated, buttons = await send(command + ". Solo anteprima.")
+    assert "Simulazione" in simulated
+    assert not buttons
+    text, buttons = await send(command)
+    assert buttons, text
+    assert "10:00\u201311:10 → 11:30\u201312:40" in text
+    assert "scartata" in (await send("No"))[0]
+    text, buttons = await send(command + suffix)
+    assert buttons, text
+    notify = any(word in suffix for word in ("notifica", "pannello", "alert"))
+    assert ("Notifiche" in text) == notify
+    result, buttons = await send("Confermo", changed=True)
+    assert result.startswith("Fatto")
+    assert not buttons
+    assert len(await receipt.recover(s.factory, s.ctx, 3600)) == int(notify)
+    async with s.factory.begin() as db:
+        assert await receipt.unread(db, s.ctx, 3600) == int(notify)

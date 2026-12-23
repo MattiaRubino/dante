@@ -253,6 +253,27 @@ html .home-shell.chat-wide {
 #dante-chat .answer p + p {
   margin-top: 10px;
 }
+#dante-chat .instance-decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+#dante-chat .instance-decision button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid #536783;
+  font-weight: 600;
+}
+#dante-chat .instance-decision button:first-child {
+  background: var(--ac);
+  border-color: transparent;
+  color: #071827;
+}
+#dante-chat .instance-decision button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 #dante-chat .lastline {
   display: flex;
   gap: 3px;

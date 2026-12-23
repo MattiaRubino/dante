@@ -4,11 +4,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   AuthenticatedSessionResponse,
   Item,
+  MoveCard,
   NotificationQuery,
   Terms,
   Window,
@@ -141,6 +142,35 @@ function Mandate({ item, busy, run }: Controls & { item: Item }) {
   );
 }
 
+function MoveNotice({ card, run, busy }: Controls & { card: MoveCard }) {
+  const { labels: l, range } = useLabels();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <article className="notice">
+      <button
+        type="button"
+        className="notice-summary"
+        disabled={busy}
+        aria-expanded={expanded}
+        onClick={() => {
+          setExpanded(!expanded);
+          if (!expanded && !card.opened)
+            run({ kind: 'openMove', ref: card.ref });
+        }}
+      >
+        <strong>{l.moveConfirmed}</strong>
+        {!card.opened && <b>{l.unread}</b>}
+      </button>
+      {expanded && (
+        <strong>
+          {range({ start: card.starts, end: card.ends }, card.zone)} ·{' '}
+          {card.zone}
+        </strong>
+      )}
+    </article>
+  );
+}
+
 function Notice({
   item,
   busy,
@@ -212,6 +242,19 @@ export function NotificationCenter({ session, onOpen }: Props) {
   const api = notificationsApi(session.csrf_token);
   const key = ['notifications', session.account_ref, session.auth_session_ref];
   const badgeKey = [...key, 'badge'];
+  useEffect(() => {
+    const refresh = () =>
+      void client.invalidateQueries({
+        queryKey: [
+          'notifications',
+          session.account_ref,
+          session.auth_session_ref,
+        ],
+      });
+    window.addEventListener('dante:placement-committed', refresh);
+    return () =>
+      window.removeEventListener('dante:placement-committed', refresh);
+  }, [client, session.account_ref, session.auth_session_ref]);
   const badge = useQuery({
     queryKey: badgeKey,
     queryFn: ({ signal }) => api.badge(signal),
@@ -223,8 +266,10 @@ export function NotificationCenter({ session, onOpen }: Props) {
     queryKey: [...key, 'pages', section],
     queryFn: ({ signal, pageParam }) => api.page(section, pageParam, signal),
     initialPageParam: null as Cursor,
-    getNextPageParam: ({ more, more_offers }) =>
-      more || more_offers ? { more, more_offers } : undefined,
+    getNextPageParam: ({ more, more_offers, more_moves }) =>
+      more || more_offers || more_moves
+        ? { more, more_offers, more_moves: more_moves ?? null }
+        : undefined,
     enabled: open,
     gcTime: 0,
     retry: false,
@@ -247,6 +292,7 @@ export function NotificationCenter({ session, onOpen }: Props) {
   const count = badge.isError ? 0 : (badge.data ?? 0);
   const pages = list.data?.pages ?? [];
   const items = pages.flatMap((page) => page.items);
+  const moves = pages.flatMap((page) => page.moves ?? []);
   const offers = pages.flatMap((page) => page.offers);
   function clear() {
     command.reset();
@@ -350,6 +396,10 @@ export function NotificationCenter({ session, onOpen }: Props) {
                       </button>
                     </article>
                   ))}
+                  {section === 'notifications' &&
+                    moves.map((card) => (
+                      <MoveNotice key={card.ref} card={card} {...controls} />
+                    ))}
                   {items.map((item) =>
                     section === 'notifications' ? (
                       <Notice
@@ -373,11 +423,14 @@ export function NotificationCenter({ session, onOpen }: Props) {
                       />
                     ),
                   )}
-                  {!items.length && !offers.length && !list.hasNextPage && (
-                    <p role="status">
-                      {l[('empty_' + section) as `empty_${typeof section}`]}
-                    </p>
-                  )}
+                  {!items.length &&
+                    !offers.length &&
+                    !moves.length &&
+                    !list.hasNextPage && (
+                      <p role="status">
+                        {l[('empty_' + section) as `empty_${typeof section}`]}
+                      </p>
+                    )}
                   {list.hasNextPage && (
                     <button
                       type="button"

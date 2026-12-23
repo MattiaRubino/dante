@@ -65,6 +65,7 @@ class ChatExchange(BaseModel):
     status: str
     quote: UUID | None
     excerpt: str | None
+    instance_decision: bool = False
     variants: list[UUID]
     created: datetime
     finished: datetime | None

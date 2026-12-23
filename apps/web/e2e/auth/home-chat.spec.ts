@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { create, openHome, dateAfter } from './temporal-user-journey-support';
 
 // The no-tools boundary is deterministic and free even on CI. Every other
 // layer, including the session cookie, CSRF, generated client and PostgreSQL, is real.
@@ -913,6 +914,91 @@ test('Global notifications keep confirmed monitoring outside chat', async ({
   await expect(center).toContainText('Interrotto');
   await control('Chiudi').click();
   await expect(center).toBeHidden();
+
+  // A move receipt is independent of monitoring and contains no private title.
+  await page.setViewportSize({ width: 1560, height: 940 });
+  const day = dateAfter(tomorrow, 2);
+  await openHome(page, day);
+  await create(page, {
+    kind: 'activity',
+    title: 'Conversazione',
+    date: day,
+    clock: '10:00',
+    recurrence: 'daily',
+    repeatCount: 2,
+  });
+  // The initial GET can be ready before the full native materialization
+  // cycle closes. A partial checkpoint is deliberately insufficient.
+  const checkpoint = () =>
+    page.waitForResponse(async (response) => {
+      if (
+        !response.url().endsWith('/api/v1/temporal/occurrences/checkpoint') ||
+        !response.ok()
+      )
+        return false;
+      const value = (await response.json().catch(() => null)) as {
+        start_date: string;
+        occurrence_count: number;
+      } | null;
+      return (
+        value?.start_date === dateAfter(day, -7) && value.occurrence_count === 2
+      );
+    });
+  await Promise.all([checkpoint(), openHome(page, day)]);
+  const move = 'Sposta solo Conversazione del ' + day + ' alle 11:30';
+  const yes = chat.getByRole('button', { name: 'Confermo', exact: true });
+  await send(move, 'Anteprima');
+  await chat.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(chat.locator('.answer').last()).toContainText(
+    'Proposta scartata',
+  );
+  await expect(yes).toHaveCount(0);
+  await send(
+    move.replace('11:30', '09:00') + '. Avvisami quando hai fatto.',
+    'Anteprima',
+  );
+  await expect(chat.locator('.answer').last()).not.toContainText('Notifiche');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/v1/chat/send',
+    async (route) => {
+      await gate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const refreshed = checkpoint();
+  await yes.click();
+  try {
+    await expect(chat.getByLabel('Scrivi a DANTE')).toBeDisabled();
+    await expect(yes).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(chat.locator('.answer').last()).toContainText('Fatto');
+  await expect(chat.getByLabel('Scrivi a DANTE')).toBeEnabled();
+  await expect(bell).toHaveText('');
+  await refreshed;
+  await send(move + ', mandami una notifica', 'Notifiche');
+  await yes.click();
+  await expect(chat.locator('.answer').last()).toContainText('Fatto');
+  await expect(yes).toHaveCount(0);
+  await expect(bell).toHaveText('1');
+  await bell.click();
+  const moved = center.getByRole('button', { name: /Spostamento confermato/ });
+  await expect(moved).toContainText('Da leggere');
+  await control('Chiudi').click();
+  await expect(bell).toHaveText('1');
+  await bell.click();
+  await moved.click();
+  await expect(center).toContainText('11:30');
+  await expect(center).not.toContainText('Conversazione');
+  await expect(moved).not.toContainText('Da leggere');
+  await control('Chiudi').click();
+  await expect(bell).toHaveText('');
 });
 
 test('Personal memory shares one decision across chat and account settings', async ({

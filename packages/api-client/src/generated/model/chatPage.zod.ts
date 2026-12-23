@@ -6,6 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatPageTurnsItemInstanceDecisionDefault = false;
 export const ChatPage = /*#__PURE__*/ zod.object({
   head: /*#__PURE__*/ zod.uuid(),
   item: /*#__PURE__*/ zod.object({
@@ -49,6 +50,10 @@ export const ChatPage = /*#__PURE__*/ zod.object({
         /*#__PURE__*/ zod.null(),
       ]),
       id: /*#__PURE__*/ zod.uuid(),
+      instance_decision: /*#__PURE__*/ zod._default(
+        /*#__PURE__*/ zod.boolean(),
+        chatPageTurnsItemInstanceDecisionDefault,
+      ),
       parent: /*#__PURE__*/ zod.union([
         /*#__PURE__*/ zod.uuid(),
         /*#__PURE__*/ zod.null(),

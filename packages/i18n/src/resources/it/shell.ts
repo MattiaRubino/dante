@@ -58,6 +58,7 @@ export const shell = {
     conflict: 'La memoria è cambiata. Ricarica prima di decidere di nuovo.',
   },
   notifications: {
+    moveConfirmed: 'Spostamento confermato',
     notifications: 'Notifiche',
     monitoring: 'Monitoraggi',
     history: 'Cronologia',

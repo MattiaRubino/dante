@@ -6,6 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatExchangeInstanceDecisionDefault = false;
 export const ChatExchange = /*#__PURE__*/ zod.object({
   answer: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.string(),
@@ -21,6 +22,10 @@ export const ChatExchange = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.null(),
   ]),
   id: /*#__PURE__*/ zod.uuid(),
+  instance_decision: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod.boolean(),
+    chatExchangeInstanceDecisionDefault,
+  ),
   parent: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.uuid(),
     /*#__PURE__*/ zod.null(),

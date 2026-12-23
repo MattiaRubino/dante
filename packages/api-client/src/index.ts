@@ -5,6 +5,7 @@ export {
   memoryApply,
   notificationBadge,
   notificationOpen,
+  notificationMoveOpen,
   notificationList,
   notificationConfirm,
   notificationStop,

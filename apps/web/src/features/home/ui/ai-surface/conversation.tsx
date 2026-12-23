@@ -495,6 +495,8 @@ function Workspace({
     const admitted = (sync: readonly string[], target?: string) => {
       if (!current()) return false;
       synchronize(sync);
+      if (sync.includes('timeline') && last?.instance_decision)
+        window.dispatchEvent(new Event('dante:placement-committed'));
       uncertain.delete(draftKey);
       if (scratch.id === id) setScratch(blank());
       const destination = target ? id + ':' + target : id;
@@ -602,6 +604,15 @@ function Workspace({
     edit,
     quote,
     again,
+    decide: (ref: string, text: string) => {
+      if (
+        page?.head === ref &&
+        page.tip === ref &&
+        last?.id === ref &&
+        last.instance_decision
+      )
+        void send({ text });
+    },
     branch: (target: string) => select({ id, stored: true, branch: target }),
   };
   const libraryLabel = t('Cronologia chat', 'Chat history');
@@ -801,7 +812,9 @@ function Workspace({
                 drafts={drafts}
                 id={draftKey}
                 controller={field}
-                disabled={stored && !page}
+                disabled={
+                  (stored && !page) || (busy && !!last?.instance_decision)
+                }
                 send={send}
                 busy={busy || !online || waiting}
                 pending={

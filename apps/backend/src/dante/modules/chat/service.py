@@ -91,6 +91,7 @@ async def admit(
     *,
     identity: DanteContext | None = None,
     watch_cadence: int | None = None,
+    notices_available: bool = False,
 ) -> tuple[ChatReceipt, Job | None]:
     account = principal.account_ref
     now = datetime.now(UTC)
@@ -345,7 +346,19 @@ async def admit(
             }:
                 await require_interactive(db, view, idle, lock=True)
             action = await actions.handle(
-                db, view, q, parent, now, c.revision + int(c.head_ref is not None), turn, basis
+                db,
+                view,
+                q,
+                parent,
+                now,
+                c.revision + int(c.head_ref is not None),
+                turn,
+                basis,
+                intake=replace(
+                    intake, branch=c.chat_ref, revision=c.revision + int(c.head_ref is not None)
+                ),
+                idle=idle,
+                notices_available=notices_available,
             )
             if action:
                 reply = action.reply

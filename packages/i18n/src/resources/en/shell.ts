@@ -60,6 +60,7 @@ export const shell = {
     conflict: 'Memory has changed. Reload before deciding again.',
   },
   notifications: {
+    moveConfirmed: 'Move confirmed',
     notifications: 'Notifications',
     monitoring: 'Monitoring',
     history: 'History',

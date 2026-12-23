@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dante.auth.dependencies import get_auth_service
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
+from dante.modules.chat import move_receipt
 from dante.modules.chat.contracts import ChatOutcomeQuery
 from dante.platform.config.settings import Environment
 from dante.platform.http.problem import ProblemError
@@ -34,9 +35,12 @@ class NotificationQuery(NotificationInput):
     section: Literal["notifications", "monitoring", "history"]
     before: UUID | None = None
     offers_before: UUID | None = None
+    moves_before: UUID | None = None
 
 
 class NotificationPage(BaseModel):
+    moves: list[move_receipt.MoveCard] = Field(default_factory=list)
+    more_moves: UUID | None = None
     items: list[Item]
     offers: list[Offer]
     more: UUID | None
@@ -125,12 +129,19 @@ async def listing(q: NotificationQuery, request: Request, ctx: Context) -> Notif
     if service is None:
         return NotificationPage(items=[], offers=[], more=None, more_offers=None)
     with _boundary():
+        moves: tuple[move_receipt.MoveCard, ...] = ()
+        if q.section == "notifications":
+            await move_receipt.recover(service.factory, ctx, service.idle)
+            async with service.factory.begin() as db:
+                moves = await move_receipt.cards(db, ctx, service.idle, before=q.moves_before)
         watches = await service.inventory(before=q.before, section=q.section, limit=21)
         offers: list[Offer] = []
         cursor = None
         if q.section == "monitoring":
             offers, cursor = await service.offers(q.offers_before)
         return NotificationPage(
+            moves=list(moves[:20]),
+            more_moves=moves[19].ref if len(moves) > 20 else None,
             items=[w for w in watches[:20] if q.section != "notifications" or w.card is not None],
             offers=offers,
             more=watches[19].ref if len(watches) > 20 else None,
@@ -175,15 +186,31 @@ class NotificationBadge(BaseModel):
     unread: int = Field(ge=0)
 
 
+async def _badge(service: Panel) -> NotificationBadge:
+    await move_receipt.recover(service.factory, service.ctx, service.idle)
+    async with service.factory.begin() as db:
+        count = await move_receipt.unread(db, service.ctx, service.idle)
+    return NotificationBadge(unread=count + await service.unread())
+
+
+@router.post("/open-move", operation_id="notificationMoveOpen")
+async def open_move(q: WatchTarget, service: OwnerPanel) -> NotificationBadge:
+    with _boundary():
+        async with service.factory.begin() as db:
+            if not await move_receipt.cards(db, service.ctx, service.idle, open_ref=q.ref):
+                raise WorkError("missing")
+        return await _badge(service)
+
+
 @router.post("/badge", operation_id="notificationBadge")
 async def badge(request: Request, ctx: Context) -> NotificationBadge:
     with _boundary():
         service = for_owner(request, ctx)
-        return NotificationBadge(unread=await service.unread() if service else 0)
+        return await _badge(service) if service else NotificationBadge(unread=0)
 
 
 @router.post("/open", operation_id="notificationOpen")
 async def opened(q: OpenNotification, service: OwnerPanel) -> NotificationBadge:
     with _boundary():
         await service.opened(q.ref, q.card)
-        return NotificationBadge(unread=await service.unread())
+        return await _badge(service)

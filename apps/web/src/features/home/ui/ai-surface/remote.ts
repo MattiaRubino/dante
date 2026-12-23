@@ -49,6 +49,14 @@ function projectWindow(q: ChatWindow, page: ChatPage) {
     throw new ChatFault('conflict');
   for (const [index, turn] of turns.entries()) {
     if (
+      (turn.instance_decision &&
+        (page.item.archived ||
+          page.item.pending ||
+          turn.status !== 'completed' ||
+          !turn.answer ||
+          turn.id !== page.head ||
+          turn.id !== page.tip ||
+          page.newer)) ||
       seen.has(turn.id) ||
       requests.has(turn.request) ||
       !turn.variants.includes(turn.id) ||

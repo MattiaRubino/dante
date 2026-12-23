@@ -5010,6 +5010,11 @@
             "title": "Id",
             "type": "string"
           },
+          "instance_decision": {
+            "default": false,
+            "title": "Instance Decision",
+            "type": "boolean"
+          },
           "parent": {
             "anyOf": [
               {
@@ -10282,6 +10287,44 @@
         "title": "MemoryResult",
         "type": "object"
       },
+      "MoveCard": {
+        "properties": {
+          "ends": {
+            "format": "date-time",
+            "title": "Ends",
+            "type": "string"
+          },
+          "opened": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "starts": {
+            "format": "date-time",
+            "title": "Starts",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": ["ref", "starts", "ends", "zone", "opened"],
+        "title": "MoveCard",
+        "type": "object"
+      },
       "MovePart": {
         "additionalProperties": false,
         "properties": {
@@ -10510,6 +10553,18 @@
             ],
             "title": "More"
           },
+          "more_moves": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Moves"
+          },
           "more_offers": {
             "anyOf": [
               {
@@ -10521,6 +10576,13 @@
               }
             ],
             "title": "More Offers"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/MoveCard"
+            },
+            "title": "Moves",
+            "type": "array"
           },
           "offers": {
             "items": {
@@ -10548,6 +10610,18 @@
               }
             ],
             "title": "Before"
+          },
+          "moves_before": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moves Before"
           },
           "offers_before": {
             "anyOf": [
@@ -34928,6 +35002,45 @@
           }
         },
         "summary": "Opened",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/open-move": {
+      "post": {
+        "operationId": "notificationMoveOpen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchTarget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationBadge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Move",
         "tags": ["notifications"]
       }
     },

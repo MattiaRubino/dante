@@ -5153,6 +5153,70 @@ export const notificationOpen = async (
   } as notificationOpenResponse;
 };
 
+export type notificationMoveOpenResponse200 = {
+  data: NotificationBadge;
+  status: 200;
+};
+
+export type notificationMoveOpenResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type notificationMoveOpenResponseSuccess =
+  notificationMoveOpenResponse200 & {
+    headers: Headers;
+  };
+export type notificationMoveOpenResponseError =
+  notificationMoveOpenResponse422 & {
+    headers: Headers;
+  };
+
+export type notificationMoveOpenResponse =
+  notificationMoveOpenResponseSuccess | notificationMoveOpenResponseError;
+
+export const getNotificationMoveOpenUrl = () => {
+  return `/api/v1/notifications/open-move`;
+};
+
+/**
+ * @summary Open Move
+ */
+export const notificationMoveOpen = async (
+  watchTarget: WatchTarget,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationMoveOpenResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getNotificationMoveOpenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(watchTarget),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationMoveOpenResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationMoveOpenResponse;
+};
+
 export type notificationRefreshResponse200 = {
   data: CheckResult;
   status: 200;

@@ -5,7 +5,7 @@ from datetime import datetime
 from hashlib import sha256
 from uuid import UUID, uuid7
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
@@ -149,7 +149,7 @@ async def recover(
 
 
 @dataclass(frozen=True, slots=True)
-class Card:
+class MoveCard:
     ref: UUID
     starts: datetime
     ends: datetime
@@ -164,7 +164,7 @@ async def cards(
     *,
     open_ref: UUID | None = None,
     before: UUID | None = None,
-) -> tuple[Card, ...]:
+) -> tuple[MoveCard, ...]:
     await require_interactive(db, ctx, idle, lock=True)
     query = select(Row).where(
         Row.account_ref == ctx.principal.account_ref,
@@ -188,5 +188,23 @@ async def cards(
         if open_ref and not row.opened_at:
             row.opened_at = await now(db)
             await db.flush()
-        result.append(Card(row.card_ref, row.starts_at, row.ends_at, row.zone_id, row.opened_at))
+        result.append(
+            MoveCard(row.card_ref, row.starts_at, row.ends_at, row.zone_id, row.opened_at)
+        )
     return tuple(result)
+
+
+async def unread(db: AsyncSession, ctx: DanteContext, idle: int) -> int:
+    await require_interactive(db, ctx, idle, lock=True)
+    return (
+        await db.execute(
+            select(func.count())
+            .select_from(Row)
+            .where(
+                Row.account_ref == ctx.principal.account_ref,
+                Row.self_person_ref == ctx.self_person_ref,
+                Row.notice_state == "PUBLISHED",
+                Row.opened_at.is_(None),
+            )
+        )
+    ).scalar_one()

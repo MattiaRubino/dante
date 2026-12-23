@@ -13,6 +13,12 @@ export const NotificationListBody = /*#__PURE__*/ zod.object({
       /*#__PURE__*/ zod.null(),
     ]),
   ),
+  moves_before: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.uuid(),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   offers_before: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
       /*#__PURE__*/ zod.uuid(),

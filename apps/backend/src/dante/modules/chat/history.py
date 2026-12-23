@@ -12,7 +12,7 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from .actions import changed
+from .actions import changed, instance_button
 from .availability import Historical
 from .contracts import (
     ChatChange,
@@ -212,7 +212,9 @@ async def outcome(
     )
 
 
-async def window(db: AsyncSession, owner: UUID, q: ChatWindow) -> ChatPage:
+async def window(
+    db: AsyncSession, owner: UUID, q: ChatWindow, *, session: UUID | None = None
+) -> ChatPage:
     c = await owned(db, owner, q.id)
     if not c or c.deleted or not c.head_ref:
         raise problem("missing", 404)
@@ -257,6 +259,12 @@ async def window(db: AsyncSession, owner: UUID, q: ChatWindow) -> ChatPage:
                 status=r.status,
                 quote=r.quote_ref,
                 excerpt=r.quotation,
+                instance_decision=bool(
+                    not c.archived
+                    and r.status == "completed"
+                    and tip == c.head_ref == r.turn_ref
+                    and instance_button(r, session, c.revision)
+                ),
                 variants=variants[r.parent_ref],
                 created=r.created_at,
                 finished=r.finished_at,

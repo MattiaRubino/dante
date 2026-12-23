@@ -80,7 +80,9 @@ async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
         idle = get_auth_service(request).session_idle_seconds
         async with private_read(db, ctx, idle, uuid7(), ReadOperation.HISTORY):
             await recover(db, ctx.principal.account_ref)
-            return await window(db, ctx.principal.account_ref, q)
+            return await window(
+                db, ctx.principal.account_ref, q, session=ctx.principal.auth_session_ref
+            )
 
 
 @router.post("/change", operation_id="chatChange")
@@ -110,6 +112,7 @@ async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTas
                 get_auth_service(request).session_idle_seconds,
                 identity=ctx,
                 watch_cadence=cadence,
+                notices_available=notifications is not None,
             )
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) in {"40001", "40P01"}:

@@ -14,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.change_intent import changes
 from dante.modules.intelligence.application.timeline_intent import Operation, Request, parse
+from dante.modules.intelligence.application.turn_graph import Intake
+from dante.modules.intelligence.application.turn_policy import instance_request
 from dante.modules.intelligence.application.week_intent import looks_like
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import authoring, personal_plan
@@ -109,13 +111,31 @@ class Ticket(BaseModel):
     after: personal_plan.Source | None = None
 
 
+Saved = Ticket | Bundle | week.Proposal | occurrence_move.Offer | occurrence_move.Applied
+
+
+def instance_button(row: ChatTurnRow, session: UUID | None, revision: int) -> bool:
+    if not session or not row.timeline_action:
+        return False
+    try:
+        plan = occurrence_move.Offer.model_validate_json(row.timeline_action)
+    except ValueError:
+        return False
+    return (plan.session, plan.proposal, plan.conversation, plan.revision) == (
+        session,
+        row.turn_ref,
+        row.chat_ref,
+        revision,
+    )
+
+
 @dataclass(frozen=True)
 class Result:
     reply: Reply
-    ticket: Ticket | Bundle | week.Proposal | None = None
+    ticket: Saved | None = None
 
 
-_saved: TypeAdapter[Ticket | Bundle | week.Proposal] = TypeAdapter(Ticket | Bundle | week.Proposal)
+_saved: TypeAdapter[Saved] = TypeAdapter(Saved)
 
 
 def changed(data: str | None) -> bool:
@@ -298,6 +318,10 @@ async def handle(
     turn: UUID,
     basis: CommandBasis,
     interpreted: Request | None = None,
+    *,
+    intake: Intake | None = None,
+    idle: int | None = None,
+    notices_available: bool = False,
 ) -> Result | None:
     it = q.language == "it"
 
@@ -314,6 +338,77 @@ async def handle(
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
     pending = _saved.validate_json(saved) if saved else None
+    instance = instance_request(intake) if intake and not interpreted else None
+    if instance or (isinstance(pending, occurrence_move.Offer) and answer in _CONFIRM | _CANCEL):
+        if q.source or q.quote or q.excerpt or q.parent != q.head:
+            return say(
+                "Invia un messaggio senza citazioni sul ramo attivo.",
+                "Send an unquoted message on the active branch.",
+            )
+        try:
+            async with db.begin_nested():
+                if instance and intake:
+                    require(
+                        basis.operation
+                        is (HomeOperation.SIMULATE if instance.simulate else HomeOperation.PROPOSE)
+                    )
+                    require(not instance.notify or notices_available)
+                    reviewed = await occurrence_move.from_intake(db, ctx, intake, instance, turn)
+                    old = reviewed.source
+                    time_range = f"{old.start:%H:%M}\u2013{old.end:%H:%M} → {reviewed.start:%H:%M}\u2013{reviewed.end:%H:%M}"
+                    summary = f"{literal(reviewed.title)} · {reviewed.start.date()} · {reviewed.zone}\n\n{time_range}"
+                    if instance.simulate:
+                        return say(
+                            "Simulazione · nessuna modifica\n\n" + summary,
+                            "Simulation · no changes\n\n" + summary,
+                        )
+                    scope = (
+                        "Sposto solo questa occorrenza. La serie resta invariata."
+                        if it
+                        else "Only this occurrence will move. The series stays unchanged."
+                    )
+                    if reviewed.notify:
+                        scope += (
+                            " La ricevuta arriverà in Notifiche dopo lo spostamento, prima del nuovo inizio."
+                            if it
+                            else "The receipt will follow in Notifications after the move, before the new start."
+                        )
+                    return Result(
+                        Reply(
+                            ("Anteprima" if it else "Preview") + " · " + summary + "\n\n" + scope
+                        ),
+                        reviewed,
+                    )
+                if answer in _CANCEL:
+                    return say(
+                        "Proposta scartata. Nessuna modifica.", "Proposal discarded. No changes."
+                    )
+                if not isinstance(pending, occurrence_move.Offer) or not parent or idle is None:
+                    raise personal_plan.ProtectedPlanError
+                require(not pending.notify or notices_available)
+                accepted = await confirm_instance(db, ctx, q, parent, basis, idle)
+                message = (
+                    ("Fatto" if it else "Done")
+                    + f" · {pending.start.date()} · {pending.start:%H:%M}\u2013{pending.end:%H:%M} · {pending.zone}"
+                )
+                return Result(
+                    Reply(message),
+                    occurrence_move.Applied(
+                        placement=accepted.result, operation=accepted.operation
+                    ),
+                )
+        except RefusalError as exc:
+            return say(exc.it + " Nessuna modifica.", exc.en + " No changes.")
+        except occurrence_move.ActiveSessionError:
+            return say(
+                "La sessione di questa occorrenza è in corso. Nessuna modifica.",
+                "This occurrence has an active session. No changes.",
+            )
+        except ValueError, RuntimeError, LookupError, OverflowError, ProblemError, SQLAlchemyError:
+            return say(
+                "Nessuna modifica. Controlla l\u2019occorrenza nella Timeline e chiedi una nuova anteprima.",
+                "No changes. Check the occurrence in Timeline and request a fresh preview.",
+            )
     planning = interpreted is None and looks_like(q.question)
     if req and not (q.source or q.quote):
         expected = HomeOperation.SIMULATE if req.simulate else HomeOperation.PROPOSE

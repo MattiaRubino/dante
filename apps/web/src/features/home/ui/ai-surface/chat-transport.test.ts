@@ -18,6 +18,7 @@ function fixture() {
     request: crypto.randomUUID(),
     question: 'One',
     answer: 'First',
+    instance_decision: false,
     status: 'completed',
     created,
     finished: created,
@@ -90,6 +91,18 @@ describe('authenticated chat windows', () => {
     expect(nextRead(page, null, now - 1)).toBe(1100);
     expect(nextRead({ ...page, head: turn }, null, now)).toBe(1100);
     expect(nextRead(page, Error('offline'), now)).toBe(false);
+  });
+  it('allows a decision only on the active completed head', async () => {
+    const page = fixture();
+    page.turns[1]!.instance_decision = true;
+    expect((await transport(page).read()).turns[1]?.instance_decision).toBe(
+      true,
+    );
+    page.turns[0]!.instance_decision = true;
+    await expect(transport(page).read()).rejects.toThrow('conflict');
+    page.turns[0]!.instance_decision = false;
+    page.item.archived = true;
+    await expect(transport(page).read()).rejects.toThrow('conflict');
   });
   it('uses the generated request with the session CSRF proof, no redirects and no cache', async () => {
     const page = fixture();

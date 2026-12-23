@@ -5,6 +5,7 @@ import {
   Receipt,
   notificationBadge,
   notificationOpen,
+  notificationMoveOpen,
   notificationList,
   notificationConfirm,
   notificationRefresh,
@@ -17,13 +18,18 @@ import {
 import { createWebFetch } from '../../platform/api/web-fetch';
 
 export type Action =
+  | { kind: 'openMove'; ref: string }
   | { kind: 'confirm'; offer: Offer }
   | { kind: 'stop'; item: Item }
   | { kind: 'revise'; item: Item; deadline: string }
   | { kind: 'open'; item: Item; card: string }
   | { kind: 'refresh'; item: Item };
 
-export type Cursor = { more: string | null; more_offers: string | null } | null;
+export type Cursor = {
+  more: string | null;
+  more_offers: string | null;
+  more_moves: string | null;
+} | null;
 
 export function notificationsApi(token: string) {
   const send = createWebFetch(globalThis.fetch);
@@ -70,13 +76,14 @@ export function notificationsApi(token: string) {
               section,
               before: cursor?.more,
               offers_before: cursor?.more_offers,
+              moves_before: cursor?.more_moves,
             },
             { signal },
             transport,
           )
         ).data,
       );
-      // The two collections can run out independently. Never append their first page twice.
+      // The collections can run out independently. Never append their first page twice.
       if (cursor && !cursor.more) {
         result.items = [];
         result.more = null;
@@ -84,6 +91,10 @@ export function notificationsApi(token: string) {
       if (cursor && !cursor.more_offers) {
         result.offers = [];
         result.more_offers = null;
+      }
+      if (cursor && !cursor.more_moves) {
+        result.moves = [];
+        result.more_moves = null;
       }
       return result;
     },
@@ -95,6 +106,10 @@ export function notificationsApi(token: string) {
             .data,
         );
       }
+      if (action.kind === 'openMove')
+        return NotificationBadge.parse(
+          (await notificationMoveOpen({ ref: action.ref }, {}, transport)).data,
+        );
       const { ref, revision } = action.item;
       if (action.kind === 'open')
         return NotificationBadge.parse(

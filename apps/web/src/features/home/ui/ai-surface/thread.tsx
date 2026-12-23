@@ -19,6 +19,7 @@ type Operations = {
   quote: (turn: ChatExchange, text: string) => void;
   again: (turn: ChatExchange) => void;
   branch: (id: string) => void;
+  decide: (id: string, answer: string) => void;
 };
 function Copy({ text }: { text: string }) {
   const [state, set] = useState(0);
@@ -146,6 +147,28 @@ const Exchange = memo(function Exchange({
                       )
                     : t('Risposta incompleta.', 'Incomplete reply.')}
           </p>
+        )}
+        {turn.instance_decision && turn.answer && (
+          <div
+            className="instance-decision"
+            role="group"
+            aria-label={t('Spostamento', 'Move')}
+          >
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => ops.decide(turn.id, t('Confermo', 'Confirm'))}
+            >
+              {t('Confermo', 'Confirm')}
+            </button>
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => ops.decide(turn.id, 'No')}
+            >
+              No
+            </button>
+          </div>
         )}
         <div className="lastline">
           {turn.answer && <Copy text={turn.answer} />}

@@ -6,10 +6,17 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.turn_graph import Intake
+from dante.modules.intelligence.application.turn_policy import (
+    InstanceRequest,
+    Occurrence,
+    Scope,
+    partition,
+)
 from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
 from dante.modules.temporal.occurrence import CalendarCoordinate, OccurrenceApplication
@@ -23,6 +30,17 @@ from .access import require_interactive
 from .change_basis import require, unique
 from .origin import CommandBasis, Operation
 from .timeline_checks import validate_clock, window
+
+
+class ActiveSessionError(personal_plan.ProtectedPlanError):
+    """The owner has started recording this activity or its occurrence."""
+
+
+class Applied(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    state: Literal["applied"] = "applied"
+    placement: UUID
+    operation: str
 
 
 class Offer(BaseModel):
@@ -73,6 +91,17 @@ async def _snapshot(
     placed = unique([x for x in proof.occupied if x.schedule == row.schedule_ref])
     if not placed.occurrence:
         raise personal_plan.ProtectedPlanError
+    if await db.scalar(
+        text("""SELECT EXISTS(
+        SELECT FROM dante.list_self_subject_sessions(:actor,:activity) WHERE ended_at IS NULL
+        UNION ALL SELECT FROM dante.list_self_subject_sessions(:actor,:occurrence) WHERE ended_at IS NULL)"""),
+        {
+            "actor": ctx.self_person_ref,
+            "activity": row.activity_ref,
+            "occurrence": placed.occurrence,
+        },
+    ):
+        raise ActiveSessionError
     source = await personal_plan.inspect_source(
         db, ctx, row.activity_ref, title, occurrence=placed.occurrence
     )
@@ -156,6 +185,44 @@ async def preview(
         notify=notify,
         proof=stamp,
     )
+
+
+async def from_intake(
+    db: AsyncSession, ctx: DanteContext, turn: Intake, request: InstanceRequest, proposal: UUID
+) -> Offer:
+    require(turn.owner == ctx.principal.account_ref and turn.zone == ctx.effective_zone_id)
+    plan = await preview(
+        db,
+        ctx,
+        title=request.title,
+        start=request.start,
+        now=turn.accepted,
+        proposal=proposal,
+        revision=turn.revision,
+        conversation=turn.branch,
+        notify=request.notify,
+    )
+    if not plan.source.occurrence:
+        raise personal_plan.ProtectedPlanError
+    bounds = _occupied(plan.source, plan.zone)
+    target = Occurrence(
+        request.label,
+        plan.source.occurrence,
+        plan.source.state,
+        plan.rule,
+        bounds.start,
+        bounds.end,
+    )
+    verified = partition(turn, Scope(own_calendar=True, occurrences=(target,)))
+    require(
+        verified.preview
+        and verified.preview.matches(
+            target,
+            resolve_local_time(plan.start, plan.zone),
+            resolve_local_time(plan.end, plan.zone),
+        )
+    )
+    return plan
 
 
 async def accept(

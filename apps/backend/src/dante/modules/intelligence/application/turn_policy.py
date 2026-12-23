@@ -147,7 +147,9 @@ _MOVE = re.compile(
     re.I,
 )
 _FOLLOW = re.compile(
-    r"(?P<panel_after_success>poi avvisami qui nel pannello|then notify me (?:here )?in the panel)",
+    r"(?P<panel_after_success>poi avvisami qui nel pannello|then notify me (?:here )?in the panel|"
+    r"(?:(?:e|poi) )?(?:(?:mandami|inviami|metti|crea|pubblica) (?:una notifica|un alert)(?: quando hai fatto)?|avvisami in notifiche)|"
+    r"(?:(?:and|then) )?(?:send me (?:a notification|an alert)|notify me in notifications)(?: when done)?)",
     re.I,
 )
 _SERIES = re.compile(
@@ -311,6 +313,9 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     )
 
 
+_ACK = re.compile(r"(?:(?:e|poi) )?avvisami quando hai fatto|(?:then )?let me know when done", re.I)
+
+
 def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
     expected: set[Anchor] = set()
     sources: list[str] = []
@@ -327,6 +332,17 @@ def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
                 return _single(t, "move", State.NEEDS_INPUT, "correction")
             expected.update(_anchors(p, s.ref, start + correction.end(), "change"))
             preview = True
+        if not move and ", " in text:
+            prefix, _, tail = text.rpartition(", ")
+            if extra := _FOLLOW.fullmatch(tail):
+                follow.append(s.ref)
+                expected.update(_anchors(extra, s.ref, start + len(prefix) + 2, "followup"))
+                text = prefix
+            elif _ACK.fullmatch(tail):
+                text = prefix
+        if move and _ACK.fullmatch(text):
+            sources.append(s.ref)
+            continue
         if (m := _MOVE.fullmatch(text)) and not move:
             move = m
         elif (m := _FOLLOW.fullmatch(text)) and move and not follow:
@@ -392,6 +408,52 @@ def partition(turn: Intake, scope: Scope, proposal: Candidate | None = None) -> 
 
 
 @dataclass(frozen=True, slots=True)
+class InstanceRequest:
+    label: str
+    title: str
+    start: datetime
+    simulate: bool
+    notify: bool
+
+
+def instance_request(turn: Intake) -> InstanceRequest | None:
+    """Bind the entire direct clause graph to a dated, uniquely resolvable title."""
+    if len(turn.text) > 480 or "?" in turn.text or not (match := _MOVE.match(turn.text.strip())):
+        return None
+    outcome = partition(turn, Scope())
+    part = outcome.part("move")
+    if not part or part.reason != "target_or_time":
+        return None
+    name = re.fullmatch(
+        r"(?:solo|only) (?:l['\u2019]occorrenza |the occurrence )?(.{1,160}?) (?:del|il|on) (\d{4}-\d{2}-\d{2}|oggi|domani|today|tomorrow)",
+        match["target"],
+        re.I,
+    )
+    if not name:
+        return None
+    today = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
+    token = name[2].lower()
+    try:
+        day = (
+            date.fromisoformat(token)
+            if token[0].isdigit()
+            else today + timedelta(days=int(token in ("domani", "tomorrow")))
+        )
+        clock = _civil(match["new_start"], turn.accepted, turn.zone)
+        start = datetime.combine(day, clock.time())
+    except ValueError, OverflowError:
+        return None
+    simulation = "preview_only" in part.constraints
+    return InstanceRequest(
+        match["target"],
+        name[1],
+        start,
+        simulation,
+        not simulation and outcome.part("panel") is not None,
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class NativePlan[T]:
     graph: ClauseGraph
     reading: T | None = None
@@ -430,6 +492,8 @@ def home_plan[T](
         except ValueError:
             return result("plan_clarification", State.NEEDS_INPUT)
         return result("simulate" if simulate else "propose")
+    if instance := instance_request(turn):
+        return result("simulate" if instance.simulate else "propose")
     reading = recognize(text, day)
     if reading is not None:
         return result("read", reading=reading)
