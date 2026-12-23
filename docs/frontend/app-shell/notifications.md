@@ -4,9 +4,17 @@
 
 | Sezione | Cosa vede e può fare il titolare |
 |---|---|
-| Notifiche | Una sola scheda per avviso pubblicato. L’apertura mostra finestra, fuso, ora della verifica e carattere storico. «Verifica ora» legge di nuovo il calendario e presenta un risultato distinto. Nessuno spazio viene prenotato. |
+| Notifiche | Una sola scheda per avviso pubblicato. Per la disponibilità l’apertura mostra finestra, fuso, ora della verifica e carattere storico. «Verifica ora» legge di nuovo il calendario e presenta un risultato distinto. Nessuno spazio viene prenotato. |
 | Monitoraggi | Proposte da confermare e incarichi attivi. Per ogni incarico mostra condizioni, termine, ultima verifica valida, prossima verifica se prevista, controlli saltati o inconcludenti ed eventuali difficoltà. Permette di cambiare il termine o interrompere. |
 | Cronologia | Esiti conclusi, inclusa l’avvenuta pubblicazione. L’avviso rimane in Notifiche in un solo esemplare. |
+
+<a id="spostamento"></a>
+
+## Spostamento confermato
+
+**Decisione del proprietario · 23 dicembre 2026.** Per una [singola occorrenza](../home/chat.md#occorrenza) l’esito ordinario è «Fatto» in chat. Anche «avvisami quando hai fatto» resta in chat. Solo la richiesta esplicita di una notifica o di un alert aggiunge una ricevuta privata dopo la conferma. Il servizio locale riprende l’obbligo alle richieste autenticate del contatore o dell’elenco, fino al nuovo inizio escluso. L’anteprima segnala il termine. Una mancata pubblicazione non annulla lo spostamento.
+
+La scheda **Spostamento confermato** mostra all’apertura data, orario confermato e fuso, senza il titolo privato. Attesta l’operazione già riuscita. Non avvia controlli periodici. Segue la stessa regola di conteggio e prima apertura degli altri avvisi. [Verifiche](../../workstreams/44-implementation-plan/registro.md#esito-b11).
 
 ## Dalla domanda al controllo
 

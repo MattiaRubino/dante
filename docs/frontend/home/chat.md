@@ -2,6 +2,18 @@
 
 **Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
+<a id="occorrenza"></a>
+
+## Spostare una sola occorrenza
+
+**Decisione del proprietario · 23 dicembre 2026.** Scrivi per esempio «Sposta solo Inglese del 2027-01-16 alle 11:30». Occorrono il titolo della singola attività materializzata, la data e il nuovo inizio nello stesso giorno. L’anteprima mostra il vecchio e il nuovo intervallo, compresa l’eventuale preparazione già inclusa. Dalle 10:00–11:10 si passa alle 11:30–12:40. Le altre lezioni restano uguali.
+
+- **Confermo** invia la decisione sul turno attivo. **No** scarta la proposta. Si può ancora rispondere a testo. Durante l’invio i pulsanti e il compositore della decisione sono disabilitati. «Fatto» e il nuovo orario arrivano dopo il salvataggio.
+- Una simulazione («Solo anteprima»), una citazione o una vecchia variante non rendono applicabile il piano. I pulsanti dipendono dal dato del server sulla sessione e sulla revisione corrente. Una modifica esterna può richiedere una nuova anteprima. Una sessione in corso protegge la lezione.
+- «Avvisami quando hai fatto» riceve l’esito in chat. Per aggiungere la scheda privata scrivi per esempio «Sposta solo Inglese del 2027-01-16 alle 11:30, mandami una notifica». L’anteprima rende visibile il seguito. [Notifiche e termine](../app-shell/notifications.md#spostamento).
+
+[Perimetro e prove](../../workstreams/44-implementation-plan/registro.md#esito-b11). La conferma numerata delle alternative settimanali rimane distinta.
+
 **Anteprime settimanali · [B10](../../workstreams/44-implementation-plan/registro.md#esito-b10).** Home ricontrolla le conseguenze di ciascuna alternativa prima di numerarla e verifica ancora gli orari scelti alla conferma. La conferma resta legata all’anteprima originale. Non attiva la raccolta delle scelte. L’ordine resta quello del pianificatore. Le stime sono disponibili al servizio interno, senza nuovi comandi in chat.
 
 **Ricerca nel ramo · [B09](../../workstreams/44-implementation-plan/registro.md#esito-b09).** Quando riprende il filo, Home cerca anche nei passaggi lontani del ramo scelto. Conserva insieme le indicazioni rilevanti e le rettifiche individuate. Se il gruppo necessario non entra nella finestra, chiede quale passaggio usare. Una ricerca parziale non certifica l’assenza di un’informazione. Il controllo prima dell’invio e della consegna rileva anche modifiche fuori dai passaggi selezionati. La ricerca nella libreria resta separata.

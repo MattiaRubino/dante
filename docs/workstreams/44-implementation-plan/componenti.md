@@ -2,6 +2,12 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B11 · Piano e comandi di dominio
+
+- G03, G07 e G19. [Interpretazione](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) ricostruisce le clausole. [Home](../../../apps/backend/src/dante/modules/chat/actions.py) verifica la decisione sul turno. [Settimana](../../../apps/backend/src/dante/modules/chat/week.py) lega versione del metodo e revisione del calendario agli orari verificati. La conferma numerata dei piani resta distinta dai due pulsanti della singola occorrenza.
+- G21–23. [Corso](../../../apps/backend/src/dante/modules/temporal/course_plan.py) separa generazione, minuti attivi e occupati e verifica. [Controfattuale](../../../apps/backend/src/dante/modules/temporal/week_solver.py) distingue calendario fermo, X fermo ed esclusione della destinazione. [Adozione](../../../apps/backend/src/dante/modules/chat/occurrence_move.py) rilegge la base personale e usa il servizio nativo componibile. Nessuna sostituzione di un protocollo Temporal pendente con un’accettazione diretta.
+- G25, G27. [Ricevuta e seguito](../../../apps/backend/src/dante/modules/chat/move_receipt.py) sulla [217](../../database/dictionary/tables/plan_move_receipt.json). [Notifiche](../../../apps/backend/src/dante/modules/watches/api.py) riprende la sola pubblicazione richiesta. [Prove](registro.md#esito-b11) e [rientro](produttori.md#piano-b11).
+
 ## Aggiornamento B10 · Stime e adattamento
 
 - G19. [Temporal](../../../apps/backend/src/dante/modules/temporal/recording_evidence.py) legge identità, versioni, tentativi e pause. [Home](../../../apps/backend/src/dante/modules/chat/adaptation.py) ricontrolla permessi, revisione personale e popolazione. [E0/E1](../../../apps/backend/src/dante/modules/intelligence/application/estimates.py) separa dichiarazioni e consuntivo. [Preferenze](../../../apps/backend/src/dante/modules/chat/preferences.py) conserva la risoluzione di B08.

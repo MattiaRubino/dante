@@ -371,6 +371,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B11 · Piano e comandi di dominio
 
+**[Uscite verificate sul candidato locale](registro.md#esito-b11)** · [Percorso e rientro](produttori.md#piano-b11) · [Decisione in Home](../../frontend/home/chat.md#occorrenza). Adozione per singola occorrenza materializzata nel perimetro ammesso. Il corso rimane in simulazione.
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Separare e1, e2 e proposta di nuovo piano. Una scrittura prodotta dal piano non autorizza il pianificatore a riavviarsi.
 
 **Prerequisiti.** [B03](#b03), [B05](#b05), [B06](#b06), [B09](#b09), [B10](#b10). **Profili.** [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12), [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13), [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15), [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16).

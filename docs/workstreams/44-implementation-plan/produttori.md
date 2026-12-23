@@ -2,6 +2,20 @@
 
 [Audit](b00.md) · [Scheda di consegna](cicli-automazioni.md#inventario) · [Classi e transazioni](../../architecture/ai/43-low-level-design/cicli-automazioni.md) · [Mappa di tutti i tipi di scrittura Temporal](../../architecture/ai/43-low-level-design/protezione-temporale.md)
 
+<a id="piano-b11"></a>
+
+## B11 · Piano e comandi di dominio
+
+**Calcolo.** [Corso](../../../apps/backend/src/dante/modules/temporal/course_plan.py) per una risorsa, al massimo una seduta per data civile, minuti interi e preparazione per seduta inclusa nella finestra. Il chiamante delimita copertura, divieti e metodo. Il modello riduce prima il picco di lavoro attivo, poi il numero di sedute. Il verificatore ricostruisce occupazione e quantità dalle date. Un insieme incompleto non autorizza impossibilità globale. [Settimana](../../../apps/backend/src/dante/modules/temporal/week_solver.py) confronta a parità di obblighi, con libertà degli altri elementi ammessi. Una diversa preferenza non rende necessario spostare X. Il controfattuale resta interno. Nessuna licenza di spostamento condizionale deriva da un timeout.
+
+**Anteprima.** La revisione personale viene letta prima e dopo l’esplorazione settimanale e bloccata alla conferma. Una scelta antecedente alla nuova impronta `week/v2` richiede nuova anteprima. I comandi per gruppi, serie e registrazioni conservano le proprie verifiche. La singola istanza usa una diversa proposta nominativa. [Contratto Home](../../frontend/home/chat.md#occorrenza).
+
+**Commit e1.** La transazione Home controlla proprietario, sessione, conversazione, ramo, revisione, proposta, intervallo e fuso. Rilegge stato materiale, coordinata, regola, politica, sessioni e occupazioni sotto la guardia personale. Il servizio [personal_plan](../../../apps/backend/src/dante/modules/temporal/personal_plan.py) ammette l’istanza solo con la corrispondenza esplicita del riferimento. Rifiuta strutture indirette non coperte. Dopo la revisione dell’unico intervallo si confrontano stato risultante, identità della serie e altre occupazioni del giorno. La [ricevuta](../../database/dictionary/tables/plan_move_receipt.json) lega operazione testuale, proposta, impronta, operazione nativa e stati iniziale e finale. Lo stesso commit conserva e2 quando richiesto. Errore di registrazione o di verifica annulla l’insieme. Nessun avviso di successo nasce da una proposta in attesa.
+
+**Seguito e2.** Senza richiesta esplicita `NONE`. Con richiesta ammessa `PENDING` fino al nuovo inizio escluso. Una transazione successiva autenticata per contatore o elenco di Notifiche riprende al massimo 25 obblighi con blocco delle righe disponibili. Stato `PUBLISHED` e identità della scheda nello stesso commit. Ritiro prima della pubblicazione o termine raggiunto chiudono con `WITHDRAWN` o `EXPIRED`. L’apertura aggiorna solo il primo istante. Nessun servizio esterno, risveglio del pianificatore o riuso del monitoraggio H05. In assenza di una lettura autenticata utile la scheda può scadere. La ricevuta e1 rimane vera anche se la posizione cambia successivamente.
+
+**Rientro.** Applicare la 217 prima del nuovo backend. Per sospendere l’ingresso fermare le nuove proposte, drenare le conferme e conservare il lettore compatibile con le ricevute pendenti. Se la visibilità privata non è verificabile sospendere la pubblicazione e rivalutare il termine al rientro. Rileggere la ricevuta per identità dopo risposta persa. Nessuna nuova operazione per riprovare la pubblicazione. Non invertire automaticamente e1. Correzioni dello schema solo in avanti. [Matrice locale e limiti](registro.md#esito-b11).
+
 <a id="stime-b10"></a>
 
 ## B10 · Dalle registrazioni alla valutazione
@@ -205,7 +219,7 @@ Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccord
 | V32 | Card → regia B05–07 | 1 card, 0 nuove invocazioni, lavori o effetti di rientro. | NR |
 | V33 | Nodo B → A dopo riavvio B03–05 | 0 nuovi nodi A. Ricevuta RULE_REENTRY. | RULE_REENTRY con antenato ricostruito e alias. Riavvio e nodi persistiti NR. |
 | V34 | A → B, C in B03 | 0 B e 1 C nel profilo sintetico ammesso, 0 entrambi nel profilo iniziale. | Decisioni pure su B e C, 0 e 1 ammesse nella fixture, 0 e 0 con il profilo chiuso. Uscite operative NR. |
-| V35 | Conferma da UI e coda → comando B02, B11 | 0 radici aggiuntive per la conferma duplicata, 1 per il nuovo comando indipendente. | NR |
+| V35 | Conferma da UI e coda → comando B02, B11 | 0 radici aggiuntive per la conferma duplicata, 1 per il nuovo comando indipendente. | B11 · Due conferme concorrenti, una revisione nativa. Resta la combinazione tra superfici. |
 | V36 | B e C → D in PostgreSQL B05 | 1 prenotazione, 1 lavoro, 2 riferimenti allo stesso vincitore. | B05 · Due connessioni, 1 RESERVED, 1 LINKED, stesso controllo e riserva unica. |
 | V37 | D ed E → ultimo posto o saldo B04–05 | 1 ammesso, 0 riserve orfane per ciascuna gara. | B04 · Due titolari PostgreSQL, 1 ammissione e 0 riserve orfane. B05 · 1 riserva e 1 LIMIT sia per posto sia per unità. Tre controlli totali su tre prenotazioni. Nessun residuo orfano. |
 | V38 | Regia → capacità B03–05 | Massimo ammesso a parità di facoltà, 0 partenze eccedenti ogni dimensione. | Nove dimensioni al limite ammesse, nove primi eccessi respinti. Termine esclusivo. B04 · Un ramo ammesso su fixture. Rami vietati senza impegno, duplicato respinto. Partenze distribuite NR. B05 · Scadenze e due massimi concorrenti su PostgreSQL. Restano gli archi di B11 e le prove integrate B14. |
@@ -220,4 +234,4 @@ Riferimenti ai [casi completi](../../architecture/ai/43-low-level-design/raccord
 | V47 | Sorgente → ammissione B04, B12 | Copie accorpate, 1 controllo di rientro, 0 effetti del controllo. Stop disponibile. | NR |
 | V48 | Vecchio worker → riscontro e diagnosi B05 | Solo fatto ammesso, 0 discendenti, contatti o rinnovi. | NR |
 | V49 | Ripristino incompleto → riapertura B05, B14 | 0 radici e nessuna ricostruzione arbitraria di capienza. Percorso isolato. | B05 · Copia anteriore a stop e pubblicazione isolata, 0 prese e 0 pubblicazioni. Contatori incoerenti bloccano l’avvio. Ritiro dello storico distribuito NR. |
-| V50 | Cambio di versione → e1 ed e2 B11, B14 | Conservare e1, completare e2 una volta se ammesso e dovuto, 0 uscite e2 se revocato, 0 nuove espansioni. | NR |
+| V50 | Cambio di versione → e1 ed e2 B11, B14 | Conservare e1, completare e2 una volta se ammesso e dovuto, 0 uscite e2 se revocato, 0 nuove espansioni. | B11 · Ripresa dopo perdita della chat e della pubblicazione, ritiro e termine. Cambio di versione integrato in B14. |
