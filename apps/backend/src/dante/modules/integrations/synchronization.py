@@ -1,7 +1,6 @@
 """Private per-link bounded loading generation and independent recovery clock."""
 
 from datetime import timedelta
-from typing import Literal
 from uuid import UUID, uuid7
 
 from pydantic import AwareDatetime
@@ -15,7 +14,6 @@ from dante.modules.intelligence.contracts.connector import (
     Page,
     Position,
     Record,
-    Scope,
     Signal,
     Window,
 )
@@ -23,77 +21,12 @@ from dante.modules.watches.authority import WorkError
 
 from .effects import correlated
 from .journal import Hub, Transaction, decode
+from .mirror import Load, Mirror, View, load_mirror, save_mirror
 
 
 class Fact(Record):
     change: Change
     cause: Cause
-
-
-class View(Record):
-    checkpoint: UUID
-    items: tuple[Change, ...]
-    invalidated: tuple[Window, ...]
-    observed: AwareDatetime
-    # Always a bounded observation. No evidence of intermediate transitions.
-
-
-class Load(Record):
-    ref: UUID
-    signal: int
-    continuation: UUID | None = None
-    visited: tuple[UUID, ...] = ()
-    staged: tuple[Change, ...] = ()
-    claim: UUID | None = None
-    until: AwareDatetime | None = None
-    attempts: int = 0
-
-
-class Mirror(Record):
-    format: Literal[1] = 1
-    scope: Scope
-    grant: UUID
-    view: View | None = None
-    loading: Load | None = None
-    channels: tuple[Channel, ...] = ()
-    pending: tuple[Channel, ...] = ()
-    signals: tuple[UUID, ...] = ()
-    signal: int = 0
-    covered: int = 0
-    refresh: AwareDatetime | None = None
-    gap_since: AwareDatetime | None = None
-    retired: bool = False
-    seen: tuple[tuple[External, UUID], ...] = ()
-
-    def due(self, at: AwareDatetime) -> bool:
-        return (
-            self.loading is not None
-            or self.view is None
-            or self.signal != self.covered
-            or self.refresh is None
-            or at >= self.refresh
-            or any(c.expires <= at for c in self.channels)
-        )
-
-
-async def _load(hub: Hub, tx: Transaction) -> Mirror:
-    row = await tx.get("MIRROR", tx.connection)
-    if row:
-        m = decode(row, Mirror)
-        if m.scope == hub.scope and m.grant == hub.grant.ref:
-            if m.retired:
-                raise WorkError("retired_connection")
-            return m
-        if m.scope.link.generation > hub.scope.link.generation or (
-            m.scope.link.generation == hub.scope.link.generation
-            and (m.retired or m.scope.link != hub.scope.link)
-        ):
-            raise WorkError("stale_connection")
-    return Mirror(scope=hub.scope, grant=hub.grant.ref)
-
-
-async def _save(tx: Transaction, m: Mirror) -> None:
-    tx.save(await tx.get("MIRROR", tx.connection), "MIRROR", tx.connection, m)
 
 
 async def retire(hub: Hub) -> None:
@@ -103,12 +36,21 @@ async def retire(hub: Hub) -> None:
             current = decode(row, Mirror)
             if (current.scope, current.grant) != (hub.scope, hub.grant.ref):
                 raise WorkError("stale_retirement")
-        await _save(tx, Mirror(scope=hub.scope, grant=hub.grant.ref, retired=True))
+        await save_mirror(
+            tx,
+            Mirror(
+                scope=hub.scope,
+                grant=hub.grant.ref,
+                recipient=hub.grant.recipient,
+                purpose=hub.grant.purpose,
+                retired=True,
+            ),
+        )
 
 
 async def subscribe(hub: Hub, channel: Channel, *, confirm: bool = False) -> None:
     async with hub.transaction("sync") as tx:
-        m = await _load(hub, tx)
+        m = await load_mirror(hub, tx)
         if (
             channel.scope != hub.scope
             or channel.expires <= tx.at
@@ -126,7 +68,7 @@ async def subscribe(hub: Hub, channel: Channel, *, confirm: bool = False) -> Non
             if len(pending) >= 2 or any(c.ref == channel.ref for c in active + pending):
                 raise WorkError("unexpected_channel")
             pending += (channel,)
-        await _save(
+        await save_mirror(
             tx,
             m.model_copy(
                 update={
@@ -149,11 +91,11 @@ async def signal(hub: Hub, message: Signal) -> bool:
     if not hub.adapter.authentic(message):
         return False
     async with hub.transaction("sync") as tx:
-        m = await _load(hub, tx)
+        m = await load_mirror(hub, tx)
         if message.channel not in m.channels or message.channel.expires <= tx.at:
             return False
         if message.event not in m.signals:
-            await _save(
+            await save_mirror(
                 tx,
                 m.model_copy(
                     update={"signals": (*m.signals[-127:], message.event), "signal": m.signal + 1}
@@ -175,14 +117,14 @@ async def read_busy(hub: Hub) -> Busy:
 
 async def current(hub: Hub) -> View | None:
     async with hub.transaction("sync") as tx:
-        m = await _load(hub, tx)
+        m = await load_mirror(hub, tx)
         return None if m.due(tx.at) else m.view
 
 
 async def _claim(hub: Hub, force: bool) -> Position | None:
     async with hub.transaction("sync") as tx:
         p = hub.resolve("sync", tx.at, "checkpoint", "predecessor")
-        m = await _load(hub, tx)
+        m = await load_mirror(hub, tx)
         if not force and not m.due(tx.at):
             return None
         load = m.loading or Load(ref=uuid7(), signal=m.signal)
@@ -198,7 +140,7 @@ async def _claim(hub: Hub, force: bool) -> Position | None:
                 "attempts": load.attempts + 1,
             }
         )
-        await _save(
+        await save_mirror(
             tx,
             m.model_copy(
                 update={
@@ -230,7 +172,12 @@ async def _publish(
     seen = set(m.seen)
     invalidated: set[Window] = set()
     facts: list[Fact] = []
+    changes_by_key: dict[tuple[External, UUID], Change] = {}
     for c in changes:
+        identity = (c.target, c.revision)
+        if changes_by_key.setdefault(identity, c) != c:
+            raise WorkError("contradictory_change")
+    for c in changes_by_key.values():
         prior = items.get(c.target)
         key = c.target, c.revision
         if key in seen:
@@ -241,7 +188,7 @@ async def _publish(
             ):
                 raise WorkError("revision_conflict")
             continue
-        if m.view and c.previous != (prior.revision if prior else None):
+        if (m.view or prior) and c.previous != (prior.revision if prior else None):
             raise WorkError("unproven_order")
         if prior and prior.slot:
             invalidated.add(prior.slot)
@@ -256,7 +203,7 @@ async def _publish(
             elif (
                 c.origin == "echo"
                 and "correlation" in p.guarantees
-                and await correlated(tx, c, hub.grant.ref)
+                and await correlated(tx, c, hub)
             ):
                 cause = Cause.DERIVED
             facts.append(Fact(change=c, cause=cause))
@@ -268,7 +215,7 @@ async def _publish(
         observed=tx.at,
         invalidated=tuple(sorted(invalidated, key=lambda s: (s.start, s.end))),
     )
-    await _save(
+    await save_mirror(
         tx,
         m.model_copy(
             update={
@@ -295,7 +242,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
     error = None
     async with hub.transaction("sync") as tx:
         p = hub.resolve("sync", tx.at)
-        m = await _load(hub, tx)
+        m = await load_mirror(hub, tx)
         load = m.loading
         if (
             not load
@@ -308,7 +255,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
         if page.position != position:
             raise WorkError("wrong_page")
         if page.status == "expired" or any(c.state == "hidden" for c in page.changes):
-            await _save(
+            await save_mirror(
                 tx,
                 m.model_copy(
                     update={
@@ -321,7 +268,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
             )
             return ()
         if page.status == "partial":
-            await _save(
+            await save_mirror(
                 tx,
                 m.model_copy(
                     update={"loading": load.model_copy(update={"claim": None, "until": None})}
@@ -356,7 +303,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
                     "visited": (*load.visited, page.more),
                 }
             )
-            await _save(tx, m.model_copy(update={"loading": load}))
+            await save_mirror(tx, m.model_copy(update={"loading": load}))
             return ()
         elif page.checkpoint is not None:
             try:
@@ -364,7 +311,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
             except WorkError as exc:
                 error = str(exc)
         # Invalidate the suspect chain without promoting its checkpoint or a false empty view.
-        await _save(
+        await save_mirror(
             tx,
             m.model_copy(
                 update={

@@ -148,6 +148,7 @@ class Command(Record):
 
 class Attempt(Record):
     command: Command
+    before: Window
     correlation: UUID
     grant: UUID
     admission: UUID

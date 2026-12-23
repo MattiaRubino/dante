@@ -9,7 +9,14 @@ import pytest
 from tests.integration.database.watch_support import BASE, MIN, Scenario
 from tests.integration.database.watch_support import scene as scene
 
-from dante.modules.integrations.effects import dispatch, inspect_effect, poll, receive, stop
+from dante.modules.integrations.effects import (
+    compare_conflict,
+    dispatch,
+    inspect_effect,
+    poll,
+    receive,
+    stop,
+)
 from dante.modules.integrations.journal import Hub
 from dante.modules.integrations.synchronization import (
     current,
@@ -42,6 +49,9 @@ from dante.modules.intelligence.contracts.connector import (
     Signal,
     Window,
 )
+from dante.modules.temporal.authoring import TemporalAuthoringApplication
+from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+from dante.modules.temporal.session_runtime import SessionApplication
 from dante.modules.watches.authority import Fence, Owner, WorkError
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
@@ -128,6 +138,9 @@ class Offline:
         self.before_return()
         return response
 
+    def stage(self, change: Change) -> None:
+        self.fetch = lambda pos: Page(position=pos, changes=(change,), checkpoint=uuid7())
+
     def proof(self) -> Proof:
         a = self.sent[0]
         return Proof(
@@ -149,6 +162,8 @@ class Offline:
 
     async def status(self, correlation: UUID, operation: UUID | None) -> Proof:
         self.polls += 1
+        if self.timeout:
+            raise TimeoutError
         assert correlation == self.sent[0].correlation
         assert operation in {None, self.operation}
         return self.proof()
@@ -309,6 +324,12 @@ async def test_mixed_page_respects_opaque_versions_and_invalidates_both_slots(
 ) -> None:
     p = provider
     await synchronize(p.hub)
+    channel = Channel(
+        scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + MIN
+    )
+    await subscribe(p.hub, channel)
+    await subscribe(p.hub, channel, confirm=True)
+    await synchronize(p.hub)
     effect = await dispatch(p.hub, p.command)
     await receive(p.hub, p.proof())
     echo = Change(
@@ -332,11 +353,26 @@ async def test_mixed_page_respects_opaque_versions_and_invalidates_both_slots(
     p.fetch = lambda pos: Page(
         position=pos, changes=(echo, independent, mixed, independent), checkpoint=uuid7()
     )
+    terminal = p.fetch
+    p.fetch = lambda pos: Page(position=pos, more=uuid7())
+    assert await synchronize(p.hub) == ()
+    assert await signal(p.hub, Signal(channel=channel, event=uuid7()))
+    p.fetch = terminal
     facts = await synchronize(p.hub, force=True)
+    assert await current(p.hub) is None
     assert [f.cause for f in facts] == [Cause.DERIVED, Cause.EXTERNAL_CHANGE, Cause.UNKNOWN]
+    with p.s.admin() as db:
+        row = db.execute(
+            """SELECT jsonb_array_length(payload->'view'->'invalidated')
+            FROM dante.connector_record WHERE account_ref=%s AND kind='MIRROR'""",
+            (p.s.fence.owner.account,),
+        ).fetchone()
+        assert row == (2,)
+    assert await synchronize(p.hub) == ()
     view = await current(p.hub)
     assert view
-    assert view.invalidated == (SLOT, NEXT)
+    assert view.items[0].target.original_start == BASE
+    assert view.items[0].slot == NEXT
     assert len(view.items) == 3
     cancelled = Change(
         target=echo.target,
@@ -365,6 +401,7 @@ async def test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt
 ) -> None:
     p = provider
     key = p.command.ref
+    await synchronize(p.hub)
     results = await asyncio.gather(
         dispatch(p.hub, p.command), dispatch(p.hub, p.command), return_exceptions=True
     )
@@ -373,6 +410,9 @@ async def test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt
     await stop(p.hub, key)
     with pytest.raises(WorkError, match="already_admitted"):
         await dispatch(p.hub, p.command)
+    p.timeout = True
+    assert (await poll(p.hub, key)).state == "accepted"
+    p.timeout = False
     result = await poll(p.hub, key)
     assert result.stopped
     assert result.state == "applied"
@@ -380,7 +420,7 @@ async def test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt
     assert await receive(p.hub, p.proof()) == result
     assert await poll(p.hub, key) == result
     assert len(p.sent) == 1
-    assert p.polls == 1
+    assert p.polls == 2
     with pytest.raises(WorkError, match="uncorrelated"):
         await receive(p.hub, p.proof().model_copy(update={"correlation": uuid7()}))
     conflict = await receive(p.hub, p.proof().model_copy(update={"revision": uuid7()}))
@@ -395,6 +435,7 @@ async def test_lost_response_and_observed_state_do_not_prove_authorship_or_allow
     provider: Offline,
 ) -> None:
     p = provider
+    await synchronize(p.hub)
     p.timeout = True
     unknown = await dispatch(p.hub, p.command)
     assert unknown.state == "possible"
@@ -402,10 +443,15 @@ async def test_lost_response_and_observed_state_do_not_prove_authorship_or_allow
         update={"result": "observed", "revision": None, "observed": NEXT}
     )
     outcome = await receive(p.hub, observation)
+    opaque = Change(target=p.event.target, revision=uuid7(), previous=p.event.revision, slot=NEXT)
+    p.fetch = lambda pos: Page(position=pos, changes=(opaque,), checkpoint=uuid7())
+    assert [f.cause for f in await synchronize(p.hub)] == [Cause.UNKNOWN]
     assert outcome.observed == NEXT
     assert outcome.state == "possible"
     assert not outcome.resolved
     p.s.at = unknown.attempt.deduplicate_until
+    assert await synchronize(p.hub) == ()
+    assert not (await inspect_effect(p.hub, p.command.ref)).resolved
     with pytest.raises(WorkError, match="verification_limit"):
         await poll(p.hub, p.command.ref)
     with pytest.raises(WorkError, match="already_admitted"):
@@ -418,6 +464,7 @@ async def test_version_failure_does_not_replace_precondition_or_authorize_put(
     provider: Offline,
 ) -> None:
     p = provider
+    await synchronize(p.hub)
     for extra in ("require_free", "replace_all", "invitation"):
         with pytest.raises(MissingCapabilityError):
             await dispatch(p.hub, p.command.model_copy(update={extra: True}))
@@ -429,6 +476,16 @@ async def test_version_failure_does_not_replace_precondition_or_authorize_put(
         p.hub, p.proof().model_copy(update={"result": "conflict", "revision": None})
     )
     assert conflict.state == "conflict"
+    assert await compare_conflict(p.hub, p.command.ref) is None
+    other = Change(target=p.event.target, revision=uuid7(), previous=p.event.revision, slot=NEXT)
+    p.fetch = lambda pos: Page(position=pos, changes=(other,), checkpoint=uuid7())
+    await synchronize(p.hub)
+    comparison = await compare_conflict(p.hub, p.command.ref)
+    assert comparison
+    assert comparison.before == SLOT
+    assert comparison.now == NEXT
+    assert comparison.revision == other.revision
+    assert comparison.approved.basis == p.event.revision
     with pytest.raises(WorkError, match="already_admitted"):
         await dispatch(p.hub, p.command.model_copy(update={"basis": uuid7()}))
     assert len(p.sent) == 1
@@ -439,6 +496,7 @@ async def test_revocation_after_dispatch_retains_only_possible_exposure_and_bloc
     provider: Offline,
 ) -> None:
     p = provider
+    await synchronize(p.hub)
     p.before_return = p.revoke
     with pytest.raises(NotPermittedError):
         await dispatch(p.hub, p.command)
@@ -465,3 +523,172 @@ async def test_owner_mismatch_and_unqualified_verification_fail_before_egress(
     with pytest.raises(NotPermittedError):
         await dispatch(replace(p.hub, grant=p.grant), p.command)
     assert not p.sent
+
+
+async def test_external_cancellation_preserves_recorded_session(provider: Offline) -> None:
+    p = provider
+    actor = p.s.ctx.self_person_ref
+    start = BASE - 365 * 24 * 60 * MIN
+    end = start + 30 * MIN
+    item = await TemporalAuthoringApplication(p.s.factory).create_activity(
+        self_person_ref=actor,
+        operation_id="calendar:local",
+        title="Studio",
+        placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=end),
+        planned_slices=(None,),
+        planned_slice_names=("Studio",),
+        session_capture_mode="record_and_live",
+    )
+    recorded = await SessionApplication(p.s.factory).write_editor(
+        self_person_ref=actor,
+        operation_id="calendar:record",
+        activity_ref=item.item.subject_native_ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=start,
+        ended_at=end,
+        pause_ranges=[],
+    )
+    # Even a coincident opaque ID must never become a native key.
+    p.event = p.event.model_copy(
+        update={"target": p.event.target.model_copy(update={"object_id": recorded.session_ref})}
+    )
+    await synchronize(p.hub)
+    cancel = Change(
+        target=p.event.target, revision=uuid7(), previous=p.event.revision, state="cancelled"
+    )
+    p.fetch = lambda pos: Page(position=pos, changes=(cancel,), checkpoint=uuid7())
+    await synchronize(p.hub, force=True)
+    view = await current(p.hub)
+    assert view
+    assert view.items == (cancel,)
+    assert view.invalidated == (SLOT,)
+    with p.s.admin() as db:
+        row = db.execute(
+            """SELECT material_state_ref FROM dante.session_timing_current_history
+            WHERE session_ref=%s AND current_until_at IS NULL""",
+            (recorded.session_ref,),
+        ).fetchone()
+        assert row == (recorded.timing_material_state_ref,)
+
+
+async def test_exact_basis_required_and_early_echo_cannot_establish_success(
+    provider: Offline,
+) -> None:
+    p = provider
+    with pytest.raises(WorkError, match="reread_required"):
+        await dispatch(p.hub, p.command)
+    assert not p.sent
+    await synchronize(p.hub)
+    first = Channel(scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + MIN)
+    second = first.model_copy(update={"ref": uuid7()})
+    for channel in (first, second):
+        await subscribe(p.hub, channel)
+        await subscribe(p.hub, channel, confirm=True)
+    await synchronize(p.hub)
+    attempt = await dispatch(p.hub, p.command)
+    message = Signal(channel=first, event=uuid7())
+    assert await signal(p.hub, message)
+    assert await current(p.hub) is None
+    echo = Change(
+        target=p.event.target,
+        revision=p.version,
+        previous=p.event.revision,
+        slot=NEXT,
+        origin="echo",
+        command=p.command.ref,
+        correlation=attempt.attempt.correlation,
+    )
+    p.fetch = lambda pos: Page(position=pos, changes=(echo,), checkpoint=uuid7())
+    facts = await synchronize(p.hub)
+    assert [f.cause for f in facts] == [Cause.UNKNOWN]
+    assert (await inspect_effect(p.hub, p.command.ref)).state == "accepted"
+    p.valid = False
+    with pytest.raises(WorkError, match="invalid_proof"):
+        await receive(p.hub, p.proof())
+    p.valid = True
+    assert (await receive(p.hub, p.proof())).state == "applied"
+    assert await signal(p.hub, message.model_copy(update={"channel": second}))
+    assert (await receive(p.hub, p.proof())).revision == echo.revision
+    assert await synchronize(p.hub) == ()
+    assert len(p.sent) == 1
+
+
+async def test_lost_visibility_discards_private_generation_before_renewal(
+    provider: Offline,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    hidden = Change(target=p.event.target, revision=uuid7(), state="hidden")
+    p.fetch = lambda pos: Page(position=pos, changes=(hidden,), checkpoint=uuid7())
+    await synchronize(p.hub, force=True)
+    assert await current(p.hub) is None
+    with pytest.raises(WorkError, match="reread_required"):
+        await dispatch(p.hub, p.command)
+    p.fetch = lambda pos: Page(position=pos, changes=(p.event,), checkpoint=uuid7())
+    assert await synchronize(p.hub) == ()
+    assert p.requests[-1].base is None
+
+
+async def test_moved_exception_crosses_day_once_in_both_directions(provider: Offline) -> None:
+    p = provider
+    day = 24 * 60 * MIN
+    extent = Window(start=BASE, end=BASE + 2 * day)
+    scope = p.hub.scope.model_copy(update={"window": extent})
+    p.grant = p.grant.model_copy(update={"scope": scope})
+    p.hub = replace(p.hub, grant=p.grant)
+    target = p.event.target.model_copy(update={"scope": scope})
+    p.event = p.event.model_copy(update={"target": target})
+    await synchronize(p.hub)
+    prior = p.event
+    for slot in (Window(start=BASE + day, end=BASE + day + 30 * MIN), SLOT):
+        change = Change(
+            target=target,
+            revision=uuid7(),
+            previous=prior.revision,
+            slot=slot,
+            origin="independent",
+        )
+        p.stage(change)
+        facts = await synchronize(p.hub, force=True)
+        assert [f.cause for f in facts] == [Cause.EXTERNAL_CHANGE]
+        view = await current(p.hub)
+        assert view
+        assert view.items == (change,)
+        assert set(view.invalidated) == {slot, prior.slot}
+        assert change.target.original_start == BASE
+        prior = change
+
+
+async def test_cross_link_echo_and_inconsistent_origin_block_publication(provider: Offline) -> None:
+    p = provider
+    await synchronize(p.hub)
+    attempt = await dispatch(p.hub, p.command)
+    await receive(p.hub, p.proof())
+    old = Change(
+        target=p.event.target,
+        revision=p.version,
+        previous=p.event.revision,
+        slot=NEXT,
+        origin="echo",
+        command=p.command.ref,
+        correlation=attempt.attempt.correlation,
+    )
+    p.reconnect()
+    target = p.event.target.model_copy(update={"scope": p.hub.scope})
+    item = Change(target=target, revision=uuid7(), slot=SLOT, origin="independent")
+    p.fetch = lambda pos: Page(position=pos, changes=(item,), checkpoint=uuid7())
+    assert await synchronize(p.hub) == ()
+    p.fetch = lambda pos: Page(position=pos, changes=(old,), checkpoint=uuid7())
+    with pytest.raises(WorkError, match="invalid_chain"):
+        await synchronize(p.hub, force=True)
+    assert await current(p.hub) is None
+    p.fetch = lambda pos: Page(
+        position=pos,
+        changes=(item, item.model_copy(update={"origin": "mixed"})),
+        checkpoint=uuid7(),
+    )
+    with pytest.raises(WorkError, match="contradictory_change"):
+        await synchronize(p.hub)
+    assert await current(p.hub) is None

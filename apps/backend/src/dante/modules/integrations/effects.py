@@ -19,6 +19,7 @@ from dante.modules.intelligence.contracts.connector import (
 from dante.modules.watches.authority import WorkError
 
 from .journal import Hub, Transaction, decode
+from .mirror import load_mirror, save_mirror
 
 
 class Effect(Record):
@@ -35,7 +36,7 @@ class Effect(Record):
 
     @property
     def resolved(self) -> bool:
-        return self.state in {"applied", "conflict", "rejected"}
+        return not self.quarantined and self.state in {"applied", "conflict", "rejected"}
 
     def merge(self, proof: Proof) -> Effect:
         a = self.attempt
@@ -74,7 +75,7 @@ class Effect(Record):
         )
 
 
-async def correlated(tx: Transaction, change: Change, grant: UUID) -> bool:
+async def correlated(tx: Transaction, change: Change, hub: Hub) -> bool:
     if change.command is None:
         return False
     row = await tx.get("EFFECT", change.command)
@@ -85,7 +86,8 @@ async def correlated(tx: Transaction, change: Change, grant: UUID) -> bool:
     return (
         not effect.quarantined
         and effect.state == "applied"
-        and a.grant == grant
+        and a.grant == hub.grant.ref
+        and (a.profile.recipient, a.profile.purpose) == (hub.grant.recipient, hub.grant.purpose)
         and a.correlation == change.correlation
         and a.command.target == change.target
         and effect.revision == change.revision
@@ -99,7 +101,13 @@ async def _load(tx: Transaction, hub: Hub, key: UUID) -> Effect:
         raise WorkError("missing_attempt")
     effect = decode(row, Effect)
     a = effect.attempt
-    if (a.grant, a.command.target.scope, a.command.ref) != (hub.grant.ref, hub.scope, key):
+    if (a.grant, a.command.target.scope, a.command.ref, a.profile.recipient, a.profile.purpose) != (
+        hub.grant.ref,
+        hub.scope,
+        key,
+        hub.grant.recipient,
+        hub.grant.purpose,
+    ):
         raise WorkError("stale_attempt")
     return effect
 
@@ -129,6 +137,10 @@ async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Ef
         prior = await _load(tx, hub, proof.command)
         result = prior.merge(proof)
         if result != prior:
+            if result.state in {"applied", "conflict"} or result.quarantined:
+                mirror = await load_mirror(hub, tx)
+                if mirror.view:
+                    await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
             tx.save(await tx.get("EFFECT", proof.command), "EFFECT", proof.command, result)
         return result
 
@@ -156,6 +168,44 @@ async def poll(hub: Hub, key: UUID) -> Effect:
     return await receive(hub, proof, expected=key)
 
 
+class Comparison(Record):
+    approved: Command
+    before: Window
+    revision: UUID
+    now: Window | None
+
+
+async def compare_conflict(hub: Hub, key: UUID) -> Comparison | None:
+    """Compare only after a new terminal synchronization. Never silently rebase consent."""
+    async with hub.transaction("sync") as tx:
+        hub.resolve("status", tx.at, "operation_proof")
+        effect = await _load(tx, hub, key)
+        if effect.state != "conflict" or effect.quarantined:
+            raise WorkError("no_conflict")
+        mirror = await load_mirror(hub, tx)
+        if mirror.due(tx.at) or not mirror.view:
+            return None
+        command = effect.attempt.command
+        for item in mirror.view.items:
+            if item.target == command.target and item.revision != command.basis:
+                return Comparison(
+                    approved=command,
+                    before=effect.attempt.before,
+                    revision=item.revision,
+                    now=item.slot,
+                )
+        return None
+
+
+async def _basis(hub: Hub, tx: Transaction, command: Command) -> Window:
+    mirror = await load_mirror(hub, tx)
+    if mirror.view and not mirror.due(tx.at):
+        for item in mirror.view.items:
+            if item.target == command.target and item.revision == command.basis and item.slot:
+                return item.slot
+    raise WorkError("reread_required")
+
+
 async def dispatch(hub: Hub, command: Command) -> Effect:
     """Only PATCH against the approved object version. No compound effect or retry."""
     if command.invitation or command.require_free or command.replace_all:
@@ -178,6 +228,7 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
             raise NotPermittedError("approval_required")
         attempt = Attempt(
             command=command,
+            before=await _basis(hub, tx, command),
             grant=hub.grant.ref,
             profile=p,
             started=tx.at,
@@ -194,6 +245,9 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
             or hub.policy.approved(hub.fence, hub.grant, command) != admission
         ):
             raise NotPermittedError("stopped")
+        await _basis(hub, tx, command)
+        mirror = await load_mirror(hub, tx)
+        await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
     try:
         proof = await hub.adapter.patch(attempt)
     except TimeoutError, ConnectionError:
