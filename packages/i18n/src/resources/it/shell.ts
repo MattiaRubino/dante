@@ -14,6 +14,8 @@ export const shell = {
     account: 'Account',
   },
   memory: {
+    summaries: 'Usa brevi sintesi delle altre chat',
+    summaryScope: 'Su richiesta, mostra gli argomenti della parte accessibile di una chat. Le chat isolate non ricevono né forniscono sintesi. La pausa sospende anche questa funzione.',
     title: 'Memoria',
     intro:
       'Le preferenze confermate valgono in tutte le chat. Le eccezioni sostituiscono solo il campo indicato fino alla scadenza.',

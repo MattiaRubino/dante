@@ -524,10 +524,18 @@
   ],
   "tests": [
     {
+      "path": "apps/web/src/features/access/ui/memory-settings.test.tsx",
+      "suite": "web-unit-component",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise the summary preference in account settings with the real generated client, session CSRF and a controlled HTTP boundary. Confirm the fresh revision after saving.",
+      "invariant": "A general pause prevents enabling summaries. Opt-out remains available. Only a fresh response can confirm the saved state.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts",
       "suite": "web-unit-component",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check literal citation ambiguity. Separate authenticated presentation events from window reads and sends, rejecting duplicate options and mismatched surfaces. Validate operation-specific problems, outcome shapes, memory sync on completed sends, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
+      "purpose": "Check bilateral isolation controls and rendered course order, partial pages and repeated visibility. Check literal citation ambiguity. Separate authenticated presentation events from window reads and sends, rejecting duplicate options and mismatched surfaces. Validate operation-specific problems, outcome shapes, memory sync on completed sends, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
       "invariant": "The web cache receives only a window for the requested conversation and path. Incomplete answers never become visible. Authentication failures expire the view without retry.",
       "status": "QUALIFIED"
     },
@@ -535,7 +543,7 @@
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Prove authenticated replay and conflicting envelopes bypass interpretation. Check factual time without memory, recorded totals and historical limits, branch-local clarification and replay, re-planning only on a real overlap with separate confirmation, course order across surfaces, current Timeline overlap, same-title ambiguity, duration and non-booking, protected plan presentation, non-operative preferences with and without surface evidence, repeated and altered acknowledgements, explicit confirmation, owner isolation, erasure and stale views through the real HTTP router. Verify distant literal quotes and reject ambiguous fragments. Check disabled outcome and regeneration after confirmed creation. Recover by owner, chat and request beyond twenty turns without replay or disclosure. Exercise Home HTTP isolation, scoped stop, denied recovery, minimal availability, approval and correction lineage, late receipts and exported diagnostic projections. Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Reject conditional moves when another chat frees an alternative or the second proof is inconclusive. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
+      "purpose": "Prove authenticated replay and conflicting envelopes bypass interpretation. Check factual time without memory, recorded totals and historical limits, branch-local clarification and replay, re-planning only on a real overlap with separate confirmation, course order across surfaces, the January 2027 laboratory, intervening October calculation, current Timeline overlap, same-title ambiguity, duration and non-booking, protected plan presentation, non-operative preferences with and without surface evidence, repeated and altered acknowledgements, explicit confirmation, owner isolation, erasure and stale views through the real HTTP router. Verify distant literal quotes and reject ambiguous fragments. Check disabled outcome and regeneration after confirmed creation. Recover by owner, chat and request beyond twenty turns without replay or disclosure. Exercise Home HTTP isolation, scoped stop, denied recovery, minimal availability, approval and correction lineage, late receipts and exported diagnostic projections. Check private Home day reads with matching labels across accounts, logout before reading, publication and replay, and diagnostic minimization. Exercise joint scheduling, confirmation of a selected alternative, guarded movement, stale window rejection, infeasibility and simulation. Reject conditional moves when another chat frees an alternative or the second proof is inconclusive. Verify guarded individual and atomic edits, dependency cycles, removals and restoration, session transitions and recording changes, actuals, outcomes and recurrence scope. Check session-bound preview, confirmation races, rollback, undo, erasure, provider extraction and access for distinct owners. Check actor-scoped live Timeline rereads, session history, view zones, explicit memory confirmation, cross-chat correction, isolation, pause and forgetting. Compare Home and laboratory decisions, projected history, charges and publication in IT/EN. Exercise concurrent workers, revocation, source changes before dispatch and publication, restart, erasure, branch isolation, distant user lists and recall through 50,000 messages with the runtime role.",
       "invariant": "Only the current authorized path can publish. One dispatch per ordinal, at most two attempts per turn. Unknown spend stays reserved. Deleted content cannot be restored.",
       "status": "QUALIFIED"
     },
@@ -6192,7 +6200,7 @@
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise per-field adoption under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, protected recovery and concurrent requests.",
+      "purpose": "Exercise explicit topic summary scope, bilateral isolation, pause, replay, withdrawal and per-field adoption under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, protected recovery and concurrent requests.",
       "invariant": "Current permissions and receipts fence projections. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
       "status": "QUALIFIED"
     },
@@ -6304,7 +6312,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
       "suite": "backend-unit",
       "contract_id": "AI-RETRIEVAL",
-      "purpose": "Exercise ordered per-attempt projections, coverage, aggregate disclosure, budget and active time from typed recording intervals.",
+      "purpose": "Exercise constraint placement across 121 exchanges, coverage refusal, ordered per-attempt projections, coverage, aggregate disclosure, budget and active time from typed recording intervals.",
       "invariant": "A changed role, omitted condition, unknown counter or combined disclosure cannot grant authority. Duplicate recordings count once.",
       "status": "QUALIFIED"
     },

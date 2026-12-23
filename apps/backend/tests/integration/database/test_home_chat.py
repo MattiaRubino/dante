@@ -4,6 +4,7 @@ import asyncio
 import secrets
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import Any
 from uuid import UUID, uuid4, uuid7
 
@@ -1325,6 +1326,8 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
         assert "Meeting" not in await send(agenda)
         assert "Simulazione" in await send("Simula di spostare Inglese il 2090-03-07 alle 13")
         assert "Nessuna proposta" in await send("Confermo")
+        assert "10:00-10:30" in await send(agenda)
+        assert "13:00-13:30" not in await send(agenda)
         assert "Anteprima" in await send(move)
         assert "Nessuna modifica" in await send("Confermo", zone="America/New_York")
         assert "10:00" in await send(agenda)
@@ -1648,7 +1651,8 @@ async def test_calendar_edits_verify_every_receipt(
                     ),
                 )
                 stale = await send("Confermo piano 1")
-                assert "cambiato" in stale and "Vuoi che cerchi" not in stale
+                assert "cambiato" in stale
+                assert "Vuoi che cerchi" not in stale
                 assert "Inglese" not in await send(day)
                 assert "Palestra" not in await send("Cosa ho il 2090-03-08?")
             if case in {"week_replan", "week_decline"}:
@@ -1668,7 +1672,8 @@ async def test_calendar_edits_verify_every_receipt(
                 assert "Vuoi che cerchi" in result
                 if case == "week_replan":
                     next_plan = await send("Sì")
-                    assert "Anteprima" in next_plan and "10:00-11:00" in next_plan
+                    assert "Anteprima" in next_plan
+                    assert "10:00-11:00" in next_plan
                     await send("Confermo piano 1", changed=True)
                     assert (await send(day)).count("Palestra") == 1
                 else:
@@ -2267,10 +2272,7 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
                 (first, root, "Alternative per il corso?", "1. Individuale\n2. Laboratorio"),
                 (uuid7(), first, "Idee per il viaggio?", "1. Londra\n2. Berlino"),
                 (gym, first, "Proposte per la palestra?", "1. Mattino\n2. Sera"),
-                *(
-                    (child, previous, "Pausa", "OK")
-                    for previous, child in zip(tail[:-1], tail[1:], strict=True)
-                ),
+                *((child, previous, "Pausa", "OK") for previous, child in pairwise(tail)),
             ):
                 db.add(
                     Turn(
@@ -2296,14 +2298,20 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
             cmd = ChatSend(id=key, request=uuid4(), parent=head, head=head, question=message)
             async with factory.begin() as db:
                 receipt, job = await admit(db, actor, cmd, 3600, identity=user)
-                assert job is None and receipt.turn and not receipt.timeline_changed
+                assert job is None
+                assert receipt.turn
+                assert not receipt.timeline_changed
                 head = receipt.turn
             async with factory.begin() as db:
                 assert await admit(db, actor, cmd, 3600, identity=user) == (receipt, None)
                 row = await db.get(Turn, head)
-                assert row and row.charge == 0 and not row.timeline_action
-                assert row.answer and expected in row.answer
-                assert "Berlino" not in row.answer and "Sera" not in row.answer
+                assert row
+                assert row.charge == 0
+                assert not row.timeline_action
+                assert row.answer
+                assert expected in row.answer
+                assert "Berlino" not in row.answer
+                assert "Sera" not in row.answer
     finally:
         await runtime.dispose()
 
@@ -2365,7 +2373,8 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             event, alternative = first["presentation"], second["presentation"]
             assert event["view"] != alternative["view"]
             assert len(event["ordered_options"]) == 2
-            assert "Inglese" not in str(event) and str(owner.self_person_ref) not in str(event)
+            assert "Inglese" not in str(event)
+            assert str(owner.self_person_ref) not in str(event)
             choice = {
                 "id": key,
                 "request": str(uuid4()),
@@ -2381,7 +2390,8 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             app.dependency_overrides[require_mutating_dante_context] = lambda: owner
             for _ in range(2):
                 result = await client.post("presented", json=event, headers=phone)
-                assert result.status_code == 204 and not result.content
+                assert result.status_code == 204
+                assert not result.content
             bad = {**event, "ordered_options": event["ordered_options"][::-1]}
             assert (await client.post("presented", json=bad, headers=phone)).status_code == 409
             bad["ordered_options"] = event["ordered_options"][:1] * 2
@@ -2478,7 +2488,8 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                     "excerpt": "Laboratorio pittura" if quote else None,
                 }
                 result = await client.post("send", json=payload, headers=device)
-                assert result.status_code == 200 and not result.json()["timeline_changed"]
+                assert result.status_code == 200
+                assert not result.json()["timeline_changed"]
                 head = result.json()["turn"]
                 page: dict[str, Any] = (
                     await client.post("window", json=lookup, headers=device)
@@ -2486,14 +2497,14 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                 assert page["head"] == head
                 return page
 
-            for day in ("09", "10"):
-                original = await course(f"Quali corsi ho il 2090-03-{day}?", phone)
+            for day_label in ("09", "10"):
+                original = await course(f"Quali corsi ho il 2090-03-{day_label}?", phone)
                 event = original["presentation"]
                 assert (
                     await client.post("presented", json=event, headers=phone)
                 ).status_code == 204
                 inverse = await course(
-                    f"Quali corsi ho il 2090-03-{day} in ordine inverso?", browser
+                    f"Quali corsi ho il 2090-03-{day_label} in ordine inverso?", browser
                 )
                 assert (
                     await client.post("presented", json=inverse["presentation"], headers=browser)
@@ -2503,16 +2514,53 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                     in (await course("La seconda, ma venerdì", phone))["turns"][-1]["answer"]
                 )
                 unproven = await course("La seconda, ma venerdì", browser, event["turn"])
-                assert "verificare l’ordine" in unproven["turns"][-1]["answer"]
+                assert "verificare l\u2019ordine" in unproven["turns"][-1]["answer"]
                 response = await course("La seconda, ma venerdì", phone, event["turn"])
                 answer = response["turns"][-1]["answer"]
-                assert "Laboratorio pittura" in answer and "Corso musica" not in answer
-                if day == "09":
+                assert "Laboratorio pittura" in answer
+                assert "Corso musica" not in answer
+                if day_label == "09":
                     assert "Non posso collegare" in answer
                 else:
-                    assert "15:00" in answer and "Nessuna prenotazione" in answer
+                    assert "15:00" in answer
+                    assert "Nessuna prenotazione" in answer
                     duration = await course("30 solo questa volta", phone)
                     assert "60 minuti" in duration["turns"][-1]["answer"]
+
+            # AC08-L. Two presentations, an unrelated question, then a late conflict.
+            async def place(hour: int, minutes: int, title: str) -> None:
+                start = datetime(2027, 1, 15, hour, tzinfo=UTC).replace(tzinfo=None)
+                await author.create_event(
+                    self_person_ref=owner.self_person_ref,
+                    operation_id=f"jan-{hour}-{minutes}",
+                    title=title,
+                    placement=NamedZoneLocalIntervalPlacement(
+                        start, start + timedelta(minutes=minutes), "Europe/Rome"
+                    ),
+                )
+
+            await place(9, 60, "Corso musica")
+            await place(13, 120, "Turno del pomeriggio")
+            await place(16, 45, "Laboratorio pittura")
+            original = await course("Quali corsi ho il 2027-01-15?", phone)
+            event = original["presentation"]
+            assert (await client.post("presented", json=event, headers=phone)).status_code == 204
+            inverse = await course("Quali corsi ho il 2027-01-15 in ordine inverso?", browser)
+            assert (
+                await client.post("presented", json=inverse["presentation"], headers=browser)
+            ).status_code == 204
+            october = await course("Quanto ho fatto a ottobre 2026?", phone)
+            assert "0 min" in october["turns"][-1]["answer"]
+            indirect = await course("Quella dopo il turno del pomeriggio", phone, event["turn"])
+            assert "16:00" in indirect["turns"][-1]["answer"]
+            await place(16, 20, "Impegno sopraggiunto")
+            response = await course("La seconda, ma venerdì", phone, event["turn"])
+            answer = response["turns"][-1]["answer"]
+            assert "Laboratorio pittura" in answer
+            assert "sovrapposizione" in answer
+            assert "Impegno sopraggiunto" not in answer
+            duration = await course("30 solo questa volta", phone)
+            assert "45 minuti" in duration["turns"][-1]["answer"]
     finally:
         await runtime.dispose()
 
@@ -2966,7 +3014,8 @@ async def test_shadow_balance_reconciles_legacy_and_late_receipt_without_resendi
 
         (manifest,) = owner.manifests.values()
         assert manifest.exposure_state is ExposureState.POSSIBLE
-        assert manifest.exposed_fragment_ids and not owner.publishable(owner.claimed[0])
+        assert manifest.exposed_fragment_ids
+        assert not owner.publishable(owner.claimed[0])
         async with factory.begin() as db:
             row = await db.get(Turn, job.turn)
             assert row

@@ -286,6 +286,13 @@ export function Options({
               ? t('Rimuovi dalle fissate', 'Unpin')
               : t('Fissa', 'Pin')}
           </button>
+          <button
+            onClick={() => change(item.isolated ? 'unisolate' : 'isolate')}
+          >
+            {item.isolated
+              ? t('Rimuovi isolamento', 'Remove isolation')
+              : t('Isola chat', 'Isolate chat')}
+          </button>
           <button onClick={() => change(item.archived ? 'restore' : 'archive')}>
             <IconArchive />
             {item.archived

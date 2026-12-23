@@ -21,6 +21,8 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
     'RESUME',
     'FORGET',
     'FORGET_ALL',
+    'SUMMARIES_ON',
+    'SUMMARIES_OFF',
   ]),
   changes: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod

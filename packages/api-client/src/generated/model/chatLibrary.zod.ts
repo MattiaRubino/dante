@@ -6,6 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatLibraryItemsItemIsolatedDefault = false;
 export const ChatLibrary = /*#__PURE__*/ zod.object({
   items: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
@@ -17,6 +18,10 @@ export const ChatLibrary = /*#__PURE__*/ zod.object({
         ]),
       ),
       id: /*#__PURE__*/ zod.uuid(),
+      isolated: /*#__PURE__*/ zod._default(
+        /*#__PURE__*/ zod.boolean(),
+        chatLibraryItemsItemIsolatedDefault,
+      ),
       match: /*#__PURE__*/ zod.optional(
         /*#__PURE__*/ zod.union([
           /*#__PURE__*/ zod.uuid(),

@@ -6,6 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatPageItemIsolatedDefault = false;
 export const chatPagePresentationOneOrderedOptionsMax = 2;
 
 export const chatPagePresentationOneRevisionExclusiveMin = 0;
@@ -22,6 +23,10 @@ export const ChatPage = /*#__PURE__*/ zod.object({
       ]),
     ),
     id: /*#__PURE__*/ zod.uuid(),
+    isolated: /*#__PURE__*/ zod._default(
+      /*#__PURE__*/ zod.boolean(),
+      chatPageItemIsolatedDefault,
+    ),
     match: /*#__PURE__*/ zod.optional(
       /*#__PURE__*/ zod.union([
         /*#__PURE__*/ zod.uuid(),

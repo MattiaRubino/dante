@@ -174,6 +174,10 @@ async def apply(
         else:
             raise MemoryConflictError
     revision = await _record(db, owner, command.request, digest, command.action, now, result)
+    if command.action in {"SUMMARIES_ON", "SUMMARIES_OFF"}:
+        if command.action == "SUMMARIES_ON" and owner.memory_paused:
+            raise MemoryConflictError
+        owner.chat_summaries = command.action == "SUMMARIES_ON"
     if command.action in {"PAUSE", "RESUME"}:
         owner.memory_paused = command.action == "PAUSE"
     if command.action in {"FORGET", "FORGET_ALL"}:

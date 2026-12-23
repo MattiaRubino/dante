@@ -73,5 +73,6 @@ class AccountApplicationContextRow(Base):
     hour_cycle: Mapped[str | None] = mapped_column(Text, nullable=True)
     preferences_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
     memory_paused: Mapped[bool | None]
+    chat_summaries: Mapped[bool | None] = mapped_column(deferred=True)
     memory_revision: Mapped[UUID | None]
     memory_generation: Mapped[int] = mapped_column(BigInteger, server_default=text("1"))

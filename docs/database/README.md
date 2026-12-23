@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261223_221` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261223_222` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,10 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Cross-chat summaries on the candidate
+
+`20261223_222` adds nullable [account permission](dictionary/tables/account_application_context.json) and [chat isolation](dictionary/tables/chat_conversation.json), with column UPDATE for the runtime. Only explicit account opt-in enables the projection. The existing [receipt constraint](dictionary/tables/memory_receipt.json) includes both decisions. No additional relations or constraint counts. The current turn stores a content-free version binding, never another chat’s messages or summary. Apply the forward revision before exposing the new API. No deployment implied.
 
 ## Home plan presentation on the candidate
 

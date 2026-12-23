@@ -173,14 +173,30 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
         row = [v.astimezone(UTC).isoformat() if isinstance(v, datetime) else v for v in values]
         digest.update(json.dumps(row, default=str, separators=(",", ":")).encode() + b"\n")
 
+    await db.refresh(owner, ["chat_summaries"])
     feed(
-        "personal-memory-v1",
+        "personal-memory-v2",
+        owner.chat_summaries,
         account,
         person,
         owner.memory_generation,
         owner.memory_revision,
         owner.memory_paused,
     )
+    # A mixed restore can preserve the owner revision but roll back a
+    # per-chat exclusion. Bind the independent checkpoint to those controls.
+    scopes = await db.stream(
+        select(
+            Conversation.chat_ref,
+            Conversation.isolated,
+            Conversation.deleted,
+            Conversation.archived,
+        )
+        .where(Conversation.account_ref == account)
+        .order_by(Conversation.chat_ref)
+    )
+    async for scope in scopes:
+        feed("chat_scope", *scope)
     for model, order in (
         (Rule, (Rule.field_ref,)),
         (Support, (Support.field_ref, Support.turn_ref)),

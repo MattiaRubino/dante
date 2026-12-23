@@ -78,6 +78,7 @@ class MemoryPage(BaseModel):
     revision: UUID | None
     generation: int
     paused: bool
+    chat_summaries: bool = False
     zone: str
     week_end: datetime
     entries: list[MemoryEntry]
@@ -149,7 +150,9 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
         if len(targets) > 25
         else None
     )
+    await db.refresh(owner, ["chat_summaries"])
     return MemoryPage(
+        chat_summaries=owner.chat_summaries is True,
         revision=owner.memory_revision,
         generation=owner.memory_generation,
         paused=owner.memory_paused is True,

@@ -6,8 +6,10 @@ from uuid import uuid4, uuid7
 
 import pytest
 
+from dante.modules.chat.context import Branch
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.planner import Plan, prepare
+from dante.modules.chat.retrieval import BranchCut
 from dante.modules.intelligence.application.context_composition import (
     AcquisitionBudget,
     Volume,
@@ -39,6 +41,42 @@ def dialogue() -> Plan:
     return result
 
 
+@pytest.mark.parametrize("position", [0, 60, 120])
+def test_constraint_survives_position_and_incomplete_context_abstains(position: int) -> None:
+    turns = [
+        ChatTurnRow(
+            turn_ref=uuid7(), model="fixture", status="completed", question="Pausa", answer="Ok"
+        )
+        for _ in range(121)
+    ]
+    turns[position].question = "Mai spostare il lavoro di giovedì."
+    branch = Branch(
+        turns, {r.turn_ref: i for i, r in enumerate(turns)}, partial=False, overflow=False
+    )
+    q = ChatSend(
+        id=uuid4(),
+        request=uuid4(),
+        question="Riassumi i vincoli del lavoro.",
+        head=turns[0].turn_ref,
+        parent=turns[0].turn_ref,
+    )
+    deadline = datetime.now(UTC) + timedelta(seconds=50)
+    owner = uuid7()
+    unbound = prepare(q, branch, owner, uuid7(), deadline)
+    assert isinstance(unbound, Plan)
+    assert not unbound.verified()
+    branch = replace(branch, cut=BranchCut(owner, q.id, uuid7(), turns[0].turn_ref, b"x" * 32))
+    plan = prepare(q, branch, owner, uuid7(), deadline)
+    assert isinstance(plan, Plan)
+    assert turns[position].turn_ref in plan.selection.required
+    assert turns[position].turn_ref in plan.selection.counters
+    assert plan.verified()
+    limited = prepare(q, replace(branch, overflow=True), owner, uuid7(), deadline)
+    assert not isinstance(limited, Plan)
+    assert limited.text
+    assert "verificare tutti i vincoli" in limited.text
+
+
 def test_roles_revisions_and_recipients_must_survive_serialization() -> None:
     plan = dialogue()
     frozen = plan.composition
@@ -47,7 +85,8 @@ def test_roles_revisions_and_recipients_must_survive_serialization() -> None:
     size = dict(plan.wire_bytes)[profile.digest]
     view = frozen.project(profile, size, now)
     other = frozen.project(profile, size, now)
-    assert view and other
+    assert view
+    assert other
     assert view.context.context_id != other.context.context_id
     assert view.readiness.readiness_id != other.readiness.readiness_id
     assert view.volume.octets == size > len(plan.turn.text.encode())
@@ -74,7 +113,8 @@ def test_roles_revisions_and_recipients_must_survive_serialization() -> None:
     assert frozen.project(replace(profile, tokenizer="remote"), size, now) is None
     assert frozen.project(profile, profile.input_bytes + 1, now) is None
     denied = view.receipt(uuid7(), c.ExposureState.NOT_SENT, now)
-    assert not denied.exposed_fragment_ids and not denied.source_bindings
+    assert not denied.exposed_fragment_ids
+    assert not denied.source_bindings
     possible = view.receipt(uuid7(), c.ExposureState.POSSIBLE, now)
     assert possible.exposed_fragment_ids == view.context.fragment_ids
     assert "Mai spostare" not in repr(possible)

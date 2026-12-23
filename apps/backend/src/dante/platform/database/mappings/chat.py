@@ -38,6 +38,7 @@ class ChatConversationRow(Base):
     title: Mapped[str] = mapped_column(Text)
     pinned: Mapped[bool]
     archived: Mapped[bool]
+    isolated: Mapped[bool | None] = mapped_column(deferred=True, server_default=FetchedValue())
     deleted: Mapped[bool]
     revision: Mapped[int]
     head_ref: Mapped[UUID | None]
@@ -48,7 +49,7 @@ class ChatConversationRow(Base):
 class ChatTurnRow(Base):
     __tablename__ = "chat_turn"
     # No INSERT RETURNING of the optional presentation column on pre-221 writers.
-    __mapper_args__ = {"eager_defaults": False}
+    __mapper_args__ = {"eager_defaults": False}  # noqa: RUF012 - SQLAlchemy mapper configuration
     __table_args__ = (
         CheckConstraint("uuid_extract_version(turn_ref) IS NOT DISTINCT FROM 7", name="uuidv7"),
         CheckConstraint(
@@ -229,7 +230,7 @@ class MemoryReceiptRow(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW')",
+            "generation>1 AND length(intent)=64 AND action IN ('EDIT','PAUSE','RESUME','FORGET','FORGET_ALL','WITHDRAW','SUMMARIES_ON','SUMMARIES_OFF')",
             name="command",
         ),
         CheckConstraint(

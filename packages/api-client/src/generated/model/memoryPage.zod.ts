@@ -6,7 +6,12 @@
  */
 import * as zod from 'zod/mini';
 
+export const memoryPageChatSummariesDefault = false;
 export const MemoryPage = /*#__PURE__*/ zod.object({
+  chat_summaries: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod.boolean(),
+    memoryPageChatSummariesDefault,
+  ),
   entries: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
       fields: /*#__PURE__*/ zod.array(

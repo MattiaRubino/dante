@@ -119,7 +119,8 @@
       "AI-ATTENTION",
       "AI-CONNECTOR",
       "AI-MEMORY-OUTCOME",
-      "AI-PRESENTATION"
+      "AI-PRESENTATION",
+      "AI-CHAT-SUMMARIES"
     ],
     "standalone_entries": {
       "tables": 269,

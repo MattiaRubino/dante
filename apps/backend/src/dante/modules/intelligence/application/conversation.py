@@ -371,6 +371,7 @@ class Selection:
     required: frozenset[UUID] = frozenset()
     counters: frozenset[UUID] = frozenset()
     ambiguous_lists: tuple[UUID, ...] = ()
+    insufficient_coverage: bool = False
 
 
 def _digest(note: Note, keys: frozenset[str]) -> str:
@@ -421,7 +422,9 @@ def select_context(
         state.append(source)
     segments = state.segments()
     notes = [n for seg in segments for n in seg.notes]
-    if overflow or (first and not any(s.root for s in sources)):
+    if overflow:
+        return Selection(ContextReadinessState.NEEDS_CLARIFICATION, insufficient_coverage=True)
+    if first and not any(s.root for s in sources):
         return missing
     required: set[UUID] = set()
     exact: set[UUID] = set()
@@ -573,7 +576,7 @@ def select_context(
             if base <= ceiling:
                 break
         if base > ceiling:
-            return missing
+            return Selection(ContextReadinessState.NEEDS_CLARIFICATION, insufficient_coverage=True)
     for ref, (user, answer) in chosen.items():
         soft += estimate(user) + estimate(answer) + 64
         if answer != by_ref[ref].source.answer:

@@ -1,6 +1,7 @@
 """Read-only course comparisons from protected Timeline schedules."""
 
 import re
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Literal
@@ -51,14 +52,12 @@ def recognize(question: str, today: date, *, linked: bool) -> Request | None:
         day = None
         token = listing[2]
         if token:
-            try:
+            with suppress(ValueError):
                 day = (
                     date.fromisoformat(token)
                     if token[0].isdigit()
                     else today + timedelta(days=int(token in {"domani", "tomorrow"}))
                 )
-            except ValueError:
-                pass
         compare = listing[1].startswith(("quale", "which"))
         return Request("compare" if compare else "list", day, bool(listing[3]))
     choose = re.fullmatch(
@@ -95,10 +94,10 @@ class Entry:
 
     def label(self, it: bool) -> str:
         suffix = (" · sovrapposizione" if it else " · overlap") if self.overlap else ""
-        return f"{preferences.literal(self.title)} · {self.start // 60:02}:{self.start % 60:02}–{self.end // 60:02}:{self.end % 60:02} · {self.end - self.start} min{suffix}"
+        return f"{preferences.literal(self.title)} · {self.start // 60:02}:{self.start % 60:02}-{self.end // 60:02}:{self.end % 60:02} · {self.end - self.start} min{suffix}"
 
 
-class Incomplete(Exception):
+class IncompleteError(Exception):
     pass
 
 
@@ -106,17 +105,17 @@ async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry
     zone = ctx.effective_zone_id
     left, right = local_day_utc_bounds(day, zone)
     if right - left != timedelta(days=1):
-        raise Incomplete
+        raise IncompleteError
     roots = await lock_roots(db, ctx.self_person_ref)
     proof = await availability.personal_day(db, ctx, day)
     if not proof or proof.roots != roots:
-        raise Incomplete
+        raise IncompleteError
     entries = []
     for item in await window(db, ctx, day):
         if not (_LABEL.search(item.title) or item.title.casefold() in _SHIFT):
             continue
         if isinstance(item, temporal.TimelineExpectedOccurrenceItem):
-            raise Incomplete
+            raise IncompleteError
         subject, _ = placement(item, day, ZoneInfo(zone), occupancy=True)
         matches = [
             x
@@ -124,12 +123,12 @@ async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry
             if x.schedule == item.schedule_ref and x.state == item.placement_material_state_ref
         ]
         if len(matches) != 1:
-            raise Incomplete
+            raise IncompleteError
         block = matches[0]
         start, end = block.interval.start - left, block.interval.end - left
         minute = timedelta(minutes=1)
         if not timedelta() <= start < end <= right - left or start % minute or end % minute:
-            raise Incomplete
+            raise IncompleteError
         overlap = any(
             x.schedule != block.schedule
             and x.interval.start < block.interval.end
@@ -246,7 +245,7 @@ async def _show(
         if options[0].start != options[1].start:
             first = 1 if options[0].start < options[1].start else 2
             lines.append(
-                f"Per iniziare prima scegli il corso {first}. Il corso {3 - first} lascia libero più tempo prima dell’inizio."
+                f"Per iniziare prima scegli il corso {first}. Il corso {3 - first} lascia libero più tempo prima dell\u2019inizio."
                 if it
                 else f"Course {first} starts earlier. Course {3 - first} leaves more time before the start."
             )
@@ -285,7 +284,7 @@ async def answer(
         raise problem("quote" if q.quote else "conflict")
     clarify = (
         (
-            "A quale elenco ti riferisci? Cita un corso nell’elenco che hai visto."
+            "A quale elenco ti riferisci? Cita un corso nell\u2019elenco che hai visto."
             if it
             else "Which list do you mean? Quote a course in the list you saw."
         ),
@@ -315,7 +314,7 @@ async def answer(
             length = selected[0].end - selected[0].start
             if req.minutes != length:
                 return (
-                    f"La lezione in agenda dura {length} minuti. {req.minutes} minuti non coprono l’intera lezione. Preferenze e appuntamenti invariati."
+                    f"La lezione in agenda dura {length} minuti. {req.minutes} minuti non coprono l\u2019intera lezione. Preferenze e appuntamenti invariati."
                     if it
                     else f"The scheduled lesson lasts {length} minutes. {req.minutes} minutes does not match the full lesson. Preferences and appointments unchanged."
                 ), review
@@ -368,7 +367,7 @@ async def answer(
                     db, ctx, day, entries, revision, Request("list"), it, now
                 )
                 prefix = (
-                    "Non posso verificare l’ordine che hai visto. "
+                    "Non posso verificare l\u2019ordine che hai visto. "
                     if it
                     else "I can't verify the order you saw. "
                 )
@@ -396,7 +395,7 @@ async def answer(
             if len(alternatives) != 1:
                 name = preferences.literal(picked.title)
                 return (
-                    f"Ho identificato {name}. Non posso collegare una lezione a venerdì {day}. Quali sono la data e l’ora esatte?"
+                    f"Ho identificato {name}. Non posso collegare una lezione a venerdì {day}. Quali sono la data e l\u2019ora esatte?"
                     if it
                     else f"I identified {name}. I can't link it to a lesson on Friday {day}. What are the exact date and time?"
                 ), None
@@ -408,7 +407,7 @@ async def answer(
             else "\n\nSeats unverified. No booking or changes."
         )
         return result, Review(page=row.turn_ref, option=picked.key, day=day, zone=zone)
-    except Incomplete, personal_plan.ProtectedPlanError:
+    except IncompleteError, personal_plan.ProtectedPlanError:
         return (
             "Non posso verificare tutti gli orari nella Timeline. Puoi precisare data, ora e fuso della lezione?"
             if it

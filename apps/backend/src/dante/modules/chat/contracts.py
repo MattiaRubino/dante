@@ -36,6 +36,7 @@ class ChatItem(BaseModel):
     title: str
     revision: int
     pinned: bool
+    isolated: bool = False
     archived: bool
     unread: bool
     pending: bool
@@ -116,7 +117,18 @@ class ChatSend(Input):
 
 class ChatChange(Input):
     id: UUID
-    action: Literal["pin", "unpin", "archive", "restore", "rename", "delete", "read", "stop"]
+    action: Literal[
+        "pin",
+        "unpin",
+        "archive",
+        "restore",
+        "rename",
+        "delete",
+        "read",
+        "stop",
+        "isolate",
+        "unisolate",
+    ]
     revision: int | None = None
     turn: UUID | None = None
     title: str | None = Field(

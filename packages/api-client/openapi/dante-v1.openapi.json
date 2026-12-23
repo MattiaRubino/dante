@@ -4912,7 +4912,9 @@
               "rename",
               "delete",
               "read",
-              "stop"
+              "stop",
+              "isolate",
+              "unisolate"
             ],
             "title": "Action",
             "type": "string"
@@ -5098,6 +5100,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "isolated": {
+            "default": false,
+            "title": "Isolated",
+            "type": "boolean"
           },
           "match": {
             "anyOf": [
@@ -10016,7 +10023,15 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["EDIT", "PAUSE", "RESUME", "FORGET", "FORGET_ALL"],
+            "enum": [
+              "EDIT",
+              "PAUSE",
+              "RESUME",
+              "FORGET",
+              "FORGET_ALL",
+              "SUMMARIES_ON",
+              "SUMMARIES_OFF"
+            ],
             "title": "Action",
             "type": "string"
           },
@@ -10222,6 +10237,11 @@
       },
       "MemoryPage": {
         "properties": {
+          "chat_summaries": {
+            "default": false,
+            "title": "Chat Summaries",
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/MemoryEntry"

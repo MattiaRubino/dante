@@ -49,7 +49,9 @@ class MemoryChange(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     request: UUID
     expected: UUID | None
-    action: Literal["EDIT", "PAUSE", "RESUME", "FORGET", "FORGET_ALL"]
+    action: Literal[
+        "EDIT", "PAUSE", "RESUME", "FORGET", "FORGET_ALL", "SUMMARIES_ON", "SUMMARIES_OFF"
+    ]
     confirm_erasure: bool = Field(default=False, strict=True)
     target: UUID | None = None
     changes: tuple[FieldChange, ...] = Field(default=(), max_length=4)

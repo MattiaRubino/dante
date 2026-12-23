@@ -30,7 +30,18 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
-from . import actions, availability, courses, facts, origin, preferences, presentation, week
+from . import (
+    actions,
+    availability,
+    course_types,
+    courses,
+    facts,
+    origin,
+    preferences,
+    presentation,
+    summaries,
+    week,
+)
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .clarification import ListQuestion
@@ -150,6 +161,8 @@ async def admit(
     if not existing and (q.head or q.parent or q.source):
         raise problem("missing", 404)
     route = "dialogue"
+    summary = None
+    summary_key = None
     course = None
     fact = None
     reading = None
@@ -184,7 +197,7 @@ async def admit(
                         )
                     )
                     if raw and isinstance(
-                        actions.saved_action(raw), (courses.CoursePage, courses.Review)
+                        actions.saved_action(raw), (course_types.CoursePage, course_types.Review)
                     ):
                         course = contextual
             if course:
@@ -194,6 +207,11 @@ async def admit(
             fact = facts.recognize(q.question, day)
             if fact:
                 route = "fact"
+        if not (q.source or q.quote) and q.parent == q.head:
+            summary = summaries.recognize(q.question)
+            if summary:
+                route = "summary"
+                reading = None
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
     conversational = route in {"discussion", "dialogue"}
@@ -339,7 +357,7 @@ async def admit(
         shown = await presentation.resolve(db, view, idle, c, parent, surface, None, indicated + 1)
 
     requested = Operation.DIALOGUE
-    if reading or fact or course:
+    if reading or fact or course or summary:
         requested = Operation.READ
     elif operation:
         requested = Operation.SIMULATE if route == "simulate" else Operation.PROPOSE
@@ -378,7 +396,7 @@ async def admit(
 
     reply: Reply | None = None
     resolved_day = None
-    ticket = None
+    ticket: actions.Saved | None = None
     if view and identity and route != "discussion" and not limited:
         owner = await db.scalar(
             select(Owner)
@@ -387,7 +405,13 @@ async def admit(
         )
         if not owner:
             raise problem("session", 403)
-        if course:
+        if summary:
+            async with private_read(db, view, idle, turn, ReadOperation.HISTORY):
+                message, summary_key = await summaries.prepare(
+                    db, view, c, summary, q.language == "it"
+                )
+                reply = Reply(message)
+        elif course:
             async with (
                 private_read(db, view, idle, turn, ReadOperation.HISTORY),
                 private_read(db, view, idle, turn, ReadOperation.DAY),
@@ -548,6 +572,7 @@ async def admit(
             raise problem("busy", 429)
     display = presentation.Record(
         reply_to=q.presentation_ref,
+        summary_key=summary_key,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
     )
     row = Turn(
@@ -560,7 +585,9 @@ async def admit(
         timeline_day=resolved_day,
         timeline_action=ticket.model_dump_json() if ticket else None,
         presentation_state=(
-            display.model_dump_json() if display.reply_to or display.lists else None
+            display.model_dump_json()
+            if display.reply_to or display.lists or display.summary_key
+            else None
         ),
         proposal_activity_ref=reply.proposed if reply else None,
         proposal_revision=reply.revision if reply else None,

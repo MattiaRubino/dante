@@ -13,7 +13,7 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from . import move_receipt, occurrence_move, presentation, week
+from . import move_receipt, occurrence_move, presentation, summaries, week
 from .actions import instance_button, saved_action
 from .availability import Historical
 from .contracts import (
@@ -53,6 +53,7 @@ def item(c: Conversation, status: str) -> ChatItem:
         title=c.title,
         archived=c.archived,
         pinned=c.pinned,
+        isolated=c.isolated is True,
         revision=c.revision,
         updated=c.updated_at,
         pending=status == "running",
@@ -68,13 +69,13 @@ async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
     rows = await db.execute(
         text("""
     WITH authorized AS MATERIALIZED (
-        SELECT chat_ref,client_ref,title,revision,pinned,archived,updated_at,head_ref,read_ref
+        SELECT chat_ref,client_ref,title,revision,pinned,isolated,archived,updated_at,head_ref,read_ref
         FROM dante.chat_conversation
         WHERE account_ref=:owner AND NOT deleted
           AND (CAST(:within AS uuid) IS NULL OR client_ref=:within)
           AND (:needle<>'' OR archived=:archived)
     )
-    SELECT c.client_ref AS id,c.title,c.revision,c.pinned,c.archived,c.updated_at AS updated,
+    SELECT c.client_ref AS id,c.title,c.revision,c.pinned,COALESCE(c.isolated,false) AS isolated,c.archived,c.updated_at AS updated,
         (h.status='running') AS pending,
         (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread,
         m.turn_ref AS match, substring(m.body FROM greatest(1,m.pos-35) FOR 140) AS excerpt
@@ -338,6 +339,15 @@ async def window(
     head = await db.get(Turn, c.head_ref)
     if not head or head.chat_ref != c.chat_ref:
         raise problem("missing", 404)
+    await db.refresh(c, ["isolated"])
+    brief = None
+    if (
+        ctx
+        and ctx.principal.account_ref == owner
+        and session == ctx.principal.auth_session_ref
+        and tip == c.head_ref == rows[-1].turn_ref
+    ):
+        brief = await summaries.project(db, ctx, c, head)
     page = ChatPage(
         item=item(c, head.status),
         head=c.head_ref,
@@ -350,7 +360,9 @@ async def window(
                 request=r.request_ref,
                 parent=r.parent_ref,
                 question=r.question,
-                answer=r.answer if r.status == "completed" else None,
+                answer=(brief if brief and r.turn_ref == c.head_ref else r.answer)
+                if r.status == "completed"
+                else None,
                 status=r.status,
                 quote=r.quote_ref,
                 excerpt=r.quotation,
@@ -409,7 +421,9 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
         c.archived = m.action == "archive"
     elif m.action in ("pin", "unpin"):
         c.pinned = m.action == "pin"
-    else:
+    elif m.action in ("isolate", "unisolate"):
+        c.isolated = m.action == "isolate"
+    elif m.action == "delete":
         await withdraw_chat(db, owner, c.chat_ref, datetime.now(UTC))
         c.deleted = True
         c.title = ""

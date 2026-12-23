@@ -43,9 +43,10 @@ export function MemorySettings({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'conflict' | 'error'>();
   const page = query.data?.pages[0];
-  const [basis, setBasis] = useState<
-    Pick<NonNullable<typeof page>, 'revision' | 'zone' | 'week_end'>
-  >();
+  const [basis, setBasis] =
+    useState<
+      Pick<NonNullable<typeof page>, 'revision' | 'zone' | 'week_end'>
+    >();
   function choose(next?: Draft) {
     onDirty(!!next);
     setBasis(
@@ -242,6 +243,20 @@ export function MemorySettings({
   return (
     <fieldset className="memory-list" disabled={busy} aria-busy={busy}>
       <p>{page.paused ? l.paused : l.intro}</p>
+      <label>
+        <input
+          type="checkbox"
+          checked={!!page.chat_summaries}
+          disabled={page.paused && !page.chat_summaries}
+          onChange={(event) =>
+            void save({
+              action: event.target.checked ? 'SUMMARIES_ON' : 'SUMMARIES_OFF',
+            })
+          }
+        />
+        {l.summaries}
+      </label>
+      <p>{l.summaryScope}</p>
       <div className="memory-actions">
         <button
           type="button"

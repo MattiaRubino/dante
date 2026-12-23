@@ -208,6 +208,13 @@ def prepare(
     except ValueError as exc:
         raise problem("length", 422) from exc
     if selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION:
+        if selected.insufficient_coverage:
+            return Resolution(
+                "native",
+                "Non posso verificare tutti i vincoli della conversazione. Puoi riportare quelli ancora validi? Nessuna azione avviata."
+                if q.language == "it"
+                else "I can't verify every conversation constraint. Which ones still apply? No action started.",
+            )
         if CHOICE.search(q.question) and not (q.quote or q.source or q.excerpt or first):
             return clarification.ask(
                 q.question, sources, selected.ambiguous_lists, q.language == "it"

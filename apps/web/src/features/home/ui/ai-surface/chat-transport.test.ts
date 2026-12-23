@@ -1,4 +1,9 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
+import { createElement } from 'react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { i18n } from '../../../../bootstrap/i18n';
+import { Options } from './controls';
+import ResponseText from './markdown';
 import { canQuote, nextRead, remote } from './remote';
 
 const id = crypto.randomUUID();
@@ -42,6 +47,7 @@ function fixture() {
       revision: 2,
       pending: false,
       pinned: false,
+      isolated: false,
       archived: false,
       unread: true,
       match: null,
@@ -69,7 +75,90 @@ function transport(body: unknown, status = 200) {
       api.page({ id, branch: branch ?? null }, new AbortController().signal),
   };
 }
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('private chat presentation', () => {
+  it('switches isolation in both directions without invoking delete', async () => {
+    await i18n.changeLanguage('it');
+    const change = vi.fn();
+    for (const isolated of [false, true]) {
+      const item = { ...fixture().item, isolated };
+      const menu = render(
+        createElement(Options, {
+          item,
+          change,
+          close: vi.fn(),
+          search: vi.fn(),
+        }),
+      );
+      const button = menu.getByRole('button', {
+        name: isolated ? 'Rimuovi isolamento' : 'Isola chat',
+      });
+      fireEvent.click(button);
+      expect(change).toHaveBeenLastCalledWith(
+        isolated ? 'unisolate' : 'isolate',
+      );
+      menu.unmount();
+    }
+    expect(change).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [1, 2, 1],
+    [2, 1, 0],
+    [1, 1, 0],
+    [1, 0, 0],
+  ])(
+    'reports only the displayed order of courses %i and %i',
+    (first, second, count) => {
+      const presented = vi.fn();
+      const presentation = {
+        id,
+        turn: head,
+        view: crypto.randomUUID(),
+        revision: 2,
+        surface_ref: crypto.randomUUID(),
+        page_ref: crypto.randomUUID(),
+        ordered_options: [crypto.randomUUID(), crypto.randomUUID()],
+        event_ref: crypto.randomUUID(),
+      };
+      let show = () => {};
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(
+            callback: (
+              entries: { isIntersecting: boolean; intersectionRatio: number }[],
+            ) => void,
+          ) {
+            show = () =>
+              callback([{ isIntersecting: true, intersectionRatio: 1 }]);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const text =
+        '**Corso ' +
+        first +
+        '** · Musica' +
+        (second ? '\n\n**Corso ' + second + '** · Pittura' : '');
+      const page = render(
+        createElement(ResponseText, { text, presentation, presented }),
+      );
+      expect(presented).not.toHaveBeenCalled();
+      show();
+      show();
+      expect(presented).toHaveBeenCalledTimes(count);
+      page.unmount();
+      show();
+      expect(presented).toHaveBeenCalledTimes(count);
+    },
+  );
+});
 
 describe('authenticated chat windows', () => {
   it('distinguishes a repeated answer from the same words in different instructions', () => {
@@ -261,12 +350,15 @@ describe('private receipt recovery', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     await api.presented(event, signal);
     const [url, init] = fetcher.mock.calls[1]!;
-    expect(String(url)).toMatch(/\/chat\/presented$/);
+    expect(url instanceof Request ? url.url : url.toString()).toMatch(
+      /\/chat\/presented$/,
+    );
     expect(new Headers(init?.headers).get('X-Dante-Chat-Surface')).toBe(
       surface,
     );
     expect(new Headers(init?.headers).get('X-Dante-CSRF')).toBe('synthetic');
-    expect(JSON.parse(String(init?.body))).toEqual(event);
+    if (typeof init?.body !== 'string') throw new Error('Expected JSON body');
+    expect(JSON.parse(init.body)).toEqual(event);
     await expect(api.presented(event, signal)).rejects.toThrow('conflict');
     await expect(api.page({ id }, signal)).rejects.toThrow('conflict');
     const duplicate = { ...event, ordered_options: [head, head] };

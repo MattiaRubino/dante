@@ -45,7 +45,12 @@ export default memo(function ResponseText({
       // Refuse a partial, filtered or reordered document. The headings can
       // veto a report but cannot create options, ids or confirmations.
       const headings = Array.from(element.querySelectorAll('strong'))
-        .map((node) => node.textContent?.match(/^(?:Piano|Plan|Corso|Course) ([12])$/u)?.[1])
+        .map(
+          (node) =>
+            node.textContent?.match(
+              /^(?:Piano|Plan|Corso|Course) ([12])$/u,
+            )?.[1],
+        )
         .filter(Boolean);
       if (
         headings.length !== presentation.ordered_options.length ||

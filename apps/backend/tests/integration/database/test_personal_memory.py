@@ -81,6 +81,111 @@ async def view(s: Scenario, q: MemoryQuery | None = None, at: datetime = BASE) -
         return await page(db, s.ctx, q or MemoryQuery(), at)
 
 
+async def test_topic_summary_requires_bilateral_access_and_live_source(scene: Scenario) -> None:
+    s = scene
+    owner = s.ctx.principal.account_ref
+    source, dest = uuid7(), uuid7()
+    heads: dict[UUID, UUID] = {}
+
+    async def send(key: UUID, question: str) -> None:
+        parent = heads.get(key)
+        async with s.factory.begin() as db:
+            q = ChatSend(id=key, request=uuid7(), question=question, head=parent, parent=parent)
+            receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert receipt.turn
+            assert not receipt.timeline_changed
+            heads[key] = receipt.turn
+
+    async def show() -> str:
+        async with s.factory.begin() as db:
+            page = await window(
+                db, owner, ChatWindow(id=dest), session=s.ctx.principal.auth_session_ref, ctx=s.ctx
+            )
+            return page.turns[-1].answer or ""
+
+    async def control(key: UUID, action: str) -> None:
+        async with s.factory.begin() as db:
+            page = await window(db, owner, ChatWindow(id=key))
+            await change(
+                db,
+                owner,
+                ChatChange.model_validate(
+                    {"id": key, "action": action, "turn": page.head, "revision": page.item.revision}
+                ),
+            )
+
+    async def setting(action: str) -> None:
+        prior = await view(s)
+        command = MemoryChange.model_validate(
+            {"request": uuid7(), "expected": prior.revision, "action": action, "zone": ZONE}
+        )
+        result = await issue(s, command)
+        assert not result.replay
+        assert (await issue(s, command)).replay
+
+    request = "Riassumi l\u2019altra chat, poi ti dico io"
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    start = datetime(2090, 3, 10, 9, tzinfo=UTC).replace(tzinfo=None)
+    await TemporalAuthoringApplication(s.factory).create_event(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="summary-course",
+        title="Laboratorio privato",
+        placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(hours=1), ZONE),
+    )
+    await send(source, "Quali corsi ho il 2090-03-10?")
+    await send(dest, request)
+    assert "corsi e lezioni" not in await show()
+    await setting("SUMMARIES_ON")
+    assert (await view(s)).chat_summaries
+    assert "corsi e lezioni" not in await show()
+    await send(dest, request)
+    assert "corsi e lezioni" not in await show()  # two accessible sources
+    request = 'Riassumi la chat "Quali corsi ho il 2090-03-10?", poi ti dico io'
+    await send(dest, request)
+    summary = await show()
+    assert "corsi e lezioni" in summary
+    assert "2090" not in summary
+    assert "privato" not in summary
+    from dante.platform.database.mappings.chat import ChatTurnRow
+
+    async with s.factory.begin() as db:
+        raw = await db.get(ChatTurnRow, heads[dest])
+        assert raw
+        assert raw.answer
+        assert "corsi e lezioni" not in raw.answer
+        assert raw.model == "boundary"
+        assert not raw.timeline_action
+    for key in (source, dest):
+        await control(key, "isolate")
+        assert "corsi e lezioni" not in await show()
+        await send(dest, request)
+        assert "corsi e lezioni" not in await show()
+        await control(key, "unisolate")
+        await send(dest, request)
+        assert "corsi e lezioni" in await show()
+    await setting("PAUSE")
+    assert "corsi e lezioni" not in await show()
+    await setting("RESUME")
+    assert "corsi e lezioni" not in await show()
+    await send(dest, request)
+    assert "corsi e lezioni" in await show()
+    await setting("SUMMARIES_OFF")
+    assert "corsi e lezioni" not in await show()
+    await setting("SUMMARIES_ON")
+    await send(dest, request)
+    assert "corsi e lezioni" in await show()
+    await control(source, "archive")
+    assert "corsi e lezioni" not in await show()
+    await control(source, "restore")
+    await send(dest, request)
+    assert "corsi e lezioni" in await show()
+    await control(source, "delete")
+    assert "corsi e lezioni" not in await show()
+
+
 async def test_partial_correction_masks_and_removal_preserve_independent_fields(
     scene: Scenario,
 ) -> None:
@@ -204,7 +309,8 @@ async def test_chat_outcomes_keep_historical_disposition_without_values_or_setti
         q = ChatSend(id=chat, request=uuid7(), question=message, head=parent, parent=parent)
         async with s.factory.begin() as db:
             receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
-            assert job is None and receipt.turn is not None
+            assert job is None
+            assert receipt.turn is not None
             parent = receipt.turn
         query = ChatOutcomeQuery(id=chat, request=q.request)
         async with s.factory.begin() as db:
@@ -215,8 +321,10 @@ async def test_chat_outcomes_keep_historical_disposition_without_values_or_setti
                 assert not result.parts
             else:
                 (part,) = result.parts
-                assert isinstance(part, MemoryPart) and part.result == expected
-                assert part.clause == parent and part.controlled_ref is None
+                assert isinstance(part, MemoryPart)
+                assert part.result == expected
+                assert part.clause == parent
+                assert part.controlled_ref is None
         return query
 
     await send("Per Inglese preferisco 45 minuti la sera", "candidate", sync=False)
@@ -239,13 +347,16 @@ async def test_chat_outcomes_keep_historical_disposition_without_values_or_setti
     )
     async with s.factory.begin() as db:
         unrelated = await read_outcome(db, owner, inspected, person=person)
-        assert not unrelated.parts and not unrelated.sync
+        assert not unrelated.parts
+        assert not unrelated.sync
         historical = await read_outcome(db, owner, saved, person=person)
         (part,) = historical.parts
-        assert isinstance(part, MemoryPart) and part.result == "adopted"
+        assert isinstance(part, MemoryPart)
+        assert part.result == "adopted"
         assert "Inglese" not in historical.model_dump_json()
         other = await read_outcome(db, owner, saved, person=uuid7())
-        assert not other.parts and not other.sync
+        assert not other.parts
+        assert not other.sync
         before = await window(db, owner, ChatWindow(id=chat))
         await change(
             db,
@@ -396,6 +507,25 @@ async def test_mixed_restore_cannot_replace_the_latest_erasure(scene: Scenario) 
             await manifest(db, s.ctx),
         )
         assert not await rebuild(db, s.ctx, now=BASE, independent=trusted)
+    # Mixed copies of summary permissions must fail the same independent gate.
+    async with s.factory.begin() as restored:
+        account = await locked(restored, s.ctx)
+        account.chat_summaries = True
+        await restored.flush()
+        with pytest.raises(MemoryConflictError):
+            await rebuild(restored, s.ctx, now=BASE, independent=trusted)
+        await restored.rollback()
+    async with s.factory.begin() as restored:
+        page_before = await window(restored, s.ctx.principal.account_ref, ChatWindow(id=s.chat))
+        await change(
+            restored,
+            s.ctx.principal.account_ref,
+            ChatChange(id=s.chat, action="isolate", revision=page_before.item.revision),
+        )
+        await restored.flush()
+        with pytest.raises(MemoryConflictError):
+            await rebuild(restored, s.ctx, now=BASE, independent=trusted)
+        await restored.rollback()
     # Only in the isolated restore transaction. Re-import the actual old row
     # while retaining the latest account header and all committed receipts.
     async with s.factory.begin() as restored:

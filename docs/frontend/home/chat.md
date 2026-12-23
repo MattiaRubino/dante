@@ -23,6 +23,20 @@ Home rende l’intero documento Markdown, verifica nell’ordine le intestazioni
 
 Il chiarimento usa i messaggi della chat. Nessuna nuova azione grafica, notifica o modifica automatica.
 
+### Corsi nella Timeline
+
+«Quali corsi ho il 2027-01-15?» cerca voci riconoscibili dal titolo come corsi, lezioni o laboratori. La lista numerata ammette una o due voci con orari verificabili. «In ordine inverso» produce una vista distinta. Se esistono due liste, cita una voce della risposta che intendi. Una citazione della lista sul telefono conserva il suo ordine anche quando sul browser ne hai aperta un’altra. Se manca il riscontro, Dante mostra di nuovo le voci disponibili.
+
+Il riferimento serve solo al confronto. Dante ricontrolla la Timeline, indica eventuali sovrapposizioni e chiede i dati mancanti. Una lezione omonima in un’altra data richiede un legame verificabile. «30 solo questa volta» confronta i minuti con la durata attuale. Le preferenze, gli appuntamenti e le prenotazioni restano invariati. La Timeline non dimostra posti liberi o prezzi.
+
+### Sintesi tra chat
+
+Ogni conversazione mantiene il proprio contesto. In **Account → Impostazioni → Memoria**, «Usa brevi sintesi delle altre chat» parte disattivata. La pausa generale la sospende. Il menu della singola chat offre «Isola chat» e «Rimuovi isolamento». L’isolamento blocca le sintesi in entrata e in uscita. Le regole di memoria confermate separatamente mantengono i propri comandi.
+
+Con il permesso attivo puoi chiedere «Riassumi l’altra chat, poi ti dico io». Se ci sono più chat ammesse, indica il titolo esatto tra virgolette, come in «Riassumi la chat "Studio"». La sintesi locale mostra fino a tre argomenti riconosciuti tra le ultime 64 interazioni del ramo corrente. Il vocabolario comprende corsi, agenda, studio, allenamento, viaggi, lavoro e cucina. La copertura è parziale. Le risposte, le citazioni, le proposte di memoria e le ricevute operative restano fuori. Non si eseguono vecchie istruzioni.
+
+La sintesi è visibile soltanto come ultima risposta attiva. Una nuova lettura la calcola nuovamente dopo aver controllato permesso, revisione e disponibilità. Un cambio della fonte, l’archiviazione, la cancellazione o la pausa possono renderla indisponibile. La cronologia conserva un messaggio neutro e un riferimento alla versione. Nessuna trascrizione passa al modello.
+
 ### Orario e tempo registrato
 
 Per «A che ora è Inglese il 2027-03-07?» la lettura usa l’agenda personale per il giorno richiesto e richiede un solo titolo corrispondente. Non consulta le preferenze. Per «Quanto ho fatto a ottobre 2026?» usa le registrazioni attuali delle sessioni concluse nel mese civile del fuso richiesto. Il totale somma i tempi attivi delle singole sessioni, anche quando si sovrappongono, sottrae le pause e delimita ogni contributo ai confini del mese. Conta separatamente le sessioni aperte. Non ricava minuti dal tempo pianificato. Se una lettura raggiunge il tetto della fonte, non presenta il campione come totale. Una domanda sullo stato noto allora richiede la ricostruzione storica, non disponibile in questa lettura.

@@ -520,7 +520,7 @@ async def handle(
                         message = (
                             run.say(
                                 "Non posso verificare quale proposta intendi. Ricontrollo le opzioni.",
-                                "I can’t verify which option you mean. I’ll check the options again.",
+                                "I can\u2019t verify which option you mean. I\u2019ll check the options again.",
                             )
                             + "\n\n"
                             + message
@@ -545,12 +545,12 @@ async def handle(
             label = ("prima", "seconda")[index] if it else ("first", "second")[index]
             message = run.say(
                 f"Il calendario è cambiato e la {label} proposta non è più disponibile. "
-                "Non ho modificato l’agenda. Vuoi che cerchi un’alternativa simile?",
+                "Non ho modificato l\u2019agenda. Vuoi che cerchi un\u2019alternativa simile?",
                 f"The calendar changed and the {label} option is no longer available. "
-                "I haven’t changed your calendar. Would you like me to find a similar option?",
+                "I haven\u2019t changed your calendar. Would you like me to find a similar option?",
             )
             if not parent:
-                raise personal_plan.ProtectedPlanError
+                raise personal_plan.ProtectedPlanError from None
             return Result(
                 Reply(message), week.SearchAgain(proposal=parent.turn_ref, revision=revision)
             )

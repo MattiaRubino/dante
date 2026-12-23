@@ -20,6 +20,8 @@ export const ChatChangeBody = /*#__PURE__*/ zod.object({
     'delete',
     'read',
     'stop',
+    'isolate',
+    'unisolate',
   ]),
   id: /*#__PURE__*/ zod.uuid(),
   revision: /*#__PURE__*/ zod.optional(
