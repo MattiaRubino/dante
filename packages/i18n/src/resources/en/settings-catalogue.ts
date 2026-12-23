@@ -332,13 +332,8 @@ export const catalogue = {
     ],
   },
   ai: {
-    title: 'Memory and AI assistant',
+    title: 'AI assistant',
     items: [
-      {
-        label: 'Saved memories',
-        options: [],
-        detail: 'Remembered details with sources, corrections and removal.',
-      },
       {
         label: 'Conversation history',
         options: [],

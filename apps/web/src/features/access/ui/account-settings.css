@@ -717,3 +717,32 @@ body:has(.settings-window[open]) {
 .settings-window .settings-edit:has(.settings-faq) {
   display: block;
 }
+
+.memory-list,
+.memory-review {
+  overflow-wrap: anywhere;
+}
+.memory-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block: 10px;
+}
+.memory-field {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--settings-line);
+  margin-bottom: 12px;
+}
+.memory-field > span {
+  display: block;
+  font-size: 14px;
+  color: var(--settings-hint);
+  margin-top: 4px;
+}
+.memory-review footer {
+  flex-wrap: wrap;
+}
+.memory-review input {
+  min-width: 0;
+  width: 45%;
+}

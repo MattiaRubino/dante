@@ -329,13 +329,13 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
         path: testInfo.outputPath('settings-notifications.png'),
       });
       const directory = panel.locator('.settings-index');
-      await expect(directory.getByRole('button')).toHaveCount(26);
+      await expect(directory.getByRole('button')).toHaveCount(27);
       for (const label of [
         'Controlli dei dati',
         'Gestione account',
         'Piano e fatturazione',
         'Integrazioni e sincronizzazione',
-        'Memoria e assistente AI',
+        'Assistente AI',
         'Spazio di archiviazione',
         'Cronologia e attività',
         'Benessere digitale',
@@ -363,9 +363,7 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
       await expect(
         panel.getByRole('combobox', { name: 'Promemoria', exact: true }),
       ).toHaveValue('');
-      await directory
-        .getByRole('button', { name: 'Memoria e assistente AI' })
-        .click();
+      await directory.getByRole('button', { name: 'Assistente AI' }).click();
       await panel
         .getByText('Autorizzazioni per Mondo', { exact: true })
         .click();

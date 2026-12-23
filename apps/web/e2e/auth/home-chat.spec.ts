@@ -914,3 +914,110 @@ test('Global notifications keep confirmed monitoring outside chat', async ({
   await control('Chiudi').click();
   await expect(center).toBeHidden();
 });
+
+test('Personal memory shares one decision across chat and account settings', async ({
+  page,
+}, info) => {
+  test.setTimeout(100000);
+  page.setDefaultTimeout(15000);
+  await page.setViewportSize({ width: 1440, height: 940 });
+  const index = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+  if (index < 0) throw new Error('Unassigned browser account');
+  const login = async (client: typeof page) => {
+    await client.addInitScript(() =>
+      localStorage.setItem('dante.locale', 'it'),
+    );
+    await client.goto('/');
+    await client
+      .getByLabel('Email', { exact: true })
+      .fill(`synthetic.user+e2e-${629 + index}@example.com`);
+    await client
+      .getByLabel('Password', { exact: true })
+      .fill('correct horse battery staple');
+    await client.getByRole('button', { name: 'Accedi', exact: true }).click();
+    await expect(client.locator('#dante-chat')).toBeVisible();
+  };
+  await login(page);
+  const chat = page.locator('#dante-chat');
+  await expect(chat).toBeVisible();
+  const send = async (text: string, response: string) => {
+    await chat.getByLabel('Scrivi a DANTE').fill(text);
+    await chat.getByRole('button', { name: 'Invia', exact: true }).click();
+    await expect(chat.locator('.answer').last()).toContainText(response, {
+      timeout: 15000,
+    });
+  };
+
+  await send(
+    'Crea attività Inglese il 2090-03-07 alle 10 per 30 minuti',
+    'Anteprima',
+  );
+  await send('Confermo', 'Timeline aggiornata');
+  await send('Per Inglese preferisco 45 minuti la sera', 'Salvo');
+  await send('Sì', 'Preferenza salvata');
+  const panel = page.getByRole('dialog', { name: 'Impostazioni' });
+  const button = (name: string) =>
+    panel.getByRole('button', { name, exact: true });
+  async function open() {
+    await page.locator('.app-topbar-account').click();
+    await page
+      .getByRole('menuitem', { name: 'Impostazioni', exact: true })
+      .click();
+    await button('Memoria').click();
+    await expect(panel.locator('.memory-list')).toBeVisible();
+  }
+  await open();
+  const duration = panel
+    .locator('.memory-field')
+    .filter({ hasText: 'Durata in minuti' });
+  const period = panel
+    .locator('.memory-field')
+    .filter({ hasText: 'Fascia oraria' });
+  await expect(duration).toContainText('45 min');
+  await duration.getByRole('button', { name: 'Modifica' }).click();
+  await panel.getByLabel('Durata in minuti').fill('30');
+  await button('Salva').click();
+  await expect(duration).toContainText('30 min');
+  await expect(period).toContainText('Sera');
+  await button('Chiudi').click();
+  await send('Preferenze per Inglese', '30 min');
+  await send('Per Inglese preferisco 25 minuti', 'Salvo');
+  await send('Sì', 'Preferenza salvata');
+  await chat.locator('.head .name').click();
+  await chat.getByRole('button', { name: 'Elimina', exact: true }).click();
+  await chat.getByRole('button', { name: 'Elimina definitivamente' }).click();
+  await expect(chat.locator('.answer')).toHaveCount(0);
+  await page.reload();
+  await open();
+  await expect(duration).toContainText('25 min');
+  await expect(duration).toContainText('Chat di origine non disponibile');
+  await expect(period).toContainText('Sera');
+  await period
+    .getByRole('button', { name: /Sospendi questa settimana/ })
+    .click();
+  await expect(period).toHaveCount(2);
+  await period
+    .filter({ hasText: 'Sospesa' })
+    .getByRole('button', { name: 'Rimuovi' })
+    .click();
+  await button('Conferma eliminazione').click();
+  await expect(period).toHaveCount(1);
+  await button('Metti in pausa').click();
+  await expect(button('Modifica')).toHaveCount(0);
+  await button('Riattiva memoria').click();
+  await period.getByRole('button', { name: 'Rimuovi' }).click();
+  await button('Annulla').click();
+  await expect(period).toContainText('Sera');
+  await period.getByRole('button', { name: 'Rimuovi' }).click();
+  await button('Conferma eliminazione').click();
+  await expect(period).toHaveCount(0);
+  await expect(duration).toContainText('25 min');
+  await button('Dimentica attività').click();
+  await button('Annulla').click();
+  await button('Dimentica tutta la memoria').click();
+  await expect(panel.getByText(/anche nelle altre pagine/)).toBeVisible();
+  await button('Conferma eliminazione').click();
+  await expect(panel.getByText('Nessuna preferenza salvata.')).toBeVisible();
+  await button('Chiudi').click();
+  await send('Cosa ricordi?', 'Non ho preferenze');
+});

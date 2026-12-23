@@ -15,6 +15,7 @@ const icons = {
   notifications: 'M4 17h16l-2-4V9A6 6 0 0 0 6 9v4zM10 20q2 3 4 0',
   accessibility:
     'M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M3 8q9 3 18 0 M12 10v4l-5 8M12 14l5 8',
+  memory: 'M6 3h12v18l-6-4-6 4V3z M9 7h6 M9 11h6',
   personalization: 'M12 2q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z',
   voice: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4',
   calendar: 'M3 5h18v16H3z M7 2v6 M17 2v6 M3 11h18 M7 16h3',
@@ -60,7 +61,12 @@ export function useDirectory() {
   const l = a.preferences;
   const c = settingsCatalogue[i18n.resolvedLanguage === 'en' ? 'en' : 'it'];
   const p = a.firstProfile;
+  const memory = t(($) => $.common.shell.memory, { returnObjects: true });
   const entries = {
+    memory: {
+      title: memory.title,
+      terms: [memory.minutes, memory.period, memory.pause, memory.forget],
+    },
     profile: {
       title: l.personal,
       terms: [
@@ -114,7 +120,15 @@ export function useDirectory() {
     ],
     [
       l.appGroup,
-      ['worlds', 'calendar', 'personalization', 'ai', 'voice', 'integrations'],
+      [
+        'worlds',
+        'calendar',
+        'personalization',
+        'memory',
+        'ai',
+        'voice',
+        'integrations',
+      ],
     ],
     [l.dataGroup, ['privacy', 'permissions', 'sharing', 'history', 'storage']],
     [l.supportGroup, ['help']],

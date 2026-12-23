@@ -46,7 +46,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 617-622: daily series smoke, separate from the frequency matrix in each browser.
 # 623-625: fresh Home chat accounts, one per browser. Never share with auth journeys.
 # 626-628: dedicated synthetic calendar monitoring grants, one per browser.
-_E2E_ACCOUNT_COUNT = 628
+# 629-631: isolated personal memory, no watch grants.
+_E2E_ACCOUNT_COUNT = 631
 
 
 class SyntheticAuthority:
@@ -422,7 +423,7 @@ def _seed_account_with_e2e_accounts(
                     )
                     _seed_due_check(connection, owner, now)
                     authority.grants[owner] = fence
-                if 61 <= index <= 622 or 626 <= index <= 628:
+                if 61 <= index <= 622 or 626 <= index <= 631:
                     connection.execute(
                         """
                         INSERT INTO dante.account_profile(account_ref, offered_at, revision)

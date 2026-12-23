@@ -15,6 +15,7 @@ import { useAuthenticationMethodsQuery } from '../application/auth-methods';
 import { displayZone } from '../../../platform/display-preferences';
 import { ProfileDialog } from './first-profile-panel';
 import { AccessSecurityPage } from './access-security-page';
+import { MemorySettings } from './memory-settings';
 import './account-settings.css';
 
 import {
@@ -660,6 +661,8 @@ export function AccountSettingsDialog({
             ) : (
               <Status />
             )
+          ) : section === 'memory' ? (
+            <MemorySettings {...edit} />
           ) : section === 'general' ? (
             <General
               {...edit}
