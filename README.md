@@ -6,7 +6,7 @@
 
 **Design entry point** · [44 · Implementation plan](44-implementation-plan/README.md) · [42 · High-Level Design](42-high-level-design/README.md) · [43 · Low-Level Design and specifications](43-low-level-design/README.md) · [Study 41 · Agreed architecture](41-architettura-ai-dante.md#architettura-concordata)
 
-**Conoscenza personale · proposta in revisione** · [45 · Dominio e fonti](45-personal-knowledge-hld/README.md) · [46 · Specifiche](46-personal-knowledge-lld/README.md) · [47 · Integrazione AI](47-personal-knowledge-integration/README.md) · [Decisioni aperte](47-personal-knowledge-integration/03-consegna.md)
+**Conoscenza personale · proposta in revisione** · [Spiegazione di prodotto](45-personal-knowledge-hld/00-come-funziona.md) · [45 · HLD e tre ingressi](45-personal-knowledge-hld/README.md) · [46 · LLD e specifiche](46-personal-knowledge-lld/README.md) · [47 · Raccordo](47-personal-knowledge-integration/README.md) · [Decisioni aperte](47-personal-knowledge-integration/03-consegna.md) · [Guida per Codex](47-personal-knowledge-integration/04-guida-codex.md)
 
 ## 1. Purpose and boundaries
 

@@ -4,6 +4,8 @@
 
 Il confronto è statico su file versionati, senza interrogare cluster. I nomi PK proposti sotto sono identificatori logici di progetto. Nessuna tabella aggiunta. Per i nomi fisici esistenti prevale il Dictionary del candidato.
 
+[Estensione per i tre ingressi e la riconciliazione degli episodi](05-persistenza-ingressi.md)
+
 ## Confine di riuso
 
 | Struttura corrente | Lettura e mutazione | Limite da rispettare |
@@ -33,7 +35,7 @@ Prima riusare i lettori dei proprietari. Aggiungere una struttura solo quando es
 | F06 | Abitudine salvata direttamente, senza un turno sorgente | Orario adottato (U, habit_ref, version), tipo, condizione, minuto civile 0–1439, politica di fuso, decorrenza. Unicità dello stato adottato corrente per tipo e condizione alla stessa data. Il puntatore odierno alla dichiarazione non va trasformato automaticamente |
 | F07 | Esclusione oraria su attività | Riutilizzare activity_preference per le dimensioni già abilitate. Vincoli nativi in Temporal. Per nuovi divieti dichiarare semantica di inizio, occupazione o copertura prima di accettarli |
 | F08 | Rilevazione non associata a un obiettivo e distinto episodio | Identità di Observation se compatibile con le regole del dominio. Tabella tipizzata per misura, unità, metodo e istante. Episodio separato con inizio, modalità del termine e riferimenti probatori. Percorso sensibile bloccato, nessuna migrazione proposta per attivarlo |
-| F09 | Due beni omonimi e un prestito che attraversa il giorno bersaglio | Risorsa (U, resource_ref), relazione (U, relation_ref, version), ruolo della persona, risorsa, intervallo e modalità. Evento di acquisizione distinto. Vietata la fusione automatica di due risorse per marca |
+| F09 | Due beni omonimi e un prestito che attraversa il giorno bersaglio | Ruolo di risorsa (U, resource_ref) legato a un’identità nativa già individuata ove disponibile, relazione (U, relation_ref, version), ruolo della persona, risorsa, intervallo e modalità. Evento di acquisizione distinto. Vietata la fusione automatica di due risorse per marca |
 | F10 | Finestra disponibile | Vista di Temporal con zona, intervallo coperto, revisione e completezza. Niente tabella personale delle finestre libere usata come verità corrente |
 
 ## Versioni e prova

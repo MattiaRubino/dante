@@ -1,6 +1,10 @@
-# 47 · Conoscenza personale di DANTE · Integrazione con l’AI
+# 47 · Conoscenza personale di DANTE · Integrazione e guida per Codex
 
 **Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
+
+**Consegna** · [04 · Guida per Codex, mappa di codice e test, primo percorso verticale](04-guida-codex.md)
+
+La guida estende la sequenza del 03 con i produttori dei tre ingressi. Mantiene separati i percorsi disponibili nel candidato e l’ingresso futuro dagli strumenti dei Mondi. Nessun aggiornamento dello stato delle prove viene fatto su questo ramo.
 
 [01 · Fonte, codice e Dictionary](01-inventario.md) · [02 · Matrice e 52 scenari AC09](02-raccordo.md) · [03 · Decisioni e consegna al 44](03-consegna.md)
 

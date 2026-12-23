@@ -4,6 +4,8 @@
 
 **Solo progettazione.** Questo documento prepara modifiche al 44 del candidato. Non assegna un secondo backlog operativo. L’approvazione dello studio e l’ordine di implementazione sono distinti. Nessun merge del ramo orfano nel prodotto. Trasferire solo le sezioni approvate, aggiornando i collegamenti per la destinazione.
 
+La [guida per Codex](04-guida-codex.md) dettaglia i punti di intervento e le evidenze per i tre ingressi. La predisposizione del contratto degli strumenti non richiede la realizzazione dei Mondi in questa fase.
+
 ## Decisioni da preservare
 
 - Account → Profilo → Conoscenza personale e Account → Impostazioni → Memoria restano separati. Conservare accesso alla gestione senza chat originale e senza modello disponibile.

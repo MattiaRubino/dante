@@ -4,6 +4,8 @@
 
 **Stato** · proposta da riesaminare. Le diciture «storico», «candidato» e «proposta» indicano rispettivamente il vincolo di progetto già documentato, il comportamento ricostruito dal codice e il disegno ancora da approvare. Nessuna autorizzazione di rilascio. Le revisioni e i punti di verifica sono nell’[inventario](../47-personal-knowledge-integration/01-inventario.md).
 
+[Tre ingressi e nove strumenti](04-tre-ingressi.md) · [Spiegazione di prodotto](00-come-funziona.md)
+
 ## Domanda guida
 
 «Posso seguire un corso B2 da lunedì?» solleva domande diverse. La persona ha ore disponibili? Ha svolto pratica? Quale abilità richiede il corso? Esiste un livello dichiarato, un risultato circoscritto o un requisito formale? Un sì alla prima domanda lascia aperte le altre. Dante deve poter spiegare separatamente il fondamento di ciascuna risposta, anche quando si usa soltanto l’interfaccia manuale.

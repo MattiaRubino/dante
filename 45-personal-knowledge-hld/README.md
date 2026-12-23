@@ -2,6 +2,12 @@
 
 **Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
 
+**Per iniziare** · [Come Dante conosce la persona](00-come-funziona.md). Esempi di corsa, libri, studio e correzioni raccontati dal punto di vista della persona.
+
+**Tre ingressi** · [04 · Architettura di acquisizione](04-tre-ingressi.md) · [05 · Confronto tra prodotti, studi e progetti aperti](05-confronto.md)
+
+Mondi, chat e Timeline sono ingressi della conoscenza personale. La provenienza del dato è distinta dall’interfaccia che lo mostra. Gli strumenti dei Mondi sono in progettazione. La lettura di un dato personale da parte di uno strumento rimane una questione distinta e non è autorizzata da questo studio.
+
 [01 · Dominio e dieci famiglie](01-dominio.md) · [02 · Casi, validità, conflitti e oblio](02-decisioni.md) · [03 · Confronti esterni e scelte architetturali](03-riscontri.md)
 
 Per leggere un caso dall’inizio alla fine, partire dagli orari abituali in 02, seguire K02, K04 e K09 nel 46 e confrontare PK07/08/23/33 con l’inventario del 47. Nessuna decisione sulle destinazioni future dei dati è implicita.

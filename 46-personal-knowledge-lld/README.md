@@ -2,6 +2,10 @@
 
 **Studio del 23 dicembre 2026 · proposta in revisione.** Solo ricerca e documentazione.
 
+**Acquisizione** · [04 · K13–K22, ingressi e riconciliazione](04-acquisizione.md) · [05 · Persistenza, lettori e ripresa](05-persistenza-ingressi.md) · [06 · Casi PK34–69](06-casi-ingressi.md)
+
+La specifica complessiva comprende 22 contratti e 69 casi proposti. Leggere K01–12 come base comune. K13–22 specializzano il comportamento per i tre ingressi. I casi riferiti ai Mondi sono requisiti per uno strumento futuro.
+
 [01 · Contratti K01–K12](01-contratti.md) · [02 · PostgreSQL e storico](02-postgresql.md) · [03 · Casi PK01–PK33](03-accettazione.md)
 
 Le strutture aggiuntive sono proposte condizionate a un bisogno dimostrato e alle decisioni del 47. I casi sono specifiche, senza esecuzione.
