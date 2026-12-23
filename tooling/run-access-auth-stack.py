@@ -9,6 +9,8 @@ from types import ModuleType
 from uuid import UUID, uuid7
 
 import psycopg
+from psycopg import sql
+
 from dante.auth.email import normalize_email
 from dante.modules.intelligence.application.attention import Opportunity, Origin
 from dante.modules.intelligence.application.automation import Cause
@@ -28,7 +30,6 @@ from dante.modules.watches.opportunities import (
 from dante.modules.watches.runtime import WatchRuntime
 from dante.modules.watches.suggestions import Suggestions
 from dante.platform.config.settings import Settings
-from psycopg import sql
 
 _CORE_PATH = Path(__file__).with_name("serve-access-auth-stack.py")
 _REQUIRED_EXTENSIONS: tuple[tuple[str, str | None], ...] = (
@@ -81,8 +82,7 @@ class SyntheticAuthority:
         slots = tuple(
             Window(t, t + timedelta(minutes=70))
             for t in (
-                now.replace(hour=9, minute=0, second=0, microsecond=0)
-                + timedelta(days=i)
+                now.replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=i)
                 for i in (1, 2)
             )
         )
@@ -122,7 +122,7 @@ class SyntheticAuthority:
                 )
                 for i, (title, detail) in enumerate(
                     (
-                        ("Concerto in piazza", "Musica dal vivo all’aperto."),
+                        ("Concerto in piazza", "Musica dal vivo in centro."),
                         (
                             "Mostra di fotografia",
                             "Un percorso tra le immagini della città.",
@@ -141,17 +141,13 @@ class SyntheticAuthority:
             uuid7(),
         )
 
-    def ideas(
-        self, f: Fence, source: UUID, origins: frozenset[Origin]
-    ) -> Snapshot | None:
+    def ideas(self, f: Fence, source: UUID, origins: frozenset[Origin]) -> Snapshot | None:
         snapshot = self.interests.get(f)
         if not snapshot or snapshot.source != source:
             return None
         return snapshot if Origin.DISCOVERY in origins else Snapshot(source, ())
 
-    def snapshot(
-        self, f: Fence, source: UUID, origins: frozenset[Origin]
-    ) -> Snapshot | None:
+    def snapshot(self, f: Fence, source: UUID, origins: frozenset[Origin]) -> Snapshot | None:
         catalog = self.catalogs.get(f)
         if not catalog or source not in catalog.sources:
             return None
@@ -176,9 +172,7 @@ class SyntheticAuthority:
 
 
 def _load_core() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "dante_access_auth_stack_core", _CORE_PATH
-    )
+    spec = importlib.util.spec_from_file_location("dante_access_auth_stack_core", _CORE_PATH)
     if spec is None or spec.loader is None:
         raise RuntimeError("Could not load the Access/Auth full-stack harness core.")
 
@@ -226,9 +220,7 @@ def _extension_guard(database_name: str) -> Callable[..., None]:
                     sql.Identifier(extension_name)
                 )
                 if expected_version is not None:
-                    statement += sql.SQL(" VERSION {}").format(
-                        sql.Literal(expected_version)
-                    )
+                    statement += sql.SQL(" VERSION {}").format(sql.Literal(expected_version))
                 connection.execute(statement)
 
                 row = connection.execute(
@@ -260,9 +252,7 @@ def _auth_settings_override(
         try:
             capacity = int(raw_capacity)
         except ValueError as exc:
-            raise RuntimeError(
-                f"{_E2E_RATE_CAPACITY_ENV} must be a positive integer."
-            ) from exc
+            raise RuntimeError(f"{_E2E_RATE_CAPACITY_ENV} must be a positive integer.") from exc
         if capacity < 1:
             raise RuntimeError(f"{_E2E_RATE_CAPACITY_ENV} must be at least 1.")
 
@@ -305,9 +295,7 @@ def _runtime_database_pool_override(
     return build
 
 
-def _seed_due_check(
-    connection: psycopg.Connection, owner: Owner, now: datetime
-) -> None:
+def _seed_due_check(connection: psycopg.Connection, owner: Owner, now: datetime) -> None:
     """An earlier confirmed watch survived chat deletion. Only the real worker can publish."""
     chat, turn, envelope, watch, check = (uuid7() for _ in range(5))
     anchor = now - timedelta(minutes=15)
@@ -445,15 +433,11 @@ def _seed_account_with_e2e_accounts(
                 (primary_comparison_key,),
             ).fetchone()
             if credential is None:
-                raise RuntimeError(
-                    "Synthetic Access/Auth E2E credential was not seeded."
-                )
+                raise RuntimeError("Synthetic Access/Auth E2E credential was not seeded.")
             verifier, pepper_key_id = credential
 
             for index in range(1, _E2E_ACCOUNT_COUNT + 1):
-                normalized = normalize_email(
-                    f"synthetic.user+e2e-{index:02d}@example.com"
-                )
+                normalized = normalize_email(f"synthetic.user+e2e-{index:02d}@example.com")
                 account_ref = uuid7()
                 connection.execute(
                     """
@@ -545,13 +529,9 @@ def main() -> None:
     database_name = getattr(core, "_DATABASE_NAME", None)
     primary_email = getattr(core, "_EMAIL", None)
     if not isinstance(database_name, str) or not database_name:
-        raise RuntimeError(
-            "Access/Auth harness core does not expose its database name."
-        )
+        raise RuntimeError("Access/Auth harness core does not expose its database name.")
     if not isinstance(primary_email, str) or not primary_email:
-        raise RuntimeError(
-            "Access/Auth harness core does not expose its synthetic email."
-        )
+        raise RuntimeError("Access/Auth harness core does not expose its synthetic email.")
 
     os.environ["VITE_DANTE_APPLE_ENABLED"] = "true"
     os.environ["VITE_DANTE_PASSKEY_ENABLED"] = "true"
@@ -571,11 +551,7 @@ def main() -> None:
                 authority,
                 tuple(authority.grants.values()),
                 Suggestions(Coordinator(authority.catalogs.get, authority.snapshot)),
-                Suggestions(
-                    Coordinator(
-                        authority.catalogs.get, authority.ideas, topic=INTERESTS
-                    )
-                ),
+                Suggestions(Coordinator(authority.catalogs.get, authority.ideas, topic=INTERESTS)),
             ),
         )
 
