@@ -6212,6 +6212,14 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/integration/database/test_occurrence_adoption.py",
+      "suite": "postgresql",
+      "contract_id": "AI-PLANNING",
+      "purpose": "Exercise guarded materialized occurrence moves and their delayed private receipts with native PostgreSQL services.",
+      "invariant": "Only the reviewed instance changes. Replays, stale proofs, branch changes, open sessions and publication faults cannot move it again.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
       "suite": "postgresql",
       "contract_id": "AI-RETRIEVAL",

@@ -22,6 +22,20 @@ class Root:
     change: int
 
 
+async def read_root(db: AsyncSession, person: UUID) -> Root:
+    """Optimistic snapshot for bounded exploration. Reacquire for update before adoption."""
+    row = (
+        await db.execute(
+            text("""SELECT self_person_ref,membership_rev,basis_rev,epoch,basis_xid
+        FROM dante.availability_guard WHERE self_person_ref=:person"""),
+            {"person": person},
+        )
+    ).one_or_none()
+    if not row:
+        raise UnprotectedError
+    return Root(*row)
+
+
 async def lock_roots(db: AsyncSession, *people: UUID) -> tuple[Root, ...]:
     if not people or not db.in_transaction():
         raise UnprotectedError

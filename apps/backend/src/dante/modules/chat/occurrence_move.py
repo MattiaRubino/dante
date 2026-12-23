@@ -1,0 +1,250 @@
+"""One materialized routine instance. Only the server's reviewed proposal is executable."""
+
+from datetime import datetime
+from hashlib import sha256
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from dante.context.contracts import DanteContext
+from dante.modules.temporal import availability, personal_plan
+from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
+from dante.modules.temporal.occurrence import CalendarCoordinate, OccurrenceApplication
+from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceApplication
+from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
+from dante.platform.database.mappings.chat import ChatConversationRow, ChatTurnRow
+from dante.platform.time import resolve_local_time
+
+from . import move_receipt
+from .access import require_interactive
+from .change_basis import require, unique
+from .origin import CommandBasis, Operation
+from .timeline_checks import validate_clock, window
+
+
+class Offer(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    state: Literal["pending"] = "pending"
+    method: Literal["materialized-envelope/v1"]
+    owner: UUID
+    actor: UUID
+    session: UUID
+    conversation: UUID
+    proposal: UUID
+    revision: int
+    zone: str
+    title: str
+    source: personal_plan.Source
+    routine: UUID
+    rule: UUID
+    start: datetime
+    end: datetime
+    proof: str
+    notify: bool
+
+
+def _occupied(source: personal_plan.Source, zone: str) -> availability.Window:
+    return availability.Window(
+        resolve_local_time(source.start, zone), resolve_local_time(source.end, zone)
+    )
+
+
+async def _snapshot(
+    db: AsyncSession, ctx: DanteContext, title: str, start: datetime, now: datetime
+) -> tuple[personal_plan.Source, UUID, UUID, str, tuple[availability.Occupation, ...]]:
+    if start.tzinfo is not None or start.second or start.microsecond:
+        raise personal_plan.ProtectedPlanError
+    day = start.date()
+    proof = await availability.personal_day(db, ctx, day)
+    if not proof:
+        raise personal_plan.ProtectedPlanError
+    row = unique(
+        [
+            x
+            for x in await window(db, ctx, day)
+            if hasattr(x, "activity_ref") and x.title.casefold() == title.casefold()
+        ]
+    )
+    if not isinstance(row, TimelineNamedZoneLocalActivityItem) or row.title != title:
+        raise personal_plan.ProtectedPlanError
+    placed = unique([x for x in proof.occupied if x.schedule == row.schedule_ref])
+    if not placed.occurrence:
+        raise personal_plan.ProtectedPlanError
+    source = await personal_plan.inspect_source(
+        db, ctx, row.activity_ref, title, occurrence=placed.occurrence
+    )
+    zone = ctx.effective_zone_id
+    actor = ctx.self_person_ref
+    validate_clock(source.start, source.end, zone, now)
+    require(
+        source.start.date() == day
+        and placed.interval == _occupied(source, zone)
+        and source.state == placed.state == row.placement_material_state_ref
+        and placed.origin == placed.destination == zone
+    )
+    others = tuple(x for x in proof.occupied if x.schedule != source.schedule)
+    require(all(x.occurrence != placed.occurrence for x in others))
+    factory = async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint")
+    instance = await OccurrenceApplication(factory).get(
+        self_person_ref=actor, occurrence_ref=placed.occurrence
+    )
+    coord = instance.coordinate
+    routine = instance.source_native_ref
+    rule = await RecurrenceApplication(factory).get(
+        owner="routine", self_person_ref=actor, owner_ref=routine
+    )
+    policy = await RoutineOccurrencePolicyApplication(factory).get(
+        self_person_ref=actor, routine_ref=routine
+    )
+    if (
+        instance.skipped
+        or instance.origin_code != "recurrence_generated"
+        or not isinstance(coord, CalendarCoordinate)
+        or coord.generated_date != day
+        or coord.clock_basis_code != "named_zone"
+        or coord.zone_id != zone
+        or not rule
+        or not isinstance(rule.recurrence, CalendarRecurrence)
+        or rule.material_state_ref != instance.governing_recurrence_state_ref
+        or not policy
+        or policy.reminder_lead_minutes is not None
+        or policy.duration_minutes * 60 != (source.end - source.start).total_seconds()
+    ):
+        raise personal_plan.ProtectedPlanError
+    stamp = sha256(repr((proof, instance, rule, policy)).encode()).hexdigest()
+    return source, routine, rule.material_state_ref, stamp, others
+
+
+async def preview(
+    db: AsyncSession,
+    ctx: DanteContext,
+    *,
+    title: str,
+    start: datetime,
+    now: datetime,
+    conversation: UUID,
+    proposal: UUID,
+    revision: int,
+    notify: bool,
+) -> Offer:
+    source, routine, rule, stamp, others = await _snapshot(db, ctx, title, start, now)
+    end = start + (source.end - source.start)
+    require(source.start != start)
+    zone = ctx.effective_zone_id
+    validate_clock(start, end, zone, now)
+    a, b = resolve_local_time(start, zone), resolve_local_time(end, zone)
+    require(all(a >= x.interval.end or b <= x.interval.start for x in others))
+    await personal_plan.preflight(db, ctx, source, start, end, proposal)
+    return Offer(
+        method="materialized-envelope/v1",
+        owner=ctx.principal.account_ref,
+        actor=ctx.self_person_ref,
+        session=ctx.principal.auth_session_ref,
+        zone=zone,
+        conversation=conversation,
+        proposal=proposal,
+        revision=revision,
+        title=title,
+        source=source,
+        routine=routine,
+        rule=rule,
+        start=start,
+        end=end,
+        notify=notify,
+        proof=stamp,
+    )
+
+
+async def accept(
+    db: AsyncSession, ctx: DanteContext, *, basis: CommandBasis, parent: ChatTurnRow, idle: int
+) -> move_receipt.Evidence:
+    """Called under the conversation lock, after an explicit acceptance gesture."""
+    require(db.in_transaction() and basis.permits(Operation.ACCEPT, parent))
+    if not parent.timeline_action:
+        raise personal_plan.ProtectedPlanError
+    plan = Offer.model_validate_json(parent.timeline_action)
+    require(
+        (
+            plan.owner,
+            plan.actor,
+            plan.session,
+            plan.zone,
+            plan.conversation,
+            plan.proposal,
+            plan.revision,
+        )
+        == (
+            ctx.principal.account_ref,
+            ctx.self_person_ref,
+            ctx.principal.auth_session_ref,
+            ctx.effective_zone_id,
+            basis.conversation,
+            basis.predecessor,
+            basis.revision,
+        )
+    )
+    async with db.begin_nested():
+        await require_interactive(db, ctx, idle, lock=True)
+        committed = await move_receipt.lookup(db, ctx, basis.turn, plan.model_dump_json())
+        if committed:
+            return committed
+        require(
+            await db.scalar(
+                select(ChatConversationRow.chat_ref)
+                .join(ChatTurnRow, ChatTurnRow.chat_ref == ChatConversationRow.chat_ref)
+                .where(
+                    ChatTurnRow.turn_ref == plan.proposal,
+                    ChatTurnRow.status == "completed",
+                    ChatTurnRow.timeline_action == parent.timeline_action,
+                    ChatConversationRow.account_ref == plan.owner,
+                    ChatConversationRow.chat_ref == plan.conversation,
+                    ChatConversationRow.head_ref == plan.proposal,
+                    ChatConversationRow.revision == plan.revision,
+                    ChatConversationRow.deleted.is_(False),
+                    ChatConversationRow.archived.is_(False),
+                )
+                .with_for_update()
+            )
+        )
+        before = await move_receipt.now(db)
+        fresh = await preview(
+            db,
+            ctx,
+            title=plan.title,
+            start=plan.start,
+            now=before,
+            conversation=plan.conversation,
+            proposal=plan.proposal,
+            revision=plan.revision,
+            notify=plan.notify,
+        )
+        require(fresh == plan)
+        original = await availability.personal_day(db, ctx, plan.start.date())
+        if not original:
+            raise personal_plan.ProtectedPlanError
+        result = await personal_plan.move(
+            db, ctx, plan.source, plan.title, plan.start, plan.end, basis.turn
+        )
+        current, routine, rule, _, others = await _snapshot(
+            db, ctx, plan.title, plan.start, await move_receipt.now(db)
+        )
+        require(
+            current == result
+            and routine == plan.routine
+            and rule == plan.rule
+            and others == tuple(x for x in original.occupied if x.schedule != plan.source.schedule)
+        )
+        await require_interactive(db, ctx, idle, lock=True)
+        return await move_receipt.record(
+            db,
+            ctx,
+            basis.turn,
+            plan.proposal,
+            plan.model_dump_json(),
+            plan.source,
+            result,
+            plan.notify,
+        )

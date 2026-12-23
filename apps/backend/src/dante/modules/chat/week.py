@@ -17,6 +17,7 @@ from dante.modules.intelligence.application.week_intent import Request, parse
 from dante.modules.temporal import application as cal
 from dante.modules.temporal import personal_plan
 from dante.modules.temporal import week_solver as ws
+from dante.modules.temporal.availability_guard import lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
 from dante.platform.time import local_day_utc_bounds
 
@@ -57,6 +58,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
     zone = ZoneInfo(run.zone)
     now = run.now.astimezone(zone)
     days = []
+    root = await read_root(run.db, run.actor)
     evidence = []
     release = None
     origin = None
@@ -141,7 +143,8 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         free_days=request.free,
     )
     ws.validate(week)
-    stamp = sha256(repr((request, week, evidence)).encode()).hexdigest()
+    require(root == await read_root(run.db, run.actor))
+    stamp = sha256(repr(("week/v2", root, request, week, evidence)).encode()).hexdigest()
     if request.first == now.date():
         floor = now.hour * 60 + now.minute + 1
         lo, hi = request.window
@@ -375,6 +378,7 @@ async def confirm(
     )
     req = parse(question, run.now.astimezone(ZoneInfo(run.zone)).date())
     require(not req.simulate)
+    await lock_roots(run.db, run.actor)
     snap = await snapshot(run, req)
     if proposal.stamp != snap.stamp:
         raise RefusalError(

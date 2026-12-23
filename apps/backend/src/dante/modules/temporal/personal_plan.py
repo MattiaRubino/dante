@@ -31,6 +31,7 @@ class Source(BaseModel):
     activity: UUID
     schedule: UUID
     state: UUID
+    occurrence: UUID | None = None
     revision: str
     start: datetime
     end: datetime
@@ -52,8 +53,10 @@ class Source(BaseModel):
 _SIMPLE = text("""
 SELECT p.revision FROM dante.get_self_activity_profile(:actor,:activity) p
 WHERE p.title=:title
-AND dante.get_self_materialized_activity_occurrence(:actor,:activity) IS NULL
+AND dante.get_self_materialized_activity_occurrence(:actor,:activity) IS NOT DISTINCT FROM CAST(:occurrence AS uuid)
 AND NOT EXISTS (SELECT 1 FROM dante.list_self_subject_sessions(:actor,:activity))
+AND CASE WHEN CAST(:occurrence AS uuid) IS NULL THEN true ELSE NOT EXISTS (
+    SELECT 1 FROM dante.list_self_subject_sessions(:actor,CAST(:occurrence AS uuid))) END
 AND NOT EXISTS (SELECT 1 FROM dante.get_self_activity_responsibility(:actor,:activity)
     WHERE responsible_person_ref IS DISTINCT FROM :actor)
 AND NOT EXISTS (SELECT 1 FROM dante.list_self_plan_work(:actor) w
@@ -68,7 +71,13 @@ AND NOT EXISTS (SELECT 1 FROM dante.temporal_constraint c JOIN dante.scoped_curr
 
 
 async def inspect_source(
-    db: AsyncSession, ctx: DanteContext, activity: UUID, title: str, *, allow_reminder: bool = False
+    db: AsyncSession,
+    ctx: DanteContext,
+    activity: UUID,
+    title: str,
+    *,
+    allow_reminder: bool = False,
+    occurrence: UUID | None = None,
 ) -> Source:
     actor = ctx.self_person_ref
     snap = await _read(db, actor, activity)
@@ -95,12 +104,19 @@ async def inspect_source(
         raise ProtectedPlanError
     revision = await db.scalar(
         _SIMPLE,
-        {"actor": actor, "activity": activity, "title": title, "schedule": row.schedule_ref},
+        {
+            "actor": actor,
+            "activity": activity,
+            "title": title,
+            "schedule": row.schedule_ref,
+            "occurrence": occurrence,
+        },
     )
     if revision is None:
         raise ProtectedPlanError
     return Source(
         activity=activity,
+        occurrence=occurrence,
         schedule=row.schedule_ref,
         state=row.placement_material_state_ref,
         start=row.starts_local_at,
@@ -133,7 +149,10 @@ async def move(
     end: datetime,
     operation: UUID,
 ) -> Source:
-    if await inspect_source(db, ctx, source.activity, title) != source:
+    if (
+        await inspect_source(db, ctx, source.activity, title, occurrence=source.occurrence)
+        != source
+    ):
         raise ProtectedPlanError
     await apply_activity_replan_in_session(
         db,
@@ -142,7 +161,7 @@ async def move(
         body=source.command(start, end, operation),
     )
     await validate_session_sources(db, ctx.self_person_ref, source.activity)
-    current = await inspect_source(db, ctx, source.activity, title)
+    current = await inspect_source(db, ctx, source.activity, title, occurrence=source.occurrence)
     if (
         current.state == source.state
         or current.schedule != source.schedule

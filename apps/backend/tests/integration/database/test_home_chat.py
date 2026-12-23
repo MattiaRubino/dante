@@ -1622,7 +1622,7 @@ async def test_calendar_edits_verify_every_receipt(
                 assert report.count("Call") == 1
             if case == "week_stale":
                 assert "Confermo piano 1" in await send(proposal_text)
-                start = datetime(2090, 3, 8, 19, tzinfo=UTC).replace(tzinfo=None)
+                start = datetime(2090, 3, 11, 19, tzinfo=UTC).replace(tzinfo=None)
                 await author.create_event(
                     self_person_ref=user.self_person_ref,
                     operation_id="late",
@@ -1638,7 +1638,13 @@ async def test_calendar_edits_verify_every_receipt(
                 await apply("Crea attività Inglese il 2090-03-07 alle 9 per 60 minuti")
                 text = "Organizza il 2090-03-07 dalle 9 alle 11: Palestra 60 minuti solo 9-10"
                 assert "Nessun piano" in await send(text)
-                await apply(text + ", sposta Inglese del 2090-03-07", "Confermo piano 1")
+                single = text + ", sposta Inglese del 2090-03-07"
+                assert "Confermo piano 1" in await send(single)
+                assert "Nessuna modifica" in await send("Confermo piano 2")
+                original = await send(day)
+                assert "Palestra" not in original
+                assert "09:00-10:00" in original
+                await apply(single, "Confermo piano 1")
                 report = await send(day)
                 assert report.count("Inglese") == 1
                 assert "10:00-11:00" in report

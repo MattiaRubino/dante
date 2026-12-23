@@ -1,0 +1,521 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.plan_move_receipt",
+    "type": "table",
+    "schema": "dante",
+    "name": "plan_move_receipt",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "One confirmed personal occurrence replan and its optional deferred private receipt. No new planning authority.",
+  "classification": {
+    "persistence_role": "plan_move_receipt",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/incarichi-ricevute.md",
+      "docs/architecture/ai/43-low-level-design/operazioni.md",
+      "docs/architecture/ai/43-low-level-design/riapertura.md"
+    ],
+    "domain_concepts": [
+      "Person",
+      "Authority",
+      "Evidence",
+      "Request"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-PLANNING",
+    "alembic_revision": "20261223_217",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.plan_move",
+      "symbol": "PlanMoveReceiptRow"
+    },
+    "runtime_acl_stage": "AI-PLANNING"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Bound self person and sole recipient.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "operation_id",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Textual acceptance identity passed to Activity replan.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "native_operation",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact native schedule revision operation.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "proposal_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Consumed proposal on the accepted branch.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "intent_fingerprint",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Canonical digest of the immutable reviewed action including notification terms.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "occurrence_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Single materialized occurrence retained as historical evidence.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "schedule_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Single envelope addressed by the native operation.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "prior_state",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Expected placement material state.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "result_state",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Confirmed new placement material state.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "starts_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Confirmed occupied start including preparation.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "ends_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Confirmed occupied end.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "zone_id",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Reviewed civil display zone.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "committed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Decision instant inside the e1 commit.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "notice_state",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Separate local publication lifecycle.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "due_before",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive limit for a requested deferred effect.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "card_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable identity of the published private receipt.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "published_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Local publication instant independent of viewing.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "opened_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "First explicit opening by the owner.",
+        "semantic_type": null,
+        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_plan_move_receipt",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "operation_id"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_plan_move_receipt_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_plan_move_receipt_proposal",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "proposal_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      },
+      {
+        "name": "uq_plan_move_receipt_native",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "native_operation"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      },
+      {
+        "name": "uq_plan_move_receipt_card",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "card_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_plan_move_receipt_identity",
+        "expression_contract": "length(operation_id) BETWEEN 1 AND 128 AND length(native_operation) BETWEEN 1 AND 160 AND intent_fingerprint ~ '^[0-9a-f]{64}$' AND prior_state <> result_state",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_plan_move_receipt_time",
+        "expression_contract": "committed_at < starts_at AND starts_at < ends_at AND length(zone_id) BETWEEN 1 AND 100",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_plan_move_receipt_terms",
+        "expression_contract": "(notice_state = 'NONE' AND due_before IS NULL) OR (notice_state IN ('PENDING','PUBLISHED','WITHDRAWN','EXPIRED') AND due_before IS NOT NULL AND committed_at < due_before AND due_before <= starts_at)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_plan_move_receipt_publication",
+        "expression_contract": "(notice_state = 'PUBLISHED' AND published_at IS NOT NULL AND card_ref IS NOT NULL AND uuid_extract_version(card_ref) IS NOT DISTINCT FROM 7 AND published_at >= committed_at AND published_at < due_before AND (opened_at IS NULL OR opened_at >= published_at)) OR (notice_state <> 'PUBLISHED' AND card_ref IS NULL AND published_at IS NULL AND opened_at IS NULL)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_plan_move_receipt",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "operation_id"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_plan_move_receipt_proposal",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "proposal_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_plan_move_receipt_native",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "native_operation"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_plan_move_receipt_card",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "card_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "One confirmed personal occurrence replan and its optional deferred private receipt. No new planning authority.",
+    "chronology": "Independent acceptance, publication and first opening times.",
+    "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
+  },
+  "lifecycle": {
+    "retention": "Preserve recovery evidence through replay, dispute and backup horizons.",
+    "redaction": "No message content, prompt, credential or generated output.",
+    "retirement_tombstone": null,
+    "delete_behavior": "No cascading deletion from dialogue or direct runtime removal."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "notice_state",
+          "card_ref",
+          "published_at",
+          "opened_at"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "One confirmed personal occurrence replan and its optional deferred private receipt. No new planning authority."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_occurrence_adoption.py"
+    ],
+    "staged_evidence": []
+  }
+}

@@ -1,0 +1,270 @@
+"""One reviewed occurrence. Use real Temporal, owner access, guards and receipts."""
+
+from dataclasses import replace
+from datetime import UTC, date, datetime, time, timedelta
+from uuid import uuid4, uuid7
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
+from tests.integration.database.watch_support import Scenario
+from tests.integration.database.watch_support import scene as scene
+
+from dante.modules.chat import move_receipt as receipt
+from dante.modules.chat import occurrence_move as move
+from dante.modules.chat.contracts import ChatSend
+from dante.modules.chat.origin import CommandBasis, Operation, resolve
+from dante.modules.temporal.authoring import TemporalAuthoringApplication
+from dante.modules.temporal.availability import personal_day
+from dante.modules.temporal.personal_plan import ProtectedPlanError
+from dante.modules.temporal.recurrence import CalendarRecurrence
+from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+from dante.modules.temporal.routine_occurrence_materialization import (
+    RoutineOccurrenceMaterializationApplication,
+)
+from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
+from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+from dante.modules.temporal.session_runtime import SessionApplication
+from dante.platform.database.mappings.chat import ChatConversationRow, ChatTurnRow
+from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
+from dante.platform.database.references import NativeRef
+
+pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
+ZONE = "Europe/Rome"
+DAY = date(2027, 1, 16)
+NEXT = DAY + timedelta(days=1)
+TARGET = datetime.combine(DAY, time(11, 30))
+
+
+async def seed(s: Scenario) -> None:
+    actor = s.ctx.self_person_ref
+    routine = await RecurringAuthoringApplication(s.factory).create_routine(
+        self_person_ref=actor,
+        operation_id="study:series",
+        title="Inglese",
+        life_area_intent=None,
+        recurrence=CalendarRecurrence(
+            family_code="calendar_wall_clock",
+            range_kind="expected_count",
+            expected_occurrence_count=2,
+            effective_from=DAY,
+            effective_until=None,
+            pattern_code="daily",
+            interval_count=1,
+            clock_basis_code="named_zone",
+            zone_id=ZONE,
+            pattern_anchor_date=None,
+            wall_times=(time(10),),
+            weekdays=(),
+            month_days=(),
+            ordinal_weekdays=(),
+            year_month_days=(),
+            nonexistent_local_time_policy="skip_civil_candidate",
+            ambiguous_local_time_policy="earlier",
+        ),
+    )
+    # Sixty active minutes and ten preparation minutes occupy one native envelope.
+    await RoutineOccurrencePolicyApplication(s.factory).set(
+        self_person_ref=actor,
+        routine_ref=routine.source_ref,
+        duration_minutes=70,
+        reminder_lead_minutes=None,
+        activity_template={"version": 1, "session_capture_mode": "record_and_live"},
+    )
+    await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
+        self_person_ref=actor,
+        operation_id="study:two",
+        start_date=DAY,
+        end_date_exclusive=NEXT + timedelta(days=1),
+        effective_zone_id=ZONE,
+    )
+
+
+async def offer(s: Scenario, *, notify: bool = True) -> tuple[move.Offer, CommandBasis]:
+    async with s.factory.begin() as db:
+        parent = await db.get(ChatTurnRow, s.origin.turn)
+        assert parent
+        chat = await db.get(ChatConversationRow, parent.chat_ref)
+        assert chat
+        plan = await move.preview(
+            db,
+            s.ctx,
+            title="Inglese",
+            start=TARGET,
+            now=datetime.now(UTC),
+            conversation=chat.chat_ref,
+            proposal=parent.turn_ref,
+            revision=chat.revision,
+            notify=notify,
+        )
+        parent.timeline_action = plan.model_dump_json()
+        q = ChatSend(
+            id=s.chat,
+            parent=parent.turn_ref,
+            head=parent.turn_ref,
+            request=uuid4(),
+            question="Confermo",
+        )
+        return plan, resolve(chat.chat_ref, chat.revision, uuid7(), Operation.ACCEPT, q, parent)
+
+
+async def accept(s: Scenario, basis: CommandBasis) -> receipt.Evidence:
+    async with s.factory.begin() as db:
+        parent = await db.get(ChatTurnRow, s.origin.turn)
+        assert parent
+        return await move.accept(db, s.ctx, basis=basis, parent=parent, idle=3600)
+
+
+async def test_single_materialized_placement_and_independent_notice(scene: Scenario) -> None:
+    s = scene
+    await seed(s)
+    async with s.factory.begin() as db:
+        before = await personal_day(db, s.ctx, DAY)
+        following = await personal_day(db, s.ctx, NEXT)
+        assert before
+        assert following
+        assert len(following.occupied) == 1
+    plan, basis = await offer(s)
+    assert plan.source.start.time() == time(10)
+    assert plan.source.end.time() == time(11, 10)
+    assert plan.end.time() == time(12, 40)
+    async with s.factory.begin() as db:
+        assert before == await personal_day(db, s.ctx, DAY)
+        assert await db.scalar(select(PlanMoveReceiptRow)) is None
+    outcome = await accept(s, basis)
+    assert outcome.notice == "PENDING"
+    assert outcome.card is None
+    assert outcome == await accept(s, basis)
+    async with s.factory.begin() as db:
+        after = await personal_day(db, s.ctx, DAY)
+        other = await personal_day(db, s.ctx, NEXT)
+        assert after
+        assert other
+        assert other.occupied == following.occupied
+        (placed,) = after.occupied
+        assert (placed.occurrence, placed.schedule, placed.state) == (
+            plan.source.occurrence,
+            plan.source.schedule,
+            outcome.result,
+        )
+        assert placed.interval.start == TARGET.replace(tzinfo=UTC) - timedelta(hours=1)
+        assert placed.interval.end - placed.interval.start == timedelta(minutes=70)
+        assert not await receipt.cards(db, s.ctx, 3600)
+    with s.admin() as conn:
+        assert (
+            conn.execute("""SELECT count(*) FROM dante.plan_move_receipt r JOIN dante.schedule_revision_operation o
+        ON o.operation_id=r.native_operation AND o.schedule_ref=r.schedule_ref AND o.self_person_ref=r.self_person_ref
+        AND o.expected_material_state_ref=r.prior_state AND o.material_state_ref=r.result_state""").fetchone()
+            == (1,)
+        )
+    async with s.factory.begin() as db:
+        done = await receipt.settle(db, s.ctx, 3600, outcome.operation)
+        assert done.notice == "PUBLISHED"
+        assert done.card
+    async with s.factory.begin() as db:
+        assert done == await receipt.settle(db, s.ctx, 3600, outcome.operation, withdraw=True)
+        (card,) = await receipt.cards(db, s.ctx, 3600)
+        assert card.ref == done.card
+        assert card.opened is None
+        (opened,) = await receipt.cards(db, s.ctx, 3600, open_ref=card.ref)
+        assert opened.opened
+        assert (opened,) == await receipt.cards(db, s.ctx, 3600, open_ref=card.ref)
+        assert after == await personal_day(db, s.ctx, DAY)
+
+
+@pytest.mark.parametrize(
+    "reason", ["outside", "conflict", "session", "branch", "unlinked", "revision"]
+)
+async def test_proof_cannot_survive_a_changed_basis(scene: Scenario, reason: str) -> None:
+    s = scene
+    await seed(s)
+    plan, basis = await offer(s)
+    if reason in ("outside", "conflict"):
+        start = TARGET + (timedelta(days=4) if reason == "outside" else timedelta(minutes=5))
+        await TemporalAuthoringApplication(s.factory).create_event(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id="external:calendar",
+            title="Call",
+            placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(minutes=5), ZONE),
+        )
+    elif reason == "session":
+        await SessionApplication(s.factory).start(
+            self_person_ref=s.ctx.self_person_ref,
+            subject_kind="activity",
+            subject_native_ref=NativeRef(plan.source.activity),
+            operation_id="study:session",
+        )
+    elif reason == "branch":
+        with s.admin() as conn:
+            conn.execute(
+                "UPDATE dante.chat_conversation SET head_ref=NULL WHERE chat_ref=%s",
+                (basis.conversation,),
+            )
+    elif reason == "unlinked":
+        basis = replace(basis, predecessor=uuid7())
+    else:
+        basis = replace(basis, revision=basis.revision + 1)
+    with pytest.raises(ProtectedPlanError):
+        await accept(s, basis)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(PlanMoveReceiptRow)) is None
+        current = await personal_day(db, s.ctx, DAY)
+        assert current
+        assert any(p.state == plan.source.state for p in current.occupied)
+
+
+async def test_receipt_write_failure_rolls_back_even_when_caller_catches(scene: Scenario) -> None:
+    s = scene
+    await seed(s)
+    plan, basis = await offer(s)
+    with s.admin() as conn:
+        conn.execute("REVOKE INSERT ON dante.plan_move_receipt FROM dante_runtime")
+    async with s.factory.begin() as db:
+        parent = await db.get(ChatTurnRow, s.origin.turn)
+        assert parent
+        with pytest.raises(DBAPIError, match="permission denied"):
+            await move.accept(db, s.ctx, basis=basis, parent=parent, idle=3600)
+        current = await personal_day(db, s.ctx, DAY)
+        assert current
+        assert current.occupied[0].state == plan.source.state
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation WHERE schedule_ref=%s",
+            (plan.source.schedule,),
+        ).fetchone() == (0,)
+
+
+@pytest.mark.parametrize("terminal", ["WITHDRAWN", "EXPIRED", "NONE", "PUBLISHED"])
+async def test_lost_follow_up_cannot_replay_or_compensate_placement(
+    scene: Scenario, terminal: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    await seed(s)
+    plan, basis = await offer(s, notify=terminal != "NONE")
+    result = await accept(s, basis)
+
+    async def lost_publication() -> None:
+        async with s.factory.begin() as db:
+            await receipt.settle(db, s.ctx, 3600, result.operation)
+            raise RuntimeError("publication failed")
+
+    with pytest.raises(RuntimeError, match="publication failed"):
+        await lost_publication()
+    assert result == await accept(s, basis)
+    if terminal == "EXPIRED":
+
+        async def late(db: object) -> datetime:
+            return TARGET.replace(tzinfo=UTC) - timedelta(hours=1)
+
+        monkeypatch.setattr(receipt, "now", late)
+    async with s.factory.begin() as db:
+        assert not await receipt.cards(db, s.ctx, 3600)
+        done = await receipt.settle(
+            db, s.ctx, 3600, result.operation, withdraw=terminal == "WITHDRAWN"
+        )
+        assert done.notice == terminal
+        assert done.result == result.result
+        assert result.result != plan.source.state
+    async with s.factory.begin() as db:
+        assert done == await receipt.settle(db, s.ctx, 3600, result.operation)
+        assert len(await receipt.cards(db, s.ctx, 3600)) == int(terminal == "PUBLISHED")

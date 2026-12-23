@@ -24,6 +24,10 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
+## Personal placement evidence on the candidate
+
+`20261223_217` adds [plan_move_receipt](tables/plan_move_receipt.json). Each accepted proposal binds one native operation and its material result. Deferred publication has an independent deadline, terminal state and opening time. Chat removal leaves the receipt intact.
+
 <a id="private-work"></a>
 
 ## Private work on the candidate
