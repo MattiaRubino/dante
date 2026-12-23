@@ -1,0 +1,187 @@
+.notice-bell {
+  position: relative;
+}
+.notice-bell > span {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  padding: 2px 4px;
+  line-height: 14px;
+  font-size: 11px;
+  font-weight: 750;
+  border-radius: 20px;
+  background: var(--dante-theme-shell-chrome-active);
+  color: var(--dante-theme-shell-canvas);
+  box-shadow: 0 0 0 2px var(--dante-theme-shell-surface-panel);
+}
+.notice-center {
+  position: fixed;
+  inset: calc(var(--app-shell-topbar-height) + 8px) 12px auto auto;
+  margin: 0;
+  padding: 0;
+  width: min(460px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - var(--app-shell-topbar-height) - 24px);
+  border: 1px solid var(--dante-theme-shell-border-panel-strong);
+  border-radius: 18px;
+  background: var(--dante-theme-shell-surface-panel);
+  color: var(--dante-theme-shell-text-primary);
+  box-shadow: var(--dante-theme-shell-shadow-panel);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.notice-center::backdrop {
+  background: var(--dante-theme-shell-backdrop-shade);
+}
+.notice-center > div {
+  padding: 16px;
+}
+.notice-center header,
+.notice form > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.notice-center h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.notice-center button,
+.notice-center input {
+  background: var(--dante-theme-shell-surface-control);
+  border: 1px solid var(--dante-theme-shell-border-subtle);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: inherit;
+  font: inherit;
+  min-height: 36px;
+}
+.notice-center button:hover:not(:disabled),
+.notice-center .notice-confirm,
+.notice-tabs button[aria-pressed='true'] {
+  color: var(--dante-theme-shell-chrome-active-text);
+  background: var(--dante-theme-shell-chrome-active-soft);
+  border-color: var(--dante-theme-shell-chrome-active-border);
+}
+.notice-center :focus-visible {
+  outline: 2px solid var(--dante-theme-shell-chrome-active);
+  outline-offset: 2px;
+}
+.notice-center button:disabled {
+  opacity: 0.65;
+}
+.notice-center header button {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.notice-center header svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.notice-tabs {
+  display: flex;
+  margin: 14px 0;
+  gap: 3px;
+  color: var(--dante-theme-shell-text-secondary);
+  font-size: clamp(0.72rem, 3vw, 0.84rem);
+}
+.notice-tabs button {
+  flex: 1;
+  padding-inline: 3px;
+  background: transparent;
+  border-color: transparent;
+}
+.notice-list,
+.notice,
+.notice-log,
+.notice form,
+.notice label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.notice-list p {
+  color: var(--dante-theme-shell-text-secondary);
+  text-align: center;
+  padding: 20px 0;
+  overflow-wrap: anywhere;
+}
+.notice {
+  background: var(--dante-theme-shell-surface-panel-soft);
+  padding: 14px;
+  gap: 6px;
+  border: 1px solid var(--dante-theme-shell-border-subtle);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.notice span,
+.notice label {
+  color: var(--dante-theme-shell-text-secondary);
+  font-size: 0.82rem;
+}
+.notice b {
+  font-weight: 650;
+  font-size: 0.8rem;
+  color: var(--dante-theme-shell-chrome-active-text);
+}
+.notice-log {
+  gap: 3px;
+  padding-block: 10px;
+  border-block: 1px solid var(--dante-theme-shell-border-subtle);
+  margin-block: 5px;
+}
+.notice .notice-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: transparent;
+  border-color: transparent;
+  text-align: start;
+  padding: 5px;
+}
+.notice-summary span {
+  width: 100%;
+}
+.notice label {
+  gap: 4px;
+}
+.notice input {
+  min-width: 0;
+  width: 100%;
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .app-topbar:has(.notice-bell) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
+  .app-topbar:has(.notice-bell) .app-topbar-create {
+    min-width: 40px;
+    width: 40px;
+    padding: 0;
+  }
+  .app-topbar:has(.notice-bell) .app-topbar-create-label {
+    display: none;
+  }
+  .app-topbar:has(.notice-bell) .app-topbar-utilities {
+    gap: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .notice-center > div {
+    padding: 10px;
+  }
+  .notice-tabs button {
+    padding-inline: 1px;
+  }
+}

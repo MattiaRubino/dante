@@ -3,16 +3,19 @@ from __future__ import annotations
 import importlib.util
 import os
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import psycopg
-from psycopg import sql
-
 from dante.auth.email import normalize_email
+from dante.modules.watches.authority import Fence, Owner
+from dante.modules.watches.availability import Profile
+from dante.modules.watches.commands import Mandate, intent
+from dante.modules.watches.runtime import WatchRuntime
 from dante.platform.config.settings import Settings
+from psycopg import sql
 
 _CORE_PATH = Path(__file__).with_name("serve-access-auth-stack.py")
 _REQUIRED_EXTENSIONS: tuple[tuple[str, str | None], ...] = (
@@ -42,11 +45,38 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 596-616: original Session editor and review journeys, seven per browser.
 # 617-622: daily series smoke, separate from the frequency matrix in each browser.
 # 623-625: fresh Home chat accounts, one per browser. Never share with auth journeys.
-_E2E_ACCOUNT_COUNT = 625
+# 626-628: dedicated synthetic calendar monitoring grants, one per browser.
+_E2E_ACCOUNT_COUNT = 628
+
+
+class SyntheticAuthority:
+    """Independent fixture for disposable browser accounts only."""
+
+    def __init__(self) -> None:
+        self.grants: dict[Owner, Fence] = {}
+
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        return self.grants.get(owner) if epoch == 1 else None
+
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        if self.grants.get(fence.owner) != fence:
+            return Profile(15, 0)
+        return Profile(
+            15,
+            192,
+            controls=True,
+            admit=True,
+            check=True,
+            publish=True,
+            expose=True,
+            source="AVAILABLE",
+        )
 
 
 def _load_core() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("dante_access_auth_stack_core", _CORE_PATH)
+    spec = importlib.util.spec_from_file_location(
+        "dante_access_auth_stack_core", _CORE_PATH
+    )
     if spec is None or spec.loader is None:
         raise RuntimeError("Could not load the Access/Auth full-stack harness core.")
 
@@ -94,7 +124,9 @@ def _extension_guard(database_name: str) -> Callable[..., None]:
                     sql.Identifier(extension_name)
                 )
                 if expected_version is not None:
-                    statement += sql.SQL(" VERSION {}").format(sql.Literal(expected_version))
+                    statement += sql.SQL(" VERSION {}").format(
+                        sql.Literal(expected_version)
+                    )
                 connection.execute(statement)
 
                 row = connection.execute(
@@ -126,7 +158,9 @@ def _auth_settings_override(
         try:
             capacity = int(raw_capacity)
         except ValueError as exc:
-            raise RuntimeError(f"{_E2E_RATE_CAPACITY_ENV} must be a positive integer.") from exc
+            raise RuntimeError(
+                f"{_E2E_RATE_CAPACITY_ENV} must be a positive integer."
+            ) from exc
         if capacity < 1:
             raise RuntimeError(f"{_E2E_RATE_CAPACITY_ENV} must be at least 1.")
 
@@ -169,11 +203,108 @@ def _runtime_database_pool_override(
     return build
 
 
+def _seed_due_check(
+    connection: psycopg.Connection, owner: Owner, now: datetime
+) -> None:
+    """An earlier confirmed watch survived chat deletion. Only the real worker can publish."""
+    chat, turn, envelope, watch, check = (uuid7() for _ in range(5))
+    anchor = now - timedelta(minutes=15)
+    target = Mandate(
+        now + timedelta(hours=2),
+        now + timedelta(hours=3),
+        1800,
+        "UTC",
+        now + timedelta(hours=1),
+        900,
+        8,
+        8,
+        8,
+    )
+    connection.execute(
+        """
+        INSERT INTO dante.chat_conversation
+        (chat_ref, account_ref, client_ref, title, pinned, archived, deleted, revision, updated_at)
+        VALUES (%s,%s,%s,'',false,false,true,2,%s)
+        """,
+        (chat, owner.account, uuid7(), now),
+    )
+    connection.execute(
+        """
+        INSERT INTO dante.chat_turn
+        (turn_ref,chat_ref,request_ref,question,status,model,reserved,charge,created_at,finished_at,request_language)
+        VALUES (%s,%s,%s,'','deleted','synthetic',0,0,%s,%s,'it')
+        """,
+        (turn, chat, uuid7(), anchor, anchor),
+    )
+    connection.execute(
+        """
+        INSERT INTO dante.watch_command
+        (account_ref,self_person_ref,envelope_ref,epoch,kind,request_ref,clause_ref,turn_ref,intent,issued_at,expires_at)
+        VALUES (%s,%s,%s,1,'CREATE',%s,%s,%s,%s,%s,%s)
+        """,
+        (
+            *owner.key,
+            envelope,
+            uuid7(),
+            uuid7(),
+            turn,
+            intent(target),
+            anchor,
+            anchor + timedelta(minutes=1),
+        ),
+    )
+    connection.execute(
+        """
+        INSERT INTO dante.private_watch
+        (account_ref,self_person_ref,watch_ref,epoch,envelope_ref,revision,state,starts_at,ends_at,duration_seconds,
+        zone,anchor_at,cadence_seconds,deadline,node_limit,unit_limit,exam_limit,nodes,units,exams)
+        VALUES (%s,%s,%s,1,%s,1,'ACTIVE',%s,%s,%s,%s,%s,%s,%s,8,8,8,1,1,1)
+        """,
+        (
+            *owner.key,
+            watch,
+            envelope,
+            target.starts,
+            target.ends,
+            target.seconds,
+            target.zone,
+            anchor,
+            target.cadence,
+            target.deadline,
+        ),
+    )
+    connection.execute(
+        """
+        INSERT INTO dante.watch_revision
+        (account_ref,self_person_ref,watch_ref,revision,envelope_ref,decision,recorded_at,deadline)
+        VALUES (%s,%s,%s,1,%s,'ACCEPTED',%s,%s)
+        """,
+        (*owner.key, watch, envelope, anchor, target.deadline),
+    )
+    connection.execute(
+        """
+        INSERT INTO dante.watch_check
+        (account_ref,self_person_ref,watch_ref,check_ref,revision,slot,due_at,units,state,generation)
+        VALUES (%s,%s,%s,%s,1,1,%s,1,'DUE',0)
+        """,
+        (*owner.key, watch, check, now),
+    )
+    connection.execute(
+        """
+        INSERT INTO dante.watch_consumption
+        (account_ref,self_person_ref,watch_ref,cause_ref,revision,slot,units,decision,check_ref)
+        VALUES (%s,%s,%s,%s,1,1,1,'RESERVED',%s)
+        """,
+        (*owner.key, watch, envelope, check),
+    )
+
+
 def _seed_account_with_e2e_accounts(
     original: Callable[..., None],
     *,
     database_name: str,
     primary_email: str,
+    authority: SyntheticAuthority,
 ) -> Callable[..., None]:
     def seed(
         *,
@@ -212,11 +343,15 @@ def _seed_account_with_e2e_accounts(
                 (primary_comparison_key,),
             ).fetchone()
             if credential is None:
-                raise RuntimeError("Synthetic Access/Auth E2E credential was not seeded.")
+                raise RuntimeError(
+                    "Synthetic Access/Auth E2E credential was not seeded."
+                )
             verifier, pepper_key_id = credential
 
             for index in range(1, _E2E_ACCOUNT_COUNT + 1):
-                normalized = normalize_email(f"synthetic.user+e2e-{index:02d}@example.com")
+                normalized = normalize_email(
+                    f"synthetic.user+e2e-{index:02d}@example.com"
+                )
                 account_ref = uuid7()
                 connection.execute(
                     """
@@ -271,7 +406,23 @@ def _seed_account_with_e2e_accounts(
                 )
                 # Temporal scenarios start after the first Home offer. Keep the
                 # profile empty, as if the user closed the prompt without saving.
-                if 61 <= index <= 622:
+                if 626 <= index <= 628:
+                    result = connection.execute(
+                        "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+                        (account_ref, uuid7()),
+                    ).fetchone()
+                    if not result:
+                        raise RuntimeError("Missing calendar owner")
+                    owner = Owner(account_ref, result[0])
+                    end = now + timedelta(days=3)
+                    fence = Fence(owner, uuid7(), 1, 1, end)
+                    connection.execute(
+                        """INSERT INTO dante.watch_epoch VALUES (%s,%s,1,%s,1,'OPEN',%s,%s,1,1)""",
+                        (*owner.key, fence.history, now - timedelta(hours=1), end),
+                    )
+                    _seed_due_check(connection, owner, now)
+                    authority.grants[owner] = fence
+                if 61 <= index <= 622 or 626 <= index <= 628:
                     connection.execute(
                         """
                         INSERT INTO dante.account_profile(account_ref, offered_at, revision)
@@ -289,9 +440,13 @@ def main() -> None:
     database_name = getattr(core, "_DATABASE_NAME", None)
     primary_email = getattr(core, "_EMAIL", None)
     if not isinstance(database_name, str) or not database_name:
-        raise RuntimeError("Access/Auth harness core does not expose its database name.")
+        raise RuntimeError(
+            "Access/Auth harness core does not expose its database name."
+        )
     if not isinstance(primary_email, str) or not primary_email:
-        raise RuntimeError("Access/Auth harness core does not expose its synthetic email.")
+        raise RuntimeError(
+            "Access/Auth harness core does not expose its synthetic email."
+        )
 
     os.environ["VITE_DANTE_APPLE_ENABLED"] = "true"
     os.environ["VITE_DANTE_PASSKEY_ENABLED"] = "true"
@@ -301,10 +456,20 @@ def main() -> None:
     core._create_extensions = _extension_guard(database_name)
     core._auth_settings = _auth_settings_override(core._auth_settings)
     core._runtime_settings = _runtime_database_pool_override(core._runtime_settings)
+    authority = SyntheticAuthority()
+    create = core.create_app
+
+    def create_with_watches(settings: Settings) -> object:
+        return create(
+            settings, watches=WatchRuntime(authority, tuple(authority.grants.values()))
+        )
+
+    core.create_app = create_with_watches
     core._seed_account = _seed_account_with_e2e_accounts(
         core._seed_account,
         database_name=database_name,
         primary_email=primary_email,
+        authority=authority,
     )
     core.main()
 

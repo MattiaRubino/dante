@@ -17,6 +17,7 @@ import { AccountMenuContent } from './account-menu';
 import { CreateMenuContent } from './create-menu';
 import { HomeIcon, SearchIcon, TodayIcon, UserIcon, WorldsIcon } from './icons';
 import { LauncherMenuContent } from './launcher-menu';
+import { NotificationCenter } from './notifications';
 import { MenuPopover } from './primitives/menu-popover';
 import { TopbarSearchSurface } from './topbar-search-surface';
 
@@ -239,6 +240,16 @@ export function GlobalTopbar() {
           </MenuPopover>
         </div>
 
+        {session?.authenticated && (
+          <NotificationCenter
+            key={session.auth_session_ref}
+            session={session}
+            onOpen={() => {
+              setOpenMenu(null);
+              setSearchOpen(false);
+            }}
+          />
+        )}
         <div className="app-popover-anchor">
           <button
             ref={accountTriggerRef}

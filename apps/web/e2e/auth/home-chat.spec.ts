@@ -769,3 +769,148 @@ test('Home chat keeps a single private path across views, refresh and deletion',
     await expect(chat.locator('article .me').last()).toHaveText(prompt);
   });
 });
+
+// The disposable host attests only these calendar owners. No production grant.
+test('Global notifications keep confirmed monitoring outside chat', async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(100000);
+  page.setDefaultTimeout(15000);
+  await page.setViewportSize({ width: 1440, height: 940 });
+  const index = ['chromium', 'firefox', 'webkit'].indexOf(info.project.name);
+  if (index < 0) throw new Error('Unassigned browser account');
+  const login = async (client: typeof page) => {
+    await client.addInitScript(() =>
+      localStorage.setItem('dante.locale', 'it'),
+    );
+    await client.goto('/');
+    await client
+      .getByLabel('Email', { exact: true })
+      .fill(`synthetic.user+e2e-${626 + index}@example.com`);
+    await client
+      .getByLabel('Password', { exact: true })
+      .fill('correct horse battery staple');
+    await client.getByRole('button', { name: 'Accedi', exact: true }).click();
+    await expect(client.locator('#dante-chat')).toBeVisible();
+  };
+  await login(page);
+  const chat = page.locator('#dante-chat');
+  await expect(chat).toBeVisible();
+  const send = async (text: string, response: string) => {
+    await chat.getByLabel('Scrivi a DANTE').fill(text);
+    await chat.getByRole('button', { name: 'Invia', exact: true }).click();
+    await expect(chat.locator('.answer').last()).toContainText(response, {
+      timeout: 15000,
+    });
+  };
+  const tomorrow = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0'),
+    ].join('-');
+  });
+  await send(
+    `Crea attività Inglese il ${tomorrow} alle 15 per 30 minuti`,
+    'Anteprima',
+  );
+  await send('Confermo', 'Timeline aggiornata');
+  await send(
+    'Controlla se domani tra le 15 e le 16 ho 60 minuti consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso in Notifiche prima delle 14. Non spostare niente.',
+    'Notifiche',
+  );
+  const bell = page.getByRole('button', { name: 'Notifiche', exact: true });
+  const center = page.getByRole('dialog', { name: 'Notifiche' });
+  const control = (name: string) =>
+    center.getByRole('button', { name, exact: true });
+  await expect(
+    chat.getByRole('button', { name: 'Conferma monitoraggio' }),
+  ).toHaveCount(0);
+  const peer = await browser.newPage();
+  try {
+    await login(peer);
+    const otherBell = peer.getByRole('button', {
+      name: 'Notifiche',
+      exact: true,
+    });
+    await expect(otherBell).toHaveText('1');
+    await expect(bell).toHaveText('1');
+    await bell.click();
+    const notice = center.getByRole('button', {
+      name: /Disponibilità rilevata/,
+    });
+    await expect(notice).toContainText('Da leggere');
+    await control('Cronologia').click();
+    await expect(center).toContainText('Avviso pubblicato');
+    await expect(notice).toHaveCount(0);
+    await control('Chiudi').click();
+    await page.reload();
+    await expect(bell).toHaveText('1');
+    await bell.click();
+    await notice.click();
+    await expect(center).toContainText('Nessuna prenotazione');
+    await expect(notice).not.toContainText('Da leggere');
+    await control('Verifica ora').click();
+    await expect(center).toContainText('Spazio disponibile alla verifica');
+    await control('Chiudi').click();
+    await expect(bell).toHaveText('');
+    await otherBell.click();
+    const second = peer.getByRole('dialog', { name: 'Notifiche' });
+    const historical = second.getByRole('button', {
+      name: /Disponibilità rilevata/,
+    });
+    await expect(historical).toHaveCount(1);
+    await expect(historical).not.toContainText('Da leggere');
+    await historical.click();
+    await expect(second).toContainText('Nessuna prenotazione');
+    await second.getByRole('button', { name: 'Chiudi' }).click();
+    await expect(otherBell).toHaveText('');
+  } finally {
+    await peer.close();
+  }
+  await bell.click();
+  await control('Monitoraggi').click();
+  await expect(center).toContainText('Ogni 15 minuti');
+  await expect(center).toContainText('14:00');
+  await expect(center).toContainText('Da confermare');
+  // Drop only the acknowledgement after the real server commits. Recover by listing.
+  await page.route(
+    '**/api/v1/notifications/confirm',
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await control('Conferma monitoraggio').click();
+  await expect(center).toContainText('Attivo');
+  await expect(control('Interrompi')).toHaveCount(1);
+  await expect(control('Conferma monitoraggio')).toHaveCount(0);
+  await center.getByLabel(/Nuovo termine/).fill(tomorrow + 'T13:00');
+  await control('Modifica termine').click();
+  await expect(center).toContainText('13:00');
+  await page.keyboard.press('Escape');
+  await expect(center).toBeHidden();
+  await chat.locator('.head .name').click();
+  await chat.getByRole('button', { name: 'Elimina', exact: true }).click();
+  await chat.getByRole('button', { name: 'Elimina definitivamente' }).click();
+  await expect(chat.locator('article')).toHaveCount(0);
+  await page.goto('/today');
+  await page.setViewportSize({ width: 375, height: 760 });
+  await bell.click();
+  await control('Monitoraggi').click();
+  await expect(center).toContainText('13:00');
+  expect(await center.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await control('Interrompi').click();
+  await expect(center).toContainText('Nessun monitoraggio');
+  await control('Cronologia').click();
+  await expect(center).toContainText('Interrotto');
+  await control('Chiudi').click();
+  await expect(center).toBeHidden();
+});

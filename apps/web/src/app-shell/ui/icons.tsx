@@ -10,6 +10,15 @@ function IconBase({ children, ...props }: IconProps & { children: ReactNode }) {
   );
 }
 
+export function BellIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M5.5 10a6.5 6.5 0 1 1 13 0c0 3 .8 4.5 1.7 5.8a1 1 0 0 1-.8 1.6H4.6a1 1 0 0 1-.8-1.6C4.7 14.5 5.5 13 5.5 10Z" />
+      <path d="M10 20a2.5 2.5 0 0 0 4 0M12 2v1.5" />
+    </IconBase>
+  );
+}
+
 export function SearchIcon(props: IconProps) {
   return (
     <IconBase {...props}>

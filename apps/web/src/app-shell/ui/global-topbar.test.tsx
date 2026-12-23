@@ -195,6 +195,7 @@ describe('GlobalTopbar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apri launcher' }));
     expect(screen.getByRole('menu', { name: 'Launcher DANTE' })).toBeTruthy();
 
+    expect(screen.queryByRole('button', { name: 'Notifiche' })).toBeNull();
     const accountTrigger = screen.getByRole('button', { name: 'Account' });
     expect(accountTrigger.querySelector('svg')).not.toBeNull();
     expect(accountTrigger.textContent).not.toContain('MR');
@@ -210,6 +211,18 @@ describe('GlobalTopbar', () => {
 
   it('shows the signed-in identity in the avatar and menu even before manual editing', async () => {
     await renderTopbar('/home', true);
+    const bell = screen.getByRole('button', { name: 'Notifiche' });
+    expect(bell.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(
+      bell.previousElementSibling?.contains(
+        screen.getByRole('button', { name: 'Apri launcher' }),
+      ),
+    ).toBe(true);
+    expect(
+      bell.nextElementSibling?.nextElementSibling?.contains(
+        screen.getByRole('button', { name: 'Account' }),
+      ),
+    ).toBe(true);
     const trigger = screen.getByRole('button', { name: 'Account' });
     expect(trigger.querySelector('img')?.src).toBe(
       'https://lh3.googleusercontent.com/avatar',
