@@ -134,16 +134,20 @@ class Coordinator:
     counts: Counter[Signal] = field(default_factory=Counter, init=False)
     _running: set[Owner] = field(default_factory=set, init=False)
 
-    def candidates(self, f: Fence, policy: Catalog, now: datetime) -> tuple[Course, ...]:
+    def candidates(
+        self, f: Fence, policy: Catalog, now: datetime, isolated: set[UUID]
+    ) -> tuple[Course, ...]:
         by_key: dict[tuple[UUID, UUID], Course] = {}
         batch = []
         for source in sorted(policy.sources):
             try:
                 page = self.read(f, source, policy.origins)
             except TimeoutError, ConnectionError:
+                isolated.add(source)
                 self.counts[Signal.ISOLATED] += 1
                 continue
             if page is None or page.source != source or len(page.records) > 512:
+                isolated.add(source)
                 self.counts[Signal.ISOLATED] += 1
                 continue
             unique: dict[tuple[UUID, UUID], Course] = {}
@@ -162,6 +166,7 @@ class Coordinator:
                 else:
                     unique.setdefault(key, record)
                 if len(unique) > policy.per_source:
+                    isolated.add(source)
                     self.counts[Signal.ISOLATED] += 1
                     break
             else:

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
-from uuid import UUID, uuid7
+from uuid import UUID, uuid5, uuid7
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -94,11 +94,67 @@ class Suggestions:
     def clear(self) -> None:
         self._ready.clear()
 
+    async def _snapshot(
+        self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
+    ) -> tuple[Course, ...]:
+        """Account lock held. A different process must observe the same isolation."""
+        active = {}
+        for source in sorted(catalog.sources):
+            key = uuid5(source, "attention-source:v1")
+            gate = await get(db, f.owner, "TOPIC", key)
+            if gate is None or gate.state == "ON":
+                active[source] = gate
+        isolated: set[UUID] = set()
+        rows = self.source.candidates(f, replace(catalog, sources=frozenset(active)), now, isolated)
+        for source in isolated:
+            key = uuid5(source, "attention-source:v1")
+            gate = active[source]
+            if gate is None:
+                db.add(entry(f.owner, "TOPIC", key, key, catalog.revision, "OFF", now))
+            else:
+                gate.version_ref, gate.changed_at, gate.state, gate.basis_ref = (
+                    uuid7(),
+                    now,
+                    "OFF",
+                    catalog.revision,
+                )
+        if isolated:
+            await db.flush()
+        return rows
+
+    async def probe(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        policy: Policy,
+        f: Fence,
+        source: UUID,
+        expected: UUID,
+    ) -> bool:
+        """One read-only recovery probe per isolation revision. Never returns data."""
+        async with factory.begin() as db:
+            root = await guard(db, f)
+            await lock_owner(db, f.owner)
+            key = uuid5(source, "attention-source:v1")
+            gate = await get(db, f.owner, "TOPIC", key)
+            if not gate or gate.version_ref != expected or gate.state != "OFF":
+                return False
+            now = await authorized(db, policy, f, root)
+            _, catalog = await effective(db, f.owner, allowed(policy, self.source, f, now))
+            if not catalog or source not in catalog.sources or now >= root.ends_at:
+                return False
+            isolated: set[UUID] = set()
+            self.source.candidates(f, replace(catalog, sources=frozenset({source})), now, isolated)
+            gate.version_ref, gate.changed_at = uuid7(), now
+            if isolated:
+                return False
+            gate.state, gate.basis_ref = "ON", catalog.revision
+            return True
+
     async def _unsuppressed(
         self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime, *, advance: bool
     ) -> tuple[Course, ...]:
         selected = []
-        for row in self.source.candidates(f, catalog, now):
+        for row in await self._snapshot(db, f, catalog, now):
             if advance and row.origin is Origin.VISIT:
                 continue
             prior = await get(db, f.owner, "PANEL", row.opportunity.key)
@@ -271,7 +327,7 @@ class Suggestions:
             if active != f or settings.version != version or live != catalog or now >= until:
                 return settings
             pending = []
-            still_current = set(self.source.candidates(f, catalog, now))
+            still_current = set(await self._snapshot(db, f, catalog, now))
             for row in rows:
                 if row not in still_current:
                     continue
@@ -314,7 +370,7 @@ class Suggestions:
             settings, live = await effective(db, panel.owner, base)
             if active != f or settings.version != version or live != catalog or now >= until:
                 return settings
-            present = set(self.source.candidates(f, catalog, now))
+            present = set(await self._snapshot(db, f, catalog, now))
             now = await authority.now(db)
             if (
                 now >= until

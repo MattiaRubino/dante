@@ -79,6 +79,7 @@ from dante.modules.temporal.temporal_constraint_api import (
     router as temporal_constraint_router,
 )
 from dante.modules.watches.api import router as notification_router
+from dante.modules.watches.api import suggestion_router
 from dante.modules.watches.runtime import WatchRuntime
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.runtime import DatabaseRuntime
@@ -123,6 +124,7 @@ def create_app(settings: Settings | None = None, *, watches: WatchRuntime | None
     app.include_router(auth_router)
     app.include_router(chat_router)
     app.include_router(notification_router)
+    app.include_router(suggestion_router)
     app.include_router(memory_router)
     app.include_router(auth_m5_router)
     app.include_router(auth_m5_provider_router)

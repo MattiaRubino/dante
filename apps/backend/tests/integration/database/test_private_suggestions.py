@@ -2,7 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, replace
-from uuid import UUID, uuid7
+from uuid import UUID, uuid5, uuid7
 
 import pytest
 import pytest_asyncio
@@ -382,3 +382,29 @@ async def test_proven_non_dispatch_releases_capacity_but_topic_stop_wins_before_
     assert (await reserve(panel, another, lambda: next_grant)).route == Route.INTERRUPT
     await svc.switch(panel, version, frozenset(), None)
     assert (await reserve(panel, item, lambda: grant)).route == Route.DROP
+
+
+async def test_paused_source_survives_restart_and_accepts_one_harmless_probe(
+    source: Source,
+) -> None:
+    svc = source.service()
+    s = source.scene
+    owner = s.fence.owner
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    k = next(iter(source.pages))
+    source.pages = {k: Snapshot(k, tuple(replace(source.course, target=uuid7()) for _ in range(3)))}
+    assert not (await svc.visit(source.panel)).cards
+    async with s.factory.begin() as db:
+        gate = await get(db, owner, "TOPIC", uuid5(k, "attention-source:v1"))
+        assert gate
+        revision = gate.version_ref
+    source.pages[k] = Snapshot(k, (source.course,))
+    peer = source.service()
+    assert not (await peer.visit(source.panel)).cards
+    replies = await asyncio.gather(
+        *(worker.probe(s.factory, source, s.fence, k, revision) for worker in (svc, peer))
+    )
+    assert sorted(replies) == [False, True]
+    async with s.factory.begin() as db:
+        assert await get(db, owner, "PANEL", source.course.opportunity.key) is None
+    assert len((await peer.visit(source.panel)).cards) == 1

@@ -5405,42 +5405,6 @@ export const notificationStop = async (
   } as notificationStopResponse;
 };
 
-export type suggestionVisitResponse200 = {
-  data: SuggestionPage;
-  status: 200;
-};
-
-export type suggestionVisitResponseSuccess = suggestionVisitResponse200 & {
-  headers: Headers;
-};
-export type suggestionVisitResponse = suggestionVisitResponseSuccess;
-
-export const getSuggestionVisitUrl = () => {
-  return `/api/v1/notifications/suggestions`;
-};
-
-/**
- * @summary Suggestion Visit
- */
-export const suggestionVisit = async (
-  options?: RequestInit,
-  fetchFn?: typeof globalThis.fetch,
-): Promise<suggestionVisitResponse> => {
-  const res = await (fetchFn ?? fetch)(getSuggestionVisitUrl(), {
-    ...options,
-    method: 'POST',
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: suggestionVisitResponse['data'] = body ? JSON.parse(body) : {};
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as suggestionVisitResponse;
-};
-
 export type suggestionRespondResponse204 = {
   data: void;
   status: 204;
@@ -5462,7 +5426,7 @@ export type suggestionRespondResponse =
   suggestionRespondResponseSuccess | suggestionRespondResponseError;
 
 export const getSuggestionRespondUrl = () => {
-  return `/api/v1/notifications/suggestions/respond`;
+  return `/api/v1/suggestions/respond`;
 };
 
 /**
@@ -5526,7 +5490,7 @@ export type suggestionTopicChangeResponse =
   suggestionTopicChangeResponseSuccess | suggestionTopicChangeResponseError;
 
 export const getSuggestionTopicChangeUrl = () => {
-  return `/api/v1/notifications/suggestions/topic`;
+  return `/api/v1/suggestions/topic`;
 };
 
 /**
@@ -5565,6 +5529,42 @@ export const suggestionTopicChange = async (
     status: res.status,
     headers: res.headers,
   } as suggestionTopicChangeResponse;
+};
+
+export type suggestionVisitResponse200 = {
+  data: SuggestionPage;
+  status: 200;
+};
+
+export type suggestionVisitResponseSuccess = suggestionVisitResponse200 & {
+  headers: Headers;
+};
+export type suggestionVisitResponse = suggestionVisitResponseSuccess;
+
+export const getSuggestionVisitUrl = () => {
+  return `/api/v1/suggestions/visit`;
+};
+
+/**
+ * @summary Suggestion List
+ */
+export const suggestionVisit = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<suggestionVisitResponse> => {
+  const res = await (fetchFn ?? fetch)(getSuggestionVisitUrl(), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: suggestionVisitResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as suggestionVisitResponse;
 };
 
 export type createActivityApiV1TemporalActivitiesPostResponse201 = {

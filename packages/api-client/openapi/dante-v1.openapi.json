@@ -35330,26 +35330,7 @@
         "tags": ["notifications"]
       }
     },
-    "/api/v1/notifications/suggestions": {
-      "post": {
-        "operationId": "suggestionVisit",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuggestionPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Suggestion Visit",
-        "tags": ["notifications"]
-      }
-    },
-    "/api/v1/notifications/suggestions/respond": {
+    "/api/v1/suggestions/respond": {
       "post": {
         "operationId": "suggestionRespond",
         "requestBody": {
@@ -35378,10 +35359,10 @@
           }
         },
         "summary": "Suggestion Respond",
-        "tags": ["notifications"]
+        "tags": ["suggestions"]
       }
     },
-    "/api/v1/notifications/suggestions/topic": {
+    "/api/v1/suggestions/topic": {
       "post": {
         "operationId": "suggestionTopicChange",
         "requestBody": {
@@ -35410,7 +35391,26 @@
           }
         },
         "summary": "Suggestion Topic",
-        "tags": ["notifications"]
+        "tags": ["suggestions"]
+      }
+    },
+    "/api/v1/suggestions/visit": {
+      "post": {
+        "operationId": "suggestionVisit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Suggestion List",
+        "tags": ["suggestions"]
       }
     },
     "/api/v1/temporal/activities": {

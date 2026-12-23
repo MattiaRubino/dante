@@ -1,4 +1,4 @@
-"""Private notifications, scoped to the current authenticated account and person."""
+"""Separate private notification and suggestion APIs for the authenticated owner."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -218,6 +218,9 @@ async def opened(q: OpenNotification, service: OwnerPanel) -> NotificationBadge:
         return await _badge(service)
 
 
+suggestion_router = APIRouter(prefix="/api/v1/suggestions", tags=["suggestions"])
+
+
 class SuggestionTopic(NotificationInput):
     version: UUID | None
     policy_ref: UUID | None
@@ -240,20 +243,31 @@ def _suggestions(panel: Panel) -> Suggestions:
     return runtime.suggestions
 
 
-@router.post("/suggestions", operation_id="suggestionVisit")
+@suggestion_router.post("/visit", operation_id="suggestionVisit")
+async def suggestion_list(request: Request, ctx: Context) -> SuggestionPage:
+    service = for_owner(request, ctx)
+    if (
+        service is None
+        or not isinstance(service.policy, WatchRuntime)
+        or service.policy.suggestions is None
+    ):
+        return SuggestionPage(None, None, (), ())
+    return await suggestion_visit(service)
+
+
 async def suggestion_visit(service: OwnerPanel) -> SuggestionPage:
     # Only the explicit visit can present cards. Badge and watch listing never call it.
     with _boundary():
         return await _suggestions(service).visit(service)
 
 
-@router.post("/suggestions/topic", operation_id="suggestionTopicChange", status_code=204)
+@suggestion_router.post("/topic", operation_id="suggestionTopicChange", status_code=204)
 async def suggestion_topic(q: SuggestionTopic, service: OwnerPanel) -> None:
     with _boundary():
         await _suggestions(service).switch(service, q.version, frozenset(q.origins), q.policy_ref)
 
 
-@router.post("/suggestions/respond", operation_id="suggestionRespond", status_code=204)
+@suggestion_router.post("/respond", operation_id="suggestionRespond", status_code=204)
 async def suggestion_respond(q: SuggestionResponse, service: OwnerPanel) -> None:
     with _boundary():
         await _suggestions(service).respond(service, q.ref, q.version, q.action, q.local_until)
