@@ -28,10 +28,14 @@ from dante.modules.intelligence.application.turn_graph import (
     Link,
     Mode,
     Part,
+    PlaybackPlan,
+    PlaybackReceipt,
+    PlaybackStage,
     PresentedView,
     ReferenceState,
     Relation,
     RevisionState,
+    SpokenReply,
     State,
     ordinal,
     prepare,
@@ -180,6 +184,178 @@ def test_second_requires_current_authorized_display_order_and_material_basis() -
     assert ordinal(view, (ack,), 2, NOW, permitted=frozenset({b})) is None
 
 
+@pytest.fixture
+def playback() -> PlaybackPlan:
+    # v7, individual lesson then lab. The final 200 ms contain no option.
+    view = PresentedView(
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        7,
+        uuid4(),
+        NOW + timedelta(seconds=30),
+        (uuid4(), uuid4()),
+    )
+    return PlaybackPlan(view, uuid4(), uuid4(), (1200, 3000), 3200)
+
+
+def receipt(
+    plan: PlaybackPlan, stage: PlaybackStage, end: int | None, start: int = 0
+) -> PlaybackReceipt:
+    return PlaybackReceipt(plan.content, plan.attempt, stage, start, end)
+
+
+def test_interruption_during_first_option_repeats_only_authorized_choices(
+    playback: PlaybackPlan,
+) -> None:
+    view = playback.view
+    sent = receipt(playback, PlaybackStage.TRANSMITTED, 3200)
+    stop = receipt(playback, PlaybackStage.INTERRUPTED, 900)
+    late = receipt(playback, PlaybackStage.PLAYED, 3200)
+    for events in [
+        (),
+        (sent,),
+        (sent, stop),
+        (stop, stop, late),
+        (replace(stop, end_ms=None), late),
+    ]:
+        reply = SpokenReply(playback, events, final_transcript=True)
+        for allowed in (view.options, view.options[:1], ()):
+            result = resolve_reference(view, reply, 2, NOW, permitted=frozenset(allowed))
+            assert result.state is ReferenceState.UNPROVEN
+            assert result.option is None
+            assert result.repeat == allowed
+
+
+@pytest.mark.parametrize(
+    ("end", "count"), [(0, 0), (1199, 0), (1200, 1), (2999, 1), (3000, 2), (3200, 2)]
+)
+def test_only_complete_spoken_options_are_referable(
+    playback: PlaybackPlan, end: int, count: int
+) -> None:
+    view = playback.view
+    stop = receipt(playback, PlaybackStage.INTERRUPTED, end)
+    reply = SpokenReply(playback, (stop,), final_transcript=True)
+    for position, option in enumerate(view.options, 1):
+        result = resolve_reference(view, reply, position, NOW, permitted=frozenset(view.options))
+        if position <= count:
+            assert result.state is ReferenceState.RESOLVED
+            assert result.option == option
+            assert not result.repeat
+        else:
+            assert result.option is None
+            assert result.repeat == view.options
+
+
+def test_played_intervals_must_cover_the_prefix_of_one_render_and_attempt(
+    playback: PlaybackPlan,
+) -> None:
+    view = playback.view
+    first = receipt(playback, PlaybackStage.PLAYED, 1200)
+    rest = receipt(playback, PlaybackStage.PLAYED, 3200, 1200)
+    for invalid in (
+        replace(rest, content=uuid4()),
+        replace(rest, attempt=uuid4()),
+        replace(rest, start_ms=1201),
+        replace(rest, start_ms=-1),
+        replace(rest, end_ms=1199),
+        replace(rest, end_ms=3201),
+        replace(rest, end_ms=None),
+        replace(rest, start_ms=True),
+        replace(rest, stage=PlaybackStage.INTERRUPTED, end_ms=None),
+    ):
+        reply = SpokenReply(playback, (first, invalid), final_transcript=True)
+        assert not reply.played_options()
+    reply = SpokenReply(playback, (first, first, rest, rest), final_transcript=True)
+    assert reply.played_options() == view.options
+    allowed = frozenset(view.options[:1])
+    denied = resolve_reference(view, reply, 2, NOW, permitted=allowed)
+    assert denied.state is ReferenceState.UNAVAILABLE
+    assert not denied.repeat
+    assert resolve_reference(view, reply, 1, NOW, permitted=allowed).option == view.options[0]
+
+
+@pytest.mark.parametrize(
+    "ends", [(), (1,), (1, 2, 3), (0, 1), (1, 1), (2, 1), (True, 2), (1, 3201)]
+)
+def test_invalid_render_timing_is_rejected(playback: PlaybackPlan, ends: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match="invalid_playback_timing"):
+        replace(playback, option_ends_ms=ends)
+
+
+def test_spoken_reference_never_crosses_views_or_reuses_expired_authority(
+    playback: PlaybackPlan,
+) -> None:
+    view = playback.view
+    reply = SpokenReply(playback, (receipt(playback, PlaybackStage.PLAYED, 3200),), True)
+    allowed = frozenset(view.options)
+    other = replace(view, revision=8, options=view.options[::-1], surface=uuid4())
+    for current in (
+        other,
+        replace(view, branch=uuid4()),
+        replace(view, audience=uuid4()),
+        replace(view, session=uuid4()),
+        replace(view, basis=uuid4()),
+    ):
+        result = resolve_reference(current, reply, 2, NOW, permitted=allowed)
+        assert result.option is None
+        assert not result.repeat
+    conflict = resolve_reference(view, reply, 2, NOW, permitted=allowed, explicit=(view, other))
+    assert conflict.state is ReferenceState.AMBIGUOUS
+    assert not conflict.repeat
+    expired = resolve_reference(view, reply, 2, view.expires, permitted=allowed)
+    assert expired.option is None
+    assert not expired.repeat
+
+
+def test_only_final_reply_to_played_list_can_revise_a_plan(playback: PlaybackPlan) -> None:
+    turn = make("Quale corso scelgo?")
+    part = Part(
+        turn.key("a", "option"), (turn.segments[0].ref,), "option", State.READY, "covered", 1
+    )
+    graph = ClauseGraph(turn, (part,), ())
+    view = replace(
+        playback.view, branch=turn.branch, audience=turn.owner, work=turn.request, revision=1
+    )
+    plan = replace(playback, view=view)
+    heard = receipt(plan, PlaybackStage.PLAYED, 3200)
+    final = SpokenReply(plan, (heard,), final_transcript=True)
+    interrupted = receipt(plan, PlaybackStage.INTERRUPTED, 900)
+    allowed = frozenset(view.options)
+    for reply in (
+        replace(final, final_transcript=False),
+        replace(final, receipts=(interrupted, heard)),
+    ):
+        revision, selection = revisit(graph, part.ref, 1, view, reply, 2, NOW, permitted=allowed)
+        assert revision.graph is graph
+        assert revision.state is RevisionState.NEEDS_INPUT
+        assert revision.repeat == (view.options if reply.final_transcript else ())
+        assert selection is None
+    changed, selected = revisit(graph, part.ref, 1, view, final, 2, NOW, permitted=allowed)
+    assert selected
+    assert selected.option == view.options[1]
+    assert changed.graph.parts[0].state is State.NEEDS_INPUT
+    assert not changed.repeat
+    # A missing stop position cannot reuse a previous progress report.
+    unknown_stop = replace(interrupted, end_ms=None)
+    blocked, selection = revisit(
+        graph,
+        part.ref,
+        1,
+        view,
+        replace(final, receipts=(heard, unknown_stop)),
+        2,
+        NOW,
+        permitted=frozenset(view.options[1:]),
+    )
+    assert selection is None
+    assert blocked.graph is graph
+    assert blocked.repeat == view.options[1:]
+
+
 def test_finite_rules_and_restriction_of_running_paths() -> None:
     cap = Budget(3, 2, 4, 8, 2, 2, 3, 200, 100)
     root = uuid4()
@@ -314,22 +490,29 @@ def test_followup_delta_is_instance_local_and_never_approves() -> None:
     # order. Without a trusted reply anchor neither page wins by recency.
     other = replace(view, surface=uuid4(), revision=2, page=uuid4(), options=choices[::-1])
     pages = (ack, DisplayAck(other, other.options))
-    assert resolve_reference(view, pages, 2, NOW, permitted=allowed).state == ReferenceState.AMBIGUOUS
+    assert (
+        resolve_reference(view, pages, 2, NOW, permitted=allowed).state == ReferenceState.AMBIGUOUS
+    )
     changed, selected = revisit(
         plan, a.ref, 1, view, pages, 2, NOW, permitted=allowed, day=friday, explicit=(view,)
     )
-    assert selected and selected.option == choices[1] and selected.day == friday
+    assert selected
+    assert selected.option == choices[1]
+    assert selected.day == friday
     assert changed.invalidated == {a.ref, b.ref}
     assert changed.graph.parts[2] == c
     conflict = resolve_reference(view, pages, 2, NOW, permitted=allowed, explicit=(view, other))
-    assert conflict.state == ReferenceState.AMBIGUOUS and conflict.option is None
+    assert conflict.state == ReferenceState.AMBIGUOUS
+    assert conflict.option is None
     gone = resolve_reference(
         view, pages, 2, NOW, permitted=frozenset(choices[:1]), explicit=(view,)
     )
-    assert gone.state == ReferenceState.UNAVAILABLE and gone.option is None
+    assert gone.state == ReferenceState.UNAVAILABLE
+    assert gone.option is None
     interrupted = (DisplayAck(view, choices[:1]),)
     partial = resolve_reference(view, interrupted, 2, NOW, permitted=allowed)
-    assert partial.state == ReferenceState.UNPROVEN and partial.option is None
+    assert partial.state == ReferenceState.UNPROVEN
+    assert partial.option is None
     parallel = replace(other, branch=uuid4())
     isolated = (ack, DisplayAck(parallel, parallel.options))
     assert ordinal(view, isolated, 2, NOW, permitted=allowed) == choices[1]

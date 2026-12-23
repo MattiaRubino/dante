@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from enum import StrEnum
 from graphlib import TopologicalSorter
+from itertools import pairwise
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
@@ -293,6 +294,7 @@ class Revision:
     state: RevisionState
     graph: ClauseGraph
     invalidated: frozenset[UUID] = frozenset()
+    repeat: tuple[UUID, ...] = ()
 
 
 def revise(
@@ -346,6 +348,84 @@ class DisplayAck:
     displayed: tuple[UUID, ...]
 
 
+class PlaybackStage(StrEnum):
+    TRANSMITTED = "transmitted"
+    PLAYED = "played"
+    INTERRUPTED = "interrupted"
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackPlan:
+    """Trusted render of one view. Each replay receives a fresh attempt ID."""
+
+    view: PresentedView
+    content: UUID
+    attempt: UUID
+    option_ends_ms: tuple[int, ...]
+    duration_ms: int
+
+    def __post_init__(self) -> None:
+        ends = self.option_ends_ms
+        if (
+            not ends
+            or len(ends) != len(self.view.options)
+            or type(self.duration_ms) is not int
+            or any(type(end) is not int or end < 1 for end in ends)
+            or any(a >= b for a, b in pairwise(ends))
+            or ends[-1] > self.duration_ms
+        ):
+            raise ValueError("invalid_playback_timing")
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackReceipt:
+    """One channel event. Only an actually played interval can advance exposure."""
+
+    content: UUID
+    attempt: UUID
+    stage: PlaybackStage
+    start_ms: int
+    end_ms: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class SpokenReply:
+    """Turn-local evidence, separate from screen receipts and from approval."""
+
+    plan: PlaybackPlan
+    receipts: tuple[PlaybackReceipt, ...]
+    final_transcript: bool
+
+    def _played_prefix(self) -> int:
+        through = 0
+        for event in self.receipts:
+            if event.content != self.plan.content or event.attempt != self.plan.attempt:
+                return 0
+            if event.stage is PlaybackStage.TRANSMITTED:
+                continue
+            if (
+                (
+                    event.stage is not PlaybackStage.PLAYED
+                    and event.stage is not PlaybackStage.INTERRUPTED
+                )
+                or type(event.start_ms) is not int
+                or type(event.end_ms) is not int
+                or not 0 <= event.start_ms <= through
+                or not event.start_ms <= event.end_ms <= self.plan.duration_ms
+            ):
+                return 0
+            if event.stage is PlaybackStage.INTERRUPTED:
+                # The stop is terminal, even if a buffered completion arrives later.
+                return event.end_ms
+            through = max(through, event.end_ms)
+        return through
+
+    def played_options(self) -> tuple[UUID, ...]:
+        through = self._played_prefix()
+        count = sum(end <= through for end in self.plan.option_ends_ms)
+        return self.plan.view.options[:count]
+
+
 class ReferenceState(StrEnum):
     RESOLVED = "resolved"
     AMBIGUOUS = "ambiguous_target"
@@ -357,11 +437,12 @@ class ReferenceState(StrEnum):
 class Reference:
     state: ReferenceState
     option: UUID | None = None
+    repeat: tuple[UUID, ...] = ()
 
 
 def resolve_reference(
     current: PresentedView,
-    acks: tuple[DisplayAck, ...],
+    acks: tuple[DisplayAck, ...] | SpokenReply,
     position: int,
     now: datetime,
     *,
@@ -384,6 +465,21 @@ def resolve_reference(
         or len(set(current.options)) != len(current.options)
     ):
         return unknown
+    if explicit:
+        if len(set(explicit)) != 1:
+            return Reference(ReferenceState.AMBIGUOUS)
+        if explicit[0] != current:
+            return unknown
+    if isinstance(acks, SpokenReply):
+        if acks.plan.view != current or acks.final_transcript is not True:
+            return unknown
+        played = acks.played_options()
+        if position > len(played):
+            return Reference(
+                ReferenceState.UNPROVEN,
+                repeat=tuple(option for option in current.options if option in permitted),
+            )
+        acks = (DisplayAck(current, played),)
     context = (current.session, current.branch, current.audience)
     candidates = {
         a
@@ -393,10 +489,6 @@ def resolve_reference(
         and now < a.view.expires
     }
     if explicit:
-        if len(set(explicit)) != 1:
-            return Reference(ReferenceState.AMBIGUOUS)
-        if explicit[0] != current:
-            return unknown
         candidates = {a for a in candidates if a.view == current}
     if len({a.view for a in candidates}) > 1:
         return Reference(ReferenceState.AMBIGUOUS)
@@ -444,7 +536,7 @@ def revisit(
     target: UUID,
     expected_revision: int,
     current: PresentedView,
-    acks: tuple[DisplayAck, ...],
+    acks: tuple[DisplayAck, ...] | SpokenReply,
     position: int,
     now: datetime,
     *,
@@ -469,11 +561,12 @@ def revisit(
         or (day is not None and type(day) is not date)
     ):
         return Revision(RevisionState.NEEDS_INPUT, previous), None
-    choice = resolve_reference(
+    reference = resolve_reference(
         current, acks, position, now, permitted=permitted, explicit=explicit
-    ).option
+    )
+    choice = reference.option
     if choice is None:
-        return Revision(RevisionState.NEEDS_INPUT, previous), None
+        return Revision(RevisionState.NEEDS_INPUT, previous, repeat=reference.repeat), None
     change = revise(
         previous, frozenset({target}), expected_revision, uncertain=uncertain, terminal=terminal
     )

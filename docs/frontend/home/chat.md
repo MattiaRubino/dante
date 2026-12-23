@@ -113,6 +113,7 @@ Questa è la specifica di dettaglio della [fase 1.3 di DANTE Intelligence](../..
 - **Vincoli esistenti.** PostgreSQL è la persistenza canonica. Il backend governa accesso, contesto, scelta della configurazione, spesa e pubblicazione. Prima risposta completa verificata. La fase 1.3 opera nella conversazione autorizzata senza effetti applicativi. Le prove del laboratorio qualificano scenari sintetici.
 - **Progetto proposto.** Salvo quanto già concordato o imposto dai contratti, tutte le sezioni successive descrivono la soluzione raccomandata da sottoporre a verifica. Misure, testi, comandi, persistenze aggiuntive e flussi aperti sono proposte. Il [registro finale](#17-sequenza-e-decisioni-aperte) raccoglie le decisioni da chiudere prima di modificare il prodotto.
 - **Estensioni.** Timeline reale e memoria personale controllata in fase 2. Mondi, chat contestuali e assistente proattivo in fase 3. Integrazioni esterne in fase 4. Voce, allegati, lettura vocale, finestra flottante, condivisione e conversazioni temporanee richiedono un percorso dedicato. Nessun addestramento personale.
+- **Interruzione della voce.** Per il futuro canale vocale vale la [regola di presentazione](../../architecture/ai/43-low-level-design/08-continuita.md#c08-09). Se interrompi Dante durante la prima alternativa, la seconda va riproposta prima di poterla identificare per posizione. Microfono, trascrizione e riproduzione restano fuori dalla chat attuale.
 
 ### Punto di partenza verificabile
 
