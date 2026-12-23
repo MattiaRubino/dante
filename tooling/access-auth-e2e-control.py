@@ -125,7 +125,10 @@ def _connect(database: _ContainerDatabase) -> psycopg.Connection[tuple[object, .
 
 
 def _wait_for_database(database: _ContainerDatabase) -> None:
-    deadline = time.monotonic() + 30
+    # A forced stop triggers WAL recovery. The three isolated browser stacks
+    # can recover concurrently. Keep the SQL probe within the caller's 75 s
+    # control budget, including docker start and the last connection attempt.
+    deadline = time.monotonic() + 60
     last_error: Exception | None = None
     while time.monotonic() < deadline:
         try:

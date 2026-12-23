@@ -19,6 +19,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from dante.modules.temporal.availability_guard import UnprotectedError, lock_roots
 from dante.platform.database.references import NativeRef
 
 RoutineLifecycleState = Literal["active", "paused", "ended"]
@@ -212,6 +213,7 @@ class RoutineApplication:
         )
         try:
             async with self._session_factory() as session, session.begin():
+                await lock_roots(session, self_person_ref)
                 receipt = (
                     (
                         await session.execute(
@@ -244,7 +246,7 @@ class RoutineApplication:
                 return replace(view, replayed=bool(receipt["replayed"]))
         except DBAPIError as exc:
             raise _error(exc) from exc
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, UnprotectedError) as exc:
             raise RoutinePersistenceError() from exc
 
     async def mutate(
@@ -277,6 +279,7 @@ class RoutineApplication:
         )
         try:
             async with self._session_factory() as session, session.begin():
+                await lock_roots(session, self_person_ref)
                 row = (
                     (
                         await session.execute(
@@ -306,7 +309,7 @@ class RoutineApplication:
                 )
         except DBAPIError as exc:
             raise _error(exc) from exc
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, UnprotectedError) as exc:
             raise RoutinePersistenceError() from exc
 
     async def assign_life_area(
@@ -331,6 +334,7 @@ class RoutineApplication:
         )
         try:
             async with self._session_factory() as session, session.begin():
+                await lock_roots(session, self_person_ref)
                 row = (
                     (
                         await session.execute(
@@ -357,7 +361,7 @@ class RoutineApplication:
                 )
         except DBAPIError as exc:
             raise _error(exc) from exc
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, UnprotectedError) as exc:
             raise RoutinePersistenceError() from exc
 
     async def set_tag(
@@ -380,6 +384,7 @@ class RoutineApplication:
         )
         try:
             async with self._session_factory() as session, session.begin():
+                await lock_roots(session, self_person_ref)
                 row = (
                     (
                         await session.execute(
@@ -403,5 +408,5 @@ class RoutineApplication:
                 )
         except DBAPIError as exc:
             raise _error(exc) from exc
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, UnprotectedError) as exc:
             raise RoutinePersistenceError() from exc

@@ -47,6 +47,7 @@ from dante.modules.temporal.authoring import (
 from dante.modules.temporal.authoring import (
     _title as _authoring_title,
 )
+from dante.modules.temporal.availability_guard import UnprotectedError, lock_source_writer
 from dante.modules.temporal.event_occurrence_policy import (
     EventOccurrencePolicyApplication,
     EventOccurrencePolicyInputError,
@@ -410,6 +411,9 @@ class RecurringAuthoringApplication:
 
         try:
             async with self._session_factory() as session, session.begin():
+                # Checkpoint locks this root before the native person row. Take
+                # it before area resolution too, since that can create an area.
+                await lock_source_writer(session, self_person_ref)
                 resolved_life_area = await resolve_authoring_life_area(
                     session,
                     self_person_ref=self_person_ref,
@@ -514,7 +518,7 @@ class RecurringAuthoringApplication:
             RoutineOccurrencePolicyPersistenceError,
         ):
             raise
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, UnprotectedError) as exc:
             raise RecurringAuthoringPersistenceError() from exc
 
     async def create_event(
@@ -541,6 +545,9 @@ class RecurringAuthoringApplication:
 
         try:
             async with self._session_factory() as session, session.begin():
+                # Checkpoint locks this root before the native person row. Take
+                # it before area resolution too, since that can create an area.
+                await lock_source_writer(session, self_person_ref)
                 resolved_life_area = await resolve_authoring_life_area(
                     session,
                     self_person_ref=self_person_ref,
@@ -664,5 +671,5 @@ class RecurringAuthoringApplication:
             RecurrencePersistenceError,
         ):
             raise
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, UnprotectedError) as exc:
             raise RecurringAuthoringPersistenceError() from exc

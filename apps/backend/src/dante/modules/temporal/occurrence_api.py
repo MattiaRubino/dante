@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from dataclasses import asdict
@@ -22,6 +23,7 @@ from dante.modules.temporal.api import (
     _placement_from_request,
 )
 from dante.modules.temporal.authoring import named_planned_session_template
+from dante.modules.temporal.availability_guard import UnprotectedError, lock_roots, restartable
 from dante.modules.temporal.event import _read_event_in_session
 from dante.modules.temporal.event_api import (
     EventAtomicPlacementLockChange,
@@ -1025,6 +1027,25 @@ async def accept_event_occurrence_local_edit(
 ) -> ScopedProfileEditResponse:
     """One owner-checked revision of selected Event metadata and local policy."""
     response.headers["Cache-Control"] = "no-store"
+    # A checkpoint can commit between the first read and the source gate.
+    # Retry only a confirmed transaction abort, never a lost response or a
+    # stale user revision. Each attempt rechecks ownership and the full CAS.
+    for attempt in range(3):
+        try:
+            return await _event_local_edit_once(occurrence_ref, body, context, request)
+        except ProblemError as exc:
+            if attempt == 2 or not restartable(exc):
+                raise
+            await asyncio.sleep(0.025 * (2**attempt))
+    raise AssertionError("Unreachable retry state.")
+
+
+async def _event_local_edit_once(
+    occurrence_ref: UUID,
+    body: EventOccurrenceLocalEditCommand,
+    context: DanteContext,
+    request: Request,
+) -> ScopedProfileEditResponse:
     actor = context.self_person_ref
     patch = body.profile_patch
     color_code = patch.get("color_code")
@@ -1116,6 +1137,7 @@ async def accept_event_occurrence_local_edit(
                 text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                 {"key": f"dante:recurrence-materialization:{source_ref}"},
             )
+            await lock_roots(session, actor)
             available = {
                 str(row[0])
                 for row in (
@@ -1305,7 +1327,7 @@ async def accept_event_occurrence_local_edit(
             return ScopedProfileEditResponse(**dict(accepted))
     except DBAPIError as exc:
         raise _scoped_edit_problem(exc) from exc
-    except SQLAlchemyError as exc:
+    except (SQLAlchemyError, UnprotectedError) as exc:
         raise _series_problem(exc) from exc
     except RecurringSeriesEditConflictError as exc:
         raise _series_problem(exc) from exc

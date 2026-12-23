@@ -56,11 +56,28 @@ async def lock_roots(db: AsyncSession, *people: UUID) -> tuple[Root, ...]:
     return tuple(Root(*row) for row in rows)
 
 
+async def lock_source_writer(db: AsyncSession, person: UUID) -> None:
+    """Acquire the same root as checkpoint before native authoring takes person.
+
+    Historical upgrade fixtures create their sources before revision 209.
+    A partially installed guard or missing personal root must fail closed.
+    """
+    if await db.scalar(
+        text("""
+            SELECT to_regclass('dante.availability_guard') IS NULL
+               AND to_regprocedure('dante.invalidate_availability()') IS NULL
+        """)
+    ):
+        return
+    await lock_roots(db, person)
+
+
 def restartable(error: BaseException) -> bool:
     """Only SQL-confirmed transaction aborts. Never retry a lost commit response."""
     cause: BaseException | None = error
     while cause is not None:
-        if getattr(cause, "sqlstate", None) in ("40001", "40P01"):
+        original = getattr(cause, "orig", cause)
+        if getattr(original, "sqlstate", None) in ("40001", "40P01"):
             return True
         cause = cause.__cause__
     return False

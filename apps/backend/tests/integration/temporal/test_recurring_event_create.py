@@ -12,10 +12,12 @@ from uuid import uuid4
 import pytest
 from fastapi import Request, Response
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.integration.temporal.test_primary_life_area_assignment import _seed_self
 from tests.integration.temporal.test_schedule_place import _context
 
 from dante.context.contracts import DanteContext
+from dante.modules.temporal import occurrence_api
 from dante.modules.temporal.application import (
     TemporalTimelineApplication,
     TimelineScheduledOccurrenceItem,
@@ -63,7 +65,7 @@ pytestmark = pytest.mark.postgres
 
 @pytest.mark.asyncio
 async def test_event_occurrence_local_structure_is_versioned_and_does_not_mutate_source(
-    migrated_database: Any,
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     alice = _seed_self(migrated_database)
     runtime = create_database_runtime(migrated_database.runtime_settings())
@@ -278,13 +280,32 @@ async def test_event_occurrence_local_structure_is_versioned_and_does_not_mutate
                 )
                 == 0
             )
-        local_accepted = await accept_event_occurrence_local_edit(
-            selected,
-            EventOccurrenceLocalEditCommand.model_validate(payload),
-            context,
-            request,
-            Response(),
-        )
+        # Force PostgreSQL to abort after the native writes. The next attempt
+        # must recheck the original command and leave just one effect.
+        apply_edits = occurrence_api.apply_event_occurrence_objective_edits_in_session
+        attempts = 0
+
+        async def abort_first(session: AsyncSession, **kwargs: Any) -> None:
+            nonlocal attempts
+            attempts += 1
+            await apply_edits(session, **kwargs)
+            if attempts == 1:
+                await session.execute(
+                    text("DO $$ BEGIN RAISE SQLSTATE '40001'; END $$")
+                )
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(
+                occurrence_api, "apply_event_occurrence_objective_edits_in_session", abort_first
+            )
+            local_accepted = await accept_event_occurrence_local_edit(
+                selected,
+                EventOccurrenceLocalEditCommand.model_validate(payload),
+                context,
+                request,
+                Response(),
+            )
+        assert attempts == 2
         assert local_accepted.revision == 2
         local_replay = await accept_event_occurrence_local_edit(
             selected,

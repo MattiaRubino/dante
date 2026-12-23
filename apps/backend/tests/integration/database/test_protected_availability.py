@@ -37,6 +37,7 @@ from dante.modules.temporal.event_occurrence_policy import EventOccurrencePolicy
 from dante.modules.temporal.occurrence import OccurrencePersistenceError
 from dante.modules.temporal.recurrence import CalendarRecurrence
 from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+from dante.modules.temporal.routine import RoutineApplication
 from dante.modules.temporal.routine_occurrence_materialization import (
     RoutineOccurrenceMaterializationApplication as Materializer,
 )
@@ -526,3 +527,87 @@ async def test_fixed_target_allows_other_moves_and_budget_never_proves_necessity
     )
     async with calendar.factory.begin() as s:
         assert not await verify(s, calendar.ctx, constrained.calendar, until=DEADLINE)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("entry", ["native", "routine", "event"])
+async def test_source_creation_waits_for_checkpoint_root_before_locking_person(
+    calendar: Calendar, entry: str
+) -> None:
+    actor = calendar.ctx.self_person_ref
+    operation = f"availability:source:{entry}"
+    rule = CalendarRecurrence(
+        family_code="calendar_wall_clock",
+        range_kind="open",
+        expected_occurrence_count=None,
+        effective_from=START.date(),
+        effective_until=None,
+        pattern_code="daily",
+        interval_count=1,
+        clock_basis_code="floating_local",
+        zone_id=None,
+        pattern_anchor_date=None,
+        wall_times=(time(10),),
+        weekdays=(),
+        month_days=(),
+        ordinal_weekdays=(),
+        year_month_days=(),
+        nonexistent_local_time_policy=None,
+        ambiguous_local_time_policy=None,
+    )
+
+    async def create() -> tuple[UUID, bool]:
+        if entry == "native":
+            source = await RoutineApplication(calendar.factory).create(
+                self_person_ref=actor,
+                operation_id=operation,
+                title="Source",
+                life_area_ref=None,
+                starts_on=START.date(),
+            )
+            return source.routine_ref, source.replayed
+        author = RecurringAuthoringApplication(calendar.factory)
+        method = author.create_routine if entry == "routine" else author.create_event
+        result = await method(
+            self_person_ref=actor,
+            operation_id=operation,
+            title="Source",
+            life_area_intent=None,
+            recurrence=rule,
+        )
+        return result.source_ref, result.replayed
+
+    # Hold the checkpoint's first row lock. If the writer took person first,
+    # NOWAIT detects the inverted order without requiring a deadlock victim.
+    async with calendar.factory.begin() as checkpoint:
+        await lock_roots(checkpoint, actor)
+        waiting = asyncio.create_task(create())
+        try:
+            async with asyncio.timeout(8):
+                while not await checkpoint.scalar(
+                    text("""
+                        SELECT EXISTS (SELECT FROM pg_locks
+                         WHERE NOT granted
+                           AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))
+                    """)
+                ):
+                    if waiting.done():
+                        pytest.fail(f"Writer bypassed the root: {waiting.result()}")
+                    await asyncio.sleep(0.01)
+            with calendar.admin() as admin:
+                assert admin.execute(
+                    "SELECT person_ref FROM dante.person WHERE person_ref=%s FOR UPDATE NOWAIT",
+                    (actor,),
+                ).fetchone() == (actor,)
+            await checkpoint.commit()
+            ref, replayed = await waiting
+        finally:
+            if not waiting.done():
+                waiting.cancel()
+                await asyncio.gather(waiting, return_exceptions=True)
+    assert not replayed
+    async with calendar.factory.begin() as db:
+        committed = await lock_roots(db, actor)
+    assert await create() == (ref, True)
+    async with calendar.factory.begin() as db:
+        assert await lock_roots(db, actor) == committed

@@ -11,6 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { trackDeletedSubjectReads } from '../helpers/deleted-subject-reads';
 import {
+  dateAfter,
   openHome,
   scenarioDate,
   serverRead,
@@ -47,8 +48,53 @@ async function inspectorFor(
   page: Page,
   day: string,
   title: string,
+  recurring = false,
 ): Promise<Locator> {
-  await openHome(page, day);
+  if (recurring) {
+    // openHome intentionally returns the early window. Inspect the recurring
+    // item after both checkpoints and the canonical replacement window.
+    await page.goto('about:blank');
+    const start = dateAfter(day, -7);
+    const end = dateAfter(day, 36);
+    const fullCheckpoint = page.waitForResponse(
+      (response) => {
+        const request = response.request();
+        if (
+          request.method() !== 'POST' ||
+          new URL(response.url()).pathname !==
+            '/api/v1/temporal/occurrences/checkpoint'
+        ) {
+          return false;
+        }
+        const body = request.postDataJSON() as {
+          start_date: string;
+          end_date_exclusive: string;
+        };
+        return body.start_date === start && body.end_date_exclusive === end;
+      },
+      { timeout: 30_000 },
+    );
+    const reconciled = fullCheckpoint.then(async (checkpoint) => {
+      expect(checkpoint.status()).toBe(200);
+      const refreshed = await page.waitForResponse(
+        (response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' &&
+            url.pathname === '/api/v1/temporal/timeline/window' &&
+            url.searchParams.get('start_date') === start &&
+            url.searchParams.get('end_date_exclusive') === end
+          );
+        },
+        { timeout: 30_000 },
+      );
+      expect(refreshed.status()).toBe(200);
+      expect(await refreshed.finished()).toBeNull();
+    });
+    await Promise.all([openHome(page, day), reconciled]);
+  } else {
+    await openHome(page, day);
+  }
   const card = cardOn(page, title).first();
   await expect(card).toBeVisible({ timeout: 20_000 });
   if ((await card.getAttribute('data-timeline-all-day-item')) !== null) {
@@ -547,7 +593,7 @@ test.describe('Draft Vault — real comprehensive lifecycle', () => {
           recurrence,
         );
         expect(authored.item.sourceRef).toEqual(expect.any(String));
-        const inspector = await inspectorFor(page, day, title);
+        const inspector = await inspectorFor(page, day, title, true);
         await expect(
           inspector.getByRole('button', { name: 'Sposta in Bozze' }),
         ).toHaveCount(0);

@@ -329,7 +329,12 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
         path: testInfo.outputPath('settings-notifications.png'),
       });
       const directory = panel.locator('.settings-index');
-      await expect(directory.getByRole('button')).toHaveCount(27);
+      await expect(directory.getByRole('button')).toHaveCount(28);
+      for (const name of ['Memoria', 'Suggerimenti']) {
+        await expect(
+          directory.getByRole('button', { name, exact: true }),
+        ).toBeVisible();
+      }
       for (const label of [
         'Controlli dei dati',
         'Gestione account',
@@ -862,7 +867,17 @@ test.describe('DANTE Access/Auth full-stack spine', () => {
     context,
     page,
   }, testInfo) => {
+    // The test posts directly from the page. Finish the sign-in flow first:
+    // an outstanding first-profile request must not race the bearer rotation.
+    const profile = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/auth/profile/offer',
+    );
     const signin = await signIn(page, emailFor(testInfo, 10));
+    await expectAuthenticated(page);
+    const offer = await profile;
+    expect(offer.status()).toBe(200);
+    expect(await offer.finished()).toBeNull();
     expect(signin.status()).toBe(200);
     const session = (await signin.json()) as {
       auth_session_ref: string;
