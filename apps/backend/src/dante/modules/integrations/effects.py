@@ -1,0 +1,201 @@
+"""One possible exposure per command. Poll and callback converge on the same row."""
+
+from datetime import timedelta
+from typing import Literal
+from uuid import UUID, uuid7
+
+from dante.modules.intelligence.application.connector_boundary import (
+    MissingCapabilityError,
+    NotPermittedError,
+)
+from dante.modules.intelligence.contracts.connector import (
+    Attempt,
+    Change,
+    Command,
+    Proof,
+    Record,
+    Window,
+)
+from dante.modules.watches.authority import WorkError
+
+from .journal import Hub, Transaction, decode
+
+
+class Effect(Record):
+    format: Literal[1] = 1
+    attempt: Attempt
+    state: Literal["possible", "accepted", "applied", "conflict", "rejected"] = "possible"
+    operation: UUID | None = None
+    revision: UUID | None = None
+    observed: Window | None = None
+    delivered: bool | None = None
+    checks: int = 0
+    quarantined: bool = False
+    stopped: bool = False
+
+    @property
+    def resolved(self) -> bool:
+        return self.state in {"applied", "conflict", "rejected"}
+
+    def merge(self, proof: Proof) -> Effect:
+        a = self.attempt
+        if (proof.target, proof.command, proof.correlation) != (
+            a.command.target,
+            a.command.ref,
+            a.correlation,
+        ):
+            raise WorkError("uncorrelated")
+        if self.quarantined:
+            return self
+        if (
+            (self.operation is not None and proof.operation != self.operation)
+            or (proof.delivered is not None and not a.command.invitation)
+            or (
+                self.delivered is not None
+                and proof.delivered is not None
+                and proof.delivered != self.delivered
+            )
+        ):
+            return self.model_copy(update={"quarantined": True})
+        if proof.result == "observed":
+            # An observation is neither causal proof nor an operation identifier.
+            return self.model_copy(update={"observed": proof.observed})
+        if proof.result == "accepted" and self.resolved:
+            return self
+        if self.resolved and (self.state, self.revision) != (proof.result, proof.revision):
+            return self.model_copy(update={"quarantined": True})
+        return self.model_copy(
+            update={
+                "state": proof.result,
+                "operation": proof.operation,
+                "revision": proof.revision,
+                "delivered": self.delivered if proof.delivered is None else proof.delivered,
+            }
+        )
+
+
+async def correlated(tx: Transaction, change: Change, grant: UUID) -> bool:
+    if change.command is None:
+        return False
+    row = await tx.get("EFFECT", change.command)
+    if row is None:
+        return False
+    effect = decode(row, Effect)
+    a = effect.attempt
+    return (
+        not effect.quarantined
+        and effect.state == "applied"
+        and a.grant == grant
+        and a.correlation == change.correlation
+        and a.command.target == change.target
+        and effect.revision == change.revision
+        and change.slot == a.command.desired
+    )
+
+
+async def _load(tx: Transaction, hub: Hub, key: UUID) -> Effect:
+    row = await tx.get("EFFECT", key)
+    if row is None:
+        raise WorkError("missing_attempt")
+    effect = decode(row, Effect)
+    a = effect.attempt
+    if (a.grant, a.command.target.scope, a.command.ref) != (hub.grant.ref, hub.scope, key):
+        raise WorkError("stale_attempt")
+    return effect
+
+
+async def inspect_effect(hub: Hub, key: UUID) -> Effect:
+    async with hub.transaction("status") as tx:
+        return await _load(tx, hub, key)
+
+
+async def stop(hub: Hub, key: UUID) -> None:
+    async with hub.transaction(None) as tx:
+        effect = await _load(tx, hub, key)
+        if not effect.stopped:
+            tx.save(
+                await tx.get("EFFECT", key),
+                "EFFECT",
+                key,
+                effect.model_copy(update={"stopped": True}),
+            )
+
+
+async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Effect:
+    if not hub.adapter.authentic(proof) or (expected is not None and expected != proof.command):
+        raise WorkError("invalid_proof")
+    async with hub.transaction("status") as tx:
+        hub.resolve("status", tx.at, "operation_proof")
+        prior = await _load(tx, hub, proof.command)
+        result = prior.merge(proof)
+        if result != prior:
+            tx.save(await tx.get("EFFECT", proof.command), "EFFECT", proof.command, result)
+        return result
+
+
+async def poll(hub: Hub, key: UUID) -> Effect:
+    async with hub.transaction("status") as tx:
+        profile = hub.resolve("status", tx.at, "operation_proof")
+        effect = await _load(tx, hub, key)
+        if effect.resolved or effect.quarantined:
+            return effect
+        if effect.checks >= profile.max_checks or tx.at >= effect.attempt.started + timedelta(
+            seconds=profile.lifetime_seconds
+        ):
+            raise WorkError("verification_limit")
+        tx.save(
+            await tx.get("EFFECT", key),
+            "EFFECT",
+            key,
+            effect.model_copy(update={"checks": effect.checks + 1}),
+        )
+    try:
+        proof = await hub.adapter.status(effect.attempt.correlation, effect.operation)
+    except TimeoutError, ConnectionError:
+        return await inspect_effect(hub, key)
+    return await receive(hub, proof, expected=key)
+
+
+async def dispatch(hub: Hub, command: Command) -> Effect:
+    """Only PATCH against the approved object version. No compound effect or retry."""
+    if command.invitation or command.require_free or command.replace_all:
+        raise MissingCapabilityError("unprotected_consequence")
+    window = hub.scope.window
+    if (
+        command.target.scope != hub.scope
+        or command.desired.start < window.start
+        or command.desired.end > window.end
+    ):
+        raise NotPermittedError("wrong_scope")
+    async with hub.transaction("patch") as tx:
+        p = hub.resolve("patch", tx.at, "if_match", "single_object")
+        hub.resolve("sync", tx.at, "checkpoint", "predecessor", "correlation")
+        hub.resolve("status", tx.at, "operation_proof")
+        if await tx.get("EFFECT", command.ref):
+            raise WorkError("already_admitted")
+        admission = hub.policy.approved(hub.fence, hub.grant, command)
+        if admission is None or tx.at >= command.expires:
+            raise NotPermittedError("approval_required")
+        attempt = Attempt(
+            command=command,
+            grant=hub.grant.ref,
+            profile=p,
+            started=tx.at,
+            correlation=uuid7(),
+            admission=admission,
+            deduplicate_until=tx.at + timedelta(seconds=p.lifetime_seconds),
+        )
+        tx.save(None, "EFFECT", command.ref, Effect(attempt=attempt))
+    # Check the stop and independent authority again after durable admission.
+    async with hub.transaction("patch") as tx:
+        if (
+            (await _load(tx, hub, command.ref)).stopped
+            or tx.at >= command.expires
+            or hub.policy.approved(hub.fence, hub.grant, command) != admission
+        ):
+            raise NotPermittedError("stopped")
+    try:
+        proof = await hub.adapter.patch(attempt)
+    except TimeoutError, ConnectionError:
+        return await inspect_effect(hub, command.ref)
+    return await receive(hub, proof, expected=command.ref)

@@ -24,6 +24,10 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
+## Integration recovery on the candidate
+
+`20261223_219` adds [connector_record](tables/connector_record.json). Each private mirror commits its staging position under the account lock. A separate command key retains possible exposure and correlated proof across stops or connection replacement. Only the payload, revision and change time can be updated. No provider credentials or continuation URLs.
+
 ## Private attention on the candidate
 
 `20261223_218` adds [attention_entry](tables/attention_entry.json). The account lock serializes topic switches, individual decisions and reservations. A suggestion carries opaque references only. Reconstruct content from authorized current sources at each visit. Watch and move receipts stay independent.

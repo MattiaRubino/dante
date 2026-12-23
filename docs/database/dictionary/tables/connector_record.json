@@ -1,0 +1,348 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.connector_record",
+    "type": "table",
+    "schema": "dante",
+    "name": "connector_record",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Private bounded mirror recovery and separate per-command remote effect evidence. No credential, wire URL or native event authority.",
+  "classification": {
+    "persistence_role": "connector_record",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/17-connettori.md",
+      "docs/architecture/ai/43-low-level-design/cicli-automazioni.md",
+      "docs/architecture/ai/43-low-level-design/riapertura.md"
+    ],
+    "domain_concepts": [
+      "Person",
+      "Authority",
+      "Evidence",
+      "Request"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-CONNECTOR",
+    "alembic_revision": "20261223_219",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.connector",
+      "symbol": "ConnectorRecordRow"
+    },
+    "runtime_acl_stage": "AI-CONNECTOR"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Bound self person.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "kind",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Connection mirror or one independent effect attempt.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "entry_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Connection or single approved command identity across restores.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "connection_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable managed connection reference.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "history_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Independent history that owns recovery.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "version_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Revision of this aggregate under the owner lock.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "recorded_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Immutable time of first registration.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "changed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Last effective journal change.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "payload",
+        "postgres_type": "jsonb",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Strict versioned mirror or command state with opaque references only.",
+        "semantic_type": null,
+        "value_contract": "Private connector v1, validated by the owning service and physical constraints."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_connector_record",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "kind",
+        "entry_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_connector_record_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_connector_record_revision",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "version_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_connector_record_kind",
+        "expression_contract": "(kind = 'MIRROR' AND entry_ref = connection_ref) OR (kind = 'EFFECT' AND entry_ref <> connection_ref)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_connector_record_time",
+        "expression_contract": "changed_at >= recorded_at",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_connector_record_body",
+        "expression_contract": "jsonb_typeof(payload) = 'object' AND payload ? 'format' AND payload->>'format' IS NOT DISTINCT FROM '1' AND octet_length(payload::text) <= 1048576",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_connector_record",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "entry_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_connector_record_revision",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "version_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Private bounded mirror recovery and separate per-command remote effect evidence. No credential, wire URL or native event authority.",
+    "chronology": "Preserve the first attempt independently of later observations and generation changes.",
+    "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
+  },
+  "lifecycle": {
+    "retention": "Preserve recovery evidence through replay, dispute and backup horizons.",
+    "redaction": "No message content, prompt, credential or generated output.",
+    "retirement_tombstone": null,
+    "delete_behavior": "No cascading deletion from dialogue or direct runtime removal."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "changed_at",
+          "version_ref",
+          "payload"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Private bounded mirror recovery and separate per-command remote effect evidence. No credential, wire URL or native event authority."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_connector_recovery.py"
+    ],
+    "staged_evidence": []
+  }
+}

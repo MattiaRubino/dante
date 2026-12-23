@@ -35,7 +35,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B10 · Stime e adattamento](blocchi.md#b10) | VERIFIED | [B10](#esito-b10) · Uscite locali G19 e confronto sintetico G30. Nessuna politica reale abilitata. |
 | [B11 · Piano e comandi di dominio](blocchi.md#b11) | VERIFIED | [B11](#esito-b11) · Uscite locali, inclusi pulsanti Home, ricevuta singola e ripresa del solo seguito richiesto. |
 | [B12 · Proattività e attenzione](blocchi.md#b12) | VERIFIED | [B12](#esito-b12) · Uscite locali, due riquadri Home e controlli account su fonti sintetiche. |
-| [B13 · Confine delle integrazioni](blocchi.md#b13) | TODO | Qualificare per operazione e versione. Tenere escluse le operazioni esterne prive di prova. |
+| [B13 · Confine delle integrazioni](blocchi.md#b13) | IN PROGRESS | Qualificare per operazione e versione. Tenere escluse le operazioni esterne prive di prova. |
 | [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | TODO | Riconciliare contratti, scenari, varianti, migrazioni, rientro e ritiro sulla composizione esatta. |
 
 <a id="requisiti"></a>
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B13 prima del codice.** Base `e8f1294422ad71f6be683a4f9b920ac764882392`. [G29](componenti.md#g29) richiede profili per verbo e versione, controllo del destinatario, ripresa durevole, rientri misti e prove separate per effetto. Il lettore B09 termina nella singola chiamata. Le porte modello e login restano separate. Verificare [AC17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac17) con sostituti senza rete e PostgreSQL isolato, senza abilitare fornitori.
 
 **Delta B12 · Home prima dell’intervento.** [Decisione per Orientation](../../frontend/home/temporal-experience-architecture.md). Per te con occasioni e curiosità, rotazione iniziale 10 secondi e frecce. In evidenza con proposte concrete. Scheda con rinvio, scarto e disattivazione tema. Controlli nelle impostazioni account. Prove sul browser con autorizzazioni distinte, contenuti sintetici, tastiera, preferenza di movimento e assenza di richiamo nella campanella.
 

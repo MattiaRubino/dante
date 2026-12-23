@@ -4,6 +4,7 @@
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
+    "AI-CONNECTOR": "docs/architecture/ai/43-low-level-design/17-connettori.md",
     "AI-ATTENTION": "docs/architecture/ai/43-low-level-design/14-contatto.md",
     "AI-PLANNING": "docs/architecture/ai/43-low-level-design/13-piani.md",
     "AI-ADAPTATION": "docs/architecture/ai/43-low-level-design/11-stime.md",
@@ -6229,6 +6230,14 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "suite": "postgresql",
+      "contract_id": "AI-CONNECTOR",
+      "purpose": "Exercise checkpoint restart, overlapping channels and effect reconciliation under the PostgreSQL owner lock.",
+      "invariant": "Only complete generations publish. Revocation and opaque echoes cannot authorize new calls or duplicate an admitted effect.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
       "suite": "postgresql",
       "contract_id": "AI-RETRIEVAL",
@@ -6282,6 +6291,14 @@
       "contract_id": "AI-ATTENTION",
       "purpose": "Advance the Home carousel clock with deterministic authorized responses and revoke an idea between displays.",
       "invariant": "Rotation pauses while reading or when reduced motion is requested. Manual navigation never restores withdrawn ideas.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-CONNECTOR",
+      "purpose": "Qualify explicit connector capabilities, account identity and per-calendar responses offline.",
+      "invariant": "Partial calendar results can attest busy spans only. No added recipients, tool instructions, capabilities or cross-account identity.",
       "status": "QUALIFIED"
     },
     {

@@ -1,0 +1,177 @@
+"""Normalized references for the offline connector profile. Never wire tokens or credentials."""
+
+from typing import Literal, Self
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, PositiveInt, model_validator
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True, hide_input_in_errors=True)
+
+
+class Window(Record):
+    start: AwareDatetime
+    end: AwareDatetime
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.start >= self.end:
+            raise ValueError("empty_window")
+        return self
+
+
+class Link(Record):
+    connection: UUID
+    generation: PositiveInt
+    organization: UUID
+    account: UUID
+    service: Literal["offline.calendar"] = "offline.calendar"
+    protocol: PositiveInt = 1
+    translator: PositiveInt = 1
+
+
+class Scope(Record):
+    link: Link
+    collection: UUID
+    filters: UUID
+    window: Window
+    expansion: Literal["instances"] = "instances"
+    id_format: Literal["stable"] = "stable"
+
+
+Verb = Literal["busy", "sync", "patch", "status"]
+Mode = Literal["canonical_import", "mirror", "live_read", "projection", "action"]
+
+
+class Profile(Record):
+    verb: Verb
+    mode: Mode
+    recipient: UUID
+    purpose: UUID
+    fields: frozenset[str]
+    guarantees: frozenset[str]
+    version: PositiveInt = 1
+    protocol: PositiveInt = 1
+    translator: PositiveInt = 1
+    service: Literal["offline.calendar"] = "offline.calendar"
+    lifetime_seconds: PositiveInt
+    max_checks: PositiveInt
+    max_pages: PositiveInt
+    max_changes: PositiveInt
+
+
+class Grant(Record):
+    ref: UUID
+    owner: tuple[UUID, UUID]
+    scope: Scope
+    recipient: UUID
+    purpose: UUID
+    expires: AwareDatetime
+    operations: frozenset[Verb]
+    fields: frozenset[str]
+    version: PositiveInt = 1
+
+
+class Busy(Record):
+    scope: Scope
+    observed: AwareDatetime
+    intervals: tuple[Window, ...]
+    complete: bool
+
+
+class External(Record):
+    scope: Scope
+    object_id: UUID
+    original_start: AwareDatetime | None = None
+
+
+class Change(Record):
+    target: External
+    revision: UUID
+    previous: UUID | None = None
+    state: Literal["present", "cancelled", "outside", "hidden"] = "present"
+    slot: Window | None = None
+    origin: Literal["independent", "echo", "unknown", "mixed"] = "unknown"
+    command: UUID | None = None
+    correlation: UUID | None = None
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        if (self.state == "present") != (self.slot is not None):
+            raise ValueError("invalid_change")
+        if (self.command is None) != (self.correlation is None) or (self.origin == "echo") != (
+            self.command is not None
+        ):
+            raise ValueError("invalid_correlation")
+        return self
+
+
+class Position(Record):
+    scope: Scope
+    base: UUID | None
+    continuation: UUID | None
+    loading: UUID
+    claim: UUID
+
+
+class Page(Record):
+    position: Position
+    changes: tuple[Change, ...] = ()
+    more: UUID | None = None
+    checkpoint: UUID | None = None
+    status: Literal["ok", "partial", "expired"] = "ok"
+
+
+class Channel(Record):
+    ref: UUID
+    scope: Scope
+    producer: UUID
+    expires: AwareDatetime
+
+
+class Signal(Record):
+    channel: Channel
+    event: UUID
+
+
+class Command(Record):
+    ref: UUID
+    target: External
+    basis: UUID
+    desired: Window
+    expires: AwareDatetime
+    invitation: bool = False
+    replace_all: bool = False
+    require_free: bool = False
+
+
+class Attempt(Record):
+    command: Command
+    correlation: UUID
+    grant: UUID
+    admission: UUID
+    profile: Profile
+    started: AwareDatetime
+    deduplicate_until: AwareDatetime
+
+
+class Proof(Record):
+    target: External
+    correlation: UUID
+    command: UUID
+    result: Literal["accepted", "applied", "conflict", "rejected", "observed"]
+    operation: UUID
+    revision: UUID | None = None
+    observed: Window | None = None
+    delivered: bool | None = None
+
+    @model_validator(mode="after")
+    def check_result(self) -> Self:
+        if (self.result == "applied") != (self.revision is not None):
+            raise ValueError("missing_or_unexpected_version")
+        if (self.result == "observed") != (self.observed is not None):
+            raise ValueError("missing_or_unexpected_observation")
+        if self.delivered is not None and self.result != "applied":
+            raise ValueError("no_delivery_basis")
+        return self

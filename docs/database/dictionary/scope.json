@@ -116,21 +116,22 @@
       "AI-MEMORY",
       "AI-RETRIEVAL",
       "AI-PLANNING",
-      "AI-ATTENTION"
+      "AI-ATTENTION",
+      "AI-CONNECTOR"
     ],
     "standalone_entries": {
-      "tables": 268,
+      "tables": 269,
       "views": 5,
       "routines": 281,
-      "total": 554
+      "total": 555
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 559
+      "physical_indexes": 561
     },
     "constraints": {
-      "foreign_keys": 479,
-      "check_constraints": 677
+      "foreign_keys": 480,
+      "check_constraints": 680
     }
   },
   "technical_foundation": {

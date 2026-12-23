@@ -1,0 +1,30 @@
+"""One call per admitted operation. No implicit retries, endpoint overrides or login tokens."""
+
+from typing import Protocol
+from uuid import UUID
+
+from dante.modules.intelligence.contracts.connector import (
+    Attempt,
+    Busy,
+    Link,
+    Page,
+    Position,
+    Proof,
+    Scope,
+    Signal,
+)
+
+
+class CalendarAdapter(Protocol):
+    @property
+    def binding(self) -> tuple[Link, UUID]:
+        """Pinned service account and destination."""
+        ...
+
+    async def busy(self, scope: Scope) -> Busy: ...
+    async def page(self, position: Position) -> Page: ...
+    async def patch(self, attempt: Attempt) -> Proof: ...
+    async def status(self, correlation: UUID, operation: UUID | None) -> Proof: ...
+    def authentic(self, message: Signal | Proof) -> bool:
+        """Local verification including producer, channel or operation binding."""
+        ...
