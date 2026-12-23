@@ -431,6 +431,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B13 · Confine delle integrazioni
 
+[Esito e residui](registro.md#esito-b13) · [Responsabilità](componenti.md#integrazioni-b13) · [Rientro](produttori.md#integrazioni-b13)
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Qualificare correlazione e attribuzione per capacità. Applicare [rientri e pagine miste](../../architecture/ai/43-low-level-design/cicli-automazioni.md#rientro) anche al cambio di connessione.
 
 **Prerequisiti.** [B04](#b04), [B05](#b05), [B09](#b09), [B11](#b11). **Profili.** [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17), [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18), [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20), [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24).

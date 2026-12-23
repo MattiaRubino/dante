@@ -2,6 +2,14 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+<a id="integrazioni-b13"></a>
+
+## Aggiornamento B13 · Confine delle integrazioni
+
+- G12, G14 e G29. [Profili e disponibilità](../../../apps/backend/src/dante/modules/intelligence/application/connector_boundary.py), [contratti](../../../apps/backend/src/dante/modules/intelligence/contracts/connector.py) e [porta calendario](../../../apps/backend/src/dante/modules/intelligence/ports/connector.py). L’inventario predefinito è vuoto. Il profilo sintetico copre lettura delimitata, copia remota e modifica puntuale con riscontro distinto. Importazione nativa e indicizzazione rimangono escluse. Nessun canale del modello, login o server MCP acquisisce questi diritti.
+- G03, G25 e G29. [Registro transazionale](../../../apps/backend/src/dante/modules/integrations/journal.py) e [Dictionary](../../database/dictionary/tables/connector_record.json). Il modulo di integrazione controlla epoca, storia, titolare, concessione, destinatario e scopo. Il dominio AI rimane privo di accesso SQL. [Vista](../../../apps/backend/src/dante/modules/integrations/mirror.py) e [sincronizzazione](../../../apps/backend/src/dante/modules/integrations/synchronization.py) possiedono il caricamento durevole. Il lettore limitato alla chiamata B09 rimane separato.
+- G27 e G29. [Tentativi](../../../apps/backend/src/dante/modules/integrations/effects.py) distinti da copia, identità nativa e avvisi. [Rientro e quarantena](produttori.md#integrazioni-b13) · [prove e perimetro](registro.md#esito-b13). Nessuna regola installata da una modifica esterna.
+
 ## Aggiornamento B12 · Proattività e attenzione
 
 - G28. [Contratto Home e account](../../frontend/home/suggestions.md). [Orientation](../../../apps/web/src/features/home/ui/orientation/suggestions.tsx), [impostazioni](../../../apps/web/src/features/access/ui/suggestion-settings.tsx) e [trasporto](../../../apps/web/src/platform/api/web-suggestions-remote.ts) usano `/api/v1/suggestions`. La campanella conserva le sue operazioni autonome. [Evidenza](registro.md#esito-b12).

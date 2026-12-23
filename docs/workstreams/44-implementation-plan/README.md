@@ -1,6 +1,6 @@
 # 44 · Piano di implementazione Dante AI
 
-> **B00–B12 chiusi localmente · B13 da iniziare.** [Stato e handoff](b00.md) · [Mappa di implementazione](componenti.md) · [Confronto dei 180 contratti](contratti-b00.md) · [Produttori](produttori.md) · [Roadmap esecutiva e transizione](transizione.md) · [Riscontri](riscontri-b00.md). Aggiornare questo piano temporaneo e l’handoff a ogni blocco. Le schede conservano la sequenza e le condizioni del 44 di origine. I collegamenti B00 portano ai riscontri sul candidato.
+> **B00–B13 chiusi localmente · B14 da iniziare.** [Stato e handoff](b00.md) · [Mappa di implementazione](componenti.md) · [Confronto dei 180 contratti](contratti-b00.md) · [Produttori](produttori.md) · [Roadmap esecutiva e transizione](transizione.md) · [Riscontri](riscontri-b00.md). Aggiornare questo piano temporaneo e l’handoff a ogni blocco. Le schede conservano la sequenza e le condizioni del 44 di origine. I collegamenti B00 portano ai riscontri sul candidato.
 
 [42 · Architettura integrata](../../architecture/ai/42-high-level-design/architettura-integrata.md) · [43 · Specifiche](../../architecture/ai/43-low-level-design/README.md) · [41 · Scelte confermate](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#architettura-concordata)
 
