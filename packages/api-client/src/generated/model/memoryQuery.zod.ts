@@ -6,18 +6,16 @@
  */
 import * as zod from 'zod/mini';
 
+export const memoryQueryCursorOneMin = 64;
+export const memoryQueryCursorOneMax = 64;
+
 export const MemoryQuery = /*#__PURE__*/ zod.object({
   cursor: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
-      /*#__PURE__*/ zod.object({
-        after: /*#__PURE__*/ zod.uuid(),
-        generation: /*#__PURE__*/ zod.int(),
-        revision: /*#__PURE__*/ zod.union([
-          /*#__PURE__*/ zod.uuid(),
-          /*#__PURE__*/ zod.null(),
-        ]),
-        week_end: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-      }),
+      /*#__PURE__*/ zod
+        .string()
+        .check(/*#__PURE__*/ zod.minLength(memoryQueryCursorOneMin))
+        .check(/*#__PURE__*/ zod.maxLength(memoryQueryCursorOneMax)),
       /*#__PURE__*/ zod.null(),
     ]),
   ),

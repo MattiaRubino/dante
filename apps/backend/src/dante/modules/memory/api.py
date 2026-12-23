@@ -1,11 +1,13 @@
 """Private management independent of the original conversation."""
 
+from base64 import b64decode, urlsafe_b64encode
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.auth.dependencies import get_auth_service
@@ -22,17 +24,32 @@ router = APIRouter(prefix="/api/v1/memory", tags=["memory"])
 Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
 
 
-class MemoryCursor(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    after: UUID
-    revision: UUID | None
-    generation: int
-    week_end: datetime
+def _cursor(
+    after: UUID, ctx: DanteContext, revision: UUID | None, generation: int, week: datetime
+) -> str:
+    # A position, never a capability. Authenticate and recheck inventory on
+    # every page. Bind the fixed sort order, owner, scope and view to this cut.
+    stamp = "|".join(
+        map(
+            str,
+            (
+                "memory-target-asc-v1",
+                after,
+                ctx.principal.account_ref,
+                ctx.self_person_ref,
+                revision,
+                generation,
+                ctx.effective_zone_id,
+                week.isoformat(),
+            ),
+        )
+    )
+    return urlsafe_b64encode(after.bytes + sha256(stamp.encode()).digest()).decode("ascii")
 
 
 class MemoryQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    cursor: MemoryCursor | None = None
+    cursor: str | None = Field(default=None, min_length=64, max_length=64)
 
 
 class MemoryField(BaseModel):
@@ -64,7 +81,7 @@ class MemoryPage(BaseModel):
     zone: str
     week_end: datetime
     entries: list[MemoryEntry]
-    more: MemoryCursor | None
+    more: str | None
 
 
 def conflict() -> ProblemError:
@@ -87,14 +104,17 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
     owner = await locked(db, ctx)
     zone = ctx.effective_zone_id
     week = expiry(now, zone)
-    cursor = q.cursor
-    if cursor and (
-        (cursor.revision, cursor.generation, cursor.week_end)
-        != (owner.memory_revision, owner.memory_generation, week)
-        or not await inventory(db, owner, now, target=cursor.after)
-    ):
-        raise MemoryConflictError
-    targets = await inventory(db, owner, now, after=cursor.after if cursor else None, limit=26)
+    after = None
+    if q.cursor is not None:
+        try:
+            after = UUID(bytes=b64decode(q.cursor, altchars=b"-_", validate=True)[:16])
+        except ValueError:
+            raise MemoryConflictError from None
+        if q.cursor != _cursor(
+            after, ctx, owner.memory_revision, owner.memory_generation, week
+        ) or not await inventory(db, owner, now, target=after):
+            raise MemoryConflictError
+    targets = await inventory(db, owner, now, after=after, limit=26)
     rows = await selected_rules(db, owner, [t[0] for t in targets[:25]], now, inspect=True)
     links = await explanations(db, ctx, rows)
     entries = []
@@ -125,12 +145,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
             )
         entries.append(MemoryEntry(target=ref, name=name, retired=retired, fields=fields))
     more = (
-        MemoryCursor(
-            after=targets[24][0],
-            generation=owner.memory_generation,
-            revision=owner.memory_revision,
-            week_end=week,
-        )
+        _cursor(targets[24][0], ctx, owner.memory_revision, owner.memory_generation, week)
         if len(targets) > 25
         else None
     )

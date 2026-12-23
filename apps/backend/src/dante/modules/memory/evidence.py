@@ -5,9 +5,11 @@ read, including the absence of other rules. Reopening after a restore also
 requires a trusted checkpoint supplied independently of the restored database.
 """
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
@@ -56,8 +58,61 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
     """Check both ends of each pointer. Only live personal declarations support provenance."""
     root = aliased(Turn)
     original = aliased(Conversation)
+    adoption = aliased(Rule)
+    direct = aliased(Support)
+    confirmation = aliased(Turn)
+    # A pointer to a declaration alone is insufficient. The same field and
+    # value must have their own committed adoption rooted in that declaration.
+    basis = (
+        select(direct.field_ref)
+        .join(
+            adoption,
+            (adoption.field_ref == direct.field_ref)
+            & (adoption.account_ref == direct.account_ref)
+            & (adoption.self_person_ref == direct.self_person_ref),
+        )
+        .join(
+            Receipt,
+            (Receipt.account_ref == adoption.account_ref)
+            & (Receipt.self_person_ref == adoption.self_person_ref)
+            & (Receipt.generation == adoption.generation)
+            & (Receipt.revision == adoption.revision),
+        )
+        .join(confirmation, confirmation.turn_ref == Receipt.request_ref)
+        .where(
+            Receipt.action == "EDIT",
+            confirmation.status == "completed",
+            confirmation.parent_ref == direct.root_ref,
+            confirmation.chat_ref == root.chat_ref,
+            direct.account_ref == Rule.account_ref,
+            direct.self_person_ref == Rule.self_person_ref,
+            direct.turn_ref == Support.root_ref,
+            direct.root_ref == Support.root_ref,
+            direct.generation == adoption.generation,
+            direct.purpose == Support.purpose,
+            adoption.origin == "CHAT",
+            adoption.target_ref == Rule.target_ref,
+            adoption.dimension == Rule.dimension,
+            adoption.weekly == Rule.weekly,
+            adoption.ends_at.is_not_distinct_from(Rule.ends_at),
+            adoption.disposition == Rule.disposition,
+            adoption.minutes.is_not_distinct_from(Rule.minutes),
+            adoption.period.is_not_distinct_from(Rule.period),
+            adoption.generation <= Rule.generation,
+        )
+        .correlate(Rule, Support, root)
+        .exists()
+    )
     result = await db.execute(
-        select(Support.field_ref, Support.turn_ref, Support.root_ref)
+        select(
+            Support.field_ref,
+            Support.turn_ref,
+            Support.root_ref,
+            Conversation.deleted,
+            original.deleted,
+            Turn.status,
+            root.status,
+        )
         .join(
             Rule,
             (Rule.field_ref == Support.field_ref)
@@ -75,19 +130,23 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
             Support.purpose == "EXPLAIN_ADOPTION",
             Conversation.account_ref == ctx.principal.account_ref,
             original.account_ref == ctx.principal.account_ref,
-            Conversation.deleted.is_(False),
-            original.deleted.is_(False),
-            Turn.status == "completed",
-            root.status == "completed",
+            basis,
             root.proposal_revision.is_not(None),
             root.proposal_activity_ref == Rule.target_ref,
             Support.generation == Rule.generation,
             Rule.origin == "CHAT",
         )
     )
-    # Joined permissions are conjunctive. Multiple copies of a root do not
-    # increase support, and a single surviving original suffices for availability.
-    return {field for field, _, _ in result}
+    groups: dict[UUID, list[Evidence]] = {}
+    permitted: set[UUID] = set()
+    for field, contribution, origin, deleted, lost, status, original_status in result:
+        groups.setdefault(field, []).append(Evidence(contribution, origin))
+        if not deleted and status == "completed":
+            permitted.add(contribution)
+        if not lost and original_status == "completed":
+            permitted.add(origin)
+    live = frozenset(permitted)
+    return {field for field, proofs in groups.items() if surviving(proofs, live)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +156,48 @@ class Checkpoint:
     generation: int
     revision: UUID | None
     status: Literal["PREPARED", "COMMITTED"]
+    manifest: str
+
+
+async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
+    """Fingerprint a consistent cut for independent custody before any restore.
+
+    A generation alone cannot distinguish a partial import mixing old fields or
+    support links with a current account header. Never include conversation text.
+    """
+    owner = await locked(db, ctx)
+    account, person = owner.account_ref, owner.self_person_ref
+    digest = sha256()
+
+    def feed(*values: object) -> None:
+        row = [v.astimezone(UTC).isoformat() if isinstance(v, datetime) else v for v in values]
+        digest.update(json.dumps(row, default=str, separators=(",", ":")).encode() + b"\n")
+
+    feed(
+        "personal-memory-v1",
+        account,
+        person,
+        owner.memory_generation,
+        owner.memory_revision,
+        owner.memory_paused,
+    )
+    for model, order in (
+        (Rule, (Rule.field_ref,)),
+        (Support, (Support.field_ref, Support.turn_ref)),
+        (Receipt, (Receipt.generation,)),
+    ):
+        query = (
+            select(model.__table__)
+            .where(
+                model.account_ref == account,
+                model.self_person_ref == person,
+            )
+            .order_by(*order)
+        )
+        rows = await db.stream(query)
+        async for record in rows:
+            feed(model.__tablename__, *record)
+    return digest.hexdigest()
 
 
 async def rebuild(
@@ -121,6 +222,8 @@ async def rebuild(
     ):
         raise MemoryConflictError
     account, person = owner.account_ref, owner.self_person_ref
+    if independent.manifest != await manifest(db, ctx):
+        raise MemoryConflictError
     # Uniqueness per owner and the database lower bound make these sufficient.
     count, highest = (
         await db.execute(

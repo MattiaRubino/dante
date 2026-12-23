@@ -41,15 +41,7 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
   ),
   generation: /*#__PURE__*/ zod.int(),
   more: /*#__PURE__*/ zod.union([
-    /*#__PURE__*/ zod.object({
-      after: /*#__PURE__*/ zod.uuid(),
-      generation: /*#__PURE__*/ zod.int(),
-      revision: /*#__PURE__*/ zod.union([
-        /*#__PURE__*/ zod.uuid(),
-        /*#__PURE__*/ zod.null(),
-      ]),
-      week_end: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-    }),
+    /*#__PURE__*/ zod.string(),
     /*#__PURE__*/ zod.null(),
   ]),
   paused: /*#__PURE__*/ zod.boolean(),

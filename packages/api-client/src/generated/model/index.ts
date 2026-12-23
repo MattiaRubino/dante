@@ -245,7 +245,6 @@ export * from './limitPart.zod';
 export * from './materializedActivityOriginResponse.zod';
 export * from './memoryApplyBody.zod';
 export * from './memoryChange.zod';
-export * from './memoryCursor.zod';
 export * from './memoryEntry.zod';
 export * from './memoryField.zod';
 export * from './memoryListBody.zod';

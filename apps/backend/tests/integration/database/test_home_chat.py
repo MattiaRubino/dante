@@ -1177,7 +1177,9 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
             uuid4(), "Cosa ho dopodomani con le mie preferenze?", foreign=True
         )
         assert "30 min" not in await send(uuid4(), "Cosa ricordi?", foreign=True)
-        assert "Salvo" in await send(fresh, "Per Inglese preferisco 45 minuti")
+        update = await send(fresh, "Aggiorna, per Inglese preferisco 45 minuti")
+        assert "Salvo" in update
+        assert "sostituisce 30 min" in update
         assert "non salvata" in await send(fresh, "No")
         assert "Salvo" in await send(fresh, "Per Inglese preferisco 35 minuti")
         assert "Non ho effettuato" in await send(fresh, "Sì?")

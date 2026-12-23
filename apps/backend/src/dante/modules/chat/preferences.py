@@ -50,7 +50,7 @@ _PERIOD = {
 }
 _TITLE = r"([^\n,;!?]{1,160}?)"
 _DECLARATION = re.compile(
-    r"(?:(?:ricorda(?: che)?|correggi|remember(?: that)?|update)[: ,]+)?"
+    r"(?:(?:ricorda(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
     r"(?:(questa settimana|this week)[, ]+)?(?:per |for )"
     + _TITLE
     + r"[, ]+(?:preferisco|i prefer|i always prefer|vorrei) (?:sempre )?(?:blocchi da |blocks of )?"
@@ -320,6 +320,15 @@ async def preference(
                 if value is not None
             ):
                 return Reply(("Preferenza già salvata. " if it else "Already saved. ") + label)
+            replacing = [
+                _details(old, it)
+                for dim, value in (("minutes", choice.minutes), ("period", choice.period))
+                if value is not None
+                and (old := current.get((choice.weekly, dim))) is not None
+                and getattr(old, dim) != value
+            ]
+            if replacing:
+                label += (" · sostituisce " if it else " · replaces ") + " · ".join(replacing)
             owner.memory_revision = uuid7()
             prompt = (
                 "Salvo questa preferenza per le altre chat? Cambieranno solo i campi indicati."

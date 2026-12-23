@@ -14,7 +14,7 @@ from dante.modules.chat.contracts import ChatChange, ChatSend, ChatWindow
 from dante.modules.chat.history import change, window
 from dante.modules.chat.service import admit
 from dante.modules.memory.api import MemoryPage, MemoryQuery, page
-from dante.modules.memory.evidence import Checkpoint, rebuild
+from dante.modules.memory.evidence import Checkpoint, manifest, rebuild
 from dante.modules.memory.owner import (
     MemoryConflictError,
     MemoryResult,
@@ -198,12 +198,15 @@ async def test_lost_source_drops_explanation_and_refuses_rebuild_from_previous_h
     inventory = await view(s, at=now)
     assert len(inventory.entries[0].fields) == 2
     assert all(f.source_available for f in inventory.entries[0].fields)
+    async with s.factory.begin() as db:
+        seal = await manifest(db, s.ctx)
     old = Checkpoint(
         s.ctx.principal.account_ref,
         s.ctx.self_person_ref,
         inventory.generation,
         inventory.revision,
         "COMMITTED",
+        seal,
     )
     async with s.factory.begin() as db:
         assert len(await rebuild(db, s.ctx, now=now, independent=old)) == 2
@@ -218,7 +221,12 @@ async def test_lost_source_drops_explanation_and_refuses_rebuild_from_previous_h
     assert not any(f.source_available for f in fresh.entries[0].fields)
     async with s.factory.begin() as db:
         assert await db.scalar(select(Support)) is None
-        new = replace(old, generation=fresh.generation, revision=fresh.revision)
+        new = replace(
+            old,
+            generation=fresh.generation,
+            revision=fresh.revision,
+            manifest=await manifest(db, s.ctx),
+        )
         for missing in [None, old, replace(new, status="PREPARED"), replace(new, account=uuid7())]:
             with pytest.raises(MemoryConflictError):
                 await rebuild(db, s.ctx, now=now, independent=missing)
@@ -240,6 +248,10 @@ async def test_pagination_refuses_stale_cursor_and_owner_rollback(scene: Scenari
     first = await view(s)
     assert first.more
     assert len(first.entries) == 25
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(cursor="!" * 64))
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(cursor=first.more), at=expiry(BASE, ZONE))
     second = await view(s, MemoryQuery(cursor=first.more))
     seen = [entry.target for entry in first.entries]
     while True:
@@ -278,3 +290,166 @@ async def test_pagination_refuses_stale_cursor_and_owner_rollback(scene: Scenari
         await view(s, MemoryQuery(cursor=first.more))
     async with s.factory.begin() as db:
         assert await db.scalar(select(Rule)) is None
+
+
+async def test_mixed_restore_cannot_replace_the_latest_erasure(scene: Scenario) -> None:
+    s = scene
+    target = activity(s)
+    first = await issue(s, edit(target, None, duration(45)))
+    async with s.factory.begin() as db:
+        snapshot = dict((await db.execute(select(Rule.__table__))).mappings().one())
+    command = MemoryChange(
+        request=uuid7(),
+        expected=first.applied,
+        confirm_erasure=True,
+        action="FORGET",
+        target=target,
+        zone=ZONE,
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, command.model_copy(update={"target": uuid7()}))
+    await issue(s, command)
+    current = await view(s)
+    async with s.factory.begin() as db:
+        trusted = Checkpoint(
+            s.ctx.principal.account_ref,
+            s.ctx.self_person_ref,
+            current.generation,
+            current.revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        assert not await rebuild(db, s.ctx, now=BASE, independent=trusted)
+    # Only in the isolated restore transaction. Re-import the actual old row
+    # while retaining the latest account header and all committed receipts.
+    async with s.factory.begin() as restored:
+        restored.add(Rule(**snapshot))
+        await restored.flush()
+        with pytest.raises(MemoryConflictError):
+            await rebuild(restored, s.ctx, now=BASE, independent=trusted)
+        await restored.rollback()
+    assert await view(s) == current
+
+
+async def test_two_confirmations_and_a_copy_do_not_survive_as_three_sources(
+    scene: Scenario,
+) -> None:
+    s = scene
+    target = activity(s)
+
+    async def confirm(period: str) -> tuple[UUID, UUID, UUID]:
+        chat = uuid7()
+        async with s.factory.begin() as db:
+            proposed, _ = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=chat, request=uuid7(), question="Per Inglese preferisco 45 minuti " + period
+                ),
+                3600,
+                identity=s.ctx,
+            )
+        async with s.factory.begin() as db:
+            saved, _ = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=chat,
+                    request=uuid7(),
+                    question="Sì",
+                    head=proposed.turn,
+                    parent=proposed.turn,
+                ),
+                3600,
+                identity=s.ctx,
+            )
+        assert proposed.turn is not None
+        assert saved.turn is not None
+        return chat, proposed.turn, saved.turn
+
+    first, a, one = await confirm("la sera")
+    second, b, two = await confirm("al mattino")
+    account = s.ctx.principal.account_ref
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        rules = await selected_rules(db, owner, [target], datetime.now(UTC))
+        for rule in rules:
+            if rule.generation != owner.memory_generation:
+                continue
+            # Reconstructed pointers from the first source. The minute value
+            # agrees, but its period is incompatible. The copy depends on B.
+            for source, root in ((a, a), (one, b)):
+                db.add(
+                    Support(
+                        account_ref=account,
+                        self_person_ref=s.ctx.self_person_ref,
+                        field_ref=rule.field_ref,
+                        turn_ref=source,
+                        root_ref=root,
+                        purpose="EXPLAIN_ADOPTION",
+                        generation=rule.generation,
+                    )
+                )
+
+    async def erase(chat: UUID, head: UUID) -> None:
+        async with s.factory.begin() as db:
+            before = await window(db, account, ChatWindow(id=chat))
+            await change(
+                db,
+                account,
+                ChatChange(id=chat, action="delete", revision=before.item.revision, turn=head),
+            )
+
+    await erase(second, two)
+    fields = (await view(s, at=datetime.now(UTC))).entries[0].fields
+    assert {f.dimension: f.source_available for f in fields} == {"minutes": True, "period": False}
+    assert [f.period for f in fields if f.period] == ["morning"]
+    await erase(first, one)
+    assert not any(
+        f.source_available for f in (await view(s, at=datetime.now(UTC))).entries[0].fields
+    )
+
+
+async def test_removing_base_keeps_the_independent_week_and_rejects_late_confirmation(
+    scene: Scenario,
+) -> None:
+    s = scene
+    target = activity(s)
+    base = await issue(
+        s,
+        edit(
+            target,
+            None,
+            duration(45),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="evening"),
+        ),
+    )
+    week = await issue(
+        s,
+        edit(
+            target,
+            base.applied,
+            FieldChange(weekly=True, dimension="period", operation="SET", period="morning"),
+        ),
+    )
+    q = edit(
+        target,
+        week.applied,
+        FieldChange(weekly=True, dimension="period", operation="REMOVE_OVERRIDE"),
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, q, expiry(BASE, ZONE))
+    with pytest.raises(MemoryConflictError):
+        await issue(s, q.model_copy(update={"zone": "UTC"}))
+    await issue(
+        s,
+        edit(
+            target,
+            week.applied,
+            FieldChange(weekly=False, dimension="period", operation="RETIRE_BASE"),
+        ),
+    )
+    current = (await view(s)).entries[0].fields
+    assert [(r.weekly, r.period) for r in current if r.period] == [(True, "morning")]
+    later = (await view(s, at=expiry(BASE, ZONE))).entries[0].fields
+    assert [(r.minutes, r.period) for r in later] == [(45, None)]

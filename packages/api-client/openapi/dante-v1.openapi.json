@@ -10004,40 +10004,6 @@
         "title": "MemoryChange",
         "type": "object"
       },
-      "MemoryCursor": {
-        "additionalProperties": false,
-        "properties": {
-          "after": {
-            "format": "uuid",
-            "title": "After",
-            "type": "string"
-          },
-          "generation": {
-            "title": "Generation",
-            "type": "integer"
-          },
-          "revision": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revision"
-          },
-          "week_end": {
-            "format": "date-time",
-            "title": "Week End",
-            "type": "string"
-          }
-        },
-        "required": ["after", "revision", "generation", "week_end"],
-        "title": "MemoryCursor",
-        "type": "object"
-      },
       "MemoryEntry": {
         "properties": {
           "fields": {
@@ -10176,12 +10142,13 @@
           "more": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MemoryCursor"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "More"
           },
           "paused": {
             "title": "Paused",
@@ -10273,12 +10240,15 @@
           "cursor": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MemoryCursor"
+                "maxLength": 64,
+                "minLength": 64,
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Cursor"
           }
         },
         "title": "MemoryQuery",
