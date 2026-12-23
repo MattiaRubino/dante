@@ -6,10 +6,11 @@ from hashlib import sha256
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
-from sqlalchemy import delete, insert, or_, select
+from sqlalchemy import delete, func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
@@ -31,6 +32,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
+from .admission import ActivityClaim, ChatApproval
 from .rules import MemoryChange, expiry, layers
 
 
@@ -88,13 +90,80 @@ async def _record(
     return revision
 
 
+async def _verify_proposal(
+    db: AsyncSession,
+    owner: Owner,
+    approval: ChatApproval,
+    command: MemoryChange,
+    now: datetime,
+) -> None:
+    """Rebuild the approved patch from the current source, never from assistant output."""
+    account, person = owner.account_ref, owner.self_person_ref
+    if not approval.matches(account, person, command, now):
+        raise MemoryConflictError
+    turn = approval.turn
+    original = (
+        await db.execute(
+            select(Turn.question, Turn.request_ref, Turn.created_at, Turn.request_language)
+            .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+            .where(
+                Conversation.account_ref == account,
+                Conversation.chat_ref == turn.branch,
+                Conversation.revision == turn.revision,
+                Conversation.head_ref == approval.parent,
+                Conversation.deleted.is_(False),
+                Conversation.archived.is_(False),
+                Turn.turn_ref == approval.parent,
+                Turn.status == "completed",
+                Turn.model == "boundary",
+                Turn.source_ref.is_(None),
+                Turn.quote_ref.is_(None),
+                Turn.quotation.is_(None),
+                Turn.timeline_action.is_(None),
+                Turn.proposal_revision.is_not(None),
+                Turn.proposal_revision == command.expected,
+                Turn.proposal_activity_ref == command.target,
+                Turn.read_zone == command.zone,
+            )
+        )
+    ).one_or_none()
+    if not original or original.request_language not in {"it", "en"}:
+        raise MemoryConflictError
+    source = prepare(
+        original.question,
+        request=original.request_ref,
+        owner=account,
+        branch=turn.branch,
+        revision=turn.revision,
+        accepted=original.created_at,
+        zone=command.zone,
+        locale=original.request_language,
+    )
+    claim = ActivityClaim.from_source(source)
+    if not claim or not claim.permits(command):
+        raise MemoryConflictError
+    # The activity owner lock has already been taken. Check the title again
+    # here, including a namesake created since the preview.
+    matches = await db.scalars(
+        select(Activity.activity_ref)
+        .where(
+            Activity.self_person_ref == person,
+            Activity.retired_at.is_(None),
+            func.lower(Activity.title) == func.lower(claim.title),
+        )
+        .limit(2)
+    )
+    if list(matches) != [command.target]:
+        raise MemoryConflictError
+
+
 async def apply(
     db: AsyncSession,
     ctx: DanteContext,
     command: MemoryChange,
     now: datetime,
     *,
-    proposal: Turn | None = None,
+    proposal: ChatApproval | None = None,
     chat_control: bool = False,
 ) -> MemoryResult:
     owner = await locked(db, ctx)
@@ -105,7 +174,7 @@ async def apply(
     payload = command.model_dump(exclude_none=True, mode="json")
     payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
     digest = sha256(
-        repr((origin, proposal.turn_ref if proposal else None, payload)).encode()
+        repr((origin, proposal.parent if proposal else None, payload)).encode()
     ).hexdigest()
     prior = await db.get(Receipt, (account, person, command.request))
     if prior:
@@ -137,22 +206,8 @@ async def apply(
             )
         ):
             raise MemoryConflictError
-    if proposal is not None and (
-        proposal.status != "completed"
-        or proposal.proposal_revision is None
-        or proposal.proposal_revision != command.expected
-        or proposal.proposal_activity_ref != target
-        or proposal.read_zone != command.zone
-        or not await db.scalar(
-            select(Conversation.chat_ref).where(
-                Conversation.account_ref == account,
-                Conversation.chat_ref == proposal.chat_ref,
-                Conversation.head_ref == proposal.turn_ref,
-                Conversation.deleted.is_(False),
-            )
-        )
-    ):
-        raise MemoryConflictError
+    if proposal is not None:
+        await _verify_proposal(db, owner, proposal, command, now)
     result = None
     if chat_control:
         result = "suspended" if command.action == "PAUSE" else "resumed"
@@ -217,8 +272,8 @@ async def apply(
                     account_ref=account,
                     self_person_ref=person,
                     field_ref=ref,
-                    turn_ref=proposal.turn_ref,
-                    root_ref=proposal.turn_ref,
+                    turn_ref=proposal.parent,
+                    root_ref=proposal.parent,
                     purpose="EXPLAIN_ADOPTION",
                     generation=owner.memory_generation,
                 )

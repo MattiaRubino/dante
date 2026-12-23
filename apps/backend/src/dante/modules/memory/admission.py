@@ -1,0 +1,182 @@
+"""Personal activity proposals. Only the source and a separate direct reply can bind a change."""
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from dante.modules.intelligence.application.turn_graph import Intake, Mode
+
+from .rules import FieldChange, MemoryChange, Period, expiry
+
+_PERIOD: dict[str, Period] = {
+    "al mattino": "morning",
+    "la mattina": "morning",
+    "di mattina": "morning",
+    "nel pomeriggio": "afternoon",
+    "al pomeriggio": "afternoon",
+    "la sera": "evening",
+    "di sera": "evening",
+    "in the morning": "morning",
+    "in the afternoon": "afternoon",
+    "in the evening": "evening",
+    "mornings": "morning",
+    "evenings": "evening",
+}
+_TITLE = r"([^\n,;!?]{1,160}?)"
+_DECLARATION = re.compile(
+    r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
+    r"(?:(questa settimana|this week)[, ]+)?(?:per |for )"
+    + _TITLE
+    + r"[, ]+(?:preferisco|i prefer|i always prefer|vorrei) (?:sempre )?(?:blocchi da |blocks of )?"
+    r"(?:(\d{1,4}) (?:minuti|min|minutes)|(" + r"mezz'ora|half an hour|un'ora|an hour" + r"))?"
+    r" ?(" + "|".join(_PERIOD) + r")?(?: (questa settimana|this week))?"
+)
+YES = {
+    "sì",
+    "si",
+    "sì grazie",
+    "sì, salva",
+    "si salva",
+    "salva",
+    "yes",
+    "yes, save it",
+    "save it",
+    "confermo",
+    "confirm",
+}
+TARGET = re.compile(
+    r"(dimentica|forget|cosa ricordi (?:di|per)|che cosa ricordi (?:di|per)|(?:quali sono le mie )?preferenze per|quanto tempo preferisco per|quanto tempo dedicare a|quando preferisco fare|quale preferenza vale per|how long do i prefer for|what do you remember (?:about|for)|preferences for|what do i prefer for) (?:la preferenza per |le preferenze per )?"
+    + _TITLE
+)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Choice:
+    title: str
+    minutes: int | None
+    period: Period | None
+    weekly: bool
+
+    def fields(self) -> tuple[FieldChange, ...]:
+        updates = []
+        if self.minutes is not None:
+            updates.append(
+                FieldChange(
+                    dimension="minutes", weekly=self.weekly, operation="SET", minutes=self.minutes
+                )
+            )
+        if self.period is not None:
+            updates.append(
+                FieldChange(
+                    dimension="period", weekly=self.weekly, operation="SET", period=self.period
+                )
+            )
+        return tuple(updates)
+
+
+def normalized(text: str) -> str:
+    return " ".join(text.casefold().replace("\u2019", "'").split()).strip(" .!?")
+
+
+_IGNORE = (
+    r"(?:ignora (?:le )?mie preferenze per questa risposta"
+    r"|per questa risposta[,]? ignora (?:le )?mie preferenze"
+    r"|ignore my preferences for this (?:answer|response)"
+    r"|for this (?:answer|response)[,]? ignore my preferences)"
+)
+_BEFORE = re.compile(rf"^{_IGNORE}(?:[.:,;!] |$)")
+_AFTER = re.compile(rf"(?:^|[?.!,;] ){_IGNORE}$")
+
+
+def read_scope(question: str) -> tuple[str, bool]:
+    """Narrow one native read before lookup. Never strip a clause for a write."""
+    text = normalized(question)
+    if prefix := _BEFORE.match(text):
+        return text[prefix.end() :], False
+    if suffix := _AFTER.search(text):
+        return text[: suffix.start()], False
+    return text, True
+
+
+def declaration(text: str) -> Choice | None:
+    if len(text) > 350 or "\n" in text or "?" in text:
+        return None
+    m = _DECLARATION.fullmatch(normalized(text))
+    if not m:
+        return None
+    week, title, duration, hour, period, last = m.groups()
+    minutes = (
+        int(duration)
+        if duration
+        else (30 if hour.startswith(("mezz", "half")) else 60)
+        if hour
+        else None
+    )
+    if (minutes is None and not period) or (minutes is not None and not 1 <= minutes <= 1440):
+        return None
+    return Choice(title.strip(), minutes, _PERIOD.get(period), bool(week or last))
+
+
+def direct(turn: Intake) -> bool:
+    return (
+        len(turn.segments) == 1
+        and turn.segments[0].mode is Mode.DIRECT
+        and turn.segments[0].revision == turn.revision
+        and "?" not in turn.text
+        and "\n" not in turn.text
+    )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ChatApproval:
+    """Ephemeral evidence of a reply to the active proposal, never a settings command."""
+
+    turn: Intake
+    work: UUID
+    parent: UUID
+    subject: UUID
+
+    def matches(self, account: UUID, person: UUID, command: MemoryChange, now: datetime) -> bool:
+        return (
+            self.turn.owner == account
+            and self.subject == person
+            and self.work == command.request
+            and self.turn.zone == command.zone
+            and self.turn.accepted == now
+            and direct(self.turn)
+            and normalized(self.turn.text) in YES
+        )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ActivityClaim:
+    """Only the currently enabled self-authored activity family can survive the turn."""
+
+    title: str
+    fields: tuple[FieldChange, ...]
+    week_end: datetime | None
+    erase: bool
+
+    @classmethod
+    def from_source(cls, source: Intake) -> ActivityClaim | None:
+        if not direct(source):
+            return None
+        choice = declaration(source.text)
+        if choice:
+            until = expiry(source.accepted, source.zone) if choice.weekly else None
+            return cls(choice.title, choice.fields(), until, False)
+        target = TARGET.fullmatch(normalized(source.text))
+        if target and target[1] in {"dimentica", "forget"}:
+            return cls(target[2], (), None, True)
+        return None
+
+    def permits(self, command: MemoryChange) -> bool:
+        return (
+            command.action == ("FORGET" if self.erase else "EDIT")
+            and command.confirm_erasure == self.erase
+            and command.effective_from is None
+            and command.week_end == self.week_end
+            and len(command.changes) == len(self.fields)
+            and all(value in command.changes for value in self.fields)
+        )

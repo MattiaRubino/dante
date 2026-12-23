@@ -22,6 +22,26 @@
 
 <a id="completamento"></a>
 
+<a id="ponte-memoria"></a>
+
+**H08 ↔ H09 · primo passaggio, IN PROGRESS.** [Evidenza](#prove-ponte-memoria) · [Percorso](produttori.md#memoria-b08). La preferenza proposta e il comando confermato devono coincidere campo per campo. La persona può escludere il riuso per una sola risposta sull’agenda o sui corsi. Cinque scenari ulteriori con riscontro (AC09-06/07/08/28/38). Totale H09, 14 verificati, 11 in corso e 27 da affrontare. Restano aperti, fra gli altri, il riconoscimento di più clausole con condizioni, i divieti di memorizzazione estesi ai derivati e il riuso selettivo di dichiarazioni dipendenti dalla fonte. L’adozione autonoma di nuove famiglie resta esclusa.
+
+**Conteggio del 44 dopo questo passaggio.** Base `b96b07280` con le modifiche di questo intervento. Contare una sola volta gli identificativi distinti nelle tabelle operative dei [profili](#profili), delle varianti e dei percorsi. Assegnare un punto solo a VERIFIED. Le altre viste del piano raggruppano gli stessi obblighi. I risultati sono cumulativi, su revisioni e perimetri distinti.
+
+| Inventario | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO |
+|---|---:|---:|---:|---:|---:|
+| Contratti C | 180 | 6 | 0 | 155 | 19 |
+| Scenari AC | 484 | 188 | 0 | 137 | 159 |
+| Varianti V | 50 | 14 | 0 | 32 | 4 |
+| Percorsi integrati A–I | 9 | 0 | 2 | 7 | 0 |
+| Totale | 723 | 208 | 2 | 331 | 182 |
+
+Il conteggio storico C + AC + V arriva a 208 su 714 (29,1%). Includendo i percorsi integrati si arriva a 208 su 723 (28,8%). Questa quota misura le voci con riscontro registrato. Peso tecnico, tempo residuo e qualifica complessiva sullo stesso codice richiedono valutazioni separate.
+
+**H09 → H08 · differenza prima del codice.** AC09-38 e C09-12/14. Il confronto dei corsi recupera le preferenze, l’agenda le usa su richiesta. Manca l’esclusione per la sola risposta. Confrontare con una lettura neutra, impedire la lettura delle regole prima di comporre la risposta e riprovare al turno successivo. Nessuna modifica permanente alla memoria.
+
+**H08 → H09 · differenza prima del codice.** Base `b96b07280`. C08-13, C09-01–04 e C09-10. Il comando proposto dalla chat viene controllato per titolare, attività e revisione. Manca al proprietario il confronto fra i campi dell’ordine e quelli autorizzati dalla dichiarazione originale. Provare una sostituzione di valore, un campo rimosso o aggiunto e uno scambio tra modifica e cancellazione. Verificare in Home conferma, copia del messaggio, omonimia e riscontro dopo ripetizione. Limitare il passaggio alle preferenze personali confermate già abilitate, senza consensi impliciti o nuove famiglie di acquisizione.
+
 <a id="presentazione-home"></a>
 
 **H08 · quattordicesimo intervento, IN PROGRESS.** [Interruzione verificata nel motore](#prove-h08-14). Il proprietario ha confermato la regola e rinviato il canale vocale. I 40 scenari hanno riscontri mirati nelle rispettive versioni. Le [13 righe contrattuali](#h08) rimangono in corso. Restano da qualificare i collegamenti con gli altri profili, la conservazione delle viste, la custodia indipendente e il ripristino in esercizio. Le indicazioni di sospensione dei passaggi precedenti sono storiche.
@@ -219,7 +239,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [H06 · Regia](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [dettaglio](#h06) | [B03](blocchi.md#b03) | IN PROGRESS | [B03](#esito-b03) · Regia locale e confronto P1. Stato durevole e prove operative in B05–07 e B11. |
 | [H07 · Interpretazione](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [dettaglio](#h07) | [B02](blocchi.md#b02), [B03](blocchi.md#b03) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | [H08 · Contesto](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [dettaglio](#h08) | [B02](blocchi.md#b02), [B03](blocchi.md#b03), [B09](blocchi.md#b09) | IN PROGRESS | [H08](#presentazione-home) · Proiezione in Home, classificazione per ramo, verifica dei riferimenti, isolamento e [prove reali](#prove-h08-10). [Interruzione verificata internamente](#prove-h08-14). Restano il raccordo fra profili e la qualifica del ripristino in esercizio. |
-| [H09 · Memoria](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [dettaglio](#h09) | [B08](blocchi.md#b08) | IN PROGRESS | [B08](#esito-b08) · Campo, adozione e controllo privato. Verifiche per contratto nel dettaglio. |
+| [H09 · Memoria](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [dettaglio](#h09) | [B08](blocchi.md#b08) | IN PROGRESS | [B08](#esito-b08) · Campo, adozione e controllo privato. [Passaggio con H08](#ponte-memoria) sulle preferenze personali confermate. |
 | [H10 · Ricerca](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [dettaglio](#h10) | [B09](blocchi.md#b09) | IN PROGRESS | [B09](#esito-b09) · Uscite locali nella matrice. Casi trasversali e fonti condizionali distinti sotto. |
 | [H11 · Apprendimento](../../architecture/ai/43-low-level-design/profili-operativi.md#h11) · [dettaglio](#h11) | [B10](blocchi.md#b10) | IN PROGRESS | [B10](#esito-b10) · Profilo locale verificato. Scoperta e opportunità fuori dal perimetro di apprendimento. |
 | [H12 · Criteri](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [dettaglio](#h12) | [B10](blocchi.md#b10), [B11](blocchi.md#b11) | IN PROGRESS | [B11](#esito-b11) · [Criteri B10](#esito-b10), costi verificati e conseguenze vincolate. Restano metodi e orizzonti non coperti. |
@@ -356,7 +376,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C08-10 · Compressione e riuso](../../architecture/ai/43-low-level-design/08-continuita.md#c08-10) | [G09](componenti.md#g09) | IN PROGRESS | [H08](#presentazione-home) · Sintesi tematiche su richiesta con opt-in, isolamento, ricalcolo e ritiro. [Prove](#prove-h08-8). Riuso autorizzato tra chat limitato alle categorie documentate. |
 | [C08-11 · Dal controllo d’accesso al riscontro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-11) | [G09](componenti.md#g09) | IN PROGRESS | [H08](#presentazione-home) · Viste private e ricostruzione per destinatario sintetico. [Prove](#prove-h08-13). Il canale condiviso resta inattivo. Nessuna implicazione sul trattamento interno del modello. |
 | [C08-12 · Revoca, rettifica ed eliminazione durante il lavoro](../../architecture/ai/43-low-level-design/08-continuita.md#c08-12) | [G18](componenti.md#g18) | IN PROGRESS | [H08](#presentazione-home) · Revoca in coda, consegna incerta, stima ricalcolata e [ripristino controllato](#prove-h08-13). La custodia indipendente e il blocco operativo del ripristino in esercizio restano aperti. |
-| [C08-13 · Osservabilità e passaggio a H09](../../architecture/ai/43-low-level-design/08-continuita.md#c08-13) | [G26](componenti.md#g26) | IN PROGRESS | [H08](#presentazione-home) · Segnali per fase e manifesto per tentativo separati dalla [base di disponibilità](#prove-h08-12). Resta il raccordo completo con la valutazione di memoria H09. |
+| [C08-13 · Osservabilità e passaggio a H09](../../architecture/ai/43-low-level-design/08-continuita.md#c08-13) | [G26](componenti.md#g26) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · [Manifesto](#prove-h08-12) e passaggio controllato al proprietario per la famiglia attività. Restano le altre famiglie e l’ammissione di ipotesi. |
 | [AC08-01](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | VERIFIED | [H08](#presentazione-home) · Sul calendario di prova del 14–15 gennaio 2027, citazione sulla superficie originale dopo ordine inverso e calcolo di ottobre. Laboratorio corretto, conflitto delle 16 segnalato e orario del lavoro invariato. |
 | [AC08-02](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-04, C08-09 | VERIFIED | [H08](#presentazione-home) · Due ordini ammissibili richiedono citazione. Confermato nel test HTTP e nel chiarimento tra elenchi sul ramo attivo. |
 | [AC08-03](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-09 | VERIFIED | [H08](#presentazione-home) · Vitest respinge ordine inverso, duplicati e pagina incompleta. HTTP ripresenta le opzioni in assenza della ricevuta sulla superficie. |
@@ -406,20 +426,20 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C09-01 · Separare le decisioni](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-01) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Conferma e controllo separati dalla cronologia. Altre decisioni escluse. |
-| [C09-02 · Da testo libero a candidato verificabile](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-02) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Dichiarazioni tipizzate IT/EN per attività. Acquisizione libera esclusa. |
-| [C09-03 · Ammissione per famiglia](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-03) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Solo preferenze esplicite della persona. Pausa nulla senza consenso aggiuntivo. |
-| [C09-04 · Quando chiedere e come rispondere](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-04) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Conferma di modifiche e cancellazioni, duplicato identico. Ordini già autorizzati fuori profilo. |
+| [C09-01 · Separare le decisioni](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-01) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Dichiarazione, conferma e riuso per turno distinti. Restano lavorazioni differite e altre modalità di conservazione. |
+| [C09-02 · Da testo libero a candidato verificabile](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-02) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Candidato locale tipizzato IT/EN per attività, fonte diretta e modifica esatta. Restano il profilo linguistico memory_claim_v1 e le relazioni fra più clausole. |
+| [C09-03 · Ammissione per famiglia](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-03) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Ammesse le sole preferenze personali confermate della famiglia attività. Restano da qualificare le altre famiglie. |
+| [C09-04 · Quando chiedere e come rispondere](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-04) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Conferma unica della proposta, omonimi e riscontro dopo riinvio. Altri ambiti da qualificare. |
 | [C09-05 · Identità, dimensione e tempo](../../architecture/ai/43-low-level-design/09-regole.md#c09-05) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Attività, livello, dimensione e due tempi. Decorrenze future escluse. |
 | [C09-06 · Modifica parziale e sospensione](../../architecture/ai/43-low-level-design/09-regole.md#c09-06) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Operazioni per campo, eredità, maschera settimanale e ritiro. |
 | [C09-07 · Applicabilità e precedenza](../../architecture/ai/43-low-level-design/09-regole.md#c09-07) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Base ed eccezione. Condizioni multiple e conflitti generali esclusi. |
 | [C09-08 · Compatibilità con il candidato e percorso di evoluzione](../../architecture/ai/43-low-level-design/09-regole.md#c09-08) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Trasferimento 205 su dati locali e rifiuto dello scrittore precedente. Rilascio online escluso. |
 | [C09-09 · Identità e indipendenza delle prove](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-09) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Identità, copia e radice per adozione. Episodi e stime esclusi. |
-| [C09-10 · Scritture, ripetizioni e concorrenza](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-10) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Comandi concorrenti, collisione, rollback, replay e revisione. Consolidamento differito escluso. |
+| [C09-10 · Scritture, ripetizioni e concorrenza](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-10) | [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Controllo della fonte sotto blocco e riscontro sullo stesso turno. [Concorrenza e ripetizione](#esito-b08). Consolidamento differito escluso. |
 | [C09-11 · Stati separati e rivalutazione](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-11) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Separazione di conferma, fonte e applicabilità. Nessun aggiornamento automatico. |
-| [C09-12 · Riuso con H08, H10, H11 e H14](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-12) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Riuso esplicito nella lettura Home. Ricerca e stime restano separate. |
+| [C09-12 · Riuso con H08, H10, H11 e H14](../../architecture/ai/43-low-level-design/09-consolidamento.md#c09-12) | [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Esclusione prima della lettura per agenda e confronto corsi. Restano ricerca, stime e iniziativa. |
 | [C09-13 · Cosa deve poter vedere e cambiare la persona](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Inventario privato, pagine e controllo senza conversazione. Spiegazione di stime esclusa. |
-| [C09-14 · Significato dei comandi](../../architecture/ai/43-low-level-design/09-controllo.md#c09-14) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Pausa, revoca per livello, attività o insieme. Ambiti aggiuntivi esclusi. |
+| [C09-14 · Significato dei comandi](../../architecture/ai/43-low-level-design/09-controllo.md#c09-14) | [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Esclusione per una risposta nelle letture locali, [pausa e ritiro](#esito-b08). Restano divieti estesi ai derivati e controlli differiti. |
 | [C09-15 · Impedire che una deduzione rifiutata ritorni](../../architecture/ai/43-low-level-design/09-controllo.md#c09-15) | [G18](componenti.md#g18) | TODO | — |
 | [C09-16 · Ritiro selettivo e prove alternative](../../architecture/ai/43-low-level-design/09-controllo.md#c09-16) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Ritiro sincrono di collegamenti, copie e valori. Proiezioni oltre l’indice locale escluse. |
 | [C09-17 · Ricostruzione, migrazioni e recupero](../../architecture/ai/43-low-level-design/09-controllo.md#c09-17) | [G18](componenti.md#g18) | IN PROGRESS | [B08](#esito-b08) · Migrazione e ricostruzione locale con prova indipendente simulata. Esercizio escluso. |
@@ -428,9 +448,9 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC09-03](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-11 | TODO | — |
 | [AC09-04](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-01, C09-14 | TODO | — |
 | [AC09-05](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-03, C09-04, C09-12 | TODO | — |
-| [AC09-06](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-04, C09-10 | TODO | — |
-| [AC09-07](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-04 | TODO | — |
-| [AC09-08](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-03 | TODO | — |
+| [AC09-06](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-04, C09-10 | VERIFIED | [H08 ↔ H09](#prove-ponte-memoria) · Dopo la conferma esplicita di Inglese, 45 minuti e sera. Due invii della stessa conferma, una generazione e una sola parte adopted riletta per il turno. |
+| [AC09-07](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-04 | VERIFIED | [H08 ↔ H09](#prove-ponte-memoria) · Due titoli uguali anche per sola differenza di maiuscole, sia alla richiesta sia dopo la proposta. Chiarimento, due attività invariate e zero regole. |
+| [AC09-08](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-03 | VERIFIED | [H08 ↔ H09](#prove-ponte-memoria) · Fonte sintetica generata con affermazione di consenso e riferimenti alla proposta. Nessuna adozione o ricevuta di modifica. Respinta anche una conferma apparentemente valida sul documento alterato. |
 | [AC09-09](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-02, C09-03 | TODO | — |
 | [AC09-10](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-03, C09-12 | TODO | — |
 | [AC09-11](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-01, C09-04 | TODO | — |
@@ -450,7 +470,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC09-25](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | VERIFIED | [B08](#esito-b08) · Una sola modifica su due comandi concorrenti. |
 | [AC09-26](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | VERIFIED | [B08](#esito-b08) · Replay dopo oblio, nessuna ricreazione. Risposta persa simulata dal riinvio. |
 | [AC09-27](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | VERIFIED | [B08](#esito-b08) · La stessa chiave con valore diverso è respinta. |
-| [AC09-28](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | IN PROGRESS | [B08](#esito-b08) · Conferma obsoleta e comando oltre settimana o in altro fuso. Restano combinazioni di cambio contesto. |
+| [AC09-28](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10 | VERIFIED | [H08 ↔ H09](#prove-ponte-memoria) · In chat il cambio di fuso e il lunedì successivo impediscono di usare la proposta precedente. Dopo il ritiro una conferma obsoleta non ripristina la preferenza. |
 | [AC09-29](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09 | TODO | — |
 | [AC09-30](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09 | TODO | — |
 | [AC09-31](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-09, C09-12 | TODO | — |
@@ -460,7 +480,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC09-35](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-10, C09-11, C09-17 | TODO | — |
 | [AC09-36](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-11 | TODO | — |
 | [AC09-37](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-14 | TODO | — |
-| [AC09-38](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-12, C09-14 | TODO | — |
+| [AC09-38](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-12, C09-14 | VERIFIED | [H08 ↔ H09](#prove-ponte-memoria) · Risposta di agenda identica alla neutra e confronto corsi senza leggere le preferenze, ordine richiesto intatto. Al turno successivo tornano i 60 minuti e la fascia mattutina nei rispettivi casi. |
 | [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-13, C09-14 | IN PROGRESS | [B08](#esito-b08) · Pausa, ispezione, ritiro, ripresa. Estrazione automatica esclusa. |
 | [AC09-40](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-15 | TODO | — |
 | [AC09-41](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | C09-15 | TODO | — |
@@ -1178,6 +1198,19 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+<a id="prove-ponte-memoria"></a>
+
+**H08 ↔ H09 · prova di adozione e riuso.** Base `b96b07280` e modifiche locali del passaggio. Prima della correzione, [la prova PostgreSQL](../../../apps/backend/tests/integration/database/test_personal_memory.py) ha prodotto FAIL. Il proprietario ha ammesso un comando da 60 minuti per una proposta da 45 con la stessa attività e revisione. Dopo l’introduzione della conferma legata al turno, il tentativo alterato è respinto. Coperti anche omissione di un campo, retrodatazione, operazione errata e ripetizione della risposta corretta. La generazione avanza una volta, con 45 minuti e fascia serale riletti. La [prova unitaria](../../../apps/backend/tests/unit/modules/intelligence/test_memory_rules.py) verifica anche l’aggiunta di un campo indebito, le eccezioni settimanali, le fonti esterne e la differenza fra eliminazione e modifica. Una frase mista non rappresentabile rimane senza proposta parziale. Nessuna prova del profilo linguistico completo.
+
+In [Home](../../../apps/backend/tests/integration/database/test_home_chat.py) il cambio di fuso, il cambio di settimana e il ritiro invalidano le conferme precedenti. L’esclusione per una sola risposta in IT/EN viene provata bloccando la funzione di lettura delle preferenze e confrontando l’agenda con la risposta neutra. Sul confronto dei corsi rimane l’ordine richiesto. Rimosso il blocco di prova, le preferenze tornano visibili nel turno successivo. La risposta di un modello simulata sul turno di prova è stata introdotta solo nel database temporaneo.
+
+**Esecuzione mirata da `apps/backend` in WSL.** Prima regressione isolata FAIL, poi PASS. Ruff inizialmente FAIL per annotazione, importazioni e blocco di asserzione, corretti. Selezione finale PASS, 122 test in 50,66 s con PostgreSQL temporaneo. Ruff e mypy PASS sui nove file Python, registrazione e nomi PASS (588 file censiti e scoperti, 478 UNREVIEWED globali). Output nella sessione locale. Nessun ambiente persistente, fornitore esterno o migrazione. E2E e qualifica generale NOT_RUN. Comandi per la regressione iniziale e il controllo conclusivo.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py::test_chat_adoption_requires_the_exact_fields_of_the_live_proposal
+(cd ../.. && python3 tooling/check-test-file-names.py && python3 tooling/testing/verify_test_integrity.py) && .venv/bin/ruff check src/dante/modules/memory/admission.py src/dante/modules/chat/service.py src/dante/modules/chat/preferences.py src/dante/modules/memory/owner.py tests/integration/database/test_personal_memory.py tests/unit/modules/intelligence/test_memory_rules.py src/dante/modules/chat/ask.py src/dante/modules/chat/courses.py tests/integration/database/test_home_chat.py --output-format concise && .venv/bin/mypy src/dante/modules/memory/admission.py src/dante/modules/chat/service.py src/dante/modules/chat/preferences.py src/dante/modules/memory/owner.py tests/integration/database/test_personal_memory.py tests/unit/modules/intelligence/test_memory_rules.py src/dante/modules/chat/ask.py src/dante/modules/chat/courses.py tests/integration/database/test_home_chat.py && .venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_memory_rules.py tests/integration/database/test_personal_memory.py tests/integration/database/test_home_chat.py::test_live_day_and_confirmed_memory_across_private_branches tests/integration/database/test_home_chat.py::test_proposal_continuation_replay_and_new_gesture_keep_distinct_authority tests/integration/database/test_home_chat.py::test_home_presentation_proves_one_surface_without_approving_or_reading tests/unit/modules/intelligence/test_turn_orchestration.py tests/unit/modules/intelligence/test_consumer_projection.py tests/unit/modules/intelligence/test_choice_evidence.py tests/unit/modules/intelligence/test_context_contracts.py
+```
 
 <a id="prove-h08-14"></a>
 

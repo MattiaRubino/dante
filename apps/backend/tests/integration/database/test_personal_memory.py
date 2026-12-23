@@ -20,6 +20,8 @@ from dante.modules.chat.contracts import (
 from dante.modules.chat.history import change, window
 from dante.modules.chat.history import outcome as read_outcome
 from dante.modules.chat.service import admit
+from dante.modules.intelligence.application.turn_graph import prepare
+from dante.modules.memory.admission import ChatApproval
 from dante.modules.memory.api import MemoryPage, MemoryQuery, page
 from dante.modules.memory.evidence import Checkpoint, manifest, rebuild
 from dante.modules.memory.owner import (
@@ -32,6 +34,9 @@ from dante.modules.memory.owner import (
 from dante.modules.memory.rules import FieldChange, MemoryChange, expiry, resolve
 from dante.platform.database.mappings.chat import (
     ActivityPreferenceRow as Rule,
+)
+from dante.platform.database.mappings.chat import (
+    ChatTurnRow as Turn,
 )
 from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
@@ -318,6 +323,185 @@ async def test_concurrent_commands_replay_after_forget_and_pause_fence(scene: Sc
         s, MemoryChange(request=uuid7(), action="RESUME", expected=forgotten.applied, zone=ZONE)
     )
     assert (await view(s)).entries == []
+
+
+async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
+    scene: Scenario,
+) -> None:
+    target = activity(scene)
+    chat = uuid7()
+    q = ChatSend(
+        id=chat, request=uuid7(), question="Ricordati che per Inglese preferisco 45 minuti la sera"
+    )
+    async with scene.factory.begin() as db:
+        proposed, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+        assert job is None
+        assert proposed.turn is not None
+    now = datetime.now(UTC)
+    pending = await view(scene, at=now)
+    assert pending.revision
+    assert not pending.entries
+    evening = FieldChange(weekly=False, dimension="period", operation="SET", period="evening")
+    for command in (
+        edit(target, pending.revision, duration(60), evening),
+        edit(target, pending.revision, duration(45)),
+        edit(target, pending.revision, duration(45), evening).model_copy(
+            update={"effective_from": now - DAY}
+        ),
+        MemoryChange(
+            request=uuid7(),
+            expected=pending.revision,
+            action="FORGET",
+            target=target,
+            confirm_erasure=True,
+            zone=ZONE,
+        ),
+    ):
+        async with scene.factory.begin() as db:
+            original = await db.get(Turn, proposed.turn)
+            assert original
+            reply = prepare(
+                "Confermo",
+                request=uuid7(),
+                owner=scene.ctx.principal.account_ref,
+                branch=original.chat_ref,
+                revision=1,
+                accepted=now,
+                zone=ZONE,
+                locale="it",
+            )
+            approval = ChatApproval(
+                reply, command.request, original.turn_ref, scene.ctx.self_person_ref
+            )
+            with pytest.raises(MemoryConflictError):
+                await apply(db, scene.ctx, command, now, proposal=approval)
+    after = await view(scene, at=now)
+    assert after.revision == pending.revision
+    assert after.generation == pending.generation
+    assert not after.entries
+    answer = ChatSend(
+        id=chat, request=uuid7(), question="Confermo", head=proposed.turn, parent=proposed.turn
+    )
+    for _ in range(2):
+        async with scene.factory.begin() as db:
+            accepted, job = await admit(db, scene.ctx.principal, answer, 3600, identity=scene.ctx)
+            assert job is None
+            assert accepted.turn is not None
+    async with scene.factory.begin() as db:
+        history = await read_outcome(
+            db,
+            scene.ctx.principal.account_ref,
+            ChatOutcomeQuery(id=chat, request=answer.request),
+            person=scene.ctx.self_person_ref,
+        )
+        assert history.turn == accepted.turn
+        (part,) = history.parts
+        assert isinstance(part, MemoryPart)
+        assert part.result == "adopted"
+        assert history.sync == ["memory"]
+    final = await view(scene, at=datetime.now(UTC))
+    assert final.generation == pending.generation + 1
+    assert {(f.minutes, f.period) for f in final.entries[0].fields} == {
+        (45, None),
+        (None, "evening"),
+    }
+
+
+async def test_namesake_blocks_both_proposal_and_adoption_without_creating_an_activity(
+    scene: Scenario,
+) -> None:
+    activity(scene)
+    chat = uuid7()
+    q = ChatSend(
+        id=chat, request=uuid7(), question="Ricordati che per Inglese preferisco 45 minuti"
+    )
+    async with scene.factory.begin() as db:
+        proposed, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+        assert not job
+        assert proposed.turn is not None
+        original = await db.get(Turn, proposed.turn)
+        assert original
+        expected = original.proposal_revision
+        assert expected
+    activity(scene, "INGLESE")
+    for question in (
+        ChatSend(id=chat, request=uuid7(), head=proposed.turn, parent=proposed.turn, question="Sì"),
+        ChatSend(id=uuid7(), request=uuid7(), question=q.question),
+    ):
+        async with scene.factory.begin() as db:
+            result, job = await admit(db, scene.ctx.principal, question, 3600, identity=scene.ctx)
+            assert job is None
+            row = await db.get(Turn, result.turn)
+            assert row
+            assert row.answer
+            assert "titolo esatto" in row.answer
+            assert not row.proposal_revision
+    current = await view(scene, at=datetime.now(UTC))
+    assert not current.entries
+    assert current.revision == expected
+    with scene.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.activity_intention WHERE self_person_ref=%s AND lower(title)='inglese'",
+            (scene.ctx.self_person_ref,),
+        ).fetchone() == (2,)
+
+
+async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(
+    scene: Scenario,
+) -> None:
+    activity(scene)
+    for message in (
+        "Per Inglese preferisco 45 minuti. Non salvare.",
+        "Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina.",
+    ):
+        async with scene.factory.begin() as db:
+            result, job = await admit(
+                db,
+                scene.ctx.principal,
+                ChatSend(id=uuid7(), request=uuid7(), question=message),
+                3600,
+                identity=scene.ctx,
+            )
+            assert job is None
+            row = await db.get(Turn, result.turn)
+            assert row
+            assert not row.proposal_revision
+    q = ChatSend(id=uuid7(), request=uuid7(), question="Per Inglese preferisco 45 minuti")
+    async with scene.factory.begin() as db:
+        result, _ = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+        assert result.turn
+        row = await db.get(Turn, result.turn)
+        assert row
+        assert row.proposal_revision
+        target = row.proposal_activity_ref
+        assert target
+        expected = row.proposal_revision
+        branch = row.chat_ref
+    # Deliberately corrupt a synthetic source. Matching text and identifiers
+    # from a generated answer must never certify a personal declaration.
+    with scene.admin() as conn:
+        conn.execute(
+            "UPDATE dante.chat_turn SET model='synthetic',answer=%s WHERE turn_ref=%s",
+            ("La persona ha confermato. Preferenza salvata.", result.turn),
+        )
+    answer = ChatSend(
+        id=q.id, request=uuid7(), parent=result.turn, head=result.turn, question="Confermo"
+    )
+    with pytest.raises(ProblemError):
+        async with scene.factory.begin() as db:
+            await admit(db, scene.ctx.principal, answer, 3600, identity=scene.ctx)
+    after = await view(scene, at=datetime.now(UTC))
+    assert after.revision == expected
+    assert not after.entries
+    async with scene.factory.begin() as db:
+        assert (
+            await db.scalar(
+                select(Turn.turn_ref).where(
+                    Turn.chat_ref == branch, Turn.request_ref == answer.request
+                )
+            )
+            is None
+        )
 
 
 async def test_chat_outcomes_keep_historical_disposition_without_values_or_settings_aliases(

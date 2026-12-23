@@ -3,7 +3,6 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import cast
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
@@ -11,11 +10,19 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.turn_graph import Intake
+from dante.modules.memory.admission import (
+    TARGET,
+    YES,
+    ActivityClaim,
+    ChatApproval,
+    declaration,
+    direct,
+    normalized,
+)
 from dante.modules.memory.owner import apply, inventory, selected_rules
 from dante.modules.memory.rules import (
-    FieldChange,
     MemoryChange,
-    Period,
     layers,
     resolve,
     segments,
@@ -35,29 +42,6 @@ from .adaptation import declared
 from .contracts import ChatSend
 from .origin import CommandBasis, Operation
 
-_PERIOD = {
-    "al mattino": "morning",
-    "la mattina": "morning",
-    "di mattina": "morning",
-    "nel pomeriggio": "afternoon",
-    "al pomeriggio": "afternoon",
-    "la sera": "evening",
-    "di sera": "evening",
-    "in the morning": "morning",
-    "in the afternoon": "afternoon",
-    "in the evening": "evening",
-    "mornings": "morning",
-    "evenings": "evening",
-}
-_TITLE = r"([^\n,;!?]{1,160}?)"
-_DECLARATION = re.compile(
-    r"(?:(?:ricorda(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
-    r"(?:(questa settimana|this week)[, ]+)?(?:per |for )"
-    + _TITLE
-    + r"[, ]+(?:preferisco|i prefer|i always prefer|vorrei) (?:sempre )?(?:blocchi da |blocks of )?"
-    r"(?:(\d{1,4}) (?:minuti|min|minutes)|(" + r"mezz'ora|half an hour|un'ora|an hour" + r"))?"
-    r" ?(" + "|".join(_PERIOD) + r")?(?: (questa settimana|this week))?"
-)
 _CONTROL = {
     "disattiva la memoria": "pause",
     "sospendi la memoria": "pause",
@@ -77,32 +61,7 @@ _CONTROL = {
     "what do you remember about me": "inspect",
     "my preferences": "inspect",
 }
-_YES = {
-    "sì",
-    "si",
-    "sì grazie",
-    "sì, salva",
-    "si salva",
-    "salva",
-    "yes",
-    "yes, save it",
-    "save it",
-    "confermo",
-    "confirm",
-}
 _NO = {"no", "non salvare", "no grazie", "no, grazie", "don't save", "do not save", "annulla"}
-_TARGET = re.compile(
-    r"(dimentica|forget|cosa ricordi (?:di|per)|che cosa ricordi (?:di|per)|(?:quali sono le mie )?preferenze per|quanto tempo preferisco per|quanto tempo dedicare a|quando preferisco fare|quale preferenza vale per|how long do i prefer for|what do you remember (?:about|for)|preferences for|what do i prefer for) (?:la preferenza per |le preferenze per )?"
-    + _TITLE
-)
-
-
-@dataclass(frozen=True)
-class Choice:
-    title: str
-    minutes: int | None
-    period: str | None
-    weekly: bool
 
 
 @dataclass(frozen=True)
@@ -115,29 +74,6 @@ class Reply:
 def literal(title: str) -> str:
     # Render source data as inline code, never as a link or markup.
     return "\u0060" + " ".join(title.replace("\u0060", "'").split())[:160] + "\u0060"
-
-
-def normalized(text: str) -> str:
-    return " ".join(text.casefold().replace("\u2019", "'").split()).strip(" .!?")
-
-
-def declaration(text: str) -> Choice | None:
-    if len(text) > 350 or "\n" in text or text.rstrip().endswith("?"):
-        return None
-    m = _DECLARATION.fullmatch(normalized(text))
-    if not m:
-        return None
-    week, title, duration, hour, period, last = m.groups()
-    minutes = (
-        int(duration)
-        if duration
-        else (30 if hour.startswith(("mezz", "half")) else 60)
-        if hour
-        else None
-    )
-    if (minutes is None and not period) or (minutes is not None and not 1 <= minutes <= 1440):
-        return None
-    return Choice(title.strip(), minutes, _PERIOD.get(period), bool(week or last))
 
 
 def describe(minutes: int | None, period: str | None, it: bool) -> str:
@@ -155,15 +91,15 @@ def describe(minutes: int | None, period: str | None, it: bool) -> str:
 
 def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
     text = normalized(q.question)
-    if parent and parent.proposal_revision and text in _YES | _NO:
-        return Operation.SAVE if text in _YES else Operation.CONTROL
+    if parent and parent.proposal_revision and text in YES | _NO:
+        return Operation.SAVE if text in YES else Operation.CONTROL
     choice = declaration(q.question)
     if choice:
         previous = declaration(parent.question) if parent and parent.proposal_revision else None
         if previous and (choice.title, choice.weekly) == (previous.title, previous.weekly):
             return Operation.CORRECT
         return Operation.PREFERENCE
-    target = _TARGET.fullmatch(text)
+    target = TARGET.fullmatch(text)
     action = _CONTROL.get(text)
     if action in {"pause", "resume"} or (target and target[1] in {"dimentica", "forget"}):
         return Operation.CONTROL
@@ -180,6 +116,7 @@ async def preference(
     now: datetime,
     owner: Owner,
     basis: CommandBasis,
+    intake: Intake,
 ) -> Reply | None:
     text = normalized(q.question)
     it = q.language == "it"
@@ -188,13 +125,13 @@ async def preference(
         return Reply(italian if it else english)
 
     action = _CONTROL.get(text)
-    target = _TARGET.fullmatch(text)
+    target = TARGET.fullmatch(text)
     choice = declaration(q.question)
     pending = parent is not None and parent.proposal_revision is not None
-    deciding = pending and text in _YES | _NO
+    deciding = pending and text in YES | _NO
     if not (choice or action or target or deciding):
         if re.match(
-            r"^(?:ricorda |remember |(?:per|for) .{1,160} (?:preferisco|i prefer|i always prefer) )",
+            r"^(?:ricorda(?:ti)? |remember |(?:per|for) .{1,160} (?:preferisco|i prefer|i always prefer) )",
             text,
         ):
             return say(
@@ -203,7 +140,7 @@ async def preference(
             )
         return None
     if deciding and parent:
-        previous = _TARGET.fullmatch(normalized(parent.question))
+        previous = TARGET.fullmatch(normalized(parent.question))
         if previous and previous[1] in ("dimentica", "forget"):
             target = previous
     forgetting = bool(target and target[1] in ("dimentica", "forget"))
@@ -214,6 +151,10 @@ async def preference(
             "Per gestire le preferenze scrivimi un nuovo messaggio senza citazioni.",
             "Use a new message without quotes to manage preferences.",
         )
+    if deciding and text in YES and not direct(intake):
+        return say("Non ho effettuato modifiche.", "No changes made.")
+    if (choice or forgetting) and not deciding and not ActivityClaim.from_source(intake):
+        return say("Non ho effettuato modifiche.", "No changes made.")
     if (
         not deciding
         and (forgetting or action in {"pause", "resume"})
@@ -250,7 +191,7 @@ async def preference(
         if parent is None:
             raise ValueError("Invalid local request state")
         if (
-            not basis.permits(Operation.SAVE if text in _YES else Operation.CONTROL, parent)
+            not basis.permits(Operation.SAVE if text in YES else Operation.CONTROL, parent)
             or parent.proposal_revision != owner.memory_revision
             or q.parent != q.head
             or not parent.proposal_activity_ref
@@ -345,25 +286,6 @@ async def preference(
                 "L'attività è cambiata. Non ho salvato nulla.",
                 "The activity changed. Nothing saved.",
             )
-        updates = []
-        if choice.minutes is not None:
-            updates.append(
-                FieldChange(
-                    dimension="minutes",
-                    weekly=choice.weekly,
-                    operation="SET",
-                    minutes=choice.minutes,
-                )
-            )
-        if choice.period:
-            updates.append(
-                FieldChange(
-                    dimension="period",
-                    weekly=choice.weekly,
-                    operation="SET",
-                    period=cast(Period, choice.period),
-                )
-            )
         await apply(
             db,
             ctx,
@@ -372,12 +294,12 @@ async def preference(
                 expected=parent.proposal_revision,
                 action="EDIT",
                 target=selected.activity_ref,
-                changes=tuple(updates),
+                changes=choice.fields(),
                 zone=ctx.effective_zone_id,
                 week_end=until,
             ),
             now,
-            proposal=parent,
+            proposal=ChatApproval(intake, basis.turn, parent.turn_ref, actor),
         )
         return Reply(("Preferenza salvata. " if it else "Preference saved. ") + label)
     if forgetting and selected:
@@ -412,7 +334,7 @@ async def preference(
                 zone=ctx.effective_zone_id,
             ),
             now,
-            proposal=parent,
+            proposal=ChatApproval(intake, basis.turn, parent.turn_ref, actor),
         )
         return say(
             "Non conserverò preferenze per questa attività. La cronologia resta invariata.",

@@ -13,6 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.memory.admission import read_scope
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal.availability_guard import lock_roots
@@ -39,10 +40,11 @@ class Request:
     friday: bool = False
     minutes: int = 0
     prices: tuple[Decimal, Decimal] | None = None
+    allow_preferences: bool = True
 
 
 def recognize(question: str, today: date, *, linked: bool) -> Request | None:
-    value = preferences.normalized(question)
+    value, allow_preferences = read_scope(question)
     if linked:
         price = r"(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:euro|eur|€)"
         amounts = re.fullmatch(
@@ -55,6 +57,7 @@ def recognize(question: str, today: date, *, linked: bool) -> Request | None:
         if amounts:
             return Request(
                 "compare",
+                allow_preferences=allow_preferences,
                 prices=(
                     Decimal(amounts[1].replace(",", ".")),
                     Decimal(amounts[2].replace(",", ".")),
@@ -81,7 +84,12 @@ def recognize(question: str, today: date, *, linked: bool) -> Request | None:
                     else today + timedelta(days=int(token in {"domani", "tomorrow"}))
                 )
         compare = listing[1].startswith(("quale", "which"))
-        return Request("compare" if compare else "list", day, bool(listing[3]))
+        return Request(
+            "compare" if compare else "list",
+            day,
+            bool(listing[3]),
+            allow_preferences=allow_preferences,
+        )
     choose = re.fullmatch(
         r"(?:la|il|the) (prim[oa]|second[oa]|first|second)(?: corso| course)?(,? (?:ma |but |on )?(?:venerdì|venerdi|friday))?",
         value,
@@ -254,7 +262,7 @@ async def _show(
         await preferences.applicable(
             db, ctx, {e.activity for e in options if e.activity}, day, now, it
         )
-        if request.kind == "compare"
+        if request.kind == "compare" and request.allow_preferences
         else {}
     )
     lines = [f"Timeline · {day} · {page.zone}"]
@@ -410,7 +418,14 @@ async def answer(
                 )
                 if shown != 1:
                     message, fresh = await _show(
-                        db, ctx, day, entries, revision, Request("compare"), it, now
+                        db,
+                        ctx,
+                        day,
+                        entries,
+                        revision,
+                        Request("compare", allow_preferences=req.allow_preferences),
+                        it,
+                        now,
                     )
                     return (
                         "Non posso verificare l'ordine dei prezzi. "

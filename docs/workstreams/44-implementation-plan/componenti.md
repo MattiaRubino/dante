@@ -442,6 +442,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 ## 17 · Preferenze esplicite · REFACTOR
 
+**[H08 → H09](registro.md#ponte-memoria).** [Ammissione](../../../apps/backend/src/dante/modules/memory/admission.py) ed [esecuzione](../../../apps/backend/src/dante/modules/memory/owner.py) verificano la dichiarazione e la risposta della persona per una sola attività. [Percorso corrente](produttori.md#memoria-b08). La descrizione iniziale sotto rimane la base di confronto.
+
 [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B08](blocchi.md#b08)
 
 **Perimetro** — `C/preferences.py, mappings/chat.py, application_context.py, activity.py, revisione 205`
@@ -459,6 +461,8 @@ Durata e fascia per attività con livello base o temporaneo, pausa, conferma e r
 <a id="g18"></a>
 
 ## 18 · Memoria B+C e ritiro · NEW
+
+**[H09 → H08](registro.md#ponte-memoria).** [Agenda](../../../apps/backend/src/dante/modules/chat/ask.py) e [confronto dei corsi](../../../apps/backend/src/dante/modules/chat/courses.py) applicano l’esclusione per questa risposta prima di recuperare le regole. Il controllo si esaurisce nel turno.
 
 [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B08](blocchi.md#b08)
 

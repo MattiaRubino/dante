@@ -14,6 +14,7 @@ from dante.modules.intelligence.contracts.semantic_query import (
     SemanticQueryStatus,
     SemanticRecordSet,
 )
+from dante.modules.memory.admission import read_scope
 from dante.platform.time import local_day_utc_bounds
 
 from .contracts import problem
@@ -62,7 +63,7 @@ _READS = {
 def parse_ask(
     question: str, today: date, prior: date | None, *, prior_kind: str = "agenda"
 ) -> Ask | None:
-    text = " ".join(question.casefold().replace("\u2019", "'").split()).strip(" ?.!")
+    text, allow_preferences = read_scope(question)
     if len(text) > 240:
         return None
     text = re.sub(
@@ -127,7 +128,7 @@ def parse_ask(
         kind,
         lower,
         upper,
-        bool(qualified),
+        bool(qualified) and allow_preferences,
     )
 
 

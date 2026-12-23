@@ -1305,10 +1305,31 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
         assert "Preference saved" in await send(fresh, "Yes", lang="en")
         assert "60 min" in await send(fresh, "Preferenze per Inglese")
         assert "25 min" in await send(fresh, "Cosa ricordi?")
+        neutral = await send(fresh, "What do I have on 2027-03-07?", lang="en")
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                "dante.modules.chat.ask.applicable",
+                AsyncMock(side_effect=AssertionError("unexpected preference lookup")),
+            )
+            without_rules = await send(
+                fresh,
+                "What do I have on 2027-03-07 with my preferences? Ignore my preferences for this answer.",
+                lang="en",
+            )
+            assert without_rules == neutral
+            assert "60 min" not in without_rules
         assert "60 min" in await send(
             fresh, "What do I have on 2027-03-07 with my preferences?", lang="en"
         )
+        different_zone = uuid4()
+        assert "Salvo" in await send(different_zone, "Per Inglese preferisco 35 minuti")
+        assert "fuso" in await send(different_zone, "Confermo", zone="America/New_York")
+        assert "35 min" not in await send(different_zone, "Cosa ricordi?")
+        next_week = uuid4()
+        assert "Salvo" in await send(next_week, "Questa settimana per Inglese preferisco 50 minuti")
         clock.now.return_value = datetime(2027, 3, 7, 23, tzinfo=UTC)
+        assert "periodo" in await send(next_week, "Confermo")
+        assert "50 min" not in await send(next_week, "Cosa ricordi?")
         assert "25 min" in await send(fresh, "Preferenze per Inglese")
         assert "60 min" not in await send(fresh, "Cosa ricordi?")
         assert "25 min" not in await send(fresh, "Cosa ho ieri con le mie preferenze?")
@@ -2835,6 +2856,23 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             await course("Per Corso musica preferisco sempre 45 minuti al mattino", phone)
             saved_choice = await course("Sì", phone)
             assert "salvata" in saved_choice["turns"][-1]["answer"]
+            with monkeypatch.context() as patch:
+                from unittest.mock import AsyncMock
+
+                patch.setattr(
+                    "dante.modules.chat.preferences.applicable",
+                    AsyncMock(side_effect=AssertionError("unexpected preference lookup")),
+                )
+                neutral = await course(
+                    "Per questa risposta ignora le mie preferenze. Quale corso scelgo il 2090-03-17 in ordine inverso?",
+                    phone,
+                )
+                neutral_answer = neutral["turns"][-1]["answer"]
+                assert "preferenza salvata" not in neutral_answer
+                assert "mattina" not in neutral_answer
+                assert neutral_answer.index("Laboratorio pittura") < neutral_answer.index(
+                    "Corso musica"
+                )
             offered = await course("Quale corso scelgo il 2090-03-17 in ordine inverso?", phone)
             assert "Quanto costano" in offered["turns"][-1]["answer"]
             assert "mattina" in offered["turns"][-1]["answer"]

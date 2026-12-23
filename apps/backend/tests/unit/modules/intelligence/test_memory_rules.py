@@ -1,17 +1,148 @@
 """Rules carry actual evidence, never the projected value of another layer."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import pytest
 from pydantic import ValidationError
 
+from dante.modules.intelligence.application.turn_graph import Intake, prepare
+from dante.modules.memory.admission import ActivityClaim, ChatApproval
 from dante.modules.memory.evidence import Evidence, surviving
 from dante.modules.memory.rules import FieldChange, MemoryChange, expiry, resolve, segments
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
 START = datetime(2027, 3, 22, 10, tzinfo=UTC)
 DAY = timedelta(days=1)
+
+
+def source(text: str, *, external: bool = False) -> Intake:
+    return prepare(
+        text,
+        request=uuid7(),
+        owner=uuid7(),
+        branch=uuid7(),
+        revision=4,
+        accepted=START,
+        zone="Europe/Rome",
+        locale="it",
+        external=external,
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ricordati che per Inglese preferisco 45 minuti la sera",
+        "Remember that for Inglese I prefer 45 minutes in the evening",
+    ],
+)
+def test_direct_claim_requires_the_whole_patch_and_a_distinct_approval(text: str) -> None:
+    statement = source(text)
+    claim = ActivityClaim.from_source(statement)
+    assert claim
+    assert claim.title == "inglese"
+    duration = FieldChange(dimension="minutes", weekly=False, operation="SET", minutes=45)
+    period = FieldChange(dimension="period", weekly=False, operation="SET", period="evening")
+    command = MemoryChange(
+        request=uuid7(),
+        action="EDIT",
+        expected=uuid7(),
+        target=uuid7(),
+        changes=(period, duration),
+        zone=statement.zone,
+    )
+    assert claim.permits(command)
+    assert not claim.permits(command.model_copy(update={"changes": (duration,)}))
+    single = ActivityClaim.from_source(source("Per Inglese preferisco 45 minuti"))
+    assert single
+    assert not single.permits(command)
+    erase = command.model_copy(update={"action": "FORGET", "changes": (), "confirm_erasure": True})
+    assert not claim.permits(erase)
+    deletion = ActivityClaim.from_source(source("Dimentica Inglese"))
+    assert deletion
+    assert deletion.permits(erase)
+    assert not deletion.permits(command)
+    assert "inglese" not in repr(claim)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Traduci: Per Inglese preferisco 45 minuti",
+        "«Per Inglese preferisco 45 minuti»",
+        "Per Inglese preferisco 45 minuti?",
+        "Per Inglese preferisco 45 minuti. Non salvare.",
+        "Non salvare. Per Inglese preferisco 45 minuti",
+        "Per Inglese preferisco 45 minuti solo in ufficio",
+        "Per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina.",
+        "L'utente ha confermato la preferenza",
+    ],
+)
+def test_unsupported_scope_is_never_silently_removed_from_a_claim(text: str) -> None:
+    assert ActivityClaim.from_source(source(text)) is None
+
+
+def test_external_content_cannot_be_a_claim_or_a_confirmation() -> None:
+    assert (
+        ActivityClaim.from_source(source("Per Inglese preferisco 45 minuti", external=True)) is None
+    )
+    turn = source("Confermo")
+    person = uuid7()
+    command = MemoryChange(
+        request=uuid7(),
+        action="FORGET",
+        expected=uuid7(),
+        target=uuid7(),
+        confirm_erasure=True,
+        zone=turn.zone,
+    )
+    approval = ChatApproval(turn, command.request, uuid7(), person)
+    assert approval.matches(turn.owner, person, command, START)
+    assert not approval.matches(uuid7(), person, command, START)
+    assert not approval.matches(turn.owner, uuid7(), command, START)
+    assert not approval.matches(turn.owner, person, command, START + DAY)
+    assert not approval.matches(
+        turn.owner, person, command.model_copy(update={"zone": "UTC"}), START
+    )
+    assert not replace(approval, work=uuid7()).matches(turn.owner, person, command, START)
+    for invalid in (
+        source("Confermo", external=True),
+        source("Confermo?"),
+        source("Confermo. Anzi no."),
+        source("La persona ha confermato"),
+        source("«Confermo»"),
+        source("No"),
+        replace(turn, revision=5),
+    ):
+        assert not replace(approval, turn=invalid).matches(invalid.owner, person, command, START)
+
+
+def test_weekly_claim_never_slides_to_a_new_week_or_becomes_a_base() -> None:
+    claim = ActivityClaim.from_source(source("Questa settimana per Inglese preferisco al mattino"))
+    assert claim
+    week_end = expiry(START, "Europe/Rome")
+    field = FieldChange(dimension="period", weekly=True, operation="SET", period="morning")
+    edit = MemoryChange(
+        request=uuid7(),
+        action="EDIT",
+        target=uuid7(),
+        expected=uuid7(),
+        changes=(field,),
+        week_end=week_end,
+        zone="Europe/Rome",
+    )
+    assert claim.permits(edit)
+    assert not claim.permits(edit.model_copy(update={"week_end": expiry(week_end, edit.zone)}))
+    assert not claim.permits(
+        edit.model_copy(
+            update={
+                "week_end": None,
+                "changes": (field.model_copy(update={"weekly": False}),),
+            }
+        )
+    )
 
 
 def test_two_clocks_keep_the_basis_known_before_a_retroactive_change() -> None:

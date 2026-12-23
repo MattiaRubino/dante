@@ -31,6 +31,10 @@ Modificare la domanda per ottenere una lista datata in una variante crea un elen
 
 Il riferimento serve solo al confronto. Dante ricontrolla la Timeline, indica eventuali sovrapposizioni e chiede i dati mancanti. Una lezione omonima in un’altra data richiede un legame verificabile. «30 solo questa volta» confronta i minuti con la durata attuale. Le preferenze, gli appuntamenti e le prenotazioni restano invariati. La Timeline non dimostra posti liberi o prezzi.
 
+<a id="preferenze-singola-risposta"></a>
+
+**Preferenze per una sola risposta.** Puoi scrivere «Per questa risposta ignora le mie preferenze. Quale corso scelgo il 2090-03-17?» oppure «Cosa ho domani? Ignora le mie preferenze per questa risposta». Per queste letture locali Dante esclude le preferenze prima di cercarle. Alla domanda successiva valgono di nuovo le regole applicabili. Per sospendere il riuso anche nei turni seguenti usa [Memoria](../app-shell/memory.md).
+
 «Quale corso scelgo il 2090-03-17?» confronta gli orari, riporta le preferenze applicabili e chiede i prezzi mancanti. Puoi rispondere, per esempio, «Il primo costa 19,90 euro, il secondo 35 euro». Dante associa gli importi all’ordine confermato dalla superficie, verifica che le voci siano ancora attuali e indica il risparmio. Se non può verificare l’ordine, ripresenta il confronto senza attribuire gli importi. I prezzi dichiarati restano nella conversazione e non diventano dati del catalogo.
 
 ### Sintesi tra chat

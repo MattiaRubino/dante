@@ -18,6 +18,8 @@ Se oggi confermi «Per Inglese preferisco 45 minuti la sera» e domani decidi di
 
 Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia solo la fascia fino al lunedì successivo escluso nel fuso dell’eccezione. Nel frattempo modificare la durata di base cambia anche quella ereditata. **Sospendi questa settimana** esclude il singolo campo fino al termine mostrato. Un campo sospeso resta privo di valore applicabile anche se esiste una base. Togliere l’eccezione riattiva l’eventuale base.
 
+Per escludere le preferenze da una singola lettura dell’agenda o da un confronto tra corsi, aggiungi alla domanda [«Ignora le mie preferenze per questa risposta»](../home/chat.md#preferenze-singola-risposta). Le regole salvate restano invariate.
+
 **Metti in pausa** impedisce l’uso delle preferenze e il salvataggio di nuovi valori. Permette ancora di consultarli e cancellarli. **Riattiva memoria** rende nuovamente applicabili le scelte rimaste valide. La pausa non importa conversazioni precedenti.
 
 ## Eliminare

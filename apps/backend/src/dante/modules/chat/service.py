@@ -22,6 +22,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan
+from dante.modules.memory.owner import MemoryConflictError
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -518,7 +519,29 @@ async def admit(
                 if ticket and requested is Operation.SIMULATE:
                     raise problem("conflict")
             else:
-                reply = await preference(db, view, q, parent, now, owner, basis)
+                try:
+                    reply = await preference(
+                        db,
+                        view,
+                        q,
+                        parent,
+                        now,
+                        owner,
+                        basis,
+                        prepare_intake(
+                            q.question,
+                            request=q.request,
+                            owner=account,
+                            branch=c.chat_ref,
+                            revision=c.revision,
+                            accepted=now,
+                            zone=view.effective_zone_id,
+                            locale=q.language,
+                            external=bool(q.source or q.quote or q.excerpt),
+                        ),
+                    )
+                except MemoryConflictError as exc:
+                    raise problem("conflict") from exc
             if writing and not reply:
                 reply = Reply(
                     "Nessuna proposta attiva. Nessuna modifica."
