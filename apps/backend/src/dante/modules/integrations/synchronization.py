@@ -1,6 +1,7 @@
 """Private per-link bounded loading generation and independent recovery clock."""
 
 from datetime import timedelta
+from typing import Literal
 from uuid import UUID, uuid7
 
 from pydantic import AwareDatetime
@@ -29,13 +30,29 @@ class Fact(Record):
     cause: Cause
 
 
-async def retire(hub: Hub) -> None:
+class Retirement(Record):
+    """Only the disposable mirror is cleared. The effect journal is separate."""
+
+    generation: int
+    reuse: Literal["blocked"] = "blocked"
+    local_mirror: Literal["cleared"] = "cleared"
+    remote_erasure: Literal["unconfirmed"] = "unconfirmed"
+
+
+async def retire(hub: Hub) -> Retirement:
     async with hub.transaction(None) as tx:
         row = await tx.get("MIRROR", tx.connection)
         if row:
             current = decode(row, Mirror)
-            if (current.scope, current.grant) != (hub.scope, hub.grant.ref):
+            if (current.scope, current.grant, current.recipient, current.purpose) != (
+                hub.scope,
+                hub.grant.ref,
+                hub.grant.recipient,
+                hub.grant.purpose,
+            ):
                 raise WorkError("stale_retirement")
+            if current.retired:
+                return Retirement(generation=hub.scope.link.generation)
         await save_mirror(
             tx,
             Mirror(
@@ -46,6 +63,7 @@ async def retire(hub: Hub) -> None:
                 retired=True,
             ),
         )
+    return Retirement(generation=hub.scope.link.generation)
 
 
 async def subscribe(hub: Hub, channel: Channel, *, confirm: bool = False) -> None:

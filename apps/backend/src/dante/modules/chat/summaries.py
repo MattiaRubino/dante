@@ -176,6 +176,13 @@ async def project(
         JOIN topics ON t.question ~* topics.pattern
         WHERE t.status='completed' AND t.quote_ref IS NULL AND t.source_ref IS NULL
           AND t.proposal_revision IS NULL AND t.availability_receipt IS NULL
+          AND t.quotation IS NULL
+          AND COALESCE(CAST(t.presentation_state AS jsonb)->>'summary_excluded','false')='false'
+          AND COALESCE((
+            SELECT r.action FROM dante.memory_receipt r WHERE r.account_ref=:account
+              AND r.action IN ('PAUSE','RESUME') AND r.recorded_at<=t.created_at
+            ORDER BY r.generation DESC LIMIT 1
+          ),'RESUME')<>'PAUSE'
           AND (t.model<>'boundary' AND t.timeline_action IS NULL AND t.read_zone IS NULL
                OR CAST(t.timeline_action AS jsonb)->>'state'='course_list')
         GROUP BY idx ORDER BY count(*) DESC,min(p.depth),idx LIMIT 3

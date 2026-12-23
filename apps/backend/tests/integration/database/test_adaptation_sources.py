@@ -1,5 +1,6 @@
 """Real owner reads from Temporal and memory in separate delivery transactions."""
 
+import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid7
@@ -181,6 +182,92 @@ async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
             await describe_recordings(
                 db, s.ctx, replace(request, opportunities=((uuid7(), START),))
             )
+
+
+@pytest.mark.parametrize("operation", ["pause", "delete"])
+async def test_deferred_count_drops_stale_inputs_before_delivery(
+    scene: Scenario,
+    operation: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat import adaptation
+    from dante.modules.chat.contracts import ChatChange, ChatWindow
+    from dante.modules.chat.history import change, window
+    from dante.modules.memory.api import MemoryQuery, page
+
+    s = scene
+    ref = await create(s, "measure:deferred")
+    request = review(s, ref)
+    now = datetime.now(UTC)
+    async with s.factory.begin() as db:
+        initial = await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(),
+                action="EDIT",
+                target=ref,
+                expected=None,
+                zone=s.ctx.effective_zone_id,
+                changes=(
+                    FieldChange(weekly=False, dimension="minutes", operation="SET", minutes=35),
+                ),
+            ),
+            now,
+        )
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def worker() -> bool:
+        async with s.factory.begin() as db:
+            prior = await describe_recordings(db, s.ctx, request)
+        started.set()
+        await release.wait()
+        async with s.factory.begin() as db:
+            return await recheck(db, s.ctx, prior, request) is not None
+
+    def forbidden(*args: object) -> None:
+        pytest.fail("stale worker read the old population")
+
+    pending = asyncio.create_task(worker())
+    try:
+        await asyncio.wait_for(started.wait(), 5)
+        if operation == "delete":
+            async with s.factory.begin() as db:
+                chat = await window(db, s.ctx.principal.account_ref, ChatWindow(id=s.chat))
+                await change(
+                    db,
+                    s.ctx.principal.account_ref,
+                    ChatChange(
+                        id=s.chat, action="delete", revision=chat.item.revision, turn=chat.head
+                    ),
+                )
+        else:
+            expected = initial.current
+            for action in ("PAUSE", "FORGET", "RESUME"):
+                async with s.factory.begin() as db:
+                    if action == "FORGET":
+                        result = await page(db, s.ctx, MemoryQuery(), now)
+                        assert result.paused
+                        assert result.entries[0].fields[0].minutes == 35
+                    cmd = MemoryChange.model_validate(
+                        {
+                            "request": uuid7(),
+                            "action": action,
+                            "expected": expected,
+                            "zone": s.ctx.effective_zone_id,
+                            "target": ref if action == "FORGET" else None,
+                            "confirm_erasure": action == "FORGET",
+                        }
+                    )
+                    expected = (await apply(db, s.ctx, cmd, now)).current
+        monkeypatch.setattr(adaptation, "recordings", forbidden)
+    finally:
+        release.set()
+    assert not await pending
+    async with s.factory.begin() as db:
+        final = await page(db, s.ctx, MemoryQuery(), now)
+        assert not final.paused
+        assert bool(final.entries) == (operation == "delete")
 
 
 async def test_resume_cannot_revive_old_order_or_grant_an_unapproved_family(

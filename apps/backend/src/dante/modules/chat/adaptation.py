@@ -135,6 +135,11 @@ async def recheck(
         or ctx.principal.account_ref != prior.basis.account
     ):
         return None
+    # Reacquire before consulting any inputs of the previous extraction.
+    # A pause followed by resume must not trigger even a speculative reread.
+    owner = await locked(db, ctx)
+    if owner.memory_paused or owner.memory_generation != prior.basis.generation:
+        return None
     try:
         updated = await describe_recordings(db, ctx, current)
     except PermissionError:

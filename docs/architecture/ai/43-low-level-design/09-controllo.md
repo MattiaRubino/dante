@@ -105,6 +105,8 @@ Se un orario è stato superato e successivamente si elimina la fonte che indicav
 5. **Riconciliare.** Una verifica ripetibile individua derivati ormai inammissibili anche se un evento è perso. Verificare nuove generazioni, indicizzatori riavviati e ripristini. L’assenza da una ricerca approssimata non ne certifica la cancellazione.
 6. **Restituire l’esito.** Distinguere riuso bloccato, pulizia in corso, rimozione confermata nel perimetro verificato, oggetti autonomi rimasti, eventuali limitazioni e azioni separate. Una conferma di cancellazione logica non garantisce da sola la scomparsa istantanea da tutte le copie.
 
+Nel connettore di calendario il ritiro chiude la generazione e svuota la vista locale, il caricamento intermedio e i canali locali. Le ricevute degli effetti restano separate. La mancanza di una capacità attestata di cancellazione remota lascia l’esito remoto non confermato. Ripetere il ritiro non riapre la sessione.
+
 ### Esempio di riscontro consentito
 
 > Ho escluso questa informazione dai suggerimenti. La rimozione delle copie di ricerca è ancora in corso. L’attività di venerdì e la regola che avevi salvato separatamente restano disponibili. Puoi gestirle dalle rispettive schede.

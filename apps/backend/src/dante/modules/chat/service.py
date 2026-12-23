@@ -454,7 +454,9 @@ async def admit(
     reply: Reply | None = None
     resolved_day = None
     ticket: actions.Saved | None = None
-    if view and identity and route != "discussion" and not limited:
+    owner = None
+    summary_excluded = False
+    if view and identity and not limited:
         owner = await db.scalar(
             select(Owner)
             .where(Owner.account_ref == account, Owner.self_person_ref == view.self_person_ref)
@@ -462,6 +464,8 @@ async def admit(
         )
         if not owner:
             raise problem("session", 403)
+        summary_excluded = owner.memory_paused is True
+    if view and identity and owner is not None and route != "discussion":
         if personal_request:
             # Like an explicit preference, intake can advance the owner revision.
             # Cross-chat reading happens only inside the protected window projection.
@@ -675,6 +679,7 @@ async def admit(
     display = presentation.Record(
         reply_to=q.presentation_ref,
         summary_key=summary_key,
+        summary_excluded=summary_excluded,
         declaration_revision=declaration_revision,
         daily_generation=daily_generation,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
@@ -693,6 +698,7 @@ async def admit(
             if display.reply_to
             or display.lists
             or display.summary_key
+            or display.summary_excluded
             or display.declaration_revision
             or display.daily_generation
             else None

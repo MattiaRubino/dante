@@ -16,6 +16,7 @@ from dante.modules.integrations.effects import (
     poll,
     receive,
     stop,
+    verified_path,
 )
 from dante.modules.integrations.journal import Hub
 from dante.modules.integrations.synchronization import (
@@ -429,6 +430,80 @@ async def test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt
     p.reconnect()
     with pytest.raises(WorkError, match="stale_attempt"):
         await receive(p.hub, p.proof())
+
+
+async def test_verified_path_uses_live_profile_and_authenticated_operation_only(
+    provider: Offline,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    assert (await dispatch(p.hub, p.command)).state == "accepted"
+    # A transport report, unauthenticated success and slot observation cannot
+    # stand in for an authenticated applied revision.
+    assert await verified_path(p.hub, key) is None
+    p.valid = False
+    with pytest.raises(WorkError, match="invalid_proof"):
+        await receive(p.hub, p.proof())
+    assert await verified_path(p.hub, key) is None
+    p.valid = True
+    await receive(
+        p.hub,
+        p.proof().model_copy(update={"result": "observed", "revision": None, "observed": NEXT}),
+    )
+    assert await verified_path(p.hub, key) is None
+    applied = await poll(p.hub, key)
+    evidence = await verified_path(p.hub, key)
+    assert evidence
+    assert evidence.revision == applied.revision
+    assert evidence.profile_version == 1
+    changed = Inventory(
+        tuple(
+            profile.model_copy(update={"lifetime_seconds": 30})
+            if profile.verb == "patch"
+            else profile
+            for profile in p.hub.inventory.profiles
+        )
+    )
+    assert await verified_path(replace(p.hub, inventory=changed), key) is None
+    p.s.at = applied.attempt.deduplicate_until
+    assert await verified_path(p.hub, key) is None
+    assert (await inspect_effect(p.hub, key)).state == "applied"
+    p.reconnect()
+    with pytest.raises(WorkError, match="stale_attempt"):
+        await verified_path(p.hub, key)
+    assert len(p.sent) == 1
+
+
+async def test_retirement_replays_local_cleanup_without_claiming_remote_erasure(
+    provider: Offline,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    await dispatch(p.hub, p.command)
+    result = await retire(p.hub)
+    assert result.reuse == "blocked"
+    assert result.local_mirror == "cleared"
+    assert result.remote_erasure == "unconfirmed"
+    assert await retire(p.hub) == result
+    with pytest.raises(WorkError, match="retired_connection"):
+        await synchronize(p.hub, force=True)
+    with pytest.raises(WorkError, match="retired_connection"):
+        await poll(p.hub, p.command.ref)
+    assert p.polls == 0
+    assert len(p.requests) == 1
+    with p.s.admin() as db:
+        mirror = db.execute(
+            "SELECT payload FROM dante.connector_record WHERE account_ref=%s AND kind='MIRROR'",
+            (p.s.fence.owner.account,),
+        ).fetchone()
+        assert mirror
+        assert mirror[0]["view"] is None
+        assert mirror[0]["loading"] is None
+        assert not mirror[0]["channels"]
+        assert not mirror[0]["seen"]
+    p.reconnect()
+    assert await current(p.hub) is None
 
 
 async def test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry(

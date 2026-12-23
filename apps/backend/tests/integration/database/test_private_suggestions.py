@@ -167,12 +167,14 @@ async def test_anticipation_cannot_publish_or_survive_a_new_calendar_blocker(
     assert svc.source.counts[Signal.PUBLISHED] == 1
 
 
-@pytest.mark.parametrize("change", ["stop", "channel", "deadline", "generation"])
+@pytest.mark.parametrize("change", ["stop", "channel", "deadline", "generation", "withdraw"])
 async def test_final_barrier_after_inference_rejects_lost_authority(
     source: Source, change: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     svc = source.service()
     s = source.scene
+    if change == "withdraw":
+        source.policy = replace(source.policy, memory_generation=1)
     await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
     async with s.factory.begin() as db:
         topic = await get(db, s.fence.owner, "TOPIC", COURSES)
@@ -197,6 +199,23 @@ async def test_final_barrier_after_inference_rejects_lost_authority(
             await asyncio.wait_for(
                 source.service().switch(source.panel, version, frozenset(), None), 3
             )
+        elif change == "withdraw":
+            from dante.modules.chat.contracts import ChatChange, ChatWindow
+            from dante.modules.chat.history import change as change_chat
+            from dante.modules.chat.history import window
+
+            async with s.factory.begin() as db:
+                page = await window(db, s.fence.owner.account, ChatWindow(id=s.chat))
+                await change_chat(
+                    db,
+                    s.fence.owner.account,
+                    ChatChange(
+                        id=s.chat,
+                        action="delete",
+                        turn=page.head,
+                        revision=page.item.revision,
+                    ),
+                )
         elif change == "channel":
             source.enabled = False
         elif change == "generation":
@@ -212,6 +231,14 @@ async def test_final_barrier_after_inference_rejects_lost_authority(
         assert not (await task).cards
     async with s.factory.begin() as db:
         assert await get(db, s.fence.owner, "PANEL", source.course.opportunity.key) is None
+    if change == "withdraw":
+        assert not (await svc.visit(source.panel)).cards
+        # The independent catalog can be rebuilt after dropping the withdrawn source.
+        source.policy = replace(source.policy, memory_generation=None)
+        independent = replace(source.course, target=uuid7(), cause_ref=uuid7())
+        source.pages = {k: Snapshot(k, (independent,)) for k in source.pages}
+        (card,) = (await svc.visit(source.panel)).cards
+        assert card.ref == independent.opportunity.key
 
 
 async def test_burst_isolated_from_visit_and_late_visit_has_no_backlog(source: Source) -> None:

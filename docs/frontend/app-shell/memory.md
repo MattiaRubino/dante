@@ -24,6 +24,8 @@ Dante valuta le nuove informazioni personali senza chiederti di attivare la racc
 - **Deduzioni** mostra l’orario di pranzo comune quando le dichiarazioni su casa e ufficio concordano. «Non dedurlo più» conserva i due orari separati e impedisce di ricavare di nuovo l’orario comune, anche cambiando lingua.
 - **Divieti** distingue i tipi di orario e gli acquisti. «Non memorizzare questo tipo di informazione» chiede conferma prima di eliminare gli orari del tipo indicato e bloccare quelli successivi. Un divieto sulla sveglia lascia intatti alzata, pasti e ora di coricarsi. La rimozione di un divieto richiede conferma e lascia fuori i dati esclusi in precedenza.
 
+Un messaggio inviato durante la pausa delle sintesi resta escluso dalle sintesi successive anche dopo la riattivazione. La pausa non rimuove le dichiarazioni personali dirette.
+
 Il riuso richiede una fonte disponibile nel ramo corrente. «Isola chat» impedisce lo scambio di sintesi. La conoscenza personale resta disponibile anche fra due chat isolate. Ad esempio, se scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la dichiarazione di origine e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
 
 ## Fasce escluse per attività

@@ -90,10 +90,13 @@ class Catalog:
     per_source: int
     batch: int
     seconds: float
+    # The source supplies a generation only when personal evidence contributed.
+    memory_generation: int | None = None
 
     def __post_init__(self) -> None:
         if (
             self.until.utcoffset() is None
+            or (self.memory_generation is not None and self.memory_generation < 1)
             or not 0 < self.seconds <= 3
             or not 1 <= self.per_source <= self.batch <= 32
             or len(self.sources) > 32

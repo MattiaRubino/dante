@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid5, uuid7
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.modules.intelligence.application.attention import (
@@ -15,6 +16,9 @@ from dante.modules.intelligence.application.attention import (
 )
 from dante.modules.temporal.availability import Question, Status, Window, assess
 from dante.modules.temporal.course_plan import Witness, verify
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Context,
+)
 from dante.platform.database.mappings.attention import AttentionEntryRow as Entry
 from dante.platform.time import resolve_local_time
 
@@ -50,6 +54,18 @@ class SuggestionPage:
 async def effective(
     topic_ref: UUID, db: AsyncSession, owner: Owner, catalog: Catalog | None
 ) -> tuple[SuggestionPage, Catalog | None]:
+    if catalog and catalog.memory_generation is not None:
+        # _scope and review hold the context read lock until publication.
+        # Check before enumeration, after expensive work and on cache reuse.
+        current = await db.scalar(
+            select(Context.memory_generation).where(
+                Context.account_ref == owner.account,
+                Context.self_person_ref == owner.person,
+                Context.memory_paused.is_not(True),
+            )
+        )
+        if current != catalog.memory_generation:
+            catalog = None
     topic = await get(db, owner, "TOPIC", topic_ref)
     enabled = []
     if topic and topic.state == "ON" and catalog and topic.basis_ref == catalog.revision:
@@ -187,6 +203,7 @@ class Suggestions:
                 or not settings.version
                 or now >= root.ends_at
             ):
+                self._ready.pop(f.owner, None)
                 return
             version = settings.version
             if not catalog.origins - {Origin.VISIT}:
@@ -330,6 +347,7 @@ class Suggestions:
                 self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, now)
             )
             if not catalog or not initial.version or now >= until:
+                self._ready.pop(panel.owner, None)
                 return initial
             rows = await self._unsuppressed(db, f, catalog, now, advance=False)
             version = initial.version

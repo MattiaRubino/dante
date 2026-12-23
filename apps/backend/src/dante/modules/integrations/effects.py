@@ -6,6 +6,7 @@ from uuid import UUID, uuid7
 
 from dante.modules.intelligence.application.connector_boundary import (
     MissingCapabilityError,
+    NeedsReconnectError,
     NotPermittedError,
 )
 from dante.modules.intelligence.contracts.connector import (
@@ -75,6 +76,54 @@ class Effect(Record):
         )
 
 
+class TechnicalEvidence(Record):
+    """Ephemeral evidence of one verified route, never an action grant."""
+
+    command: UUID
+    connection_generation: int
+    profile_version: int
+    protocol: int
+    translator: int
+    revision: UUID
+
+
+def _verified(tx: Transaction, hub: Hub, effect: Effect, key: UUID) -> TechnicalEvidence | None:
+    attempt = effect.attempt
+    if (
+        not effect.resolved
+        or effect.state != "applied"
+        or not effect.revision
+        or not effect.operation
+        or attempt.grant != hub.grant.ref
+        or attempt.command.target.scope != hub.scope
+        or attempt.command.ref != key
+        or tx.at < attempt.started
+        or tx.at >= attempt.deduplicate_until
+    ):
+        return None
+    try:
+        profile = hub.resolve("patch", tx.at, "if_match", "single_object")
+        hub.resolve("status", tx.at, "operation_proof")
+    except NotPermittedError, MissingCapabilityError, NeedsReconnectError:
+        return None
+    if profile != attempt.profile:
+        return None
+    return TechnicalEvidence(
+        command=key,
+        connection_generation=hub.scope.link.generation,
+        profile_version=profile.version,
+        protocol=profile.protocol,
+        translator=profile.translator,
+        revision=effect.revision,
+    )
+
+
+async def verified_path(hub: Hub, key: UUID) -> TechnicalEvidence | None:
+    """Reconstruct only from the authenticated service journal at the current cut."""
+    async with hub.transaction("status") as tx:
+        return _verified(tx, hub, await _load(tx, hub, key), key)
+
+
 async def correlated(tx: Transaction, change: Change, hub: Hub) -> bool:
     if change.command is None:
         return False
@@ -84,10 +133,7 @@ async def correlated(tx: Transaction, change: Change, hub: Hub) -> bool:
     effect = decode(row, Effect)
     a = effect.attempt
     return (
-        not effect.quarantined
-        and effect.state == "applied"
-        and a.grant == hub.grant.ref
-        and (a.profile.recipient, a.profile.purpose) == (hub.grant.recipient, hub.grant.purpose)
+        _verified(tx, hub, effect, change.command) is not None
         and a.correlation == change.correlation
         and a.command.target == change.target
         and effect.revision == change.revision
