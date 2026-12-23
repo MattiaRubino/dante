@@ -117,6 +117,85 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
 
 
 @pytest.mark.asyncio
+async def test_indexed_assistant_summary_revalidates_its_full_quotation_chain(
+    migrated_database: Any,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.chat.context import context, unchanged
+    from dante.modules.chat.contracts import ChatSend
+    from dante.modules.chat.planner import Plan, prepare
+    from dante.modules.chat.retrieval import candidates, capture
+    from dante.platform.database.runtime import create_database_runtime
+    from dante.platform.http.problem import ProblemError
+
+    owner = uuid7()
+    instance = migrated_database
+    creds = instance.connection_kwargs(instance.cluster.admin_user, instance.cluster.admin_password)
+    with psycopg.connect(**creds) as admin:
+        chat, key, ids = seed(admin, owner, ["passaggio"] * 80)
+        # Synthetic model outputs on the real PostgreSQL index. Only the
+        # nearest summary is in the recent window. Earlier roots are distant.
+        chain = (ids[4], ids[12], ids[21], ids[-1])
+        outputs = (
+            "Esempio didattico",
+            "Per Inglese preferisco la mattina",
+            "Inglese di mattina",
+            "Fascia suggerita nella sintesi",
+        )
+        for i, ref in enumerate(chain):
+            admin.execute(
+                """UPDATE dante.chat_turn SET model=%s,answer=%s,quote_ref=%s,quotation=%s
+                   WHERE turn_ref=%s""",
+                (
+                    f"model-{i}",
+                    outputs[i],
+                    chain[i - 1] if i else None,
+                    outputs[i - 1] if i else None,
+                    ref,
+                ),
+            )
+    runtime = create_database_runtime(instance.runtime_settings())
+    try:
+        q = ChatSend(
+            id=key,
+            request=uuid4(),
+            parent=ids[-1],
+            head=ids[-1],
+            quote=ids[-1],
+            excerpt=outputs[-1],
+            question="Spiegami il significato di questo passaggio",
+        )
+        work = uuid7()
+        async with runtime.session_factory.begin() as db:
+            cut = await capture(db, owner, key, chat, ids[-1])
+            assert set(await candidates(db, cut, "Inglese", 0)) == {ids[12], ids[21]}
+            branch = await context(db, chat, q, owner=owner, work_id=work)
+            assert set(chain[:-1]) <= {row.turn_ref for row in branch.dependencies}
+            result = prepare(q, branch, owner, work, datetime.now(UTC) + timedelta(seconds=55))
+            assert isinstance(result, Plan)
+            assert result.verified()
+            assert set(chain) <= {ref for ref, _ in result.stamps}
+            assert not set(chain[:-1]).intersection(result.selection.refs)
+        with psycopg.connect(**creds) as admin:
+            admin.execute(
+                "UPDATE dante.chat_turn SET answer='rettificato' WHERE turn_ref=%s", (chain[0],)
+            )
+            for table in ("activity_preference", "memory_support", "memory_receipt"):
+                assert admin.execute(
+                    psycopg.sql.SQL("SELECT count(*) FROM dante.{}").format(
+                        psycopg.sql.Identifier(table)
+                    )
+                ).fetchone() == (0,)
+        async with runtime.session_factory.begin() as db:
+            assert not await unchanged(db, chat, result.stamps, result.cut)
+            with pytest.raises(ProblemError):
+                await context(db, chat, q, owner=owner, work_id=uuid7())
+    finally:
+        await runtime.engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery(
     migrated_database: Any,
 ) -> None:

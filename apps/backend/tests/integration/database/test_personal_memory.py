@@ -94,15 +94,11 @@ async def view(s: Scenario, q: MemoryQuery | None = None, at: datetime = BASE) -
         return await page(db, s.ctx, q or MemoryQuery(), at)
 
 
-async def test_translating_a_mixed_example_never_consults_the_agenda_or_adopts_memory(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    s = scene
-    template = "Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica"
-    expected = "Today I want to go for a run, I eat at noon and I bought a camera."
+def scripted_replies(monkeypatch: pytest.MonkeyPatch, *answers: str) -> list[ChatRequest]:
     seen: list[ChatRequest] = []
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
+        expected = answers[len(seen)]
         seen.append(packet)
         return home.parse_response(
             {
@@ -130,6 +126,65 @@ async def test_translating_a_mixed_example_never_consults_the_agenda_or_adopts_m
     monkeypatch.setattr(home, "credential", lambda: "unused")
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
     monkeypatch.setattr(home, "exchange", exchange)
+    return seen
+
+
+async def test_summarizing_an_assistant_preference_adds_no_personal_evidence(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.chat.retrieval import candidates, capture
+
+    s = scene
+    activity(s)
+    first, summary = "Per Inglese preferisco la mattina.", "Inglese di mattina."
+    seen = scripted_replies(monkeypatch, first, summary)
+    before = await view(s)
+    key = uuid7()
+    q = ChatSend(
+        id=key, request=uuid7(), question="Scrivi un esempio di preferenza per una lezione."
+    )
+    async with s.factory.begin() as db:
+        initial, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert job
+        assert initial.turn
+    await complete(s.factory, job)
+    followup = ChatSend(
+        id=key,
+        request=uuid7(),
+        head=initial.turn,
+        parent=initial.turn,
+        quote=initial.turn,
+        excerpt=first,
+        question="Riassumi il passaggio citato in tre parole.",
+    )
+    async with s.factory.begin() as db:
+        reply, job = await admit(db, s.ctx.principal, followup, 3600, identity=s.ctx)
+        assert job
+        assert reply.turn
+    await complete(s.factory, job)
+    assert len(seen) == 2
+    assert any(first in item.content for item in seen[1].messages)
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, reply.turn)
+        assert row
+        assert row.answer == summary
+        assert row.quote_ref == initial.turn
+        assert row.quotation == first
+        assert not row.proposal_revision
+        cut = await capture(db, s.ctx.principal.account_ref, key, row.chat_ref, reply.turn)
+        assert set(await candidates(db, cut, "Inglese", 0)) == {initial.turn, reply.turn}
+        for table in (Rule, Receipt, Support):
+            assert await db.scalar(select(table).limit(1)) is None
+    assert await view(s) == before
+
+
+async def test_translating_a_mixed_example_never_consults_the_agenda_or_adopts_memory(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    template = "Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica"
+    expected = "Today I want to go for a run, I eat at noon and I bought a camera."
+    seen = scripted_replies(monkeypatch, expected)
     before = await view(s)
     async with s.factory.begin() as db:
         message = ChatSend(

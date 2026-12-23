@@ -18,6 +18,8 @@ Per ogni famiglia definire una chiave di significato tipizzata e una base di evi
 | Discendenza | Origini materiali, relazioni di copia, trasformazioni, versioni e dipendenze condivise. | Una sintesi di una sintesi non genera nuova conferma. |
 | Controllo | Ambito del ritiro per fonte, uso, famiglia o inferenza con relativo limite temporale. | La ripubblicazione da un altro modello o indice non supera il controllo. |
 
+**Citazioni esplicite nella chat.** Risalire da ogni estratto alla risposta citata sullo stesso ramo, anche oltre la finestra recente. Ogni collegamento richiede un turno completato anteriore e il passaggio letterale. Un collegamento mancante, incompatibile o oltre il limite di verifica impedisce di usare la catena. Le fonti aggiuntive necessarie al controllo non entrano per questo nel testo inviato al modello. Rivalidare le versioni di tutte le dipendenze selezionate prima dell’invio e della consegna. L’indicizzazione di una risposta o di un suo riassunto lascia invariato il numero delle dichiarazioni personali.
+
 ### Regole di consolidamento
 
 1. Ricavare i dati dalle fonti permesse e distinguere affermazioni dirette, ipotesi e materiale riportato. Limitare la ricerca ai candidati compatibili per identità, periodo e scopo.

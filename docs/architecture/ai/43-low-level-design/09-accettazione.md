@@ -2,7 +2,7 @@
 
 [Indice comune](../42-high-level-design/README.md#indice) · [Architettura](../42-high-level-design/09-memoria.md) · [Ricerca](../42-high-level-design/09-evidenze.md) · [Ammissione](09-ammissione.md) · [Regole](09-regole.md) · [Consolidamento](09-consolidamento.md) · [Oblio](09-controllo.md)
 
-**52 scenari specificati, nessuna esecuzione.** Per ciascuno osservare stato del proprietario, dati ammessi, viste realmente usate, variazione delle alternative, eventuali effetti, stato dei derivati dopo la ripresa e risposta alla persona. L’assenza di una frase nella risposta non dimostra l’assenza di un’influenza.
+**52 scenari di accettazione.** Per lo stato delle esecuzioni e le relative limitazioni consultare il [registro del candidato](../../../workstreams/44-implementation-plan/registro.md#memoria-h09). Per ciascuno osservare stato del proprietario, dati ammessi, viste realmente usate, variazione delle alternative, eventuali effetti, stato dei derivati dopo la ripresa e risposta alla persona. L’assenza di una frase nella risposta non dimostra l’assenza di un’influenza.
 
 <a id="casi"></a>
 

@@ -251,7 +251,7 @@ async def context(
     historical = [
         r
         for r in rows
-        if r.quotation
+        if (r.quotation or r.quote_ref)
         and r.model != "boundary"
         and not r.read_zone
         and not r.timeline_action
@@ -268,12 +268,29 @@ async def context(
                 UNION ALL
                 SELECT t.turn_ref,t.parent_ref,c.depth+1 FROM dante.chat_turn t
                 JOIN chain c ON t.turn_ref=c.parent_ref WHERE t.chat_ref=:chat
+            ), lineage AS (
+                SELECT turn_ref,depth FROM chain WHERE turn_ref=ANY(CAST(:refs AS uuid[]))
+                UNION
+                SELECT c.turn_ref,c.depth FROM lineage l
+                JOIN dante.chat_turn t ON t.turn_ref=l.turn_ref AND t.chat_ref=:chat
+                JOIN chain c ON c.turn_ref=t.quote_ref AND c.depth>l.depth
+                WHERE t.status='completed' AND t.model<>'boundary'
+                  AND t.timeline_action IS NULL AND t.read_zone IS NULL
             )
-            SELECT turn_ref,depth FROM chain WHERE turn_ref=ANY(CAST(:refs AS uuid[]))
+            SELECT turn_ref,depth FROM lineage
+            WHERE NOT (turn_ref=ANY(CAST(:known AS uuid[]))) LIMIT :cap
         """),
-            {"chat": chat, "tip": q.parent, "refs": list(missing)},
+            {
+                "chat": chat,
+                "tip": q.parent,
+                "refs": list(missing),
+                "known": list(depths),
+                "cap": intent.retrieval.max_candidates + 1,
+            },
         )
         older = dict(ancestors.tuples().all())
+        if len(older) > intent.retrieval.max_candidates:
+            raise problem("length", 422)
         depths.update(older)
         extra_sources = tuple(
             await db.scalars(
@@ -281,7 +298,7 @@ async def context(
             )
         )
     available = {s.turn_ref: s for s in (*rows, *extra_sources)}
-    for item in historical:
+    for item in (*historical, *(row for row in extra_sources if row.quote_ref or row.quotation)):
         origin = available.get(item.quote_ref) if item.quote_ref else None
         if (
             not origin

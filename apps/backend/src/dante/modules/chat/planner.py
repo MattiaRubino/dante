@@ -245,11 +245,16 @@ def prepare(
     dependencies = set(selected.refs)
     if q.quote:
         dependencies.add(q.quote)
-    dependencies.update(r.quote_ref for r in records if r.turn_ref in dependencies and r.quote_ref)
+    source_rows = (*records, *(branch.dependencies if branch else ()))
+    upstream = {row.turn_ref: row.quote_ref for row in source_rows if row.quote_ref}
+    frontier = list(dependencies)
+    while frontier:
+        ref = upstream.get(frontier.pop())
+        if ref and ref not in dependencies:
+            dependencies.add(ref)
+            frontier.append(ref)
     stamps = tuple(
-        (row.turn_ref, fingerprint(row))
-        for row in (*records, *(branch.dependencies if branch else ()))
-        if row.turn_ref in dependencies
+        (row.turn_ref, fingerprint(row)) for row in source_rows if row.turn_ref in dependencies
     )
     decision = policy.decide(turn, history)
     if isinstance(decision, Resolution):
