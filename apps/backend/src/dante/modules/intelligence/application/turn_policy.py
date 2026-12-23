@@ -123,7 +123,7 @@ _QUERY = re.compile(
 _FOLLOW_UP = (
     r"(?P<recheck>ricontrolla|check again|recheck) (?:e|and) "
     r"(?P<publish>pubblica|publish|post) (?P<at_most_one>un solo avviso|one alert|a single alert) "
-    rf"(?P<private_panel>nel mio pannello|in my (?:private )?panel)(?: (?P<before>(?:prima delle|before) {_CLOCK}))?"
+    rf"(?P<private_panel>in notifiche|in notifications|nel mio pannello|in my (?:private )?panel)(?: (?P<before>(?:prima delle|before) {_CLOCK}))?"
 )
 _WATCH = re.compile(
     r"(?P<when_absent>se ora non ci sono|if (?:there is no window now|not now|none now)),? "

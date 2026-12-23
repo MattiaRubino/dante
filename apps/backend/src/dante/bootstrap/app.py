@@ -77,6 +77,8 @@ from dante.modules.temporal.session_panel_api import router as temporal_session_
 from dante.modules.temporal.temporal_constraint_api import (
     router as temporal_constraint_router,
 )
+from dante.modules.watches.api import router as notification_router
+from dante.modules.watches.runtime import WatchRuntime
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.runtime import DatabaseRuntime
 from dante.platform.http.problem import RequestContextMiddleware, install_problem_handlers
@@ -84,7 +86,7 @@ from dante.platform.observability.middleware import ObservabilityMiddleware
 from dante.platform.observability.runtime import create_observability_runtime
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, watches: WatchRuntime | None = None) -> FastAPI:
     """Create a fully validated DANTE backend application instance."""
     effective_settings = settings if settings is not None else Settings()
     expose_openapi = effective_settings.env is not Environment.PROD
@@ -105,6 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = effective_settings
+    app.state.watch_authority = watches if expose_openapi else None
     app.state.observability_runtime = observability_runtime
 
     app.add_middleware(AuthRequestBodyLimitMiddleware)
@@ -118,6 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_problem_handlers(app)
     app.include_router(auth_router)
     app.include_router(chat_router)
+    app.include_router(notification_router)
     app.include_router(auth_m5_router)
     app.include_router(auth_m5_provider_router)
     app.include_router(auth_m5_passkey_router)

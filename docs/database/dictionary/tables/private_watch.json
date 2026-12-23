@@ -295,6 +295,18 @@
         "meaning": "Permanent impediment at termination. No diagnostic text, calendar or user content.",
         "semantic_type": null,
         "value_contract": "From 20261222_213 the owner writes SOURCE_REMOVED or CAPACITY on failure. Null otherwise or for older evidence."
+      },
+      {
+        "name": "opened_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "First authenticated opening of the individual private notification. Listing, rendering the badge or rechecking availability does not open it.",
+        "semantic_type": null,
+        "value_contract": "From 20261222_214. Null until the owner opens the published card. No implied acceptance, preference, reservation or proof of comprehension."
       }
     ],
     "primary_key": {
@@ -494,7 +506,8 @@
           "nodes",
           "units",
           "exams",
-          "failure"
+          "failure",
+          "opened_at"
         ],
         "grant_option": false
       }

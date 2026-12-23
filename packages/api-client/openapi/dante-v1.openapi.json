@@ -4859,6 +4859,43 @@
         "title": "CandidateIntervalResponse",
         "type": "object"
       },
+      "Card": {
+        "properties": {
+          "decided": {
+            "format": "date-time",
+            "title": "Decided",
+            "type": "string"
+          },
+          "observed": {
+            "format": "date-time",
+            "title": "Observed",
+            "type": "string"
+          },
+          "opened": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        },
+        "required": ["ref", "window", "observed", "decided", "opened"],
+        "title": "Card",
+        "type": "object"
+      },
       "ChatChange": {
         "additionalProperties": false,
         "properties": {
@@ -5490,6 +5527,31 @@
         "title": "ChatWindow",
         "type": "object"
       },
+      "CheckResult": {
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Window"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed": {
+            "format": "date-time",
+            "title": "Observed",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "required": ["status", "observed", "first"],
+        "title": "CheckResult",
+        "type": "object"
+      },
       "ChronologyCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -5659,6 +5721,29 @@
           "replayed"
         ],
         "title": "ConditionalEvaluationResponse",
+        "type": "object"
+      },
+      "ConfirmWatch": {
+        "additionalProperties": false,
+        "properties": {
+          "clause": {
+            "format": "uuid",
+            "title": "Clause",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          }
+        },
+        "required": ["id", "request", "clause"],
+        "title": "ConfirmWatch",
         "type": "object"
       },
       "ConfirmationCommand": {
@@ -9449,6 +9534,112 @@
         "title": "Interval",
         "type": "object"
       },
+      "Item": {
+        "properties": {
+          "cadence": {
+            "title": "Cadence",
+            "type": "integer"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Card"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "following": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Following"
+          },
+          "impaired": {
+            "title": "Impaired",
+            "type": "boolean"
+          },
+          "last_valid": {
+            "format": "date-time",
+            "title": "Last Valid",
+            "type": "string"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "span": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "state",
+          "revision",
+          "deadline",
+          "span",
+          "zone",
+          "seconds",
+          "cadence",
+          "last_valid",
+          "following",
+          "missed",
+          "unknown",
+          "impaired",
+          "failure",
+          "card"
+        ],
+        "title": "Item",
+        "type": "object"
+      },
       "JsonValue": {},
       "LifeAreaAssignmentResponse": {
         "additionalProperties": false,
@@ -9916,6 +10107,100 @@
         },
         "required": ["client_ref"],
         "title": "NewPlannedRow",
+        "type": "object"
+      },
+      "NotificationBadge": {
+        "properties": {
+          "unread": {
+            "minimum": 0.0,
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": ["unread"],
+        "title": "NotificationBadge",
+        "type": "object"
+      },
+      "NotificationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More"
+          },
+          "more_offers": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Offers"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "title": "Offers",
+            "type": "array"
+          }
+        },
+        "required": ["items", "offers", "more", "more_offers"],
+        "title": "NotificationPage",
+        "type": "object"
+      },
+      "NotificationQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "offers_before": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offers Before"
+          },
+          "section": {
+            "enum": ["notifications", "monitoring", "history"],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": ["section"],
+        "title": "NotificationQuery",
         "type": "object"
       },
       "ObjectiveBatchCorrection": {
@@ -11799,6 +12084,49 @@
           "replayed_source_count"
         ],
         "title": "OccurrenceWindowCheckpointResponse",
+        "type": "object"
+      },
+      "Offer": {
+        "properties": {
+          "clause": {
+            "format": "uuid",
+            "title": "Clause",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms"
+          }
+        },
+        "required": ["id", "request", "clause", "terms"],
+        "title": "Offer",
+        "type": "object"
+      },
+      "OpenNotification": {
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "format": "uuid",
+            "title": "Card",
+            "type": "string"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": ["ref", "card"],
+        "title": "OpenNotification",
         "type": "object"
       },
       "OrderEntry": {
@@ -14584,6 +14912,30 @@
         "title": "ReauthenticateRequest",
         "type": "object"
       },
+      "Receipt": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "original": {
+            "title": "Original",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "watch": {
+            "format": "uuid",
+            "title": "Watch",
+            "type": "string"
+          }
+        },
+        "required": ["watch", "original", "revision", "current"],
+        "title": "Receipt",
+        "type": "object"
+      },
       "ReconciliationCommand": {
         "additionalProperties": false,
         "properties": {
@@ -16787,6 +17139,34 @@
         },
         "required": ["operation_id", "expected_material_state_ref", "rule"],
         "title": "ReviseTemporalConstraintRequest",
+        "type": "object"
+      },
+      "ReviseWatch": {
+        "additionalProperties": false,
+        "properties": {
+          "local_deadline": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$",
+            "title": "Local Deadline",
+            "type": "string"
+          },
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": ["ref", "request", "revision", "local_deadline"],
+        "title": "ReviseWatch",
         "type": "object"
       },
       "RevisedEventProfileResponse": {
@@ -20022,6 +20402,11 @@
         "title": "StartExistingEventRecurrenceRequest",
         "type": "object"
       },
+      "Status": {
+        "enum": ["WINDOW", "NO_WINDOW", "UNKNOWN", "DENIED"],
+        "title": "Status",
+        "type": "string"
+      },
       "StepDiagnosisResponse": {
         "additionalProperties": false,
         "properties": {
@@ -20119,6 +20504,29 @@
           "diagnostics"
         ],
         "title": "StepDiagnosisResponse",
+        "type": "object"
+      },
+      "StopWatch": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": ["ref", "request", "revision"],
+        "title": "StopWatch",
         "type": "object"
       },
       "StructuralExclusionRequest": {
@@ -20577,6 +20985,30 @@
           "constrained_facet"
         ],
         "title": "TemporalRuleAssessment",
+        "type": "object"
+      },
+      "Terms": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "title": "Cadence",
+            "type": "integer"
+          },
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "span": {
+            "$ref": "#/components/schemas/Interval"
+          }
+        },
+        "required": ["span", "minutes", "deadline", "cadence"],
+        "title": "Terms",
         "type": "object"
       },
       "TimelineAbsoluteActivityResponse": {
@@ -22443,6 +22875,19 @@
         "title": "WatchPart",
         "type": "object"
       },
+      "WatchTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "format": "uuid",
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": ["ref"],
+        "title": "WatchTarget",
+        "type": "object"
+      },
       "WatchView": {
         "additionalProperties": false,
         "properties": {
@@ -22488,6 +22933,23 @@
         },
         "required": ["ref", "revision", "state", "deadline", "card_ref"],
         "title": "WatchView",
+        "type": "object"
+      },
+      "Window": {
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": ["start", "end"],
+        "title": "Window",
         "type": "object"
       },
       "dante__modules__temporal__api__AbsoluteIntervalPlacementRequest": {
@@ -33881,6 +34343,259 @@
         },
         "summary": "Read Chat",
         "tags": ["chat"]
+      }
+    },
+    "/api/v1/notifications/badge": {
+      "post": {
+        "operationId": "notificationBadge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationBadge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Badge",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/confirm": {
+      "post": {
+        "operationId": "notificationConfirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/list": {
+      "post": {
+        "operationId": "notificationList",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/open": {
+      "post": {
+        "operationId": "notificationOpen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenNotification"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationBadge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Opened",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/refresh": {
+      "post": {
+        "operationId": "notificationRefresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchTarget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/revise": {
+      "post": {
+        "operationId": "notificationRevise",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseWatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revise",
+        "tags": ["notifications"]
+      }
+    },
+    "/api/v1/notifications/stop": {
+      "post": {
+        "operationId": "notificationStop",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopWatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop",
+        "tags": ["notifications"]
       }
     },
     "/api/v1/temporal/activities": {

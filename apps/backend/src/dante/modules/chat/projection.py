@@ -42,7 +42,10 @@ _WATCH = {
         "Non ho attivato il controllo periodico.",
         "I have not started periodic checks.",
     ),
-    "conditional": ("L'attivazione non è verificata.", "Activation has not been verified."),
+    "conditional": (
+        "Per attivare i controlli, conferma in Notifiche → Monitoraggi.",
+        "To start checks, confirm in Notifications → Monitoring.",
+    ),
     "refused": ("L'attivazione è stata rifiutata.", "Activation was refused."),
     "access": ("Non posso attivare il controllo.", "I cannot start monitoring."),
     "reconcile": ("Non ho ancora conferma dell'attivazione.", "I cannot yet confirm activation."),
@@ -154,9 +157,9 @@ def present(
                 return None
             deadline = intent.conditional_request.publish_before
             lines.append(
-                f"I will check every {cadence} minutes until before {deadline:%Y-%m-%d %H:%M} ({intent.zone}). If I find a slot, I will post a single alert in your private panel. I will not move anything."
+                f"I will check every {cadence} minutes until before {deadline:%Y-%m-%d %H:%M} ({intent.zone}). If I find a slot, I will post a single alert in Notifications. I will not move anything."
                 if en
-                else f"Ricontrollerò ogni {cadence} minuti fino a prima delle {deadline:%H:%M} del {deadline:%Y-%m-%d} ({intent.zone}). Se trovo spazio inserirò un solo avviso nel tuo pannello privato. Non sposterò nulla."
+                else f"Ricontrollerò ogni {cadence} minuti fino a prima delle {deadline:%H:%M} del {deadline:%Y-%m-%d} ({intent.zone}). Se trovo spazio inserirò un solo avviso in Notifiche. Non sposterò nulla."
             )
         else:
             lines.append(_WATCH[state.status if state else outcome.reason][en])

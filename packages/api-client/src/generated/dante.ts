@@ -56,9 +56,11 @@ import type {
   ChatReceipt,
   ChatSend,
   ChatWindow,
+  CheckResult,
   ChronologyCandidatePage,
   ConditionalEvaluationRequest,
   ConditionalEvaluationResponse,
+  ConfirmWatch,
   ConfirmationCommand,
   ConfirmationHistoryResponse,
   ConfirmationResponse,
@@ -115,6 +117,9 @@ import type {
   MaterializedActivityOriginResponse,
   MovementPolicyMutationResponse,
   MutationRequest,
+  NotificationBadge,
+  NotificationPage,
+  NotificationQuery,
   ObjectiveCreateCommand,
   ObjectiveDefinitionReviseCommand,
   ObjectiveDefinitionReviseResponse,
@@ -139,6 +144,7 @@ import type {
   OccurrenceScheduleResponse,
   OccurrenceWindowCheckpointRequest,
   OccurrenceWindowCheckpointResponse,
+  OpenNotification,
   OutcomeCommand,
   OutcomeHistoryResponse,
   OutcomeResponse,
@@ -187,6 +193,7 @@ import type {
   RealityPolicyCommand,
   RealityPolicyResponse,
   ReauthenticateRequest,
+  Receipt,
   ReconciliationCommand,
   ReconciliationHistoryResponse,
   ReconciliationResponse,
@@ -224,6 +231,7 @@ import type {
   RevisePlanDependencyBody,
   ReviseScheduleRequest,
   ReviseTemporalConstraintRequest,
+  ReviseWatch,
   RevisedEventProfileResponse,
   RevisedScheduleAbsoluteResponse,
   RevisedScheduleCoarseResponse,
@@ -275,6 +283,7 @@ import type {
   SkipOccurrenceRequest,
   StartExistingActivityRecurrenceRequest,
   StartExistingEventRecurrenceRequest,
+  StopWatch,
   StructuralExclusionRequest,
   StructuralExclusionResponse,
   TagOperationRequest,
@@ -305,6 +314,7 @@ import type {
   UnscheduleScheduleRequest,
   UnscheduledScheduleResponse,
   VisibilityLifeAreaRequest,
+  WatchTarget,
 } from './model';
 
 export type authBeginAppleAuthenticationResponse200 = {
@@ -4797,6 +4807,411 @@ export const chatWindow = async (
     status: res.status,
     headers: res.headers,
   } as chatWindowResponse;
+};
+
+export type notificationBadgeResponse200 = {
+  data: NotificationBadge;
+  status: 200;
+};
+
+export type notificationBadgeResponseSuccess = notificationBadgeResponse200 & {
+  headers: Headers;
+};
+export type notificationBadgeResponse = notificationBadgeResponseSuccess;
+
+export const getNotificationBadgeUrl = () => {
+  return `/api/v1/notifications/badge`;
+};
+
+/**
+ * @summary Badge
+ */
+export const notificationBadge = async (
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationBadgeResponse> => {
+  const res = await (fetchFn ?? fetch)(getNotificationBadgeUrl(), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationBadgeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationBadgeResponse;
+};
+
+export type notificationConfirmResponse200 = {
+  data: Receipt;
+  status: 200;
+};
+
+export type notificationConfirmResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type notificationConfirmResponseSuccess =
+  notificationConfirmResponse200 & {
+    headers: Headers;
+  };
+export type notificationConfirmResponseError =
+  notificationConfirmResponse422 & {
+    headers: Headers;
+  };
+
+export type notificationConfirmResponse =
+  notificationConfirmResponseSuccess | notificationConfirmResponseError;
+
+export const getNotificationConfirmUrl = () => {
+  return `/api/v1/notifications/confirm`;
+};
+
+/**
+ * @summary Confirm
+ */
+export const notificationConfirm = async (
+  confirmWatch: ConfirmWatch,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationConfirmResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getNotificationConfirmUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(confirmWatch),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationConfirmResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationConfirmResponse;
+};
+
+export type notificationListResponse200 = {
+  data: NotificationPage;
+  status: 200;
+};
+
+export type notificationListResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type notificationListResponseSuccess = notificationListResponse200 & {
+  headers: Headers;
+};
+export type notificationListResponseError = notificationListResponse422 & {
+  headers: Headers;
+};
+
+export type notificationListResponse =
+  notificationListResponseSuccess | notificationListResponseError;
+
+export const getNotificationListUrl = () => {
+  return `/api/v1/notifications/list`;
+};
+
+/**
+ * @summary Listing
+ */
+export const notificationList = async (
+  notificationQuery: NotificationQuery,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationListResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getNotificationListUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(notificationQuery),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationListResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationListResponse;
+};
+
+export type notificationOpenResponse200 = {
+  data: NotificationBadge;
+  status: 200;
+};
+
+export type notificationOpenResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type notificationOpenResponseSuccess = notificationOpenResponse200 & {
+  headers: Headers;
+};
+export type notificationOpenResponseError = notificationOpenResponse422 & {
+  headers: Headers;
+};
+
+export type notificationOpenResponse =
+  notificationOpenResponseSuccess | notificationOpenResponseError;
+
+export const getNotificationOpenUrl = () => {
+  return `/api/v1/notifications/open`;
+};
+
+/**
+ * @summary Opened
+ */
+export const notificationOpen = async (
+  openNotification: OpenNotification,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationOpenResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getNotificationOpenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(openNotification),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationOpenResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationOpenResponse;
+};
+
+export type notificationRefreshResponse200 = {
+  data: CheckResult;
+  status: 200;
+};
+
+export type notificationRefreshResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type notificationRefreshResponseSuccess =
+  notificationRefreshResponse200 & {
+    headers: Headers;
+  };
+export type notificationRefreshResponseError =
+  notificationRefreshResponse422 & {
+    headers: Headers;
+  };
+
+export type notificationRefreshResponse =
+  notificationRefreshResponseSuccess | notificationRefreshResponseError;
+
+export const getNotificationRefreshUrl = () => {
+  return `/api/v1/notifications/refresh`;
+};
+
+/**
+ * @summary Refresh
+ */
+export const notificationRefresh = async (
+  watchTarget: WatchTarget,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationRefreshResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getNotificationRefreshUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(watchTarget),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationRefreshResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationRefreshResponse;
+};
+
+export type notificationReviseResponse200 = {
+  data: Receipt;
+  status: 200;
+};
+
+export type notificationReviseResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type notificationReviseResponseSuccess =
+  notificationReviseResponse200 & {
+    headers: Headers;
+  };
+export type notificationReviseResponseError = notificationReviseResponse422 & {
+  headers: Headers;
+};
+
+export type notificationReviseResponse =
+  notificationReviseResponseSuccess | notificationReviseResponseError;
+
+export const getNotificationReviseUrl = () => {
+  return `/api/v1/notifications/revise`;
+};
+
+/**
+ * @summary Revise
+ */
+export const notificationRevise = async (
+  reviseWatch: ReviseWatch,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationReviseResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getNotificationReviseUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(reviseWatch),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationReviseResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationReviseResponse;
+};
+
+export type notificationStopResponse200 = {
+  data: Receipt;
+  status: 200;
+};
+
+export type notificationStopResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type notificationStopResponseSuccess = notificationStopResponse200 & {
+  headers: Headers;
+};
+export type notificationStopResponseError = notificationStopResponse422 & {
+  headers: Headers;
+};
+
+export type notificationStopResponse =
+  notificationStopResponseSuccess | notificationStopResponseError;
+
+export const getNotificationStopUrl = () => {
+  return `/api/v1/notifications/stop`;
+};
+
+/**
+ * @summary Stop
+ */
+export const notificationStop = async (
+  stopWatch: StopWatch,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<notificationStopResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getNotificationStopUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(stopWatch),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: notificationStopResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as notificationStopResponse;
 };
 
 export type createActivityApiV1TemporalActivitiesPostResponse201 = {

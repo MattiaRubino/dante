@@ -41,6 +41,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if settings.env in {Environment.LOCAL, Environment.UAT}:
             await stack.enter_async_context(recovery_worker(database_runtime.session_factory))
 
+        watches = getattr(app.state, "watch_authority", None)
+        if watches is not None and settings.env in {
+            Environment.LOCAL,
+            Environment.UAT,
+            Environment.DEV,
+        }:
+            await stack.enter_async_context(watches.running(database_runtime.session_factory))
+
         auth_runtime = await create_auth_runtime(
             settings=settings.auth,
             database_runtime=database_runtime,

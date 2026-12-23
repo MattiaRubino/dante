@@ -164,6 +164,7 @@ class PrivateWatchRow(Base):
     units: Mapped[int] = mapped_column(BigInteger)
     exams: Mapped[int] = mapped_column(BigInteger)
     failure: Mapped[str | None] = mapped_column(Text)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WatchRevisionRow(Base):

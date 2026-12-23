@@ -1,6 +1,6 @@
 """Private owner inventory. Commands commit independently of the original conversation."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid5
 
@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.chat.access import require_interactive
-from dante.modules.chat.availability import Historical
+from dante.modules.chat.availability import Historical, Terms
 from dante.modules.chat.contracts import ChatOutcomeQuery, ReadPart
 from dante.modules.temporal.availability import Status, Window, assess
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
@@ -40,11 +40,20 @@ from .receipts import lookup
 
 
 @dataclass(frozen=True, slots=True)
+class Offer:
+    id: UUID
+    request: UUID
+    clause: UUID
+    terms: Terms
+
+
+@dataclass(frozen=True, slots=True)
 class Card:
     ref: UUID
     window: Window
     observed: datetime
     decided: datetime
+    opened: datetime | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +113,131 @@ class Panel:
         live = await require_interactive(db, self.ctx, self.idle, lock=True, stop=stop)
         now = await authorized(db, self.policy, f, root, control=True)
         return f, now, min(f.valid_until, root.ends_at, live.valid_until)
+
+    async def opened(self, ref: UUID, card: UUID) -> datetime:
+        """The verified card is immutable. Record only its first opening."""
+        async with self.factory.begin() as db:
+            item = await self._item(db, ref)
+            if not item.card or item.card.ref != card:
+                raise WorkError("missing")
+            w, _, now, _ = await self._watch(db, ref)
+            if now < item.card.decided:
+                raise WorkError("unavailable")
+            if w.opened_at is None:
+                w.opened_at = now
+            return w.opened_at
+
+    async def unread(self) -> int:
+        async with self.factory.begin() as db:
+            await require_interactive(db, self.ctx, self.idle)
+            pairs = (
+                await db.execute(
+                    select(Watch.watch_ref, Watch.epoch)
+                    .join(
+                        Publication,
+                        (Publication.watch_ref == Watch.watch_ref)
+                        & (Publication.account_ref == Watch.account_ref)
+                        & (Publication.self_person_ref == Watch.self_person_ref),
+                    )
+                    .where(
+                        Watch.account_ref == self.owner.account,
+                        Watch.self_person_ref == self.owner.person,
+                        Watch.state == "PUBLISHED",
+                        Watch.opened_at.is_(None),
+                    )
+                )
+            ).all()
+            count = 0
+            fences: dict[int, Fence] = {}
+            for ref, epoch in pairs:
+                if epoch not in fences:
+                    f, _, _ = await self._scope(db, epoch)
+                    fences[epoch] = f
+                profile = self.policy.profile(fences[epoch], ref)
+                if profile.expose and not profile.revoked and profile.source != "REMOVED":
+                    count += 1
+            await require_interactive(db, self.ctx, self.idle, lock=True)
+            return count
+
+    async def cadence(self) -> int | None:
+        """Advertise a profile only when the server can also accept and run it."""
+        async with self.factory.begin() as db:
+            try:
+                f, at, _ = await self._scope(db)
+                epoch = await guard(db, f)
+                profile = self.policy.profile(f, None)
+                if (
+                    profile.ready
+                    and profile.cadence_minutes == 15
+                    and at + timedelta(minutes=profile.cadence_minutes)
+                    < min(f.valid_until, epoch.ends_at)
+                ):
+                    return profile.cadence_minutes
+            except WorkError:
+                return None
+        return None
+
+    async def offers(self, before: UUID | None = None) -> tuple[list[Offer], UUID | None]:
+        """Only live, unconfirmed conversation heads may propose a mandate."""
+        async with self.factory.begin() as db:
+            try:
+                f, now, _ = await self._scope(db)
+                epoch = await guard(db, f)
+            except WorkError:
+                return [], None
+            profile = self.policy.profile(f, None)
+            if not profile.ready:
+                return [], None
+            prior = (
+                select(Command.envelope_ref)
+                .where(
+                    Command.account_ref == self.owner.account,
+                    Command.self_person_ref == self.owner.person,
+                    Command.turn_ref == Turn.turn_ref,
+                    Command.kind == "CREATE",
+                )
+                .exists()
+            )
+            query = (
+                select(
+                    Conversation.client_ref,
+                    Turn.turn_ref,
+                    Turn.request_ref,
+                    Turn.availability_receipt,
+                )
+                .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+                .where(
+                    Conversation.account_ref == self.owner.account,
+                    Conversation.head_ref == Turn.turn_ref,
+                    Conversation.deleted.is_(False),
+                    Conversation.archived.is_(False),
+                    Turn.status == "completed",
+                    Turn.availability_receipt.is_not(None),
+                    prior.is_(False),
+                )
+            )
+            if before is not None:
+                query = query.where(Turn.turn_ref < before)
+            rows = (await db.execute(query.order_by(Turn.turn_ref.desc()).limit(21))).all()
+            result = []
+            for chat, _, request, raw in rows[:20]:
+                if not raw:
+                    continue
+                record = Historical.load(raw)
+                terms, part = record.offer, record.conditional
+                if (
+                    terms
+                    and part
+                    and terms.cadence == profile.cadence_minutes
+                    and terms.span.zone == self.ctx.effective_zone_id
+                    and now + timedelta(minutes=terms.cadence) < terms.deadline <= epoch.ends_at
+                    and (terms.deadline - now - timedelta.resolution)
+                    // timedelta(minutes=terms.cadence)
+                    <= profile.capacity
+                ):
+                    result.append(Offer(chat, request, part.clause, terms))
+            await authorized(db, self.policy, f, epoch)
+            return result, rows[19][1] if len(rows) > 20 else None
 
     async def confirm(self, q: ChatOutcomeQuery, clause: UUID) -> Receipt:
         """Explicit confirmation of a server-issued offer. Never parse a replay."""
@@ -231,7 +365,12 @@ class Panel:
             return CheckResult(result.status, result.observed, result.first)
 
     async def inventory(
-        self, *, before: UUID | None = None, active: bool = False, limit: int = 20
+        self,
+        *,
+        before: UUID | None = None,
+        active: bool = False,
+        limit: int = 20,
+        section: str | None = None,
     ) -> tuple[Item, ...]:
         if not 1 <= limit <= 100:
             raise WorkError("page")
@@ -240,8 +379,12 @@ class Panel:
             query = select(Watch.watch_ref).where(
                 Watch.account_ref == self.owner.account, Watch.self_person_ref == self.owner.person
             )
-            if active:
+            if active or section == "monitoring":
                 query = query.where(Watch.state == "ACTIVE")
+            elif section == "notifications":
+                query = query.where(Watch.state == "PUBLISHED")
+            elif section == "history":
+                query = query.where(Watch.state != "ACTIVE")
             if before:
                 if not await db.get(Watch, (*self.owner.key, before)):
                     raise WorkError("missing")
@@ -250,8 +393,9 @@ class Panel:
             items = []
             for ref in refs:
                 item = await self._item(db, ref)
-                if not active or item.state == "ACTIVE":
-                    items.append(item)
+                if (active or section == "monitoring") and item.state != "ACTIVE":
+                    continue
+                items.append(replace(item, card=None) if section == "history" else item)
             return tuple(items)
 
     async def read(self, ref: UUID) -> Item:
@@ -321,6 +465,7 @@ class Panel:
                         Window(pub.window_start, pub.window_end),
                         c.observed_at,
                         pub.decided_at,
+                        w.opened_at,
                     )
         impaired = w.state == "ACTIVE" and (
             not profile.check

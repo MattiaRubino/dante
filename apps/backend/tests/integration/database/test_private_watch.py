@@ -31,6 +31,7 @@ from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.modules.watches.availability import Calendar, Profile, serve
 from dante.modules.watches.commands import Control
 from dante.modules.watches.panel import Panel
+from dante.modules.watches.runtime import WatchRuntime
 from dante.modules.watches.worker import Worker, finish
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
@@ -244,6 +245,26 @@ async def test_two_observers_recheck_concurrent_insertion_then_publish_one_histo
     assert (await panel.refresh(a.watch)).status == "NO_WINDOW"
     assert await panel.read(a.watch) == first
     assert await counts(s) == (1, 1, 1)
+    assert await panel.unread() == 1
+    assert (await panel.inventory(section="notifications"))[0].card == first.card
+    assert (await panel.inventory(section="history"))[0].card is None
+    assert await panel.unread() == 1
+    with pytest.raises(WorkError, match="missing"):
+        await panel.opened(a.watch, uuid7())
+    assert await panel.unread() == 1
+    access.settings = replace(ENABLED, expose=False)
+    assert await panel.unread() == 0
+    with pytest.raises(WorkError, match="missing"):
+        await panel.opened(a.watch, first.card.ref)
+    access.settings = ENABLED
+    opened = await asyncio.gather(
+        panel.opened(a.watch, first.card.ref), panel.opened(a.watch, first.card.ref)
+    )
+    assert tuple(opened) == (s.at, s.at)
+    s.at += MIN
+    assert await panel.opened(a.watch, first.card.ref) == opened[0]
+    assert await panel.unread() == 0
+    assert (await panel.read(a.watch)).card == replace(first.card, opened=opened[0])
     access.settings = replace(access.settings, expose=False)
     assert (await panel.read(a.watch)).card is None
 
@@ -541,3 +562,47 @@ async def test_late_restart_reads_once_then_keeps_original_grid(home: Scenario) 
     assert item.last_valid == s.at
     assert item.missed == 3
     assert item.following == BASE + 75 * MIN
+
+
+async def test_global_confirmation_requires_live_worker_and_only_current_offer(
+    home: Scenario,
+) -> None:
+    access = Access(home)
+    runtime = WatchRuntime(access, (home.fence,))
+    panel = replace(access.panel, policy=runtime)
+    await prepare(home)
+    assert await panel.cadence() is None
+    async with runtime.running(home.factory):
+        assert await panel.cadence() == 15
+        q, clause = await offer(home)
+        proposals, cursor = await panel.offers()
+        assert cursor is None
+        (proposal,) = proposals
+        assert proposal.clause == clause
+        assert proposal.terms.cadence == 15
+        assert await counts(home) == (0, 0, 0)
+        receipt = await panel.confirm(q, clause)
+        assert await panel.offers() == ([], None)
+        assert (await panel.inventory(section="monitoring"))[0].ref == receipt.watch
+        assert not await panel.inventory(section="history")
+    assert await panel.cadence() is None
+    assert (await panel.read(receipt.watch)).impaired
+    assert (await panel.control(uuid4(), Control(receipt.watch, 1))).current == "STOPPED"
+    assert (await panel.inventory(section="history"))[0].ref == receipt.watch
+
+
+async def test_deleted_unconfirmed_turn_never_becomes_a_monitor(home: Scenario) -> None:
+    access = Access(home)
+    await prepare(home)
+    q, clause = await offer(home)
+    async with home.factory.begin() as db:
+        history = await outcome(db, home.ctx.principal.account_ref, q)
+        await change(
+            db,
+            home.ctx.principal.account_ref,
+            ChatChange(id=q.id, action="delete", revision=1, turn=history.turn),
+        )
+    assert await access.panel.offers() == ([], None)
+    with pytest.raises(WorkError, match="missing"):
+        await access.panel.confirm(q, clause)
+    assert await counts(home) == (0, 0, 0)

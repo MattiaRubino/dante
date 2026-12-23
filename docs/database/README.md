@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261222_213` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261222_214` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -15,7 +15,7 @@
 
 ## Private availability receipts
 
-Revision `20261222_212` adds a nullable historical receipt on `chat_turn` without backfill or new grants on watch state. Revision `20261222_213` records a bounded failure cause on `private_watch`. Older rows with no proven cause remain unclassified. Topology counts are unchanged. Drain older chat deleters before writing receipts. Application deletion must clear the receipt alongside the text. Independent commands retain their existing scope and references. Keep writers closed during rollback and correct forward.
+Revision `20261222_212` adds a nullable historical receipt on `chat_turn` without backfill or new grants on watch state. Revision `20261222_213` records a bounded failure cause on `private_watch`. Older rows with no proven cause remain unclassified. Revision `20261222_214` persists the first opening of a single card on `private_watch`. No backfill or change to the publication itself. Topology counts are unchanged. Drain older chat deleters before writing receipts. Application deletion must clear the receipt alongside the text. Independent commands retain their existing scope and references. Keep writers closed during rollback and correct forward.
 
 ## Personal availability on the candidate
 

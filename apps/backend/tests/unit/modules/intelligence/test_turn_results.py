@@ -31,7 +31,7 @@ LATER = NOW + timedelta(minutes=1)
 QUERY = "Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi."
 REQUEST = (
     QUERY
-    + " Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio pannello prima delle 14. Non spostare niente."
+    + " Se ora non ci sono, ricontrolla e pubblica un solo avviso in Notifiche prima delle 14. Non spostare niente."
 )
 SLOT = NOW.replace(hour=14, minute=30)
 A = tuple((NOW.replace(hour=h), NOW.replace(hour=h, minute=30)) for h in (14, 15, 16))
@@ -95,7 +95,7 @@ def test_disjoint_half_hours_cannot_be_added_and_only_verified_state_allows_a_pr
     assert watch.admission == "ACCEPTED"
     assert ("every 15 minutes" if locale == "en" else "ogni 15 minuti") in shown.text
     assert "14:00" in shown.text
-    assert ("private panel" if locale == "en" else "pannello privato") in shown.text
+    assert ("Notifications" if locale == "en" else "Notifiche") in shown.text
     assert str(access.owner) not in repr(shown)
     withheld = present(ctx, replace(access, panel=False), NOW, match, active(ctx))
     assert withheld

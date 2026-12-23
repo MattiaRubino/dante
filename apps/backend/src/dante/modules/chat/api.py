@@ -11,6 +11,7 @@ from dante.auth.dependencies import get_auth_service
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
 from dante.modules.intelligence.application.private_read import ReadOperation
+from dante.modules.watches.api import for_owner
 from dante.platform.config.settings import Environment
 
 from .access import private_read, require_interactive
@@ -98,10 +99,17 @@ async def send(q: ChatSend, request: Request, ctx: Context, tasks: BackgroundTas
     if env not in {Environment.LOCAL, Environment.UAT, Environment.DEV}:
         raise problem("disabled", 503)
     factory = sessions(request)
+    notifications = for_owner(request, ctx)
+    cadence = await notifications.cadence() if notifications else None
     try:
         async with factory.begin() as db:
             receipt, job = await admit(
-                db, ctx.principal, q, get_auth_service(request).session_idle_seconds, identity=ctx
+                db,
+                ctx.principal,
+                q,
+                get_auth_service(request).session_idle_seconds,
+                identity=ctx,
+                watch_cadence=cadence,
             )
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) in {"40001", "40P01"}:
