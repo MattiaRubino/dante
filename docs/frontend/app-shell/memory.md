@@ -1,6 +1,6 @@
 # Conoscenza personale e memoria delle chat
 
-[Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Esito B08](../../workstreams/44-implementation-plan/registro.md#esito-b08)
+[Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Stato H09](../../workstreams/44-implementation-plan/registro.md#memoria-h09)
 
 ## Sincronizzazione con la chat
 
@@ -24,7 +24,7 @@ Dante valuta le nuove informazioni personali senza chiederti di attivare la racc
 - **Deduzioni** mostra l’orario comune quando le dichiarazioni su casa e ufficio concordano. «Non dedurlo più» conserva i due orari separati e impedisce di ricavare di nuovo l’orario comune, anche cambiando lingua.
 - **Divieti** distingue gli orari del pranzo dagli acquisti. «Non memorizzare questo tipo di informazione» chiede conferma prima di eliminare gli orari e bloccare quelli successivi. La rimozione di un divieto richiede conferma e lascia fuori i dati esclusi in precedenza.
 
-La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede una fonte ancora disponibile nel ramo corrente. «Isola chat» impedisce lo scambio di sintesi. La memoria personale resta disponibile anche fra due chat isolate. Ad esempio, se scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la dichiarazione di origine e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
+Il riuso richiede una fonte disponibile nel ramo corrente. «Isola chat» impedisce lo scambio di sintesi. La conoscenza personale resta disponibile anche fra due chat isolate. Ad esempio, se scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la dichiarazione di origine e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
 
 ## Fasce escluse per attività
 
@@ -32,7 +32,7 @@ In ogni attività, «Fascia esclusa» indica il divieto espresso in chat e quand
 
 ## Cambiare idea
 
-Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» rimuove automaticamente quel solo collegamento se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione dalle impostazioni impediscono il ritiro implicito.
+Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» rimuove automaticamente quel solo collegamento se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione da Conoscenza personale impediscono il ritiro implicito.
 
 Per una preferenza adottata, «Per Inglese non preferisco più la sera, ora preferisco la mattina» mostra sera → mattina e chiede conferma. Se non indichi una nuova fascia Dante propone di rimuovere soltanto quella di base. Durata ed eccezioni restano indipendenti.
 
@@ -44,11 +44,11 @@ Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia sol
 
 Per escludere le preferenze da una singola lettura dell’agenda o da un confronto tra corsi, aggiungi alla domanda [«Ignora le mie preferenze per questa risposta»](../home/chat.md#preferenze-singola-risposta). Le regole salvate restano invariate.
 
-Il comando in chat «Sospendi la memoria» sospende le sintesi e la personalizzazione tramite preferenze. La conoscenza personale rimane consultabile e le dichiarazioni pertinenti continuano a seguire le proprie regole. I piani settimanali rispettano i divieti orari espliciti. «Riattiva memoria» rende nuovamente applicabili le preferenze rimaste valide.
+Il comando in chat «Sospendi la memoria» sospende le sintesi e l’uso delle preferenze. Durante la pausa puoi consultare e rimuovere le preferenze, mentre il salvataggio di nuovi valori di preferenza è sospeso. I piani settimanali rispettano i divieti orari già registrati. Le dichiarazioni personali dirette restano disponibili, correggibili e soggette alle proprie esclusioni. «Riattiva memoria» rende nuovamente applicabili le preferenze rimaste valide.
 
 ## Eliminare
 
-Ogni cancellazione mostra il perimetro e richiede conferma. Annullare lascia i valori invariati.
+Per le voci già adottate, ogni cancellazione mostra il perimetro e richiede conferma. Annullare lascia i valori invariati. Il ripensamento immediato sulla dichiarazione appena fatta segue il caso descritto in [Cambiare idea](#cambiare-idea).
 
 | Comando | Cosa elimina |
 |---|---|

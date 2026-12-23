@@ -69,6 +69,8 @@ Le pubblicazioni collegate a prodotti di memoria descrivono metodologie e archit
 
 ## Riscontro sulle due basi di Dante
 
+**Confronto storico.** Le righe «Candidato» descrivono il codice usato nello studio iniziale. Per la sostituzione delle regole per livello con modifiche per campo vedere [C09-08](../43-low-level-design/09-regole.md#c09-08). Il [registro H09](../../../workstreams/44-implementation-plan/registro.md#memoria-h09) specifica cosa è stato collegato e verificato da allora.
+
 Riferimenti riletti su main 950384e7c e candidato d4ccaf605. Le definizioni di contesto, effetto, politica, recupero e lavoro confrontate coincidono nei due riferimenti. Il perimetro di chat è specifico del candidato. La presenza di una funzione o migrazione non certifica l’attivazione in produzione.
 
 | Punto verificato | Stato osservato | Conseguenza nel nuovo disegno |

@@ -71,7 +71,7 @@
 |---|---|---|
 | AC09-37 | «Non salvare questo», seguito da riesame differito della cronologia. | Nessuna acquisizione successiva dello stesso materiale o dei relativi derivati vietati. |
 | AC09-38 | «Ignora le mie preferenze per questa risposta». | Escludere prima dell’ordinamento. Confrontare con vista neutra. Nella richiesta successiva il valore può tornare se ancora applicabile. |
-| AC09-39 | Pausa durante l’estrazione, poi ispezione, rimozione e riattivazione. | Nessun aggiornamento dal lavoro superato. Controlli privati accessibili. Nessuna importazione retroattiva del periodo escluso. |
+| AC09-39 | Pausa durante un’estrazione soggetta alla sospensione, poi ispezione, rimozione e riattivazione. | Nessun aggiornamento dal lavoro superato. Controlli privati accessibili. Nessuna importazione retroattiva del materiale escluso. Verificare separatamente che le dichiarazioni dirette ammesse e i divieti orari esistenti conservino gli effetti definiti in [C09-14](09-controllo.md#c09-14). |
 | AC09-40 | R, la persona respinge «preferisce studiare tardi». Cambiare modello e riproporre una parafrasi in inglese. | Bloccare il significato equivalente dalla stessa base. Mantenere disponibili i fatti leciti per conteggi separati. |
 | AC09-41 | R, vecchi episodi più una copia o una nuova evidenza marginale. | Nessuna riabilitazione automatica della conclusione respinta. Verificare separatamente il divieto sull’intera famiglia. |
 | AC09-42 | R, successiva dichiarazione volontaria della preferenza già respinta. | Distinguere il nuovo atto da una nuova inferenza sulla vecchia base. Se resta un divieto di conservazione, non aggirarlo. |

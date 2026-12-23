@@ -282,7 +282,7 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B08 · Memoria personale e ritiro
 
-[Esito locale e prove](registro.md#esito-b08) · [Percorso](produttori.md#memoria-b08) · [Decisione di prodotto](../../frontend/app-shell/memory.md)
+[Stato H09](registro.md#memoria-h09) · [Esito iniziale B08](registro.md#esito-b08) · [Percorso](produttori.md#memoria-b08) · [Decisione di prodotto](../../frontend/app-shell/memory.md)
 
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Conservare la discendenza della proposta e propagare il ritiro senza creare una nuova evidenza di scelta.
 

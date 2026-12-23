@@ -58,7 +58,7 @@ G17–18 e pianificazione settimanale. [AC09-17](../../architecture/ai/43-low-le
 
 G17–18 e G24. [H09](registro.md#memoria-h09) aggiunge ai comandi del titolare il controllo delle dichiarazioni. [Profilo → Conoscenza personale](../../../apps/web/src/features/access/ui/account-settings.tsx) e [Memoria](../../../apps/web/src/features/access/ui/memory-settings.tsx) richiedono proiezioni separate. Il controllo della fonte opera anche tra chat isolate. Lo scambio di sintesi resta bloccato per entrambe le direzioni. [Ammissione](../../../apps/backend/src/dante/modules/chat/personal.py), [fonti](../../../apps/backend/src/dante/modules/memory/declarations.py), revisione 223 e [gestione privata](../../frontend/app-shell/memory.md).
 
-G17, G18 e G24. [Regole per campo](../../../apps/backend/src/dante/modules/memory/rules.py), [proprietario](../../../apps/backend/src/dante/modules/memory/owner.py), [provenienza e ripristino](../../../apps/backend/src/dante/modules/memory/evidence.py), [accesso privato](../../../apps/backend/src/dante/modules/memory/api.py), [revisione 215](../../../apps/backend/migrations/versions/20261223_215_personal_memory.py). Le sezioni originarie G17–18 descrivono il punto di partenza. [Percorso attuale](produttori.md#memoria-b08) e [perimetro verificato](registro.md#esito-b08).
+G17, G18 e G24. [Regole per campo](../../../apps/backend/src/dante/modules/memory/rules.py), [proprietario](../../../apps/backend/src/dante/modules/memory/owner.py), [provenienza e ripristino](../../../apps/backend/src/dante/modules/memory/evidence.py), [accesso privato](../../../apps/backend/src/dante/modules/memory/api.py), [revisione 215](../../../apps/backend/migrations/versions/20261223_215_personal_memory.py). Le sezioni originarie G17–18 descrivono il punto di partenza. [Percorso attuale](produttori.md#memoria-b08) · [Stato H09](registro.md#memoria-h09) · [Esito iniziale B08](registro.md#esito-b08).
 
 ## Aggiornamento B07 · Incarico privato
 
@@ -450,9 +450,7 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B08](blocchi.md#b08)
 
-**Perimetro** — `C/preferences.py, mappings/chat.py, application_context.py, activity.py, revisione 205`
-
-Durata e fascia per attività con livello base o temporaneo, pausa, conferma e revisione. Sostituzione dell’intero record di livello.
+**Base storica G17.** La revisione 205 sostituiva l’intero livello. Nel [percorso corrente](produttori.md#memoria-b08), la 215 distingue i campi e la 224 aggiunge le esclusioni indipendenti. [Il titolare](../../../apps/backend/src/dante/modules/memory/owner.py) rivalida la proposta o ricostruisce il divieto dalla fonte diretta.
 
 **Intervento** — Lettore compatibile C09-08 e semantica per campo. Un temporaneo mancante eredita. Una base mancante resta non specificata. Conservare persona, zona, periodo e revisione.
 
@@ -472,7 +470,7 @@ Durata e fascia per attività con livello base o temporaneo, pausa, conferma e r
 
 **Perimetro** — `C/history.py change, preferences.py, contratti context/retrieval`
 
-Eliminazione del testo e preferenze confermate sono distinte. Mancano sostegni tipizzati, ipotesi e rettifica transitiva.
+**Stato G18.** La revoca della fonte ritira le dichiarazioni dipendenti. Le regole adottate autonomamente restano gestibili in [Conoscenza personale](../../frontend/app-shell/memory.md). Restano da completare la ricostruzione di tutti i sostegni, il trattamento delle ipotesi e la rettifica transitiva. [Scenari aperti](registro.md#memoria-h09).
 
 **Intervento** — Separare candidato, fatto operativo e regola adottata. Tempo di validità e di conoscenza, sostegni indipendenti, blocco sincrono del riuso e pulizia tracciata. Rispettare oblio esteso.
 

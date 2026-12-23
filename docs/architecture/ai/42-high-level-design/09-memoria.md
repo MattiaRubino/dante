@@ -51,7 +51,7 @@ La prima risposta può essere «Vuoi che cerchi uno spazio per correre prima di 
 
 ## Come funziona B+C quando la persona non dice «ricordati»
 
-Esempio positivo di riuso fra chat. L’ambito personale consente di consultare dichiarazioni precedenti per preparare proposte di giornata. Il servizio non ha una delega per modificare l’agenda. La configurazione qui descritta è illustrativa e presuppone che l’utente abbia a disposizione i controlli indicati.
+L’esempio seguente illustra la progettazione B+C per una proposta di giornata. Il riuso di una dichiarazione pertinente dipende dalla fonte. L’adozione di una regola autonoma è un’operazione distinta. Nessuna delle due autorizza a modificare l’agenda. Per le capacità effettivamente collegate e i limiti vedere [H09 nel registro](../../../workstreams/44-implementation-plan/registro.md#memoria-h09).
 
 **Decisione del proprietario per il riuso, aggiornata in H09.** La conoscenza personale appartiene alla persona nell’account. [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) ne espone origine, correzioni, divieti e ritiro. L’analisi delle nuove informazioni pertinenti è automatica. «Memoria» nelle impostazioni riguarda le chat e le loro sintesi. La separazione dei dialoghi non separa le informazioni personali ammesse. Una frase occasionale resta nel dialogo. Una dichiarazione, un’osservazione, un’ipotesi e una regola adottata hanno valore e ciclo di vita propri. Restano necessari il controllo per scopo e fonte, il trattamento dedicato delle categorie sensibili e la distinzione tra rifiuto della deduzione e divieto sulla famiglia.
 
@@ -68,7 +68,7 @@ Il vantaggio di questo percorso è che la conoscenza utile può crescere anche s
 
 ## Componenti e proprietà dei dati
 
-Per valutare cosa sopravvive al ritiro di una fonte, usare la [matrice dei controlli e delle prove indipendenti](../43-low-level-design/raccordi.md#fonti). La [compatibilità delle preferenze](../43-low-level-design/09-regole.md#c09-08) distingue il comportamento storico della pausa da un’autorizzazione per nuove famiglie di apprendimento.
+Per il ritiro di una fonte vale la [matrice dei controlli e delle prove indipendenti](../43-low-level-design/raccordi.md#fonti). Per distinguere l’isolamento di una chat, la pausa della personalizzazione, il rifiuto di una deduzione e il blocco di nuove acquisizioni vedere [C09-14](../43-low-level-design/09-controllo.md#c09-14). La [compatibilità delle preferenze](../43-low-level-design/09-regole.md#c09-08) riguarda anche la lettura delle versioni precedenti.
 
 ```mermaid
 flowchart TD

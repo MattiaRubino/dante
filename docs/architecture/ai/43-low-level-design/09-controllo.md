@@ -6,7 +6,9 @@
 
 ## C09-13 · Cosa deve poter vedere e cambiare la persona
 
-La vista privata [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) è raggiungibile anche senza la chat originale. Le due superfici usano lo stesso proprietario e la stessa revisione. Ogni cancellazione richiede riepilogo e conferma esplicita riferita all’ambito mostrato. Una modifica preserva le dimensioni omesse e supera il solo valore concorrente nello stesso ambito. Un’eccezione temporanea conserva la propria scadenza.
+La vista privata [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) resta raggiungibile anche senza la chat originale. Le modifiche nella vista e in chat usano lo stesso proprietario e la stessa revisione. Una modifica preserva le dimensioni omesse e supera il solo valore concorrente nello stesso ambito. Un’eccezione temporanea conserva la propria scadenza. La cancellazione di una voce adottata richiede riepilogo e conferma esplicita sul perimetro mostrato. Il ripensamento immediato su una dichiarazione segue [C09-14](#c09-14).
+
+**Account → Impostazioni → Memoria** gestisce le sintesi tra chat. L’apertura di questa vista non deve richiedere l’inventario personale. Il permesso per le sintesi riguarda soltanto la proiezione degli argomenti ammessi. [C09-01](09-ammissione.md#c09-01) distingue la chat isolata dalla conversazione temporanea.
 
 | Domanda | Fonti della vista e contenuto richiesto |
 |---|---|
@@ -21,7 +23,7 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 
 **Inventario e paginazione.** Una domanda esaustiva usa un elenco completo nel perimetro dichiarato, con cursore opaco legato a titolare, filtri, ordinamento e versione. Una pagina parziale dichiara che esistono altre voci. Una revoca invalida il permesso di mostrare le relative voci anche a metà navigazione. Riesaminare il cursore su una vista nuova se il vecchio perimetro non è più valido. Una pagina vuota a causa di un guasto non equivale a «non ricordo niente». L’esportazione, se disponibile, deve rispettare lo stesso controllo sui contenuti e sulle eventuali copie presso altri sistemi.
 
-**La gestione deve restare possibile durante la pausa.** Rendere disponibili ispezione amministrativa autorizzata, ulteriore restrizione, rimozione e gestione della pausa senza utilizzare il profilo per personalizzare la risposta. Se la superficie presenta le regole memorizzate, indicare che l’uso ordinario è sospeso. Non riattivare la memoria implicitamente quando la persona chiede di rimuovere un elemento.
+**Durante la pausa** restano accessibili l’ispezione e la rimozione delle preferenze. Mostrare lo stato sospeso e impedire che un intervento amministrativo riattivi la personalizzazione. Le dichiarazioni personali dirette restano soggette ai propri controlli di pertinenza, origine e ritiro. I divieti orari già adottati continuano a vincolare le proposte settimanali.
 
 <a id="c09-14"></a>
 
@@ -33,8 +35,9 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 |---|---|---|
 | «Non memorizzare quello che sto per dirti» | Nuova acquisizione, eventuale limite alla conversazione o alla categoria. | Escludere dal profilo e dai lavori futuri di estrazione, anche se la chat resta disponibile per altri usi ammessi. |
 | «Per questa risposta non tenerne conto» | Singolo uso, inclusi ricerca e ordinamento. | Ricomporre senza il dato. La regola rimane per le richieste successive ammesse. |
-| «Sospendi la memoria» | Riuso personale, nuove acquisizioni automatiche, lavori già in corso. | Bloccare le nuove dipendenze interessate. Conservare i controlli. Evidenziare se restano attivi incarichi autonomi. |
-| «Riattivala» | Capacità e famiglie già ammesse ancora valide. | Nuova verifica dei diritti, scadenze e rifiuti. Non importare automaticamente il materiale escluso durante la pausa. |
+| «Isola chat» | Sintesi in entrata e in uscita per la sola chat. | Tenere il dialogo separato. Le informazioni personali ammesse restano disponibili anche fra due chat isolate. |
+| «Sospendi la memoria» | Sintesi, uso e salvataggio di preferenze, apprendimento e lavorazioni differite interessate dalla pausa. | Bloccare le nuove dipendenze in questo perimetro. Riesaminare il lavoro in corso prima della pubblicazione. Conservare i controlli, le dichiarazioni personali ammesse e i divieti espliciti. Gli incarichi autonomi mantengono il proprio ciclo di vita. |
+| «Riattiva memoria» | Usi sospesi ancora validi. | Verificare di nuovo diritti, scadenze e rifiuti. Non importare materiale escluso, riaprire proposte scadute o attivare sintesi prive del relativo permesso. |
 | «Quella conclusione è sbagliata» | Affermazione, ambito e base respinta. | Ritirare l’inferenza e impedire una sua riproposizione equivalente dalla medesima base. Non cancellare sessioni veritiere. |
 | «Non ricavare mai dai miei orari quando preferisco studiare» | Famiglia di inferenza e fonti indicate. | Escludere anche nuove basi entro quel perimetro finché il divieto opera. Restano possibili conteggi per uno scopo ammesso. |
 | «Dimentica la preferenza di inglese» | Una proprietà, eccezione o insieme identificato. | Rimuovere la voce richiesta e bloccare la sua ricostruzione dalla stessa origine. Se base ed eccezione hanno conseguenze diverse, risolvere il perimetro prima della rimozione ampia. |
