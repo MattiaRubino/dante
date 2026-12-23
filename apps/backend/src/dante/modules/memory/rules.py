@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from typing import Literal
 from uuid import UUID
@@ -142,6 +142,28 @@ class Resolution:
             self.minutes.minutes if self.minutes else None,
             self.period.period if self.period else None,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class Application:
+    starts_inside: bool
+    overlaps: bool
+    fully_covered: bool
+
+
+def application(
+    start: datetime, end: datetime, valid_from: datetime, valid_until: datetime
+) -> Application:
+    """Compare half-open instants, including both folds of a repeated civil hour."""
+    points = (start, end, valid_from, valid_until)
+    if any(t.utcoffset() is None for t in points):
+        raise ValueError("unresolved_instant")
+    left, right, lower, upper = (t.astimezone(UTC) for t in points)
+    if left >= right or lower >= upper:
+        raise ValueError("empty_interval")
+    return Application(
+        lower <= left < upper, left < upper and lower < right, lower <= left and right <= upper
+    )
 
 
 def layers(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Level, Rule]:

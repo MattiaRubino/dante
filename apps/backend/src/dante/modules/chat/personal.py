@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.memory import declarations
+from dante.modules.memory import declarations, narrative
 from dante.modules.memory.admission import normalized
 from dante.modules.memory.owner import locked, record_source
 from dante.modules.memory.rules import Situation
@@ -24,7 +24,7 @@ from . import presentation
 
 @dataclass(frozen=True, slots=True)
 class Request:
-    kind: Literal["declare", "recall", "block_purchase", "exclude"]
+    kind: Literal["declare", "recall", "block_purchase", "exclude", "daily", "gift"]
     condition: Situation | None = None
     variable_home: bool = False
     running: bool = False
@@ -45,6 +45,10 @@ def recognize(question: str) -> Request | None:
         value,
     ):
         return Request("exclude")
+    if narrative.matches(question):
+        return Request("daily")
+    if narrative.gift(question):
+        return Request("gift")
     claim = declarations.statement(question)
     if claim:
         return Request(
@@ -84,7 +88,9 @@ async def handle(
     now: datetime,
     it: bool,
     creating: bool,
-) -> tuple[str, UUID | None]:
+    question: str,
+    parent: Turn | None,
+) -> tuple[str, UUID | int | None]:
     def say(italian: str, english: str) -> tuple[str, None]:
         return (italian if it else english), None
 
@@ -95,6 +101,42 @@ async def handle(
         )
     if not creating:
         await db.refresh(chat, ["isolated"])
+    if request.kind in ("daily", "gift"):
+        protected = (
+            bool(chat.isolated or owner.memory_paused)
+            or (await declarations.load(db, owner)).purchases
+        )
+        if request.kind == "daily":
+            today = narrative.plan(question, exclude_purchases=protected)
+            if not today:
+                raise ValueError("unresolved_daily_intent")
+            clock = f"{today.lunch_minute // 60:02}:{today.lunch_minute % 60:02}"
+            answer, _ = say(
+                f"Vuoi che cerchi uno spazio per correre oggi prima del pranzo delle {clock}?",
+                f"Would you like me to look for time to run today before lunch at {clock}?",
+            )
+            return answer, owner.memory_generation if not protected else None
+        if not protected and parent:
+            await db.refresh(parent, ["presentation_state"])
+        if (
+            not protected
+            and parent
+            and presentation.stored(parent.presentation_state).daily_generation
+            == owner.memory_generation
+            and parent.turn_ref == chat.head_ref
+            and parent.model == "boundary"
+            and not (parent.quote_ref or parent.source_ref or parent.quotation)
+            and (prior := narrative.plan(parent.question, exclude_purchases=False))
+            and prior.purchase_reported
+        ):
+            return say(
+                "In questa conversazione terrò conto che era un regalo. Non lo considero un oggetto a tua disposizione.",
+                "I'll treat that purchase as a gift in this conversation. I won't assume it's available to you.",
+            )
+        return say(
+            "Non aggiungo questa precisazione alla memoria.",
+            "I won't add this clarification to memory.",
+        )
     if chat.isolated:
         if request.kind == "recall":
             return unknown(it), None

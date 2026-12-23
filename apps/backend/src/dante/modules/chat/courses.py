@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.memory.admission import read_scope
+from dante.modules.memory.rules import application
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal.availability_guard import lock_roots
@@ -158,12 +159,18 @@ async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry
         block = matches[0]
         start, end = block.interval.start - left, block.interval.end - left
         minute = timedelta(minutes=1)
-        if not timedelta() <= start < end <= right - left or start % minute or end % minute:
+        if (
+            end <= start
+            or not application(block.interval.start, block.interval.end, left, right).fully_covered
+            or start % minute
+            or end % minute
+        ):
             raise IncompleteError
         overlap = any(
             x.schedule != block.schedule
-            and x.interval.start < block.interval.end
-            and x.interval.end > block.interval.start
+            and application(
+                block.interval.start, block.interval.end, x.interval.start, x.interval.end
+            ).overlaps
             for x in proof.occupied
         )
         series = (

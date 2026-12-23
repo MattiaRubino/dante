@@ -20,7 +20,9 @@ from dante.modules.chat.contracts import (
 from dante.modules.chat.history import change, window
 from dante.modules.chat.history import outcome as read_outcome
 from dante.modules.chat.preferences import applicable
-from dante.modules.chat.service import admit
+from dante.modules.chat.service import admit, complete
+from dante.modules.intelligence.adapters.outbound.model import home
+from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, ChatResponse
 from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.memory.admission import ChatApproval
 from dante.modules.memory.api import MemoryPage, MemoryQuery, page
@@ -85,6 +87,112 @@ async def issue(s: Scenario, q: MemoryChange, at: datetime = BASE) -> MemoryResu
 async def view(s: Scenario, q: MemoryQuery | None = None, at: datetime = BASE) -> MemoryPage:
     async with s.factory.begin() as db:
         return await page(db, s.ctx, q or MemoryQuery(), at)
+
+
+async def test_translating_a_mixed_example_never_consults_the_agenda_or_adopts_memory(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    template = "Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica"
+    expected = "Today I want to go for a run, I eat at noon and I bought a camera."
+    seen: list[ChatRequest] = []
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        seen.append(packet)
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": expected}],
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 60,
+                    "output_tokens": 30,
+                    "total_tokens": 90,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setattr(home, "exchange", exchange)
+    before = await view(s)
+    async with s.factory.begin() as db:
+        message = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question=f"Esempio di frase da tradurre in inglese: «{template}»",
+        )
+        result, job = await admit(db, s.ctx.principal, message, 3600, identity=s.ctx)
+        assert job
+        assert result.turn
+        assert not result.timeline_changed
+    await complete(s.factory, job)
+    assert len(seen) == 1
+    assert [m.content for m in seen[0].messages if m.role == "user"] == [message.question]
+    async with s.factory.begin() as db:
+        raw = await db.get(Turn, result.turn)
+        assert raw
+        assert raw.answer == expected
+        assert not raw.proposal_revision
+        assert not raw.timeline_day
+        assert not raw.read_zone
+        assert not raw.timeline_action
+        assert not raw.availability_receipt
+    assert await view(s) == before
+
+
+async def test_daily_run_and_gift_remain_in_the_turn_without_operational_effects(
+    scene: Scenario,
+) -> None:
+    s = scene
+    story = "Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica"
+
+    async def speak(key: UUID, text: str, parent: UUID | None = None) -> tuple[UUID, str]:
+        async with s.factory.begin() as db:
+            q = ChatSend(id=key, request=uuid7(), head=parent, parent=parent, question=text)
+            out, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert out.turn
+            assert not out.timeline_changed
+            turn = await db.get(Turn, out.turn)
+            assert turn
+            assert turn.model == "boundary"
+            assert not turn.timeline_action
+            assert not turn.proposal_revision
+            assert not turn.availability_receipt
+            assert turn.answer
+            return out.turn, turn.answer
+
+    for restricted in (False, True):
+        key = uuid7()
+        if restricted:
+            await speak(uuid7(), "Ricordati di non salvare i miei acquisti")
+        before = await view(s)
+        assert before.declarations
+        assert before.declarations.purchases == restricted
+        ref, reply = await speak(key, story)
+        assert "12:00" in reply
+        assert "correre oggi" in reply
+        assert "fotografica" not in reply
+        _, clarification = await speak(key, "Era un regalo per mia sorella", ref)
+        assert ("era un regalo" in clarification) != restricted
+        assert "sorella" not in clarification
+        assert await view(s) == before
+        async with s.factory.begin() as db:
+            owner = await locked(db, s.ctx)
+            await db.refresh(owner, ["declaration_control"])
+            assert "fotografica" not in (owner.declaration_control or "")
+            assert not await db.scalar(select(Rule))
 
 
 async def test_declarations_require_active_consent_and_revocable_live_sources(
@@ -220,15 +328,38 @@ async def test_declarations_require_active_consent_and_revocable_live_sources(
     await send(dest, office)
     assert "15:00" not in await show()
     await send(source, "In ufficio pranzo alle 16. Non salvare questo")
+    excluded = heads[source]
     await decide("DISABLE")
     await decide("ENABLE")
     await send(dest, office)
     assert "16:00" not in await show()
+    from dante.modules.chat.retrieval import candidates, recover_cut
+
+    async with s.factory.begin() as db:
+        current = await view(s)
+        trusted = Checkpoint(
+            owner,
+            s.ctx.self_person_ref,
+            current.generation,
+            current.revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        recovered = await recover_cut(db, s.ctx, source, independent=trusted)
+        assert excluded not in await candidates(db, recovered, "ufficio", 0)
+        assert not await rebuild(db, s.ctx, now=BASE, independent=trusted)
     await send(source, "Ricordati di non salvare i miei acquisti")
     controls = (await view(s)).declarations
     assert controls
     assert controls.purchases
     assert not controls.items
+    await send(source, "Oggi voglio correre, mangio alle 12 e ho comprato una fotocamera")
+    await decide("UNBLOCK_PURCHASE", confirm=True)
+    await send(source, "Era un regalo per mia sorella")
+    async with s.factory.begin() as db:
+        response = await db.get(Turn, heads[source])
+        assert response
+        assert "era un regalo" not in (response.answer or "")
 
 
 async def test_topic_summary_requires_bilateral_access_and_live_source(
@@ -529,6 +660,54 @@ async def test_concurrent_commands_replay_after_forget_and_pause_fence(scene: Sc
         s, MemoryChange(request=uuid7(), action="RESUME", expected=forgotten.applied, zone=ZONE)
     )
     assert (await view(s)).entries == []
+
+
+async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
+    scene: Scenario,
+) -> None:
+    s = scene
+    target = activity(s)
+    await issue(s, edit(target, None, duration(45)))
+    msg = ChatSend(id=uuid7(), request=uuid7(), question="Per Inglese preferisco 60 minuti")
+    async with s.factory.begin() as db:
+        initial, work = await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx)
+        assert not work
+        prior = await db.get(Turn, initial.turn)
+        assert prior
+        assert prior.proposal_revision
+        saved_revision = prior.proposal_revision
+    pause = await issue(
+        s, MemoryChange(request=uuid7(), expected=saved_revision, action="PAUSE", zone=ZONE)
+    )
+    suspended = await view(s)
+    assert suspended.paused
+    assert suspended.entries[0].fields[0].minutes == 45
+    assert not suspended.entries[0].fields[0].effective
+    gone = await issue(
+        s,
+        MemoryChange(
+            request=uuid7(),
+            expected=pause.applied,
+            action="FORGET",
+            target=target,
+            zone=ZONE,
+            confirm_erasure=True,
+        ),
+    )
+    await issue(s, MemoryChange(request=uuid7(), expected=gone.applied, action="RESUME", zone=ZONE))
+    fresh = await view(s)
+    assert not fresh.entries
+    answer = ChatSend(
+        id=msg.id, request=uuid7(), head=initial.turn, parent=initial.turn, question="Confermo"
+    )
+    async with s.factory.begin() as db:
+        rejected, job = await admit(db, s.ctx.principal, answer, 3600, identity=s.ctx)
+        assert not job
+        row = await db.get(Turn, rejected.turn)
+        assert row
+        assert "non è più valida" in (row.answer or "")
+        assert not await db.scalar(select(Rule))
+    assert await view(s) == fresh
 
 
 async def test_joint_preview_adopts_both_layers_once_and_only_after_confirmation(
@@ -1017,6 +1196,43 @@ async def test_recovered_search_uses_only_the_realigned_branch(scene: Scenario) 
         assert await candidates(db, fresh, "fotocamera", 0) == [survivor]
 
 
+async def test_lost_ack_replays_once_and_later_receipt_cannot_hide_a_gap(scene: Scenario) -> None:
+    s = scene
+    owner = s.ctx.principal.account_ref
+    paused = MemoryChange(request=uuid7(), action="PAUSE", expected=None, zone=ZONE)
+    committed = await issue(s, paused)
+    # A worker lost its acknowledgement after the transaction had committed.
+    resumed = await issue(
+        s, MemoryChange(request=uuid7(), action="RESUME", expected=committed.applied, zone=ZONE)
+    )
+    replay = await issue(s, paused)
+    assert replay.replay
+    assert replay.applied == committed.applied
+    assert replay.current == resumed.applied
+    now = await view(s)
+    assert not now.paused
+    assert now.generation == 3
+    with s.admin() as conn:
+        assert conn.execute(
+            "DELETE FROM dante.memory_receipt WHERE account_ref=%s AND generation=2 RETURNING request_ref",
+            (owner,),
+        ).fetchone() == (paused.request,)
+        assert conn.execute(
+            "SELECT generation FROM dante.memory_receipt WHERE account_ref=%s", (owner,)
+        ).fetchall() == [(3,)]
+    async with s.factory.begin() as db:
+        damaged = Checkpoint(
+            owner,
+            s.ctx.self_person_ref,
+            now.generation,
+            now.revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        with pytest.raises(MemoryConflictError):
+            await rebuild(db, s.ctx, now=BASE, independent=damaged)
+
+
 async def test_mixed_restore_cannot_replace_the_latest_erasure(scene: Scenario) -> None:
     s = scene
     target = activity(s)
@@ -1046,6 +1262,13 @@ async def test_mixed_restore_cannot_replace_the_latest_erasure(scene: Scenario) 
         )
         assert not await rebuild(db, s.ctx, now=BASE, independent=trusted)
     # Mixed copies of summary permissions must fail the same independent gate.
+    async with s.factory.begin() as restored:
+        account = await locked(restored, s.ctx)
+        account.declaration_control = '{"version":1,"enabled":true}'
+        await restored.flush()
+        with pytest.raises(MemoryConflictError):
+            await rebuild(restored, s.ctx, now=BASE, independent=trusted)
+        await restored.rollback()
     async with s.factory.begin() as restored:
         account = await locked(restored, s.ctx)
         account.chat_summaries = True

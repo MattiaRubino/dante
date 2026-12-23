@@ -123,7 +123,6 @@ _WHEN: dict[str, Situation] = {
     "a casa": "home",
     "quando sono a casa": "home",
     "il venerdì": "friday",
-    "venerdì": "friday",
     "at the office": "office",
     "when i'm at the office": "office",
     "at home": "home",

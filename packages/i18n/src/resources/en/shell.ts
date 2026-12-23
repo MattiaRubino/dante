@@ -17,7 +17,8 @@ export const shell = {
   },
   memory: {
     reuse: 'Use my statements across chats',
-    reuseScope: 'Applies to usual lunch times you share from now on. The source chat must remain available. Isolated chats are excluded.',
+    reuseScope:
+      'Applies to usual lunch times you share from now on. The source chat must remain available. Isolated chats are excluded.',
     statements: 'Statements',
     deductions: 'Inferences',
     restrictions: 'Restrictions',
@@ -36,16 +37,21 @@ export const shell = {
     UNBLOCK_PURCHASE: 'Remove purchase restriction',
     REMOVE: 'Remove statement',
     CORRECT: 'Correct time',
-    rejectScope: 'Blocks equivalent inferences too. The individual times remain available.',
-    blockScope: 'Remove all lunch times from memory and prevent new ones from being saved? Chats are preserved.',
-    removeStatement: 'Remove this time and its source link? The chat is preserved.',
-    removeBan: 'Remove this restriction? Previously excluded information stays excluded.',
+    rejectScope:
+      'Blocks equivalent inferences too. The individual times remain available.',
+    blockScope:
+      'Remove all lunch times from memory and prevent new ones from being saved? Chats are preserved.',
+    removeStatement:
+      'Remove this time and its source link? The chat is preserved.',
+    removeBan:
+      'Remove this restriction? Previously excluded information stays excluded.',
     lunch: 'Lunch times',
     purchases: 'Purchases',
     blocked: 'Blocked',
     confirmChoice: 'Confirm',
     summaries: 'Use brief summaries of other chats',
-    summaryScope: 'On request, show topics from the accessible part of a chat. Isolated chats neither provide nor receive summaries. Pausing memory also pauses this feature.',
+    summaryScope:
+      'On request, show topics from the accessible part of a chat. Isolated chats neither provide nor receive summaries. Pausing memory also pauses this feature.',
     title: 'Memory',
     intro:
       'Confirmed preferences apply across chats. Exceptions override only the selected field until they expire.',

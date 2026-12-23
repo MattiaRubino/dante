@@ -25,8 +25,17 @@ from dante.modules.intelligence.application.criteria import (
     apply_period,
     exact,
 )
-from dante.modules.intelligence.application.estimates import Guidance, Span
+from dante.modules.intelligence.application.estimates import (
+    Cohort,
+    Guidance,
+    Observation,
+    Span,
+    State,
+    estimate,
+)
+from dante.modules.intelligence.application.evidence import EvidenceBundle, SourceSlice
 from dante.modules.intelligence.application.turn_graph import DisplayAck, PresentedView
+from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
 
 NOW = datetime(2026, 1, 15, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -83,6 +92,48 @@ def test_forced_automatic_or_suggested_choices_cannot_vote(cause: Cause) -> None
     rows = tuple(replace(r, cause=cause) for r in history())
     assert not rank(rows).support
     assert rank(rows).ordered == NEUTRAL
+
+
+def test_eight_recordings_at_nineteen_out_of_ten_forced_offers_never_vote() -> None:
+    group = Cohort(
+        Q.subject, uuid7(), Q.method, uuid7(), uuid7(), "Europe/Rome", Span(NOW - 11 * DAY, NOW)
+    )
+    offers = []
+    sessions = []
+    for i in range(10):
+        start = NOW - (10 - i) * DAY + timedelta(hours=18)
+        forced = replace(
+            episode(uuid7(), True, at=start), cause=Cause.FORCED, feasible=frozenset({B.ref})
+        )
+        offers.append(forced)
+        segments = (Span(start, start + timedelta(minutes=45)),) if i < 8 else ()
+        sessions.append(
+            Observation(
+                forced.root,
+                1,
+                group,
+                start,
+                NOW,
+                State.COMPLETE if segments else State.NOT_PERFORMED,
+                "owner",
+                (forced.decision,),
+                segments,
+                segments,
+            )
+        )
+    source = SourceSlice(uuid7(), b"set", Guarantee.EXACT, Guarantee.EXACT, True, allow_count=True)
+    ids = frozenset(s.ref for s in sessions)
+    population = EvidenceBundle(group.revision, (source,), ids, frozenset(), ids, frozenset())
+    result = estimate(group, NOW, tuple(sessions), population=population)
+    assert result.coverage == 1
+    assert result.completions == (8, 8)
+    assert result.resolved == 10
+    assert result.typical == 45
+    assert not rank(tuple(offers)).support
+    assert rank(tuple(offers)).ordered == NEUTRAL
+    assert not estimate(
+        group, NOW, tuple(sessions), population=replace(population, sources=())
+    ).coverage
 
 
 def test_automatic_offer_followed_by_forced_choice_still_has_no_vote() -> None:

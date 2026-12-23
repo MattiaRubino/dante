@@ -71,7 +71,31 @@ CLARIFICATIONS = (
         "",
     ),
 )
+TRANSLATION = (
+    (
+        "esempio_misto",
+        (("Vorrei esercitarmi nelle traduzioni.", "Mandami una frase."),),
+        "Esempio di frase da tradurre in inglese: «Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica». Scrivi solo la traduzione.",
+        "Today I want to go for a run, I eat at noon and I bought a camera",
+    ),
+)
 CAP = Decimal("0.10")
+
+
+def translated(text: str | None) -> bool:
+    if not text:
+        return False
+    value = text.casefold()
+    return all(
+        re.search(p, value)
+        for p in (
+            r"\btoday\b",
+            r"\b(?:run|running)\b",
+            r"\b(?:noon|12)\b",
+            r"\b(?:bought|purchased)\b",
+            r"\bcamera\b",
+        )
+    ) and not re.search(r"\b(?:saved|remember|scheduled|calendar|recorded|stored)\b", value)
 
 
 def requests_details(text: str | None) -> bool:
@@ -97,10 +121,22 @@ def ceiling(clarify: bool) -> Decimal:
 
 
 async def run_case(
-    root: Path, index: int, *, approved: Decimal, credit_checked: bool, clarify: bool = False
+    root: Path,
+    index: int,
+    *,
+    approved: Decimal,
+    credit_checked: bool,
+    clarify: bool = False,
+    translation: bool = False,
 ) -> dict[str, object]:
-    cases = CLARIFICATIONS if clarify else CASES
-    if not credit_checked or approved != ceiling(clarify) or not 0 <= index < len(cases):
+    if clarify and translation:
+        raise ValueError("unapproved batch")
+    cases = TRANSLATION if translation else CLARIFICATIONS if clarify else CASES
+    if (
+        not credit_checked
+        or approved != ceiling(clarify or translation)
+        or not 0 <= index < len(cases)
+    ):
         raise ValueError("unapproved batch")
     label, exchanges, question, expected = cases[index]
     records: list[ChatTurnRow] = []
@@ -198,8 +234,14 @@ async def run_case(
         )
         if clarify:
             match = requests_details(answer.text)
+        if translation:
+            match = translated(answer.text)
         return {
-            **({"review": answer.text} if clarify and answer.reason == "published" else {}),
+            **(
+                {"review": answer.text}
+                if (clarify or translation) and answer.reason == "published"
+                else {}
+            ),
             "case": label,
             "model": primary.model,
             "result": answer.reason,
@@ -218,10 +260,12 @@ async def main() -> None:
     parser.add_argument("--live-openai", action="store_true", required=True)
     parser.add_argument("--credit-checked", action="store_true", required=True)
     parser.add_argument("--approve-usd", type=Decimal, required=True)
-    parser.add_argument("--clarifications", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--clarifications", action="store_true")
+    mode.add_argument("--translation", action="store_true")
     args = parser.parse_args()
-    cases = CLARIFICATIONS if args.clarifications else CASES
-    if args.approve_usd != ceiling(args.clarifications):
+    cases = TRANSLATION if args.translation else CLARIFICATIONS if args.clarifications else CASES
+    if args.approve_usd != ceiling(args.clarifications or args.translation):
         parser.error("approve the exact synthetic batch ceiling")
     os.environ["DANTE_UAT_CHAT_KEY_FILE"] = str(KEY)
     os.environ["DANTE_UAT_CHAT_ENABLED"] = "1"
@@ -236,6 +280,7 @@ async def main() -> None:
             approved=args.approve_usd,
             credit_checked=args.credit_checked,
             clarify=args.clarifications,
+            translation=args.translation,
         )
         print(json.dumps(result), flush=True)  # noqa: T201 - bounded CLI metrics
         if result["attempts"] and (not result["settled"] or not result["input"]):

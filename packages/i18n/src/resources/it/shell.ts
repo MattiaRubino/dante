@@ -15,7 +15,8 @@ export const shell = {
   },
   memory: {
     reuse: 'Usa le mie dichiarazioni tra chat',
-    reuseScope: 'Vale per gli orari abituali di pranzo indicati da ora in poi. La chat di origine deve restare accessibile. Le chat isolate sono escluse.',
+    reuseScope:
+      'Vale per gli orari abituali di pranzo indicati da ora in poi. La chat di origine deve restare accessibile. Le chat isolate sono escluse.',
     statements: 'Dichiarazioni',
     deductions: 'Deduzioni',
     restrictions: 'Divieti',
@@ -34,16 +35,21 @@ export const shell = {
     UNBLOCK_PURCHASE: 'Rimuovi il divieto sugli acquisti',
     REMOVE: 'Rimuovi dichiarazione',
     CORRECT: 'Correggi orario',
-    rejectScope: 'Blocca anche le deduzioni equivalenti. Gli orari dichiarati restano disponibili separatamente.',
-    blockScope: 'Rimuovere tutti gli orari di pranzo dalla memoria e impedirne nuove acquisizioni? Le chat restano disponibili.',
-    removeStatement: 'Rimuovere questo orario e il suo collegamento? La chat resta disponibile.',
-    removeBan: 'Rimuovere questo divieto? Le informazioni escluse in passato resteranno escluse.',
+    rejectScope:
+      'Blocca anche le deduzioni equivalenti. Gli orari dichiarati restano disponibili separatamente.',
+    blockScope:
+      'Rimuovere tutti gli orari di pranzo dalla memoria e impedirne nuove acquisizioni? Le chat restano disponibili.',
+    removeStatement:
+      'Rimuovere questo orario e il suo collegamento? La chat resta disponibile.',
+    removeBan:
+      'Rimuovere questo divieto? Le informazioni escluse in passato resteranno escluse.',
     lunch: 'Orari di pranzo',
     purchases: 'Acquisti',
     blocked: 'Bloccato',
     confirmChoice: 'Conferma',
     summaries: 'Usa brevi sintesi delle altre chat',
-    summaryScope: 'Su richiesta, mostra gli argomenti della parte accessibile di una chat. Le chat isolate non ricevono né forniscono sintesi. La pausa sospende anche questa funzione.',
+    summaryScope:
+      'Su richiesta, mostra gli argomenti della parte accessibile di una chat. Le chat isolate non ricevono né forniscono sintesi. La pausa sospende anche questa funzione.',
     title: 'Memoria',
     intro:
       'Le preferenze confermate valgono in tutte le chat. Le eccezioni sostituiscono solo il campo indicato fino alla scadenza.',

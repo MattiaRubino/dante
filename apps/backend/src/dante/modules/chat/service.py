@@ -166,6 +166,7 @@ async def admit(
     summary = None
     personal_request = None
     declaration_revision = None
+    daily_generation = None
     summary_key = None
     course = None
     fact = None
@@ -404,7 +405,14 @@ async def admit(
         shown = await presentation.resolve(db, view, idle, c, parent, surface, None, indicated + 1)
 
     requested = Operation.DIALOGUE
-    if reading or fact or course or summary:
+    if personal_request:
+        requested = {
+            "recall": Operation.READ,
+            "block_purchase": Operation.CONTROL,
+            "exclude": Operation.CONTROL,
+            "declare": Operation.PREFERENCE,
+        }.get(personal_request.kind, Operation.DIALOGUE)
+    elif reading or fact or course or summary:
         requested = Operation.READ
     elif operation:
         requested = Operation.SIMULATE if route == "simulate" else Operation.PROPOSE
@@ -456,9 +464,22 @@ async def admit(
             # Like an explicit preference, intake can advance the owner revision.
             # Cross-chat reading happens only inside the protected window projection.
             await require_interactive(db, view, idle, lock=True)
-            answer, declaration_revision = await personal.handle(
-                db, owner, c, personal_request, turn, now, q.language == "it", creating
+            answer, stamp = await personal.handle(
+                db,
+                owner,
+                c,
+                personal_request,
+                turn,
+                now,
+                q.language == "it",
+                creating,
+                q.question,
+                parent,
             )
+            if isinstance(stamp, int):
+                daily_generation = stamp
+            else:
+                declaration_revision = stamp
             reply = Reply(answer)
         elif summary:
             async with private_read(db, view, idle, turn, ReadOperation.HISTORY):
@@ -651,6 +672,7 @@ async def admit(
         reply_to=q.presentation_ref,
         summary_key=summary_key,
         declaration_revision=declaration_revision,
+        daily_generation=daily_generation,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
     )
     row = Turn(
@@ -668,6 +690,7 @@ async def admit(
             or display.lists
             or display.summary_key
             or display.declaration_revision
+            or display.daily_generation
             else None
         ),
         proposal_activity_ref=reply.proposed if reply else None,

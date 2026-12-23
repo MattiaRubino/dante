@@ -115,6 +115,33 @@ async def test_home_context_batch_requires_closed_inputs_and_a_fresh_reservation
             assert not (tmp_path / f"{name}.json").exists()
     assert len(sent) == 5
 
+    from tooling.ai_lab.home_context import TRANSLATION, translated
+
+    assert not translated("Today I saved a run at noon and bought a camera.")
+    assert not translated("Today I will run at noon.")
+
+    async def translation(req: ChatRequest) -> ChatResponse:
+        label, _, question, expected = TRANSLATION[0]
+        assert req.messages[-1].content == question
+        assert question not in (tmp_path / f"{label}.json").read_text()
+        sent.append(label)
+        return ChatResponse(
+            expected,
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 100, 20, 120, reasoning_tokens=1, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", translation)
+    answer = await run_case(
+        tmp_path, 0, approved=Decimal("0.10"), credit_checked=True, translation=True
+    )
+    assert answer["match"]
+    assert answer["settled"]
+    assert answer["attempts"] == 1
+    assert len(sent) == 6
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name", ["luna", "terra"])

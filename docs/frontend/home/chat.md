@@ -4,6 +4,12 @@
 
 **Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
+## Una frase con più informazioni
+
+«Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica» può portare alla domanda se cercare uno spazio prima di pranzo. Il turno lascia invariati agenda, spese e preferenze. L’acquisto non dimostra che la fotocamera sia ancora disponibile. La precisazione immediata «Era un regalo» riguarda solo la conversazione. Il divieto sugli acquisti in [Memoria](../app-shell/memory.md) impedisce di ricavare l’episodio anche in questo caso. La cronologia resta separata.
+
+«Il venerdì pranzo alle 12» indica un’abitudine. L’indicazione di un singolo venerdì non basta per stabilirla. Se scrivi una frase come esempio da tradurre, Dante risponde alla richiesta di traduzione.
+
 <a id="presentazione-piani"></a>
 
 ## Riferimento alla lista dei piani

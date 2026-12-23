@@ -8,9 +8,19 @@ import pytest
 from pydantic import ValidationError
 
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
-from dante.modules.memory.admission import ActivityClaim, ChatApproval
+from dante.modules.memory import declarations, narrative
+from dante.modules.memory.admission import ActivityClaim, ChatApproval, anchored
+from dante.modules.memory.claims import Profile
 from dante.modules.memory.evidence import Evidence, surviving
-from dante.modules.memory.rules import FieldChange, MemoryChange, expiry, resolve, segments
+from dante.modules.memory.rules import (
+    Application,
+    FieldChange,
+    MemoryChange,
+    application,
+    expiry,
+    resolve,
+    segments,
+)
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
 START = datetime(2027, 3, 22, 10, tzinfo=UTC)
@@ -144,6 +154,63 @@ def test_exception_requires_the_same_authorized_basis_and_is_indivisible(text: s
     )
 
 
+def test_weekday_is_a_habit_only_when_recurring() -> None:
+    assert not declarations.statement("Venerdì pranzo alle 12")
+    assert not declarations.statement("Venerdì pranzo alle 12?")
+    assert declarations.statement("Il venerdì pranzo alle 12") == ("friday", 720)
+    assert not declarations.statement("Oggi in ufficio pranzo alle 13")
+    assert not declarations.statement("In ufficio pranzo alle 12. Non salvare questo")
+
+
+def test_daily_episode_is_separate_and_excluded_before_object_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = "Oggi voglio correre, mangio alle 12:15 e ho acquistato un libro"
+    assert narrative.plan(text, exclude_purchases=False) == narrative.DailyRun(735, True)
+    assert not narrative.plan("Esempio di frase da tradurre: " + text, exclude_purchases=False)
+    assert not narrative.plan("«" + text + "»", exclude_purchases=False)
+    assert not narrative.plan(text + " ma non alle 12", exclude_purchases=False)
+    assert not narrative.plan(text + "?", exclude_purchases=False)
+    monkeypatch.setattr(narrative, "_REPORT", None)
+    assert narrative.plan(text, exclude_purchases=True) == narrative.DailyRun(735, False)
+
+
+def test_linguistic_profile_rejects_rewritten_authority_and_ambiguous_evidence() -> None:
+    turn = source(
+        "Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina."
+    )
+    profile = anchored(turn)
+    assert profile
+    assert [c.act for c in profile.claims] == ["remember", "declare"]
+    assert [(a.role, a.quote) for a in profile.claims[0].anchors] == [
+        ("directive", "Ricordati"),
+        ("target", "Inglese"),
+        ("attitude", "preferisco"),
+        ("duration", "45 minuti"),
+        ("period", "la sera"),
+    ]
+    assert profile.links[0].relation == "exception_to"
+    assert profile.grounded(turn)
+    encoded = profile.model_dump_json(by_alias=True)
+    assert Profile.model_validate_json(encoded) == profile
+    assert not Profile.model_validate_json(encoded.replace("45 minuti", "60 minuti")).grounded(turn)
+    assert not profile.grounded(replace(turn, revision=9))
+    assert not anchored(source(turn.text, external=True))
+    assert not anchored(
+        source(
+            "Per Inglese preferisco 45 minuti. Questa settimana preferisco la mattina solo domani."
+        )
+    )
+    for bad in (
+        encoded.replace('"to":"a"', '"to":"b"'),
+        encoded.replace('"to":"a"', '"to":"foreign"'),
+        encoded.replace('"local":"b"', '"local":"a"'),
+        encoded.replace('"act":"declare"', '"saved":true,"act":"declare"'),
+    ):
+        with pytest.raises(ValidationError):
+            Profile.model_validate_json(bad)
+
+
 def test_weekly_claim_never_slides_to_a_new_week_or_becomes_a_base() -> None:
     claim = ActivityClaim.from_source(source("Questa settimana per Inglese preferisco al mattino"))
     assert claim
@@ -191,6 +258,24 @@ def test_two_clocks_keep_the_basis_known_before_a_retroactive_change() -> None:
     assert resolve(rows, START, START + DAY).values == (45, None)
     assert resolve(rows, START, START + 2 * DAY).values == (30, None)
     assert resolve(rows, START - DAY, START + 2 * DAY).values == (None, None)
+
+
+def test_start_coverage_and_conflict_do_not_collapse_at_week_and_fold_boundaries() -> None:
+    from zoneinfo import ZoneInfo
+
+    end = expiry(START, "Europe/Rome")
+    half = timedelta(minutes=30)
+    assert application(end - half, end + half, START, end) == Application(True, True, False)
+    assert application(end - half, end + half, end, end + DAY) == Application(False, True, False)
+    assert application(end, end + half, START, end) == Application(False, False, False)
+    assert application(end - half, end, START, end) == Application(True, True, True)
+    early = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    late = early.replace(fold=1)
+    assert application(early, late, early, late).fully_covered
+    with pytest.raises(ValueError, match="empty_interval"):
+        application(late, early, early, late)
+    with pytest.raises(ValueError, match="unresolved_instant"):
+        application(end.replace(tzinfo=None), end + half, end, end + DAY)
 
 
 def test_point_week_mask_and_full_day_do_not_share_a_result() -> None:

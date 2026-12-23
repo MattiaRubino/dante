@@ -139,6 +139,85 @@ async def accept(s: Scenario, basis: CommandBasis, question: str = "Confermo") -
         return await confirm_instance(db, s.ctx, confirmation(s, question), parent, basis, 3600)
 
 
+async def test_second_occurrence_preserves_the_first_and_the_adopted_base(scene: Scenario) -> None:
+    from dante.modules.chat.timeline_checks import window as timeline
+    from dante.modules.memory.api import MemoryQuery, page
+    from dante.modules.memory.owner import apply
+    from dante.modules.memory.rules import FieldChange, MemoryChange
+    from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
+
+    s = scene
+    await seed(s)
+    now = datetime.now(UTC)
+    async with s.factory.begin() as db:
+        (instance,) = await timeline(db, s.ctx, NEXT)
+        assert isinstance(instance, TimelineNamedZoneLocalActivityItem)
+        target = instance.activity_ref
+        first = await personal_day(db, s.ctx, DAY)
+        second = await personal_day(db, s.ctx, NEXT)
+        assert first
+        assert second
+        (previous,) = second.occupied
+        assert previous.occurrence
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(),
+                expected=None,
+                target=target,
+                action="EDIT",
+                zone=ZONE,
+                changes=(
+                    FieldChange(weekly=False, dimension="minutes", operation="SET", minutes=45),
+                    FieldChange(
+                        weekly=False, dimension="period", operation="SET", period="evening"
+                    ),
+                ),
+            ),
+            now,
+        )
+        original = await page(db, s.ctx, MemoryQuery(), now)
+        assert len(original.entries[0].fields) == 2
+
+    head = s.origin.turn
+    for message, committed in (
+        (f"Sposta solo Inglese del {NEXT} alle 11:30", False),
+        ("Confermo", True),
+    ):
+        async with s.factory.begin() as db:
+            q = ChatSend(id=s.chat, head=head, parent=head, request=uuid4(), question=message)
+            out, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert out.turn
+            head = out.turn
+            assert out.timeline_changed == committed
+        async with s.factory.begin() as db:
+            shown = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=s.chat),
+                session=s.ctx.principal.auth_session_ref,
+            )
+            assert shown.turns[-1].instance_decision == (not committed)
+            if not committed:
+                assert "11:30" in (shown.turns[-1].answer or "")
+            current = await personal_day(db, s.ctx, NEXT)
+            other = await personal_day(db, s.ctx, DAY)
+            assert current
+            assert other
+            assert other.occupied == first.occupied
+            (actual,) = current.occupied
+            assert actual.occurrence == previous.occurrence
+            assert actual.schedule == previous.schedule
+            assert actual.interval.start == previous.interval.start + timedelta(
+                minutes=90 * int(committed)
+            )
+            assert actual.interval.end - actual.interval.start == timedelta(minutes=70)
+            assert (actual.state != previous.state) == committed
+            assert await page(db, s.ctx, MemoryQuery(), now) == original
+
+
 async def test_single_materialized_placement_and_independent_notice(scene: Scenario) -> None:
     s = scene
     await seed(s)
@@ -259,11 +338,14 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     async def send(msg: ChatSend, changed: bool = False) -> ChatTurnRow:
         async with s.factory.begin() as db:
             result, job = await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx)
-            assert result.turn and job is None
+            assert result.turn
+            assert job is None
         async with s.factory.begin() as db:
             assert await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx) == (result, None)
             row = await db.get(ChatTurnRow, result.turn)
-            assert row and row.answer and result.timeline_changed == changed
+            assert row
+            assert row.answer
+            assert result.timeline_changed == changed
             db.expunge(row)
             return row
 
@@ -271,21 +353,27 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
         id=s.chat, request=uuid4(), head=s.origin.turn, parent=s.origin.turn, question=text
     )
     offered = await send(proposal)
-    assert offered.timeline_action and offered.answer and "11:30-12:40" in offered.answer
+    assert offered.timeline_action
+    assert offered.answer
+    assert "11:30-12:40" in offered.answer
     ticket = week.Proposal.model_validate_json(offered.timeline_action)
     plan = ticket.choices[0].instance
-    assert plan and plan.start == TARGET and plan.end - plan.start == timedelta(minutes=70)
+    assert plan
+    assert plan.start == TARGET
+    assert plan.end - plan.start == timedelta(minutes=70)
     account = s.ctx.principal.account_ref
     actor = s.ctx.self_person_ref
     async with s.factory.begin() as db:
         initial = await personal_day(db, s.ctx, DAY)
         following = await personal_day(db, s.ctx, NEXT)
-        assert initial and following
+        assert initial
+        assert following
         prior = await read_outcome(
             db, account, ChatOutcomeQuery(id=s.chat, request=proposal.request), person=actor
         )
         (part,) = prior.parts
-        assert isinstance(part, MovePart) and part.result == "awaiting_confirmation"
+        assert isinstance(part, MovePart)
+        assert part.result == "awaiting_confirmation"
 
     if case == "alternative":
         other = uuid4()
@@ -329,10 +417,14 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     async with s.factory.begin() as db:
         current = await personal_day(db, s.ctx, DAY)
         other_day = await personal_day(db, s.ctx, NEXT)
-        assert current and other_day and other_day.occupied == following.occupied
+        assert current
+        assert other_day
+        assert other_day.occupied == following.occupied
         row = await db.scalar(select(PlanMoveReceiptRow))
         if case == "commit":
-            assert row and row.notice_state == "NONE" and row.proposal_ref == offered.turn_ref
+            assert row
+            assert row.notice_state == "NONE"
+            assert row.proposal_ref == offered.turn_ref
             assert len(current.occupied) == 2
             (moved,) = [p for p in current.occupied if p.schedule == plan.source.schedule]
             assert moved.occurrence == plan.source.occurrence
@@ -341,17 +433,22 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
                 db, account, ChatOutcomeQuery(id=s.chat, request=choice.request), person=actor
             )
             (completed,) = outcome.parts
-            assert isinstance(completed, MovePart) and completed.result == "committed"
+            assert isinstance(completed, MovePart)
+            assert completed.result == "committed"
         else:
-            assert row is None and current.occupied == initial.occupied
-            assert result.answer and "Nessuna modifica" in result.answer
+            assert row is None
+            assert current.occupied == initial.occupied
+            assert result.answer
+            assert "Nessuna modifica" in result.answer
     if case == "alternative":
         new = await send(
             proposal.model_copy(
                 update={"request": uuid4(), "head": result.turn_ref, "parent": result.turn_ref}
             )
         )
-        assert new.answer and "Invariata" in new.answer and str(third) in new.answer
+        assert new.answer
+        assert "Invariata" in new.answer
+        assert str(third) in new.answer
         assert new.timeline_action
         revised = week.Proposal.model_validate_json(new.timeline_action)
         assert all(c.instance is None for c in revised.choices)
@@ -516,14 +613,16 @@ async def test_real_home_confirmation_control_and_optional_receipt(
             assert result.turn == head
             if changed or latest.instance_decision:
                 (part,) = result.parts
-                assert isinstance(part, MovePart) and part.clause == head
+                assert isinstance(part, MovePart)
+                assert part.clause == head
                 assert part.result == ("committed" if changed else "awaiting_confirmation")
                 assert part.evidence_ref is None
                 assert result.sync == (["timeline", "plan"] if changed else [])
                 if changed:
                     other = await read_outcome(db, account, query, person=uuid4())
                     (unproved,) = other.parts
-                    assert isinstance(unproved, MovePart) and unproved.result == "uncertain"
+                    assert isinstance(unproved, MovePart)
+                    assert unproved.result == "uncertain"
                     assert await receipt.unread(db, s.ctx, 3600) == 0
             else:
                 assert not result.parts

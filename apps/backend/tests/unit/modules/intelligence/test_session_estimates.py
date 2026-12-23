@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from dante.modules.chat.adaptation import declared
 from dante.modules.intelligence.application.estimates import (
     Cohort,
     Guidance,
@@ -19,6 +20,8 @@ from dante.modules.intelligence.application.estimates import (
 )
 from dante.modules.intelligence.application.evidence import EvidenceBundle, SourceSlice
 from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
+from dante.modules.memory.rules import resolve
+from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
 NOW = datetime(2026, 1, 16, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -56,6 +59,44 @@ def test_complete_median_is_distinct_from_coverage_and_possible_frequency() -> N
     assert partial.observed == 4
     assert partial.coverage is None
     assert partial.completions == (4, None)
+
+
+def test_same_session_on_two_devices_is_one_unit_while_separate_days_stay_distinct() -> None:
+    session = row(30)
+    following = START + DAY
+    spans = (Span(following, following + timedelta(minutes=30)),)
+    next_day = replace(row(30), event=following, active=spans, occupied=spans)
+    population = proof(session.ref, next_day.ref)
+    result = estimate(GROUP, NOW, (session, session, next_day), population=population)
+    assert result.observed == 2
+    assert result.active == 60
+    assert result.coverage == 1
+    assert result.completions == (2, 2)
+    assert (
+        estimate(
+            GROUP, NOW, (session, session, next_day), withdrawn=frozenset(session.basis)
+        ).observed
+        == 1
+    )
+
+
+def test_new_estimate_does_not_replace_or_confirm_an_existing_rule() -> None:
+    preference = Rule(
+        weekly=False,
+        dimension="minutes",
+        generation=2,
+        minutes=45,
+        since_at=START,
+        confirmed_at=START,
+    )
+    resolved = resolve([preference], NOW, NOW)
+    measurement = estimate(GROUP, NOW, (row(25), row(30), row(35)))
+    assert measurement.typical == 30
+    assert declared(resolved).minutes == 45
+    assert preference.confirmed_at == START
+    assert preference.generation == 2
+    assert declared(resolved, Guidance(15)).minutes == 15
+    assert resolve([preference], NOW, NOW).values == (45, None)
 
 
 def test_absent_open_and_unverified_are_not_measured_zero() -> None:

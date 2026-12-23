@@ -7,6 +7,7 @@ from uuid import UUID
 
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 
+from .claims import Profile, preference_profile
 from .rules import FieldChange, MemoryChange, Period, expiry
 
 _PERIOD: dict[str, Period] = {
@@ -108,13 +109,14 @@ def read_scope(question: str) -> tuple[str, bool]:
     return text, True
 
 
-def declaration(text: str) -> Choice | None:
+def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
     if len(text) > 350 or "\n" in text or "?" in text:
         return None
     first, *rest = re.split(r"[.;]\s+", normalized(text))
     if len(rest) > 1:
         return None
     exception = None
+    phrase = None
     if rest:
         extra = re.fullmatch(
             r"(?:questa settimana(?: però)? preferisco|this week(?: however)? i prefer) (.+)",
@@ -122,6 +124,7 @@ def declaration(text: str) -> Choice | None:
         )
         if not extra or not (exception := _PERIOD.get(extra[1])):
             return None
+        phrase = extra[1]
     m = _DECLARATION.fullmatch(first)
     if not m:
         return None
@@ -137,7 +140,18 @@ def declaration(text: str) -> Choice | None:
         return None
     if exception and (week or last):
         return None
-    return Choice(title.strip(), minutes, _PERIOD.get(period), bool(week or last), exception)
+    choice = Choice(title.strip(), minutes, _PERIOD.get(period), bool(week or last), exception)
+    return choice, m, phrase
+
+
+def declaration(text: str) -> Choice | None:
+    result = _parse(text)
+    return result[0] if result else None
+
+
+def anchored(turn: Intake) -> Profile | None:
+    parsed = _parse(turn.text)
+    return preference_profile(turn, parsed[1], parsed[2]) if parsed else None
 
 
 def direct(turn: Intake) -> bool:
@@ -182,11 +196,10 @@ class ActivityClaim:
 
     @classmethod
     def from_source(cls, source: Intake) -> ActivityClaim | None:
-        choice = declaration(source.text)
-        if choice and choice.exception:
-            if len(source.segments) != 2 or any(
-                s.mode is not Mode.DIRECT or s.revision != source.revision for s in source.segments
-            ):
+        parsed = _parse(source.text)
+        choice = parsed[0] if parsed else None
+        if parsed:
+            if not preference_profile(source, parsed[1], parsed[2]):
                 return None
         elif not direct(source):
             return None
