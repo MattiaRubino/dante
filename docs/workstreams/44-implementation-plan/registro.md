@@ -24,6 +24,10 @@
 
 <a id="presentazione-home"></a>
 
+**H08 · confronto con OpenAI.** [Quattro prove reali](#prove-h08-10) dopo le simulazioni sul percorso di dialogo Home con storie sintetiche. Tutte le risposte attese, un solo tentativo per caso. Il numero di scenari qualificati non cambia.
+
+**H08 · differenza prima della prova reale.** Base `82429cd00`. Il proprietario ha autorizzato anche OpenAI dopo le simulazioni. Usare quattro conversazioni sintetiche fisse, ciascuna con nuova identità di lavoro, tetto di 0,10 USD per caso, percorso Home e ricevute locali separate. Misurare l’uscita effettiva del modello nel perimetro del dialogo. Nessun dato dell’account, nessuna nuova destinazione e nessuna attivazione automatica della prova a pagamento.
+
 **H08 · nono intervento.** [Evidenza mirata](#prove-h08-9). Trentasei scenari con riscontro sul profilo provato. Restano aperti canale condiviso, ripristino indipendente e collegamento fra interprete dei tre segmenti e lettura locale. Voce sospesa. I tredici contratti restano in corso.
 
 **H08 · differenza prima del nono intervento.** Base `31679d3ad`. AC08-25/26. Il trasporto Home misura una seconda costruzione della richiesta. Misurare il corpo effettivo, comprensivo di framing ed eventuali aggiunte, e bloccare modifiche incompatibili anche se piccole. Un profilo con due indicazioni discordanti sullo schema o sugli strumenti non può essere qualificato. Una risposta di strumento priva di chiamata non deve entrare nella cronologia. Per una nuova domanda indipendente serve una lettura nativa verificata. Home rimane testuale, senza strumenti attivi.
@@ -1158,6 +1162,28 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+<a id="prove-h08-10"></a>
+
+**H08 · verifica reale autorizzata.** Dopo `82429cd00`, [laboratorio](../../../apps/backend/tooling/ai_lab/home_context.py) con [test senza rete](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py). Prima prova simulata fermata dal controllo di provenienza per ramo privo di riferimento verificabile. Corretto il montaggio della storia sintetica, mantenuto il controllo. 29 test superati, Ruff e mypy superati, registro strutturale allineato. Il comando a pagamento richiede autorizzazione esplicita, verifica del credito e directory di ricevute nuova. Non viene eseguito dalla suite.
+
+Il 23 dicembre 2026 quattro richieste Responses a `gpt-6-luna` sul profilo Home hanno attraversato selezione del contesto, composizione, adattatore e controllo della risposta. Una chiamata e una ricevuta riconciliata per caso. Dati interamente sintetici, `store=false`, strumenti disattivati. Nessuna lettura della memoria o del calendario personale. Nessuna affermazione sul trattamento interno al fornitore.
+
+| Caso | Risposta attesa e riscontrata | Token ingresso | Token uscita | USD stimati dal tariffario locale |
+|---|---|---:|---:|---:|
+| Seconda proposta | Laboratorio | 301 | 24 | 0,0000421 |
+| Correzione stabile da 45 a 35 | 35 | 329 | 17 | 0,0000414 |
+| Eccezione di oggi a 30 | 45 di norma | 323 | 24 | 0,0000443 |
+| Prezzo mai fornito, indicatore richiesto | MANCANTE | 310 | 7 | 0,0000345 |
+| Totale | Quattro corrispondenze | 1.263 | 72 | 0,0001623 |
+
+Confronto senza distinzione di maiuscole e punto finale. La prova sul prezzo richiedeva esplicitamente l’indicatore. Non misura la frequenza di chiarimenti spontanei. Il costo è una stima dalle ricevute sul tariffario del candidato, con tetto di 0,40 USD. La prova applicativa e le prove PostgreSQL di isolamento restano distinte. Comandi eseguiti da `apps/backend`.
+
+```bash
+.venv/bin/ruff check tooling/ai_lab/home_context.py tests/unit/modules/intelligence/test_dialogue_lab.py && .venv/bin/mypy src/dante/modules/chat/planner.py tooling/ai_lab/home_context.py tests/unit/modules/intelligence/test_dialogue_lab.py && .venv/bin/python ../../tooling/testing/verify_test_integrity.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_dialogue_lab.py
+.venv/bin/python -m tooling.ai_lab.home_context --live-openai --credit-checked --approve-usd 0.40 --out /tmp/dante-home-h08-82429cd00-01
+```
 
 <a id="prove-h08-9"></a>
 

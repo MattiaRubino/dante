@@ -28,6 +28,51 @@ from dante.modules.intelligence.contracts.model_access import (
 
 
 @pytest.mark.asyncio
+async def test_home_context_batch_requires_closed_inputs_and_a_fresh_reservation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tooling.ai_lab.home_context import CASES as PROBES
+    from tooling.ai_lab.home_context import run_case
+
+    from dante.modules.intelligence.adapters.outbound.model import home
+
+    sent: list[str] = []
+
+    async def simulated(req: ChatRequest) -> ChatResponse:
+        label, _, question, expected = PROBES[len(sent)]
+        assert req.messages[-1].content == question
+        assert req.messages[0].content == home.SYSTEM
+        receipt = (tmp_path / f"{label}.json").read_text()
+        assert question not in receipt
+        assert json.loads(receipt)["entries"][0]["amount"] is None
+        sent.append(label)
+        return ChatResponse(
+            expected,
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 100, 8, 108, reasoning_tokens=1, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", simulated)
+    monkeypatch.setattr(home, "credential", lambda: pytest.fail("no credentials"))
+    cap = Decimal("0.40")
+    for amount, checked in ((cap, False), (Decimal("0.41"), True)):
+        with pytest.raises(ValueError, match="unapproved"):
+            await run_case(tmp_path, 0, approved=amount, credit_checked=checked)
+    assert not sent
+    for i, (label, _, _, _) in enumerate(PROBES):
+        result = await run_case(tmp_path, i, approved=cap, credit_checked=True)
+        assert result["match"], result
+        assert result["attempts"] == 1
+        assert sent[-1] == label
+        with pytest.raises(FileExistsError):
+            await run_case(tmp_path, i, approved=cap, credit_checked=True)
+    assert len(sent) == 4
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("name", ["luna", "terra"])
 async def test_responses_sdk_offline_preserves_turns_and_never_charges(
     name: str, tmp_path: Path
