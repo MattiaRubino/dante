@@ -1,7 +1,9 @@
 """Context boundaries with synthetic sources and a local transport envelope."""
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from uuid import uuid4, uuid7
 
 import pytest
@@ -10,11 +12,13 @@ from dante.modules.chat.context import Branch
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.planner import Plan, prepare
 from dante.modules.chat.retrieval import BranchCut
+from dante.modules.intelligence import home_gateway
 from dante.modules.intelligence.application.context_composition import (
     AcquisitionBudget,
     Volume,
     evaluate_states,
 )
+from dante.modules.intelligence.application.conversation import Source, select_context
 from dante.modules.intelligence.contracts import context as c
 from dante.modules.temporal.execution_window import SessionPanelPauseRange, SessionPanelVisual
 from dante.modules.temporal.recorded_total import aggregate
@@ -165,6 +169,94 @@ def test_joint_budget_includes_output_margin_and_distinct_pages() -> None:
     assert not budget.reserve(uuid7(), source, b"v", None, items=6, now=now)
     assert budget.reserve(need, source, b"v", "next", items=4, now=now)
     assert not budget.reserve(need, source, b"v", "last", items=0, now=now + timedelta(seconds=30))
+
+
+def test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception() -> None:
+    # 2,650 inclusive of framing. The other complete exchange costs 480.
+    text = "Organizziamo il lavoro"
+    system = "Dante"
+    required = "Mai spostare il lavoro."
+    body = "x" * (2650 - len(text) - len(system) - 128 - len(required))
+    core = Source(uuid7(), 1, required, body)
+    extra = Source(uuid7(), 0, "Tema", "y" * 412)
+    selection = select_context(text, (core, extra), current=text, system=system, ceiling=3072)
+    assert selection.refs == (core.ref,)
+    assert selection.upper_bound == 2650
+    assert selection.readiness is c.ContextReadinessState.PARTIAL_WITH_DECLARED_LIMITATION
+    exception = replace(extra, question="Salvo sabato", answer="y" * 404)
+    refused = select_context(text, (core, exception), current=text, system=system, ceiling=3072)
+    assert refused.insufficient_coverage
+    assert not refused.pairs
+    complete = select_context(text, (core, exception), current=text, system=system, ceiling=3130)
+    assert complete.upper_bound == 3130
+    assert complete.refs == (core.ref, exception.ref)
+
+
+def test_two_real_readers_compete_before_spending_shared_capacity() -> None:
+    now = datetime.now(UTC)
+    budget = AcquisitionBudget(pages=2, items=10, deadline=now + timedelta(seconds=30))
+    start = Barrier(2, timeout=5)
+    source = uuid7()
+
+    def reserve() -> bool:
+        start.wait()
+        return budget.reserve(uuid7(), source, b"cut", None, items=6, now=now)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(reserve) for _ in range(2)]
+        assert sorted(f.result(timeout=6) for f in futures) == [False, True]
+    assert budget.reserve(uuid7(), source, b"cut", None, items=4, now=now)
+
+
+def test_each_consumer_rechecks_transport_cost_capabilities_and_reality() -> None:
+    plan = dialogue()
+    now = datetime.now(UTC)
+    composition = plan.composition
+    first = plan.admission.profiles[0]
+    second = next(p for p in home_gateway.catalogue() if p.digest != first.digest)
+    size = home_gateway.route_size(first.model, plan.turn.text, plan.history)
+    other = home_gateway.route_size(second.model, plan.turn.text, plan.history)
+    initial = composition.project(first, size, now)
+    assert initial
+    assert not composition.project(replace(second, input_bytes=other - 1), other, now)
+    assert not composition.project(replace(second, tokenizer="remote"), other, now)
+    assert not composition.project(replace(second, output_profile="schema"), other, now)
+    assert not composition.project(replace(second, audience="shared"), other, now)
+    assert not composition.project(second, 1, now)
+    document = second.route.document
+    for changed in (
+        replace(document, feature_modes=(*document.feature_modes, "provider_native_tools:on")),
+        replace(
+            document,
+            control_profiles=tuple(x for x in document.control_profiles if x != "schema:none"),
+        ),
+    ):
+        profile = replace(second, route=replace(second.route, document=changed))
+        assert not composition.project(profile, other, now)
+    a, b, last = composition.fragments
+    for revoked in (
+        replace(a, source_class=c.SourceRealityClass.SCENARIO),
+        replace(a, reference_binding=c.ReferenceBindingState.AMBIGUOUS),
+        replace(a, size_bytes=1),
+        replace(a, purpose_restrictions=()),
+        replace(a, fragment_id=b.fragment_id),
+        replace(a, instruction_provenance=c.InstructionProvenance.TOOL_OUTPUT),
+    ):
+        assert not replace(composition, fragments=(revoked, b, last)).project(second, other, now)
+    valid = composition.project(second, other, now)
+    assert valid
+    assert valid.context.consumer_id == second.digest
+    assert valid.readiness.readiness_id != initial.readiness.readiness_id
+    assert valid.context.fragment_ids == initial.context.fragment_ids
+
+
+@pytest.mark.parametrize("text", ["è", "漢字", "🕰️", '"\\n\\t"'])
+def test_exact_wire_measure_includes_escaping_and_roles(text: str) -> None:
+    profile = home_gateway.catalogue()[0]
+    baseline = home_gateway.route_size(profile.model, "x", ()) - 1
+    measured = home_gateway.route_size(profile.model, text, ())
+    assert measured == baseline + home_gateway.encoded_size(text)
+    assert measured > baseline + len(text)
 
 
 def test_month_uses_only_completed_active_time_clipped_once() -> None:

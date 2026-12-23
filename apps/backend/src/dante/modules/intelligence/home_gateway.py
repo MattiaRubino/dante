@@ -117,7 +117,10 @@ class Admission:
         expected = self.first if previous is None else dict(self.revisions).get(previous)
         if digest != expected or (previous is not None and previous != self.first):
             return None
-        return next((p for p in self.profiles if p.digest == digest and p in catalogue()), None)
+        current = catalogue()
+        if current != _QUALIFIED:
+            return None
+        return next((p for p in self.profiles if p.digest == digest and p in current), None)
 
     def dispatch(
         self, request: ProviderInvocationRequest, *, previous: str | None, spent: int

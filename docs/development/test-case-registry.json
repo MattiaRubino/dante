@@ -6312,7 +6312,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
       "suite": "backend-unit",
       "contract_id": "AI-RETRIEVAL",
-      "purpose": "Exercise constraint placement across 121 exchanges, coverage refusal, ordered per-attempt projections, coverage, aggregate disclosure, budget and active time from typed recording intervals.",
+      "purpose": "Exercise actual parallel reservations, mandatory versus optional byte boundaries, multilingual wire cost, profile changes and rejected tool output. Exercise constraint placement across 121 exchanges, coverage refusal, ordered per-attempt projections, coverage, aggregate disclosure, budget and active time from typed recording intervals.",
       "invariant": "A changed role, omitted condition, unknown counter or combined disclosure cannot grant authority. Duplicate recordings count once.",
       "status": "QUALIFIED"
     },

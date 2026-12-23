@@ -39,7 +39,12 @@ class AcquisitionBudget:
     """One cumulative allowance for all readers of one operation, including retries."""
 
     def __init__(self, *, pages: int, items: int, deadline: datetime):
-        if min(pages, items) < 0 or deadline.utcoffset() is None:
+        if (
+            type(pages) is not int
+            or type(items) is not int
+            or min(pages, items) < 0
+            or deadline.utcoffset() is None
+        ):
             raise ValueError("invalid acquisition limits")
         self._remaining = (pages, items)
         self._deadline = deadline
@@ -47,7 +52,7 @@ class AcquisitionBudget:
         self._lock = Lock()
 
     def live(self, now: datetime) -> bool:
-        return now < self._deadline
+        return now.utcoffset() is not None and now < self._deadline
 
     def reserve(
         self,
@@ -64,7 +69,7 @@ class AcquisitionBudget:
             pages, remaining = self._remaining
             if (
                 not revision
-                or now >= self._deadline
+                or not self.live(now)
                 or key in self._seen
                 or pages < 1
                 or type(items) is not int
@@ -174,6 +179,17 @@ class Composition:
         if (
             len(self.fragments) != 2 * len(selected.pairs) + 1
             or len(selected.refs) != len(selected.pairs)
+            or len(set(selected.refs)) != len(selected.refs)
+            or not (selected.required | selected.counters | frozenset(selected.summaries))
+            <= set(selected.refs)
+            or len({f.fragment_id for f in self.fragments}) != len(self.fragments)
+            or any(
+                f.reality_scope != self.plan.reality_scope
+                or f.reference_binding is not c.ReferenceBindingState.EXACT
+                or f.purpose_restrictions != (self.plan.purpose,)
+                or f.sensitivity != "private"
+                for f in self.fragments
+            )
             or selected.refs != self.turn.source_refs
             or selected.summaries != self.turn.summary_refs
             or len(self.plan.information_need_ids) != 2
@@ -201,6 +217,9 @@ class Composition:
                 reduced = role == "assistant" and ref in selected.summaries
                 if (
                     f.source_binding != NativeRefBinding(ref)
+                    or f.source_class is not c.SourceRealityClass.INTERACTION_SESSION
+                    or f.currentness is not c.SourceCurrentness.HISTORICAL
+                    or f.size_bytes != len(value.encode())
                     or f.need_ids != ids
                     or f.transformation_lineage != ("excerpt" if reduced else "verbatim",)
                     or f.source_standing != role
@@ -213,15 +232,54 @@ class Composition:
             last.source_binding == NativeRefBinding(self.plan.work_id)
             and last.instruction_provenance is c.InstructionProvenance.CURRENT_USER_INSTRUCTION
             and last.source_standing == "user"
-            and current in last.need_ids
+            and last.need_ids == ((current,) if selected.refs else (current, history))
+            and last.source_class is c.SourceRealityClass.RUN_WORKING
+            and last.currentness is c.SourceCurrentness.CURRENT
+            and not last.transformation_lineage
+            and last.size_bytes == len(self.turn.text.encode())
             and last.representation == c.TextContextRepresentation(self.turn.text)
         )
 
-    def project(self, profile: Manifest, size: int, now: datetime) -> "Projection | None":
+    def project(self, profile: Manifest, size: int, now: datetime) -> Projection | None:
         p = self.plan
         ids = p.information_need_ids
         read = self.readiness
-        output = profile.route.document.harness_definitions[0].max_output_tokens
+        document = profile.route.document
+        if (
+            len(document.harness_definitions) != 1
+            or len(document.provider_binding_definitions) != 1
+        ):
+            return None
+        harness = document.harness_definitions[0]
+        output = harness.max_output_tokens
+        controls = frozenset(document.control_profiles)
+        modes = frozenset(harness.feature_modes)
+        # This consumer has no tool protocol. An orphan result, provider-side
+        # source, schema, or stateful continuation needs a different admission.
+        if (
+            modes
+            != {
+                "provider_storage:off",
+                "streaming:off",
+                "provider_native_tools:off",
+                "provider_continuation:off",
+                "background:off",
+            }
+            or frozenset(document.feature_modes) != modes
+            or not {
+                "tool-choice:none",
+                "schema:none",
+                "output:text-only-v1",
+                "history:branch-v2",
+                "estimator:utf8-envelope-v1",
+            }
+            <= controls
+            or profile.audience not in document.provider_binding_definitions[0].security_profiles
+            or profile.history != "branch-v2"
+            or type(size) is not int
+            or size < sum(f.size_bytes or 0 for f in self.fragments)
+        ):
+            return None
         # The qualified Home transport uses a conservative one token per byte
         # bound including escaped JSON, roles and framing. No remote counter.
         volume = Volume(len(self.fragments), size, max(size, self.selection.upper_bound))
@@ -241,6 +299,11 @@ class Composition:
                 c.ContextReadinessState.PARTIAL_WITH_DECLARED_LIMITATION,
             }
             or (read.plan_id, read.plan_revision) != (p.plan_id, p.revision)
+            or read.evaluated_at > now
+            or read.state != self.selection.readiness
+            or tuple(n.need_id for n in read.need_states) != ids
+            or evaluate_states(p, read.need_states, now=now, limitations=read.limitations).state
+            != read.state
             or tuple(n.need_id for n in self.needs) != ids
             or tuple(n.need_id for n in self.strategies) != ids
             or tuple(c.NeedReadiness(n.need_id, n.status) for n in self.needs) != read.need_states
