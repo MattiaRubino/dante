@@ -22,6 +22,7 @@ from dante.modules.memory.admission import (
     normalized,
     paired,
     period_revision,
+    starts_on,
 )
 from dante.modules.memory.owner import (
     adopt_exclusion,
@@ -36,6 +37,7 @@ from dante.modules.memory.rules import (
     layers,
     resolve,
     segments,
+    upcoming,
 )
 from dante.modules.memory.rules import (
     expiry as expiry,
@@ -234,7 +236,9 @@ async def preference(
         target
         and target[1].startswith(("cosa ricordi", "che cosa ricordi", "what do you remember"))
     )
-    if owner.memory_paused and not forgetting and not inspecting:
+    review = declaration(parent.question) if deciding and parent else choice
+    cancelling = bool(review and review.cancel)
+    if owner.memory_paused and not forgetting and not inspecting and not cancelling:
         return say("La memoria è sospesa.", "Memory is paused.")
     actor = ctx.self_person_ref
     if deciding:
@@ -249,7 +253,7 @@ async def preference(
             return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
         if text in _NO:
             owner.memory_revision = uuid7()
-            if forgetting:
+            if forgetting or cancelling:
                 return say("Cancellazione annullata.", "Deletion cancelled.")
             return say("Preferenza non salvata.", "Preference not saved.")
         await db.refresh(parent, ["presentation_state"])
@@ -466,10 +470,37 @@ async def preference(
             )
         selected = matches[0]
     if choice and selected:
-        denied = exclusions(await selected_rules(db, owner, [selected.activity_ref], now), now, now)
+        known = await selected_rules(db, owner, [selected.activity_ref], now, inspect=cancelling)
+        scheduled = None
+        if choice.date_phrase:
+            accepted = parent.created_at if deciding and parent else now
+            scheduled = starts_on(choice.date_phrase, accepted, ctx.effective_zone_id)
+            if scheduled is None or scheduled <= now:
+                return say(
+                    "È cambiato il periodo o il fuso. Ripeti la preferenza.",
+                    "The period or time zone changed. Please repeat your preference.",
+                )
+        denied = exclusions(known, now, now)
         if any(c.period in denied for c in choice.fields()):
             return blocked
         label = literal(selected.title) + " · " + describe(choice.minutes, choice.period, it)
+        if scheduled:
+            if choice.cancel:
+                existing = next(
+                    (
+                        r
+                        for r in upcoming(known, now)
+                        if r.since_at == scheduled and r.dimension == choice.cancel
+                    ),
+                    None,
+                )
+                if not existing:
+                    return say(
+                        "Non trovo questo cambio programmato. Nessuna modifica.",
+                        "I can't find this scheduled change. Nothing changed.",
+                    )
+                label = literal(selected.title) + " · " + _details(existing, it)
+            label += _starting(scheduled, ctx.effective_zone_id, it)
         until = expiry(now, ctx.effective_zone_id) if choice.bounded else None
         if choice.exception:
             label += (" · base\n\n" if it else " · default\n\n") + describe(
@@ -487,11 +518,18 @@ async def preference(
                 or parent.proposal_revision != owner.memory_revision
             ):
                 return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-            current = layers(
-                await selected_rules(db, owner, [selected.activity_ref], now), now, now
-            )
+            current = layers(known, scheduled or now, now)
+            if choice.cancel:
+                owner.memory_revision = uuid7()
+                prompt = (
+                    "Confermi di annullare solo questo cambio?"
+                    if it
+                    else "Cancel only this scheduled change?"
+                )
+                return Reply(label + "\n\n" + prompt, selected.activity_ref, owner.memory_revision)
             if all(
                 (field := current.get((change.weekly, change.dimension))) is not None
+                and (not scheduled or field.since_at == scheduled)
                 and field.disposition == change.operation
                 and (field.minutes, field.period) == (change.minutes, change.period)
                 and field.ends_at == (until if change.weekly else None)
@@ -531,10 +569,14 @@ async def preference(
                 changes=choice.fields(),
                 zone=ctx.effective_zone_id,
                 week_end=until,
+                scheduled_for=scheduled,
+                confirm_erasure=bool(choice.cancel),
             ),
             now,
             proposal=ChatApproval(intake, basis.turn, parent.turn_ref, actor),
         )
+        if choice.cancel:
+            return Reply(("Cambio annullato. " if it else "Change cancelled. ") + label)
         return Reply(("Preferenza salvata. " if it else "Preference saved. ") + label)
     if forgetting and selected:
         if not deciding:
@@ -616,12 +658,18 @@ async def preference(
             + bands.BAND_NAMES[band][0 if it else 1]
             for band in exclusions(entries, now, now)
         ]
+        future = [
+            _details(r, it) + _starting(r.since_at, r.zone_id, it) for r in upcoming(entries, now)
+        ]
         if inspecting or retired:
+            lines.extend(f"- {literal(name)} · {value}" for value in future)
             lines.extend(f"- {literal(name)} · {limit}" for limit in limits)
         if not inspecting and not retired:
             result = resolve(entries, now, now)
             fields = [r for r in (result.minutes, result.period) if r]
             if not fields and not limits:
+                if future:
+                    return Reply(literal(name) + " · " + " · ".join(future))
                 continue
             suffix = next((_through(r, it) for r in fields if r.weekly), "")
             masks = [_details(r, it) for r in fields if r.disposition == "MASK"]
@@ -629,6 +677,7 @@ async def preference(
             return Reply(
                 ("Preferenza attuale" if it else "Current preference")
                 + f" · {literal(name)} · {values}{suffix}"
+                + ("\n\n" + " · ".join(future) if future else "")
             )
         for rule in layers(entries, now, now).values():
             details = _details(rule, it) + (_through(rule, it) if rule.weekly else " · base")
@@ -654,6 +703,12 @@ async def preference(
         + "\n".join(lines[:100])
         + (" …" if len(lines) > 100 or len(targets) > 100 else "")
     )
+
+
+def _starting(when: datetime, zone: str, it: bool) -> str:
+    return (
+        " · dal " if it else " · from "
+    ) + f"{when.astimezone(ZoneInfo(zone)):%Y-%m-%d} ({zone})"
 
 
 def _through(rule: Rule, it: bool) -> str:

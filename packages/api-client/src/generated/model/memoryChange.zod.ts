@@ -50,6 +50,7 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
               'MASK',
               'REMOVE_OVERRIDE',
               'RETIRE_BASE',
+              'CANCEL_PENDING',
             ]),
             period: /*#__PURE__*/ zod.optional(
               /*#__PURE__*/ zod.union([
@@ -125,6 +126,12 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
       /*#__PURE__*/ zod.null(),
     ]),
   ),
+  current_since: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   effective_from: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
       /*#__PURE__*/ zod.iso.datetime({ offset: true }),
@@ -148,6 +155,12 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
     ]),
   ),
   request: /*#__PURE__*/ zod.uuid(),
+  scheduled_for: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   target: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
       /*#__PURE__*/ zod.uuid(),

@@ -91,6 +91,9 @@ export const shell = {
     directChat: 'Indicata in chat',
     releaseTime: 'Rimuovere il divieto per questa fascia?',
     base: 'Di norma',
+    starting: 'Dal',
+    cancelPending:
+      'Annullare solo questo cambio programmato? La preferenza attuale resta invariata.',
     weekly: 'Questa settimana',
     until: 'Fino a',
     retired: 'Attività ritirata',

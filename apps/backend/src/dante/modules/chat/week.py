@@ -95,6 +95,13 @@ def clock(n: int) -> str:
     return f"{n // 60:02d}:{n % 60:02d}"
 
 
+def _duration_required() -> RefusalError:
+    return RefusalError(
+        "Non trovo una durata preferita univoca per il periodo richiesto. Indica la durata in minuti.",
+        "I cannot verify a single preferred duration for the requested period. Specify the duration in minutes.",
+    )
+
+
 async def _civil_rules(
     run: Run, request: Request, jobs: list[ws.Job], sources: dict[int, UUID]
 ) -> list[str]:
@@ -121,6 +128,9 @@ async def _civil_rules(
                 )
             )
         )
+        use_duration = not item.source and not item.minutes
+        if use_duration and (len(candidates) != 1 or owner.memory_paused):
+            raise _duration_required()
         if not candidates:
             continue
         if len(candidates) > 1:
@@ -145,6 +155,24 @@ async def _civil_rules(
                 "Several activities have this title. Specify a unique activity.",
             )
         rules = await selected_rules(run.db, owner, candidates, run.now, inspect=True)
+        if use_duration:
+            # One job has one duration. A horizon with different applicable
+            # values cannot be resolved by sampling just its first morning.
+            durations: set[int | None] = set()
+            for d in range(request.days if item.due is None else item.due + 1):
+                day = request.first + timedelta(days=d)
+                start, _ = local_day_utc_bounds(day, run.zone)
+                lo = max(request.window[0], item.only[0])
+                hi = min(request.window[1], item.only[1])
+                left = max(run.now, start + timedelta(minutes=lo))
+                right = start + timedelta(minutes=hi)
+                if left < right:
+                    durations.update(
+                        r.values[0] for _, _, r in segments(rules, left, right, run.now)
+                    )
+            if len(durations) != 1 or not (minutes := durations.pop()) or minutes >= ws.DAY:
+                raise _duration_required()
+            jobs[i] = replace(jobs[i], minutes=minutes)
         if not rules:
             continue
         forbidden = tuple(sorted(BANDS[key] for key in exclusions(rules, run.now, run.now)))
@@ -160,7 +188,7 @@ async def _civil_rules(
                         None,
                     )
                 )
-        if forbidden or any(preferred):
+        if forbidden or any(preferred) or use_duration:
             jobs[i] = replace(jobs[i], forbidden=forbidden, preferred_starts=tuple(preferred))
             evidence.append(
                 repr(
@@ -252,7 +280,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         days.append(ws.Day(request.window, occupied))
     jobs = [
         ws.Job(
-            item.minutes or duration,
+            duration if item.source else item.minutes,
             priority=item.optional,
             prefer=item.prefer,
             only=item.only,
@@ -368,7 +396,7 @@ def commands(snap: Snapshot, option: ws.Option) -> tuple[Change, ...]:
                     event=item.event,
                     day=day,
                     minute=minute,
-                    minutes=item.minutes,
+                    minutes=job.minutes,
                 )
             )
     return tuple(result)

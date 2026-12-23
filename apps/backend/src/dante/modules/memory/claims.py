@@ -114,9 +114,14 @@ def preference_profile(turn: Intake, base: re.Match[str], extra: str | None) -> 
     if len(turn.segments) != 1 + int(extra is not None):
         return None
     primary = turn.segments[0]
-    week, title, duration, hour, period, last = base.groups()
+    if len(base.groups()) == 3:
+        week, title, duration = base.groups()
+        hour = period = last = None
+    else:
+        week, title, duration, hour, period, last = base.groups()
     directive = re.match(r"ricordati|ricorda|correggi|aggiorna|remember|update", base[0])
-    attitude = re.search(r"preferisco|i always prefer|i prefer|vorrei", base[0][base.end(2) :])
+    outside_title = base[0][: base.start(2)] + " " + base[0][base.end(2) :]
+    attitude = re.search(r"preferisco|i always prefer|i prefer|vorrei", outside_title)
     if not attitude:
         return None
     values: list[tuple[Role, str]] = []
@@ -129,8 +134,8 @@ def preference_profile(turn: Intake, base: re.Match[str], extra: str | None) -> 
         values.append(("duration", hour))
     if period:
         values.append(("period", period))
-    if week or last:
-        values.append(("validity", week or last))
+    if validity := week or last:
+        values.append(("validity", validity))
     try:
         main = Claim(
             local="a",

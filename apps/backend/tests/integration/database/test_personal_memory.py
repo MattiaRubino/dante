@@ -1271,6 +1271,163 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
     assert "corsi e lezioni" not in await show()
 
 
+async def test_future_activity_preference_preserves_the_existing_schedule_and_current_rule(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.timeline_checks import window as timeline_window
+
+    s = scene
+    chat = uuid7()
+    head: UUID | None = None
+
+    async def send(message: str) -> str:
+        nonlocal head
+        async with s.factory.begin() as db:
+            q = ChatSend(id=chat, head=head, parent=head, request=uuid7(), question=message)
+            out, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert out.turn
+            head = out.turn
+            raw = await db.get(Turn, head)
+            assert raw
+            assert raw.answer
+            return raw.answer
+
+    await send("Crea attività Inglese il 2090-03-07 alle 12 per 60 minuti")
+    assert "Timeline aggiornata" in await send("Confermo")
+    day = datetime(2090, 3, 7, tzinfo=UTC).date()
+    async with s.factory.begin() as db:
+        initial = await timeline_window(db, s.ctx, day)
+        assert len(initial) == 1
+        assert not await timeline_window(db, s.ctx, day + DAY)
+    await send("Per Inglese preferisco 45 minuti")
+    assert "salvata" in await send("Confermo")
+    now = datetime.now(UTC)
+    monday = expiry(now, ZONE)
+    preview = await send("Da lunedì preferisco studiare Inglese per 30 minuti")
+    assert "30 min" in preview
+    assert "45 min" in preview
+    assert "Europe/Rome" in preview
+    assert len((await view(s, at=datetime.now(UTC))).entries[0].fields) == 1
+    assert "salvata" in await send("Confermo")
+    now = datetime.now(UTC)
+    page = await view(s, at=now)
+    item = page.entries[0]
+    target = item.target
+    active, change = item.fields
+    assert active.minutes == 45
+    assert active.effective
+    assert change.pending
+    assert change.since == monday
+    assert change.minutes == 30
+    assert not change.effective
+    assert change.source_available
+    tuesday = (monday + timedelta(hours=36)).date()
+    async with s.factory.begin() as db:
+        assert await applicable(db, s.ctx, {target}, tuesday, now, True) == {target: "30 min"}
+        rows = await selected_rules(db, await locked(db, s.ctx), [target], now)
+        assert resolve(rows, monday - timedelta(microseconds=1), now).values == (45, None)
+        assert resolve(rows, monday, now).values == (30, None)
+    plan = f"Simula organizza dal {tuesday} per 3 giorni dalle 9 alle 11: Inglese"
+    preview = await send(plan)
+    assert "Picco giornaliero 30 min" in preview
+    assert "Picco giornaliero 20 min" in await send(plan + " 20 minuti")
+    assert "Indica la durata" in await send(plan.replace("Inglese", "Altro"))
+    modify = edit(target, page.revision, duration(25)).model_copy(update={"scheduled_for": monday})
+    with pytest.raises(MemoryConflictError):
+        await issue(s, modify, monday)
+    with pytest.raises(MemoryConflictError):
+        await issue(s, modify.model_copy(update={"scheduled_for": monday + DAY}), now)
+    updated = await issue(s, modify, now)
+    assert (await issue(s, modify, now)).replay
+    assert (await view(s, at=monday)).entries[0].fields[0].minutes == 25
+    assert [f.minutes for f in (await view(s, at=now)).entries[0].fields] == [45, 25]
+    assert "25 min" in await send("Annulla il cambio di durata per Inglese da lunedì")
+    await send("No")
+    assert len((await view(s, at=datetime.now(UTC))).entries[0].fields) == 2
+    await send("Annulla il cambio di durata per Inglese da lunedì")
+    assert "annullato" in await send("Confermo")
+    assert [f.minutes for f in (await view(s, at=monday)).entries[0].fields] == [45]
+    assert updated.applied != (await view(s, at=monday)).revision
+    async with s.factory.begin() as db:
+        assert await timeline_window(db, s.ctx, day) == initial
+        assert not await timeline_window(db, s.ctx, day + DAY)
+
+
+async def test_future_changes_are_addressed_by_field_and_instant_even_across_timezones(
+    scene: Scenario,
+) -> None:
+    s = scene
+    target = activity(s)
+    chat = uuid7()
+    head: UUID | None = None
+
+    async def send(message: str) -> str:
+        nonlocal head
+        async with s.factory.begin() as db:
+            q = ChatSend(id=chat, head=head, parent=head, request=uuid7(), question=message)
+            out, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert out.turn
+            head = out.turn
+            raw = await db.get(Turn, head)
+            assert raw
+            assert raw.answer
+            return raw.answer
+
+    await send("Dal 2090-03-08 per Inglese preferisco 35 minuti la mattina")
+    assert "salvata" in await send("Confermo")
+    first = await view(s, at=datetime.now(UTC))
+    assert {f.dimension for f in first.entries[0].fields if f.pending} == {"minutes", "period"}
+    await send("Dal 2090-03-08 per Inglese preferisco 30 minuti")
+    assert "salvata" in await send("Confermo")
+    await send("Per Inglese preferisco 45 minuti")
+    assert "salvata" in await send("Confermo")
+    now = datetime.now(UTC)
+    page = await view(s, at=now)
+    current, pending, period = page.entries[0].fields
+    assert current.minutes == 45
+    assert pending.minutes == 30
+    assert period.period == "morning"
+    assert pending.since == period.since
+    assert "Indica la durata" in await send(
+        "Simula organizza dal 2090-03-07 per 2 giorni dalle 9 alle 11: Inglese"
+    )
+    stale = edit(target, page.revision, duration(60)).model_copy(
+        update={"current_since": current.since}
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, stale, pending.since)
+    abroad = replace(s.ctx, effective_zone_id="America/New_York")
+    change = edit(target, page.revision, duration(25)).model_copy(
+        update={"scheduled_for": pending.since, "zone": abroad.effective_zone_id}
+    )
+    async with s.factory.begin() as db:
+        edited = await apply(db, abroad, change, now)
+    updated = (await view(s, at=now)).entries[0].fields
+    assert updated[1].zone == ZONE
+    assert updated[1].since == pending.since
+    assert updated[1].minutes == 25
+    remove = MemoryChange(
+        target=target,
+        request=uuid7(),
+        expected=edited.applied,
+        zone=ZONE,
+        action="EDIT",
+        scheduled_for=pending.since,
+        confirm_erasure=True,
+        changes=(FieldChange(weekly=False, dimension="minutes", operation="CANCEL_PENDING"),),
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, remove, pending.since)
+    await issue(s, remove, now)
+    assert (await issue(s, remove, now)).replay
+    async with s.factory.begin() as db:
+        rows = await selected_rules(db, await locked(db, s.ctx), [target], now)
+        assert resolve(rows, pending.since, now).values == (45, "morning")
+        assert [row.minutes for row in rows if row.dimension == "minutes"] == [45]
+
+
 async def test_week_boundary_is_evaluated_at_the_course_start_in_the_original_zone(
     scene: Scenario,
 ) -> None:

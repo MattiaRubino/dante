@@ -27,6 +27,8 @@ type Action = Pick<
   | 'control'
   | 'release'
   | 'inference'
+  | 'scheduled_for'
+  | 'current_since'
 >;
 type Decision = NonNullable<MemoryChange['control']>;
 type Statement = NonNullable<MemoryPage['declarations']>['items'][number];
@@ -147,14 +149,22 @@ export function MemorySettings({
         ? l[f.period]
         : String(f.minutes) + ' min';
   }
-  function fieldChange(entry: MemoryEntry, change: FieldChange) {
+  function fieldChange(
+    entry: MemoryEntry,
+    change: FieldChange,
+    field?: MemoryField,
+  ) {
     void save({
       action: 'EDIT',
       target: entry.target,
       changes: [change],
-      confirm_erasure: ['REMOVE_OVERRIDE', 'RETIRE_BASE'].includes(
-        change.operation,
-      ),
+      scheduled_for: field?.pending ? field.since : undefined,
+      current_since: field && !field.pending ? field.since : undefined,
+      confirm_erasure: [
+        'REMOVE_OVERRIDE',
+        'RETIRE_BASE',
+        'CANCEL_PENDING',
+      ].includes(change.operation),
     });
   }
   if (scope === 'chat')
@@ -342,29 +352,45 @@ export function MemorySettings({
             const next = new FormData(event.currentTarget).get('value');
             if (typeof next !== 'string') return;
             if (field.dimension === 'minutes')
-              fieldChange(draft.entry, {
-                operation: 'SET',
-                weekly: field.weekly,
-                dimension: 'minutes',
-                minutes: Number(next),
-              });
+              fieldChange(
+                draft.entry,
+                {
+                  operation: 'SET',
+                  weekly: field.weekly,
+                  dimension: 'minutes',
+                  minutes: Number(next),
+                },
+                field,
+              );
             else if (
               next === 'morning' ||
               next === 'afternoon' ||
               next === 'evening'
             )
-              fieldChange(draft.entry, {
-                operation: 'SET',
-                weekly: field.weekly,
-                dimension: 'period',
-                period: next,
-              });
+              fieldChange(
+                draft.entry,
+                {
+                  operation: 'SET',
+                  weekly: field.weekly,
+                  dimension: 'period',
+                  period: next,
+                },
+                field,
+              );
           } else if (draft.kind === 'remove') {
-            fieldChange(draft.entry, {
-              dimension: draft.field.dimension,
-              weekly: draft.field.weekly,
-              operation: draft.field.weekly ? 'REMOVE_OVERRIDE' : 'RETIRE_BASE',
-            });
+            fieldChange(
+              draft.entry,
+              {
+                dimension: draft.field.dimension,
+                weekly: draft.field.weekly,
+                operation: draft.field.pending
+                  ? 'CANCEL_PENDING'
+                  : draft.field.weekly
+                    ? 'REMOVE_OVERRIDE'
+                    : 'RETIRE_BASE',
+              },
+              draft.field,
+            );
           } else if (draft.kind === 'forget')
             void save({
               action: 'FORGET',
@@ -377,7 +403,12 @@ export function MemorySettings({
         <h3>{'entry' in draft ? draft.entry.name : l.all}</h3>
         {f && (
           <p>
-            {f.weekly ? l.weekly : l.base} · {l[f.dimension]} · {value(f)}
+            {f.pending
+              ? l.starting + ' ' + showDate(f.since, f.zone)
+              : f.weekly
+                ? l.weekly
+                : l.base}{' '}
+            · {l[f.dimension]} · {value(f)}
             {f.until && ' · ' + l.until + ' ' + showDate(f.until, f.zone)}
           </p>
         )}
@@ -424,7 +455,9 @@ export function MemorySettings({
                   ? l.releaseTime + ' · ' + l[draft.band]
                   : draft.kind === 'forget'
                     ? l.clearOne
-                    : l.clearField}{' '}
+                    : f?.pending
+                      ? l.cancelPending
+                      : l.clearField}{' '}
               {f?.weekly && l.fallback}
             </p>
             <p>{l.scope}</p>
@@ -707,14 +740,20 @@ export function MemorySettings({
             return (
               <div
                 className="memory-field"
-                key={String(field.weekly) + field.dimension}
+                key={String(field.weekly) + field.dimension + field.since}
               >
                 <strong>
                   {l[field.dimension]} · {value(field)}
                 </strong>
                 <span>
-                  {field.weekly ? l.weekly : l.base} ·{' '}
-                  {field.effective ? l.used : l.inactive}
+                  {field.pending ? (
+                    l.starting + ' ' + showDate(field.since, field.zone)
+                  ) : (
+                    <>
+                      {field.weekly ? l.weekly : l.base} ·{' '}
+                      {field.effective ? l.used : l.inactive}
+                    </>
+                  )}
                 </span>
                 {field.until && (
                   <span>
@@ -735,6 +774,8 @@ export function MemorySettings({
                       onClick={() => choose({ kind: 'edit', entry, field })}
                     >
                       {l.edit}
+                      {field.pending &&
+                        ' · ' + showDate(field.since, field.zone)}
                     </button>
                   )}
                   {suspend && (
@@ -759,6 +800,8 @@ export function MemorySettings({
                       onClick={() => choose({ kind: 'remove', entry, field })}
                     >
                       {l.remove}
+                      {field.pending &&
+                        ' · ' + showDate(field.since, field.zone)}
                     </button>
                   )}
                 </div>

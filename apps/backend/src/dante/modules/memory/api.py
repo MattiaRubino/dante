@@ -20,7 +20,7 @@ from . import declarations as personal
 from . import period_choices
 from .evidence import explanations
 from .owner import MemoryConflictError, MemoryResult, apply, inventory, locked, selected_rules
-from .rules import Band, MemoryChange, exclusions, expiry, layers, resolve
+from .rules import Band, MemoryChange, exclusions, expiry, layers, resolve, upcoming
 
 router = APIRouter(prefix="/api/v1/memory", tags=["memory"])
 Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
@@ -68,6 +68,7 @@ class MemoryField(BaseModel):
     origin: Literal["CHAT", "LEGACY", "SETTINGS"]
     source_available: bool
     effective: bool
+    pending: bool = False
 
 
 class Exclusion(BaseModel):
@@ -146,30 +147,31 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
     links = await explanations(db, ctx, rows)
     entries = []
     for ref, name, retired in targets[:25]:
-        fields = []
         relevant = [row for row in rows if row.target_ref == ref]
         use = resolve(relevant, now, now)
-        for _, r in sorted(layers(relevant, now, now).items()):
-            fields.append(
-                MemoryField.model_validate(
-                    {
-                        "dimension": r.dimension,
-                        "weekly": r.weekly,
-                        "minutes": r.minutes,
-                        "period": r.period,
-                        "masked": r.disposition == "MASK",
-                        "zone": r.zone_id,
-                        "since": r.since_at,
-                        "until": r.ends_at,
-                        "recorded": r.confirmed_at,
-                        "origin": r.origin,
-                        "source_available": r.field_ref in links,
-                        "effective": not retired
-                        and not owner.memory_paused
-                        and r in (use.minutes, use.period),
-                    }
-                )
+        present = [row for _, row in sorted(layers(relevant, now, now).items())]
+        fields = [
+            MemoryField.model_validate(
+                {
+                    "dimension": r.dimension,
+                    "weekly": r.weekly,
+                    "minutes": r.minutes,
+                    "period": r.period,
+                    "masked": r.disposition == "MASK",
+                    "zone": r.zone_id,
+                    "since": r.since_at,
+                    "pending": r.since_at > now,
+                    "until": r.ends_at,
+                    "recorded": r.confirmed_at,
+                    "origin": r.origin,
+                    "source_available": r.field_ref in links,
+                    "effective": not retired
+                    and not owner.memory_paused
+                    and r in (use.minutes, use.period),
+                }
             )
+            for r in [*present, *upcoming(relevant, now)]
+        ]
         constraints = [
             Exclusion(band=band, recorded=rule.confirmed_at)
             for band, rule in exclusions(relevant, now, now).items()

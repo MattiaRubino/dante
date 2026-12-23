@@ -6,6 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
+export const memoryFieldPendingDefault = false;
 export const MemoryField = /*#__PURE__*/ zod.object({
   dimension: /*#__PURE__*/ zod.enum(['minutes', 'period']),
   effective: /*#__PURE__*/ zod.boolean(),
@@ -15,6 +16,10 @@ export const MemoryField = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.null(),
   ]),
   origin: /*#__PURE__*/ zod.enum(['CHAT', 'LEGACY', 'SETTINGS']),
+  pending: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod.boolean(),
+    memoryFieldPendingDefault,
+  ),
   period: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.enum(['morning', 'afternoon', 'evening']),
     /*#__PURE__*/ zod.null(),

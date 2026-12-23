@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -216,6 +217,243 @@ it('requires a separate decision on the exact activity inference', async () => {
   });
   expect(screen.queryByRole('button', review)).toBeNull();
 });
+
+it('rereads the owner when a scheduled change becomes effective without a revision change', async () => {
+  await i18n.changeLanguage('it');
+  vi.useFakeTimers();
+  try {
+    const revision = crypto.randomUUID();
+    const target = crypto.randomUUID();
+
+    const since = new Date(Date.now() + 2000).toISOString();
+    const base = {
+      dimension: 'minutes',
+      weekly: false,
+      minutes: 45,
+      period: null,
+      masked: false,
+      zone: 'Europe/Rome',
+      since: '2027-01-10T12:00:00Z',
+      until: null,
+      recorded: '2027-01-10T12:00:00Z',
+      origin: 'CHAT',
+      source_available: true,
+      effective: true,
+      pending: false,
+    };
+    const pending = {
+      ...base,
+      minutes: 30,
+      since,
+      pending: true,
+      effective: false,
+    };
+    const entry = {
+      target,
+      name: 'Inglese',
+      retired: false,
+      fields: [base, pending],
+      exclusions: [],
+    };
+    const page = {
+      revision,
+      generation: 2,
+      paused: false,
+      zone: 'Europe/Rome',
+      week_end: '2027-01-17T23:00:00Z',
+      more: null,
+      entries: [entry],
+    };
+
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(page))
+      .mockResolvedValueOnce(
+        Response.json({
+          ...page,
+          entries: [
+            {
+              ...entry,
+              fields: [{ ...pending, pending: false, effective: true }],
+            },
+          ],
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const onSaved = vi.fn();
+    const session = {
+      authenticated: true as const,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      recent_auth_at: '2026-09-02T07:30:00Z',
+      expires_at: '2026-10-02T07:30:00Z',
+      csrf_token: 'synthetic',
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemorySettings
+          scope="personal"
+          session={session}
+          onSaved={onSaved}
+          onBusy={vi.fn()}
+          onDirty={vi.fn()}
+          cancel={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(screen.getByText(/45 min/)).toBeTruthy();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/45 min/)).toBeNull();
+    expect(screen.getByText(/30 min/)).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(['SET', 'CANCEL_PENDING'] as const)(
+  'reviews a scheduled %s without replacing the current value',
+  async (operation) => {
+    await i18n.changeLanguage('it');
+    const revision = crypto.randomUUID();
+    const target = crypto.randomUUID();
+    const next = crypto.randomUUID();
+    const since = '2027-01-17T23:00:00Z';
+    const base = {
+      dimension: 'minutes',
+      weekly: false,
+      minutes: 45,
+      period: null,
+      masked: false,
+      zone: 'Europe/Rome',
+      since: '2027-01-10T12:00:00Z',
+      until: null,
+      recorded: '2027-01-10T12:00:00Z',
+      origin: 'CHAT',
+      source_available: true,
+      effective: true,
+      pending: false,
+    };
+    const pending = {
+      ...base,
+      minutes: 30,
+      since,
+      pending: true,
+      effective: false,
+    };
+    const entry = {
+      target,
+      name: 'Inglese',
+      retired: false,
+      fields: [base, pending],
+      exclusions: [],
+    };
+    const page = {
+      revision,
+      generation: 2,
+      paused: false,
+      zone: 'Europe/Rome',
+      week_end: '2027-01-17T23:00:00Z',
+      more: null,
+      entries: [entry],
+    };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(page))
+      .mockResolvedValueOnce(
+        Response.json({ applied: next, current: next, replay: false }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          ...page,
+          generation: 3,
+          revision: next,
+          entries: [
+            {
+              ...entry,
+              fields:
+                operation === 'SET'
+                  ? [base, { ...pending, minutes: 25 }]
+                  : [base],
+            },
+          ],
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const onSaved = vi.fn();
+    const session = {
+      authenticated: true as const,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      recent_auth_at: '2026-09-02T07:30:00Z',
+      expires_at: '2026-10-02T07:30:00Z',
+      csrf_token: 'synthetic',
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemorySettings
+          scope="personal"
+          session={session}
+          onSaved={onSaved}
+          onBusy={vi.fn()}
+          onDirty={vi.fn()}
+          cancel={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    const cancel = operation === 'CANCEL_PENDING';
+    const button = await screen.findByRole('button', {
+      name: cancel ? /^Rimuovi · .*Europe\/Rome/ : /^Modifica · .*Europe\/Rome/,
+    });
+    expect(screen.getByText(/^Dal .*Europe\/Rome/)).toBeTruthy();
+    expect(screen.getByText(/45 min/)).toBeTruthy();
+    fireEvent.click(button);
+    if (cancel)
+      expect(screen.getByText(/Annullare solo questo cambio/)).toBeTruthy();
+    else
+      fireEvent.change(screen.getByRole('spinbutton'), {
+        target: { value: '25' },
+      });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: cancel ? 'Conferma eliminazione' : 'Salva',
+      }),
+    );
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    const body = fetcher.mock.calls[1]?.[1]?.body;
+    if (typeof body !== 'string') throw new Error('Expected JSON body');
+    const sent: unknown = JSON.parse(body);
+    expect(sent).toMatchObject({
+      action: 'EDIT',
+      target,
+      expected: revision,
+      scheduled_for: since,
+      confirm_erasure: cancel,
+      changes: [
+        {
+          dimension: 'minutes',
+          weekly: false,
+          operation,
+          ...(cancel ? {} : { minutes: 25 }),
+        },
+      ],
+    });
+    expect(sent).not.toHaveProperty('current_since');
+    expect(screen.getByText(/45 min/)).toBeTruthy();
+    expect(screen.queryByText(/30 min/)).toBeNull();
+    if (!cancel) expect(screen.getByText(/25 min/)).toBeTruthy();
+  },
+);
 
 it('removes only the selected activity restriction after review', async () => {
   await i18n.changeLanguage('it');

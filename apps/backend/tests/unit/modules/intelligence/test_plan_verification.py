@@ -111,6 +111,25 @@ def test_conditional_week_keeps_target_even_at_the_cost_of_optional_work() -> No
     assert week.solve_if_needed(narrowed, 0, seconds=1).status == "invalid"
 
 
+def test_saved_duration_request_never_implies_a_move_or_repetition() -> None:
+    today = datetime(2090, 3, 7, tzinfo=ZoneInfo(ZONE)).date()
+    prefix = "Organizza da domani per 5 giorni dalle 9 alle 11: "
+    for task in ("Inglese", "Inglese con la durata preferita", "English with preferred duration"):
+        (item,) = parse(prefix + task, today).items
+        assert item.minutes == 0
+        assert not item.source
+        assert not item.event
+    assert parse(prefix + "Inglese 20 minuti", today).items[0].minutes == 20
+    for invalid in (
+        "evento Inglese",
+        "Inglese ogni giorno",
+        "sposta Inglese",
+        "Inglese per 0 minuti",
+    ):
+        with pytest.raises(ValueError, match=r"title|duration"):
+            parse(prefix + invalid, today)
+
+
 def test_conditional_move_requires_one_unambiguous_existing_target() -> None:
     today = datetime(2090, 3, 7, tzinfo=ZoneInfo(ZONE)).date()
     prefix = "Organizza oggi dalle 9 alle 11: Palestra 60 minuti"

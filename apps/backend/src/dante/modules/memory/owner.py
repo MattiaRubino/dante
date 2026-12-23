@@ -35,7 +35,7 @@ from dante.platform.database.mappings.chat import (
 
 from . import bands, declarations, habits, period_choices
 from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, paired, period_revision
-from .rules import Band, MemoryChange, exclusions, expiry, layers
+from .rules import Band, MemoryChange, exclusions, expiry, layers, upcoming
 
 
 class MemoryConflictError(Exception):
@@ -136,6 +136,8 @@ async def _verify_proposal(
 ) -> None:
     """Rebuild the approved patch from the current source, never from assistant output."""
     account, person = owner.account_ref, owner.self_person_ref
+    if command.scheduled_for and command.scheduled_for <= now:
+        raise MemoryConflictError
     if not approval.matches(account, person, command, now):
         raise MemoryConflictError
     turn = approval.turn
@@ -191,6 +193,8 @@ async def _verify_proposal(
     )
     previous = await db.get(Turn, original.parent_ref) if original.parent_ref else None
     instruction = await bands.contextual(db, account, person, turn.branch, source.text, previous)
+    if command.scheduled_for and (instruction or period_revision(source.text)):
+        raise MemoryConflictError
     if instruction:
         selected = await bands.subject(db, person, instruction)
         if (
@@ -366,6 +370,32 @@ async def apply(
             )
         ):
             raise MemoryConflictError
+    original_zones: dict[str, str] = {}
+    if command.scheduled_for is not None:
+        if not target or command.scheduled_for <= now:
+            raise MemoryConflictError
+        pending = upcoming(await selected_rules(db, owner, [target], now, inspect=True), now)
+        for change in command.changes:
+            matching = next(
+                (
+                    r
+                    for r in pending
+                    if r.since_at == command.scheduled_for and r.dimension == change.dimension
+                ),
+                None,
+            )
+            if matching:
+                original_zones[change.dimension] = matching.zone_id
+            if not matching and (proposal is None or change.operation == "CANCEL_PENDING"):
+                raise MemoryConflictError
+    if command.current_since is not None:
+        if not target or proposal is not None:
+            raise MemoryConflictError
+        change = command.changes[0]
+        active = layers(await selected_rules(db, owner, [target], now, inspect=True), now, now)
+        shown = active.get((change.weekly, change.dimension))
+        if not shown or shown.since_at != command.current_since:
+            raise MemoryConflictError
     if command.release and (
         not target
         or not await db.scalar(
@@ -404,7 +434,9 @@ async def apply(
         if command.action == "FORGET":
             result = "withdrawn"
         elif command.action == "EDIT" and target:
-            current = layers(await selected_rules(db, owner, [target], now), now, now)
+            current = layers(
+                await selected_rules(db, owner, [target], now), command.scheduled_for or now, now
+            )
             replaced = any(
                 (prior_field := current.get((field.weekly, field.dimension))) is not None
                 and (
@@ -414,6 +446,8 @@ async def apply(
                 )
                 for field in command.changes
             )
+            # Cancelling one pending field corrects the preference. Only
+            # FORGET withdraws the entire activity's personal knowledge.
             result = "corrected" if replaced or command.release else "adopted"
         else:
             raise MemoryConflictError
@@ -473,9 +507,16 @@ async def apply(
             )
         )
     for op in command.changes:
-        if op.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE"}:
+        if op.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE", "CANCEL_PENDING"}:
+            when = (
+                Rule.since_at == command.scheduled_for
+                if op.operation == "CANCEL_PENDING"
+                else Rule.since_at <= now
+            )
             await db.execute(
-                delete(Rule).where(*scope, Rule.weekly == op.weekly, Rule.dimension == op.dimension)
+                delete(Rule).where(
+                    *scope, Rule.weekly == op.weekly, Rule.dimension == op.dimension, when
+                )
             )
             continue
         ref = uuid7()
@@ -487,8 +528,8 @@ async def apply(
                 weekly=op.weekly,
                 minutes=op.minutes,
                 period=op.period,
-                zone_id=command.zone,
-                since_at=command.effective_from or now,
+                zone_id=original_zones.get(op.dimension, command.zone),
+                since_at=command.scheduled_for or command.effective_from or now,
                 ends_at=command.week_end if op.weekly else None,
                 confirmed_at=now,
                 revision=revision,
@@ -711,7 +752,6 @@ async def inventory(
             Rule.generation <= owner.memory_generation,
             Rule.target_ref == Activity.activity_ref,
             Rule.confirmed_at <= now,
-            Rule.since_at <= now,
             or_(Rule.ends_at.is_(None), Rule.ends_at > now),
         )
         .exists(),

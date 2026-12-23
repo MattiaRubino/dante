@@ -8,6 +8,7 @@ import * as zod from 'zod/mini';
 
 export const memoryPageChatSummariesDefault = false;
 export const memoryPageEntriesItemExclusionsItemOriginDefault = `CHAT`;
+export const memoryPageEntriesItemFieldsItemPendingDefault = false;
 export const MemoryPage = /*#__PURE__*/ zod.object({
   chat_summaries: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod.boolean(),
@@ -104,6 +105,10 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
             /*#__PURE__*/ zod.null(),
           ]),
           origin: /*#__PURE__*/ zod.enum(['CHAT', 'LEGACY', 'SETTINGS']),
+          pending: /*#__PURE__*/ zod._default(
+            /*#__PURE__*/ zod.boolean(),
+            memoryPageEntriesItemFieldsItemPendingDefault,
+          ),
           period: /*#__PURE__*/ zod.union([
             /*#__PURE__*/ zod.enum(['morning', 'afternoon', 'evening']),
             /*#__PURE__*/ zod.null(),

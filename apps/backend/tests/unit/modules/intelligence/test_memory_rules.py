@@ -414,6 +414,59 @@ def test_weekly_claim_never_slides_to_a_new_week_or_becomes_a_base() -> None:
     )
 
 
+def test_scheduled_preference_is_bound_to_the_source_date_and_never_implicit() -> None:
+    when = expiry(START, "Europe/Rome")
+    for phrase in (
+        "Da lunedì per Inglese preferisco 30 minuti",
+        "Da lunedì preferisco studiare Inglese per 30 minuti",
+        "Per Inglese preferisco 30 minuti dal 2027-03-29",
+        "From Monday for Inglese I prefer 30 minutes",
+    ):
+        original = source(phrase)
+        claim = ActivityClaim.from_source(original)
+        assert claim
+        assert claim.scheduled_for == when
+        assert claim.fields[0].minutes == 30
+        profile = anchored(original)
+        assert profile
+        assert any(a.role == "validity" for a in profile.claims[0].anchors)
+        command = MemoryChange(
+            action="EDIT",
+            request=uuid7(),
+            expected=None,
+            target=uuid7(),
+            zone=original.zone,
+            changes=claim.fields,
+            scheduled_for=when,
+        )
+        assert claim.permits(command)
+        for substituted in (None, when + DAY):
+            assert not claim.permits(command.model_copy(update={"scheduled_for": substituted}))
+        assert not ActivityClaim.from_source(source(phrase, external=True))
+    for invalid in (
+        "Dal 2027-02-30 per Inglese preferisco 30 minuti",
+        "Da lunedì per Inglese preferisco 30 minuti questa settimana",
+        "Da lunedì per Inglese preferisco 30 minuti?",
+        "Dal 2027-03-20 per Inglese preferisco 30 minuti",
+        "Se da lunedì per Inglese preferisco 30 minuti",
+    ):
+        assert not ActivityClaim.from_source(source(invalid))
+    cancel = FieldChange(weekly=False, operation="CANCEL_PENDING", dimension="minutes")
+    for opts in ({"scheduled_for": when}, {"confirm_erasure": True}):
+        with pytest.raises(ValidationError):
+            MemoryChange.model_validate(
+                dict(
+                    action="EDIT",
+                    request=uuid7(),
+                    expected=None,
+                    target=uuid7(),
+                    zone="Europe/Rome",
+                    changes=(cancel,),
+                    **opts,
+                )
+            )
+
+
 def test_two_clocks_keep_the_basis_known_before_a_retroactive_change() -> None:
     original = Rule(
         weekly=False,

@@ -93,6 +93,9 @@ export const shell = {
     directChat: 'Specified in chat',
     releaseTime: 'Remove the restriction for this time?',
     base: 'Default',
+    starting: 'From',
+    cancelPending:
+      'Cancel only this scheduled change? The current preference stays unchanged.',
     weekly: 'This week',
     until: 'Until',
     retired: 'Retired activity',

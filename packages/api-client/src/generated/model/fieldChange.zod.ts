@@ -25,6 +25,7 @@ export const FieldChange = /*#__PURE__*/ zod
       'MASK',
       'REMOVE_OVERRIDE',
       'RETIRE_BASE',
+      'CANCEL_PENDING',
     ]),
     period: /*#__PURE__*/ zod.optional(
       /*#__PURE__*/ zod.union([

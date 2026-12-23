@@ -95,6 +95,10 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
             adoption.dimension == Rule.dimension,
             adoption.weekly == Rule.weekly,
             adoption.ends_at.is_not_distinct_from(Rule.ends_at),
+            # Independently affirmed immediate values may share support.
+            # A dated instruction cannot explain a different future boundary.
+            ((adoption.since_at <= adoption.confirmed_at) & (Rule.since_at <= Rule.confirmed_at))
+            | (adoption.since_at == Rule.since_at),
             adoption.disposition == Rule.disposition,
             adoption.minutes.is_not_distinct_from(Rule.minutes),
             adoption.period.is_not_distinct_from(Rule.period),

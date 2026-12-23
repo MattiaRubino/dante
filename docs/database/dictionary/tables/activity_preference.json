@@ -123,7 +123,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Viewing zone when confirmed.",
+        "meaning": "Civil zone of the original decision. A profile edit to a pending change preserves its original boundary and zone.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
       },
@@ -135,7 +135,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Inclusive validity start.",
+        "meaning": "Inclusive validity start. A confirmed future change applies to proposals for this instant or later, without changing the Activity schedule or frequency.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
       },
@@ -159,7 +159,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Instant of explicit confirmation in private Home chat.",
+        "meaning": "Instant the owner accepted this field version. For a scheduled change this precedes the validity start.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
       },

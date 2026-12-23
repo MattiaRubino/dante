@@ -48,5 +48,25 @@ export function useMemory(
     gcTime: 0,
     staleTime: Infinity,
   });
+  // A date can become effective without a new account revision. The
+  // browser only requests a fresh projection, never promotes a local value.
+  const { data, refetch } = query;
+  useEffect(() => {
+    if (scope !== 'personal' || !data) return;
+    let boundary = Infinity;
+    for (const page of data.pages)
+      for (const entry of page.entries)
+        for (const field of entry.fields) {
+          const at = field.pending ? field.since : field.until;
+          if (at) boundary = Math.min(boundary, Date.parse(at));
+        }
+    if (!Number.isFinite(boundary)) return;
+    const remaining = boundary - Date.now();
+    const id = window.setTimeout(
+      () => void refetch(),
+      remaining <= 0 ? 60_000 : Math.min(remaining, 2_147_483_647),
+    );
+    return () => window.clearTimeout(id);
+  }, [scope, data, query.dataUpdatedAt, refetch]);
   return { query, apply: api.apply };
 }

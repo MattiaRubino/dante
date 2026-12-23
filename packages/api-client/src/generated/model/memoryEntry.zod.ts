@@ -7,6 +7,7 @@
 import * as zod from 'zod/mini';
 
 export const memoryEntryExclusionsItemOriginDefault = `CHAT`;
+export const memoryEntryFieldsItemPendingDefault = false;
 export const MemoryEntry = /*#__PURE__*/ zod.object({
   exclusions: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.array(
@@ -37,6 +38,10 @@ export const MemoryEntry = /*#__PURE__*/ zod.object({
         /*#__PURE__*/ zod.null(),
       ]),
       origin: /*#__PURE__*/ zod.enum(['CHAT', 'LEGACY', 'SETTINGS']),
+      pending: /*#__PURE__*/ zod._default(
+        /*#__PURE__*/ zod.boolean(),
+        memoryEntryFieldsItemPendingDefault,
+      ),
       period: /*#__PURE__*/ zod.union([
         /*#__PURE__*/ zod.enum(['morning', 'afternoon', 'evening']),
         /*#__PURE__*/ zod.null(),

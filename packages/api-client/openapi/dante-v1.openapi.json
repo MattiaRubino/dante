@@ -4901,7 +4901,13 @@
         "type": "object"
       },
       "Change": {
-        "enum": ["SET", "MASK", "REMOVE_OVERRIDE", "RETIRE_BASE"],
+        "enum": [
+          "SET",
+          "MASK",
+          "REMOVE_OVERRIDE",
+          "RETIRE_BASE",
+          "CANCEL_PENDING"
+        ],
         "type": "string"
       },
       "ChatChange": {
@@ -10251,6 +10257,18 @@
               }
             ]
           },
+          "current_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Since"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -10301,6 +10319,18 @@
             "format": "uuid",
             "title": "Request",
             "type": "string"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
           },
           "target": {
             "anyOf": [
@@ -10401,6 +10431,11 @@
             "enum": ["CHAT", "LEGACY", "SETTINGS"],
             "title": "Origin",
             "type": "string"
+          },
+          "pending": {
+            "default": false,
+            "title": "Pending",
+            "type": "boolean"
           },
           "period": {
             "anyOf": [

@@ -17,7 +17,7 @@ from dante.platform.database.mappings.application_context import (
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
 from . import declarations
-from .rules import BANDS, FieldChange, Period, exclusions, layers
+from .rules import BANDS, FieldChange, Period, exclusions, layers, upcoming
 
 WINDOW = timedelta(days=90)
 
@@ -194,7 +194,9 @@ async def suggestions(
     result = []
     for suggestion in eligible:
         rows = rules[suggestion.target]
-        if any(field == "period" for _, field in layers(rows, now, now)):
+        if any(field == "period" for _, field in layers(rows, now, now)) or any(
+            row.dimension == "period" for row in upcoming(rows, now)
+        ):
             continue
         if suggestion.period not in exclusions(rows, now, now):
             result.append(suggestion)

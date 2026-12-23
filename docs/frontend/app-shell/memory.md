@@ -42,6 +42,10 @@ Per una preferenza adottata, «Per Inglese non preferisco più la sera, ora pref
 
 Se oggi confermi «Per Inglese preferisco 45 minuti la sera» e domani decidi di fare 30 minuti, puoi usare **Modifica** sulla durata e poi **Salva**, oppure scrivere «Per Inglese preferisco 30 minuti» e confermare la nuova proposta. In entrambi i casi la durata corrente diventa 30 e la sera rimane. Il valore precedente serve solo alla ricostruzione storica. Una conferma rimasta aperta prima della modifica non può ripristinarlo.
 
+Puoi anche dire «Da lunedì preferisco studiare Inglese per 30 minuti». Dopo la conferma, in **Conoscenza personale** trovi i 45 minuti attuali e i 30 minuti con la data di inizio e il fuso. Puoi usare **Modifica** o **Rimuovi** sulla voce datata. In chat puoi correggerla indicando la stessa data oppure scrivere «Annulla il cambio di durata per Inglese da lunedì». L’annullamento richiede conferma. La stessa regola vale per la fascia preferita.
+
+Se Inglese è previsto solo il martedì, la nuova durata vale dalla proposta di martedì. La data non aggiunge una lezione il lunedì e non cambia gli impegni già fissati.
+
 Se scrivi «Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina», Dante mostra un solo riepilogo. La conferma salva insieme la durata, la fascia di base e l’eccezione. Quando scade la settimana, torna la sera. Se il secondo periodo contiene una condizione non risolta, Dante non salva una parte della richiesta.
 
 Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia solo la fascia fino al lunedì successivo escluso nel fuso dell’eccezione. Nel frattempo modificare la durata di base cambia anche quella ereditata. **Sospendi questa settimana** esclude il singolo campo fino al termine mostrato. Un campo sospeso resta privo di valore applicabile anche se esiste una base. Togliere l’eccezione riattiva l’eventuale base.
@@ -56,8 +60,8 @@ Per le voci già adottate, ogni cancellazione mostra il perimetro e richiede con
 
 | Comando | Cosa elimina |
 |---|---|
-| Rimuovi | Il campo scelto al livello indicato e le sue versioni precedenti. Un’eccezione autonoma resta valida se si rimuove la base. |
-| Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, compresi divieti orari, eccezioni, versioni superate e legami di provenienza. L’attività resta in calendario. |
+| Rimuovi | Per la voce attuale elimina il campo scelto e le sue versioni precedenti. Per una voce futura elimina solo il cambio a quella data e le sue correzioni. Le eccezioni autonome e gli altri cambi programmati restano validi. |
+| Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, compresi divieti orari, eccezioni, cambi programmati, versioni superate e legami di provenienza. L’attività resta in calendario. |
 | Dimentica tutte le informazioni personali elencate | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e i collegamenti alle dichiarazioni con le relative correzioni. Restano i permessi e i divieti di memorizzazione e deduzione. I divieti orari delle attività vengono eliminati. |
 
 Restano separati cronologia dei messaggi, dati Temporal, monitoraggi confermati e ricevute tecniche prive dei valori. Per eliminare i messaggi occorre eliminare la chat. Eliminare soltanto la chat toglie i riferimenti alla conversazione e alle copie che ne dipendono. Una preferenza confermata autonomamente rimane gestibile.

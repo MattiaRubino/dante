@@ -11,6 +11,7 @@ export const Change = /*#__PURE__*/ zod.enum([
   'MASK',
   'REMOVE_OVERRIDE',
   'RETIRE_BASE',
+  'CANCEL_PENDING',
 ]);
 
 export type Change = zod.input<typeof Change>;

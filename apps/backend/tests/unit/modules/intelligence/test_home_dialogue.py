@@ -336,7 +336,9 @@ def test_clarify_topics_without_repeating_private_list_contents() -> None:
     for other in (course, ("Corso e palestra SECRET", gym[1]), ("SECRET", gym[1])):
         uncertain = _projection("La seconda", course, other)
         assert isinstance(uncertain, Resolution)
-        assert uncertain.text and "citare" in uncertain.text and "SECRET" not in uncertain.text
+        assert uncertain.text
+        assert "citare" in uncertain.text
+        assert "SECRET" not in uncertain.text
 
 
 def test_clarification_requires_one_complete_list_and_a_plain_topic() -> None:
@@ -348,13 +350,20 @@ def test_clarification_requires_one_complete_list_and_a_plain_topic() -> None:
     for body in ("1. A\n2. B\n1. X\n2. Y", "1. A\n3. B", "1. A\n2. B\nMore text"):
         course = Source(first, 2, "Course", body)
         reply = follow_up("the course", "The second", (course, gym), (first, other), False)
-        assert reply and reply.text and "quote" in reply.text
+        assert reply
+        assert reply.text
+        assert "quote" in reply.text
     pair = (Source(first, 2, "Course", "1. A\n2. B"), gym)
     assert follow_up("the gym, confirm", "The second", pair, (first, other), False) is None
     missing = follow_up("the gym", "The second", pair[:1], (first, other), False)
-    assert missing and missing.text and "quote" in missing.text
+    assert missing
+    assert missing.text
+    assert "quote" in missing.text
     chosen = follow_up("the gym", "The second", pair, (first, other), False)
-    assert chosen and chosen.text and "PM" in chosen.text and "AM" not in chosen.text
+    assert chosen
+    assert chosen.text
+    assert "PM" in chosen.text
+    assert "AM" not in chosen.text
 
 
 def test_disambiguate_distant_lists_and_keep_cross_language_choice() -> None:
@@ -657,14 +666,15 @@ def test_untrusted_or_compound_text_cannot_issue_private_queries_or_preferences(
     from datetime import date
 
     from dante.modules.chat.ask import parse_ask
-    from dante.modules.chat.preferences import declaration
+    from dante.modules.memory.admission import declaration
 
     assert declaration(text) is None
     assert parse_ask(text, date(2027, 3, 7), None) is None
 
 
 def test_private_memory_declarations_and_civil_week_expiry() -> None:
-    from dante.modules.chat.preferences import Choice, declaration, expiry
+    from dante.modules.memory.admission import Choice, declaration
+    from dante.modules.memory.rules import expiry
 
     assert declaration("Per Inglese preferisco sempre 30 minuti al mattino") == Choice(
         "inglese", 30, "morning", False

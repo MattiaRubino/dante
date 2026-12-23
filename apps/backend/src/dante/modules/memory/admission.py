@@ -2,15 +2,16 @@
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from dante.modules.intelligence.application.timeline_intent import Request, parse
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
+from dante.platform.time import local_day_utc_bounds
 
 from .claims import Profile, preference_profile
-from .rules import FieldChange, MemoryChange, Period, expiry
+from .rules import Dimension, FieldChange, MemoryChange, Period, expiry
 
 _PERIOD: dict[str, Period] = {
     "al mattino": "morning",
@@ -27,13 +28,72 @@ _PERIOD: dict[str, Period] = {
     "evenings": "evening",
 }
 _TITLE = r"([^\n,;!?]{1,160}?)"
+_DAYS = (
+    "lunedì",
+    "martedì",
+    "mercoledì",
+    "giovedì",
+    "venerdì",
+    "sabato",
+    "domenica",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+)
+_DATE = (
+    r"(?:da |dal |from |starting )(?:domani|tomorrow|\d{4}-\d\d-\d\d|"
+    + "|".join(day.replace("ì", "[iì]") for day in _DAYS)
+    + ")"
+)
+_CANCEL = re.compile(
+    r"(?:annulla (?:il )?cambio (?:di )?(durata|fascia(?: oraria)?) per |cancel (?:the )?(duration|time of day) change for )"
+    + _TITLE
+    + r" ("
+    + _DATE
+    + r")"
+)
+
+
+def starts_on(token: str, accepted: datetime, zone: str) -> datetime | None:
+    today = accepted.astimezone(ZoneInfo(zone)).date()
+    value = token.split(" ", 1)[1]
+    try:
+        if value in {"tomorrow", "domani"}:
+            day = today + timedelta(days=1)
+        elif value[0].isdigit():
+            day = date.fromisoformat(value)
+        else:
+            index = next(
+                i for i, d in enumerate(_DAYS) if d.replace("ì", "i") == value.replace("ì", "i")
+            )
+            day = today + timedelta(days=(index - today.weekday()) % 7 or 7)
+        if day <= today:
+            return None
+        return local_day_utc_bounds(day, zone)[0]
+    except ValueError, OverflowError, StopIteration:
+        return None
+
+
 _DECLARATION = re.compile(
     r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
-    r"(?:(questa settimana|this week)[, ]+)?(?:per |for )"
+    r"(?:(questa settimana|this week|"
+    + _DATE
+    + r")[, ]+)?(?:per |for )"
     + _TITLE
     + r"[, ]+(?:preferisco|i prefer|i always prefer|vorrei) (?:sempre )?(?:blocchi da |blocks of )?"
     r"(?:(\d{1,4}) (?:minuti|min|minutes)|(" + r"mezz'ora|half an hour|un'ora|an hour" + r"))?"
-    r" ?(" + "|".join(_PERIOD) + r")?(?: (questa settimana|this week))?"
+    r" ?(" + "|".join(_PERIOD) + r")?(?: (questa settimana|this week|" + _DATE + r"))?"
+)
+_ACTIVITY_DURATION = re.compile(
+    r"("
+    + _DATE
+    + r")[, ]+(?:preferisco (?:studiare|fare)|i prefer (?:studying|doing)) "
+    + _TITLE
+    + r" (?:per|for) (\d{1,4}) (?:minuti|min|minutes)"
 )
 YES = {
     "sì",
@@ -61,12 +121,16 @@ class Choice:
     period: Period | None
     weekly: bool
     exception: Period | None = None
+    date_phrase: str | None = None
+    cancel: Dimension | None = None
 
     @property
     def bounded(self) -> bool:
         return self.weekly or self.exception is not None
 
     def fields(self) -> tuple[FieldChange, ...]:
+        if self.cancel:
+            return (FieldChange(dimension=self.cancel, weekly=False, operation="CANCEL_PENDING"),)
         updates = []
         if self.minutes is not None:
             updates.append(
@@ -129,6 +193,11 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
         if not extra or not (exception := _PERIOD.get(extra[1])):
             return None
         phrase = extra[1]
+    if not rest and (timed := _ACTIVITY_DURATION.fullmatch(first)):
+        when, title, raw = timed.groups()
+        if not 1 <= int(raw) <= 1440:
+            return None
+        return Choice(title.strip(), int(raw), None, False, date_phrase=when), timed, None
     m = _DECLARATION.fullmatch(first)
     if not m:
         return None
@@ -142,15 +211,34 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
     )
     if (minutes is None and not period) or (minutes is not None and not 1 <= minutes <= 1440):
         return None
-    if exception and (week or last):
+    if (week and last) or (exception and (week or last)):
         return None
-    choice = Choice(title.strip(), minutes, _PERIOD.get(period), bool(week or last), exception)
+    validity = week or last
+    weekly = validity in {"questa settimana", "this week"}
+    choice = Choice(
+        title.strip(), minutes, _PERIOD.get(period), weekly, exception, None if weekly else validity
+    )
     return choice, m, phrase
 
 
 def declaration(text: str) -> Choice | None:
     result = _parse(text)
-    return result[0] if result else None
+    if result:
+        return result[0]
+    if len(text) > 350 or "?" in text or "\n" in text:
+        return None
+    match = _CANCEL.fullmatch(normalized(text))
+    if not match:
+        return None
+    it, en, name, when = match.groups()
+    return Choice(
+        name.strip(),
+        None,
+        None,
+        False,
+        date_phrase=when,
+        cancel="minutes" if (it or en) in {"duration", "durata"} else "period",
+    )
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -269,11 +357,12 @@ class ActivityClaim:
     fields: tuple[FieldChange, ...]
     week_end: datetime | None
     erase: bool
+    scheduled_for: datetime | None = None
 
     @classmethod
     def from_source(cls, source: Intake) -> ActivityClaim | None:
         parsed = _parse(source.text)
-        choice = parsed[0] if parsed else None
+        choice = parsed[0] if parsed else declaration(source.text)
         if parsed:
             if not preference_profile(source, parsed[1], parsed[2]):
                 return None
@@ -281,7 +370,12 @@ class ActivityClaim:
             return None
         if choice:
             until = expiry(source.accepted, source.zone) if choice.bounded else None
-            return cls(choice.title, choice.fields(), until, False)
+            when = None
+            if choice.date_phrase:
+                when = starts_on(choice.date_phrase, source.accepted, source.zone)
+                if when is None:
+                    return None
+            return cls(choice.title, choice.fields(), until, False, when)
         target = TARGET.fullmatch(normalized(source.text))
         if target and target[1] in {"dimentica", "forget"}:
             return cls(target[2], (), None, True)
@@ -290,7 +384,9 @@ class ActivityClaim:
     def permits(self, command: MemoryChange) -> bool:
         return (
             command.action == ("FORGET" if self.erase else "EDIT")
-            and command.confirm_erasure == self.erase
+            and command.confirm_erasure
+            == (self.erase or any(c.operation == "CANCEL_PENDING" for c in self.fields))
+            and command.scheduled_for == self.scheduled_for
             and command.effective_from is None
             and command.week_end == self.week_end
             and len(command.changes) == len(self.fields)

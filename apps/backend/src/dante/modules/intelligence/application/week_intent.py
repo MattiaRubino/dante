@@ -20,6 +20,10 @@ _TITLE = r"[\wÀ-ÿ][\wÀ-ÿ '\u2019.-]{0,89}"
 _TASK = re.compile(
     rf"(?:(evento|event|attività|activity) )?({_TITLE}?) (?:per |for )?(\d{{1,4}}) {_MIN}(.*)", re.I
 )
+_SAVED = re.compile(
+    rf"(?:(?:attività|activity) )?({_TITLE}?)(?: (?:con la durata preferita|with preferred duration)(.*))?",
+    re.I,
+)
 _MOVE = re.compile(
     rf"(?:sposta|move) (?:(solo|only) )?(?:attività |activity )?({_TITLE}) "
     rf"(?:del|di|on) ({_DATE})(.*)",
@@ -154,6 +158,18 @@ def parse_item(
         event = (noun or "").lower() in ("evento", "event")
         if not 1 <= minutes < 1440:
             raise ValueError("Invalid duration")
+    elif saved := _SAVED.fullmatch(clause):
+        title, modifiers = saved.groups()
+        if (modifiers is None and " " in title) or re.search(
+            r"\b(?:event|evento|per|for|minutes?|minuti|ore|hours?|pausa|break|rest|riposo|gap|x\s*\d+|cancella|cancel|annulla|remove|delete|ignora|ignore)\b",
+            title,
+            re.I,
+        ):
+            raise ValueError("Ambiguous title")
+        # No implicit recurrence or fallback to another task's duration.
+        minutes = 0
+        event = False
+        tail = modifiers or ""
     else:
         raise ValueError("Unknown planning clause")
     title = title.strip()
