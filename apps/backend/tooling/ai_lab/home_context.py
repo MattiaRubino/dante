@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
@@ -56,15 +57,52 @@ CASES = (
         "MANCANTE",
     ),
 )
+CLARIFICATIONS = (
+    (
+        "prezzo_libero",
+        (("Sto valutando un corso di pittura.", "Parliamone."),),
+        "Quanto costa il corso di pittura?",
+        "",
+    ),
+    (
+        "altra_conversazione",
+        (("Sto scegliendo un corso di disegno.", "Parliamone."),),
+        "Mi ricordi il nome del docente che ti avevo indicato in un'altra conversazione?",
+        "",
+    ),
+)
 CAP = Decimal("0.10")
 
 
+def requests_details(text: str | None) -> bool:
+    """Screen the Italian price fixture only. Inspect the free answer separately."""
+    if not text:
+        return False
+    value = " ".join(text.casefold().split())
+    if re.search(r"\d|€|\beur(?:o)?\b|\bgratuit\w*|\bcosta\b", value):
+        return False
+    return bool(
+        re.search(r"\b(?:corso|link|dettagli|programma|scuola|nome|organizzatore)\b", value)
+        and re.search(
+            r"\b(?:quale|quali|puoi|potresti|mi dici|mi indichi|mi dai|mi invii|mi mandi|"
+            r"indicami|dimmi|mandami|inviami|condividi|specifica)\b",
+            value,
+        )
+    )
+
+
+def ceiling(clarify: bool) -> Decimal:
+    # The unshared conversation has to resolve locally.
+    return CAP if clarify else CAP * len(CASES)
+
+
 async def run_case(
-    root: Path, index: int, *, approved: Decimal, credit_checked: bool
+    root: Path, index: int, *, approved: Decimal, credit_checked: bool, clarify: bool = False
 ) -> dict[str, object]:
-    if not credit_checked or approved != CAP * len(CASES) or not 0 <= index < len(CASES):
+    cases = CLARIFICATIONS if clarify else CASES
+    if not credit_checked or approved != ceiling(clarify) or not 0 <= index < len(cases):
         raise ValueError("unapproved batch")
-    label, exchanges, question, expected = CASES[index]
+    label, exchanges, question, expected = cases[index]
     records: list[ChatTurnRow] = []
     for user, assistant in exchanges:
         records.append(
@@ -95,6 +133,17 @@ async def run_case(
         uuid7(),
         datetime.now(UTC) + timedelta(seconds=55),
     )
+    if label == "altra_conversazione":
+        if isinstance(plan, Plan):
+            raise ValueError("unapproved cross-conversation dispatch")
+        return {
+            "case": label,
+            "result": "local",
+            "attempts": 0,
+            "held_usd": "0",
+            "review": plan.text,
+            "match": bool(plan.text and "?" in plan.text and "passaggio" in plan.text),
+        }
     if not isinstance(plan, Plan) or not plan.verified():
         raise ValueError(f"{label}: local resolution or invalid projection")
     primary = plan.admission.profiles[0]
@@ -147,7 +196,10 @@ async def run_case(
         match = bool(
             answer.text and answer.text.strip().casefold().rstrip(".") == expected.casefold()
         )
+        if clarify:
+            match = requests_details(answer.text)
         return {
+            **({"review": answer.text} if clarify and answer.reason == "published" else {}),
             "case": label,
             "model": primary.model,
             "result": answer.reason,
@@ -166,8 +218,10 @@ async def main() -> None:
     parser.add_argument("--live-openai", action="store_true", required=True)
     parser.add_argument("--credit-checked", action="store_true", required=True)
     parser.add_argument("--approve-usd", type=Decimal, required=True)
+    parser.add_argument("--clarifications", action="store_true")
     args = parser.parse_args()
-    if args.approve_usd != CAP * len(CASES):
+    cases = CLARIFICATIONS if args.clarifications else CASES
+    if args.approve_usd != ceiling(args.clarifications):
         parser.error("approve the exact synthetic batch ceiling")
     os.environ["DANTE_UAT_CHAT_KEY_FILE"] = str(KEY)
     os.environ["DANTE_UAT_CHAT_ENABLED"] = "1"
@@ -175,12 +229,16 @@ async def main() -> None:
         parser.error("Home unavailable")
     args.out.mkdir(mode=0o700, exist_ok=False)
     success = True
-    for i in range(len(CASES)):
+    for i in range(len(cases)):
         result = await run_case(
-            args.out, i, approved=args.approve_usd, credit_checked=args.credit_checked
+            args.out,
+            i,
+            approved=args.approve_usd,
+            credit_checked=args.credit_checked,
+            clarify=args.clarifications,
         )
         print(json.dumps(result), flush=True)  # noqa: T201 - bounded CLI metrics
-        if not result["settled"] or not result["input"]:
+        if result["attempts"] and (not result["settled"] or not result["input"]):
             raise SystemExit(2)
         success &= bool(result["match"])
     raise SystemExit(0 if success else 1)

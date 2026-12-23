@@ -27,6 +27,21 @@ from dante.modules.intelligence.contracts.model_access import (
 )
 
 
+def test_natural_price_screen_recognizes_an_invitation_without_a_question_mark() -> None:
+    from tooling.ai_lab.home_context import requests_details
+
+    assert requests_details(
+        "Non ho informazioni sul corso specifico. Se mi dici quale corso o mi invii il link "
+        "o i dettagli, posso aiutarti a trovare il costo."
+    )
+    assert requests_details("Quale corso intendi?")
+    assert not requests_details("Non lo so.")
+    assert not requests_details("Va bene?")
+    assert not requests_details("Il corso costa venti euro. Quale scuola intendi?")
+    assert not requests_details("È gratuito. Mi invii il link?")
+    assert not requests_details("Direi 30. Puoi indicarmi il nome?")
+
+
 @pytest.mark.asyncio
 async def test_home_context_batch_requires_closed_inputs_and_a_fresh_reservation(
     tmp_path: Path,
@@ -70,6 +85,35 @@ async def test_home_context_batch_requires_closed_inputs_and_a_fresh_reservation
         with pytest.raises(FileExistsError):
             await run_case(tmp_path, i, approved=cap, credit_checked=True)
     assert len(sent) == 4
+
+    from tooling.ai_lab.home_context import CLARIFICATIONS
+
+    async def clarify(req: ChatRequest) -> ChatResponse:
+        number = len(sent) - 4
+        label, _, question, _ = CLARIFICATIONS[number]
+        assert req.messages[-1].content == question
+        sent.append(label)
+        return ChatResponse(
+            ("Costa 12 euro, va bene?" if not number else "Quale docente intendi?"),
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 100, 8, 108, reasoning_tokens=1, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", clarify)
+    for i, (name, _, _, _) in enumerate(CLARIFICATIONS):
+        natural = await run_case(
+            tmp_path, i, approved=Decimal("0.10"), credit_checked=True, clarify=True
+        )
+        assert natural["match"] == bool(i), natural
+        if not i:
+            assert natural["settled"]
+            assert str(natural["review"]) not in (tmp_path / f"{name}.json").read_text()
+        else:
+            assert natural["attempts"] == 0
+            assert not (tmp_path / f"{name}.json").exists()
+    assert len(sent) == 5
 
 
 @pytest.mark.asyncio

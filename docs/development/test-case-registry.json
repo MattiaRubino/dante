@@ -2658,7 +2658,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise route isolation, token limits, SDK serialization, mocked Responses, paired and twelve-turn dialogue history, independent batches and spending, synthetic Home context probes with a single admitted attempt, durable recovery, GPU sampling, retrieval ties and vector counts with distractors, reference answers and ledger reconciliation.",
+      "purpose": "Exercise route isolation, token limits, SDK serialization, mocked Responses, paired and twelve-turn dialogue history, independent batches and spending, synthetic Home context probes and open-ended clarification screens with a single admitted attempt, durable recovery, GPU sampling, retrieval ties and vector counts with distractors, reference answers and ledger reconciliation.",
       "invariant": "Tests use no network or credentials. Dispatch requires authorization and a persisted reservation. No silent retry, stored prompt, lost reservation or duplicate settlement.",
       "status": "QUALIFIED"
     },

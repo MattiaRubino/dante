@@ -24,6 +24,10 @@
 
 <a id="presentazione-home"></a>
 
+**H08 · chiarimento libero.** [Confronto fra domanda al modello e risposta locale](#prove-h08-11). Costo cumulativo stimato delle cinque richieste OpenAI di questo passaggio e del precedente, 0,0002091 USD. Nessun altro invio per il riferimento a un’altra conversazione.
+
+**H08 · differenza prima del confronto libero.** Base `3185f105e`. Il segnale MANCANTE era richiesto. Provare due domande senza indicare come rispondere, una sul prezzo mancante e una su un altro dialogo senza materiale accessibile. Stessi vincoli del laboratorio. Valutare la richiesta di chiarimento separatamente dall’esattezza di un indicatore imposto. Nessuna deduzione automatica sull’isolamento applicativo da una risposta del modello.
+
 **H08 · confronto con OpenAI.** [Quattro prove reali](#prove-h08-10) dopo le simulazioni sul percorso di dialogo Home con storie sintetiche. Tutte le risposte attese, un solo tentativo per caso. Il numero di scenari qualificati non cambia.
 
 **H08 · differenza prima della prova reale.** Base `82429cd00`. Il proprietario ha autorizzato anche OpenAI dopo le simulazioni. Usare quattro conversazioni sintetiche fisse, ciascuna con nuova identità di lavoro, tetto di 0,10 USD per caso, percorso Home e ricevute locali separate. Misurare l’uscita effettiva del modello nel perimetro del dialogo. Nessun dato dell’account, nessuna nuova destinazione e nessuna attivazione automatica della prova a pagamento.
@@ -1162,6 +1166,18 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+<a id="prove-h08-11"></a>
+
+**H08 · chiarimenti spontanei.** Base `3185f105e`. La prima simulazione ha escluso dal percorso esterno la domanda sul docente in un’altra conversazione. Il laboratorio ora ne esige la risoluzione locale. Verificato invito a citare il passaggio, zero tentativi. Per «Quanto costa il corso di pittura?» senza prezzo disponibile, `gpt-6-luna` ha dichiarato l’assenza di informazioni e invitato a precisare il corso, il link o i dettagli. Un solo tentativo reale, 293 token in ingresso e 35 in uscita, stima locale 0,0000468 USD. La prova non include apertura di collegamenti.
+
+L’esecuzione reale è uscita con codice 1 per un falso negativo del controllo che richiedeva «?». Revisione diretta della risposta e riproduzione locale del testo sintetico dopo correzione del controllo. La prova contro costo inventato, gratuità, numero arbitrario e domanda generica è nel [laboratorio](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py). Trenta test superati, Ruff e mypy superati, registro strutturale allineato. Nessuna ripetizione a pagamento. Il controllo è specifico per l’esempio e richiede ancora lettura dell’uscita naturale. Da `apps/backend`, lotto esplicito e successiva verifica locale.
+
+```bash
+.venv/bin/python -m tooling.ai_lab.home_context --live-openai --credit-checked --clarifications --approve-usd 0.10 --out /tmp/dante-home-h08-3185f105e-01
+.venv/bin/ruff check tooling/ai_lab/home_context.py tests/unit/modules/intelligence/test_dialogue_lab.py && .venv/bin/mypy src/dante/modules/chat/planner.py tooling/ai_lab/home_context.py tests/unit/modules/intelligence/test_dialogue_lab.py && .venv/bin/python ../../tooling/testing/verify_test_integrity.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_dialogue_lab.py
+```
 
 <a id="prove-h08-10"></a>
 
