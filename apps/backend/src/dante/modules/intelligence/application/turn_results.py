@@ -8,9 +8,13 @@ from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 from ..contracts.context import (
+    BasisManifest,
+    ConsumerContext,
+    ContextManifest,
     ContextPlan,
     ContextResourceConstraints,
     CoverageRequirement,
+    ExposureState,
     InformationNeed,
     InformationNeedOrigin,
     InformationNeedStatus,
@@ -18,7 +22,10 @@ from ..contracts.context import (
     RealityScope,
     RealityScopeKind,
 )
-from ..contracts.references import ReferenceBindingRequirement
+from ..contracts.egress import EgressAttempt
+from ..contracts.references import NativeRefBinding, ReferenceBindingRequirement
+from .interpretation import View, prepare_view
+from .interpretation_profiles import Profile
 from .turn_graph import State
 from .turn_policy import Decision, ResolvedIntent
 
@@ -98,6 +105,109 @@ def plan_context(
 
 
 @dataclass(frozen=True, slots=True)
+class InterpreterProjection:
+    """One exact interpretation request. Only wire may cross the boundary."""
+
+    context: ConsumerContext
+    view: View = field(repr=False)
+    plan: ContextPlan = field(repr=False)
+    segments: tuple[tuple[str, UUID], ...]
+
+    def receipt(self, ctx: Context, attempt: EgressAttempt) -> ContextManifest:
+        c = self.context
+        p = ctx.plan
+        intake = ctx.decision.graph.intake
+        if (
+            self.plan != p
+            or c.purpose != "interpret_availability"
+            or c.instruction_profile_ref != self.view.binding.composition
+            or c.limitations != ("provider_internal_use_unobserved",)
+            or self.view
+            != prepare_view(
+                intake,
+                Profile.AVAILABILITY,
+                self.view.binding.attempt,
+                self.view.limits,
+                allowed=True,
+            )
+            or (p.work_id, p.work_revision, p.plan_id, p.revision, p.privacy_compartment)
+            != (c.work_id, c.work_revision, c.plan_id, c.plan_revision, c.privacy_compartment)
+            or c.privacy_compartment != str(intake.branch)
+            or p.principal_binding != str(intake.owner)
+            or (attempt.work_id, attempt.work_revision, attempt.consumer_context_id)
+            != (c.work_id, c.work_revision, c.context_id)
+            or attempt.egress_attempt_id != self.view.binding.attempt
+            or attempt.recipient_binding != c.consumer_id
+            or attempt.purpose != c.purpose
+            or attempt.projection_ref != self.view.binding.composition
+            or attempt.created_at < intake.accepted
+            or tuple(s.ref for s in intake.segments) != tuple(label for label, _ in self.segments)
+            or c.fragment_ids != tuple(ref for _, ref in self.segments)
+        ):
+            raise ValueError("unbound_exposure")
+        sent = attempt.exposure_state is not ExposureState.NOT_SENT
+        return ContextManifest(
+            uuid7(),
+            c.context_id,
+            p.work_id,
+            p.work_revision,
+            p.plan_id,
+            p.revision,
+            p.information_need_ids,
+            c.fragment_ids if sent else (),
+            (NativeRefBinding(c.work_id),) if sent else (),
+            p.reality_scope,
+            attempt.exposure_state,
+            c.consumer_id,
+            attempt.completed_at or attempt.created_at,
+            representation_transform_refs=(
+                f"egress:{attempt.egress_attempt_id}",
+                self.view.binding.composition,
+            ),
+            instruction_profile_ref=c.instruction_profile_ref,
+            limitations=c.limitations,
+        )
+
+
+def interpreter_projection(ctx: Context, view: View, recipient: str) -> InterpreterProjection:
+    """Bind the existing offline profile. No calendar data, history or tool results."""
+    p = ctx.plan
+    budget = p.resource_constraints
+    intake = ctx.decision.graph.intake
+    if (
+        p.reality_scope.kind is not RealityScopeKind.SCENARIO
+        or (p.principal_binding, p.privacy_compartment, p.work_revision)
+        != (str(intake.owner), str(intake.branch), intake.revision)
+        or view.binding.attempt.version != 7
+        or view
+        != prepare_view(
+            intake, Profile.AVAILABILITY, view.binding.attempt, view.limits, allowed=True
+        )
+        or not intake.segments
+        or len(intake.segments) > budget.max_fragments
+        or len(view.wire) > min(budget.max_bytes, budget.max_estimated_tokens)
+    ):
+        raise ValueError("unbound_projection")
+    consumer = ConsumerContext(
+        uuid7(),
+        p.work_id,
+        p.work_revision,
+        p.plan_id,
+        p.revision,
+        recipient,
+        "interpret_availability",
+        p.privacy_compartment,
+        tuple(uuid7() for _ in intake.segments),
+        instruction_profile_ref=view.binding.composition,
+        limitations=("provider_internal_use_unobserved",),
+    )
+    segments = tuple(
+        (s.ref, ref) for s, ref in zip(intake.segments, consumer.fragment_ids, strict=True)
+    )
+    return InterpreterProjection(consumer, view, p, segments)
+
+
+@dataclass(frozen=True, slots=True)
 class Call:
     work: UUID
     revision: int
@@ -135,6 +245,7 @@ class Observation:
     expires: datetime
     complete: bool
     free: tuple[Span, ...] = field(repr=False)
+    calendar_basis: BasisManifest | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +327,19 @@ def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime
     unknown = Reading("UNKNOWN", now, InformationNeedStatus.PARTIAL)
     if r.complete is not True or len(r.free) > ctx.plan.resource_constraints.max_fragments:
         return unknown
+    if ctx.plan.reality_scope.kind is RealityScopeKind.CANONICAL_CURRENT:
+        basis = r.calendar_basis
+        if (
+            basis is None
+            or basis.basis_id != call.basis
+            or (basis.work_id, basis.work_revision) != (call.work, call.revision)
+            or basis.reality_scope != ctx.plan.reality_scope
+            or basis.basis_valid_at != r.observed
+            or not basis.source_bindings
+            or str(call.attempt) not in basis.dependency_refs
+            or str(r.result_ref) not in basis.dependency_refs
+        ):
+            return unknown
     # Local projection only. Never drop a fragment to meet the limit.
     limits = ctx.plan.resource_constraints
     size = len(

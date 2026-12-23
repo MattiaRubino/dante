@@ -6136,7 +6136,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Verify bounded original JSON, schema and literal role bindings for bilingual Home interpretation including omitted prohibitions, terminal signals, forged content and temporal scope.",
+      "purpose": "Verify exposure of only the admitted segments and reject changed wires, attempts and destinations. Check bounded original JSON, schema and literal role bindings for bilingual Home interpretation including omitted prohibitions, terminal signals, forged content and temporal scope.",
       "invariant": "No lossy mapping, implicit approval or inferred monitor. Unknown or invalid meaning cannot authorize execution.",
       "status": "QUALIFIED"
     },
@@ -6208,7 +6208,7 @@
       "path": "apps/backend/tests/integration/database/test_private_watch.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise the protected Home availability answer, private panel and durable worker across independent PostgreSQL transactions. Recompute mixed observations after chat withdrawal and retain a separately adopted rule and watch.",
+      "purpose": "Exercise the protected Home availability answer, private panel and durable worker across independent PostgreSQL transactions. Reject missing, stale or substituted local calendar bases before any watch offer. Recompute mixed observations after chat withdrawal and retain a separately adopted rule and watch.",
       "invariant": "Only an authorized, complete absence can start checks. A current protected window can produce at most one private card, with no agenda changes or recursive work from its publication.",
       "status": "QUALIFIED"
     },

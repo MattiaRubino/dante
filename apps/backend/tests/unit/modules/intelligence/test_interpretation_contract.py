@@ -3,7 +3,7 @@
 import json
 from dataclasses import replace
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import uuid4, uuid7
 
 import pytest
 
@@ -109,6 +109,101 @@ def propose(t: Intake, payload: str, profile: Profile = Profile.AVAILABILITY) ->
         elapsed_ms=1,
         allowed=True,
     )
+
+
+def test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence() -> None:
+    from dante.modules.intelligence.application.turn_results import (
+        interpreter_projection,
+        plan_context,
+    )
+    from dante.modules.intelligence.contracts.context import (
+        ContextResourceConstraints,
+        ExposureState,
+    )
+    from dante.modules.intelligence.contracts.egress import (
+        EgressAcceptanceCertainty,
+        EgressAttempt,
+        EgressOutcomeState,
+        EgressSendState,
+    )
+    from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
+    from dante.modules.intelligence.contracts.resource import ResourceAdmissionOutcome
+
+    t = intake(TEXT)
+    decision = partition(t, SCOPE)
+    limits = ContextResourceConstraints(3, 8192, 8192, 0)
+    ctx = plan_context(decision, uuid7(), limits)
+    view = prepare_view(t, Profile.AVAILABILITY, uuid7(), LIMITS, allowed=True)
+    projection = interpreter_projection(ctx, view, "synthetic:interpreter")
+    doc = json.loads(projection.view.wire)
+    assert set(doc) == {"instructions", "profile", "schema", "tools", "segments"}
+    assert doc["tools"] == []
+    assert [s["segment"] for s in doc["segments"]] == ["a", "b", "c"]
+    assert "".join(s["text"] for s in doc["segments"]) == TEXT
+    assert str(t.owner).encode() not in view.wire
+    assert str(t.branch).encode() not in view.wire
+    c = projection.context
+    attempt = EgressAttempt(
+        view.binding.attempt,
+        c.work_id,
+        c.work_revision,
+        c.consumer_id,
+        c.purpose,
+        c.context_id,
+        view.binding.composition,
+        uuid7(),
+        PolicyBoundary.MODEL_EGRESS,
+        PolicyDecisionOutcome.ALLOW,
+        EgressSendState.CONFIRMED_SENT,
+        EgressAcceptanceCertainty.ESTABLISHED,
+        ExposureState.ESTABLISHED,
+        EgressOutcomeState.COMPLETED,
+        NOW,
+        uuid7(),
+        ResourceAdmissionOutcome.ADMITTED,
+    )
+    receipt = projection.receipt(ctx, attempt)
+    assert receipt.exposed_fragment_ids == c.fragment_ids
+    assert tuple(label for label, _ in projection.segments) == ("a", "b", "c")
+    with pytest.raises(ValueError, match="unbound_exposure"):
+        replace(projection, context=replace(c, fragment_ids=c.fragment_ids[::-1])).receipt(
+            ctx, attempt
+        )
+    with pytest.raises(ValueError, match="unbound_exposure"):
+        projection.receipt(plan_context(decision, uuid7(), limits, live=True), attempt)
+    assert len(receipt.exposed_fragment_ids) == 3
+    assert receipt.limitations == ("provider_internal_use_unobserved",)
+    assert str(attempt.egress_attempt_id) in str(receipt.representation_transform_refs)
+    blocked = replace(
+        attempt,
+        send_state=EgressSendState.NOT_STARTED,
+        acceptance_certainty=EgressAcceptanceCertainty.NOT_APPLICABLE,
+        exposure_state=ExposureState.NOT_SENT,
+        outcome_state=EgressOutcomeState.NOT_DISPATCHED,
+    )
+    assert not projection.receipt(ctx, blocked).exposed_fragment_ids
+    for changed in (
+        replace(attempt, recipient_binding="shared"),
+        replace(attempt, work_revision=2),
+        replace(attempt, egress_attempt_id=uuid7()),
+    ):
+        with pytest.raises(ValueError, match="unbound_exposure"):
+            projection.receipt(ctx, changed)
+    unsafe = replace(view, wire=view.wire + b" calendar")
+    with pytest.raises(ValueError, match="unbound_projection"):
+        interpreter_projection(ctx, unsafe, "synthetic:interpreter")
+    with pytest.raises(ProposalError, match="stale"):
+        interpret(
+            unsafe,
+            Answer(view.binding, Terminal.COMPLETE, QUERY.encode()),
+            current=t,
+            allowed=True,
+            elapsed_ms=1,
+        )
+    with pytest.raises(ValueError, match="unbound_projection"):
+        interpreter_projection(
+            plan_context(decision, uuid7(), limits, live=True), view, "synthetic:interpreter"
+        )
 
 
 def test_normalized_query_is_independent_of_model_order_and_retains_prohibitions() -> None:

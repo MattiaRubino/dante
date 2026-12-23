@@ -104,6 +104,48 @@ async def ask(s: Scenario, cadence: int | None = None, question: str = ASK) -> C
     return ChatOutcomeQuery(id=q.id, request=q.request)
 
 
+@pytest.mark.parametrize("drift", ["missing", "different", "stale"])
+async def test_calendar_claim_needs_the_current_local_basis(
+    home: Scenario,
+    drift: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat import availability as chat_availability
+    from dante.modules.intelligence.contracts.context import BasisManifest
+
+    await prepare(home)
+    original = chat_availability._calendar_basis
+    collected: list[BasisManifest] = []
+
+    def damaged(*args: Any) -> BasisManifest | None:
+        basis = original(*args)
+        assert basis
+        collected.append(basis)
+        if drift == "missing":
+            return None
+        if drift == "different":
+            return replace(basis, basis_id=uuid7())
+        return replace(basis, basis_valid_at=BASE - MIN)
+
+    monkeypatch.setattr(chat_availability, "_calendar_basis", damaged)
+    q = await ask(home, 15)
+    (basis,) = collected
+    assert basis.basis_valid_at == BASE
+    assert any(dep.startswith("coverage:") for dep in basis.dependency_refs)
+    assert any(dep.startswith("span:") for dep in basis.dependency_refs)
+    assert "Private activity" not in repr(basis)
+    async with home.factory.begin() as db:
+        history = await outcome(db, home.ctx.principal.account_ref, q)
+        read, watch = history.parts
+        assert isinstance(read, ReadPart)
+        assert read.result == "UNKNOWN"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission != "ACCEPTED"
+        assert str(basis.basis_id) not in history.model_dump_json()
+        assert await db.scalar(select(func.count()).select_from(Watch)) == 0
+    assert not (await Access(home).panel.offers())[0]
+
+
 @pytest.mark.parametrize("shape", ["A", "B", "D"])
 async def test_native_answer_survives_refresh_without_creating_work(
     home: Scenario, shape: str

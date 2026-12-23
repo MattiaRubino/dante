@@ -24,6 +24,10 @@
 
 <a id="presentazione-home"></a>
 
+**H08 · dodicesimo intervento.** [Evidenza su H05](#prove-h08-12). Trentasette scenari con riscontro, due in corso, voce sospesa. I tredici contratti restano in corso. L’interprete dei tre segmenti resta di laboratorio, la lettura del calendario in Home resta locale.
+
+**H08 · differenza prima del collegamento a H05.** Base `24caab223`. AC08-40. Per le letture reali il riscontro della fonte è un identificatore senza manifesto materiale. Legarlo alla base di Temporal, all’intervallo e alla revisione, rendendo insufficiente una lettura priva della prova. Per la composizione di interpretazione dei tre segmenti verificare l’esatta busta prima dell’uso e il collegamento al tentativo. Il profilo H07 a tre segmenti resta di laboratorio. Nessuna autorizzazione a trasferire un calendario o ad attivare un interprete esterno in Home.
+
 **H08 · chiarimento libero.** [Confronto fra domanda al modello e risposta locale](#prove-h08-11). Costo cumulativo stimato delle cinque richieste OpenAI di questo passaggio e del precedente, 0,0002091 USD. Nessun altro invio per il riferimento a un’altra conversazione.
 
 **H08 · differenza prima del confronto libero.** Base `3185f105e`. Il segnale MANCANTE era richiesto. Provare due domande senza indicare come rispondere, una sul prezzo mancante e una su un altro dialogo senza materiale accessibile. Stessi vincoli del laboratorio. Valutare la richiesta di chiarimento separatamente dall’esattezza di un indicatore imposto. Nessuna deduzione automatica sull’isolamento applicativo da una risposta del modello.
@@ -384,7 +388,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC08-37](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-10, C08-12 | IN PROGRESS | [H08](#presentazione-home) · Il controllo del ripristino respinge regole ritirate, consenso e isolamento disallineati. Resta il presidio operativo indipendente prima della riapertura di indici e prefissi. |
 | [AC08-38](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-12, C08-13 | VERIFIED | [H08](#presentazione-home) · Stessa cancellazione in PostgreSQL. Ipotesi ritirata, stima descrittiva ricalcolata da 45 a 30 minuti su osservazioni controllate. Regola di 25 minuti conservata, incarico modificabile e arrestabile. |
 | [AC08-39](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | VERIFIED | [H08](#presentazione-home) · Offerta automatica seguita da scelta forzata senza voto. Verificata anche la precedenza di regole esplicite. |
-| [AC08-40](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | IN PROGRESS | [H08](#presentazione-home) · Manifesto per tentativo Home distinto dalla base locale. Resta la qualificazione completa del percorso H05. |
+| [AC08-40](../../architecture/ai/43-low-level-design/08-accettazione.md#casi) | C08-13 | VERIFIED | [H08](#presentazione-home) · Tre segmenti e destinatario legati al tentativo simulato. Uso interno del fornitore non osservabile. Prova separata in PostgreSQL della base di calendario e del blocco con manifesto mancante, scaduto o sostituito. |
 
 <a id="h09"></a>
 
@@ -1166,6 +1170,18 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+<a id="prove-h08-12"></a>
+
+**H08 · esposizione e prova di agenda.** Base `24caab223`. La [proiezione](../../../apps/backend/src/dante/modules/intelligence/application/turn_results.py) riconcilia la busta esatta di interpretazione con destinatario, tentativo e ordine dei segmenti. Il profilo di laboratorio non può passare a una realtà canonica né affermare che il modello abbia compreso ogni segmento. Separatamente in [Home](../../../apps/backend/src/dante/modules/chat/availability.py), il manifesto della lettura associa alla disponibilità copertura, revisione della radice, intervallo, criterio, lettura e risultato, sotto il blocco Temporal. Il manifesto rimane locale alla transazione. Una prova mancante o incoerente rende il dato sconosciuto e impedisce l’offerta.
+
+82 test mirati superati su profilo simulato e PostgreSQL temporaneo, poi 60 test ripetuti dopo l’ultimo vincolo su ordine e piano dell’interprete. Ruff e mypy superati, registro strutturale allineato. Nessun invio esterno in questa prova. Da `apps/backend`.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_turn_results.py tests/unit/modules/intelligence/test_interpretation_contract.py tests/unit/modules/intelligence/test_egress_contracts.py tests/integration/database/test_private_watch.py
+.venv/bin/ruff check src/dante/modules/chat/availability.py src/dante/modules/intelligence/application/turn_results.py src/dante/modules/intelligence/application/interpretation.py tests/unit/modules/intelligence/test_interpretation_contract.py tests/integration/database/test_private_watch.py && .venv/bin/mypy src/dante/modules/chat/availability.py src/dante/modules/intelligence/application/turn_results.py src/dante/modules/intelligence/application/interpretation.py tests/unit/modules/intelligence/test_interpretation_contract.py tests/integration/database/test_private_watch.py && .venv/bin/python ../../tooling/testing/verify_test_integrity.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_turn_results.py tests/unit/modules/intelligence/test_interpretation_contract.py tests/unit/modules/intelligence/test_egress_contracts.py
+```
 
 <a id="prove-h08-11"></a>
 

@@ -168,6 +168,12 @@ def interpret(
 ) -> Candidate:
     if not allowed or current != view.intake or answer.binding != view.binding:
         raise ProposalError("stale")
+    # Rebuild from the current intake. An intact attempt id does not
+    # cover a substituted schema, appended context or dropped prohibition.
+    if view != prepare_view(
+        current, view.binding.profile, view.binding.attempt, view.limits, allowed=allowed
+    ):
+        raise ProposalError("stale")
     if not 0 <= elapsed_ms < view.limits.timeout_ms:
         raise ProposalError("deadline")
     if not isinstance(answer.terminal, Terminal):

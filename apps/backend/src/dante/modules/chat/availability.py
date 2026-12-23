@@ -13,12 +13,15 @@ from dante.modules.intelligence.application.turn_graph import Intake
 from dante.modules.intelligence.application.turn_policy import Scope, partition
 from dante.modules.intelligence.application.turn_results import (
     Access,
+    Call,
+    Context,
     Observation,
     plan_context,
     reconcile,
     register_read,
 )
-from dante.modules.intelligence.contracts.context import ContextResourceConstraints
+from dante.modules.intelligence.contracts.context import BasisManifest, ContextResourceConstraints
+from dante.modules.intelligence.contracts.references import NativeRefBinding
 from dante.modules.temporal.availability import AvailabilityEvidence, Question, Status, assess
 from dante.modules.watches import authority
 
@@ -68,6 +71,44 @@ def _free(evidence: AvailabilityEvidence) -> tuple[tuple[datetime, datetime], ..
     return tuple(free)
 
 
+def _calendar_basis(
+    ctx: DanteContext, context: Context, call: Call, result: UUID, evidence: AvailabilityEvidence
+) -> BasisManifest | None:
+    basis = evidence.basis
+    q = call.query
+    if (
+        not evidence.complete
+        or not basis
+        or basis.account != ctx.principal.account_ref
+        or basis.session != ctx.principal.auth_session_ref
+        or basis.display_zone != ctx.effective_zone_id
+        or tuple(r.person for r in basis.roots) != (ctx.self_person_ref,)
+        or basis.request != Question.civil(q.window_start, q.window_end, q.zone, q.duration_minutes)
+    ):
+        return None
+    root = basis.roots[0]
+    span = basis.request.span
+    return BasisManifest(
+        call.basis,
+        call.work,
+        call.revision,
+        (NativeRefBinding(root.person),),
+        (
+            str(call.attempt),
+            str(result),
+            basis.policy,
+            basis.expansion,
+            f"access:{basis.access_revision}",
+            f"coverage:{root.membership}:{root.basis}:{root.epoch}:{root.change}",
+            f"span:{span.start.isoformat()}/{span.end.isoformat()}/{q.zone}/{q.duration_minutes}",
+        ),
+        context.plan.reality_scope,
+        evidence.observed,
+        "complete_personal_calendar_under_root_lock",
+        "same_transaction_through_projection",
+    )
+
+
 async def answer(
     db: AsyncSession,
     ctx: DanteContext,
@@ -95,13 +136,16 @@ async def answer(
             )
             evidence = await assess(db, ctx, query, until=session.valid_until)
             allowed = evidence.status != Status.DENIED
+            result_ref = uuid7()
+            basis = _calendar_basis(ctx, context, call, result_ref, evidence)
             reply = Observation(
                 call,
-                uuid7(),
+                result_ref,
                 evidence.observed,
                 session.valid_until,
                 evidence.complete,
-                _free(evidence),
+                _free(evidence) if basis else (),
+                basis,
             )
             (matched,) = reconcile((call,), (reply,))
         access = Access(
