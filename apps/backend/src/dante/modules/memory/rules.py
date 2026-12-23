@@ -14,6 +14,13 @@ from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.time import local_day_utc_bounds
 
 type Dimension = Literal["minutes", "period"]
+type Band = Literal["morning", "afternoon", "evening", "night"]
+BANDS: dict[Band, tuple[int, int]] = {
+    "night": (0, 360),
+    "morning": (360, 720),
+    "afternoon": (720, 1080),
+    "evening": (1080, 1440),
+}
 type Period = Literal["morning", "afternoon", "evening"]
 type Change = Literal["SET", "MASK", "REMOVE_OVERRIDE", "RETIRE_BASE"]
 type Level = tuple[bool, str]
@@ -89,6 +96,7 @@ class MemoryChange(BaseModel):
         "DECLARATION",
     ]
     control: DeclarationControl | None = None
+    release: Band | None = None
     confirm_erasure: bool = Field(default=False, strict=True)
     target: UUID | None = None
     changes: tuple[FieldChange, ...] = Field(default=(), max_length=4)
@@ -107,6 +115,7 @@ class MemoryChange(BaseModel):
                 and self.control.operation
                 in {"REMOVE", "BLOCK", "UNBLOCK", "ALLOW_INFERENCE", "UNBLOCK_PURCHASE"}
             )
+            or self.release is not None
             or self.action in {"FORGET", "FORGET_ALL"}
             or any(c.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE"} for c in self.changes)
         )
@@ -114,7 +123,11 @@ class MemoryChange(BaseModel):
             raise ValueError("confirm_exact_erasure")
         if (self.action in ("EDIT", "FORGET")) != (self.target is not None):
             raise ValueError("invalid_target")
-        if (self.action == "EDIT") != bool(self.changes):
+        if self.release and (
+            self.action != "EDIT" or self.changes or self.effective_from is not None
+        ):
+            raise ValueError("isolated_release_only")
+        if (self.action == "EDIT") != bool(self.changes or self.release):
             raise ValueError("invalid_scope")
         if len({(c.weekly, c.dimension) for c in self.changes}) != len(self.changes):
             raise ValueError("duplicate_field")
@@ -170,6 +183,8 @@ def layers(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Level, R
     """Only for a single authorized target. An expired replacement never restores an old exception."""
     current: dict[Level, Rule] = {}
     for r in rows:
+        if r.disposition == "EXCLUDE":
+            continue
         key = (r.weekly, r.dimension)
         if (
             r.confirmed_at <= known
@@ -180,14 +195,32 @@ def layers(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Level, R
     return {k: v for k, v in current.items() if v.ends_at is None or at < v.ends_at}
 
 
+def exclusions(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Band, Rule]:
+    active: dict[Band, Rule] = {}
+    for row in rows:
+        if row.disposition != "EXCLUDE" or row.confirmed_at > known or row.since_at > at:
+            continue
+        for band in BANDS:
+            if row.period == band and row.dimension == "exclude_" + band:
+                active[band] = row
+                break
+        else:
+            raise ValueError("invalid_exclusion")
+    return active
+
+
 def resolve(rows: Iterable[Rule], at: datetime, known: datetime) -> Resolution:
-    available = layers(rows, at, known)
+    material = list(rows)
+    available = layers(material, at, known)
 
     def pick(dimension: Dimension) -> Rule | None:
         # A mask is a decision, not a missing value.
         return available.get((True, dimension), available.get((False, dimension)))
 
-    return Resolution(pick("minutes"), pick("period"))
+    period = pick("period")
+    if period and period.period in exclusions(material, at, known):
+        period = None
+    return Resolution(pick("minutes"), period)
 
 
 def segments(

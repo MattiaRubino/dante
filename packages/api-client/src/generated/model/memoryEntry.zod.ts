@@ -6,7 +6,27 @@
  */
 import * as zod from 'zod/mini';
 
+export const memoryEntryExclusionsItemOriginDefault = `CHAT`;
 export const MemoryEntry = /*#__PURE__*/ zod.object({
+  exclusions: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.array(
+      /*#__PURE__*/ zod.object({
+        band: /*#__PURE__*/ zod.enum([
+          'morning',
+          'afternoon',
+          'evening',
+          'night',
+        ]),
+        origin: /*#__PURE__*/ zod
+          ._default(
+            /*#__PURE__*/ zod.literal('CHAT'),
+            memoryEntryExclusionsItemOriginDefault,
+          )
+          .check(/*#__PURE__*/ zod.meta({ title: 'Origin' })),
+        recorded: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+      }),
+    ),
+  ),
   fields: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
       dimension: /*#__PURE__*/ zod.enum(['minutes', 'period']),

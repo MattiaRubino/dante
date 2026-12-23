@@ -38,6 +38,12 @@ Firma proposta `prepare_rule_change(target, layer, validity, conditions, field_o
 | RETIRE_BASE | «Non tengo più la sera come preferenza di base». | Ritira soltanto quella dimensione durevole. Eventuali altre eccezioni autonome vengono valutate distintamente. |
 | RESTRICT | «Mai la sera». | Inoltra una proposta di limite al proprietario competente. Se non è supportata, dichiararlo senza simulare la regola con un campo vuoto. |
 
+<a id="fasce-attivita"></a>
+
+**Decisione del titolare per AC09-17.** Nell’ora civile dell’agenda, notte [00, 06), mattina [06, 12), pomeriggio [12, 18), sera [18, 24). Per una fascia preferita conta l’inizio. Il vocabolario delle preferenze resta quello di C09-05. Un divieto vale per qualunque sovrapposizione positiva con una delle quattro fasce. Le 18 esatte sono un termine consentito per «mai la sera». Una fine alle 18:01 viola il limite.
+
+RESTRICT esplicito, diretto e univoco salva subito il limite per l’attività indicata o identificata nel turno precedente del ramo. Senza bersaglio certo chiedere il titolo. Nessuna estensione a tutte le attività di studio. Il limite è indipendente dai campi di base e settimanali, prevale su una preferenza incompatibile e si rimuove solo dopo riepilogo e conferma. RETIRE_BASE ritira il solo campo indicato e non introduce limiti. Una rettifica con sostituzione mostra insieme valore precedente e nuovo.
+
 Non accettare null come operazione implicita. Una sola operazione per dimensione e livello in una modifica normalizzata. Se il testo contiene una rettifica inequivoca, mantenerne la traccia e applicare l’ultima intenzione risolta. Se contiene istruzioni incompatibili prive di rettifica, chiedere la distinzione. Non interpretare «cancella tutto» come modifica parziale se il perimetro è incerto.
 
 ### Esempio del comando interno

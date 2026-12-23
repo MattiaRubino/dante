@@ -527,8 +527,8 @@
       "path": "apps/web/src/features/access/ui/memory-settings.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise the independent declaration and summary preferences in account settings with the real generated client, session CSRF and a controlled HTTP boundary. Confirm the fresh revision after saving.",
-      "invariant": "A general pause prevents enabling summaries. Opt-out remains available. Only a fresh response can confirm the saved state.",
+      "purpose": "Check a single confirmed time restriction removal and exercise the independent declaration and summary preferences in account settings with the real generated client, session CSRF and a controlled HTTP boundary. Confirm the fresh revision after saving.",
+      "invariant": "Removing a restriction requires confirmation for exactly one activity and band. A general pause prevents enabling summaries. Opt-out remains available. Only a fresh response can confirm the saved state.",
       "status": "QUALIFIED"
     },
     {
@@ -6200,7 +6200,7 @@
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Confirm the isolated translation path using simulated model output. Check immediate revocation against the live preceding source and reject stale edits. Distinguish confirmed removal and replacement of a matching base period. Separate free-form daily intent, meal time, purchase and subsequent gift clarification from lasting effects. Exercise conditional declarations, independent opt-in, correction, equivalent refusal, source deletion, explicit topic summary scope, bilateral isolation, pause, replay, withdrawal during projection and per-field adoption bound to the authoritative proposal and its direct confirmation under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, mixed-message rollback, post-recovery ranking, lost acknowledgements, a missing intermediate receipt, partial restores, excluded auxiliary context, stale confirmations after a pause and concurrent requests.",
+      "purpose": "Check that untrusted Timeline text cannot reorder later comparisons or become a personal rule. Confirm the isolated translation path using simulated model output. Exercise direct time prohibitions, contextual clarification, selective release and plan invalidation. Check immediate revocation against the live preceding source and reject stale edits. Distinguish confirmed removal and replacement of a matching base period. Separate free-form daily intent, meal time, purchase and subsequent gift clarification from lasting effects. Exercise conditional declarations, independent opt-in, correction, equivalent refusal, source deletion, explicit topic summary scope, bilateral isolation, pause, replay, withdrawal during projection and per-field adoption bound to the authoritative proposal and its direct confirmation under the live owner lock, chat outcome provenance, settings key collisions, stale pages, replay, source withdrawal, mixed-message rollback, post-recovery ranking, lost acknowledgements, a missing intermediate receipt, partial restores, excluded auxiliary context, stale confirmations after a pause and concurrent requests.",
       "invariant": "Civil boundaries follow the original zone at each candidate start. Retired and renamed activities never transfer preferences by title. Current permissions and receipts fence projections. Substituted commands cannot consume a live proposal. Independent rules survive removal of their original chat and erased values cannot be restored by retry.",
       "status": "QUALIFIED"
     },
@@ -6280,7 +6280,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_plan_verification.py",
       "suite": "backend-unit",
       "contract_id": "AI-PLANNING",
-      "purpose": "Reconstruct course occupancy independently and verify fixed-target necessity against a legal alternative, time limits and incomplete search space. Keep conditional moves subordinate to mandatory feasibility in both languages and reject a restricted baseline.",
+      "purpose": "Check start preferences versus full overlap exclusions and audit their boundaries independently. Reconstruct course occupancy independently and verify fixed-target necessity against a legal alternative, time limits and incomplete search space. Keep conditional moves subordinate to mandatory feasibility in both languages and reject a restricted baseline.",
       "invariant": "Preparation and exact dose are mandatory. A lower-ranked witness disproves necessity, and an incomplete negative result never authorizes a move.",
       "status": "QUALIFIED"
     },

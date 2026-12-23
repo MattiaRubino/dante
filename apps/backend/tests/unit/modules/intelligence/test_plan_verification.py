@@ -16,6 +16,21 @@ MIN = timedelta(minutes=1)
 ZONE = "Europe/Rome"
 
 
+def test_preferred_start_and_forbidden_overlap_have_independent_witnesses() -> None:
+    job = week.Job(30, preferred_starts=((360, 720),), forbidden=((1080, 1440),))
+    plan = week.Week((week.Day((705, 1110)),), (job,))
+    assert week.audit(plan, (705,)).missed == 0
+    assert week.audit(plan, (720,)).missed == 1
+    assert week.audit(plan, (1050,)).missed == 1
+    assert week.solve(plan).options[0].missed == 0
+    with pytest.raises(ValueError, match="Unverified schedule"):
+        week.audit(plan, (1051,))
+    late = replace(plan, days=(week.Day((1065, 1095)),))
+    assert week.solve(late).status == "impossible"
+    assert week.solve(replace(late, jobs=(replace(job, forbidden=()),))).options[0].missed == 1
+    assert week.solve(replace(plan, days=(week.Day((1050, 1080)),))).status == "optimal"
+
+
 def problem() -> Problem:
     starts = (
         datetime(2027, 1, d, h, tzinfo=ZoneInfo(ZONE))
@@ -106,10 +121,10 @@ def test_conditional_move_requires_one_unambiguous_existing_target() -> None:
     assert parse(en, today).protected_move == 0
     assert not parse(en, today).items[0].single_instance
     assert parse(en.replace("move ", "move only "), today).items[0].single_instance
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="single instance"):
         parse(prefix + ", sposta solo Inglese di oggi", today)
     for extra in (" solo se necessario", move * 2, move + " solo se necessario", move + " x 2"):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"condition|title|move|scope"):
             parse(prefix + extra, today)
 
 

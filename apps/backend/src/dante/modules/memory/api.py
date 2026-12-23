@@ -19,7 +19,7 @@ from dante.platform.http.problem import ProblemError
 from . import declarations as personal
 from .evidence import explanations
 from .owner import MemoryConflictError, MemoryResult, apply, inventory, locked, selected_rules
-from .rules import MemoryChange, expiry, layers, resolve
+from .rules import Band, MemoryChange, exclusions, expiry, layers, resolve
 
 router = APIRouter(prefix="/api/v1/memory", tags=["memory"])
 Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
@@ -68,11 +68,18 @@ class MemoryField(BaseModel):
     effective: bool
 
 
+class Exclusion(BaseModel):
+    band: Band
+    recorded: datetime
+    origin: Literal["CHAT"] = "CHAT"
+
+
 class MemoryEntry(BaseModel):
     target: UUID
     name: str
     retired: bool
     fields: list[MemoryField]
+    exclusions: list[Exclusion] = Field(default_factory=list)
 
 
 class MemoryPage(BaseModel):
@@ -146,7 +153,15 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
                     }
                 )
             )
-        entries.append(MemoryEntry(target=ref, name=name, retired=retired, fields=fields))
+        constraints = [
+            Exclusion(band=band, recorded=rule.confirmed_at)
+            for band, rule in exclusions(relevant, now, now).items()
+        ]
+        entries.append(
+            MemoryEntry(
+                target=ref, name=name, retired=retired, fields=fields, exclusions=constraints
+            )
+        )
     more = (
         _cursor(targets[24][0], ctx, owner.memory_revision, owner.memory_generation, week)
         if len(targets) > 25

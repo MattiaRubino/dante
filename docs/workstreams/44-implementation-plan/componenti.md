@@ -54,6 +54,8 @@ G23 · [Piano settimanale](../../../apps/backend/src/dante/modules/chat/week.py)
 
 ## Aggiornamento B08 · Memoria personale
 
+G17–18 e pianificazione settimanale. [AC09-17](../../architecture/ai/43-low-level-design/09-regole.md#fasce-attivita) usa [regole tipizzate](../../../apps/backend/src/dante/modules/memory/rules.py), [lettura e revoca selettiva](../../../apps/backend/src/dante/modules/memory/api.py) e [controlli del titolare](../../../apps/web/src/features/access/ui/memory-settings.tsx). Il percorso di scrittura e di verifica è in [Produttori](produttori.md). Il divieto non crea indisponibilità globali, eventi o sessioni.
+
 G17–18 e G24. [H09](registro.md#memoria-h09) aggiunge ai comandi del titolare il controllo delle dichiarazioni. [Ammissione](../../../apps/backend/src/dante/modules/chat/personal.py), [fonti](../../../apps/backend/src/dante/modules/memory/declarations.py), revisione 223 e [gestione privata](../../frontend/app-shell/memory.md).
 
 G17, G18 e G24. [Regole per campo](../../../apps/backend/src/dante/modules/memory/rules.py), [proprietario](../../../apps/backend/src/dante/modules/memory/owner.py), [provenienza e ripristino](../../../apps/backend/src/dante/modules/memory/evidence.py), [accesso privato](../../../apps/backend/src/dante/modules/memory/api.py), [revisione 215](../../../apps/backend/migrations/versions/20261223_215_personal_memory.py). Le sezioni originarie G17–18 descrivono il punto di partenza. [Percorso attuale](produttori.md#memoria-b08) e [perimetro verificato](registro.md#esito-b08).

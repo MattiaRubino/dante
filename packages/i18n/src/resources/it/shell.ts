@@ -63,6 +63,10 @@ export const shell = {
     morning: 'Mattina',
     afternoon: 'Pomeriggio',
     evening: 'Sera',
+    night: 'Notte',
+    excludedTime: 'Fascia esclusa',
+    directChat: 'Indicata in chat',
+    releaseTime: 'Rimuovere il divieto per questa fascia?',
     base: 'Di norma',
     weekly: 'Questa settimana',
     until: 'Fino a',
@@ -83,9 +87,9 @@ export const shell = {
     scope:
       'Conserverai chat, attività, appuntamenti e monitoraggi. Questa operazione è irreversibile.',
     clearAll:
-      'Eliminare le dichiarazioni e le preferenze di tutte le attività, anche nelle altre pagine, comprese eccezioni, versioni precedenti e collegamenti alle fonti?',
+      'Eliminare le dichiarazioni e le preferenze di tutte le attività, anche nelle altre pagine, compresi divieti orari, eccezioni, versioni precedenti e collegamenti alle fonti?',
     clearOne:
-      'Eliminare tutte le preferenze di questa attività, comprese eccezioni, versioni precedenti e collegamenti alle fonti?',
+      'Eliminare tutte le preferenze di questa attività, compresi divieti orari, eccezioni, versioni precedenti e collegamenti alle fonti?',
     clearField: 'Eliminare solo questo campo e le sue versioni precedenti?',
     fallback: 'Tornerà a valere la preferenza di base, se presente.',
     more: 'Mostra altre attività',

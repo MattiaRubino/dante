@@ -65,6 +65,10 @@ export const shell = {
     morning: 'Morning',
     afternoon: 'Afternoon',
     evening: 'Evening',
+    night: 'Night',
+    excludedTime: 'Excluded time',
+    directChat: 'Specified in chat',
+    releaseTime: 'Remove the restriction for this time?',
     base: 'Default',
     weekly: 'This week',
     until: 'Until',
@@ -85,9 +89,9 @@ export const shell = {
     scope:
       'Chats, activities, appointments and monitors are preserved. This action cannot be undone.',
     clearAll:
-      'Delete statements and preferences for all activities across all pages, including exceptions, prior versions and source links?',
+      'Delete statements and preferences for all activities across all pages, including time restrictions, exceptions, prior versions and source links?',
     clearOne:
-      'Delete all preferences for this activity, including exceptions, prior versions and source links?',
+      'Delete all preferences for this activity, including time restrictions, exceptions, prior versions and source links?',
     clearField: 'Remove just this field and its previous versions?',
     fallback: 'The default preference will apply again if available.',
     more: 'Show more activities',

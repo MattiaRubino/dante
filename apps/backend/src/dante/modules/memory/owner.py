@@ -32,9 +32,9 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
-from . import declarations
+from . import bands, declarations
 from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, period_revision
-from .rules import MemoryChange, expiry, layers
+from .rules import MemoryChange, exclusions, expiry, layers
 
 
 class MemoryConflictError(Exception):
@@ -140,7 +140,13 @@ async def _verify_proposal(
     turn = approval.turn
     original = (
         await db.execute(
-            select(Turn.question, Turn.request_ref, Turn.created_at, Turn.request_language)
+            select(
+                Turn.question,
+                Turn.request_ref,
+                Turn.created_at,
+                Turn.request_language,
+                Turn.parent_ref,
+            )
             .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
             .where(
                 Conversation.account_ref == account,
@@ -175,6 +181,25 @@ async def _verify_proposal(
         zone=command.zone,
         locale=original.request_language,
     )
+    previous = await db.get(Turn, original.parent_ref) if original.parent_ref else None
+    instruction = await bands.contextual(db, account, person, turn.branch, source.text, previous)
+    if instruction:
+        selected = await bands.subject(db, person, instruction)
+        if (
+            not direct(source)
+            or not selected
+            or selected.activity_ref != command.target
+            or instruction.operation == "exclude"
+            or command.action != "EDIT"
+            or command.effective_from is not None
+            or command.release != (instruction.band if instruction.operation == "release" else None)
+            or command.changes
+            != ((instruction.choice(),) if instruction.operation == "prefer" else ())
+        ):
+            raise MemoryConflictError
+        return
+    if command.release:
+        raise MemoryConflictError
     if revision := period_revision(source.text):
         if not direct(source):
             raise MemoryConflictError
@@ -204,6 +229,60 @@ async def _verify_proposal(
     )
     if list(matches) != [command.target]:
         raise MemoryConflictError
+
+
+async def adopt_exclusion(
+    db: AsyncSession,
+    owner: Owner,
+    instruction: bands.Directive,
+    turn: UUID,
+    now: datetime,
+    zone: str,
+) -> bool:
+    """The chat owner is locked. Re-resolve the exact subject under the availability fence."""
+    if owner.memory_paused or instruction.operation != "exclude" or not instruction.reference:
+        raise MemoryConflictError
+    account, person = owner.account_ref, owner.self_person_ref
+    await lock_roots(db, person)
+    resolved = await bands.subject(db, person, instruction)
+    if not resolved or (
+        instruction.title and resolved.title.casefold() != instruction.title.casefold()
+    ):
+        raise MemoryConflictError
+    if instruction.title:
+        named = await bands.subject(
+            db, person, bands.Directive("exclude", instruction.band, instruction.title)
+        )
+        if not named or named.activity_ref != instruction.reference:
+            raise MemoryConflictError
+    target = resolved.activity_ref
+    if instruction.band in exclusions(await selected_rules(db, owner, [target], now), now, now):
+        return False
+    revision = await _record(
+        db, owner, turn, sha256(turn.bytes).hexdigest(), "EDIT", now, "adopted"
+    )
+    db.add(
+        Rule(
+            account_ref=account,
+            self_person_ref=person,
+            target_ref=target,
+            weekly=False,
+            minutes=None,
+            period=instruction.band,
+            zone_id=zone,
+            since_at=now,
+            ends_at=None,
+            confirmed_at=now,
+            revision=revision,
+            field_ref=uuid7(),
+            dimension="exclude_" + instruction.band,
+            disposition="EXCLUDE",
+            generation=owner.memory_generation,
+            origin="CHAT",
+        )
+    )
+    await db.flush()
+    return True
 
 
 async def apply(
@@ -255,6 +334,23 @@ async def apply(
             )
         ):
             raise MemoryConflictError
+    if command.release and (
+        not target
+        or not await db.scalar(
+            select(Rule.field_ref)
+            .where(
+                *scope,
+                Rule.dimension == "exclude_" + command.release,
+                Rule.disposition == "EXCLUDE",
+            )
+            .limit(1)
+        )
+    ):
+        raise MemoryConflictError
+    if target and any(c.period for c in command.changes):
+        denied = exclusions(await selected_rules(db, owner, [target], now), now, now)
+        if any(c.period in denied for c in command.changes):
+            raise MemoryConflictError
     if proposal is not None:
         await _verify_proposal(db, owner, proposal, command, now)
     result = None
@@ -274,7 +370,7 @@ async def apply(
                 )
                 for field in command.changes
             )
-            result = "corrected" if replaced else "adopted"
+            result = "corrected" if replaced or command.release else "adopted"
         else:
             raise MemoryConflictError
     if command.control or command.action == "FORGET_ALL":
@@ -304,6 +400,14 @@ async def apply(
     if command.action in {"FORGET", "FORGET_ALL"}:
         # Physical erasure includes prior versions. Dependent supports cascade.
         await db.execute(delete(Rule).where(*scope))
+    if command.release:
+        await db.execute(
+            delete(Rule).where(
+                *scope,
+                Rule.dimension == "exclude_" + command.release,
+                Rule.disposition == "EXCLUDE",
+            )
+        )
     for op in command.changes:
         if op.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE"}:
             await db.execute(

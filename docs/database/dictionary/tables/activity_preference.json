@@ -8,7 +8,7 @@
     "name": "activity_preference",
     "ownership_class": "dante_owned"
   },
-  "purpose": "Confirmed self-only Activity preferences versioned independently by field, civil interval and adoption under revision 215.",
+  "purpose": "Self-only activity rules. Start preferences and explicit scheduling exclusions are independently scoped under the same owner and availability trigger.",
   "classification": {
     "persistence_role": "activity_preference",
     "canonicality": "technical",
@@ -111,7 +111,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Preferred local part of day.",
+        "meaning": "Preferred start or prohibited overlap in the local day according to disposition.",
         "semantic_type": null,
         "value_contract": "Validated by typed Home commands and owner constraints."
       },
@@ -195,9 +195,9 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Duration minutes or preferred start period.",
+        "meaning": "Duration, preferred start or one independent exclusion per civil band.",
         "semantic_type": null,
-        "value_contract": "Duration minutes or preferred start period."
+        "value_contract": "minutes, period or exclude_ followed by its named band."
       },
       {
         "name": "disposition",
@@ -207,9 +207,9 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "SET stores a value. Weekly MASK excludes fallback.",
+        "meaning": "SET stores a value. Weekly MASK excludes fallback. EXCLUDE prohibits any overlap.",
         "semantic_type": null,
-        "value_contract": "SET stores a value. Weekly MASK excludes fallback."
+        "value_contract": "SET, weekly MASK or direct nonweekly EXCLUDE."
       },
       {
         "name": "generation",
@@ -304,7 +304,7 @@
     "check_constraints": [
       {
         "name": "ck_activity_preference_value",
-        "expression_contract": "(disposition='SET' AND ( (dimension='minutes' AND minutes IS NOT NULL AND minutes BETWEEN 1 AND 1440 AND period IS NULL) OR (dimension='period' AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening')))) OR (disposition='MASK' AND weekly AND minutes IS NULL AND period IS NULL AND dimension IN ('minutes','period'))",
+        "expression_contract": "(disposition='SET' AND ( (dimension='minutes' AND minutes IS NOT NULL AND minutes BETWEEN 1 AND 1440 AND period IS NULL) OR (dimension='period' AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening')))) OR (disposition='MASK' AND weekly AND minutes IS NULL AND period IS NULL AND dimension IN ('minutes','period')) OR (disposition='EXCLUDE' AND NOT weekly AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening','night') AND dimension='exclude_' || period AND origin='CHAT')",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,

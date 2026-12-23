@@ -182,7 +182,7 @@ class ActivityPreferenceRow(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "(disposition='SET' AND ( (dimension='minutes' AND minutes IS NOT NULL AND minutes BETWEEN 1 AND 1440 AND period IS NULL) OR (dimension='period' AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening')))) OR (disposition='MASK' AND weekly AND minutes IS NULL AND period IS NULL AND dimension IN ('minutes','period'))",
+            "(disposition='SET' AND ( (dimension='minutes' AND minutes IS NOT NULL AND minutes BETWEEN 1 AND 1440 AND period IS NULL) OR (dimension='period' AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening')))) OR (disposition='MASK' AND weekly AND minutes IS NULL AND period IS NULL AND dimension IN ('minutes','period')) OR (disposition='EXCLUDE' AND NOT weekly AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening','night') AND dimension='exclude_' || period AND origin='CHAT')",
             name="value",
         ),
         CheckConstraint(

@@ -11,16 +11,23 @@ from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import func, select
 
 from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.intelligence.application.criteria import Alternative, exact, order
 from dante.modules.intelligence.application.week_intent import Request, parse
+from dante.modules.memory.owner import selected_rules
+from dante.modules.memory.rules import BANDS, exclusions, segments
 from dante.modules.temporal import application as cal
 from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal import week_solver as ws
 from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
-from dante.platform.database.mappings.chat import ChatTurnRow
+from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Owner,
+)
+from dante.platform.database.mappings.chat import ActivityPreferenceRow, ChatTurnRow
 from dante.platform.time import local_day_utc_bounds, resolve_local_time
 
 from . import changes, occurrence_move
@@ -87,6 +94,87 @@ def clock(n: int) -> str:
     return f"{n // 60:02d}:{n % 60:02d}"
 
 
+async def _civil_rules(
+    run: Run, request: Request, jobs: list[ws.Job], sources: dict[int, UUID]
+) -> list[str]:
+    """Bind each move by identity. A new task can use only an unambiguous active title."""
+    owner = await run.db.get(Owner, run.ctx.principal.account_ref)
+    if owner is None or owner.self_person_ref != run.actor:
+        raise personal_plan.ProtectedPlanError
+    evidence: list[str] = []
+    for i, item in enumerate(request.items):
+        if item.event:
+            continue
+        candidates = (
+            [sources[i]]
+            if i in sources
+            else list(
+                await run.db.scalars(
+                    select(Activity.activity_ref)
+                    .where(
+                        Activity.self_person_ref == run.actor,
+                        Activity.retired_at.is_(None),
+                        func.lower(Activity.title) == func.lower(item.title),
+                    )
+                    .limit(2)
+                )
+            )
+        )
+        if not candidates:
+            continue
+        if len(candidates) > 1:
+            # A namesake must never transfer preferences. Check every possible
+            # target for a restriction before treating the job as new.
+            if not await run.db.scalar(
+                select(ActivityPreferenceRow.field_ref)
+                .join(Activity, Activity.activity_ref == ActivityPreferenceRow.target_ref)
+                .where(
+                    Activity.self_person_ref == run.actor,
+                    Activity.retired_at.is_(None),
+                    func.lower(Activity.title) == func.lower(item.title),
+                    ActivityPreferenceRow.account_ref == owner.account_ref,
+                    ActivityPreferenceRow.self_person_ref == run.actor,
+                    ActivityPreferenceRow.disposition == "EXCLUDE",
+                )
+                .limit(1)
+            ):
+                continue
+            raise RefusalError(
+                "Ci sono più attività con questo titolo. Specifica un\u2019attività univoca.",
+                "Several activities have this title. Specify a unique activity.",
+            )
+        rules = await selected_rules(run.db, owner, candidates, run.now, inspect=True)
+        if not rules:
+            continue
+        forbidden = tuple(sorted(BANDS[key] for key in exclusions(rules, run.now, run.now)))
+        preferred: list[ws.Span | None] = []
+        if not owner.memory_paused and not item.prefer:
+            for d in range(request.days):
+                start, end = local_day_utc_bounds(request.first + timedelta(days=d), run.zone)
+                windows = segments(rules, max(run.now, start), end, run.now)
+                period = windows[0][2].period if len(windows) == 1 else None
+                preferred.append(
+                    next(
+                        (span for key, span in BANDS.items() if period and period.period == key),
+                        None,
+                    )
+                )
+        if forbidden or any(preferred):
+            jobs[i] = replace(jobs[i], forbidden=forbidden, preferred_starts=tuple(preferred))
+            evidence.append(
+                repr(
+                    (
+                        i,
+                        candidates[0],
+                        forbidden,
+                        preferred,
+                        sorted(str(r.field_ref) for r in rules),
+                    )
+                )
+            )
+    return evidence
+
+
 async def snapshot(run: Run, request: Request) -> Snapshot:
     zone = ZoneInfo(run.zone)
     now = run.now.astimezone(zone)
@@ -95,6 +183,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
     evidence = []
     release = None
     origin = None
+    sources: dict[int, UUID] = {}
     instance = None
     duration = 0
     for d in range(request.days):
@@ -115,7 +204,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         rows = await window(run.db, run.ctx, day)
         evidence.append(sorted(repr(x) for x in rows))
         skip = None
-        for item in request.items:
+        for index, item in enumerate(request.items):
             if item.source != day:
                 continue
             row = unique(
@@ -148,6 +237,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
                 and source.start.date() == day
             )
             validate_clock(source.start, source.end, run.zone, run.now)
+            sources[index] = row.activity_ref
             skip = release = source.schedule
             origin = d * ws.DAY + source.start.hour * 60 + source.start.minute
             duration = int((source.end - source.start).total_seconds() // 60)
@@ -179,6 +269,8 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         )
         for item in request.items
     ]
+    if proof := await _civil_rules(run, request, jobs, sources):
+        evidence.append(proof)
     week = ws.Week(
         tuple(days),
         tuple(jobs),
@@ -432,7 +524,7 @@ def verify_owner(run: Run, bundle: Bundle) -> None:
     )
 
 
-async def _reject_changed(run: Run, choice: Choice, root: Root) -> Never:
+async def _reject_changed(run: Run, choice: Choice, root: Root | None) -> Never:
     # A revision change alone cannot establish unavailability. Check the
     # actual selected intervals, excluding only the reviewed release.
     first = choice.bundle.steps[0] if choice.bundle.steps else None
@@ -446,7 +538,7 @@ async def _reject_changed(run: Run, choice: Choice, root: Root) -> Never:
         if day not in days:
             days[day] = await availability.personal_day(run.db, run.ctx, day)
         proof = days[day]
-        if proof is None or proof.roots != (root,):
+        if root is None or proof is None or proof.roots != (root,):
             continue
         left = resolve_local_time(start, run.zone)
         right = resolve_local_time(end, run.zone)
@@ -544,8 +636,8 @@ async def preview(
         parts.insert(
             0,
             run.say(
-                f"Hai indicato il piano {index + 1}. Non ho modificato l’agenda.",
-                f"You indicated plan {index + 1}. I haven’t changed your calendar.",
+                f"Hai indicato il piano {index + 1}. Non ho modificato l\u2019agenda.",
+                f"You indicated plan {index + 1}. I haven\u2019t changed your calendar.",
             ),
         )
     for n, opt in enumerate(options, 1):

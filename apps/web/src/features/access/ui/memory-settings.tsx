@@ -19,11 +19,16 @@ type Props = {
 };
 type Action = Pick<
   MemoryChange,
-  'action' | 'changes' | 'target' | 'confirm_erasure' | 'control'
+  'action' | 'changes' | 'target' | 'confirm_erasure' | 'control' | 'release'
 >;
 type Decision = NonNullable<MemoryChange['control']>;
 type Statement = NonNullable<MemoryPage['declarations']>['items'][number];
 type Draft =
+  | {
+      kind: 'release';
+      entry: MemoryEntry;
+      band: NonNullable<MemoryChange['release']>;
+    }
   | {
       kind: 'decision';
       operation: Exclude<
@@ -223,7 +228,14 @@ export function MemorySettings({
         className="settings-edit memory-review"
         onSubmit={(event) => {
           event.preventDefault();
-          if (draft.kind === 'edit') {
+          if (draft.kind === 'release') {
+            void save({
+              action: 'EDIT',
+              target: draft.entry.target,
+              release: draft.band,
+              confirm_erasure: true,
+            });
+          } else if (draft.kind === 'edit') {
             const field = draft.field;
             const next = new FormData(event.currentTarget).get('value');
             if (typeof next !== 'string') return;
@@ -290,7 +302,11 @@ export function MemorySettings({
                   {labels.select}
                 </option>
                 {(['morning', 'afternoon', 'evening'] as const).map((p) => (
-                  <option key={p} value={p}>
+                  <option
+                    key={p}
+                    value={p}
+                    disabled={draft.entry.exclusions?.some((x) => x.band === p)}
+                  >
                     {l[p]}
                   </option>
                 ))}
@@ -302,9 +318,11 @@ export function MemorySettings({
             <p>
               {draft.kind === 'all'
                 ? l.clearAll
-                : draft.kind === 'forget'
-                  ? l.clearOne
-                  : l.clearField}{' '}
+                : draft.kind === 'release'
+                  ? l.releaseTime + ' · ' + l[draft.band]
+                  : draft.kind === 'forget'
+                    ? l.clearOne
+                    : l.clearField}{' '}
               {f?.weekly && l.fallback}
             </p>
             <p>{l.scope}</p>
@@ -491,6 +509,27 @@ export function MemorySettings({
           <h3>
             {entry.name} {entry.retired && l.retired}
           </h3>
+          {entry.exclusions?.map(({ band, recorded }) => (
+            <div className="memory-field" key={band}>
+              <strong>
+                {l.excludedTime} · {l[band]}
+              </strong>
+              <span>
+                {l.directChat} · {showDate(recorded, page.zone)}
+              </span>
+              {!entry.retired && (
+                <div>
+                  <button
+                    type="button"
+                    className="settings-manage"
+                    onClick={() => choose({ kind: 'release', entry, band })}
+                  >
+                    {l.remove} · {l[band]}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
           {entry.fields.map((field) => {
             const suspend =
               !entry.retired &&

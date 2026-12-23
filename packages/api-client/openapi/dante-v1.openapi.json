@@ -4363,6 +4363,10 @@
         "title": "AuthoringLifeAreaRequest",
         "type": "object"
       },
+      "Band": {
+        "enum": ["morning", "afternoon", "evening", "night"],
+        "type": "string"
+      },
       "CalendarOccurrenceCoordinate": {
         "additionalProperties": false,
         "properties": {
@@ -9217,6 +9221,27 @@
         "title": "EventResponse",
         "type": "object"
       },
+      "Exclusion": {
+        "properties": {
+          "band": {
+            "$ref": "#/components/schemas/Band"
+          },
+          "origin": {
+            "const": "CHAT",
+            "default": "CHAT",
+            "title": "Origin",
+            "type": "string"
+          },
+          "recorded": {
+            "format": "date-time",
+            "title": "Recorded",
+            "type": "string"
+          }
+        },
+        "required": ["band", "recorded"],
+        "title": "Exclusion",
+        "type": "object"
+      },
       "ExecutionAssessmentResponse": {
         "properties": {
           "activity_ref": {
@@ -10206,6 +10231,16 @@
             ],
             "title": "Expected"
           },
+          "release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Band"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "request": {
             "format": "uuid",
             "title": "Request",
@@ -10248,6 +10283,13 @@
       },
       "MemoryEntry": {
         "properties": {
+          "exclusions": {
+            "items": {
+              "$ref": "#/components/schemas/Exclusion"
+            },
+            "title": "Exclusions",
+            "type": "array"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/MemoryField"

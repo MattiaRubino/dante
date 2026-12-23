@@ -22,6 +22,10 @@ Per ogni attività la vista indica durata in minuti e fascia oraria, regola di b
 
 La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede una fonte ancora disponibile nel ramo corrente. Una chat isolata non fornisce né riceve queste informazioni. La cronologia resta gestibile nella chat.
 
+## Fasce escluse per attività
+
+In ogni attività, «Fascia esclusa» indica il divieto espresso in chat e quando è stato salvato. La notte va dalle 00 alle 06, la mattina dalle 06 alle 12, il pomeriggio dalle 12 alle 18, la sera dalle 18 a mezzanotte. Si usa il fuso dell’agenda. Nei piani settimanali basta un minuto nella fascia esclusa per scartare l’orario. Le preferenze di inizio incompatibili restano inattive. «Rimuovi» mostra l’attività e la fascia prima della conferma. La rimozione lascia intatte durata, eccezioni e altre fasce. Una preferenza ancora valida può tornare applicabile.
+
 ## Cambiare idea
 
 Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» rimuove automaticamente quel solo collegamento se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione dalle impostazioni impediscono il ritiro implicito.
@@ -45,8 +49,8 @@ Ogni cancellazione mostra il perimetro e richiede conferma. Annullare lascia i v
 | Comando | Cosa elimina |
 |---|---|
 | Rimuovi | Il campo scelto al livello indicato e le sue versioni precedenti. Un’eccezione autonoma resta valida se si rimuove la base. |
-| Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, comprese eccezioni, versioni superate e legami di provenienza. L’attività resta in calendario. |
-| Dimentica tutta la memoria | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e i collegamenti alle dichiarazioni con le relative correzioni. Permessi e divieti restano in vigore. |
+| Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, compresi divieti orari, eccezioni, versioni superate e legami di provenienza. L’attività resta in calendario. |
+| Dimentica tutta la memoria | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e i collegamenti alle dichiarazioni con le relative correzioni. Restano i permessi e i divieti di memorizzazione e deduzione. I divieti orari delle attività vengono eliminati. |
 
 Restano separati cronologia dei messaggi, dati Temporal, monitoraggi confermati e ricevute tecniche prive dei valori. Per eliminare i messaggi occorre eliminare la chat. Eliminare soltanto la chat toglie i riferimenti alla conversazione e alle copie che ne dipendono. Una preferenza confermata autonomamente rimane gestibile.
 

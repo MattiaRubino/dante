@@ -121,7 +121,8 @@
       "AI-MEMORY-OUTCOME",
       "AI-PRESENTATION",
       "AI-CHAT-SUMMARIES",
-      "AI-DECLARATIONS"
+      "AI-DECLARATIONS",
+      "AI-ACTIVITY-EXCLUSIONS"
     ],
     "standalone_entries": {
       "tables": 269,

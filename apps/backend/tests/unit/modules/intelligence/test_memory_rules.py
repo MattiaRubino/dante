@@ -8,11 +8,12 @@ import pytest
 from pydantic import ValidationError
 
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
-from dante.modules.memory import declarations, narrative
+from dante.modules.memory import bands, declarations, narrative
 from dante.modules.memory.admission import ActivityClaim, ChatApproval, anchored, period_revision
 from dante.modules.memory.claims import Profile
 from dante.modules.memory.evidence import Evidence, surviving
 from dante.modules.memory.rules import (
+    BANDS,
     Application,
     FieldChange,
     MemoryChange,
@@ -152,6 +153,38 @@ def test_exception_requires_the_same_authorized_basis_and_is_indivisible(text: s
             changes=joint.fields[:2],
         )
     )
+
+
+def test_activity_exclusion_is_an_explicit_whole_instruction_only() -> None:
+    for phrase, span in (
+        ("la notte", (0, 360)),
+        ("la mattina", (360, 720)),
+        ("il pomeriggio", (720, 1080)),
+        ("la sera", (1080, 1440)),
+    ):
+        command = bands.parse(f"Per Inglese mai {phrase}")
+        assert command
+        assert command.title == "inglese"
+        assert command.operation == "exclude"
+        assert BANDS[command.band] == span
+    for message in (
+        "Per Inglese mai la sera?",
+        "«Mai la sera»",
+        "Mai la sera tranne domani",
+        "Per Inglese mai la sera per Yoga",
+        "Non preferisco più la sera",
+        "Never study in the evening on Friday",
+    ):
+        assert not bands.parse(message)
+    with pytest.raises(ValidationError, match="confirm_exact_erasure"):
+        MemoryChange(
+            request=uuid7(),
+            expected=uuid7(),
+            target=uuid7(),
+            action="EDIT",
+            release="night",
+            zone="Europe/Rome",
+        )
 
 
 def test_period_change_never_turns_a_prohibition_or_quotation_into_a_removal() -> None:

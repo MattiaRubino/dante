@@ -1,7 +1,7 @@
 """Confirmed choices only. Never infer a grant from chat history or a session."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.turn_graph import Intake
+from dante.modules.memory import bands
 from dante.modules.memory.admission import (
     TARGET,
     YES,
@@ -21,9 +22,16 @@ from dante.modules.memory.admission import (
     normalized,
     period_revision,
 )
-from dante.modules.memory.owner import apply, inventory, period_subject, selected_rules
+from dante.modules.memory.owner import (
+    adopt_exclusion,
+    apply,
+    inventory,
+    period_subject,
+    selected_rules,
+)
 from dante.modules.memory.rules import (
     MemoryChange,
+    exclusions,
     layers,
     resolve,
     segments,
@@ -94,6 +102,10 @@ def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
     text = normalized(q.question)
     if parent and parent.proposal_revision and text in YES | _NO:
         return Operation.SAVE if text in YES else Operation.CONTROL
+    if bands.parse(q.question) or (
+        parent and parent.answer in bands.QUESTION and bands.parse(parent.question)
+    ):
+        return Operation.PREFERENCE
     if period_revision(q.question):
         return Operation.PREFERENCE
     choice = declaration(q.question)
@@ -133,7 +145,21 @@ async def preference(
     pending = parent is not None and parent.proposal_revision is not None
     deciding = pending and text in YES | _NO
     revision = period_revision(parent.question if deciding and parent else q.question)
-    if not (choice or action or target or deciding or revision):
+    original = parent if deciding else None
+    preceding = (
+        (await db.get(Turn, original.parent_ref) if original.parent_ref else None)
+        if original
+        else parent
+    )
+    instruction = await bands.contextual(
+        db,
+        owner.account_ref,
+        ctx.self_person_ref,
+        intake.branch,
+        original.question if original else q.question,
+        preceding,
+    )
+    if not (choice or action or target or deciding or revision or instruction):
         if re.match(
             r"^(?:ricorda(?:ti)? |remember |(?:per|for) .{1,160} (?:preferisco|i prefer|i always prefer) )",
             text,
@@ -157,9 +183,21 @@ async def preference(
         )
     if deciding and text in YES and not direct(intake):
         return say("Non ho effettuato modifiche.", "No changes made.")
+    if instruction and (
+        not direct(intake)
+        or q.excerpt
+        or q.parent != q.head
+        or (not deciding and basis.operation is not Operation.PREFERENCE)
+    ):
+        return say("Non ho effettuato modifiche.", "No changes made.")
     if revision and not direct(intake):
         return say("Non ho effettuato modifiche.", "No changes made.")
-    if (choice or forgetting) and not deciding and not ActivityClaim.from_source(intake):
+    if (
+        (choice or forgetting)
+        and not instruction
+        and not deciding
+        and not ActivityClaim.from_source(intake)
+    ):
         return say("Non ho effettuato modifiche.", "No changes made.")
     if (
         not deciding
@@ -210,7 +248,7 @@ async def preference(
             return say("Preferenza non salvata.", "Preference not saved.")
         choice = declaration(parent.question)
         if (
-            (not forgetting and not choice and not revision)
+            (not forgetting and not choice and not revision and not instruction)
             or parent.read_zone != ctx.effective_zone_id
             or (
                 choice
@@ -223,6 +261,82 @@ async def preference(
                 "È cambiato il periodo o il fuso. Ripeti la preferenza.",
                 "The period or time zone changed. Please repeat your preference.",
             )
+    blocked = say(
+        "Questa fascia è esclusa per l\u2019attività. Prima rimuovi il divieto.",
+        "This time is excluded for this activity. Remove the restriction first.",
+    )
+    if instruction:
+        activity = await bands.subject(db, actor, instruction)
+        if not activity:
+            return say(*bands.QUESTION)
+        ref: UUID = activity.activity_ref
+        active = await selected_rules(db, owner, [ref], now)
+        restricted = instruction.band in exclusions(active, now, now)
+        label = literal(activity.title) + " · " + bands.BAND_NAMES[instruction.band][0 if it else 1]
+        if instruction.operation == "exclude":
+            if deciding:
+                return say("Non ho effettuato modifiche.", "No changes made.")
+            saved = await adopt_exclusion(
+                db,
+                owner,
+                replace(instruction, reference=ref),
+                basis.turn,
+                now,
+                ctx.effective_zone_id,
+            )
+            return say(
+                ("Fatto. " if saved else "Già esclusa. ")
+                + label
+                + " · Escluderò anche le sovrapposizioni parziali.",
+                ("Done. " if saved else "Already excluded. ")
+                + label
+                + " · I will also exclude partial overlaps.",
+            )
+        removing = instruction.operation == "release"
+        if removing and not restricted:
+            return say(
+                "Non c\u2019è un divieto per questa fascia.",
+                "There is no restriction for this time.",
+            )
+        if restricted and not removing:
+            return blocked
+        if not deciding:
+            if removing:
+                prompt = (
+                    "Confermi la rimozione di questo divieto?" if it else "Remove this restriction?"
+                )
+            else:
+                prior = layers(active, now, now).get((False, "period"))
+                if prior and prior.period == instruction.band:
+                    return Reply(("Preferenza già salvata. " if it else "Already saved. ") + label)
+                if prior:
+                    label += (" · sostituisce " if it else " · replaces ") + _details(prior, it)
+                prompt = (
+                    "Salvo questa preferenza per l\u2019inizio dell\u2019attività?"
+                    if it
+                    else "Save this preferred start time?"
+                )
+            owner.memory_revision = uuid7()
+            return Reply(label + "\n\n" + prompt, ref, owner.memory_revision)
+        if not parent or parent.proposal_activity_ref != ref:
+            return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
+        await apply(
+            db,
+            ctx,
+            MemoryChange(
+                request=basis.turn,
+                expected=owner.memory_revision,
+                action="EDIT",
+                target=ref,
+                zone=ctx.effective_zone_id,
+                changes=() if removing else (instruction.choice(),),
+                release=instruction.band if removing else None,
+                confirm_erasure=removing,
+            ),
+            now,
+            proposal=ChatApproval(intake, basis.turn, parent.turn_ref, actor),
+        )
+        return Reply(("Fatto. " if it else "Done. ") + label)
     if revision:
         subject = await period_subject(db, owner, revision, now)
         if not subject:
@@ -231,6 +345,10 @@ async def preference(
                 "I can't identify one activity with that default preference. Which activity do you mean?",
             )
         ref, name = subject
+        if revision.replacement in exclusions(
+            await selected_rules(db, owner, [ref], now), now, now
+        ):
+            return blocked
         prior_label = describe(None, revision.previous, it)
         new = describe(None, revision.replacement, it)
         summary = (
@@ -291,6 +409,9 @@ async def preference(
             )
         selected = matches[0]
     if choice and selected:
+        denied = exclusions(await selected_rules(db, owner, [selected.activity_ref], now), now, now)
+        if any(c.period in denied for c in choice.fields()):
+            return blocked
         label = literal(selected.title) + " · " + describe(choice.minutes, choice.period, it)
         until = expiry(now, ctx.effective_zone_id) if choice.bounded else None
         if choice.exception:
@@ -367,9 +488,9 @@ async def preference(
                 )
             owner.memory_revision = uuid7()
             prompt = (
-                "Elimino tutte le preferenze di questa attività, comprese le eccezioni e le versioni precedenti? Chat, appuntamenti e monitoraggi resteranno invariati. Confermi?"
+                "Elimino tutte le preferenze di questa attività, compresi i divieti orari, le eccezioni e le versioni precedenti? Chat, appuntamenti e monitoraggi resteranno invariati. Confermi?"
                 if it
-                else "Delete all preferences for this activity, including exceptions and previous versions? Chats, events and monitors will remain unchanged. Confirm?"
+                else "Delete all preferences for this activity, including time restrictions, exceptions and previous versions? Chats, events and monitors will remain unchanged. Confirm?"
             )
             return Reply(
                 literal(selected.title) + "\n\n" + prompt,
@@ -400,17 +521,25 @@ async def preference(
         db, owner, now, target=selected.activity_ref if selected else None, limit=101
     )
     rows = await selected_rules(db, owner, [ref for ref, _, _ in targets], now, inspect=inspecting)
-    lines = []
+    lines: list[str] = []
     for ref, name, retired in targets[:100]:
         entries = [r for r in rows if r.target_ref == ref]
+        limits = [
+            ("fascia esclusa" if it else "excluded time")
+            + " · "
+            + bands.BAND_NAMES[band][0 if it else 1]
+            for band in exclusions(entries, now, now)
+        ]
+        if inspecting or retired:
+            lines.extend(f"- {literal(name)} · {limit}" for limit in limits)
         if not inspecting and not retired:
             result = resolve(entries, now, now)
             fields = [r for r in (result.minutes, result.period) if r]
-            if not fields:
+            if not fields and not limits:
                 continue
             suffix = next((_through(r, it) for r in fields if r.weekly), "")
             masks = [_details(r, it) for r in fields if r.disposition == "MASK"]
-            values = " · ".join(filter(None, [describe(*result.values, it), *masks]))
+            values = " · ".join(filter(None, [describe(*result.values, it), *masks, *limits]))
             return Reply(
                 ("Preferenza attuale" if it else "Current preference")
                 + f" · {literal(name)} · {values}{suffix}"

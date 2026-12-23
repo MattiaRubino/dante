@@ -15,6 +15,81 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('removes only the selected activity restriction after review', async () => {
+  await i18n.changeLanguage('it');
+  const revision = crypto.randomUUID();
+  const target = crypto.randomUUID();
+  const next = crypto.randomUUID();
+  const entry = {
+    target,
+    name: 'Inglese',
+    retired: false,
+    fields: [],
+    exclusions: [
+      { band: 'evening', origin: 'CHAT', recorded: '2027-01-10T12:00:00Z' },
+    ],
+  };
+  const page = {
+    revision,
+    generation: 2,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2027-01-17T23:00:00Z',
+    more: null,
+    entries: [entry],
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(page))
+    .mockResolvedValueOnce(
+      Response.json({ applied: next, current: next, replay: false }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ ...page, generation: 3, revision: next, entries: [] }),
+    );
+  vi.stubGlobal('fetch', fetcher);
+  const onSaved = vi.fn();
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'synthetic',
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemorySettings
+        session={session}
+        onSaved={onSaved}
+        onBusy={vi.fn()}
+        onDirty={vi.fn()}
+        cancel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Rimuovi · Sera' }),
+  );
+  expect(screen.getByText(/Rimuovere il divieto/)).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Conferma eliminazione' }),
+  );
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  const body = fetcher.mock.calls[1]?.[1]?.body;
+  if (typeof body !== 'string') throw new Error('Expected JSON body');
+  expect(JSON.parse(body)).toMatchObject({
+    action: 'EDIT',
+    target,
+    expected: revision,
+    release: 'evening',
+    confirm_erasure: true,
+  });
+  await waitFor(() => expect(screen.queryByText(/Fascia esclusa/)).toBeNull());
+});
+
 it.each([
   { enabled: false, paused: false },
   { enabled: true, paused: false },

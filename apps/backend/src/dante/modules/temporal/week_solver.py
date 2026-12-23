@@ -6,7 +6,7 @@ unambiguous civil times. Durations are indivisible. A day is a half-open window.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from math import ulp
 from time import monotonic
 from typing import Literal
@@ -30,6 +30,8 @@ class Job:
     after: int | None = None
     recovery: str = ""
     focused: bool = False
+    forbidden: tuple[Span, ...] = field(default=(), repr=False)
+    preferred_starts: tuple[Span | None, ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
@@ -98,6 +100,12 @@ def validate(w: Week) -> None:
             raise ValueError("Invalid coverage")
     for i, job in enumerate(w.jobs):
         union((job.only,))
+        union(job.forbidden)
+        if job.preferred_starts and len(job.preferred_starts) != len(w.days):
+            raise ValueError("Invalid daily start preference")
+        for preferred in job.preferred_starts:
+            if preferred is not None:
+                union((preferred,))
         if job.prefer is not None:
             union((job.prefer,))
         if not (1 <= job.minutes < DAY) or (
@@ -141,6 +149,7 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
         b = a + job.minutes
         check(day.window[0] <= a < b <= day.window[1] and job.only[0] <= a < b <= job.only[1])
         check(job.allowed is None or d in job.allowed)
+        check(all(b <= left or right <= a for left, right in job.forbidden))
         check(all(b + w.gap <= left or right + w.gap <= a for left, right in used[d]))
         used[d].append((a, b))
         if job.after is not None:
@@ -158,6 +167,8 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
             hits[job.priority] += 1
         if job.prefer:
             missed += int(not (job.prefer[0] <= a and b <= job.prefer[1]))
+        elif job.preferred_starts and (preferred := job.preferred_starts[d]):
+            missed += int(not preferred[0] <= a < preferred[1])
     loads = []
     free = []
     for d, day in enumerate(w.days):
@@ -369,11 +380,19 @@ def search(
                 earlier = m.new_bool_var("")
                 m.add(x + j.minutes + w.gap <= d * DAY + left).only_enforce_if([on, earlier])
                 m.add(x >= d * DAY + right + w.gap).only_enforce_if([on, ~earlier])
-            if j.prefer:
+            for left, right in union(j.forbidden):
+                earlier = m.new_bool_var("")
+                m.add(x + j.minutes <= d * DAY + left).only_enforce_if([on, earlier])
+                m.add(x >= d * DAY + right).only_enforce_if([on, ~earlier])
+            preferred = j.prefer or (j.preferred_starts[d] if j.preferred_starts else None)
+            if preferred:
                 miss = m.new_bool_var("")
                 m.add(miss <= on)
-                m.add(x >= d * DAY + j.prefer[0]).only_enforce_if([on, ~miss])
-                m.add(x + j.minutes <= d * DAY + j.prefer[1]).only_enforce_if([on, ~miss])
+                m.add(x >= d * DAY + preferred[0]).only_enforce_if([on, ~miss])
+                # Explicit windows contain the whole job. A remembered preference concerns its start.
+                m.add(x + (j.minutes if j.prefer else 1) <= d * DAY + preferred[1]).only_enforce_if(
+                    [on, ~miss]
+                )
                 misses.append(miss)
         m.add(sum(choices) == active)
     peak = m.new_int_var(0, w.limit, "peak")
