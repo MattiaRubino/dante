@@ -7303,8 +7303,6 @@
           },
           "operation": {
             "enum": [
-              "ENABLE",
-              "DISABLE",
               "CORRECT",
               "REMOVE",
               "REJECT",
@@ -7349,10 +7347,6 @@
             ],
             "title": "Common Minute"
           },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DeclarationView"
@@ -7370,7 +7364,6 @@
           }
         },
         "required": [
-          "enabled",
           "rejected",
           "blocked",
           "purchases",
@@ -10548,6 +10541,12 @@
               }
             ],
             "title": "Cursor"
+          },
+          "scope": {
+            "default": "personal",
+            "enum": ["chat", "personal"],
+            "title": "Scope",
+            "type": "string"
           }
         },
         "title": "MemoryQuery",

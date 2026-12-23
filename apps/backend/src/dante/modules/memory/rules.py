@@ -58,8 +58,6 @@ type Situation = Literal["office", "home", "friday"]
 class DeclarationControl(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     operation: Literal[
-        "ENABLE",
-        "DISABLE",
         "CORRECT",
         "REMOVE",
         "REJECT",

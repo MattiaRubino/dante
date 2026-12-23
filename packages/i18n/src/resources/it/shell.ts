@@ -14,16 +14,14 @@ export const shell = {
     account: 'Account',
   },
   memory: {
-    reuse: 'Usa le mie dichiarazioni tra chat',
-    reuseScope:
-      'Vale per gli orari abituali di pranzo indicati da ora in poi. La chat di origine deve restare accessibile. Vale anche nelle chat isolate, senza condividerne i messaggi.',
+    knowledge: 'Conoscenza personale',
     statements: 'Dichiarazioni',
     deductions: 'Deduzioni',
     restrictions: 'Divieti',
     office: 'Pranzo in ufficio',
     home: 'Pranzo a casa',
     friday: 'Pranzo del venerdì',
-    corrected: 'Corretto in Memoria',
+    corrected: 'Corretto in Conoscenza personale',
     nothing: 'Nessuna dichiarazione disponibile.',
     common: 'Orario comune a casa e in ufficio',
     noCommon: 'Nessun orario comune in uso.',
@@ -52,7 +50,7 @@ export const shell = {
       'Su richiesta, mostra gli argomenti della parte accessibile di una chat. Le chat isolate non ricevono né forniscono sintesi. La pausa sospende anche questa funzione.',
     title: 'Memoria',
     intro:
-      'Le preferenze confermate valgono in tutte le chat. Le eccezioni sostituiscono solo il campo indicato fino alla scadenza.',
+      'Qui puoi consultare e correggere le informazioni personali che Dante usa nelle tue chat. Le dichiarazioni restano legate alla fonte. Puoi rifiutare le deduzioni e vietare nuovi salvataggi per tipo di informazione.',
     paused:
       'La memoria è in pausa. Puoi consultare o rimuovere le preferenze. I divieti orari restano attivi nei piani settimanali.',
     pause: 'Metti in pausa',
@@ -82,7 +80,7 @@ export const shell = {
     edit: 'Modifica',
     remove: 'Rimuovi',
     forget: 'Dimentica attività',
-    all: 'Dimentica tutta la memoria',
+    all: 'Dimentica tutte le informazioni personali elencate',
     confirm: 'Conferma eliminazione',
     scope:
       'Conserverai chat, attività, appuntamenti e monitoraggi. Questa operazione è irreversibile.',

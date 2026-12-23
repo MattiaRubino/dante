@@ -166,14 +166,14 @@ async def handle(
             "Non userò gli acquisti per costruire la tua memoria personale. La cronologia resta invariata.",
             "I won't use purchases to build your personal memory. Chat history is unchanged.",
         )
-    enabled = policy.enabled and not policy.blocked and not owner.memory_paused
+    enabled = not policy.blocked
     if request.kind == "recall":
         # Persist only a fallback. Resolve the permitted reference again at delivery.
         return unknown(it), owner.memory_revision if enabled else None
     if not enabled or not request.condition:
         return say(
-            "L'informazione resta in questa chat. Puoi gestire il riuso in Impostazioni → Memoria.",
-            "This information stays in this chat. Manage reuse under Settings → Memory.",
+            "L'informazione resta in questa chat. Puoi gestire il divieto in Profilo → Conoscenza personale.",
+            "This information stays in this chat. Manage the restriction in Profile → Personal knowledge.",
         )
     if request.variable_home:
         policy = policy.model_copy(
@@ -182,8 +182,8 @@ async def handle(
     pointer = declarations.Pointer(condition=request.condition, chat=chat.chat_ref, turn=turn)
     await record_source(db, owner, turn, policy.revise(pointer), now)
     return say(
-        "Terrò conto di questo orario quando è pertinente e la chat è disponibile. Puoi correggerlo in Memoria.",
-        "I'll use this time when relevant while this chat is available. You can correct it in Memory.",
+        "Terrò conto di questo orario quando è pertinente e la chat è disponibile. Puoi correggerlo in Profilo → Conoscenza personale.",
+        "I'll use this time when relevant while this chat is available. You can correct it in Profile → Personal knowledge.",
     )
 
 
@@ -208,10 +208,10 @@ async def project(
     if not stamp:
         return None
     owner = await locked(db, ctx)
-    if owner.memory_paused or owner.memory_revision != stamp:
+    if owner.memory_revision != stamp:
         return None
     policy = await declarations.load(db, owner)
-    if not policy.enabled or policy.blocked:
+    if policy.blocked:
         return None
     if not req.condition and policy.rejected:
         return None

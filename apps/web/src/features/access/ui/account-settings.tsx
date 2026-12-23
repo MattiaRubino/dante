@@ -536,6 +536,7 @@ export function AccountSettingsDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState(initial);
+  const [knowledge, setKnowledge] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -545,6 +546,7 @@ export function AccountSettingsDialog({
   const { t } = useTranslation('common');
   const l = useLabels();
   const { entries } = useDirectory();
+  const knowledgeLabel = t(($) => $.common.shell.memory.knowledge);
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -552,12 +554,13 @@ export function AccountSettingsDialog({
   }, []);
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
-  }, [section, generation]);
+  }, [section, generation, knowledge]);
   function confirmLeave() {
     return !busy && (!dirty || window.confirm(l.leave));
   }
   function change(next: SettingsSection) {
-    if (next === section || !confirmLeave()) return;
+    if ((next === section && !knowledge) || !confirmLeave()) return;
+    setKnowledge(false);
     setDirty(false);
     setSaved(false);
     setSection(next);
@@ -650,7 +653,7 @@ export function AccountSettingsDialog({
         </Directory>
         <div ref={body} className="settings-body" key={section + generation}>
           <div className="settings-caption">
-            <h2>{entries[section].title}</h2>
+            <h2>{knowledge ? knowledgeLabel : entries[section].title}</h2>
             {saved && <span role="status">{l.saved}</span>}
           </div>
           {data && query.isError && (
@@ -665,7 +668,7 @@ export function AccountSettingsDialog({
           ) : section === 'suggestions' ? (
             <SuggestionSettings {...edit} />
           ) : section === 'memory' ? (
-            <MemorySettings {...edit} />
+            <MemorySettings scope="chat" {...edit} />
           ) : section === 'general' ? (
             <General
               {...edit}
@@ -685,7 +688,28 @@ export function AccountSettingsDialog({
               }}
             />
           ) : section === 'profile' ? (
-            <EditProfile {...edit} />
+            <>
+              <button
+                type="button"
+                className="settings-jump"
+                disabled={busy}
+                onClick={() => {
+                  if (!confirmLeave()) return;
+                  setDirty(false);
+                  setSaved(false);
+                  setKnowledge(!knowledge);
+                }}
+              >
+                {knowledge
+                  ? '← ' + t(($) => $.common.shell.account.profile)
+                  : knowledgeLabel + ' →'}
+              </button>
+              {knowledge ? (
+                <MemorySettings scope="personal" {...edit} />
+              ) : (
+                <EditProfile {...edit} />
+              )}
+            </>
           ) : section === 'account' ? (
             <Account
               data={data}

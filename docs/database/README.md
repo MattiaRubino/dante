@@ -19,7 +19,7 @@ Revision `20261223_224` extends the value constraint on [activity_preference](di
 
 ## Source-dependent declarations
 
-Revision `20261223_223` adds a nullable [owner control](dictionary/tables/account_application_context.json) and column-level runtime UPDATE. NULL denies acquisition and reuse. The bounded document stores permissions, exclusions, source references by condition and optional manual corrections. [Receipts](dictionary/tables/memory_receipt.json) distinguish source registration from settings commands. Counts are unchanged. Apply the forward revision before serving these reads or accepting commands. Reconcile the new recovery manifest before reopening restored data.
+Revision `20261223_223` adds a nullable [owner control](dictionary/tables/account_application_context.json) and column-level runtime UPDATE. The original v1 reader required opt-in. The v2 reader evaluates new, governed personal declarations automatically when the column is NULL. Existing v1 refusals remain blocked. Never reimport historical messages on this transition. Drain v1 readers before serving v2 writes. The bounded document stores permissions, exclusions, source references by condition and optional manual corrections. [Receipts](dictionary/tables/memory_receipt.json) distinguish source registration from settings commands. Counts are unchanged. Apply the forward revision before serving these reads or accepting commands. Reconcile the new recovery manifest before reopening restored data.
 
 ## Cross-chat summaries on the candidate
 

@@ -8,11 +8,121 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { i18n } from '../../../bootstrap/i18n';
+import { AccountSettingsDialog } from './account-settings';
 import { MemorySettings } from './memory-settings';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it('opens personal knowledge only from Profile and returns to a separate chat memory page', async () => {
+  await i18n.changeLanguage('it');
+  const client = new QueryClient();
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'synthetic',
+  };
+  const ref = [session.account_ref, session.auth_session_ref];
+  client.setQueryData(['auth', 'session'], session);
+  client.setQueryData(['auth', 'account-settings', ...ref], {
+    account_ref: session.account_ref,
+    display_name: 'Ada',
+    preferences: {
+      ui_locale: 'it',
+      fixed_zone_id: null,
+      hour_cycle: 'h23',
+      date_style: 'long',
+      revision: 0,
+    },
+  });
+  client.setQueryData(['auth', 'editable-profile', ...ref], {
+    show: true,
+    given_name: 'Ada',
+    family_name: null,
+    revision: 0,
+  });
+  const page = {
+    revision: null,
+    generation: 1,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2027-01-17T23:00:00Z',
+    more: null,
+    entries: [],
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json({
+        ...page,
+        declarations: {
+          purchases: false,
+          blocked: false,
+          rejected: false,
+          items: [],
+          common_minute: null,
+        },
+      }),
+    )
+    .mockResolvedValueOnce(Response.json(page));
+  vi.stubGlobal('fetch', fetcher);
+  const proto = HTMLDialogElement.prototype;
+  const previous = Object.getOwnPropertyDescriptors(proto);
+  Object.defineProperties(proto, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <AccountSettingsDialog
+          session={session}
+          initial="profile"
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    const open = await screen.findByRole('button', {
+      name: /Conoscenza personale/,
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+    fireEvent.click(open);
+    expect(await screen.findByText('Dichiarazioni')).toBeTruthy();
+    expect(screen.queryByText('Usa brevi sintesi delle altre chat')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Memoria' }));
+    expect(
+      await screen.findByText('Usa brevi sintesi delle altre chat'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Dichiarazioni')).toBeNull();
+    expect(
+      fetcher.mock.calls.map(([, init]) => {
+        if (typeof init?.body !== 'string')
+          throw new Error('Expected request body');
+        return (JSON.parse(init.body) as { scope: string }).scope;
+      }),
+    ).toEqual(['personal', 'chat']);
+  } finally {
+    cleanup();
+    for (const key of ['showModal', 'close'] as const) {
+      if (previous[key]) Object.defineProperty(proto, key, previous[key]);
+      else Reflect.deleteProperty(proto, key);
+    }
+  }
 });
 
 it('removes only the selected activity restriction after review', async () => {
@@ -60,6 +170,7 @@ it('removes only the selected activity restriction after review', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemorySettings
+        scope="personal"
         session={session}
         onSaved={onSaved}
         onBusy={vi.fn()}
@@ -138,6 +249,7 @@ it.each([
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemorySettings
+          scope="chat"
           session={session}
           onSaved={onSaved}
           onBusy={vi.fn()}
@@ -149,6 +261,10 @@ it.each([
     const control = await screen.findByRole<HTMLInputElement>('checkbox', {
       name: 'Usa brevi sintesi delle altre chat',
     });
+    expect(screen.queryByText('Dichiarazioni')).toBeNull();
+    const chatRequest = fetcher.mock.calls[0]?.[1]?.body;
+    if (typeof chatRequest !== 'string') throw new Error('Expected JSON body');
+    expect(JSON.parse(chatRequest)).toMatchObject({ scope: 'chat' });
     expect(control.checked).toBe(enabled);
     expect(control.disabled).toBe(paused && !enabled);
     if (control.disabled) {
@@ -171,7 +287,6 @@ it.each([
 );
 
 it.each([
-  ['ENABLE', 'Usa le mie dichiarazioni tra chat'],
   ['CORRECT', 'Correggi orario'],
   ['REMOVE', 'Rimuovi dichiarazione'],
   ['BLOCK', 'Non memorizzare questo tipo di informazione'],
@@ -192,23 +307,19 @@ it.each([
       more: null,
       entries: [],
       declarations: {
-        enabled: operation !== 'ENABLE',
         purchases: false,
         blocked: false,
         rejected: false,
         common_minute: null,
-        items:
-          operation === 'ENABLE'
-            ? []
-            : [
-                {
-                  minute: 720,
-                  condition: 'office',
-                  recorded: '2026-12-22T11:00:00Z',
-                  source: 'Agenda di dicembre',
-                  corrected: false,
-                },
-              ],
+        items: [
+          {
+            minute: 720,
+            condition: 'office',
+            recorded: '2026-12-22T11:00:00Z',
+            source: 'Agenda di dicembre',
+            corrected: false,
+          },
+        ],
       },
     };
     const fetcher = vi
@@ -233,6 +344,7 @@ it.each([
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemorySettings
+          scope="personal"
           session={session}
           onSaved={onSaved}
           onBusy={vi.fn()}
@@ -242,30 +354,24 @@ it.each([
       </QueryClientProvider>,
     );
 
-    const enable = operation === 'ENABLE';
-    const control = await screen.findByRole(enable ? 'checkbox' : 'button', {
-      name,
-    });
-    expect(
-      screen.getByRole<HTMLInputElement>('checkbox', {
-        name: 'Usa brevi sintesi delle altre chat',
-      }).checked,
-    ).toBe(true);
+    const control = await screen.findByRole('button', { name });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    const requestBody = fetcher.mock.calls[0]?.[1]?.body;
+    if (typeof requestBody !== 'string') throw new Error('Expected JSON body');
+    expect(JSON.parse(requestBody)).toMatchObject({ scope: 'personal' });
     fireEvent.click(control);
     const erase = operation === 'REMOVE' || operation === 'BLOCK';
-    if (!enable) {
-      expect(fetcher).toHaveBeenCalledTimes(1);
-      if (operation === 'CORRECT') {
-        const input = screen.getByLabelText('Pranzo in ufficio');
-        fireEvent.change(input, { target: { value: '13:15' } });
-        fireEvent.submit(input.closest('form')!);
-      } else {
-        fireEvent.click(
-          screen.getByRole('button', {
-            name: erase ? 'Conferma eliminazione' : 'Conferma',
-          }),
-        );
-      }
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    if (operation === 'CORRECT') {
+      const input = screen.getByLabelText('Pranzo in ufficio');
+      fireEvent.change(input, { target: { value: '13:15' } });
+      fireEvent.submit(input.closest('form')!);
+    } else {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: erase ? 'Conferma eliminazione' : 'Conferma',
+        }),
+      );
     }
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     const body = fetcher.mock.calls[1]?.[1]?.body;

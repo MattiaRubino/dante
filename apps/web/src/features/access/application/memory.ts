@@ -14,7 +14,10 @@ export type {
   FieldChange,
 } from '../../../platform/api/web-memory-remote';
 
-export function useMemory(session: WebAuthenticatedSession) {
+export function useMemory(
+  session: WebAuthenticatedSession,
+  scope: 'personal' | 'chat',
+) {
   const api = memoryApi(session.csrf_token);
   const client = useQueryClient();
   useEffect(() => {
@@ -31,9 +34,15 @@ export function useMemory(session: WebAuthenticatedSession) {
     return () => window.removeEventListener('dante:memory-changed', refresh);
   }, [client, session.account_ref, session.auth_session_ref]);
   const query = useInfiniteQuery({
-    queryKey: ['auth', 'memory', session.account_ref, session.auth_session_ref],
+    queryKey: [
+      'auth',
+      'memory',
+      session.account_ref,
+      session.auth_session_ref,
+      scope,
+    ],
     initialPageParam: null as MemoryPage['more'],
-    queryFn: ({ signal, pageParam }) => api.list(pageParam, signal),
+    queryFn: ({ signal, pageParam }) => api.list(scope, pageParam, signal),
     getNextPageParam: (page) => page.more,
     retry: false,
     gcTime: 0,

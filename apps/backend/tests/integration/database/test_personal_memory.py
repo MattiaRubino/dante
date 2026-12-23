@@ -444,7 +444,6 @@ async def test_immediate_retraction_only_removes_the_live_direct_declaration(
             assert not row.proposal_revision
             return row.answer, cmd
 
-    await control("ENABLE")
     await submit("A casa pranzo alle 13")
     await submit("In ufficio pranzo alle 12")
     before = await view(s)
@@ -485,7 +484,42 @@ async def test_immediate_retraction_only_removes_the_live_direct_declaration(
     assert len(current.declarations.items) == 2
 
 
-async def test_declarations_require_active_consent_and_revocable_live_sources(
+async def test_chat_settings_do_not_touch_personal_sources_or_resurrect_a_legacy_denial(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.memory import api as memory_api
+    from dante.modules.memory import declarations
+
+    s = scene
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        owner.declaration_control = '{"version":1,"enabled":false}'
+    async with s.factory.begin() as db:
+        result, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(id=uuid7(), request=uuid7(), question="In ufficio pranzo alle 11"),
+            3600,
+            identity=s.ctx,
+        )
+        assert not job
+        assert result.turn
+    prior = await view(s)
+    assert prior.declarations
+    assert prior.declarations.blocked
+    assert not prior.declarations.items
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        raise AssertionError("chat settings must not query knowledge")
+
+    monkeypatch.setattr(declarations, "inventory", forbidden)
+    monkeypatch.setattr(memory_api, "inventory", forbidden)
+    result_chat = await view(s, MemoryQuery(scope="chat"))
+    assert result_chat.declarations is None
+    assert not result_chat.entries
+
+
+async def test_personal_knowledge_survives_chat_isolation_and_requires_live_sources(
     scene: Scenario,
 ) -> None:
     s = scene
@@ -548,13 +582,17 @@ async def test_declarations_require_active_consent_and_revocable_live_sources(
 
     initial = (await view(s)).declarations
     assert initial
-    assert not initial.enabled
-    await setting("SUMMARIES_ON")
+    assert not initial.blocked
     await send(source, "In ufficio pranzo alle 11")
-    await decide("ENABLE")
     office = "A che ora pranzo in ufficio?"
     await send(dest, office)
-    assert "11:00" not in await show()
+    assert "11:00" in await show()
+    chat_settings = await view(s, MemoryQuery(scope="chat"))
+    assert not chat_settings.chat_summaries
+    assert chat_settings.declarations is None
+    assert not chat_settings.entries
+    assert chat_settings.more is None
+    await setting("SUMMARIES_ON")
     await send(source, "Quando sono in ufficio pranzo sempre alle 12, a casa dipende")
     await send(dest, "Domani sarò in ufficio. Trovami un posto per la corsa prima di pranzo")
     assert "12:00" in await show()
@@ -597,9 +635,11 @@ async def test_declarations_require_active_consent_and_revocable_live_sources(
     assert "12:00" not in await show()
     await setting("PAUSE")
     await send(source, "In ufficio pranzo alle 14")
+    await send(dest, office)
+    assert "14:00" in await show()
     await setting("RESUME")
     await send(dest, office)
-    assert "14:00" not in await show()
+    assert "14:00" in await show()
     await send(source, "In ufficio pranzo alle 12")
     await decide("CORRECT", situation="office", minute=750)
     await send(dest, office)
@@ -631,8 +671,8 @@ async def test_declarations_require_active_consent_and_revocable_live_sources(
     assert "15:00" not in await show()
     await send(source, "In ufficio pranzo alle 16. Non salvare questo")
     excluded = heads[source]
-    await decide("DISABLE")
-    await decide("ENABLE")
+    await setting("SUMMARIES_ON")
+    await setting("SUMMARIES_OFF")
     await send(dest, office)
     assert "16:00" not in await show()
     from dante.modules.chat.retrieval import candidates, recover_cut
@@ -724,7 +764,8 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
     await send(dest, request)
     assert "corsi e lezioni" not in await show()
     await setting("SUMMARIES_ON")
-    assert (await view(s)).chat_summaries
+    assert (await view(s, MemoryQuery(scope="chat"))).chat_summaries
+    assert not (await view(s)).chat_summaries
     assert "corsi e lezioni" not in await show()
     await send(dest, request)
     assert "corsi e lezioni" not in await show()  # two accessible sources

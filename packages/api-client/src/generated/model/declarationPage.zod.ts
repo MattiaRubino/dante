@@ -12,7 +12,6 @@ export const DeclarationPage = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.int(),
     /*#__PURE__*/ zod.null(),
   ]),
-  enabled: /*#__PURE__*/ zod.boolean(),
   items: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
       condition: /*#__PURE__*/ zod.enum(['office', 'home', 'friday']),

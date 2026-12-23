@@ -25,9 +25,13 @@ export function memoryApi(token: string) {
     return response;
   };
   return {
-    async list(cursor: MemoryPage['more'], signal: AbortSignal) {
+    async list(
+      scope: 'personal' | 'chat',
+      cursor: MemoryPage['more'],
+      signal: AbortSignal,
+    ) {
       return MemoryPage.parse(
-        (await memoryList({ cursor }, { signal }, transport)).data,
+        (await memoryList({ cursor, scope }, { signal }, transport)).data,
       );
     },
     async apply(this: void, command: MemoryChange) {

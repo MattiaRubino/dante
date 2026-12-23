@@ -9,6 +9,7 @@ import * as zod from 'zod/mini';
 export const memoryQueryCursorOneMin = 64;
 export const memoryQueryCursorOneMax = 64;
 
+export const memoryQueryScopeDefault = `personal`;
 export const MemoryQuery = /*#__PURE__*/ zod.object({
   cursor: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
@@ -18,6 +19,10 @@ export const MemoryQuery = /*#__PURE__*/ zod.object({
         .check(/*#__PURE__*/ zod.maxLength(memoryQueryCursorOneMax)),
       /*#__PURE__*/ zod.null(),
     ]),
+  ),
+  scope: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod.enum(['chat', 'personal']),
+    memoryQueryScopeDefault,
   ),
 });
 

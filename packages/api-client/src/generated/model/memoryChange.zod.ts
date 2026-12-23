@@ -89,8 +89,6 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
           ]),
         ),
         operation: /*#__PURE__*/ zod.enum([
-          'ENABLE',
-          'DISABLE',
           'CORRECT',
           'REMOVE',
           'REJECT',

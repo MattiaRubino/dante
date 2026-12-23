@@ -49,6 +49,7 @@ def _cursor(
 
 
 class MemoryQuery(BaseModel):
+    scope: Literal["chat", "personal"] = "personal"
     model_config = ConfigDict(extra="forbid")
     cursor: str | None = Field(default=None, min_length=64, max_length=64)
 
@@ -114,6 +115,20 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
     owner = await locked(db, ctx)
     zone = ctx.effective_zone_id
     week = expiry(now, zone)
+    if q.scope == "chat":
+        if q.cursor is not None:
+            raise MemoryConflictError
+        await db.refresh(owner, ["chat_summaries"])
+        return MemoryPage(
+            revision=owner.memory_revision,
+            generation=owner.memory_generation,
+            paused=owner.memory_paused is True,
+            chat_summaries=owner.chat_summaries is True,
+            zone=zone,
+            week_end=week,
+            entries=[],
+            more=None,
+        )
     after = None
     if q.cursor is not None:
         try:
@@ -167,9 +182,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
         if len(targets) > 25
         else None
     )
-    await db.refresh(owner, ["chat_summaries"])
     return MemoryPage(
-        chat_summaries=owner.chat_summaries is True,
         declarations=await personal.inventory(db, owner),
         revision=owner.memory_revision,
         generation=owner.memory_generation,

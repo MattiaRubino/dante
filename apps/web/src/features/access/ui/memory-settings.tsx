@@ -11,6 +11,7 @@ import { useMemory } from '../application/memory';
 import type { WebAuthenticatedSession } from '../application/account-settings';
 
 type Props = {
+  scope: 'chat' | 'personal';
   session: WebAuthenticatedSession;
   onBusy: (value: boolean) => void;
   onDirty: (value: boolean) => void;
@@ -31,10 +32,7 @@ type Draft =
     }
   | {
       kind: 'decision';
-      operation: Exclude<
-        Decision['operation'],
-        'ENABLE' | 'DISABLE' | 'BLOCK_PURCHASE'
-      >;
+      operation: Exclude<Decision['operation'], 'BLOCK_PURCHASE'>;
       item?: Statement;
     }
   | { kind: 'edit'; entry: MemoryEntry; field: MemoryField }
@@ -43,6 +41,7 @@ type Draft =
   | { kind: 'all' };
 
 export function MemorySettings({
+  scope,
   session,
   onBusy,
   onDirty,
@@ -54,7 +53,7 @@ export function MemorySettings({
   const labels = t(($) => $.common.shell.account.preferences, {
     returnObjects: true,
   });
-  const { query, apply } = useMemory(session);
+  const { query, apply } = useMemory(session, scope);
   const [draft, setDraft] = useState<Draft>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'conflict' | 'error'>();
@@ -149,6 +148,41 @@ export function MemorySettings({
       ),
     });
   }
+  if (scope === 'chat')
+    return (
+      <fieldset className="memory-list" disabled={busy} aria-busy={busy}>
+        <label>
+          <input
+            type="checkbox"
+            checked={!!page.chat_summaries}
+            disabled={page.paused && !page.chat_summaries}
+            onChange={(event) =>
+              void save({
+                action: event.target.checked ? 'SUMMARIES_ON' : 'SUMMARIES_OFF',
+              })
+            }
+          />
+          {l.summaries}
+        </label>
+        <p>{l.summaryScope}</p>
+
+        {page.paused && (
+          <>
+            {' '}
+            <p>{l.paused}</p>{' '}
+            <button
+              type="button"
+              className="settings-manage"
+              onClick={() =>
+                void save({ action: page.paused ? 'RESUME' : 'PAUSE' })
+              }
+            >
+              {page.paused ? l.resume : l.pause}
+            </button>
+          </>
+        )}
+      </fieldset>
+    );
   const declarations = page.declarations;
   const time = (minute: number) =>
     [Math.floor(minute / 60), minute % 60]
@@ -343,37 +377,9 @@ export function MemorySettings({
   }
   return (
     <fieldset className="memory-list" disabled={busy} aria-busy={busy}>
-      <p>{page.paused ? l.paused : l.intro}</p>
-      <label>
-        <input
-          type="checkbox"
-          checked={!!page.chat_summaries}
-          disabled={page.paused && !page.chat_summaries}
-          onChange={(event) =>
-            void save({
-              action: event.target.checked ? 'SUMMARIES_ON' : 'SUMMARIES_OFF',
-            })
-          }
-        />
-        {l.summaries}
-      </label>
-      <p>{l.summaryScope}</p>
+      <p>{l.intro}</p>
       {declarations && (
         <>
-          <label>
-            <input
-              type="checkbox"
-              checked={declarations.enabled}
-              disabled={page.paused && !declarations.enabled}
-              onChange={(event) =>
-                decide({
-                  operation: event.target.checked ? 'ENABLE' : 'DISABLE',
-                })
-              }
-            />
-            {l.reuse}
-          </label>
-          <p>{l.reuseScope}</p>
           <section>
             <h3>{l.statements}</h3>
             {!declarations.items.length && <p>{l.nothing}</p>}
@@ -388,7 +394,7 @@ export function MemorySettings({
                 </span>
                 {item.corrected && <span>{l.corrected}</span>}
                 <div className="memory-actions">
-                  {declarations.enabled && !page.paused && (
+                  {!declarations.blocked && (
                     <button
                       type="button"
                       className="settings-manage"
@@ -424,7 +430,7 @@ export function MemorySettings({
             <button
               type="button"
               className="settings-manage"
-              disabled={page.paused && declarations.rejected}
+
               onClick={() =>
                 choose({
                   kind: 'decision',
@@ -447,7 +453,7 @@ export function MemorySettings({
               <button
                 type="button"
                 className="settings-manage"
-                disabled={page.paused && declarations.blocked}
+
                 onClick={() =>
                   choose({
                     kind: 'decision',
@@ -466,7 +472,7 @@ export function MemorySettings({
               <button
                 type="button"
                 className="settings-manage"
-                disabled={page.paused && declarations.purchases}
+
                 onClick={() =>
                   declarations.purchases
                     ? choose({
@@ -484,15 +490,6 @@ export function MemorySettings({
       )}
 
       <div className="memory-actions">
-        <button
-          type="button"
-          className="settings-manage"
-          onClick={() =>
-            void save({ action: page.paused ? 'RESUME' : 'PAUSE' })
-          }
-        >
-          {page.paused ? l.resume : l.pause}
-        </button>
         {(!!entries.length || !!declarations?.items.length) && (
           <button
             type="button"

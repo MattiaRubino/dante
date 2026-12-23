@@ -16,16 +16,14 @@ export const shell = {
     account: 'Account',
   },
   memory: {
-    reuse: 'Use my statements across chats',
-    reuseScope:
-      'Applies to usual lunch times you share from now on. The source chat must remain available. This includes isolated chats without sharing their messages.',
+    knowledge: 'Personal knowledge',
     statements: 'Statements',
     deductions: 'Inferences',
     restrictions: 'Restrictions',
     office: 'Lunch at the office',
     home: 'Lunch at home',
     friday: 'Friday lunch',
-    corrected: 'Corrected in Memory',
+    corrected: 'Corrected in Personal knowledge',
     nothing: 'No statements available.',
     common: 'Same lunch time at home and at the office',
     noCommon: 'No common time in use.',
@@ -54,7 +52,7 @@ export const shell = {
       'On request, show topics from the accessible part of a chat. Isolated chats neither provide nor receive summaries. Pausing memory also pauses this feature.',
     title: 'Memory',
     intro:
-      'Confirmed preferences apply across chats. Exceptions override only the selected field until they expire.',
+      'Review and correct personal information Dante uses across your chats. Statements remain linked to their source. You can reject inferences and prevent new information of a given type from being saved.',
     paused:
       'Memory is paused. You can review or remove preferences. Time restrictions remain active in weekly plans.',
     pause: 'Pause memory',
@@ -84,7 +82,7 @@ export const shell = {
     edit: 'Edit',
     remove: 'Remove',
     forget: 'Forget preferences for activity',
-    all: 'Forget all memory',
+    all: 'Forget all listed personal information',
     confirm: 'Confirm deletion',
     scope:
       'Chats, activities, appointments and monitors are preserved. This action cannot be undone.',

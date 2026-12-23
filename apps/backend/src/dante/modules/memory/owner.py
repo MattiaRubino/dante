@@ -408,7 +408,7 @@ async def apply(
                     )
                     if not pointer or not await declarations.read_item(db, owner, pointer):
                         raise MemoryConflictError
-                policy = declarations.change(policy, command.control, owner.memory_paused is True)
+                policy = declarations.change(policy, command.control)
             else:
                 policy = policy.model_copy(update={"pointers": ()})
             declarations.store(owner, policy)

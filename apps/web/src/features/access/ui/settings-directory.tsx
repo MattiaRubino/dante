@@ -77,12 +77,17 @@ export function useDirectory() {
     },
     memory: {
       title: memory.title,
-      terms: [memory.minutes, memory.period, memory.pause, memory.forget],
+      terms: [memory.summaries, memory.resume],
     },
     profile: {
       title: l.personal,
       terms: [
         a.profile,
+        memory.knowledge,
+        memory.minutes,
+        memory.period,
+        memory.forget,
+        memory.statements,
         p.given,
         p.family,
         p.alias,

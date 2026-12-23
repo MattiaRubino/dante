@@ -1,4 +1,4 @@
-# Memoria nelle impostazioni
+# Conoscenza personale e memoria delle chat
 
 [Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Esito B08](../../workstreams/44-implementation-plan/registro.md#esito-b08)
 
@@ -8,19 +8,23 @@ Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memo
 
 ## Dove gestirla
 
-**Account → Impostazioni → Memoria** è la vista privata delle preferenze confermate per le proprie attività. Si raggiunge anche dopo aver eliminato la conversazione. La voce separata **Assistente AI** continua a mostrare le altre opzioni in anteprima. Le notifiche e i monitoraggi restano in [Notifiche](notifications.md).
+**Account → Impostazioni → Memoria** gestisce le sintesi delle altre chat. Aprire questa voce non carica l’elenco delle informazioni personali.
+
+**Account → Profilo → Conoscenza personale** mostra le informazioni della persona, le regole adottate e i comandi per correggere o rimuovere i dati. Puoi arrivarci anche dopo aver eliminato la conversazione. Le notifiche e i monitoraggi restano in [Notifiche](notifications.md).
 
 Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della conferma ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati.
 
 ## Dichiarazioni, deduzioni e divieti
 
-**Usa le mie dichiarazioni tra chat** è inizialmente disattivato. È un permesso separato da quello sulle sintesi. La prima famiglia coperta è l’orario del pranzo a casa, in ufficio o il venerdì. L'attivazione vale per i nuovi messaggi. Disattivare interrompe il riuso e le nuove acquisizioni. Le dichiarazioni già presenti restano gestibili.
+Dante valuta le nuove informazioni personali senza chiederti di attivare la raccolta. Una dichiarazione resta legata alla fonte. Il contenuto occasionale resta nella conversazione. I divieti esistenti continuano a valere. Un’eventuale disattivazione precedente delle dichiarazioni è conservata come blocco della famiglia interessata. Nessun recupero retroattivo.
+
+**Copertura attuale.** Le dichiarazioni condizionali gestite riguardano il pranzo a casa, in ufficio o il venerdì. Sono inoltre disponibili le preferenze e le fasce escluse per attività. Il riconoscimento di altre informazioni personali, comprese le categorie sensibili, richiede il rispettivo percorso di dominio.
 
 - **Dichiarazioni** mostra condizione, orario, chat di origine e data. Puoi correggere l’orario o rimuovere il collegamento dopo conferma. Una correzione resta vincolata alla fonte. Eliminare la fonte più recente non riattiva l'orario precedente.
 - **Deduzioni** mostra l’orario comune quando le dichiarazioni su casa e ufficio concordano. «Non dedurlo più» conserva i due orari separati e impedisce di ricavare di nuovo l’orario comune, anche cambiando lingua.
 - **Divieti** distingue gli orari del pranzo dagli acquisti. «Non memorizzare questo tipo di informazione» chiede conferma prima di eliminare gli orari e bloccare quelli successivi. La rimozione di un divieto richiede conferma e lascia fuori i dati esclusi in precedenza.
 
-La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede una fonte ancora disponibile nel ramo corrente. «Isola chat» impedisce lo scambio di sintesi. La memoria personale resta disponibile anche fra due chat isolate. Ad esempio, se hai autorizzato il riuso e scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la dichiarazione di origine e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
+La pausa mantiene disponibili l’ispezione e la rimozione. Il riuso richiede una fonte ancora disponibile nel ramo corrente. «Isola chat» impedisce lo scambio di sintesi. La memoria personale resta disponibile anche fra due chat isolate. Ad esempio, se scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la dichiarazione di origine e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
 
 ## Fasce escluse per attività
 
@@ -40,7 +44,7 @@ Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia sol
 
 Per escludere le preferenze da una singola lettura dell’agenda o da un confronto tra corsi, aggiungi alla domanda [«Ignora le mie preferenze per questa risposta»](../home/chat.md#preferenze-singola-risposta). Le regole salvate restano invariate.
 
-**Metti in pausa** impedisce l’uso delle preferenze e il salvataggio di nuovi valori. I piani settimanali continuano a rispettare i divieti orari espliciti. Permette ancora di consultarli e cancellarli. **Riattiva memoria** rende nuovamente applicabili le scelte rimaste valide. La pausa non importa conversazioni precedenti.
+Il comando in chat «Sospendi la memoria» sospende le sintesi e la personalizzazione tramite preferenze. La conoscenza personale rimane consultabile e le dichiarazioni pertinenti continuano a seguire le proprie regole. I piani settimanali rispettano i divieti orari espliciti. «Riattiva memoria» rende nuovamente applicabili le preferenze rimaste valide.
 
 ## Eliminare
 
@@ -50,7 +54,7 @@ Ogni cancellazione mostra il perimetro e richiede conferma. Annullare lascia i v
 |---|---|
 | Rimuovi | Il campo scelto al livello indicato e le sue versioni precedenti. Un’eccezione autonoma resta valida se si rimuove la base. |
 | Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, compresi divieti orari, eccezioni, versioni superate e legami di provenienza. L’attività resta in calendario. |
-| Dimentica tutta la memoria | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e i collegamenti alle dichiarazioni con le relative correzioni. Restano i permessi e i divieti di memorizzazione e deduzione. I divieti orari delle attività vengono eliminati. |
+| Dimentica tutte le informazioni personali elencate | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e i collegamenti alle dichiarazioni con le relative correzioni. Restano i permessi e i divieti di memorizzazione e deduzione. I divieti orari delle attività vengono eliminati. |
 
 Restano separati cronologia dei messaggi, dati Temporal, monitoraggi confermati e ricevute tecniche prive dei valori. Per eliminare i messaggi occorre eliminare la chat. Eliminare soltanto la chat toglie i riferimenti alla conversazione e alle copie che ne dipendono. Una preferenza confermata autonomamente rimane gestibile.
 

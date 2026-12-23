@@ -30,7 +30,9 @@ class Pointer(BaseModel):
     corrected: int | None = Field(default=None, ge=0, lt=1440, strict=True)
 
 
-class Policy(BaseModel):
+class PreviousPolicy(BaseModel):
+    """Version one used a blanket opt-in. Preserve all prior denials."""
+
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
     version: Literal[1] = 1
     enabled: bool = False
@@ -39,11 +41,18 @@ class Policy(BaseModel):
     purchases: bool = False
     pointers: tuple[Pointer, ...] = Field(default=(), max_length=3)
 
+
+class Policy(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    version: Literal[2]
+    rejected: bool = False
+    blocked: bool = False
+    purchases: bool = False
+    pointers: tuple[Pointer, ...] = Field(default=(), max_length=3)
+
     @model_validator(mode="after")
     def unique(self) -> Policy:
-        if len({p.condition for p in self.pointers}) != len(self.pointers) or (
-            self.blocked and self.pointers
-        ):
+        if len({p.condition for p in self.pointers}) != len(self.pointers):
             raise ValueError("invalid_scope")
         return self
 
@@ -66,7 +75,6 @@ class DeclarationView(BaseModel):
 
 
 class DeclarationPage(BaseModel):
-    enabled: bool
     rejected: bool
     blocked: bool
     purchases: bool
@@ -77,11 +85,19 @@ class DeclarationPage(BaseModel):
 async def load(db: AsyncSession, owner: Owner) -> Policy:
     await db.refresh(owner, ["declaration_control"])
     try:
-        return (
-            Policy.model_validate_json(owner.declaration_control)
-            if owner.declaration_control is not None
-            else Policy()
-        )
+        if owner.declaration_control is None:
+            return Policy(version=2)
+        try:
+            return Policy.model_validate_json(owner.declaration_control)
+        except ValueError:
+            old = PreviousPolicy.model_validate_json(owner.declaration_control)
+            return Policy(
+                version=2,
+                blocked=old.blocked or not old.enabled,
+                rejected=old.rejected,
+                purchases=old.purchases,
+                pointers=old.pointers,
+            )
     except ValueError as exc:
         raise InvalidDecisionError from exc
 
@@ -90,12 +106,8 @@ def store(owner: Owner, policy: Policy) -> None:
     owner.declaration_control = policy.model_dump_json()
 
 
-def change(policy: Policy, command: DeclarationControl, paused: bool) -> Policy:
+def change(policy: Policy, command: DeclarationControl) -> Policy:
     op = command.operation
-    if paused and op in {"ENABLE", "CORRECT", "ALLOW_INFERENCE", "UNBLOCK", "UNBLOCK_PURCHASE"}:
-        raise InvalidDecisionError
-    if op in {"ENABLE", "DISABLE"}:
-        return policy.model_copy(update={"enabled": op == "ENABLE"})
     if op in {"REJECT", "ALLOW_INFERENCE"}:
         return policy.model_copy(update={"rejected": op == "REJECT"})
     if op in {"BLOCK_PURCHASE", "UNBLOCK_PURCHASE"}:
@@ -111,7 +123,7 @@ def change(policy: Policy, command: DeclarationControl, paused: bool) -> Policy:
         return policy.model_copy(
             update={"pointers": tuple(p for p in policy.pointers if p != item)}
         )
-    if op != "CORRECT" or not policy.enabled or policy.blocked:
+    if op != "CORRECT" or policy.blocked:
         raise InvalidDecisionError
     return policy.revise(item.model_copy(update={"corrected": command.minute}))
 
@@ -200,12 +212,11 @@ async def inventory(db: AsyncSession, owner: Owner) -> DeclarationPage:
     policy = await load(db, owner)
     items = [v for item in policy.pointers if (v := await read_item(db, owner, item))]
     common = None
-    if policy.enabled and not owner.memory_paused and not policy.rejected and not policy.blocked:
+    if not policy.rejected and not policy.blocked:
         times = {v.condition: v.minute for v in items}
         if "office" in times and times["office"] == times.get("home"):
             common = times["office"]
     return DeclarationPage(
-        enabled=policy.enabled,
         rejected=policy.rejected,
         blocked=policy.blocked,
         purchases=policy.purchases,

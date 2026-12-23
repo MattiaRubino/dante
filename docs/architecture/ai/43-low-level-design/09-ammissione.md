@@ -21,6 +21,12 @@ La prima valutazione parte dal turno ammesso in [C06-01](06-regia.md#c06-01) e d
 
 Le decisioni non sono transitive. Un documento leggibile per la domanda corrente può essere escluso dal profilo. Una regola conservata ma sospesa può essere ispezionata dal titolare e rimanere esclusa dal pianificatore. L’accesso per amministrare i propri controlli segue una capacità specifica. La modalità temporanea non apre un percorso nascosto di consolidamento.
 
+### Conoscenza personale e memoria delle chat
+
+L’ammissione delle informazioni personali pertinenti opera senza un interruttore generale o per categoria. L’autorizzazione di una famiglia è un vincolo del dominio, della fonte e dell’uso richiesto. La disponibilità in più conversazioni non attribuisce permessi verso terzi. [Observation](../../../domain/concepts/observation.md) mantiene soggetto e provenienza. [Evidence](../../../domain/concepts/evidence.md) qualifica il contributo a una conclusione. [Consent](../../../domain/concepts/consent.md) resta legato a scopo e perimetro. I casi illustrativi non costituiscono l’elenco delle informazioni possibili. Nessuna ipotesi diventa un fatto per semplice ripetizione.
+
+La consultazione e le correzioni si trovano in [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md). «Memoria» gestisce le sintesi tra chat. Il blocco di una fonte, il rifiuto di una deduzione e un divieto esplicito mantengono effetti distinti. Una nuova versione non rilegge retroattivamente informazioni escluse.
+
 ### Matrice operativa iniziale
 
 | Modalità effettiva | Nuove proposte automatiche durevoli | Riuso personale nella risposta | Controlli ed effetti |
@@ -28,7 +34,7 @@ Le decisioni non sono transitive. Un documento leggibile per la domanda corrente
 | Famiglia abilitata | Solo con C09-03 e autorizzazione corrente. | Se richiesto dal bisogno e compatibile con le esclusioni. | Mutazioni sempre attribuite al proprietario. |
 | «Non memorizzare questo» | Bloccare quella nuova acquisizione e le relative deduzioni. | Il turno può usarla per la sua finalità se consentito. | Distinguere storia della chat, conservazione come ricordo e richiesta di cancellazione retroattiva. |
 | «Per questa risposta ignora le mie preferenze» | Non usare la richiesta come segnale inverso di preferenza. | Escludere prima di ricerca, selezione, ordinamento e generazione per la risposta interessata. | I limiti di sicurezza e le regole operative obbligatorie restano applicabili. |
-| Memoria in pausa | Nessun nuovo profilo automatico, nessun avanzamento di operazioni di apprendimento sul materiale della pausa. | Preferenze e ipotesi sospese. I divieti orari espliciti restano vincolanti nei piani settimanali. La lettura esplicita di agenda resta possibile. | Consultazione amministrativa, rimozione e ulteriori restrizioni restano accessibili. Non riattivare per un comando ambiguo. |
+| Memoria in pausa | Sospendere le elaborazioni di personalizzazione interessate dalla pausa. Le dichiarazioni personali dirette seguono i propri controlli e restano distinte dalle sintesi. | Preferenze e ipotesi sospese. I divieti orari espliciti restano vincolanti nei piani settimanali. La lettura esplicita di agenda resta possibile. | Consultazione amministrativa, rimozione e ulteriori restrizioni restano accessibili. Non riattivare per un comando ambiguo. |
 | Chat ordinaria con «Isola chat» | Valgono i permessi della memoria personale dell’account. Nessuna promozione del semplice contesto. | Solo informazioni personali ammesse e pertinenti. Nessuna sintesi in entrata o in uscita. | Correzione e ritiro seguono l’informazione personale anche da una chat isolata. |
 | Conversazione temporanea isolata | Nessuna promozione automatica, anche differita. | Per il profilo isolato proposto, solo contenuto corrente e dati del compito consentito. | Un comando di persistenza incompatibile richiede un passaggio esplicito a una superficie idonea. |
 | Funzione indisponibile o controllo non verificabile | Nessuna scrittura durevole. | Nessun riuso dipendente dal controllo mancante. | Dare una risposta neutra se autonoma. Esplicitare l’eventuale mancata esecuzione. |
