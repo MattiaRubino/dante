@@ -252,7 +252,13 @@ class Composition:
             return None
         harness = document.harness_definitions[0]
         output = harness.max_output_tokens
-        controls = frozenset(document.control_profiles)
+        # A required setting and a conflicting second declaration cannot
+        # qualify the same projection, even if the required one is present.
+        controls = frozenset(
+            item
+            for item in document.control_profiles
+            if item.partition(":")[0] in {"tool-choice", "schema", "output", "history", "estimator"}
+        )
         modes = frozenset(harness.feature_modes)
         # This consumer has no tool protocol. An orphan result, provider-side
         # source, schema, or stateful continuation needs a different admission.
@@ -266,14 +272,14 @@ class Composition:
                 "background:off",
             }
             or frozenset(document.feature_modes) != modes
-            or not {
+            or {
                 "tool-choice:none",
                 "schema:none",
                 "output:text-only-v1",
                 "history:branch-v2",
                 "estimator:utf8-envelope-v1",
             }
-            <= controls
+            != controls
             or profile.audience not in document.provider_binding_definitions[0].security_profiles
             or profile.history != "branch-v2"
             or type(size) is not int

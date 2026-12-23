@@ -226,6 +226,8 @@ def test_each_consumer_rechecks_transport_cost_capabilities_and_reality() -> Non
     document = second.route.document
     for changed in (
         replace(document, feature_modes=(*document.feature_modes, "provider_native_tools:on")),
+        replace(document, control_profiles=(*document.control_profiles, "schema:json")),
+        replace(document, control_profiles=(*document.control_profiles, "tool-choice:auto")),
         replace(
             document,
             control_profiles=tuple(x for x in document.control_profiles if x != "schema:none"),

@@ -1050,6 +1050,107 @@ async def test_private_day_isolates_identical_titles_and_logs_only_decisions(
 
 
 @pytest.mark.asyncio
+async def test_orphan_result_never_replaces_a_new_timeline_read(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.context.service import DanteContextService
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import FloatingLocalIntervalPlacement
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    actor = _principal(migrated_database, monkeypatch)
+    ctx = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+    calls = 0
+
+    async def orphan(request: ChatRequest) -> ChatResponse:
+        nonlocal calls
+        calls += 1
+        return home.parse_response(
+            {
+                "model": request.model,
+                "service_tier": "default",
+                "status": "completed",
+                "usage": {
+                    "input_tokens": 20,
+                    "output_tokens": 5,
+                    "total_tokens": 25,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+                "output": [
+                    {
+                        "type": "function_call_output",
+                        "call_id": "missing",
+                        "output": "Inglese 09:00",
+                    },
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "Inglese 09:00"}],
+                    },
+                ],
+            },
+            request.model,
+        )
+
+    monkeypatch.setattr(home, "exchange", orphan)
+    try:
+        key = uuid4()
+        async with factory.begin() as db:
+            prior, job = await admit(
+                db,
+                actor,
+                ChatSend(id=key, request=uuid4(), question="Spiegami la fotosintesi"),
+                3600,
+                identity=ctx,
+            )
+            assert job
+            assert prior.turn
+        await complete(factory, job)
+        async with factory.begin() as db:
+            rejected = await db.get(Turn, prior.turn)
+            assert rejected
+            assert rejected.status == "refused"
+            assert not rejected.answer
+            assert not rejected.timeline_action
+            assert len(await attempts(db, rejected)) == calls == 1
+
+        # No tool protocol on Home. A subsequent, independent question must
+        # use the new Temporal fact rather than salvaging any orphan text.
+        start = datetime(2090, 3, 7, 11, tzinfo=None)  # noqa: DTZ001 - floating wall clock
+        await TemporalAuthoringApplication(factory).create_activity(
+            self_person_ref=ctx.self_person_ref,
+            operation_id="independent:one",
+            title="Inglese",
+            placement=FloatingLocalIntervalPlacement(start, start + timedelta(hours=1)),
+        )
+        async with factory.begin() as db:
+            query = ChatSend(
+                id=key,
+                request=uuid4(),
+                head=prior.turn,
+                parent=prior.turn,
+                question="A che ora è Inglese il 2090-03-07?",
+            )
+            fresh, followup = await admit(db, actor, query, 3600, identity=ctx)
+            assert not followup
+            assert fresh.turn
+            assert not fresh.timeline_changed
+        async with factory.begin() as db:
+            answer = await db.get(Turn, fresh.turn)
+            assert answer
+            assert answer.model == "boundary"
+            assert answer.answer
+            assert "11:00" in answer.answer
+            assert "09:00" not in answer.answer
+            assert not await attempts(db, answer)
+            assert calls == 1
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
 async def test_live_day_and_confirmed_memory_across_private_branches(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

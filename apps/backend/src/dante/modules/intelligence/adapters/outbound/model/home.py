@@ -241,19 +241,55 @@ def payload(request: ChatRequest) -> dict[str, object]:
     }
 
 
-def wire_size(request: ChatRequest) -> int:
+def _encoded_size(body: dict[str, object]) -> int:
     return len(
-        json.dumps(
-            payload(request), ensure_ascii=False, separators=(",", ":"), allow_nan=False
-        ).encode()
+        json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
     )
+
+
+def wire_size(request: ChatRequest) -> int:
+    return _encoded_size(payload(request))
+
+
+def _verify_final_body(request: ChatRequest, body: dict[str, object]) -> None:
+    # Count the actual envelope first. A schema, tool definition or protocol
+    # change also needs separate authorization even if it fits the budget.
+    if _encoded_size(body) > INPUT:
+        raise ValueError("wire_size")
+    if (
+        body.keys()
+        != {
+            "model",
+            "instructions",
+            "input",
+            "reasoning",
+            "tools",
+            "store",
+            "background",
+            "stream",
+            "service_tier",
+            "truncation",
+            "max_output_tokens",
+        }
+        or body["model"] != request.model
+        or body["instructions"] != SYSTEM
+        or body["input"] != [{"role": m.role, "content": m.content} for m in request.messages[1:]]
+        or body["reasoning"] != {"effort": "low"}
+        or body["tools"] != []
+        or body["store"] is not False
+        or body["background"] is not False
+        or body["stream"] is not False
+        or body["service_tier"] != "default"
+        or body["truncation"] != "disabled"
+        or body["max_output_tokens"] != OUTPUT
+    ):
+        raise ValueError("unapproved envelope")
 
 
 async def exchange(request: ChatRequest) -> ChatResponse:
     try:
         body = payload(request)
-        if wire_size(request) > INPUT:
-            raise ValueError("wire_size")
+        _verify_final_body(request, body)
         key = credential()
     except (KeyError, ValueError, OSError) as exc:
         raise ChatPreflightError("local preflight failed") from exc

@@ -10,7 +10,7 @@ import httpx2 as http
 import pytest
 
 from dante.modules.intelligence import home_gateway as gw
-from dante.modules.intelligence.adapters.outbound.model import home
+from dante.modules.intelligence.adapters.outbound.model import home, provider_http
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, Message
 from dante.modules.intelligence.application.dispatch import Task
 from dante.modules.intelligence.contracts.model_access import (
@@ -39,6 +39,56 @@ def test_duplicate_wire_fields_fail_before_normalization(monkeypatch: pytest.Mon
     )
     with pytest.raises(ConnectionError):
         asyncio.run(home.dispatch(packet))
+
+
+@pytest.mark.parametrize("extra", ["schema", "tool", "oversize", "orphan"])
+def test_final_wire_cannot_change_after_authorization(
+    monkeypatch: pytest.MonkeyPatch, extra: str
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    packet = ChatRequest(
+        "gpt-6-luna", (Message("system", home.SYSTEM), Message("user", "Quando?")), home.OUTPUT
+    )
+    original = home.payload(packet)
+    before = home.wire_size(packet)
+    assert before < home.INPUT
+    altered = dict(original)
+    if extra == "tool":
+        altered["tools"] = [{"type": "function", "name": "read"}]
+    elif extra == "orphan":
+        altered["input"] = [
+            {"type": "function_call_output", "call_id": "missing", "output": "09:00"}
+        ]
+    else:
+        description = "à" * home.INPUT if extra == "oversize" else "ora"
+        altered["text"] = {
+            "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": True,
+                "schema": {"type": "object", "description": description},
+            }
+        }
+
+    import json
+
+    measured = len(json.dumps(altered, ensure_ascii=False, separators=(",", ":")).encode())
+    assert (measured > home.INPUT) == (extra == "oversize")
+    if extra != "orphan":
+        assert measured > before
+
+    # A second render would hide a mutation of the actual outbound body.
+    bodies = iter([altered, original])
+    monkeypatch.setattr(home, "payload", lambda _: next(bodies))
+    monkeypatch.setattr(home, "credential", lambda: pytest.fail("unadmitted envelope"))
+    monkeypatch.setattr(provider_http, "client", lambda: pytest.fail("unexpected transport"))
+    assert home._encoded_size(altered) == measured
+    with pytest.raises(ChatPreflightError) as denied:
+        asyncio.run(home.exchange(packet))
+    reason = "wire_size" if extra == "oversize" else "unapproved envelope"
+    assert str(denied.value.__cause__) == reason
+    assert next(bodies) is original
 
 
 def test_exact_inclusive_usage_and_outward_reservation_rounding() -> None:
