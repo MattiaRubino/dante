@@ -181,7 +181,8 @@ class Ledger:
     async def _claim(self, request: ProviderInvocationRequest) -> bool:
         job = self.job
         if (
-            request.work_id != job.turn
+            not job.plan.verified()
+            or request.work_id != job.turn
             or request.rendered_input != job.plan.turn.text
             or request.history != job.plan.history
             or request.work_revision != job.plan.turn.work.revision

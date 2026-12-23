@@ -6207,6 +6207,14 @@
       "purpose": "Verify private lexical branch recall, canonical rereads, and withdrawal during concurrent GIN replacement on populated PostgreSQL.",
       "invariant": "Only current authorized source versions can contribute to ranking and presentation, including during rebuild and under context pressure.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-RETRIEVAL",
+      "purpose": "Verify source closure and counterevidence before context packing, including typed, read-only simulation of external pages.",
+      "invariant": "Missing, mixed, stale or cyclic reads cannot become exhaustive. A sale defeats current possession and a short window cannot drop a challenge.",
+      "status": "QUALIFIED"
     }
   ]
 }

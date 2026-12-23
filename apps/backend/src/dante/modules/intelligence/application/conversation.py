@@ -220,6 +220,16 @@ def words(text: str) -> frozenset[str]:
     return frozenset(w for w in parts if w not in STOP)
 
 
+_IDENTIFIER = re.compile(
+    r"(?<![\w-])(?=[a-z0-9-]*\d)[a-z][a-z0-9]{0,15}(?:-[a-z0-9]{1,16}){1,4}(?![\w-])",
+    re.I | re.ASCII,
+)
+
+
+def identifiers(text: str) -> frozenset[str]:
+    return frozenset(code.lower() for code in _IDENTIFIER.findall(text))
+
+
 def query_terms(text: str) -> tuple[str, ...]:
     return tuple(sorted(words(text), key=lambda w: (-len(w), w))[:10])
 
@@ -348,11 +358,15 @@ class Selection:
     trimmed: bool = False
     estimated_tokens: int = 0
     upper_bound: int = 0
+    required: frozenset[UUID] = frozenset()
+    counters: frozenset[UUID] = frozenset()
 
 
 def _digest(note: Note, keys: frozenset[str]) -> str:
     # Preserve the exact user text (including negations). Extract complete, bounded
     # assistant sentences only. No incomplete sentence is presented as an exact fact.
+    if COUNTER.search(note.source.answer):
+        return note.source.answer
     sentences = re.split(r"(?<=[.!?])\s+|\n+", note.source.answer)
     candidates = [s for s in sentences if s.strip() and len(s) <= 320]
     picked = max(candidates, key=lambda s: len(words(s) & keys), default="")
@@ -387,6 +401,7 @@ def select_context(
     recall = bool(RECALL.search(question))
     follow = bool(FOLLOW.fullmatch(question.strip()))
     keys = words(question)
+    codes = identifiers(question)
     if STANDALONE.search(question) and not has_quote:
         sources = ()
         first = ordinal = recap = recall = follow = overflow = False
@@ -432,6 +447,10 @@ def select_context(
         score = 3 * len(keys & note.terms) + len(keys & words(s.answer))
         if not score and keys and any(not term.isascii() for term in keys | note.terms):
             score = int(bool({folded(k) for k in keys} & {folded(k) for k in note.terms}))
+        if codes:
+            # Even one transposed digit changes the referent. Lexical overlap
+            # can rank within an exact match but cannot repair a missing code.
+            score = score + 1 if codes <= identifiers(s.question + " " + s.answer) else 0
         if lexical and score:
             scores[s.ref] = score
         # A partial assistant excerpt can reverse a statement by omitting a
@@ -451,12 +470,14 @@ def select_context(
     if ranker and sources:
         allowed = {s.ref for s in sources}
         for ref in ranker.rank(question, sources)[:3]:
-            if ref in allowed:
+            if ref in allowed and (not codes or ref in scores):
                 scores[ref] = scores.get(ref, 0) + 1
     ranked = sorted(
         (s for s in sources if s.ref in scores), key=lambda s: (-scores[s.ref], s.depth)
     )
     if recall and not has_quote and not first and not ordinal:
+        if codes and not ranked:
+            return missing
         if ranked:
             exact.add(ranked[0].ref)
         elif not recap and not (
@@ -589,4 +610,10 @@ def select_context(
         + len(system.encode())
         + 64
         + sum(len(p.user.encode()) + len(p.assistant.encode()) + 64 for p in pairs),
+        frozenset(required),
+        frozenset(
+            s.ref
+            for s in picked
+            if "challenge" in by_ref[s.ref].signals or COUNTER.search(s.answer)
+        ),
     )

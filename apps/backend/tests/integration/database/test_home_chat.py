@@ -305,9 +305,10 @@ def test_history_pressure(migrated_database: Any) -> None:
                     head=newest.head,
                     question="Ricordi needle42?",
                 )
-                branch = await context(db, chat, q, owner=owner)
+                work = uuid7()
+                branch = await context(db, chat, q, owner=owner, work_id=work)
                 retrieved = perf_counter()
-                plan = prepare(q, branch, owner, uuid7(), datetime.now(UTC) + timedelta(seconds=55))
+                plan = prepare(q, branch, owner, work, datetime.now(UTC) + timedelta(seconds=55))
                 built = perf_counter()
                 assert isinstance(plan, Plan)
                 assert match.match in plan.selection.refs
@@ -333,9 +334,9 @@ def test_history_pressure(migrated_database: Any) -> None:
                 # No shared search terms and no labels in the assistant reply.
                 # The distant user list must survive both SQL and payload selection.
                 ordinal = q.model_copy(update={"question": "Keep the second one."})
-                proposals = await context(db, chat, ordinal, owner=owner)
+                proposals = await context(db, chat, ordinal, owner=owner, work_id=work)
                 chosen = prepare(
-                    ordinal, proposals, owner, uuid7(), datetime.now(UTC) + timedelta(seconds=55)
+                    ordinal, proposals, owner, work, datetime.now(UTC) + timedelta(seconds=55)
                 )
                 assert isinstance(chosen, Plan)
                 assert any(p.user == "Routes: A north, B south" for p in chosen.history)
@@ -347,7 +348,9 @@ def test_history_pressure(migrated_database: Any) -> None:
                         "question": "Translate this excerpt",
                     }
                 )
-                assert (await context(db, chat, distant, owner=owner)).quote is not None
+                assert (
+                    await context(db, chat, distant, owner=owner, work_id=work)
+                ).quote is not None
                 with pytest.raises(ProblemError, match="quote"):
                     await context(
                         db,
@@ -356,6 +359,7 @@ def test_history_pressure(migrated_database: Any) -> None:
                             update={"quote": sibling, "excerpt": "sibling-forbidden"}
                         ),
                         owner=owner,
+                        work_id=work,
                     )
                 print(  # noqa: T201 - bounded synthetic latency evidence
                     "C20",

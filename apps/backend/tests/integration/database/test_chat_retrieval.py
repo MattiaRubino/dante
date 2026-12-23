@@ -1,6 +1,7 @@
 """Private branch retrieval on disposable PostgreSQL. Administrative setup only."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from time import monotonic, sleep
 from typing import Any
 from uuid import UUID, uuid4, uuid7
@@ -103,3 +104,99 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
         assert not reader.execute(find, ("retiredterm",)).fetchall()
         assert not reader.execute(find, ("oldterm",)).fetchall()
         assert reader.execute(find, ("revisedterm",)).fetchall() == [(ids[1],)]
+
+
+@pytest.mark.asyncio
+async def test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery(
+    migrated_database: Any,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.chat.context import context, unchanged
+    from dante.modules.chat.contracts import ChatQuery, ChatSend
+    from dante.modules.chat.history import library
+    from dante.modules.chat.planner import Plan, prepare
+    from dante.modules.chat.retrieval import candidates, capture
+    from dante.platform.database.runtime import create_database_runtime
+    from dante.platform.http.problem import ProblemError
+
+    owner, other = uuid7(), uuid7()
+    instance = migrated_database
+    creds = instance.connection_kwargs(instance.cluster.admin_user, instance.cluster.admin_password)
+    with psycopg.connect(**creds) as admin:
+        chat, key, ids = seed(
+            admin,
+            owner,
+            [
+                "opening",
+                "Ho comprato la fotocamera B2-17",
+                "Ho comprato la fotocamera B2-71",
+                *["neutral"] * 32,
+                "Poi l'ho venduta",
+                *["neutral"] * 35,
+            ],
+        )
+        seed(admin, other, ["fotocamera B2-17 hidden owner"])
+        seed(admin, owner, ["fotocamera B2-17 other conversation"])
+        admin.execute(
+            """INSERT INTO dante.chat_turn
+            (turn_ref,chat_ref,request_ref,parent_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
+            VALUES (uuidv7(),%s,uuidv7(),%s,'fotocamera B2-17','secret sibling','completed','fixture',0,0,now(),now())""",
+            (chat, ids[0]),
+        )
+    runtime = create_database_runtime(instance.runtime_settings())
+    try:
+        async with runtime.session_factory.begin() as db:
+            with pytest.raises(ProblemError):
+                await capture(db, other, key, chat, ids[-1])
+            assert not (await library(db, other, ChatQuery(within=key, query="fotocamera"))).items
+            cut = await capture(db, owner, key, chat, ids[-1])
+            assert await candidates(db, cut, "B2-17", 24) == [ids[1]]
+            assert set(await candidates(db, cut, "fotocamera", 24)) == {ids[1], ids[2]}
+            q = ChatSend(
+                id=key,
+                request=uuid4(),
+                parent=ids[-1],
+                head=ids[-1],
+                question="Ricordi la fotocamera B2-17?",
+            )
+            work = uuid7()
+            branch = await context(db, chat, q, owner=owner, work_id=work)
+            plan = prepare(q, branch, owner, work, datetime.now(UTC) + timedelta(seconds=55))
+            assert isinstance(plan, Plan)
+            assert plan.verified()
+            assert branch.acquisition
+            assert branch.acquisition.retrieval is plan.retrieval
+            assert not replace(plan, wire_bytes=()).verified()
+            assert not replace(
+                plan, retrieval=replace(plan.retrieval, context_plan_revision=2)
+            ).verified()
+            assert not replace(plan, bundle=replace(plan.bundle, counter=frozenset())).verified()
+            with pytest.raises(ProblemError):
+                prepare(q, branch, owner, uuid7(), datetime.now(UTC) + timedelta(seconds=55))
+            assert not plan.bundle.complete
+            assert ids[1] in plan.bundle.support
+            assert ids[35] in plan.bundle.counter
+            assert ids[2] not in plan.selection.refs
+            assert plan.bundle.count() is None
+            assert all("secret" not in p.assistant for p in plan.history)
+            assert await unchanged(db, chat, plan.stamps, plan.cut)
+            assert ids[21] not in plan.selection.refs
+        # A newly relevant correction invalidates the plan despite unchanged hit IDs.
+        with psycopg.connect(**creds) as admin:
+            admin.execute(
+                "UPDATE dante.chat_turn SET question='Rettifico: B2-17' WHERE turn_ref=%s",
+                (ids[21],),
+            )
+        async with runtime.session_factory.begin() as db:
+            assert not await unchanged(db, chat, plan.stamps, plan.cut)
+            fresh = await capture(db, owner, key, chat, ids[-1])
+        with psycopg.connect(**creds) as admin:
+            admin.execute(
+                "UPDATE dante.chat_conversation SET archived=true WHERE chat_ref=%s", (chat,)
+            )
+        async with runtime.session_factory.begin() as db:
+            assert not await fresh.current(db, chat)
+            assert not await candidates(db, fresh, "fotocamera", 24)
+    finally:
+        await runtime.engine.dispose()

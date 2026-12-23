@@ -168,6 +168,7 @@ async def admit(
     # revision, expected head and ancestry checks below remain authoritative.
     candidate = None
     snapshot = None
+    candidate_work = None
     if (
         existing
         and not existing.replay
@@ -191,7 +192,10 @@ async def admit(
             )
         ).one_or_none()
         if snapshot:
-            candidate = await context(db, snapshot.chat_ref, q, owner=account)
+            candidate_work = new_native_ref()
+            candidate = await context(
+                db, snapshot.chat_ref, q, owner=account, work_id=candidate_work
+            )
     # Serialize accounting across all UAT owners and workers. No provider I/O in this lock.
     # All admissions for the same owner serialize even on an empty chat. A
     # potentially expensive Timeline query never holds the global budget lock.
@@ -243,7 +247,7 @@ async def admit(
         return receipt, None
     if c.archived or c.head_ref != q.head:
         raise problem("conflict")
-    turn = new_native_ref()
+    turn = candidate_work or new_native_ref()
     parent = (
         await db.scalar(
             select(Turn).where(
@@ -292,7 +296,7 @@ async def admit(
     if q.quote:
         # Re-read the selected source on the authorized path under the
         # conversation lock, even if a native handler will answer locally.
-        candidate = await context(db, c.chat_ref, q, owner=account)
+        candidate = await context(db, c.chat_ref, q, owner=account, work_id=turn)
 
     reply: Reply | None = None
     resolved_day = None
@@ -413,7 +417,7 @@ async def admit(
             raise problem("conflict")
         plan = prepare(q, candidate, account, turn, now + timedelta(seconds=55))
     else:
-        history = await context(db, c.chat_ref, q, owner=account)
+        history = await context(db, c.chat_ref, q, owner=account, work_id=turn)
         plan = prepare(q, history, account, turn, now + timedelta(seconds=55))
     cost = 0
     dispatch_access = None
@@ -546,6 +550,7 @@ async def complete(factory: Factory, job: Job) -> None:
         c.revision += 1
         if (
             not await authorized(db, job)
+            or not job.plan.verified()
             or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
             or answer.reason in {"cancelled", "access_changed"}
         ):

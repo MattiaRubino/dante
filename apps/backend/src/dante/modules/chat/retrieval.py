@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from dante.modules.intelligence.application.conversation import query_terms
+from dante.modules.intelligence.application.conversation import identifiers, query_terms
 from dante.modules.search.application import SearchApplication, SearchFamilyRegistry
 from dante.modules.search.contracts import (
     NativeSearchTargetRef,
@@ -80,6 +80,17 @@ _SNAPSHOT = text(
  FROM chain HAVING bool_or(parent_ref IS NULL)
 """
 )
+_CODES = text(
+    _CHAIN  # noqa: S608 - static SQL only, values are bound
+    + """
+ SELECT t.turn_ref FROM chain c JOIN dante.chat_turn t
+   ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
+ WHERE c.depth>=:recent AND t.status='completed' AND t.model<>'boundary'
+   AND t.read_zone IS NULL AND t.timeline_action IS NULL
+   AND regexp_split_to_array(lower(t.question || ' ' || t.answer),'[^a-z0-9_-]+') @> CAST(:codes AS text[])
+ ORDER BY c.depth,t.turn_ref LIMIT :hits
+"""
+)
 _LEXICAL = text(
     _CHAIN  # noqa: S608 - two static SQL literals, all values are bound
     + """
@@ -148,10 +159,13 @@ class _PrivateReader:
             or request.page.cursor
         ):
             raise problem("conflict")
+        codes = identifiers(request.query)
+        if len(codes) > 10:
+            raise problem("length", 422)
         terms = " | ".join(query_terms(request.query))
+        args = {**self.cut.params, "recent": self.recent, "hits": request.page.limit}
         refs = await self.db.scalars(
-            _LEXICAL,
-            {**self.cut.params, "recent": self.recent, "terms": terms, "hits": request.page.limit},
+            _CODES if codes else _LEXICAL, {**args, "codes": sorted(codes), "terms": terms}
         )
         hits = tuple(
             SearchHit(
@@ -168,7 +182,7 @@ class _PrivateReader:
 
 
 async def candidates(db: AsyncSession, cut: BranchCut, question: str, recent: int) -> list[UUID]:
-    if not query_terms(question):
+    if not query_terms(question) and not identifiers(question):
         return []
     family = SearchFamilyEligibility(
         family_id=_FAMILY,

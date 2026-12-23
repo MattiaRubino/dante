@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from hashlib import sha256
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +15,16 @@ from dante.modules.intelligence.application.conversation import (
     STANDALONE,
 )
 from dante.modules.intelligence.application.dispatch import Resolution
+from dante.modules.intelligence.application.evidence import plan_for_dialogue
 from dante.modules.intelligence.application.intent import coverage
+from dante.modules.intelligence.contracts.context import (
+    ContextPlan,
+    ContextResourceConstraints,
+    RealityScope,
+    RealityScopeKind,
+)
+from dante.modules.intelligence.contracts.retrieval import RetrievalPlan
+from dante.modules.intelligence.home_gateway import LIMITS
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .contracts import ChatSend, problem
@@ -33,6 +42,34 @@ _OPTIONS = r"(\m[1-4A-D][.):]\s.*\m[2-4B-D][.):]\s|\m(option|opzione|proposta) [
 
 
 @dataclass(frozen=True, slots=True)
+class Acquisition:
+    context: ContextPlan
+    retrieval: RetrievalPlan
+
+
+def acquisition(q: ChatSend, owner: UUID, work_id: UUID) -> Acquisition:
+    needs = (uuid7(),)
+    contract = ContextPlan(
+        uuid7(),
+        1,
+        work_id,
+        1,
+        "authorized dialogue",
+        "dialogue",
+        str(owner),
+        RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION),
+        str(q.id),
+        ContextResourceConstraints(
+            RECENT + 3 * MAX_SIGNALS + 64, LIMITS.input_bytes, LIMITS.input_bytes, 1
+        ),
+        needs,
+        protected_need_ids=needs,
+    )
+    retrieval = plan_for_dialogue(contract)
+    return Acquisition(contract, retrieval)
+
+
+@dataclass(frozen=True, slots=True)
 class Branch:
     rows: list[Turn] = field(repr=False)
     depth: dict[UUID, int]
@@ -41,6 +78,7 @@ class Branch:
     quote: Turn | None = field(default=None, repr=False)
     dependencies: tuple[Turn, ...] = field(default=(), repr=False)
     cut: BranchCut | None = field(default=None, repr=False)
+    acquisition: Acquisition | None = None
 
 
 def fingerprint(row: Turn) -> bytes:
@@ -124,12 +162,15 @@ ORDER BY c.depth
 """)
 
 
-async def context(db: AsyncSession, chat: UUID, q: ChatSend, *, owner: UUID) -> Branch:
+async def context(
+    db: AsyncSession, chat: UUID, q: ChatSend, *, owner: UUID, work_id: UUID
+) -> Branch:
     local = isinstance(coverage(q.question, q.language, quoted=bool(q.quote)), Resolution)
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
         raise problem("quote")
     if not q.parent or ((local or STANDALONE.search(q.question)) and not q.quote):
         return Branch([], {}, False, False)
+    intent = acquisition(q, owner, work_id)
     cut = await capture(db, owner, q.id, chat, q.parent)
     rows = await path(db, chat, q.parent, limit=RECENT)
     depths = {r.turn_ref: j for j, r in enumerate(rows)}
@@ -236,4 +277,6 @@ async def context(db: AsyncSession, chat: UUID, q: ChatSend, *, owner: UUID) -> 
             or depths[origin.turn_ref] <= depths[item.turn_ref]
         ):
             raise problem("quote")
-    return Branch(rows, depths, partial, overflow, quoted, extra_sources, cut)
+    if len(rows) + len(extra_sources) > intent.retrieval.max_candidates:
+        overflow = True
+    return Branch(rows, depths, partial, overflow, quoted, extra_sources, cut, intent)

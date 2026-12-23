@@ -61,21 +61,26 @@ async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
     # Lateral limit de-duplicates matching threads. Inside a thread expose every match.
     rows = await db.execute(
         text("""
+    WITH authorized AS MATERIALIZED (
+        SELECT chat_ref,client_ref,title,revision,pinned,archived,updated_at,head_ref,read_ref
+        FROM dante.chat_conversation
+        WHERE account_ref=:owner AND NOT deleted
+          AND (CAST(:within AS uuid) IS NULL OR client_ref=:within)
+          AND (:needle<>'' OR archived=:archived)
+    )
     SELECT c.client_ref AS id,c.title,c.revision,c.pinned,c.archived,c.updated_at AS updated,
         (h.status='running') AS pending,
         (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread,
         m.turn_ref AS match, substring(m.body FROM greatest(1,m.pos-35) FOR 140) AS excerpt
-    FROM dante.chat_conversation c JOIN dante.chat_turn h ON h.chat_ref=c.chat_ref AND h.turn_ref=c.head_ref
+    FROM authorized c JOIN dante.chat_turn h ON h.chat_ref=c.chat_ref AND h.turn_ref=c.head_ref
     LEFT JOIN LATERAL (
         SELECT t.turn_ref, v.body, strpos(lower(v.body),lower(:needle)) AS pos
         FROM dante.chat_turn t
         CROSS JOIN LATERAL (SELECT t.question || ' ' || coalesce(t.answer,'') AS body) v
-        WHERE :needle<>'' AND t.chat_ref=c.chat_ref AND strpos(lower(v.body),lower(:needle))>0
+        WHERE :needle<>'' AND t.chat_ref=c.chat_ref AND t.status<>'deleted' AND strpos(lower(v.body),lower(:needle))>0
         ORDER BY t.turn_ref DESC LIMIT :matches
     ) m ON true
-    WHERE c.account_ref=:owner AND NOT c.deleted
-      AND (CAST(:within AS uuid) IS NULL OR c.client_ref=:within)
-      AND ((:needle='' AND c.archived=:archived) OR
+    WHERE ((:needle='' AND c.archived=:archived) OR
            (:needle<>'' AND ((CAST(:within AS uuid) IS NULL AND strpos(lower(c.title),lower(:needle))>0) OR m.turn_ref IS NOT NULL)))
     ORDER BY c.pinned DESC,c.updated_at DESC,c.chat_ref,m.turn_ref DESC LIMIT 31 OFFSET :skip
     """),

@@ -1,0 +1,138 @@
+"""Bounded read-only synchronization. No credentials, writes, or enabled remote routes."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import StrEnum
+from uuid import UUID
+
+from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
+
+from .evidence import Fact, Gap, Need, Reading, SourceSlice
+
+
+class Origin(StrEnum):
+    INDEPENDENT = "independent"
+    ECHO = "echo"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class Scope:
+    need: Need
+    connection: UUID
+    collection: UUID
+    generation: int
+    policy: int
+    snapshot: bytes = field(repr=False)
+    filters: tuple[str, ...] = ()
+    order: str = "stable_id"
+    guarantee: Guarantee = Guarantee.BOUNDED_COMPLETE
+    count: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    fact: Fact
+    origin: Origin
+    revision: int
+    withdrawn: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Page:
+    scope: Scope
+    cursor: str | None = field(repr=False)
+    more: str | None = field(repr=False)
+    changes: tuple[Change, ...] = field(repr=False)
+    partial: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    reading: Reading
+    independent: frozenset[UUID]
+
+
+def scan(
+    scope: Scope,
+    fetch: Callable[[str | None], Page | None],
+    current: Callable[[], Scope | None],
+    *,
+    max_pages: int,
+    max_changes: int,
+) -> Snapshot:
+    """Stage a single source. Publish only after terminal page and live validation.
+
+    A token alone is never authorization. Changes retain their own origin even
+    when a page mixes our echo, an independent edit and unattributed data.
+    """
+
+    def blocked(reason: Gap) -> Snapshot:
+        source = SourceSlice(
+            scope.collection,
+            b"",
+            scope.guarantee,
+            Guarantee.BEST_EFFORT,
+            False,
+            frozenset({reason}),
+        )
+        return Snapshot(Reading(scope.need, source, ()), frozenset())
+
+    if (
+        scope.collection not in scope.need.sources
+        or scope.generation < 1
+        or scope.policy < 1
+        or not scope.snapshot
+    ):
+        return blocked(Gap.UNAVAILABLE)
+    visited: set[str | None] = set()
+    cursor = None
+    staged: dict[UUID, Change] = {}
+    remaining = max_changes
+    for _ in range(max_pages):
+        if current() != scope:
+            return blocked(Gap.STALE)
+        if cursor in visited:
+            return blocked(Gap.CYCLE)
+        visited.add(cursor)
+        try:
+            page = fetch(cursor)
+        except TimeoutError, ConnectionError:
+            return blocked(Gap.UNAVAILABLE)
+        if page is None or page.partial:
+            return blocked(Gap.INCOMPLETE)
+        if page.scope != scope or page.cursor != cursor:
+            return blocked(Gap.STALE)
+        remaining -= len(page.changes)
+        if remaining < 0:
+            return blocked(Gap.BUDGET)
+        for item in page.changes:
+            ref = item.fact.ref
+            previous = staged.get(ref)
+            if item.revision < 1 or (
+                previous and previous.revision == item.revision and item != previous
+            ):
+                return blocked(Gap.CONFLICT)
+            if previous is None or item.revision > previous.revision:
+                staged[ref] = item
+        cursor = page.more
+        if cursor is None:
+            if current() != scope:
+                return blocked(Gap.STALE)
+            live = [item for item in staged.values() if not item.withdrawn]
+            source = SourceSlice(
+                scope.collection,
+                scope.snapshot,
+                scope.guarantee,
+                scope.guarantee,
+                True,
+                allow_count=scope.count,
+            )
+            reading = Reading(scope.need, source, tuple(item.fact for item in live))
+            independent = frozenset(
+                item.fact.root for item in live if item.origin == Origin.INDEPENDENT
+            )
+            return Snapshot(reading, independent)
+        if not cursor.strip():
+            return blocked(Gap.INCOMPLETE)
+    return blocked(Gap.BUDGET)

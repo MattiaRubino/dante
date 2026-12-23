@@ -16,25 +16,29 @@ from dante.modules.intelligence.application.dialogue import Access, Scope, Turn
 from dante.modules.intelligence.application.dispatch import (
     Resolution,
 )
+from dante.modules.intelligence.application.evidence import (
+    EvidenceBundle,
+    Gap,
+    SourceSlice,
+)
 from dante.modules.intelligence.application.intent import coverage
 from dante.modules.intelligence.contracts.context import (
     ContextPlan,
     ContextReadiness,
     ContextReadinessState,
-    ContextResourceConstraints,
+    InformationGuarantee,
     InformationNeedStatus,
     NeedReadiness,
-    RealityScope,
-    RealityScopeKind,
 )
 from dante.modules.intelligence.contracts.model_access import (
     ConversationExchange,
 )
+from dante.modules.intelligence.contracts.retrieval import RetrievalPlan
 from dante.modules.intelligence.contracts.work import WorkContract
 from dante.modules.intelligence.home_gateway import LIMITS as LIMITS
 from dante.platform.database.mappings.chat import ChatTurnRow
 
-from .context import MAX_SIGNALS, RECENT, Branch, fingerprint
+from .context import Branch, acquisition, fingerprint
 from .contracts import ChatSend, problem
 from .retrieval import BranchCut
 
@@ -53,9 +57,46 @@ class Plan:
     quoted: bool
     context: ContextPlan
     readiness: ContextReadiness
+    retrieval: RetrievalPlan
+    bundle: EvidenceBundle
+    wire_bytes: tuple[tuple[str, int], ...]
     selection: Selection
     cut: BranchCut | None
     stamps: tuple[tuple[UUID, bytes], ...] = field(repr=False)
+
+    def verified(self) -> bool:
+        sources = frozenset(self.turn.source_refs)
+        if self.cut and (
+            self.cut.client != self.turn.scope.conversation
+            or str(self.cut.owner) != self.context.principal_binding
+            or len(self.bundle.sources) != 1
+            or self.bundle.sources[0].source != self.cut.chat
+            or self.bundle.sources[0].revision != self.cut.version
+        ):
+            return False
+        return (
+            self.retrieval.work_id == self.turn.work.work_id
+            and self.retrieval.context_plan_id == self.context.plan_id
+            and self.retrieval.context_plan_revision == self.context.revision
+            and self.retrieval.work_id == self.context.work_id
+            and self.retrieval.work_revision == self.context.work_revision
+            and self.retrieval.information_need_ids == self.context.information_need_ids
+            and self.bundle.need in self.context.protected_need_ids
+            and self.selection.counters == self.bundle.counter
+            and self.selection.required == self.bundle.required
+            and self.bundle.covers(sources)
+            and self.selection.refs == self.turn.source_refs
+            and self.history == self.selection.pairs
+            and (not sources or self.cut is not None)
+            and sources <= {ref for ref, _ in self.stamps}
+            and bool(self.wire_bytes)
+            and self.wire_bytes
+            == tuple(
+                (p.digest, gateway.route_size(p.model, self.turn.text, self.history))
+                for p in self.admission.profiles
+            )
+            and all(size <= self.retrieval.budget_units for _, size in self.wire_bytes)
+        )
 
 
 def prepare(
@@ -94,23 +135,21 @@ def prepare(
         ("dialogue",),
         deadline,
     )
-    needs = (uuid7(),)
-    contract = ContextPlan(
-        uuid7(),
-        1,
-        work_id,
-        1,
-        "authorized dialogue",
-        "dialogue",
-        str(owner),
-        RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION),
-        str(q.id),
-        ContextResourceConstraints(
-            RECENT + 3 * MAX_SIGNALS + 64, LIMITS.input_bytes, LIMITS.input_bytes, 1
-        ),
-        needs,
-        protected_need_ids=needs,
-    )
+    intent = branch.acquisition if branch and branch.acquisition else acquisition(q, owner, work_id)
+    contract, retrieval = intent.context, intent.retrieval
+    needs = contract.information_need_ids
+    if (
+        contract.work_id != work_id
+        or contract.principal_binding != str(owner)
+        or contract.privacy_compartment != str(q.id)
+    ):
+        raise problem("conflict")
+    if (
+        branch
+        and branch.cut
+        and (branch.cut.owner != owner or branch.cut.client != q.id or branch.cut.tip != q.parent)
+    ):
+        raise problem("conflict")
     sources = tuple(
         Source(
             row.turn_ref or uuid7(),
@@ -149,7 +188,7 @@ def prepare(
             if q.language == "it"
             else "Which passage do you mean? Quote it or paste it here so I can pick up the thread.",
         )
-    if len(selected.refs) > contract.resource_constraints.max_fragments:
+    if len(selected.refs) > retrieval.max_candidates:
         raise problem("length", 422)
     readiness = ContextReadiness(
         uuid7(),
@@ -210,6 +249,39 @@ def prepare(
         frozenset(p.digest for p in admission.profiles),
     )
     primary = admission.profiles[0]
+    cut = branch.cut if branch else None
+    slices: tuple[SourceSlice, ...] = ()
+    if cut:
+        guarantee = (
+            InformationGuarantee.BEST_EFFORT
+            if selected.trimmed
+            else InformationGuarantee.BOUNDED_COMPLETE
+        )
+        slices = (
+            SourceSlice(
+                cut.chat,
+                cut.version,
+                InformationGuarantee.BOUNDED_COMPLETE,
+                guarantee,
+                not selected.trimmed,
+                frozenset({Gap.INCOMPLETE}) if selected.trimmed else frozenset(),
+            ),
+        )
+    bundle = EvidenceBundle(
+        needs[0],
+        slices,
+        frozenset(selected.refs) - selected.counters,
+        selected.counters,
+        selected.required,
+        frozenset(),
+    )
+    wire = tuple(
+        (p.digest, gateway.route_size(p.model, current, history)) for p in admission.profiles
+    )
+    if not bundle.covers(frozenset(selected.refs)) or any(
+        size > retrieval.budget_units for _, size in wire
+    ):
+        raise problem("length", 422)
     return Plan(
         turn,
         history,
@@ -223,6 +295,9 @@ def prepare(
         bool(q.quote),
         contract,
         readiness,
+        retrieval,
+        bundle,
+        wire,
         selected,
         branch.cut if branch else None,
         stamps,

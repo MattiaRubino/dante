@@ -1,0 +1,231 @@
+"""Request-local proof groups. Discovery, completeness and presentation are separate."""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
+from graphlib import CycleError, TopologicalSorter
+from uuid import UUID, uuid7
+
+from dante.modules.intelligence.contracts.context import ContextPlan, InformationGuarantee
+from dante.modules.intelligence.contracts.references import ReferenceBindingRequirement
+from dante.modules.intelligence.contracts.retrieval import RetrievalPlan
+
+
+class Gap(StrEnum):
+    UNAVAILABLE = "unavailable"
+    INCOMPLETE = "incomplete"
+    STALE = "stale"
+    CYCLE = "cycle"
+    BUDGET = "budget"
+    CHALLENGE = "challenge"
+    CONFLICT = "conflict"
+
+
+@dataclass(frozen=True, slots=True)
+class SourceSlice:
+    source: UUID
+    revision: bytes = field(repr=False)
+    advertised: InformationGuarantee
+    achieved: InformationGuarantee
+    exhausted: bool
+    gaps: frozenset[Gap] = frozenset()
+    allow_count: bool = False
+
+    @property
+    def closed(self) -> bool:
+        strong = {InformationGuarantee.EXACT, InformationGuarantee.BOUNDED_COMPLETE}
+        return (
+            bool(self.revision)
+            and self.exhausted
+            and not self.gaps
+            and self.advertised in strong
+            and self.achieved in strong
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceBundle:
+    need: UUID
+    sources: tuple[SourceSlice, ...]
+    support: frozenset[UUID]
+    counter: frozenset[UUID]
+    required: frozenset[UUID]
+    unresolved: frozenset[Gap]
+
+    def covers(self, refs: frozenset[UUID]) -> bool:
+        return (
+            not self.unresolved
+            and self.required | self.counter <= refs
+            and self.support | self.counter == refs
+        )
+
+    @property
+    def complete(self) -> bool:
+        return (
+            bool(self.sources)
+            and not self.unresolved
+            and all(source.closed for source in self.sources)
+        )
+
+    def count(self) -> int | None:
+        if not self.complete or not all(source.allow_count for source in self.sources):
+            return None
+        return len(self.support)
+
+
+def plan_for_dialogue(context: ContextPlan) -> RetrievalPlan:
+    limits = context.resource_constraints
+    return RetrievalPlan(
+        plan_id=uuid7(),
+        work_id=context.work_id,
+        work_revision=context.work_revision,
+        context_plan_id=context.plan_id,
+        context_plan_revision=context.revision,
+        information_need_ids=context.information_need_ids,
+        strategy_ids=(uuid7(),),
+        purpose=context.purpose,
+        reality_scope=context.reality_scope,
+        reference_requirement=ReferenceBindingRequirement.UNIQUE_IN_SCOPE,
+        eligible_source_classes=("dialogue.branch",),
+        excluded_source_classes=("timeline", "memory", "attachment", "external"),
+        required_guarantee=InformationGuarantee.BEST_EFFORT,
+        freshness_requirement="before_dispatch_and_delivery",
+        coherence_requirement="same_owner_branch_cut",
+        fidelity_requirement="verbatim_protected_group",
+        permitted_transformations=("complete_assistant_sentences",),
+        max_candidates=limits.max_fragments,
+        max_refinements=limits.max_refinements,
+        budget_units=limits.max_bytes,
+    )
+
+
+class Predicate(StrEnum):
+    PURCHASE = "purchase"
+    POSSESSION = "possession"
+    OCCUPIED = "occupied"
+
+
+class Effect(StrEnum):
+    PURCHASE = "purchase"
+    HOLDS = "holds"
+    TRANSFER = "transfer"
+    OCCUPIED = "occupied"
+    CORRECTION = "correction"
+
+
+@dataclass(frozen=True, slots=True)
+class Need:
+    ref: UUID
+    owner: UUID
+    subject: UUID
+    purpose: str
+    sources: frozenset[UUID]
+    at: datetime
+    known: datetime
+    predicate: Predicate
+
+    def __post_init__(self) -> None:
+        if (
+            not self.purpose.strip()
+            or self.at.utcoffset() is None
+            or self.known.utcoffset() is None
+        ):
+            raise ValueError("unscoped need")
+
+
+@dataclass(frozen=True, slots=True)
+class Fact:
+    ref: UUID
+    root: UUID
+    effect: Effect
+    effective: datetime
+    recorded: datetime
+    # Owner-provided succession and mandatory dependencies, never inferred from rank.
+    replaces: frozenset[UUID] = frozenset()
+    requires: frozenset[UUID] = frozenset()
+
+    def __post_init__(self) -> None:
+        if self.effective.utcoffset() is None or self.recorded.utcoffset() is None:
+            raise ValueError("unversioned fact")
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    need: Need
+    source: SourceSlice
+    facts: tuple[Fact, ...] = field(repr=False)
+
+
+def evaluate(
+    need: Need, readings: tuple[Reading, ...], *, coherent: bool = False
+) -> EvidenceBundle:
+    """Evaluate native, pre-authorized facts for one predicate at two clocks.
+
+    A sale challenges possession, not the historical purchase. The owner must
+    attest a common cut before combining distinct sources into a closed claim.
+    """
+    admitted: dict[UUID, Reading] = {}
+    gaps = set()
+    facts: dict[UUID, Fact] = {}
+    for reading in readings:
+        scope = reading.source
+        if reading.need != need or scope.source not in need.sources:
+            continue
+        if scope.source in admitted:
+            if reading != admitted[scope.source]:
+                gaps.add(Gap.CONFLICT)
+            continue
+        admitted[scope.source] = reading
+        gaps.update(scope.gaps)
+        if not scope.revision or scope.gaps & {Gap.STALE, Gap.UNAVAILABLE}:
+            gaps.add(Gap.STALE)
+            continue
+        for fact in reading.facts:
+            if fact.recorded > need.known or fact.effective > need.at:
+                continue
+            if facts.setdefault(fact.ref, fact) != fact:
+                gaps.add(Gap.CONFLICT)
+    if not admitted or admitted.keys() != need.sources:
+        gaps.add(Gap.INCOMPLETE)
+    if len(admitted) > 1 and not coherent:
+        gaps.add(Gap.STALE)
+    superseded: set[UUID] = set()
+    for fact in facts.values():
+        if not fact.requires | fact.replaces <= facts.keys():
+            gaps.add(Gap.CHALLENGE)
+        superseded.update(fact.replaces)
+    # Reject cycles and partial dependency chains before reducing by origin.
+    try:
+        TopologicalSorter({k: f.requires | f.replaces for k, f in facts.items()}).prepare()
+    except CycleError:
+        gaps.add(Gap.CYCLE)
+    positive = set()
+    negative = set()
+    confirms = {
+        Predicate.PURCHASE: Effect.PURCHASE,
+        Predicate.POSSESSION: Effect.HOLDS,
+        Predicate.OCCUPIED: Effect.OCCUPIED,
+    }
+    for ref, fact in facts.items():
+        if ref in superseded:
+            continue
+        if fact.requires & superseded:
+            gaps.add(Gap.CHALLENGE)
+        if fact.effect == confirms[need.predicate]:
+            positive.add(fact.root)
+        if fact.effect == Effect.CORRECTION or (
+            fact.effect == Effect.TRANSFER and need.predicate == Predicate.POSSESSION
+        ):
+            negative.add(fact.root)
+    if positive and negative:
+        gaps.add(Gap.CONFLICT)
+    if gaps & {Gap.CHALLENGE, Gap.CYCLE, Gap.CONFLICT, Gap.STALE}:
+        positive.clear()
+    return EvidenceBundle(
+        need.ref,
+        tuple(r.source for r in admitted.values()),
+        frozenset(positive),
+        frozenset(negative),
+        frozenset(facts),
+        frozenset(gaps),
+    )
