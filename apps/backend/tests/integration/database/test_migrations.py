@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261223_217"
+_CURRENT_HEAD = "20261223_218"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -288,10 +288,19 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve plan move receipts"):
+    with pytest.raises(RuntimeError, match="Preserve attention controls"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+def test_move_receipts_still_refuse_downgrade(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261223_217")
+    with pytest.raises(RuntimeError, match="Preserve plan move receipts"):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {"20261223_217"}
 
 
 def test_dialogue_index_still_refuses_downgrade(

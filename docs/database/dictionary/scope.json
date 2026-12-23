@@ -115,21 +115,22 @@
       "AI-AVAILABILITY",
       "AI-MEMORY",
       "AI-RETRIEVAL",
-      "AI-PLANNING"
+      "AI-PLANNING",
+      "AI-ATTENTION"
     ],
     "standalone_entries": {
-      "tables": 267,
+      "tables": 268,
       "views": 5,
       "routines": 281,
-      "total": 553
+      "total": 554
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 557
+      "physical_indexes": 559
     },
     "constraints": {
-      "foreign_keys": 478,
-      "check_constraints": 674
+      "foreign_keys": 479,
+      "check_constraints": 677
     }
   },
   "technical_foundation": {

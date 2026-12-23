@@ -34,7 +34,7 @@ Le dipendenze vincolanti sono nell’[indice](README.md). Consultare anche [tran
 | [B09 · Ricerca e contesto integrati](blocchi.md#b09) | VERIFIED | [B09](#esito-b09) · Uscite locali G09–11 e simulazione in sola lettura G29. Limiti nella matrice. |
 | [B10 · Stime e adattamento](blocchi.md#b10) | VERIFIED | [B10](#esito-b10) · Uscite locali G19 e confronto sintetico G30. Nessuna politica reale abilitata. |
 | [B11 · Piano e comandi di dominio](blocchi.md#b11) | VERIFIED | [B11](#esito-b11) · Uscite locali, inclusi pulsanti Home, ricevuta singola e ripresa del solo seguito richiesto. |
-| [B12 · Proattività e attenzione](blocchi.md#b12) | TODO | Distinguere iniziativa e obbligo, rispettare attenzione, silenzio e occasioni già consumate. |
+| [B12 · Proattività e attenzione](blocchi.md#b12) | IN PROGRESS | Distinguere iniziativa e obbligo, rispettare attenzione, silenzio e occasioni già consumate. |
 | [B13 · Confine delle integrazioni](blocchi.md#b13) | TODO | Qualificare per operazione e versione. Tenere escluse le operazioni esterne prive di prova. |
 | [B14 · Accettazione, migrazione e passaggio di consegne](blocchi.md#b14) | TODO | Riconciliare contratti, scenari, varianti, migrazioni, rientro e ritiro sulla composizione esatta. |
 
@@ -1091,6 +1091,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 <a id="evidenze"></a>
 
 ## Evidenze di sviluppo
+
+**Delta B12 prima del codice.** Base locale e remota `3488514558f4461b8a8337d89528858f8f0122bd`. Separare proposta facoltativa, causa e consumo dal deposito richiesto H05 e dalla ricevuta B11. Vincolare attenzione e rifiuto alla persona, riesaminare basi e tempo dopo ogni attesa. Prove attese in `test_attention_arbitration.py` e `test_private_suggestions.py` per raffica, doppia causa, arretrato, quiete, revoca durante calcolo e concorrenza PostgreSQL. Preservare i percorsi esistenti in `test_private_watch.py`, `test_occurrence_adoption.py` e `home-chat.spec.ts`. Nessuna autorizzazione implicita a interrompere.
 
 **Delta B11 · superfici, prima della modifica.** Scelta del proprietario. Per la singola occorrenza collegare l’anteprima a due pulsanti in chat, «Confermo» e «No», con invio sospeso durante il salvataggio. «Fatto» è un esito in chat e richiede il commit. «Avvisami quando hai fatto» resta in chat. Solo una richiesta esplicita di notifica o alert attiva e2 nella campanella. Aggiornare regia, proiezione della cronologia, API e client generato, Home, Notifiche, traduzioni e prove PostgreSQL e browser. Provare ramo attivo, simulazione, rifiuto, messaggio finale, lettura individuale e separazione dal monitoraggio.
 

@@ -1,0 +1,375 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.attention_entry",
+    "type": "table",
+    "schema": "dante",
+    "name": "attention_entry",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Per-owner topic policy, logical suggestion and reserved interruption capacity. No private source content or execution authority.",
+  "classification": {
+    "persistence_role": "attention_entry",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/incarichi-ricevute.md",
+      "docs/architecture/ai/43-low-level-design/14-contatto.md",
+      "docs/architecture/ai/43-low-level-design/riapertura.md"
+    ],
+    "domain_concepts": [
+      "Person",
+      "Authority",
+      "Evidence",
+      "Request"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-ATTENTION",
+    "alembic_revision": "20261223_218",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.attention",
+      "symbol": "AttentionEntryRow"
+    },
+    "runtime_acl_stage": "AI-ATTENTION"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Bound self person and sole recipient.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "kind",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Independent topic control, panel occasion or interruption reservation.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "entry_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Canonical owner-scoped topic or semantic occasion.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "topic_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Canonical subject independent of source.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "version_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Optimistic control revision.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "state",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Closed lifecycle for the entry kind.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "basis_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Material decision basis or applicable policy version.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "recorded_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Immutable creation or initial logical publication.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "changed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Last effective decision time.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "use_before",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive usefulness limit for this presentation.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "resume_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Explicit owner deferral until this instant.",
+        "semantic_type": null,
+        "value_contract": "Private attention v1, validated by the owning service and physical constraints."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_attention_entry",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "kind",
+        "entry_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_attention_entry_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_attention_entry_revision",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "version_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_attention_entry_kind",
+        "expression_contract": "(kind = 'TOPIC' AND entry_ref = topic_ref AND state IN ('ON','OFF') AND use_before IS NULL) OR (kind = 'PANEL' AND state IN ('SHOWN','LATER','DISMISSED') AND use_before IS NOT NULL) OR (kind = 'SLOT' AND state IN ('RESERVED','UNKNOWN','ACCEPTED','RELEASED') AND use_before IS NOT NULL)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_attention_entry_time",
+        "expression_contract": "changed_at >= recorded_at AND (use_before IS NULL OR recorded_at < use_before)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_attention_entry_defer",
+        "expression_contract": "(state = 'LATER' AND resume_at IS NOT NULL AND resume_at > changed_at AND resume_at < use_before) OR (state <> 'LATER' AND resume_at IS NULL)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_attention_entry",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "entry_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_attention_entry_revision",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "version_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Per-owner topic policy, logical suggestion and reserved interruption capacity. No private source content or execution authority.",
+    "chronology": "Separate first publication and subsequent voluntary controls.",
+    "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
+  },
+  "lifecycle": {
+    "retention": "Preserve recovery evidence through replay, dispute and backup horizons.",
+    "redaction": "No message content, prompt, credential or generated output.",
+    "retirement_tombstone": null,
+    "delete_behavior": "No cascading deletion from dialogue or direct runtime removal."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "state",
+          "changed_at",
+          "version_ref",
+          "basis_ref",
+          "resume_at",
+          "use_before"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Per-owner topic policy, logical suggestion and reserved interruption capacity. No private source content or execution authority."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_private_suggestions.py"
+    ],
+    "staged_evidence": []
+  }
+}

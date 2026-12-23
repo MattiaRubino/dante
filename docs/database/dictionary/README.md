@@ -24,6 +24,10 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
+## Private attention on the candidate
+
+`20261223_218` adds [attention_entry](tables/attention_entry.json). The account lock serializes topic switches, individual decisions and reservations. A suggestion carries opaque references only. Reconstruct content from authorized current sources at each visit. Watch and move receipts stay independent.
+
 ## Personal placement evidence on the candidate
 
 `20261223_217` adds [plan_move_receipt](tables/plan_move_receipt.json). Each accepted proposal binds one native operation and its material result. Deferred publication has an independent deadline, terminal state and opening time. Chat removal leaves the receipt intact.

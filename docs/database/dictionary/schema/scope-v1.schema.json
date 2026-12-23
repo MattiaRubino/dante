@@ -219,7 +219,8 @@
               "AI-AVAILABILITY",
               "AI-MEMORY",
               "AI-RETRIEVAL",
-              "AI-PLANNING"
+              "AI-PLANNING",
+              "AI-ATTENTION"
             ]
           }
         },
@@ -550,7 +551,8 @@
                   "AI-AVAILABILITY",
                   "AI-MEMORY",
                   "AI-RETRIEVAL",
-                  "AI-PLANNING"
+                  "AI-PLANNING",
+                  "AI-ATTENTION"
                 ]
               }
             }
