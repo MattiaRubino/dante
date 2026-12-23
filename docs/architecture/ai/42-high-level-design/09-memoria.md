@@ -4,6 +4,8 @@
 
 **22 dicembre 2026 · Disegno.** L’indirizzo B+C e le [regole concordate](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#architettura-concordata) restano vincolanti. I criteri operativi, gli esempi di comportamento e l’attivazione per famiglie descritti qui sono proposte tecniche. Nessuna modifica delle autorizzazioni o della persistenza applicativa è stata eseguita.
 
+**Decisione di prodotto B08.** [Account → Impostazioni → Memoria](../../../frontend/app-shell/memory.md) consente di gestire le stesse preferenze confermate in chat. Una modifica sostituisce il valore corrente del singolo campo nel suo ambito. Per ogni eliminazione servono un riepilogo e la conferma della persona. [Perimetro e prove](../../../workstreams/44-implementation-plan/registro.md#esito-b08).
+
 <a id="obiettivo"></a>
 
 ## Che cosa deve saper fare Dante

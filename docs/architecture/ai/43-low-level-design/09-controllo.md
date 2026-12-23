@@ -6,7 +6,7 @@
 
 ## C09-13 · Cosa deve poter vedere e cambiare la persona
 
-Prevedere una vista privata raggiungibile anche senza la chat originale. Le superfici possono essere pannello, impostazioni e azioni nel dialogo. Il comportamento qui specificato resta comune. L’interfaccia grafica precisa rientra nelle decisioni di prodotto successive.
+La vista privata [Account → Impostazioni → Memoria](../../../frontend/app-shell/memory.md) è raggiungibile anche senza la chat originale. Le due superfici usano lo stesso proprietario e la stessa revisione. Ogni cancellazione richiede riepilogo e conferma esplicita riferita all’ambito mostrato. Una modifica preserva le dimensioni omesse e supera il solo valore concorrente nello stesso ambito. Un’eccezione temporanea conserva la propria scadenza.
 
 | Domanda | Fonti della vista e contenuto richiesto |
 |---|---|

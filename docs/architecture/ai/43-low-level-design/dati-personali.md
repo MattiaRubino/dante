@@ -26,6 +26,8 @@ Estensione del [modello di incarichi ed effetti](incarichi-ricevute.md#dati). Qu
 
 **Integrità.** Usare chiavi esterne composte verso lo stesso titolare, verificare gli indici sul lato riferente e i percorsi di ritiro. Separare le scritture runtime dai privilegi di migrazione. Per una proiezione autorizzata mediante policy DB controllare ruoli effettivi e proprietario, compresi pool riutilizzati. Vietare la consultazione trasversale anche a un worker che conosce un identificatore valido. Non aggiungere RLS come sostituto della verifica di scopo dell’applicazione.
 
+**Corrispondenza B08 per le scelte confermate.** [activity_preference](../../../database/dictionary/tables/activity_preference.json) conserva le revisioni per campo. [memory_receipt](../../../database/dictionary/tables/memory_receipt.json) distingue operazione e generazione. [memory_support](../../../database/dictionary/tables/memory_support.json) collega soltanto origini autorizzate per spiegare un’adozione. La pausa appartiene al contesto account. La [corrispondenza operativa](../../../workstreams/44-implementation-plan/produttori.md#memoria-b08) distingue le famiglie escluse.
+
 <a id="memoria"></a>
 
 ## 2. Acquisizione e aggiornamento per campo

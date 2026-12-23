@@ -282,6 +282,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B08 · Memoria personale e ritiro
 
+[Esito locale e prove](registro.md#esito-b08) · [Percorso](produttori.md#memoria-b08) · [Decisione di prodotto](../../frontend/app-shell/memory.md)
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Conservare la discendenza della proposta e propagare il ritiro senza creare una nuova evidenza di scelta.
 
 **Prerequisiti.** [B02](#b02), [B03](#b03), [B05](#b05). **Profili.** [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09), [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20), [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24).

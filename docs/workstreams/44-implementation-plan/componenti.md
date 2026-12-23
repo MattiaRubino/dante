@@ -2,6 +2,10 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B08 · Memoria personale
+
+G17, G18 e G24. [Regole per campo](../../../apps/backend/src/dante/modules/memory/rules.py), [proprietario](../../../apps/backend/src/dante/modules/memory/owner.py), [provenienza e ripristino](../../../apps/backend/src/dante/modules/memory/evidence.py), [accesso privato](../../../apps/backend/src/dante/modules/memory/api.py), [revisione 215](../../../apps/backend/migrations/versions/20261223_215_personal_memory.py). Le sezioni originarie G17–18 descrivono il punto di partenza. [Percorso attuale](produttori.md#memoria-b08) e [perimetro verificato](registro.md#esito-b08).
+
 ## Aggiornamento B07 · Incarico privato
 
 G04–05. La [lettura Home](../../../apps/backend/src/dante/modules/chat/availability.py) compone le clausole con la fonte corrente. La [cronologia](../../../apps/backend/src/dante/modules/chat/history.py) distingue la ricevuta storica dai riscontri aggiornati. I turni precedenti rimangono privi di ricevuta di disponibilità.

@@ -1,0 +1,31 @@
+# Memoria nelle impostazioni
+
+[Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Esito B08](../../workstreams/44-implementation-plan/registro.md#esito-b08)
+
+## Dove gestirla
+
+**Account → Impostazioni → Memoria** è la vista privata delle preferenze confermate per le proprie attività. Si raggiunge anche dopo aver eliminato la conversazione. La voce separata **Assistente AI** continua a mostrare le altre opzioni in anteprima. Le notifiche e i monitoraggi restano in [Notifiche](notifications.md).
+
+Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della conferma ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati.
+
+## Cambiare idea
+
+Se oggi confermi «Per Inglese preferisco 45 minuti la sera» e domani decidi di fare 30 minuti, puoi usare **Modifica** sulla durata e poi **Salva**, oppure scrivere «Per Inglese preferisco 30 minuti» e confermare la nuova proposta. In entrambi i casi la durata corrente diventa 30 e la sera rimane. Il valore precedente serve solo alla ricostruzione storica. Una conferma rimasta aperta prima della modifica non può ripristinarlo.
+
+Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia solo la fascia fino al lunedì successivo escluso nel fuso dell’eccezione. Nel frattempo modificare la durata di base cambia anche quella ereditata. **Sospendi questa settimana** esclude il singolo campo fino al termine mostrato. Un campo sospeso resta privo di valore applicabile anche se esiste una base. Togliere l’eccezione riattiva l’eventuale base.
+
+**Metti in pausa** impedisce l’uso delle preferenze e il salvataggio di nuovi valori. Permette ancora di consultarli e cancellarli. **Riattiva memoria** rende nuovamente applicabili le scelte rimaste valide. La pausa non importa conversazioni precedenti.
+
+## Eliminare
+
+Ogni cancellazione mostra il perimetro e richiede conferma. Annullare lascia i valori invariati.
+
+| Comando | Cosa elimina |
+|---|---|
+| Rimuovi | Il campo scelto al livello indicato e le sue versioni precedenti. Un’eccezione autonoma resta valida se si rimuove la base. |
+| Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, comprese eccezioni, versioni superate e legami di provenienza. L’attività resta in calendario. |
+| Dimentica tutta la memoria | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate. |
+
+Restano separati cronologia dei messaggi, dati Temporal, monitoraggi confermati e ricevute tecniche prive dei valori. Per eliminare i messaggi occorre eliminare la chat. Eliminare soltanto la chat toglie i riferimenti alla conversazione e alle copie che ne dipendono. Una preferenza confermata autonomamente rimane gestibile.
+
+Se la memoria cambia altrove, la vista richiede una nuova lettura. In caso di esito incerto controllare lo stato corrente prima di ripetere una modifica. L’ambito B08 locale comprende le sole preferenze esplicite delle attività. Nessun apprendimento automatico da discussioni, notifiche, bozze o risposte generate.
