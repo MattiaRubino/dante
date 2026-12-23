@@ -1,7 +1,7 @@
 """Confirmed choices only. Never infer a grant from chat history or a session."""
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
@@ -278,11 +278,13 @@ async def preference(
                 return say("Non ho effettuato modifiche.", "No changes made.")
             saved = await adopt_exclusion(
                 db,
-                owner,
-                replace(instruction, reference=ref),
+                ctx,
+                intake,
+                q.head,
+                ref,
+                instruction.band,
                 basis.turn,
                 now,
-                ctx.effective_zone_id,
             )
             return say(
                 ("Fatto. " if saved else "Già esclusa. ")

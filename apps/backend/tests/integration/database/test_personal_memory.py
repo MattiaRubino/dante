@@ -30,6 +30,7 @@ from dante.modules.memory.evidence import Checkpoint, manifest, rebuild
 from dante.modules.memory.owner import (
     MemoryConflictError,
     MemoryResult,
+    adopt_exclusion,
     apply,
     locked,
     selected_rules,
@@ -1078,6 +1079,29 @@ async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
     pending = await view(scene, at=now)
     assert pending.revision
     assert not pending.entries
+    async with scene.factory.begin() as db:
+        original_turn = await db.get(Turn, proposed.turn)
+        assert original_turn
+        for external, text, head in (
+            (True, "Per Inglese mai la sera", proposed.turn),
+            (False, "Per Inglese mai la mattina", proposed.turn),
+            (False, "Per Inglese mai la sera", None),
+            (False, "Per Inglese preferisco la sera", proposed.turn),
+        ):
+            source = prepare(
+                text,
+                request=uuid7(),
+                owner=scene.ctx.principal.account_ref,
+                branch=original_turn.chat_ref,
+                revision=1,
+                accepted=now,
+                zone=ZONE,
+                locale="it",
+                external=external,
+            )
+            with pytest.raises(MemoryConflictError):
+                await adopt_exclusion(db, scene.ctx, source, head, target, "evening", uuid7(), now)
+    assert await view(scene, at=now) == pending
     evening = FieldChange(weekly=False, dimension="period", operation="SET", period="evening")
     for command in (
         edit(target, pending.revision, duration(60), evening),

@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, insert, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.turn_graph import prepare
+from dante.modules.intelligence.application.turn_graph import Intake, prepare
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
@@ -34,7 +34,7 @@ from dante.platform.database.mappings.chat import (
 
 from . import bands, declarations
 from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, period_revision
-from .rules import MemoryChange, exclusions, expiry, layers
+from .rules import Band, MemoryChange, exclusions, expiry, layers
 
 
 class MemoryConflictError(Exception):
@@ -233,29 +233,53 @@ async def _verify_proposal(
 
 async def adopt_exclusion(
     db: AsyncSession,
-    owner: Owner,
-    instruction: bands.Directive,
+    ctx: DanteContext,
+    source: Intake,
+    head: UUID | None,
+    target: UUID,
+    band: Band,
     turn: UUID,
     now: datetime,
-    zone: str,
 ) -> bool:
-    """The chat owner is locked. Re-resolve the exact subject under the availability fence."""
-    if owner.memory_paused or instruction.operation != "exclude" or not instruction.reference:
-        raise MemoryConflictError
-    account, person = owner.account_ref, owner.self_person_ref
-    await lock_roots(db, person)
-    resolved = await bands.subject(db, person, instruction)
-    if not resolved or (
-        instruction.title and resolved.title.casefold() != instruction.title.casefold()
+    """Rebuild the direct instruction under the conversation, owner and activity locks."""
+    account, person = ctx.principal.account_ref, ctx.self_person_ref
+    zone = ctx.effective_zone_id
+    if (
+        not direct(source)
+        or source.owner != account
+        or source.zone != zone
+        or source.accepted != now
     ):
         raise MemoryConflictError
-    if instruction.title:
-        named = await bands.subject(
-            db, person, bands.Directive("exclude", instruction.band, instruction.title)
+    live = await db.scalar(
+        select(Conversation.chat_ref)
+        .where(
+            Conversation.account_ref == account,
+            Conversation.chat_ref == source.branch,
+            Conversation.revision == source.revision,
+            Conversation.head_ref == head,
+            Conversation.archived.is_(False),
+            Conversation.deleted.is_(False),
         )
-        if not named or named.activity_ref != instruction.reference:
-            raise MemoryConflictError
-    target = resolved.activity_ref
+        .with_for_update()
+    )
+    if not live or await db.scalar(
+        select(Turn.turn_ref).where(
+            Turn.chat_ref == source.branch, Turn.request_ref == source.request
+        )
+    ):
+        raise MemoryConflictError
+    owner = await locked(db, ctx)
+    if owner.memory_paused:
+        raise MemoryConflictError
+    previous = await db.get(Turn, head) if head else None
+    instruction = await bands.contextual(db, account, person, source.branch, source.text, previous)
+    if not instruction or instruction.operation != "exclude" or instruction.band != band:
+        raise MemoryConflictError
+    await lock_roots(db, person)
+    resolved = await bands.subject(db, person, instruction)
+    if not resolved or resolved.activity_ref != target:
+        raise MemoryConflictError
     if instruction.band in exclusions(await selected_rules(db, owner, [target], now), now, now):
         return False
     revision = await _record(
