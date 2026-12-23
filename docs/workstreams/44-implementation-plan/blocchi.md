@@ -311,6 +311,8 @@ Le righe elencano gli aspetti da dimostrare subito e quelli da ricomporre. Usare
 
 ## B09 · Ricerca e contesto integrati
 
+**[Uscite verificate sul candidato locale](registro.md#esito-b09)** · [Percorso e manutenzione](produttori.md#ricerca-b09). H17 in simulazione, sola lettura.
+
 **[Cicli fra automazioni](cicli-automazioni.md#sequenza).** Una reindicizzazione non genera una nuova iniziativa. Non attribuire una lettura mista al primo produttore trovato.
 
 **Prerequisiti.** [B03](#b03), [B04](#b04), [B08](#b08). **Profili.** [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08), [H10](../../architecture/ai/43-low-level-design/profili-operativi.md#h10), [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17).

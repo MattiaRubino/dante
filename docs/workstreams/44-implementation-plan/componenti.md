@@ -2,6 +2,12 @@
 
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
+## Aggiornamento B09 · Ricerca e contesto
+
+- G09. Il [piano di acquisizione](../../../apps/backend/src/dante/modules/chat/context.py) precede la ricerca nel ramo. Il [compositore](../../../apps/backend/src/dante/modules/chat/planner.py) conserva gruppo, limiti e ingombro per rotta. [Ledger](../../../apps/backend/src/dante/modules/chat/ledger.py) e [consegna](../../../apps/backend/src/dante/modules/chat/service.py) ricontrollano le dipendenze.
+- G10–11. [Adattatore Search](../../../apps/backend/src/dante/modules/chat/retrieval.py) e [libreria](../../../apps/backend/src/dante/modules/chat/history.py) condividono la fonte canonica. Il GIN della 216 è un indice della tabella del proprietario. [Protezione delle rettifiche](../../../apps/backend/src/dante/modules/intelligence/application/conversation.py) e [prove per bisogno](../../../apps/backend/src/dante/modules/intelligence/application/evidence.py).
+- G29. [Lettore simulato](../../../apps/backend/src/dante/modules/intelligence/application/source_pages.py) senza trasporto remoto. [Responsabilità e rientro](produttori.md#ricerca-b09) · [Prove e limiti](registro.md#esito-b09).
+
 ## Aggiornamento B08 · Memoria personale
 
 G17, G18 e G24. [Regole per campo](../../../apps/backend/src/dante/modules/memory/rules.py), [proprietario](../../../apps/backend/src/dante/modules/memory/owner.py), [provenienza e ripristino](../../../apps/backend/src/dante/modules/memory/evidence.py), [accesso privato](../../../apps/backend/src/dante/modules/memory/api.py), [revisione 215](../../../apps/backend/migrations/versions/20261223_215_personal_memory.py). Le sezioni originarie G17–18 descrivono il punto di partenza. [Percorso attuale](produttori.md#memoria-b08) e [perimetro verificato](registro.md#esito-b08).
